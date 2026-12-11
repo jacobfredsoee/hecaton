@@ -27,6 +27,11 @@ export interface StartOptions {
   kickoff?: string
   /** A file whose text is added to the system prompt: the session's brief. */
   briefFile?: string
+  /**
+   * Tool rules the session may use without a permission prompt, such as
+   * `Bash(node /path/report.cjs *)` for the report command (design section 4).
+   */
+  allowedTools?: string[]
 }
 
 /** What to run in a pseudo-terminal to show a session. */

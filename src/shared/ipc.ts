@@ -5,6 +5,7 @@
 
 import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
+import type { PairsView, StartResult } from './pairs'
 import type {
   ProjectSettings,
   ProjectsState,
@@ -78,6 +79,17 @@ export interface Requests {
   'agents.remove': { arg: { projectId: string; sessionId: string }; result: null }
   /** Attaches to a stopped session, which resumes it. */
   'agents.resume': { arg: { projectId: string; sessionId: string }; result: null }
+  'pairs.list': { arg: { projectId: string }; result: PairsView }
+  /** Starts a pair on an issue. `force` is "Start anyway" for a blocked issue. */
+  'pairs.start': {
+    arg: { projectId: string; issueKey: string; force?: boolean | undefined }
+    result: StartResult
+  }
+  /** Stops a pair. Its branch, checkout and pull request are left as they are. */
+  'pairs.stop': {
+    arg: { projectId: string; pairId: string }
+    result: { stopped: boolean; reason?: string | undefined }
+  }
 }
 
 export interface OpenTerminalArg {
@@ -101,6 +113,8 @@ export interface Events {
   'issues.changed': IssueListView
   /** A project's agents, whenever they change. */
   'agents.changed': AgentsView
+  /** A project's pairs, whenever they change. */
+  'pairs.changed': PairsView
 }
 
 export type RequestName = keyof Requests

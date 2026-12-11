@@ -20,12 +20,8 @@ export interface ReportIdentity {
  * app's data folder has a space in it on macOS.
  */
 export function reportCommandLine(runtime: ReportRuntime, identity: ReportIdentity): string {
-  const program =
-    runtime.kind === 'node'
-      ? `node ${quote(runtime.script)}`
-      : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(runtime.script)}`
   return [
-    program,
+    reportProgram(runtime),
     '--log',
     quote(identity.log),
     '--agent',
@@ -35,6 +31,21 @@ export function reportCommandLine(runtime: ReportRuntime, identity: ReportIdenti
     '--token',
     quote(identity.token)
   ].join(' ')
+}
+
+/** The program part of the command line: what runs the report script. */
+export function reportProgram(runtime: ReportRuntime): string {
+  return runtime.kind === 'node'
+    ? `node ${quote(runtime.script)}`
+    : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(runtime.script)}`
+}
+
+/**
+ * The tool rule that lets a session run the report command without a
+ * permission prompt, whatever its permission mode (design section 4).
+ */
+export function reportAllowRule(runtime: ReportRuntime): string {
+  return `Bash(${reportProgram(runtime)} *)`
 }
 
 /** Quotes a value for a POSIX shell: single quotes, with any single quote escaped. */

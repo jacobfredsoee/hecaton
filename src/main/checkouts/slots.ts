@@ -44,6 +44,19 @@ export class SlotLimitError extends Error {
   }
 }
 
+/** The issue branch has commits that are not on origin, so it is not reset. */
+export class UnpushedBranchError extends Error {
+  constructor(
+    readonly branch: string,
+    readonly commits: number
+  ) {
+    super(
+      `The branch ${branch} has ${commits} ${commits === 1 ? 'commit' : 'commits'} that ${commits === 1 ? 'is' : 'are'} not on origin, so the app will not reset it. Push it, or delete it with git branch -D ${branch}, then start again.`
+    )
+    this.name = 'UnpushedBranchError'
+  }
+}
+
 /** The repo's own checkout has changes, so it is not switched. */
 export class DirtyCheckoutError extends Error {
   constructor(
@@ -134,6 +147,10 @@ export class SlotManager {
       const branch = issueBranch(issue.number, issue.title)
       const base = `origin/${repo.defaultBranch}`
       await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+      // A branch kept from an earlier pair on this issue may hold work that was
+      // never pushed. Branching anew would reset it, so refuse instead.
+      const unpushed = await this.unpushedCommits(repo, branch)
+      if (unpushed > 0) throw new UnpushedBranchError(branch, unpushed)
       if (slot.kind === 'worktree') {
         await this.git(slot.path, ['clean', '--force', '-d', '--quiet'])
         await this.git(slot.path, ['checkout', '--quiet', '--force', '-B', branch, base])
@@ -175,6 +192,25 @@ export class SlotManager {
     })
   }
 
+  /**
+   * Gives the slot back without resetting it: after a start that failed, or a
+   * stop, whose branch may hold commits not pushed yet. A worktree's HEAD is
+   * detached, with its files and changes left as they are, so another
+   * worktree can check that branch out later. The main checkout is left
+   * exactly as it is.
+   */
+  async free(slot: Slot, repo: Repo): Promise<void> {
+    return this.serial(async () => {
+      const recorded = this.recorded(slot, repo)
+      if (recorded.kind === 'worktree') {
+        await this.git(recorded.path, ['checkout', '--quiet', '--detach']).catch(() => '')
+      }
+      recorded.heldBy = null
+      recorded.branch = null
+      await this.save()
+    })
+  }
+
   /** Frees every slot held by a team that no longer exists. Their worktrees stay. */
   async reclaim(isTeamAlive: (team: string) => boolean): Promise<Slot[]> {
     return this.serial(async () => {
@@ -191,6 +227,27 @@ export class SlotManager {
       if (freed.length > 0) await this.save()
       return freed
     })
+  }
+
+  /** Commits on a local branch that no origin ref has. Zero when the branch does not exist. */
+  private async unpushedCommits(repo: Repo, branch: string): Promise<number> {
+    const exists = await this.git(repo.path, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `refs/heads/${branch}`
+    ])
+      .then(() => true)
+      .catch(() => false)
+    if (!exists) return 0
+    const count = await this.git(repo.path, [
+      'rev-list',
+      '--count',
+      `refs/heads/${branch}`,
+      '--not',
+      '--remotes=origin'
+    ])
+    return Number(count) || 0
   }
 
   private async createWorktree(repo: Repo, slots: Slot[]): Promise<Slot> {

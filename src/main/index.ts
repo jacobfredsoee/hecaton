@@ -1,11 +1,24 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
+import type { IssueRow } from '../shared/issues'
+import { SlotManager } from './checkouts/slots'
+import type { ReportRuntime } from './events/command'
+import { PairService, type PairIssue } from './pairs/service'
+import { isActive } from './pairs/record'
+import { RoleLibrary } from './roles/loader'
 import { emitEvent, registerIpc } from './ipc'
 import { IssueListService } from './forge/issue-list'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { createHandlers } from './ipc/handlers'
-import { environmentStatus, startResolvingEnvironment, userDataPaths, versions } from './platform'
+import {
+  ensurePrivateDir,
+  environmentStatus,
+  startResolvingEnvironment,
+  userDataPaths,
+  versions
+} from './platform'
 import { spawnPty } from './platform/pty'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
@@ -72,23 +85,99 @@ void app.whenReady().then(async () => {
     }
   }
 
+  const paths = userDataPaths()
+  const runner = new ClaudeBackgroundRunner()
+
+  // Roles: the built-in ones ship with the app; yours live in its data folder.
+  const roleLibrary = new RoleLibrary({
+    builtInDir: join(app.getAppPath(), 'resources', 'roles'),
+    userDir: join(paths.root, 'roles')
+  })
+  await ensurePrivateDir(join(paths.root, 'roles'))
+  await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
+
+  // The report command agents run: plain node in development, the app's own
+  // binary in Node mode when packaged (design section 12).
+  const reportScript = join(app.getAppPath(), 'out', 'cli', 'report.cjs')
+  const reportRuntime: ReportRuntime = app.isPackaged
+    ? {
+        kind: 'electron',
+        executable: process.execPath,
+        script: reportScript.replace('app.asar', 'app.asar.unpacked')
+      }
+    : { kind: 'node', script: reportScript }
+
+  const slotManagers = new Map<string, SlotManager>()
+  const slotsFor = (projectId: string): SlotManager => {
+    let manager = slotManagers.get(projectId)
+    if (!manager) {
+      manager = new SlotManager({ file: paths.slotsFile(projectId) })
+      slotManagers.set(projectId, manager)
+    }
+    return manager
+  }
+
+  const services: { pairs?: PairService } = {}
+  const pairsOf = (projectId: string) =>
+    [...(services.pairs?.view(projectId).pairs ?? [])].sort((a, b) => a.createdAt - b.createdAt)
+
   const issues = new IssueListService({
     forge: new GhCliForge(),
     project: (projectId) => {
       const project = findProject(projectId)
       return project ? { repos: project.repos, hiddenLabels: project.settings.hiddenLabels } : null
     },
+    pairs: (projectId) =>
+      pairsOf(projectId).map((pair) => ({
+        id: pair.id,
+        issueKey: pair.issueKey,
+        status: pair.status,
+        error: pair.error
+      })),
     onChange: (view) => emitEvent('issues.changed', view)
   })
 
   const agentService = new AgentService({
-    runner: new ClaudeBackgroundRunner(),
+    runner,
     terminals,
     project: findProject,
     onChange: (view) => emitEvent('agents.changed', view),
-    checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn())
+    checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn()),
+    pairAgents: (projectId) =>
+      pairsOf(projectId)
+        .filter(isActive)
+        .map((pair) => ({
+          pairId: pair.id,
+          issueKey: pair.issueKey,
+          issueNumber: pair.issueNumber,
+          title: pair.title,
+          branch: pair.branch,
+          status: pair.status,
+          agents: pair.agents
+        }))
   })
   agents = agentService
+
+  const pairService = new PairService({
+    paths,
+    runner,
+    slots: slotsFor,
+    roles: () => roleLibrary.roles.roles,
+    project: (projectId) => {
+      const project = findProject(projectId)
+      return project
+        ? { baseFolder: project.baseFolder, repos: project.repos, settings: project.settings }
+        : null
+    },
+    issues: (projectId) => issuesForPairs(issues.view(projectId)),
+    reportRuntime,
+    onChange: (projectId) => {
+      emitEvent('pairs.changed', pairService.view(projectId))
+      issues.notify(projectId)
+      void agentService.refresh()
+    }
+  })
+  services.pairs = pairService
 
   let listedFor = ''
   const store = new ProjectStore(userDataPaths().projectsFile, {
@@ -101,6 +190,8 @@ void app.whenReady().then(async () => {
       const key = selected ? JSON.stringify([selected.id, selected.repos, hidden]) : ''
       if (selected && key !== listedFor) void issues.refresh(selected.id)
       listedFor = key
+      // Load the project's pair records before its agents and issues are shown.
+      if (selected) void pairService.records(selected.id).then(() => issues.notify(selected.id))
       void agentService.selectProject(state.selectedProjectId)
     },
     log: (message) => console.warn(message)
@@ -118,7 +209,8 @@ void app.whenReady().then(async () => {
       projects: store,
       pickFolder,
       issues,
-      agents: agentService
+      agents: agentService,
+      pairs: pairService
     }),
     (url) => isAppPage(url, page)
   )
@@ -134,6 +226,12 @@ void app.whenReady().then(async () => {
     void issues.refresh(id)
   }
   setInterval(() => refreshSelected(0), 60_000)
+
+  // The reconciler also runs on a timer, not only when you press a button.
+  setInterval(() => {
+    const id = store.state().selectedProjectId
+    if (id) void pairService.reconcile(id)
+  }, 10_000)
   window.on('focus', () => refreshSelected(15_000))
 
   // Sessions are watched from the start, so the app finds the ones from its last run.
@@ -143,3 +241,29 @@ void app.whenReady().then(async () => {
   // Repos may have been added, removed or moved since the last run.
   void store.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
 })
+
+/** The issues a pair can be started on, from the issue list, with what decide() needs. */
+function issuesForPairs(view: {
+  running: IssueRow[]
+  ready: IssueRow[]
+  blocked: IssueRow[]
+  hasOpenPr: IssueRow[]
+}): Map<string, PairIssue> {
+  const issues = new Map<string, PairIssue>()
+  for (const row of [...view.running, ...view.ready, ...view.blocked, ...view.hasOpenPr]) {
+    issues.set(row.key, {
+      key: row.key,
+      number: row.number,
+      title: row.title,
+      url: row.url,
+      repo: row.repo,
+      facts: {
+        openBlockers: row.blockers
+          .filter((blocker) => blocker.state === 'open')
+          .map((blocker) => blocker.key),
+        hasOpenPullRequest: row.pullRequest !== null
+      }
+    })
+  }
+  return issues
+}

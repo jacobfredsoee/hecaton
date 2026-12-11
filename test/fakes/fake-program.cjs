@@ -161,8 +161,14 @@ function fakeSessions(dir, args) {
     }
     const id = (0xa0000000 + store.next).toString(16).slice(-8)
     const name = option('--name') ?? `session-${store.next}`
-    const optionsWithValues = new Set(['--name', '--append-system-prompt-file'])
-    const prompt = args
+    const optionsWithValues = new Set([
+      '--name',
+      '--append-system-prompt-file',
+      '--permission-mode'
+    ])
+    const allowedAt = args.indexOf('--allowed-tools')
+    const positional = allowedAt === -1 ? args : args.slice(0, allowedAt)
+    const prompt = positional
       .slice(1)
       .find((arg, i, rest) => !arg.startsWith('--') && !optionsWithValues.has(rest[i - 1]))
     store.next += 1

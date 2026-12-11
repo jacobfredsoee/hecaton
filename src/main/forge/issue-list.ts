@@ -9,6 +9,7 @@ import {
   type IssueListView,
   type IssueRow
 } from '../../shared/issues'
+import type { PairStatus } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { mapLimit } from '../projects/discovery'
 import { parseBlockers } from './blocked-by'
@@ -32,6 +33,14 @@ export interface RepoIssues {
   complete?: boolean
 }
 
+/** A pair as the issue list needs it. */
+export interface PairOfIssue {
+  id: string
+  issueKey: IssueKey
+  status: PairStatus
+  error: string | null
+}
+
 /** What is known about a blocker outside the project's repos. */
 export interface BlockerState {
   state: 'open' | 'closed'
@@ -53,8 +62,9 @@ export interface BlockerState {
 export function groupIssues(
   repos: RepoIssues[],
   hiddenLabels: readonly string[],
-  external: ReadonlyMap<IssueKey, BlockerState> = new Map()
-): Pick<IssueListView, 'ready' | 'blocked' | 'hasOpenPr'> {
+  external: ReadonlyMap<IssueKey, BlockerState> = new Map(),
+  pairs: readonly PairOfIssue[] = []
+): Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'> {
   const hidden = new Set(hiddenLabels)
   const completeRepos = completeRepoNames(repos)
   const open = new Set<IssueKey>()
@@ -81,6 +91,9 @@ export function groupIssues(
     }
   }
 
+  const pairOf = new Map(
+    pairs.map((pair) => [pair.issueKey, { id: pair.id, status: pair.status, error: pair.error }])
+  )
   const rows: IssueRow[] = []
   for (const { repo, issues } of repos) {
     for (const issue of issues) {
@@ -95,16 +108,21 @@ export function groupIssues(
         url: issue.url,
         updatedAt: issue.updatedAt,
         pullRequest: closingPr.get(key) ?? null,
-        blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker)
+        blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker),
+        pair: pairOf.get(key) ?? null
       })
     }
   }
   rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
+  const isRunning = (row: IssueRow): boolean =>
+    row.pair !== null && (row.pair.status === 'starting' || row.pair.status === 'running')
   const isBlocked = (row: IssueRow): boolean => row.blockers.some((b) => b.state === 'open')
+  const waiting = rows.filter((row) => !isRunning(row))
   return {
-    ready: rows.filter((row) => !isBlocked(row) && row.pullRequest === null),
-    blocked: rows.filter(isBlocked),
-    hasOpenPr: rows.filter((row) => !isBlocked(row) && row.pullRequest !== null)
+    running: rows.filter(isRunning),
+    ready: waiting.filter((row) => !isBlocked(row) && row.pullRequest === null),
+    blocked: waiting.filter(isBlocked),
+    hasOpenPr: waiting.filter((row) => !isBlocked(row) && row.pullRequest !== null)
   }
 }
 
@@ -156,6 +174,8 @@ export interface IssueListOptions {
   /** The project's repos and hidden labels, or null if the project is gone. */
   project(projectId: string): IssueListProject | null
   onChange(view: IssueListView): void
+  /** The project's pairs, newest last, so each issue shows the latest. */
+  pairs?(projectId: string): PairOfIssue[]
   now?: () => number
 }
 
@@ -173,7 +193,12 @@ export class IssueListService {
     const project = this.options.project(projectId)
     const repos = project?.repos ?? []
     const states = repos.map((repo) => ({ repo, state: this.state(repo) }))
-    const grouped = groupIssues(this.repoIssues(repos), project?.hiddenLabels ?? [], this.blockers)
+    const grouped = groupIssues(
+      this.repoIssues(repos),
+      project?.hiddenLabels ?? [],
+      this.blockers,
+      this.options.pairs?.(projectId) ?? []
+    )
     const fetched = states.map(({ state }) => state.fetchedAt).filter((time) => time !== null)
     return {
       projectId,
@@ -273,6 +298,11 @@ export class IssueListService {
       this.repos.set(key, state)
     }
     return state
+  }
+
+  /** Sends the project's list again, for example after a pair started or stopped. */
+  notify(projectId: string): void {
+    this.emit(projectId)
   }
 
   private emit(projectId: string): void {

@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import type { IssueListView, IssueRow } from '../../../shared/issues'
 import { useIssues } from './useIssues'
 
@@ -47,7 +47,11 @@ function IssuesBody({
   }
 
   const failures = view.repos.filter((repo) => repo.error)
-  const empty = view.ready.length === 0 && view.blocked.length === 0 && view.hasOpenPr.length === 0
+  const empty =
+    view.running.length === 0 &&
+    view.ready.length === 0 &&
+    view.blocked.length === 0 &&
+    view.hasOpenPr.length === 0
   return (
     <div className="issues">
       {failures.map((repo) => (
@@ -60,19 +64,50 @@ function IssuesBody({
           {view.refreshedAt === null ? 'Loading issues.' : 'No open issues.'}
         </p>
       ) : null}
-      <IssueGroup title="Ready" rows={view.ready} showRepo={view.showRepo} />
-      <IssueGroup title="Blocked" rows={view.blocked} showRepo={view.showRepo} />
-      <IssueGroup title="Has open PR" rows={view.hasOpenPr} showRepo={view.showRepo} />
+      <IssueGroup
+        title="Running"
+        kind="running"
+        projectId={projectId}
+        rows={view.running}
+        showRepo={view.showRepo}
+      />
+      <IssueGroup
+        title="Ready"
+        kind="ready"
+        projectId={projectId}
+        rows={view.ready}
+        showRepo={view.showRepo}
+      />
+      <IssueGroup
+        title="Blocked"
+        kind="blocked"
+        projectId={projectId}
+        rows={view.blocked}
+        showRepo={view.showRepo}
+      />
+      <IssueGroup
+        title="Has open PR"
+        kind="pr"
+        projectId={projectId}
+        rows={view.hasOpenPr}
+        showRepo={view.showRepo}
+      />
     </div>
   )
 }
 
+type GroupKind = 'running' | 'ready' | 'blocked' | 'pr'
+
 function IssueGroup({
   title,
+  kind,
+  projectId,
   rows,
   showRepo
 }: {
   title: string
+  kind: GroupKind
+  projectId: string
   rows: IssueRow[]
   showRepo: boolean
 }): JSX.Element | null {
@@ -84,47 +119,139 @@ function IssueGroup({
       </h3>
       <ul className="issue-list">
         {rows.map((row) => (
-          <li key={row.key} className="issue">
-            <div className="issue-line">
-              <span className="issue-number">#{row.number}</span>
-              {/* Links open in the system browser (design section 18). */}
-              <a className="issue-title" href={row.url} target="_blank" rel="noreferrer">
-                {row.title}
-              </a>
-            </div>
-            <div className="issue-meta">
-              {showRepo ? <span className="issue-repo">{row.repo.split('/')[1]}</span> : null}
-              {row.labels.map((label) => (
-                <span key={label} className="issue-label">
-                  {label}
-                </span>
-              ))}
-              {row.pullRequest ? (
-                <a className="issue-pr" href={row.pullRequest.url} target="_blank" rel="noreferrer">
-                  PR #{row.pullRequest.number}
-                </a>
-              ) : null}
-            </div>
-            {row.blockers.length > 0 ? (
-              <ul className="issue-blockers" aria-label={`Blockers of #${row.number}`}>
-                {row.blockers.map((blocker) => (
-                  <li key={blocker.key} data-state={blocker.state}>
-                    Blocked by{' '}
-                    <a href={blocker.url} target="_blank" rel="noreferrer">
-                      {blocker.key.startsWith(`${row.repo}#`)
-                        ? `#${blocker.key.split('#')[1]}`
-                        : blocker.key}
-                    </a>{' '}
-                    <span className="blocker-state">
-                      {blocker.unreadable ? 'unreadable, counted as open' : blocker.state}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </li>
+          <IssueItem
+            key={row.key}
+            row={row}
+            kind={kind}
+            projectId={projectId}
+            showRepo={showRepo}
+          />
         ))}
       </ul>
     </section>
+  )
+}
+
+function IssueItem({
+  row,
+  kind,
+  projectId,
+  showRepo
+}: {
+  row: IssueRow
+  kind: GroupKind
+  projectId: string
+  showRepo: boolean
+}): JSX.Element {
+  const [confirming, setConfirming] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const openBlockers = row.blockers
+    .filter((blocker) => blocker.state === 'open')
+    .map((blocker) => blocker.key)
+
+  const start = async (force: boolean): Promise<void> => {
+    setConfirming(false)
+    setStarting(true)
+    const result = await window.hecaton.request('pairs.start', {
+      projectId,
+      issueKey: row.key,
+      force
+    })
+    setStarting(false)
+    if (!result.ok) setRefusal(result.error.message)
+    else setRefusal(result.value.started ? null : result.value.reason)
+  }
+
+  const failed = row.pair?.status === 'failed' ? row.pair.error : null
+  return (
+    <li className="issue">
+      <div className="issue-line">
+        <span className="issue-number">#{row.number}</span>
+        {/* Links open in the system browser (design section 18). */}
+        <a className="issue-title" href={row.url} target="_blank" rel="noreferrer">
+          {row.title}
+        </a>
+        {kind === 'ready' ? (
+          <button
+            type="button"
+            className="issue-start"
+            disabled={starting}
+            onClick={() => void start(false)}
+          >
+            {starting ? 'Starting' : 'Start'}
+          </button>
+        ) : null}
+        {kind === 'blocked' ? (
+          <button
+            type="button"
+            className="issue-start"
+            disabled={starting}
+            onClick={() => setConfirming(true)}
+          >
+            Start anyway
+          </button>
+        ) : null}
+        {kind === 'running' ? (
+          <span className="issue-running">
+            {row.pair?.status === 'starting' ? 'Starting' : 'Running'}
+          </span>
+        ) : null}
+      </div>
+      <div className="issue-meta">
+        {showRepo ? <span className="issue-repo">{row.repo.split('/')[1]}</span> : null}
+        {row.labels.map((label) => (
+          <span key={label} className="issue-label">
+            {label}
+          </span>
+        ))}
+        {row.pullRequest ? (
+          <a className="issue-pr" href={row.pullRequest.url} target="_blank" rel="noreferrer">
+            PR #{row.pullRequest.number}
+          </a>
+        ) : null}
+      </div>
+      {row.blockers.length > 0 ? (
+        <ul className="issue-blockers" aria-label={`Blockers of #${row.number}`}>
+          {row.blockers.map((blocker) => (
+            <li key={blocker.key} data-state={blocker.state}>
+              Blocked by{' '}
+              <a href={blocker.url} target="_blank" rel="noreferrer">
+                {blocker.key.startsWith(`${row.repo}#`)
+                  ? `#${blocker.key.split('#')[1]}`
+                  : blocker.key}
+              </a>{' '}
+              <span className="blocker-state">
+                {blocker.unreadable ? 'unreadable, counted as open' : blocker.state}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {confirming ? (
+        <div className="confirm-inline" role="dialog" aria-label={`Start #${row.number} anyway`}>
+          <p>
+            Start #{row.number} anyway? It is blocked by {openBlockers.join(', ')}, which{' '}
+            {openBlockers.length === 1 ? 'is' : 'are'} still open. It cannot be merged until{' '}
+            {openBlockers.length === 1 ? 'it closes' : 'they close'}.
+          </p>
+          <button type="button" onClick={() => void start(true)}>
+            Start anyway
+          </button>
+          <button type="button" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+      {refusal ? (
+        <p className="issue-error" role="alert">
+          {refusal}
+        </p>
+      ) : failed ? (
+        <p className="issue-error" role="alert">
+          Could not start: {failed}
+        </p>
+      ) : null}
+    </li>
   )
 }

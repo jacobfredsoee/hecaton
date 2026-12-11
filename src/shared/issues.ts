@@ -37,6 +37,8 @@ export interface IssueRow {
   pullRequest: { number: number; url: string } | null
   /** From the "Blocked by" lines in its body. */
   blockers: BlockerView[]
+  /** The pair working on it, or the last one, if it failed or was stopped. */
+  pair: { id: string; status: PairStatus; error: string | null } | null
 }
 
 export type ForgeErrorKind =
@@ -49,11 +51,15 @@ export interface RepoIssuesStatus {
   error: { kind: ForgeErrorKind; message: string } | null
 }
 
+import type { PairStatus } from './pairs'
+
 export interface IssueListView {
   projectId: string
   /** True when the project has more than one repo, so rows show their repo. */
   showRepo: boolean
   repos: RepoIssuesStatus[]
+  /** A pair is working on it (design section 8). */
+  running: IssueRow[]
   ready: IssueRow[]
   /** At least one blocker is open. */
   blocked: IssueRow[]

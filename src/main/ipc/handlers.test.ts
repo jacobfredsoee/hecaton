@@ -6,6 +6,9 @@ import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { AgentService } from '../sessions/agents'
+import { SlotManager } from '../checkouts/slots'
+import { PairService } from '../pairs/service'
+import { appPaths } from '../platform/paths'
 import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
@@ -73,6 +76,24 @@ function setup(
     onChange: () => {},
     checkEnvironment: async () => []
   })
+  const dataDir = mkdtempSync(join(tmpdir(), 'hecaton-pairs-h-'))
+  const pairs = new PairService({
+    paths: appPaths(dataDir),
+    runner,
+    slots: () => new SlotManager({ file: join(dataDir, 'slots.json') }),
+    roles: () => [],
+    project: (id) => {
+      try {
+        const project = projects.project(id)
+        return { baseFolder: project.baseFolder, repos: project.repos, settings: project.settings }
+      } catch {
+        return null
+      }
+    },
+    issues: () => new Map(),
+    reportRuntime: { kind: 'node', script: '/x/report.cjs' },
+    onChange: () => {}
+  })
   const handlers = createHandlers({
     appInfo: { ...appInfo, development: options.development ?? true },
     environmentStatus: async () => environment,
@@ -81,7 +102,8 @@ function setup(
     projects,
     pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked),
     issues,
-    agents
+    agents,
+    pairs
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
@@ -365,5 +387,49 @@ describe('settings requests', () => {
     expect(
       await request('projects.updateSettings', { id: 'app', settings: { ...settings, token: 'x' } })
     ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+  })
+})
+
+describe('pair requests', () => {
+  it('lists no pairs at first', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('pairs.list', { projectId: 'app' })).toEqual({
+      ok: true,
+      value: { projectId: 'app', pairs: [] }
+    })
+  })
+
+  it('refuses to start a pair on an issue that is not in the list, with the reason', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('pairs.start', { projectId: 'app', issueKey: 'o/app#5' })).toEqual({
+      ok: true,
+      value: {
+        started: false,
+        reason: 'o/app#5 is not in the issue list. Refresh it and try again.'
+      }
+    })
+  })
+
+  it('refuses to stop a pair that is not running', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('pairs.stop', { projectId: 'app', pairId: 'pair-3' })).toEqual({
+      ok: true,
+      value: { stopped: false, reason: 'This pair is not running.' }
+    })
+  })
+
+  it.each([
+    ['an issue key with a path', 'pairs.start', { projectId: 'app', issueKey: '../x#1' }],
+    ['a made-up pair id', 'pairs.stop', { projectId: 'app', pairId: '../pair' }]
+  ])('rejects %s', async (_label, name, arg) => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request(name, arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
   })
 })

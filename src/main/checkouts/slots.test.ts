@@ -8,7 +8,7 @@ import {
   type RepoWithOrigin
 } from '../../../test/helpers/git'
 import type { Repo } from '../../shared/projects'
-import { DirtyCheckoutError, SlotLimitError, SlotManager } from './slots'
+import { DirtyCheckoutError, SlotLimitError, SlotManager, UnpushedBranchError } from './slots'
 
 let base: { path: string; cleanup(): void }
 let origin: RepoWithOrigin
@@ -205,5 +205,59 @@ describe('SlotManager', () => {
     alive.delete('team-2')
     expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
     expect(await slots.slots(repo)).toMatchObject([{ heldBy: null }])
+  })
+
+  it('frees a worktree by detaching it, leaving its files, changes and branch', async () => {
+    alive.add('team-1')
+    const slots = manager()
+    const slot = await slots.acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 1,
+      isTeamAlive
+    })
+    await slots.prepare(slot, repo, { number: 3, title: 'X' })
+    writeFileSync(join(slot.path, 'work.txt'), 'not committed')
+
+    await slots.free(slot, repo)
+    expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')
+    expect(readFileSync(join(slot.path, 'work.txt'), 'utf8')).toBe('not committed')
+    expect(git(repo.path, 'branch', '--list', 'hecaton/3-x')).toContain('hecaton/3-x')
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+  })
+
+  it('refuses to branch anew over a kept issue branch with commits not on origin', async () => {
+    alive.add('team-1').add('team-2')
+    const slots = manager()
+    const slot = await slots.acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    await slots.prepare(slot, repo, { number: 3, title: 'X' })
+    writeFileSync(join(slot.path, 'feature.txt'), 'work')
+    git(slot.path, 'add', 'feature.txt')
+    git(slot.path, 'commit', '--quiet', '-m', 'Work not pushed')
+    await slots.free(slot, repo)
+
+    // The same issue again, in the same slot or another.
+    const again = await slots.acquire({
+      repo,
+      team: 'team-2',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    const error = await slots
+      .prepare(again, repo, { number: 3, title: 'X' })
+      .catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(UnpushedBranchError)
+    expect((error as Error).message).toBe(
+      'The branch hecaton/3-x has 1 commit that is not on origin, so the app will not reset it. Push it, or delete it with git branch -D hecaton/3-x, then start again.'
+    )
+    expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-x')).toBe('Work not pushed')
   })
 })
