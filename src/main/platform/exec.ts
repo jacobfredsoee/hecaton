@@ -131,7 +131,7 @@ export function runWithEnvironment(
     }, timeoutMs)
 
     const onOutput = (buffer: OutputBuffer, chunk: Buffer): void => {
-      if (buffer.add(chunk)) return
+      if (settled || buffer.add(chunk)) return
       kill()
       finish({
         error: new CommandError(

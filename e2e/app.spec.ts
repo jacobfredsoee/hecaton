@@ -1,17 +1,10 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page
-} from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
+import { launchApp, PROJECT_ROOT } from './launch'
 
-// Launch the project folder, as `npm run dev` does, so Electron reads package.json
-// (name, version, and `main`, which points at the built app in out/).
-const projectRoot = join(__dirname, '..')
-const { version } = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')) as {
+const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
   version: string
 }
 
@@ -30,8 +23,7 @@ let app: ElectronApplication
 let page: Page
 
 test.beforeAll(async () => {
-  app = await electron.launch({ args: [projectRoot] })
-  page = await app.firstWindow()
+  ;({ app, page } = await launchApp())
 })
 
 test.afterAll(async () => {
@@ -139,4 +131,11 @@ test('delivers events to many subscribers without piling up listeners', async ()
   ])
 
   expect(warnings).toEqual([])
+})
+
+test('reads its command environment from the fake login shell, never your own', async () => {
+  const status = await page.evaluate(() =>
+    (globalThis as unknown as LooseWindow).hecaton.request('app.getEnvironment')
+  )
+  expect(status).toEqual({ ok: true, value: { source: 'login-shell', shell: FAKE_LOGIN_SHELL } })
 })

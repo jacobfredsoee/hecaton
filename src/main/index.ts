@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { registerIpc } from './ipc'
 import { createHandlers } from './ipc/handlers'
-import { startResolvingEnvironment } from './platform'
+import { environmentStatus, startResolvingEnvironment } from './platform'
 import { isAppPage } from './security'
 import { appPage, createMainWindow, hardenWebContents } from './window'
 
@@ -24,7 +24,10 @@ app.on('window-all-closed', () => app.quit())
 void app.whenReady().then(() => {
   const page = appPage()
   registerIpc(
-    createHandlers({ appInfo: { name: app.getName(), version: app.getVersion() } }),
+    createHandlers({
+      appInfo: { name: app.getName(), version: app.getVersion() },
+      environmentStatus
+    }),
     (url) => isAppPage(url, page)
   )
   createMainWindow()

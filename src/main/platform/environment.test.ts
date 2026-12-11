@@ -74,6 +74,16 @@ describe('resolveLoginEnvironment', () => {
     )
   })
 
+  it('keeps the environment a shell printed before it exited non-zero', async () => {
+    const resolved = await resolveLoginEnvironment({
+      shell: fakeShell('zsh'),
+      baseEnv: { ...BASE_ENV, FAKE_SHELL_MODE: 'fail-after' },
+      homeDir: tmpdir()
+    })
+    expect(resolved.source).toBe('login-shell')
+    expect(resolved.env['FAKE_SHELL_NAME']).toBe('zsh')
+  })
+
   it('falls back when the shell does not exist', async () => {
     const resolved = await resolveLoginEnvironment({
       shell: '/no/such/shell',

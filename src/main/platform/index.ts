@@ -6,7 +6,7 @@ import { app } from 'electron'
 import { appPaths, type AppPaths } from './paths'
 
 export { CommandError, run, type RunOptions, type RunResult } from './exec'
-export { commandEnvironment, startResolvingEnvironment } from './environment'
+export { commandEnvironment, environmentStatus, startResolvingEnvironment } from './environment'
 export { appendPrivateFile, ensurePrivateDir, writePrivateFile } from './files'
 export { safeId, type AppPaths } from './paths'
 export { versions, which, type ToolVersion } from './tools'

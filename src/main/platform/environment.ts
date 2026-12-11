@@ -5,7 +5,7 @@
 
 import { homedir, userInfo } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
-import { runWithEnvironment } from './exec'
+import { CommandError, runWithEnvironment } from './exec'
 
 export interface ResolvedEnvironment {
   env: NodeJS.ProcessEnv
@@ -83,6 +83,13 @@ export async function resolveLoginEnvironment(
     }
     return { env, source: 'login-shell', shell }
   } catch (error) {
+    // A config whose last line fails makes the shell exit non-zero after it
+    // printed the environment. That environment is still good.
+    if (error instanceof CommandError && error.kind === 'exited') {
+      const env = parseMarkedEnvironment(error.details.stdout ?? '')
+      if (env) return { env, source: 'login-shell', shell }
+    }
+    // Only the message: the error's stdout may hold the full environment, tokens included.
     return fallback(error instanceof Error ? error.message : String(error))
   }
 }
@@ -134,6 +141,17 @@ let resolution: Promise<ResolvedEnvironment> | undefined
 export function startResolvingEnvironment(options?: ResolveOptions): Promise<ResolvedEnvironment> {
   resolution = resolveLoginEnvironment(options)
   return resolution
+}
+
+/** Where the command environment came from, without its values. */
+export async function environmentStatus(): Promise<{
+  source: ResolvedEnvironment['source']
+  shell: string
+  reason?: string
+}> {
+  if (!resolution) return { source: 'fallback', shell: '', reason: 'not resolved yet' }
+  const { source, shell, reason } = await resolution
+  return reason === undefined ? { source, shell } : { source, shell, reason }
 }
 
 /** The environment commands run with. Waits for the startup resolution if it is still running. */

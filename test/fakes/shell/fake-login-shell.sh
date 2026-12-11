@@ -4,7 +4,9 @@
 # user on stdout, then runs the command it was given with -c.
 #
 # FAKE_SHELL_ARGS_FILE: write the arguments here, one per line.
-# FAKE_SHELL_MODE: "exit" fails, "hang" never returns, "silent" prints nothing.
+# FAKE_SHELL_MODE: "exit" fails, "hang" never returns, "silent" prints nothing,
+# "fail-after" runs the command, then exits non-zero like a config whose last
+# line fails.
 
 name=$(basename "$0")
 if [ -n "$FAKE_SHELL_ARGS_FILE" ]; then printf '%s\n' "$@" > "$FAKE_SHELL_ARGS_FILE"; fi
@@ -24,4 +26,8 @@ echo "Welcome to fake $name"
 PATH="/fake/$name/bin:$PATH"
 FAKE_SHELL_NAME="$name"
 export PATH FAKE_SHELL_NAME
+if [ "$FAKE_SHELL_MODE" = "fail-after" ]; then
+  /bin/sh -c "$4"
+  exit 4
+fi
 exec /bin/sh -c "$4"
