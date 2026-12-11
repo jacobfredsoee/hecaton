@@ -40,7 +40,10 @@ export interface AttachCommand {
 export interface SessionRunner {
   /** Starts a background session and returns its id. */
   start(options: StartOptions): Promise<string>
-  /** The app's own sessions: those whose name starts with `hecaton-`. */
+  /**
+   * The app's own sessions: those whose name starts with `hecaton-`. Stopped
+   * sessions are included, with a null status. A removed session is not.
+   */
   list(): Promise<SessionInfo[]>
   /** Stops a session. Its conversation is kept, and attaching resumes it. */
   stop(id: string): Promise<void>

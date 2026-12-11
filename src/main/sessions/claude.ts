@@ -54,8 +54,11 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     return started.id
   }
 
+  // With --all, stopped sessions are listed too, with no status. Without it
+  // they would vanish from the list, and the app could not tell a stopped
+  // session (attach resumes it) from one that is gone.
   async list(): Promise<SessionInfo[]> {
-    const { stdout } = await this.claude(['agents', '--json'], { timeoutMs: 15_000 })
+    const { stdout } = await this.claude(['agents', '--json', '--all'], { timeoutMs: 15_000 })
     return parseAgentsJson(stdout).filter((session) => session.name.startsWith(SESSION_PREFIX))
   }
 

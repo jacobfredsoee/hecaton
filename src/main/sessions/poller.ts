@@ -12,6 +12,8 @@ export class SessionPoller {
   private timer: ReturnType<typeof setTimeout> | undefined
   private last: string | undefined
   private running = false
+  // Bumped by every start and stop, so a loop from before a restart ends.
+  private generation = 0
 
   constructor(
     private readonly runner: SessionRunner,
@@ -22,11 +24,12 @@ export class SessionPoller {
   start(): void {
     if (this.running) return
     this.running = true
-    void this.tick()
+    void this.tick(++this.generation)
   }
 
   stop(): void {
     this.running = false
+    this.generation++
     clearTimeout(this.timer)
     this.timer = undefined
   }
@@ -44,14 +47,19 @@ export class SessionPoller {
     const key = JSON.stringify(sessions)
     if (key === this.last) return
     this.last = key
-    this.options.onChange(sessions)
+    try {
+      this.options.onChange(sessions)
+    } catch (error) {
+      // A listener that throws must not end polling.
+      this.options.onError?.(error)
+    }
   }
 
   // The next poll is planned after this one ends, so slow lists never overlap.
-  private async tick(): Promise<void> {
+  private async tick(generation: number): Promise<void> {
     await this.poll()
-    if (this.running) {
-      this.timer = setTimeout(() => void this.tick(), this.options.intervalMs ?? 3_000)
+    if (this.running && generation === this.generation) {
+      this.timer = setTimeout(() => void this.tick(generation), this.options.intervalMs ?? 3_000)
     }
   }
 }

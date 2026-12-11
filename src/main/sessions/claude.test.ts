@@ -86,14 +86,19 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     ])
   })
 
-  it('stops and removes a session', async () => {
+  it('lists a stopped session with no status, and a removed one not at all', async () => {
     const { runner, scenario, cwd } = setup()
     const id = await runner.start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hello.' })
     await runner.stop(id)
-    expect(await runner.list()).toEqual([])
-    expect(scenario.sessions()).toMatchObject([{ id, state: 'done' }])
+    expect(await runner.list()).toMatchObject([{ id, status: null, state: 'done' }])
+
     await runner.remove(id)
+    expect(await runner.list()).toEqual([])
     expect(scenario.sessions()).toEqual([])
+    expect(scenario.calls().filter((call) => call.args[0] === 'agents')).toMatchObject([
+      { args: ['agents', '--json', '--all'] },
+      { args: ['agents', '--json', '--all'] }
+    ])
   })
 
   it('reports a folder Claude Code does not trust yet, with the folder', async () => {

@@ -88,4 +88,50 @@ describe('SessionPoller', () => {
       vi.useRealTimers()
     }
   })
+
+  it('keeps polling when a listener throws, and reports the error', async () => {
+    vi.useFakeTimers()
+    try {
+      const runner = fakeRunner([[session('aaaaaaaa', 'busy')], [session('aaaaaaaa', 'idle')]])
+      const onError = vi.fn()
+      const poller = new SessionPoller(runner, {
+        intervalMs: 1000,
+        onChange: () => {
+          throw new Error('listener broke')
+        },
+        onError
+      })
+      poller.start()
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(runner.list).toHaveBeenCalledTimes(4)
+      expect(onError).toHaveBeenCalledWith(new Error('listener broke'))
+      poller.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('runs one loop after a quick stop and start during a slow list', async () => {
+    vi.useFakeTimers()
+    try {
+      let release: (() => void) | undefined
+      const runner = fakeRunner([[]])
+      vi.mocked(runner.list).mockImplementationOnce(
+        () => new Promise((done) => (release = () => done([])))
+      )
+      const poller = new SessionPoller(runner, { intervalMs: 1000, onChange: () => {} })
+      poller.start()
+      poller.stop()
+      poller.start()
+      release?.()
+      await vi.advanceTimersByTimeAsync(0)
+      const before = vi.mocked(runner.list).mock.calls.length
+      await vi.advanceTimersByTimeAsync(3000)
+      // One loop polls three times in 3 s; two loops would poll six times.
+      expect(vi.mocked(runner.list).mock.calls.length - before).toBe(3)
+      poller.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

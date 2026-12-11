@@ -315,7 +315,9 @@ run with the project's base folder as working directory.
   with one of your own roles: `hecaton-<project>-<role>-<n>`.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
-- **State** comes from `claude agents --json`, polled every few seconds.
+- **State** comes from `claude agents --json --all`, polled every few seconds.
+  `--all` keeps stopped sessions in the list, with no `status`, so a stopped
+  session (which `claude attach` resumes) is told apart from one that is gone.
 - **Terminal:** each visible session has a pseudo-terminal running
   `claude attach <id>`, drawn with xterm.js.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
