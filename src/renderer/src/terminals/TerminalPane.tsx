@@ -9,11 +9,25 @@ interface TerminalTab {
   exited: boolean
 }
 
-/** The middle pane: the open terminals, one visible at a time. */
-export function TerminalPane(): JSX.Element {
+export interface TerminalPaneProps {
+  /** Terminals the main process keeps for agents. They stay mounted, so switching is instant. */
+  agentTerminalIds: string[]
+  /** The agent terminal to show, if an agent is selected. */
+  visibleAgentTerminalId: string | null
+  /** What is shown, for the header: an agent label, or null. */
+  title: string | null
+  /** A selected agent that is stopped, with a way to resume it. */
+  stopped: { label: string; resume(): void } | null
+  /** The development terminal to show, if one is selected. */
+  visibleDevTerminalId: string | null
+  onSelectDevTerminal(id: string | null): void
+}
+
+/** The middle pane: the selected agent's terminal, and development terminals. */
+export function TerminalPane(props: TerminalPaneProps): JSX.Element {
+  const { agentTerminalIds, visibleAgentTerminalId, title, stopped, visibleDevTerminalId } = props
   const info = useAppInfo()
   const [tabs, setTabs] = useState<TerminalTab[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(
     () =>
@@ -23,9 +37,9 @@ export function TerminalPane(): JSX.Element {
     []
   )
 
-  const opened = (id: string, title: string): void => {
-    setTabs((current) => [...current, { id, title, exited: false }])
-    setSelected(id)
+  const opened = (id: string, tabTitle: string): void => {
+    setTabs((current) => [...current, { id, title: tabTitle, exited: false }])
+    props.onSelectDevTerminal(id)
   }
 
   const close = (tab: TerminalTab): void => {
@@ -33,8 +47,10 @@ export function TerminalPane(): JSX.Element {
     disposeTerminalInstance(tab.id)
     const remaining = tabs.filter((other) => other.id !== tab.id)
     setTabs(remaining)
-    if (selected === tab.id) setSelected(remaining.at(-1)?.id ?? null)
+    if (visibleDevTerminalId === tab.id) props.onSelectDevTerminal(remaining.at(-1)?.id ?? null)
   }
+
+  const nothingShown = !visibleAgentTerminalId && !visibleDevTerminalId && !stopped
 
   return (
     <section className="pane pane-terminal" aria-labelledby="terminal-heading">
@@ -42,14 +58,19 @@ export function TerminalPane(): JSX.Element {
         <h2 id="terminal-heading" className="pane-title">
           Terminal
         </h2>
+        {title ? <span className="terminal-title">{title}</span> : null}
         <div className="terminal-tabs" role="tablist" aria-label="Open terminals">
           {tabs.map((tab) => (
-            <div key={tab.id} className="terminal-tab" data-selected={tab.id === selected}>
+            <div
+              key={tab.id}
+              className="terminal-tab"
+              data-selected={tab.id === visibleDevTerminalId}
+            >
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab.id === selected}
-                onClick={() => setSelected(tab.id)}
+                aria-selected={tab.id === visibleDevTerminalId}
+                onClick={() => props.onSelectDevTerminal(tab.id)}
               >
                 {tab.title}
                 {tab.exited ? ' (exited)' : ''}
@@ -68,9 +89,20 @@ export function TerminalPane(): JSX.Element {
         {info?.development ? <DevTerminalOpener onOpened={opened} /> : null}
       </div>
       <div className="terminal-stack">
-        {tabs.length === 0 ? <p className="placeholder">No session selected.</p> : null}
+        {nothingShown ? <p className="placeholder">No session selected.</p> : null}
+        {stopped && !visibleAgentTerminalId ? (
+          <div className="terminal-stopped">
+            <p>{stopped.label} is stopped. Its conversation is kept.</p>
+            <button type="button" className="pane-action" onClick={stopped.resume}>
+              Resume
+            </button>
+          </div>
+        ) : null}
+        {agentTerminalIds.map((id) => (
+          <TerminalView key={id} id={id} visible={id === visibleAgentTerminalId} />
+        ))}
         {tabs.map((tab) => (
-          <TerminalView key={tab.id} id={tab.id} visible={tab.id === selected} />
+          <TerminalView key={tab.id} id={tab.id} visible={tab.id === visibleDevTerminalId} />
         ))}
       </div>
     </section>

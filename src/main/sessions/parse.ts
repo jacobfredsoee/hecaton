@@ -6,11 +6,12 @@ import type { SessionInfo } from './runner'
 // eslint-disable-next-line no-control-regex -- terminal escape codes
 const ESCAPES = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g
 
-/** The id and name from `claude --bg` output: `backgrounded · <id> · <name>`. */
+/**
+ * The id and name from `claude --bg` output: `backgrounded · <id> · <name>`.
+ * Without a prompt the line ends in a note: `<name> (idle — send a prompt to start)`.
+ */
 export function parseStartOutput(output: string): { id: string; name: string } | null {
-  const match = /backgrounded\s+·\s+([0-9a-f]{8})\s+·\s+(\S.*?)\s*$/m.exec(
-    output.replace(ESCAPES, '')
-  )
+  const match = /backgrounded\s+·\s+([0-9a-f]{8})\s+·\s+(\S+)/m.exec(output.replace(ESCAPES, ''))
   return match ? { id: match[1] ?? '', name: match[2] ?? '' } : null
 }
 

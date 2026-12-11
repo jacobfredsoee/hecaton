@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { IssueListService } from '../forge/issue-list'
+import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import { CommandError } from '../platform/exec'
 import { UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
@@ -21,6 +22,7 @@ export interface HandlerContext {
   /** Shows the system folder picker. Null when cancelled. */
   pickFolder(): Promise<string | null>
   issues: IssueListService
+  agents: AgentService
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -28,7 +30,11 @@ const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues } = context
+  const { terminals, projects, issues, agents } = context
+  const sessionArg = z.strictObject({
+    projectId: projectArg.shape.id,
+    sessionId: z.string().regex(/^[0-9a-f]{8}$/)
+  })
   return {
     'app.getInfo': {
       arg: z.undefined(),
@@ -122,7 +128,42 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         void issues.refresh(projectId)
         return null
       }
+    },
+    'agents.list': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: ({ projectId }) => {
+        requireProject(projects, projectId)
+        return agents.view(projectId)
+      }
+    },
+    'agents.newChat': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: ({ projectId }) => withAgent(() => agents.newChat(projectId))
+    },
+    'agents.stop': {
+      arg: sessionArg,
+      handle: ({ projectId, sessionId }) =>
+        withAgent(() => agents.stopSession(projectId, sessionId)).then(() => null)
+    },
+    'agents.remove': {
+      arg: sessionArg,
+      handle: ({ projectId, sessionId }) =>
+        withAgent(() => agents.removeSession(projectId, sessionId)).then(() => null)
+    },
+    'agents.resume': {
+      arg: sessionArg,
+      handle: ({ projectId, sessionId }) =>
+        withAgent(() => agents.resumeSession(projectId, sessionId)).then(() => null)
     }
+  }
+}
+
+async function withAgent<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action()
+  } catch (error) {
+    if (error instanceof UnknownAgentError) throw new IpcFailure('not-found', error.message)
+    throw error
   }
 }
 

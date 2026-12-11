@@ -1,0 +1,240 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fakePtySpawner } from '../../../test/helpers/fake-pty'
+import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
+import { AgentService, badgeFor, chatNumber } from './agents'
+import { SESSION_ENV } from './runner'
+import { TerminalManager } from './terminals'
+
+describe('badgeFor', () => {
+  it.each([
+    [{ status: 'busy', state: 'working', waitingFor: null }, 'working'],
+    [{ status: 'idle', state: 'done', waitingFor: null }, 'idle'],
+    [{ status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' }, 'permission prompt'],
+    [{ status: 'waiting', state: 'blocked', waitingFor: 'input' }, 'waiting: input'],
+    [{ status: null, state: 'done', waitingFor: null }, 'stopped'],
+    [{ status: 'hibernating', state: 'deep', waitingFor: null }, 'hibernating: deep'],
+    [{ status: 'odd', state: null, waitingFor: null }, 'odd']
+  ])('shows %j as %j', (session, badge) => {
+    expect(badgeFor(session)).toBe(badge)
+  })
+})
+
+describe('chatNumber', () => {
+  it('matches only the chats of exactly this project', () => {
+    expect(chatNumber('app', 'hecaton-app-chat-3')).toBe(3)
+    expect(chatNumber('app', 'hecaton-app-2-chat-1')).toBeNull()
+    expect(chatNumber('app', 'hecaton-app-app-3-worker')).toBeNull()
+    expect(chatNumber('probe', 'hecaton-probe-brief')).toBeNull()
+    expect(chatNumber('a.b', 'hecaton-axb-chat-1')).toBeNull()
+  })
+})
+
+function setup() {
+  const runner = new FakeSessionRunner()
+  const pty = fakePtySpawner()
+  const exits: string[] = []
+  const holder: { service?: AgentService } = {}
+  const terminals = new TerminalManager(pty.spawn, {
+    data: () => {},
+    exit: (id) => {
+      exits.push(id)
+      holder.service?.terminalExited(id)
+    }
+  })
+  const onChange = vi.fn()
+  const checkEnvironment = vi.fn(async () => [
+    'gh is not signed in. Run gh auth login in a terminal.'
+  ])
+  const projects: Record<string, { id: string; baseFolder: string }> = {
+    app: { id: 'app', baseFolder: '/code/app' },
+    web: { id: 'web', baseFolder: '/code/web' }
+  }
+  const service = new AgentService({
+    runner,
+    terminals,
+    project: (id) => projects[id] ?? null,
+    onChange,
+    checkEnvironment
+  })
+  holder.service = service
+  return { runner, pty, terminals, service, onChange, checkEnvironment, exits }
+}
+
+describe('AgentService', () => {
+  it('starts numbered chats in the base folder with no prompt, and attaches a terminal to each', async () => {
+    const { runner, pty, service } = setup()
+    await service.selectProject('app')
+    await service.newChat('app')
+    await service.newChat('app')
+
+    expect(runner.started).toEqual([
+      { name: 'hecaton-app-chat-1', cwd: '/code/app' },
+      { name: 'hecaton-app-chat-2', cwd: '/code/app' }
+    ])
+    const view = service.view('app')
+    expect(view.agents.map(({ label, badge, stopped }) => ({ label, badge, stopped }))).toEqual([
+      { label: 'Chat 1', badge: 'idle', stopped: false },
+      { label: 'Chat 2', badge: 'idle', stopped: false }
+    ])
+    expect(view.agents.every((agent) => agent.terminalId !== null)).toBe(true)
+    expect(pty.started.map((terminal) => terminal.options)).toMatchObject([
+      {
+        command: 'claude',
+        args: ['attach', runner.sessions[0]?.id],
+        cwd: '/code/app',
+        env: SESSION_ENV
+      },
+      {
+        command: 'claude',
+        args: ['attach', runner.sessions[1]?.id],
+        cwd: '/code/app',
+        env: SESSION_ENV
+      }
+    ])
+  })
+
+  it('finds chats from an earlier run, and leaves other sessions alone', async () => {
+    const { runner, service } = setup()
+    runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-4', status: 'busy', state: 'working' })
+    runner.add({ id: 'aaaaaaa2', name: 'hecaton-web-chat-1' })
+    runner.add({ id: 'aaaaaaa3', name: 'hecaton-probe-brief' })
+    service.start()
+    await service.selectProject('app')
+    await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(1))
+    expect(service.view('app').agents[0]).toMatchObject({ label: 'Chat 4', badge: 'working' })
+    await service.newChat('app')
+    expect(runner.started.at(-1)?.name).toBe('hecaton-app-chat-5')
+    service.stop()
+  })
+
+  it('shows a stopped chat without a terminal, and resumes it on request', async () => {
+    const { runner, pty, service } = setup()
+    await service.selectProject('app')
+    const { sessionId } = await service.newChat('app')
+    await service.stopSession('app', sessionId ?? '')
+
+    expect(service.view('app').agents[0]).toMatchObject({
+      badge: 'stopped',
+      terminalId: null,
+      stopped: true
+    })
+    expect(pty.started[0]?.killed).toBe(true)
+
+    await service.resumeSession('app', sessionId ?? '')
+    expect(service.view('app').agents[0]?.terminalId).not.toBeNull()
+    expect(pty.started).toHaveLength(2)
+    expect(runner.sessions[0]?.status).toBeNull()
+  })
+
+  it('lets go of the terminals of a project that is no longer selected', async () => {
+    const { pty, service } = setup()
+    await service.selectProject('app')
+    await service.newChat('app')
+    await service.selectProject('web')
+    expect(pty.started[0]?.killed).toBe(true)
+    expect(service.view('app').agents[0]?.terminalId).toBeNull()
+  })
+
+  it('opens an interactive claude to trust the folder, and starts the chat when it ends', async () => {
+    const { runner, pty, service } = setup()
+    runner.untrusted.add('/code/app')
+    await service.selectProject('app')
+
+    const result = await service.newChat('app')
+    expect(result.sessionId).toBeNull()
+    expect(result.trustTerminalId).not.toBeNull()
+    expect(service.view('app').trust).toEqual({
+      folder: '/code/app',
+      terminalId: result.trustTerminalId
+    })
+    expect(pty.started[0]?.options).toMatchObject({
+      command: 'claude',
+      args: [],
+      cwd: '/code/app',
+      env: SESSION_ENV
+    })
+
+    // You accept the trust prompt and the interactive claude ends.
+    runner.untrusted.delete('/code/app')
+    pty.started[0]?.exit({ exitCode: 0, signal: null })
+    await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(1))
+    expect(service.view('app').trust).toBeNull()
+  })
+
+  it('says so and opens no new prompt when the trust prompt ends without trusting', async () => {
+    const { runner, pty, service } = setup()
+    runner.untrusted.add('/code/app')
+    await service.selectProject('app')
+    await service.newChat('app')
+
+    // No is the default answer: the interactive claude ends, still untrusted.
+    pty.started[0]?.exit({ exitCode: 1, signal: null })
+    await vi.waitFor(() =>
+      expect(service.view('app').error).toBe(
+        'Claude Code still does not trust /code/app. Press New chat to be asked again.'
+      )
+    )
+    expect(service.view('app').trust).toBeNull()
+    expect(pty.started).toHaveLength(1)
+    expect(runner.sessions).toEqual([])
+  })
+
+  it('starts the chat from an open trust prompt, and closes that terminal', async () => {
+    const { runner, pty, service } = setup()
+    runner.untrusted.add('/code/app')
+    await service.selectProject('app')
+    await service.newChat('app')
+
+    // Start chat before trusting: the prompt stays, nothing new opens.
+    expect(await service.newChat('app')).toEqual({
+      sessionId: null,
+      trustTerminalId: service.view('app').trust?.terminalId
+    })
+    expect(service.view('app').error).toContain('Choose Yes in the terminal')
+    expect(pty.started).toHaveLength(1)
+
+    // You choose Yes; the real claude goes on running. Start chat again.
+    runner.untrusted.delete('/code/app')
+    const result = await service.newChat('app')
+    expect(result.sessionId).not.toBeNull()
+    expect(pty.started[0]?.killed).toBe(true)
+    expect(service.view('app').trust).toBeNull()
+    expect(service.view('app').error).toBeNull()
+    expect(service.view('app').agents).toHaveLength(1)
+  })
+
+  it('opens one attach terminal per session even when syncs overlap', async () => {
+    const { runner, pty, service } = setup()
+    runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'busy', state: 'working' })
+    service.start()
+    await Promise.all([service.selectProject('app'), service.newChat('app')])
+    await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(2))
+    const attaches = pty.started.filter((terminal) => terminal.options.args[0] === 'attach')
+    expect(attaches.map((terminal) => terminal.options.args[1]).sort()).toEqual(
+      [...new Set(attaches.map((terminal) => terminal.options.args[1]))].sort()
+    )
+    expect(attaches).toHaveLength(2)
+    service.stop()
+  })
+
+  it('checks the environment once per project and reports what is missing', async () => {
+    const { service, checkEnvironment } = setup()
+    expect(service.view('app').problems).toBeNull()
+    await service.selectProject('app')
+    await service.selectProject('web')
+    await service.selectProject('app')
+    expect(checkEnvironment).toHaveBeenCalledTimes(2)
+    expect(service.view('app').problems).toEqual([
+      'gh is not signed in. Run gh auth login in a terminal.'
+    ])
+  })
+
+  it('refuses to stop or remove a session that is not one of its chats', async () => {
+    const { runner, service } = setup()
+    runner.add({ id: 'aaaaaaa3', name: 'hecaton-probe-brief' })
+    await service.selectProject('app')
+    await expect(service.stopSession('app', 'aaaaaaa3')).rejects.toThrow('No chat aaaaaaa3')
+    await expect(service.removeSession('app', 'aaaaaaa3')).rejects.toThrow('No chat')
+    expect(runner.sessions).toHaveLength(1)
+  })
+})

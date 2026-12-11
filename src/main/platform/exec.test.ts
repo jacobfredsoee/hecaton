@@ -142,7 +142,7 @@ describe('the fakes', () => {
   it('are what `gh` and `claude` resolve to', async () => {
     scenario = createFakeScenario()
     for (const program of ['gh', 'claude']) {
-      const error = await failure(run(program, ['--version'], { env: scenario.env }))
+      const error = await failure(run(program, ['no-such-command'], { env: scenario.env }))
       expect(error.details.stderr).toContain(`fake ${program}: no rule`)
     }
   })

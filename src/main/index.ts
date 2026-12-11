@@ -2,12 +2,16 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { homedir } from 'node:os'
 import { emitEvent, registerIpc } from './ipc'
 import { IssueListService } from './forge/issue-list'
+import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { createHandlers } from './ipc/handlers'
-import { environmentStatus, startResolvingEnvironment, userDataPaths } from './platform'
+import { environmentStatus, startResolvingEnvironment, userDataPaths, versions } from './platform'
 import { spawnPty } from './platform/pty'
-import { ProjectStore } from './projects/store'
+import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
+import { AgentService } from './sessions/agents'
+import { environmentProblems } from './sessions/checks'
+import { ClaudeBackgroundRunner } from './sessions/claude'
 import { TerminalManager } from './sessions/terminals'
 import { appPage, createMainWindow, hardenWebContents } from './window'
 
@@ -22,9 +26,14 @@ void startResolvingEnvironment().then((resolved) => {
   }
 })
 
+let agents: AgentService | undefined
+
 const terminals = new TerminalManager(spawnPty, {
   data: (id, data) => emitEvent('terminal.data', { id, data }),
-  exit: (id, exitCode, signal) => emitEvent('terminal.exit', { id, exitCode, signal })
+  exit: (id, exitCode, signal) => {
+    emitEvent('terminal.exit', { id, exitCode, signal })
+    agents?.terminalExited(id)
+  }
 })
 
 app.on('web-contents-created', (_event, contents) => hardenWebContents(contents))
@@ -32,7 +41,11 @@ app.on('web-contents-created', (_event, contents) => hardenWebContents(contents)
 // Hecaton has one window. Closing it quits the app on every platform.
 app.on('window-all-closed', () => app.quit())
 
-app.on('will-quit', () => terminals.closeAll())
+// Ends the attach terminals only. The sessions keep running and are found again on the next start.
+app.on('will-quit', () => {
+  agents?.stop()
+  terminals.closeAll()
+})
 
 async function pickFolder(): Promise<string | null> {
   const options: Electron.OpenDialogOptions = {
@@ -48,8 +61,37 @@ async function pickFolder(): Promise<string | null> {
 }
 
 void app.whenReady().then(async () => {
+  // The services look projects up by id, through this function, so they can be
+  // created before the store that answers it.
+  const registry: { projects?: ProjectStore } = {}
+  const findProject = (projectId: string): Project | null => {
+    try {
+      return registry.projects?.project(projectId) ?? null
+    } catch {
+      return null
+    }
+  }
+
+  const issues = new IssueListService({
+    forge: new GhCliForge(),
+    project: (projectId) => {
+      const project = findProject(projectId)
+      return project ? { repos: project.repos, hiddenLabels: project.settings.hiddenLabels } : null
+    },
+    onChange: (view) => emitEvent('issues.changed', view)
+  })
+
+  const agentService = new AgentService({
+    runner: new ClaudeBackgroundRunner(),
+    terminals,
+    project: findProject,
+    onChange: (view) => emitEvent('agents.changed', view),
+    checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn())
+  })
+  agents = agentService
+
   let listedFor = ''
-  const projects: ProjectStore = new ProjectStore(userDataPaths().projectsFile, {
+  const store = new ProjectStore(userDataPaths().projectsFile, {
     onChange: (state) => {
       emitEvent('projects.changed', state)
       // A newly selected project, or a rescan that changed its repos, gets a fresh list.
@@ -57,22 +99,12 @@ void app.whenReady().then(async () => {
       const key = selected ? JSON.stringify([selected.id, selected.repos]) : ''
       if (selected && key !== listedFor) void issues.refresh(selected.id)
       listedFor = key
+      void agentService.selectProject(state.selectedProjectId)
     },
     log: (message) => console.warn(message)
   })
-  const issues: IssueListService = new IssueListService({
-    forge: new GhCliForge(),
-    project: (projectId) => {
-      try {
-        const { repos, settings } = projects.project(projectId)
-        return { repos, hiddenLabels: settings.hiddenLabels }
-      } catch {
-        return null
-      }
-    },
-    onChange: (view) => emitEvent('issues.changed', view)
-  })
-  await projects.load().catch((error: unknown) => console.error('Loading projects failed:', error))
+  registry.projects = store
+  await store.load().catch((error: unknown) => console.error('Loading projects failed:', error))
 
   const page = appPage()
   registerIpc(
@@ -81,9 +113,10 @@ void app.whenReady().then(async () => {
       environmentStatus,
       terminals,
       homeDir: homedir(),
-      projects,
+      projects: store,
       pickFolder,
-      issues
+      issues,
+      agents: agentService
     }),
     (url) => isAppPage(url, page)
   )
@@ -93,7 +126,7 @@ void app.whenReady().then(async () => {
   // window comes back into focus, but not more than every 15 seconds.
   let lastRefresh = 0
   const refreshSelected = (minimumGapMs: number): void => {
-    const id = projects.state().selectedProjectId
+    const id = store.state().selectedProjectId
     if (!id || Date.now() - lastRefresh < minimumGapMs) return
     lastRefresh = Date.now()
     void issues.refresh(id)
@@ -101,6 +134,10 @@ void app.whenReady().then(async () => {
   setInterval(() => refreshSelected(0), 60_000)
   window.on('focus', () => refreshSelected(15_000))
 
+  // Sessions are watched from the start, so the app finds the ones from its last run.
+  agentService.start()
+  void agentService.selectProject(store.state().selectedProjectId)
+
   // Repos may have been added, removed or moved since the last run.
-  void projects.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
+  void store.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
 })

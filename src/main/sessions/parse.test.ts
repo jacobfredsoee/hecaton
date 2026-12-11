@@ -23,6 +23,12 @@ describe('parseStartOutput', () => {
     })
   })
 
+  it('reads the name without the note a start without a prompt adds', () => {
+    const output =
+      'backgrounded · 3da89382 · hecaton-probe-noprompt (idle — send a prompt to start)\n'
+    expect(parseStartOutput(output)).toEqual({ id: '3da89382', name: 'hecaton-probe-noprompt' })
+  })
+
   it.each(['', 'Error: something else', 'backgrounded · XYZ · name'])(
     'finds nothing in %j',
     (output) => {

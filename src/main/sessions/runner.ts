@@ -23,8 +23,8 @@ export interface StartOptions {
   /** Must start with `hecaton-`. */
   name: string
   cwd: string
-  /** The first prompt. */
-  kickoff: string
+  /** The first prompt. Without one the session starts idle and waits (design section 4). */
+  kickoff?: string
   /** A file whose text is added to the system prompt: the session's brief. */
   briefFile?: string
 }

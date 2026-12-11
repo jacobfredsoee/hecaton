@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
+import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
+import { AgentService } from '../sessions/agents'
 import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
@@ -57,6 +59,20 @@ function setup(
     },
     onChange: () => {}
   })
+  const runner = new FakeSessionRunner()
+  const agents = new AgentService({
+    runner,
+    terminals,
+    project: (id) => {
+      try {
+        return projects.project(id)
+      } catch {
+        return null
+      }
+    },
+    onChange: () => {},
+    checkEnvironment: async () => []
+  })
   const handlers = createHandlers({
     appInfo: { ...appInfo, development: options.development ?? true },
     environmentStatus: async () => environment,
@@ -64,11 +80,12 @@ function setup(
     homeDir: '/Users/someone',
     projects,
     pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked),
-    issues
+    issues,
+    agents
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started, forge, issues }
+  return { request, started: fake.started, forge, issues, runner, agents }
 }
 
 describe('app.getInfo', () => {
@@ -234,6 +251,54 @@ describe('issue requests', () => {
     expect(await setup().request('issues.list', { projectId: 'nope' })).toMatchObject({
       ok: false,
       error: { code: 'not-found' }
+    })
+  })
+})
+
+describe('agent requests', () => {
+  it('starts a chat, lists it, stops it and removes it', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    expect(await request('agents.newChat', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { sessionId: expect.stringMatching(/^[0-9a-f]{8}$/), trustTerminalId: null }
+    })
+    const sessionId = runner.sessions[0]?.id ?? ''
+    expect(await request('agents.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { agents: [{ sessionId, label: 'Chat 1', badge: 'idle' }] }
+    })
+    expect(await request('agents.stop', { projectId: 'app', sessionId })).toEqual({
+      ok: true,
+      value: null
+    })
+    expect(await request('agents.remove', { projectId: 'app', sessionId })).toEqual({
+      ok: true,
+      value: null
+    })
+    expect(runner.sessions).toEqual([])
+  })
+
+  it('refuses a session that is not one of the project chats', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    runner.add({ id: 'cccccccc', name: 'my-own-session' })
+    expect(await request('agents.stop', { projectId: 'app', sessionId: 'cccccccc' })).toMatchObject(
+      {
+        ok: false,
+        error: { code: 'not-found' }
+      }
+    )
+    expect(runner.sessions[0]?.status).toBe('idle')
+  })
+
+  it.each([
+    ['a bad session id', 'agents.stop', { projectId: 'app', sessionId: '--all' }],
+    ['no project', 'agents.newChat', {}]
+  ])('rejects %s', async (_label, name, arg) => {
+    expect(await setup().request(name, arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
     })
   })
 })

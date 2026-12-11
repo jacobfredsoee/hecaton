@@ -19,6 +19,12 @@
 // <dir>/claude-sessions.json. Folders listed in <dir>/claude-untrusted.json are
 // refused as Claude Code refuses a folder you have not trusted.
 //
+// Without a rule, `claude attach <id>` prints `Attached to <name> (<id>)` and
+// answers every line it reads with `<name> heard: <line>`. Plain `claude` in an
+// untrusted folder asks the trust question: Enter means "No, exit", as in the
+// real one, and typing `yes` trusts the folder and goes on running.
+// `--version` and `gh auth status` answer as a working, signed-in install.
+//
 // Each call also records which Claude Code session markers (CLAUDECODE,
 // CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT) were in its environment, as `markers`.
 
@@ -44,6 +50,7 @@ function main(program) {
 
   const rule = loadRules(dir, program).find((candidate) => matches(candidate, args))
   if (!rule && program === 'claude' && fakeSessions(dir, args)) return
+  if (!rule && fakeDefaults(dir, program, args)) return
   if (!rule) {
     fs.writeSync(2, `fake ${program}: no rule for arguments ${JSON.stringify(args)}\n`)
     process.exit(NO_RULE_EXIT_CODE)
@@ -56,6 +63,59 @@ function main(program) {
   process.exit(rule.exitCode ?? 0)
 }
 
+// Answers that need no rule. Returns false when there is none for these arguments.
+function fakeDefaults(dir, program, args) {
+  if (args.length === 1 && args[0] === '--version') {
+    fs.writeSync(
+      1,
+      program === 'gh' ? 'gh version 2.83.0 (fake)\n' : '2.1.332 (Claude Code, fake)\n'
+    )
+    process.exit(0)
+  }
+  if (program === 'gh' && args[0] === 'auth' && args[1] === 'status') {
+    fs.writeSync(1, 'github.com\n  ✓ Logged in to github.com account fake-user\n')
+    process.exit(0)
+  }
+  if (program === 'claude' && args.length === 0) {
+    const untrustedFile = path.join(dir, 'claude-untrusted.json')
+    const untrusted = fs.existsSync(untrustedFile)
+      ? JSON.parse(fs.readFileSync(untrustedFile, 'utf8'))
+      : []
+    if (!untrusted.includes(process.cwd())) {
+      fs.writeSync(1, 'fake interactive claude\n')
+      process.exit(0)
+    }
+    // Like the real prompt (design section 4): Enter takes the default, "No,
+    // exit". Typing "yes" trusts the folder, and claude then goes on as an
+    // interactive session instead of exiting.
+    fs.writeSync(
+      1,
+      `Do you trust the files in ${process.cwd()}? Type yes to trust it. Enter means No, exit.\n`
+    )
+    const lines = require('node:readline').createInterface({ input: process.stdin })
+    let trusted = false
+    lines.on('line', (line) => {
+      if (trusted) {
+        fs.writeSync(1, `fake interactive claude heard: ${line}\n`)
+        return
+      }
+      if (line.trim().toLowerCase() !== 'yes') {
+        fs.writeSync(1, "Claude Code didn't start because this folder isn't trusted.\n")
+        process.exit(1)
+      }
+      trusted = true
+      fs.writeFileSync(
+        untrustedFile,
+        JSON.stringify(untrusted.filter((folder) => folder !== process.cwd()))
+      )
+      fs.writeSync(1, 'Folder trusted. Welcome to fake interactive claude.\n')
+    })
+    lines.on('close', () => process.exit(0))
+    return true
+  }
+  return false
+}
+
 // Background sessions. Returns false when the arguments are not a session command.
 function fakeSessions(dir, args) {
   const file = path.join(dir, 'claude-sessions.json')
@@ -66,6 +126,23 @@ function fakeSessions(dir, args) {
   const fail = (message) => {
     fs.writeSync(2, `${message}\n`)
     process.exit(1)
+  }
+
+  if (args[0] === 'attach' && args.length === 2) {
+    const session = store.sessions.find((candidate) => candidate.id === args[1])
+    if (!session) fail(`No background session ${args[1]}`)
+    if (session.status === undefined) {
+      // Attaching resumes a stopped session (design section 4).
+      session.status = 'idle'
+      session.state = 'done'
+      save()
+    }
+    fs.writeSync(1, `Attached to ${session.name} (${session.id})\n`)
+    require('node:readline')
+      .createInterface({ input: process.stdin })
+      .on('line', (line) => fs.writeSync(1, `${session.name} heard: ${line}\n`))
+      .on('close', () => process.exit(0))
+    return true
   }
 
   if (args[0] === '--bg') {
@@ -84,6 +161,10 @@ function fakeSessions(dir, args) {
     }
     const id = (0xa0000000 + store.next).toString(16).slice(-8)
     const name = option('--name') ?? `session-${store.next}`
+    const optionsWithValues = new Set(['--name', '--append-system-prompt-file'])
+    const prompt = args
+      .slice(1)
+      .find((arg, i, rest) => !arg.startsWith('--') && !optionsWithValues.has(rest[i - 1]))
     store.next += 1
     store.sessions.push({
       pid: 50000 + store.next,
@@ -93,13 +174,15 @@ function fakeSessions(dir, args) {
       startedAt: Date.now(),
       sessionId: `${id}-0000-4000-8000-000000000000`,
       name,
-      status: 'busy',
-      state: 'working'
+      // Without a prompt a session waits idle (design section 4).
+      status: prompt ? 'busy' : 'idle',
+      state: prompt ? 'working' : 'blocked'
     })
     save()
+    const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
       1,
-      `backgrounded · ${id} · ${name}\n  claude agents             list sessions\n  claude attach ${id}    open in this terminal\n`
+      `backgrounded · ${id} · ${name}${note}\n  claude agents             list sessions\n  claude attach ${id}    open in this terminal\n`
     )
     process.exit(0)
   }
