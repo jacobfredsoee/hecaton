@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { BlockerView } from '../../shared/issues'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary, CheckRun, PullRequestInfo, Review } from '../forge/forge'
-import { computeGates, type GatesInput } from './gates'
+import { clockTime, computeGates, NO_CHECKS_WAIT_MS, type GatesInput } from './gates'
 
 const HEAD = 'def5678901234567890123456789012345678901'
+const NOW = Date.UTC(2026, 11, 12, 18, 37)
 const OLD = 'abc1234901234567890123456789012345678901'
 
 const pr: PullRequestInfo = {
@@ -73,6 +74,8 @@ function input(change: Partial<GatesInput>): GatesInput {
     review: { kind: 'comment' },
     blockers: [],
     pipeline: { status: 'passed', headSha: 'aaa', url: 'u' },
+    headSeenAt: NOW - 60 * 60_000,
+    now: NOW,
     defaultBranch: 'main',
     ...change
   }
@@ -257,12 +260,6 @@ describe('computeGates', () => {
         false,
         'Failed: Checks, E2E.'
       ],
-      [
-        'no checks at all',
-        { checks: { summary: 'none', requiredOnly: false, checks: [] } },
-        false,
-        'No checks have reported on the head commit yet.'
-      ],
       ['checks that could not be read', { checks: null }, false, 'The checks could not be read.'],
       [
         'a conflict',
@@ -296,6 +293,53 @@ describe('computeGates', () => {
       ]
     ] as [string, Partial<GatesInput>, boolean, string][])('%s', (_, change, open, reason) => {
       expect(gateOf('checks', change)).toEqual({ open, reason })
+    })
+  })
+
+  describe('Checks with no checks at all (decided on #20)', () => {
+    const none: ChecksSummary = { summary: 'none', requiredOnly: false, checks: [] }
+
+    it('waits five minutes from when the head commit was first seen, and says until when', () => {
+      const seen = NOW - 2 * 60_000
+      expect(gateOf('checks', { checks: none, headSeenAt: seen })).toEqual({
+        open: false,
+        reason: `No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
+      })
+    })
+
+    it('counts no checks as passed after five minutes', () => {
+      expect(gateOf('checks', { checks: none, headSeenAt: NOW - NO_CHECKS_WAIT_MS })).toEqual({
+        open: true,
+        reason: 'No checks ran on the head commit, so there is nothing to wait for.'
+      })
+    })
+
+    it('still waits for an old commit that was only just seen: its own date does not count', () => {
+      // The input has no commit date at all: only when the app first saw it.
+      expect(gateOf('checks', { checks: none, headSeenAt: NOW }).open).toBe(false)
+      expect(gateOf('checks', { checks: none, headSeenAt: null }).open).toBe(false)
+    })
+
+    it('handles a check that appears within the five minutes as usual', () => {
+      const seen = NOW - 60_000
+      expect(
+        gateOf('checks', {
+          headSeenAt: seen,
+          checks: { summary: 'running', requiredOnly: false, checks: [run('CI', 'pending')] }
+        })
+      ).toEqual({ open: false, reason: 'Still running: CI.' })
+      expect(
+        gateOf('checks', {
+          headSeenAt: seen,
+          checks: { summary: 'passed', requiredOnly: false, checks: [run('CI', 'pass')] }
+        })
+      ).toEqual({ open: true, reason: 'The one check passed, and there are no conflicts.' })
+    })
+
+    it('keeps the conflict rules after the five minutes', () => {
+      expect(
+        gateOf('checks', { checks: none, pullRequest: { ...pr, conflicts: 'conflicting' } })
+      ).toEqual({ open: false, reason: 'The pull request has conflicts.' })
     })
   })
 

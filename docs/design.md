@@ -728,9 +728,13 @@ with its reason. Details:
   review account, only that account's latest approval or change request counts,
   and comments are ignored. Every role posts as that one account.
 - **Checks** is closed while GitHub has not worked out whether there are
-  conflicts, and while no check has reported on the head commit at all.
-  Whether "no checks" should open the gate after a while, for a repo with no
-  CI, is an open question for Jacob (#20).
+  conflicts. When no check at all has reported on the head commit, it counts
+  as running until the app has known that head commit for five minutes, then
+  as passed ("No checks ran on the head commit, so there is nothing to wait
+  for."), so a repo with no CI can still be merged. The five minutes count from
+  when the app first saw the head commit, not from the commit's own date, and
+  start again after the app restarts. A check that appears in that time counts
+  as usual. Decided by Jacob on 2026-12-12 (#20, #62).
 - **Blockers**: a blocker that cannot be read counts as open. If the issue is
   not in the issue list, its blockers are not known and the gate is closed.
 - **Main healthy** is open when the default branch has no runs at all. A
