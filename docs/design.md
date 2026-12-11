@@ -75,7 +75,9 @@ built after that point and will be refined in a second design talk.
 | Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
-| Pair | The worker and reviewer sessions for one issue, plus their checkout and event log. |
+| Team | The agents working on one issue, plus their checkout and event log. |
+| Pair | A team of one worker and one reviewer. The only kind of team in the beta. |
+| Assignment | What a team is made of: which roles take part, on which model each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
 | Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted). |
@@ -108,6 +110,7 @@ built after that point and will be refined in a second design talk.
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
 | 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
+| 23 | A team's make-up is an assignment: the roles, a model for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
 
 **Note on decision 19.** The interview first settled on worker and reviewer
 messaging each other directly. Writing the design down showed a better fit with
@@ -254,7 +257,7 @@ project except worktrees and one local git exclude line
 | Path | Content |
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings per project. |
-| `pairs/<project-id>.json` | Pair records: issue key, slot, branch, session ids, tokens, auto-merge switch, status. |
+| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
@@ -351,7 +354,9 @@ prompt.
 
 ## 10. Checkout slots
 
-A slot is a working copy that one pair uses at a time.
+A slot is a working copy that one pair uses at a time. Which kind a team gets
+comes from its assignment. In the beta the assignment takes it from the project
+setting.
 
 - **Worktree slot:** `<repo>/.claude/worktrees/hecaton-<n>`. The app adds
   `.claude/worktrees/` to the repo's `.git/info/exclude`, which is local and
@@ -409,6 +414,12 @@ Side states, each of which needs you: `needs you` (a reported question),
 7. **After merge.** Stop both sessions, release the slot, mark the pair done,
    and watch the default branch's pipeline.
 
+**Built for teams.** The steps above describe a pair, but the reconciler works
+on the team's assignment and on role facts. The agents started when a pull
+request is reported are the roles whose approval counts. A pull request
+hand-off goes to every agent whose role's approval counts, and a verdict
+hand-off goes to the agent that reported the pull request.
+
 A stopped or vanished session is shown as such with a "Restart" action, which
 attaches to it again.
 
@@ -421,7 +432,7 @@ each session in its brief.
 ```
 hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-changes]
                [--question "<one line>"] [--reason "<one line>"]
-               --log <path> --role <role> --token <token>
+               --log <path> --agent <id> --role <role> --token <token>
 ```
 
 It appends one JSON line and exits. It validates its arguments, stamps the time,
@@ -445,8 +456,10 @@ and fails loudly on a mistake so the agent can correct itself.
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `handoff-delivered`, `merged`, `cleaned`, `stopped`.
 
-A line whose token does not match the pair's token for that role is ignored and
-logged as rejected. The token guards against mistakes, such as a worker
+A line whose token does not match the token of the agent it names is ignored
+and logged as rejected. So is a type that the agent's role may not send: only a
+role whose approval counts may report a `verdict`. The command itself checks
+only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
 ## 13. Roles
@@ -561,7 +574,7 @@ exact `gh` command.
 
 | Gate | Open when |
 | --- | --- |
-| Approved | The approval rule in section 14 holds for the current head commit. |
+| Approved | The approval rule in section 14 holds for the current head commit, for every role in the team whose approval counts. |
 | Checks | Every required check on the head commit passed, and the pull request has no conflicts. |
 | Blockers | Every "Blocked by" issue is closed. |
 | Main healthy | The default branch's latest pipeline is not failed and not still running. |
@@ -675,14 +688,53 @@ built for Electron and the Electron tooling assumes npm.
 Not built before the beta, and not filed as issues yet. They are refined in a
 second design talk once the beta works.
 
+### The endgame: a team led by a taskmaster
+
+Where this is heading, as Jacob described it on 2026-12-11: you pick an issue,
+and a **taskmaster** reads it and decides what to do, with which agents and on
+which models.
+
+- If the issue is unclear, it starts a **refiner** that asks you questions
+  until it is clear, for example with the `grill-me` skill.
+- Then it starts a **worker** and a **reviewer**, and tells them whether to use
+  a worktree or the main checkout.
+- It can start the **librarian** (issue #31) to update the project's documents.
+
+**How it fits this design (proposed, not yet agreed).** The taskmaster decides
+and the app carries out. To start an agent the taskmaster asks the app, with a
+command like the report command. The app checks the request against your
+limits (agents at once, allowed roles and models, the checkout rules) and then
+starts it. Every agent stays a real session with a role file, visible in the
+left pane, and the merge gates stay in code where no agent can talk around
+them.
+
+**What the beta already does for it**
+
+- Roles are files with facts, and you can add your own (decisions 20 and 21).
+- A team's make-up is an assignment that the controller carries out
+  (decision 23). The beta's default assignment is what a taskmaster writes
+  later.
+- The team record holds a list of agents, the event log accepts any role, and
+  hand-offs and gates are stated by role facts.
+- The model is chosen per agent (issue #39).
+
+**What is missing, for the second design talk**
+
+- A request command for agents (start an agent, ask another agent, hand over)
+  and the limits the app holds every request to.
+- A read-only status command, so the taskmaster can see the board.
+- Reports and an event log for project roles.
+- Your own issue roles, such as the refiner, and steps before and after the
+  worker and reviewer.
+
+### Other things after the beta
+
 - **Planner:** a project role you talk to, which explores the repos, splits a
   feature into one issue per repo with "Blocked by" lines, and files them after
   you approve the list. Comes with a fixed issue template. It can be tried in
   the beta as one of your own roles.
-- **Taskmaster:** a project role that decides which roles work on an issue. Its
-  decision is written down as an assignment ("issue 12: worker, reviewer and
-  tester") that the app carries out, so starting, hand-offs and gates stay in
-  code. With the planner, the first topic of the second design talk.
+- **Taskmaster and the agent team:** the endgame above. With the planner, the
+  first topic of the second design talk.
 - **A configurable path** for an issue per project, and **your own issue
   roles**.
 - **A librarian** that keeps a project wiki the agents report to and ask
