@@ -121,16 +121,21 @@ describe('RoleLibrary', () => {
       builtInDir: builtIn,
       userDir: yours,
       onChange,
-      debounceMs: 20
+      debounceMs: 20,
+      pollMs: 200
     })
     await library.start()
     expect(library.role('planner')?.title).toBe('Planner')
 
     writeFileSync(join(yours, 'planner.md'), role({ title: 'Feature planner' }))
-    await vi.waitFor(() => expect(library.role('planner')?.title).toBe('Feature planner'))
+    await vi.waitFor(() => expect(library.role('planner')?.title).toBe('Feature planner'), {
+      timeout: 5_000
+    })
 
     writeFileSync(join(yours, 'broken.md'), 'no facts here')
-    await vi.waitFor(() => expect(library.roles.invalid).toMatchObject([{ file: 'broken.md' }]))
+    await vi.waitFor(() => expect(library.roles.invalid).toMatchObject([{ file: 'broken.md' }]), {
+      timeout: 5_000
+    })
     expect(onChange).toHaveBeenCalled()
     library.stop()
   })

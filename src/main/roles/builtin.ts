@@ -1,0 +1,91 @@
+// What the pair flow fills into the built-in worker and reviewer briefs
+// (resources/roles/), their kickoff prompts, and the two hand-off lines from
+// design section 11.
+
+import { quote } from '../events/command'
+import { writePrivateFile } from '../platform/files'
+
+export interface PairBriefContext {
+  issue: { key: string; number: number; title: string; url: string }
+  repo: { owner: string; name: string; defaultBranch: string }
+  /** The checkout slot the pair works in. */
+  checkout: string
+  branch: string
+  /** The report command line for this agent, from reportCommandLine. */
+  report: string
+  maxRounds: number
+}
+
+/** How the reviewer posts its verdict (design section 14). */
+export type VerdictMode =
+  { kind: 'review-account'; account: string; tokenFile: string } | { kind: 'comment' }
+
+function common(context: PairBriefContext): Record<string, string> {
+  return {
+    issue: context.issue.key,
+    issueNumber: String(context.issue.number),
+    issueUrl: context.issue.url,
+    title: context.issue.title,
+    repo: `${context.repo.owner}/${context.repo.name}`,
+    defaultBranch: context.repo.defaultBranch,
+    checkout: context.checkout,
+    branch: context.branch,
+    report: context.report,
+    maxRounds: String(context.maxRounds)
+  }
+}
+
+export function workerValues(context: PairBriefContext): Record<string, string> {
+  return common(context)
+}
+
+export function reviewerValues(
+  context: PairBriefContext & { pr: number; verdict: VerdictMode }
+): Record<string, string> {
+  const repo = `${context.repo.owner}/${context.repo.name}`
+  const pr = String(context.pr)
+  const { verdict } = context
+  if (verdict.kind === 'review-account') {
+    // The token is read from its file inside the command. It is never in the
+    // brief, and the session never needs to print it.
+    const token = `GH_TOKEN="$(cat ${quote(verdict.tokenFile)})"`
+    return {
+      ...common(context),
+      pr,
+      verdictMode: `This project has a review account, ${verdict.account}: post your verdict as a formal review from that account, with the commands below. They read its token from a file. Never print the token.`,
+      approveCommand: `${token} gh pr review ${pr} --repo ${repo} --approve --body-file -`,
+      requestChangesCommand: `${token} gh pr review ${pr} --repo ${repo} --request-changes --body-file -`
+    }
+  }
+  const comment = `gh pr comment ${pr} --repo ${repo} --body-file -`
+  return {
+    ...common(context),
+    pr,
+    verdictMode:
+      'This project has no review account: post your verdict as a comment, with the commands below. The app reads your verdict from your report, so report exactly what you post.',
+    approveCommand: comment,
+    requestChangesCommand: comment
+  }
+}
+
+/** The worker's first prompt. Its brief has the steps. */
+export function workerKickoff(issueKey: string): string {
+  return `Start on issue ${issueKey}. Your brief has the steps.`
+}
+
+/** The reviewer's first prompt. */
+export function reviewerKickoff(pr: number, issueKey: string): string {
+  return `Review pull request #${pr} for issue ${issueKey}. Your brief has the steps.`
+}
+
+/** The fixed line typed into the waiting session at a hand-off (design section 11). */
+export function handoffLine(event: 'pr-updated' | 'verdict', pr: number): string {
+  return event === 'pr-updated'
+    ? `The worker pushed new commits to PR #${pr}. Review the new head.`
+    : `The reviewer posted a verdict on PR #${pr}. Read it and continue.`
+}
+
+/** Writes a filled-in brief for `--append-system-prompt-file`. Readable by you only. */
+export async function writeBrief(path: string, brief: string): Promise<void> {
+  await writePrivateFile(path, `${brief}\n`)
+}
