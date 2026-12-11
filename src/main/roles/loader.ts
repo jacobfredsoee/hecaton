@@ -117,6 +117,11 @@ export interface RoleLibraryOptions {
   onChange?(roles: LoadedRoles): void
   /** How long to wait after a file change before loading, so a save is read once. */
   debounceMs?: number
+  /**
+   * How often to load anyway. File watching can miss a change, for example
+   * when an editor saves by renaming a file, so this catches what it missed.
+   */
+  pollMs?: number
 }
 
 /** The roles, kept current: reloaded when a file in your roles folder changes, and on demand. */
@@ -124,6 +129,7 @@ export class RoleLibrary {
   private current: LoadedRoles = { roles: [], invalid: [] }
   private watcher: FSWatcher | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
+  private poll: ReturnType<typeof setInterval> | undefined
   private last = ''
 
   constructor(private readonly options: RoleLibraryOptions) {}
@@ -156,10 +162,12 @@ export class RoleLibrary {
       this.timer = setTimeout(() => void this.reload(), this.options.debounceMs ?? 100)
     })
     this.watcher.on('error', () => {})
+    this.poll = setInterval(() => void this.reload(), this.options.pollMs ?? 5_000)
   }
 
   stop(): void {
     clearTimeout(this.timer)
+    clearInterval(this.poll)
     this.watcher?.close()
     this.watcher = undefined
   }

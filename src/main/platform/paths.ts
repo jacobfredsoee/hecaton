@@ -17,6 +17,8 @@ export interface AppPaths {
   eventLog(projectId: string, pairId: string): string
   /** The checkout slots of one project's repos. */
   slotsFile(projectId: string): string
+  /** The filled-in brief of one agent in one pair. */
+  briefFile(projectId: string, pairId: string, agentId: string): string
 }
 
 export function appPaths(root: string): AppPaths {
@@ -27,6 +29,13 @@ export function appPaths(root: string): AppPaths {
     pairsFile: (projectId) => join(root, 'pairs', `${safeId(projectId, 'project id')}.json`),
     eventsDir: (projectId) => join(root, 'events', safeId(projectId, 'project id')),
     slotsFile: (projectId) => join(root, 'slots', `${safeId(projectId, 'project id')}.json`),
+    briefFile: (projectId, pairId, agentId) =>
+      join(
+        root,
+        'briefs',
+        safeId(projectId, 'project id'),
+        `${safeId(pairId, 'pair id')}-${safeId(agentId, 'agent id')}.md`
+      ),
     eventLog: (projectId, pairId) =>
       join(root, 'events', safeId(projectId, 'project id'), `${safeId(pairId, 'pair id')}.jsonl`)
   }
