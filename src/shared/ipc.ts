@@ -3,6 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { IssueListView } from './issues'
 import type { ProjectsState, ProjectView } from './projects'
 
 /** Facts about the running app. */
@@ -43,6 +44,10 @@ export interface Requests {
   'projects.select': { arg: { id: string }; result: ProjectsState }
   /** Finds the project's repos again. */
   'projects.rescan': { arg: { id: string }; result: ProjectsState }
+  /** The project's issue list as last fetched. Starts a fetch if there was none. */
+  'issues.list': { arg: { projectId: string }; result: IssueListView }
+  /** Fetches the project's issues again. The list arrives as `issues.changed`. */
+  'issues.refresh': { arg: { projectId: string }; result: null }
 }
 
 export interface OpenTerminalArg {
@@ -62,6 +67,8 @@ export interface Events {
   'terminal.exit': { id: string; exitCode: number; signal: number | null }
   /** The projects, after any change. */
   'projects.changed': ProjectsState
+  /** A project's issue list, whenever it changes. */
+  'issues.changed': IssueListView
 }
 
 export type RequestName = keyof Requests

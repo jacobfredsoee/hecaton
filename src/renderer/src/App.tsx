@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { IssuesPane } from './issues/IssuesPane'
 import { ProjectBar } from './projects/ProjectBar'
 import { ProjectTabs } from './projects/ProjectTabs'
 import { useProjects } from './projects/useProjects'
@@ -15,7 +16,7 @@ export function App(): JSX.Element {
       <div className="panes">
         <Pane id="agents" title="Agents" placeholder="No agents yet." />
         <TerminalPane />
-        <Pane id="issues" title="Issues" placeholder="No issues yet." />
+        <IssuesPane projectId={projects?.selectedProjectId ?? null} />
       </div>
       <StatusBar />
     </div>

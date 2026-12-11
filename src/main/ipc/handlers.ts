@@ -3,6 +3,7 @@
 
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
+import type { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import { UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
@@ -19,6 +20,7 @@ export interface HandlerContext {
   projects: ProjectStore
   /** Shows the system folder picker. Null when cancelled. */
   pickFolder(): Promise<string | null>
+  issues: IssueListService
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -26,7 +28,7 @@ const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects } = context
+  const { terminals, projects, issues } = context
   return {
     'app.getInfo': {
       arg: z.undefined(),
@@ -101,6 +103,25 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'projects.rescan': {
       arg: projectArg,
       handle: ({ id }) => withProject(() => projects.rescan(id), projects)
+    },
+    'issues.list': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: ({ projectId }) => {
+        requireProject(projects, projectId)
+        const view = issues.view(projectId)
+        if (view.refreshedAt === null && !view.repos.some((repo) => repo.loading)) {
+          void issues.refresh(projectId)
+        }
+        return view
+      }
+    },
+    'issues.refresh': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: ({ projectId }) => {
+        requireProject(projects, projectId)
+        void issues.refresh(projectId)
+        return null
+      }
     }
   }
 }
@@ -121,6 +142,15 @@ function withTerminal(action: () => void): null {
     return null
   } catch (error) {
     if (error instanceof UnknownTerminalError) throw new IpcFailure('not-found', error.message)
+    throw error
+  }
+}
+
+function requireProject(projects: ProjectStore, id: string): void {
+  try {
+    projects.project(id)
+  } catch (error) {
+    if (error instanceof UnknownProjectError) throw new IpcFailure('not-found', error.message)
     throw error
   }
 }

@@ -5,7 +5,7 @@ import { _electron as electron, type ElectronApplication, type Page } from '@pla
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
+import { createFakeScenario, FAKE_LOGIN_SHELL, type FakeScenario } from '../test/helpers/fakes'
 
 // The project folder, as `npm run dev` launches it, so Electron reads
 // package.json (name, version, and `main`, which points at the built app in out/).
@@ -16,12 +16,16 @@ export interface LaunchedApp {
   page: Page
   /** The app's data folder for this run. Pass it to the next launch to restart the same app. */
   userDataDir: string
+  /** The fake `gh` and `claude` this run uses. Add rules to it at any time. */
+  scenario: FakeScenario
 }
 
 export interface LaunchOptions {
   env?: Record<string, string>
   /** Defaults to a new, empty temporary folder, so a test never touches your real app data. */
   userDataDir?: string
+  /** The fake `gh` and `claude` to use. Defaults to one with no rules. */
+  scenario?: FakeScenario
 }
 
 /**
@@ -32,10 +36,18 @@ export interface LaunchOptions {
  */
 export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  // The fakes always come first on the PATH, so no e2e run can reach the real
+  // `gh` or `claude`, even one that never asked for a fake.
+  const scenario = options.scenario ?? createFakeScenario()
   const app = await electron.launch({
     args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`],
-    env: { ...(process.env as Record<string, string>), ...options.env, SHELL: FAKE_LOGIN_SHELL }
+    env: {
+      ...(process.env as Record<string, string>),
+      ...options.env,
+      ...scenario.env,
+      SHELL: FAKE_LOGIN_SHELL
+    }
   })
   const page = await app.firstWindow()
-  return { app, page, userDataDir }
+  return { app, page, userDataDir, scenario }
 }

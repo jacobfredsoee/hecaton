@@ -2,7 +2,9 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
+import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
 import { ProjectStore } from '../projects/store'
@@ -26,19 +28,47 @@ function setup(
     data: () => {},
     exit: () => {}
   })
+  const forge = new FakeForge()
+  forge.issues.set('o/app', [
+    {
+      number: 1,
+      title: 'First',
+      body: '',
+      labels: [],
+      url: 'https://github.com/o/app/issues/1',
+      updatedAt: '2026-12-01T00:00:00Z'
+    }
+  ])
+  const projects = new ProjectStore(
+    join(mkdtempSync(join(tmpdir(), 'hecaton-h-')), 'projects.json'),
+    {
+      discover: async () => discovery
+    }
+  )
+  const issues = new IssueListService({
+    forge,
+    project: (id) => {
+      try {
+        const project = projects.project(id)
+        return { repos: project.repos, hiddenLabels: project.settings.hiddenLabels }
+      } catch {
+        return null
+      }
+    },
+    onChange: () => {}
+  })
   const handlers = createHandlers({
     appInfo: { ...appInfo, development: options.development ?? true },
     environmentStatus: async () => environment,
     terminals,
     homeDir: '/Users/someone',
-    projects: new ProjectStore(join(mkdtempSync(join(tmpdir(), 'hecaton-h-')), 'projects.json'), {
-      discover: async () => discovery
-    }),
-    pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked)
+    projects,
+    pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked),
+    issues
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started }
+  return { request, started: fake.started, forge, issues }
 }
 
 describe('app.getInfo', () => {
@@ -176,6 +206,34 @@ describe('project requests', () => {
     expect(await setup().request(name, arg)).toMatchObject({
       ok: false,
       error: { code: 'invalid-argument' }
+    })
+  })
+})
+
+describe('issue requests', () => {
+  it('lists a project, fetching it the first time', async () => {
+    const { request, issues } = setup()
+    await request('projects.add')
+    const first = await request('issues.list', { projectId: 'app' })
+    expect(first).toMatchObject({ ok: true, value: { projectId: 'app', refreshedAt: null } })
+    await issues.refresh('app')
+    expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { ready: [{ key: 'o/app#1', title: 'First' }] }
+    })
+  })
+
+  it('refreshes on request', async () => {
+    const { request, forge } = setup()
+    await request('projects.add')
+    expect(await request('issues.refresh', { projectId: 'app' })).toEqual({ ok: true, value: null })
+    expect(forge.calls).toContain('listOpenIssues o/app')
+  })
+
+  it('answers an unknown project with not-found', async () => {
+    expect(await setup().request('issues.list', { projectId: 'nope' })).toMatchObject({
+      ok: false,
+      error: { code: 'not-found' }
     })
   })
 })
