@@ -17,7 +17,7 @@ export interface AgentView {
   agentId?: string
 }
 
-import type { MergeView, PairAttention, PairDescription } from './pairs'
+import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
 
 /** A pair's agents, grouped under its issue (design section 16). */
 export interface PairAgentsView {
@@ -28,7 +28,7 @@ export interface PairAgentsView {
   issueNumber: number
   title: string
   branch: string | null
-  status: 'starting' | 'running' | 'failed' | 'stopped'
+  status: PairStatus
   agents: AgentView[]
   /** Where the pair stands, from its event log and its sessions. */
   description: PairDescription

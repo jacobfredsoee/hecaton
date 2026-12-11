@@ -1,7 +1,9 @@
 // The Forge on the `gh` command, through the platform module. Every call uses
 // `--json` and an argument array.
 
+import { tmpdir } from 'node:os'
 import { z } from 'zod'
+import type { MergeMethod } from '../../shared/projects'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
 import {
@@ -194,6 +196,32 @@ export class GhCliForge implements Forge {
       status: pipelineStatus(run.status, run.conclusion ?? null),
       headSha: run.headSha,
       url: run.url
+    }
+  }
+
+  async merge(
+    repo: RepoRef,
+    number: number,
+    { method, headSha }: { method: MergeMethod; headSha: string }
+  ): Promise<void> {
+    if (!/^[0-9a-f]{7,40}$/i.test(headSha)) throw new ForgeError('unknown', 'Not a commit hash.')
+    const args = [
+      'pr',
+      'merge',
+      String(number),
+      '-R',
+      slug(repo),
+      `--${method}`,
+      '--delete-branch',
+      '--match-head-commit',
+      headSha
+    ]
+    try {
+      // Outside any checkout: inside one, --delete-branch would also switch
+      // and delete local branches. The app's checkouts are its own business.
+      await this.runCommand('gh', args, { timeoutMs: 60_000, cwd: tmpdir() })
+    } catch (error) {
+      throw toForgeError(error)
     }
   }
 

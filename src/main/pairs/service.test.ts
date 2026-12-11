@@ -512,7 +512,7 @@ describe('PairService: the merge gates', () => {
   it('gathers the gates once a pull request is reported, again when the team reports, and otherwise every 20 seconds', async () => {
     await service.start('p', 'o/app#3')
     const branch = (await service.records('p'))[0]?.branch ?? ''
-    expect(service.merge('p', 'pair-1')).toBeNull()
+    expect(service.mergeView('p', 'pair-1')).toBeNull()
     openPullRequest(branch)
     forge.checks.set('o/app#12', {
       summary: 'running',
@@ -524,8 +524,8 @@ describe('PairService: the merge gates', () => {
     await service.reconcile('p')
 
     const gates = () =>
-      service.merge('p', 'pair-1')?.gates.map(({ name, open, reason }) => [name, open, reason])
-    expect(service.merge('p', 'pair-1')?.pullRequest).toEqual({
+      service.mergeView('p', 'pair-1')?.gates.map(({ name, open, reason }) => [name, open, reason])
+    expect(service.mergeView('p', 'pair-1')?.pullRequest).toEqual({
       number: 12,
       url: 'https://github.com/o/app/pull/12',
       checks: 'running',
@@ -564,5 +564,80 @@ describe('PairService: the merge gates', () => {
     clock += 30_000
     await service.reconcile('p')
     expect(gates()?.[3]).toEqual(['main-healthy', false, 'The latest run on main failed.'])
+  })
+})
+
+describe('PairService.merge', () => {
+  /** A pair whose pull request is open, checked, approved and unblocked. */
+  async function readyPair(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await service.reconcile('p')
+  }
+
+  it("merges with the project's method on the head commit, from fresh reads, and records it", async () => {
+    settings.mergeMethod = 'rebase'
+    await readyPair()
+    const checksRead = forge.calls.filter((call) => call.startsWith('getChecks')).length
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    // The gates were worked out again, not taken from what was gathered a moment ago.
+    expect(forge.calls.filter((call) => call.startsWith('getChecks')).length).toBe(checksRead + 1)
+    expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'rebase', headSha: 'aaa1111' }])
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'merged', endedAt: clock })
+    expect((await events('pair-1')).filter((event) => event.line.type === 'merged')).toMatchObject([
+      { kind: 'app', line: { pr: 12, sha: 'aaa1111', method: 'rebase', via: 'button' } }
+    ])
+  })
+
+  it('merges nothing while a gate is closed, and names it', async () => {
+    await readyPair()
+    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason: 'The Main healthy gate is closed: The latest run on main failed.'
+    })
+    expect(forge.merged).toEqual([])
+    expect((await service.records('p'))[0]?.status).toBe('running')
+    expect(service.mergeView('p', 'pair-1')?.gates[3]?.open).toBe(false)
+  })
+
+  it('merges nothing when the head moves between the gate check and the merge', async () => {
+    await readyPair()
+    // A push lands right after the gates read the pull request.
+    const getChecks = forge.getChecks.bind(forge)
+    forge.getChecks = async (repo, number) => {
+      const pr = forge.pullRequestInfo.get('o/app')?.[0]
+      if (pr) pr.headSha = 'ddd4444'
+      return getChecks(repo, number)
+    }
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason:
+        'GitHub did not merge PR #12: Head branch was modified. Review and try the merge again.'
+    })
+    expect(forge.merged).toEqual([])
+    expect((await service.records('p'))[0]?.status).toBe('running')
+    expect((await events('pair-1')).some((event) => event.line.type === 'merged')).toBe(false)
+  })
+
+  it('refuses a pair that is not running', async () => {
+    await readyPair()
+    await service.stop('p', 'pair-1')
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason: 'This pair is not running.'
+    })
+    expect(await service.merge('p', 'pair-9')).toEqual({
+      merged: false,
+      reason: 'This pair is not running.'
+    })
   })
 })

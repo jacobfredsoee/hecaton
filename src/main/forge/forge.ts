@@ -2,6 +2,7 @@
 // GhCliForge is the real one; tests use FakeForge or the fake `gh`.
 
 import type { ForgeErrorKind, IssueKey } from '../../shared/issues'
+import type { MergeMethod } from '../../shared/projects'
 
 export interface RepoRef {
   owner: string
@@ -94,6 +95,15 @@ export interface Forge {
   listReviews(repo: RepoRef, number: number): Promise<Review[]>
   /** The latest run on the default branch. */
   getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline>
+  /**
+   * Merges a pull request and deletes its branch on GitHub. GitHub refuses if
+   * the head commit is no longer `headSha` (design section 15).
+   */
+  merge(
+    repo: RepoRef,
+    number: number,
+    options: { method: MergeMethod; headSha: string }
+  ): Promise<void>
 }
 
 /** Why a forge call failed. */

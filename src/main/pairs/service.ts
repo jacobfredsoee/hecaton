@@ -9,12 +9,18 @@
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
-import type { MergeView, PairAttention, PairsView, StartResult } from '../../shared/pairs'
+import type {
+  MergeResult,
+  MergeView,
+  PairAttention,
+  PairsView,
+  StartResult
+} from '../../shared/pairs'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
-import type { Forge, Pipeline } from '../forge/forge'
+import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
@@ -62,7 +68,12 @@ export interface PairServiceOptions {
   now?: () => number
   forge: Pick<
     Forge,
-    'findPullRequest' | 'getPullRequest' | 'getChecks' | 'listReviews' | 'getDefaultBranchPipeline'
+    | 'findPullRequest'
+    | 'getPullRequest'
+    | 'getChecks'
+    | 'listReviews'
+    | 'getDefaultBranchPipeline'
+    | 'merge'
   >
   /** A pair's merge gates changed (design section 15). */
   onGates?(projectId: string): void
@@ -93,6 +104,7 @@ const PIPELINE_RECHECK_MS = 30_000
 type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
+  | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
 
 export class PairService {
   private readonly stores = new Map<string, PairStore>()
@@ -117,7 +129,7 @@ export class PairService {
   }
 
   /** A pair's pull request and merge gates, once it has reported a pull request. */
-  merge(projectId: string, pairId: string): MergeView | null {
+  mergeView(projectId: string, pairId: string): MergeView | null {
     return this.merges.get(`${projectId} ${pairId}`)?.view ?? null
   }
 
@@ -129,6 +141,15 @@ export class PairService {
   /** Asks for a pair on an issue. `force` is "Start anyway" for a blocked issue. */
   start(projectId: string, issueKey: string, force = false): Promise<StartResult> {
     return new Promise((done) => this.enqueue(projectId, { kind: 'start', issueKey, force, done }))
+  }
+
+  /**
+   * Merges a pair's pull request, from the Merge button (design section 15).
+   * The gates are worked out again from fresh GitHub reads first, and nothing
+   * is merged while one is closed.
+   */
+  merge(projectId: string, pairId: string): Promise<MergeResult> {
+    return new Promise((done) => this.enqueue(projectId, { kind: 'merge', pairId, done }))
   }
 
   /** Stops a pair. Its branch, checkout files and pull request are left as they are. */
@@ -156,7 +177,21 @@ export class PairService {
     this.queues.set(projectId, [])
     const project = this.options.project(projectId)
     const store = await this.store(projectId)
-    if (pending.length > 0) await this.handleRequests(projectId, project, store, pending)
+    const merges = pending.filter((request) => request.kind === 'merge')
+    const others = pending.filter((request) => request.kind !== 'merge')
+    if (others.length > 0) await this.handleRequests(projectId, project, store, others)
+    for (const request of merges) {
+      request.done(
+        project
+          ? await this.mergePair(projectId, project, request.pairId, store).catch(
+              (error: unknown) => ({
+                merged: false as const,
+                reason: error instanceof Error ? error.message : String(error)
+              })
+            )
+          : { merged: false, reason: 'No such project.' }
+      )
+    }
     if (!project) return
     for (const record of store.all()) {
       if (record.status !== 'running') continue
@@ -362,31 +397,8 @@ export class PairService {
   ): Promise<void> {
     if (!record.branch || !record.slot) return
     const now = (this.options.now ?? Date.now)()
-    const roles = this.options.roles()
-    const sessions = this.options.sessions()
     const cached = this.pullRequests.get(record.id)
-    const state: TeamState = {
-      branch: record.branch,
-      agents: record.agents.map((agent) => {
-        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
-        return {
-          id: agent.id,
-          role: agent.role,
-          approvalCounts:
-            roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false,
-          sessionId: agent.sessionId,
-          startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
-          session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
-        }
-      }),
-      events: this.options.events(projectId, record.id),
-      maxRounds: project.settings.maxRounds,
-      review: await this.reviewIdentity(project.settings),
-      // The last answer stands, with its alert, until the next look replaces it.
-      pullRequest: cached ? cached.fact : 'unavailable',
-      sessionsKnown: sessions !== null,
-      now
-    }
+    const state = await this.teamState(projectId, project, record, record.branch, now)
     let decision = decideTeam(state)
     if (decision.lookUpPullRequest && (!cached || now - cached.at >= PULL_REQUEST_RECHECK_MS)) {
       const answer: PullRequestFact = await this.options.forge
@@ -472,9 +484,23 @@ export class PairService {
     // The agents' reports, not the app's own events, are what can change a gate.
     const events = state.events.filter((event) => event.kind === 'agent').length
     if (cached && cached.events === events && now - cached.at < GATES_RECHECK_MS) return
+    const { view } = await this.gatherGates(projectId, record, reported, state, now, false)
+    this.merges.set(key, { at: now, events, view })
+    if (JSON.stringify(cached?.view) !== JSON.stringify(view)) this.options.onGates?.(projectId)
+  }
 
+  /** Reads what the gates need from GitHub and works them out. `fresh` reads the pipeline again too. */
+  private async gatherGates(
+    projectId: string,
+    record: PairRecord,
+    reported: number,
+    state: TeamState,
+    now: number,
+    fresh: boolean
+  ): Promise<{ view: MergeView; pullRequest: PullRequestInfo | null }> {
     const repo = { owner: record.repo.owner, name: record.repo.name }
     const pullRequest = await this.options.forge.getPullRequest(repo, reported).catch(() => null)
+    const readable = pullRequest ?? { number: reported, unreadable: true as const }
     const checks = pullRequest
       ? await this.options.forge.getChecks(repo, reported).catch(() => null)
       : null
@@ -482,10 +508,10 @@ export class PairService {
       state.review.kind === 'review-account'
         ? await this.options.forge.listReviews(repo, reported).catch(() => null)
         : null
-    const pipeline = await this.pipeline(record.repo, now)
+    const pipeline = await this.pipeline(record.repo, now, fresh)
     const issue = this.options.issues(projectId).get(record.issueKey)
     const gates = computeGates({
-      pullRequest,
+      pullRequest: readable,
       checks,
       reviews,
       events: state.events,
@@ -507,15 +533,18 @@ export class PairService {
       },
       gates
     }
-    this.merges.set(key, { at: now, events, view })
-    if (JSON.stringify(cached?.view) !== JSON.stringify(view)) this.options.onGates?.(projectId)
+    return { view, pullRequest }
   }
 
   /** The default branch's latest pipeline, read at most every 30 seconds per repo. */
-  private async pipeline(repo: PairRecord['repo'], now: number): Promise<Pipeline | null> {
+  private async pipeline(
+    repo: PairRecord['repo'],
+    now: number,
+    fresh = false
+  ): Promise<Pipeline | null> {
     const key = `${repo.owner}/${repo.name}`
     const cached = this.pipelines.get(key)
-    if (cached && now - cached.at < PIPELINE_RECHECK_MS) return cached.pipeline
+    if (!fresh && cached && now - cached.at < PIPELINE_RECHECK_MS) return cached.pipeline
     const pipeline = await this.options.forge
       .getDefaultBranchPipeline({
         owner: repo.owner,
@@ -525,6 +554,109 @@ export class PairService {
       .catch(() => null)
     this.pipelines.set(key, { at: now, pipeline })
     return pipeline
+  }
+
+  /** What decideTeam and the gates need to know about a team. */
+  private async teamState(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    branch: string,
+    now: number
+  ): Promise<TeamState> {
+    const roles = this.options.roles()
+    const sessions = this.options.sessions()
+    const cached = this.pullRequests.get(record.id)
+    return {
+      branch,
+      agents: record.agents.map((agent) => {
+        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        return {
+          id: agent.id,
+          role: agent.role,
+          approvalCounts:
+            roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false,
+          sessionId: agent.sessionId,
+          startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
+          session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
+        }
+      }),
+      events: this.options.events(projectId, record.id),
+      maxRounds: project.settings.maxRounds,
+      review: await this.reviewIdentity(project.settings),
+      // The last answer stands, with its alert, until the next look replaces it.
+      pullRequest: cached ? cached.fact : 'unavailable',
+      sessionsKnown: sessions !== null,
+      now
+    }
+  }
+
+  /** Merges through the button: fresh gates, then `gh pr merge --match-head-commit`. */
+  private async mergePair(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    pairId: string,
+    store: PairStore
+  ): Promise<MergeResult> {
+    const refuse = (reason: string): MergeResult => ({ merged: false, reason })
+    const record = store.get(pairId)
+    if (!record || record.status !== 'running' || !record.branch) {
+      return refuse('This pair is not running.')
+    }
+    const now = (this.options.now ?? Date.now)()
+    const state = await this.teamState(projectId, project, record, record.branch, now)
+    const reported = decideTeam(state).reported
+    if (reported === null) return refuse('No pull request has been reported yet.')
+
+    // From fresh reads, never from what was gathered before.
+    const { view, pullRequest } = await this.gatherGates(
+      projectId,
+      record,
+      reported,
+      state,
+      now,
+      true
+    )
+    this.merges.set(`${projectId} ${record.id}`, {
+      at: now,
+      events: state.events.filter((event) => event.kind === 'agent').length,
+      view
+    })
+    this.options.onGates?.(projectId)
+    const closed = view.gates.filter((candidate) => !candidate.open)
+    if (closed.length > 0 || !pullRequest) {
+      const first = closed[0]
+      return refuse(
+        first
+          ? `The ${first.label} gate is closed: ${first.reason}`
+          : 'The pull request could not be read.'
+      )
+    }
+
+    const method = project.settings.mergeMethod
+    try {
+      await this.options.forge.merge(
+        { owner: record.repo.owner, name: record.repo.name },
+        reported,
+        { method, headSha: pullRequest.headSha }
+      )
+    } catch (error) {
+      // The head moved since the gates were checked, or gh failed: nothing changes.
+      return refuse(
+        `GitHub did not merge PR #${reported}: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+    await appendAppEvent(this.options.paths.eventLog(projectId, record.id), 'merged', {
+      pr: reported,
+      sha: pullRequest.headSha,
+      method,
+      // Auto-merge will record itself the same way.
+      via: 'button'
+    }).catch(() => {})
+    const latest = store.get(record.id) ?? record
+    await store.put({ ...latest, status: 'merged', attention: null, endedAt: now })
+    this.options.onChange(projectId)
+    return { merged: true }
   }
 
   /** Starts the agents whose approval counts, to review the confirmed pull request. */

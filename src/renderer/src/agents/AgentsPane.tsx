@@ -158,9 +158,13 @@ function PairGroup({
           #{pair.issueNumber} {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
-        <button type="button" onClick={() => setConfirming(true)}>
-          Stop
-        </button>
+        {pair.status === 'merged' ? (
+          <span className="pair-merged">Merged</span>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)}>
+            Stop
+          </button>
+        )}
       </div>
       {confirming ? (
         <div

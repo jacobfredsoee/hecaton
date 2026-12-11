@@ -175,7 +175,8 @@ void app.whenReady().then(async () => {
     checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn()),
     pairAgents: (projectId) =>
       pairsOf(projectId)
-        .filter(isActive)
+        // A merged pair stays in view, with its sessions, until it is cleaned up.
+        .filter((pair) => isActive(pair) || pair.status === 'merged')
         .map((pair) => ({
           pairId: pair.id,
           issueKey: pair.issueKey,
@@ -192,7 +193,7 @@ void app.whenReady().then(async () => {
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
           attention: pair.attention,
-          merge: services.pairs?.merge(projectId, pair.id) ?? null
+          merge: services.pairs?.mergeView(projectId, pair.id) ?? null
         })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {

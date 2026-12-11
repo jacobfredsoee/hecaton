@@ -108,6 +108,14 @@ describe('computeGates', () => {
     ])
   })
 
+  it('says so when the pull request could not be read', () => {
+    const gates = computeGates(input({ pullRequest: { number: 12, unreadable: true } }))
+    expect(gates.filter((g) => !g.open).map((g) => [g.name, g.reason])).toEqual([
+      ['approved', 'PR #12 could not be read.'],
+      ['checks', 'PR #12 could not be read.']
+    ])
+  })
+
   it('closes every gate that needs a pull request when there is none', () => {
     const gates = computeGates(input({ pullRequest: null }))
     expect(gates.filter((g) => !g.open).map((g) => [g.name, g.reason])).toEqual([
@@ -273,6 +281,12 @@ describe('computeGates', () => {
         { pullRequest: { ...pr, state: 'closed' } },
         false,
         'PR #12 is closed.'
+      ],
+      [
+        'a draft pull request',
+        { pullRequest: { ...pr, draft: true } },
+        false,
+        'PR #12 is a draft.'
       ],
       [
         'every check, with no required ones',

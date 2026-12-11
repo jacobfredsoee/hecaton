@@ -78,6 +78,31 @@ export class FakeForge implements Forge {
     )
   }
 
+  /** Merges by `owner/name#number`, with the method and head commit asked for. */
+  readonly merged: { pr: string; method: string; headSha: string }[] = []
+  /** When set, merging fails with this error. */
+  mergeFailure: ForgeError | null = null
+
+  async merge(
+    repo: RepoRef,
+    number: number,
+    { method, headSha }: { method: string; headSha: string }
+  ): Promise<void> {
+    return this.answer('merge', repo, () => {
+      if (this.mergeFailure) throw this.mergeFailure
+      const pr = (this.pullRequestInfo.get(slug(repo)) ?? []).find(
+        (candidate) => candidate.number === number
+      )
+      if (!pr) throw new ForgeError('no-access', `No pull request ${slug(repo)}#${number}`)
+      // Like --match-head-commit: refused when the head moved.
+      if (pr.headSha !== headSha) {
+        throw new ForgeError('unknown', 'Head branch was modified. Review and try the merge again.')
+      }
+      pr.state = 'merged'
+      this.merged.push({ pr: `${slug(repo)}#${number}`, method, headSha })
+    })
+  }
+
   async listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]> {
     return this.answer('listOpenIssues', repo, () => this.issues.get(slug(repo)) ?? [])
   }
