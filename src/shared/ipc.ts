@@ -3,6 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
 import type { ProjectsState, ProjectView } from './projects'
 
@@ -48,6 +49,19 @@ export interface Requests {
   'issues.list': { arg: { projectId: string }; result: IssueListView }
   /** Fetches the project's issues again. The list arrives as `issues.changed`. */
   'issues.refresh': { arg: { projectId: string }; result: null }
+  'agents.list': { arg: { projectId: string }; result: AgentsView }
+  /**
+   * Starts a plain session in the project's base folder. When Claude Code does
+   * not trust the folder, `trustTerminalId` is a terminal asking to trust it.
+   */
+  'agents.newChat': {
+    arg: { projectId: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
+  }
+  'agents.stop': { arg: { projectId: string; sessionId: string }; result: null }
+  'agents.remove': { arg: { projectId: string; sessionId: string }; result: null }
+  /** Attaches to a stopped session, which resumes it. */
+  'agents.resume': { arg: { projectId: string; sessionId: string }; result: null }
 }
 
 export interface OpenTerminalArg {
@@ -69,6 +83,8 @@ export interface Events {
   'projects.changed': ProjectsState
   /** A project's issue list, whenever it changes. */
   'issues.changed': IssueListView
+  /** A project's agents, whenever they change. */
+  'agents.changed': AgentsView
 }
 
 export type RequestName = keyof Requests

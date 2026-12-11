@@ -1,0 +1,288 @@
+// The agents of the selected project: design sections 9 and 16. The main
+// process owns the list and the terminal attached to each running session, so
+// the window can rebuild everything after a reload.
+
+import type { AgentBadge, AgentsView, AgentView } from '../../shared/agents'
+import type { TerminalManager } from './terminals'
+import { SessionPoller } from './poller'
+import {
+  SESSION_ENV,
+  WorkspaceNotTrustedError,
+  type SessionInfo,
+  type SessionRunner
+} from './runner'
+
+/** A short word for a session's state. Unknown states are shown as Claude Code says them. */
+export function badgeFor(
+  session: Pick<SessionInfo, 'status' | 'state' | 'waitingFor'>
+): AgentBadge {
+  const { status, state, waitingFor } = session
+  if (status === null) return 'stopped'
+  if (status === 'busy') return 'working'
+  if (status === 'idle') return 'idle'
+  if (status === 'waiting') {
+    if (waitingFor === 'permission prompt') return 'permission prompt'
+    return waitingFor ? `waiting: ${waitingFor}` : 'waiting'
+  }
+  return state ? `${status}: ${state}` : status
+}
+
+/** The chat number of a session of this project, or null if it is not one of its chats. */
+export function chatNumber(projectId: string, name: string): number | null {
+  const match = new RegExp(`^hecaton-${escape(projectId)}-chat-(\\d+)$`).exec(name)
+  return match ? Number(match[1]) : null
+}
+
+const RESUME_GRACE_MS = 30_000
+
+export interface AgentProject {
+  id: string
+  baseFolder: string
+}
+
+export interface AgentServiceOptions {
+  runner: SessionRunner
+  terminals: TerminalManager
+  project(projectId: string): AgentProject | null
+  onChange(view: AgentsView): void
+  /** What is missing for sessions to work: tools, sign-ins. Empty when all is well. */
+  checkEnvironment(): Promise<string[]>
+  pollIntervalMs?: number
+}
+
+export class AgentService {
+  private sessions: SessionInfo[] = []
+  private selected: string | null = null
+  /** Session id to terminal id, for the selected project's running sessions. */
+  private readonly attached = new Map<string, string>()
+  private trust: { projectId: string; folder: string; terminalId: string } | null = null
+  private readonly problems = new Map<string, string[]>()
+  private readonly errors = new Map<string, string>()
+  /** When a stopped session was resumed. It shows as stopped until Claude Code catches up. */
+  private readonly resumedAt = new Map<string, number>()
+  private readonly poller: SessionPoller
+
+  constructor(private readonly options: AgentServiceOptions) {
+    this.poller = new SessionPoller(options.runner, {
+      intervalMs: options.pollIntervalMs,
+      onChange: (sessions) => {
+        this.sessions = sessions
+        void this.sync()
+      },
+      onError: (error) => this.fail(this.selected, `Could not list sessions: ${message(error)}`)
+    })
+  }
+
+  /** Starts watching sessions. */
+  start(): void {
+    this.poller.start()
+  }
+
+  stop(): void {
+    this.poller.stop()
+  }
+
+  /** The project whose tab is selected. Its running sessions get terminals; others do not. */
+  async selectProject(projectId: string | null): Promise<void> {
+    if (projectId === this.selected) return
+    this.selected = projectId
+    await this.sync()
+    if (projectId && !this.problems.has(projectId)) {
+      this.problems.set(projectId, await this.options.checkEnvironment())
+      this.emit(projectId)
+    }
+  }
+
+  view(projectId: string): AgentsView {
+    const agents: AgentView[] = []
+    for (const session of this.chats(projectId)) {
+      const number = chatNumber(projectId, session.name) ?? 0
+      agents.push({
+        sessionId: session.id,
+        name: session.name,
+        label: `Chat ${number}`,
+        badge: badgeFor(session),
+        terminalId: this.attached.get(session.id) ?? null,
+        stopped: session.status === null
+      })
+    }
+    agents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const trust =
+      this.trust?.projectId === projectId
+        ? { folder: this.trust.folder, terminalId: this.trust.terminalId }
+        : null
+    return {
+      projectId,
+      agents,
+      trust,
+      problems: this.problems.get(projectId) ?? null,
+      error: this.errors.get(projectId) ?? null
+    }
+  }
+
+  /**
+   * Starts a plain session in the project's base folder. If Claude Code does
+   * not trust the folder yet, opens an interactive `claude` there instead, and
+   * starts the chat again when that terminal ends (design section 9).
+   */
+  async newChat(
+    projectId: string
+  ): Promise<{ sessionId: string | null; trustTerminalId: string | null }> {
+    const project = this.requireProject(projectId)
+    const numbers = this.sessions
+      .map((session) => chatNumber(projectId, session.name))
+      .filter((number) => number !== null)
+    const name = `hecaton-${projectId}-chat-${Math.max(0, ...numbers) + 1}`
+    this.errors.delete(projectId)
+    try {
+      const sessionId = await this.options.runner.start({ name, cwd: project.baseFolder })
+      await this.poller.poll()
+      return { sessionId, trustTerminalId: null }
+    } catch (error) {
+      if (error instanceof WorkspaceNotTrustedError) {
+        const terminalId = await this.options.terminals.open({
+          command: 'claude',
+          args: [],
+          cwd: error.folder,
+          env: SESSION_ENV,
+          cols: 80,
+          rows: 24
+        })
+        this.trust = { projectId, folder: error.folder, terminalId }
+        this.emit(projectId)
+        return { sessionId: null, trustTerminalId: terminalId }
+      }
+      this.fail(projectId, `The chat could not start: ${message(error)}`)
+      throw error
+    }
+  }
+
+  async stopSession(projectId: string, sessionId: string): Promise<void> {
+    this.requireChat(projectId, sessionId)
+    await this.options.runner.stop(sessionId)
+    await this.poller.poll()
+  }
+
+  async removeSession(projectId: string, sessionId: string): Promise<void> {
+    this.requireChat(projectId, sessionId)
+    await this.options.runner.remove(sessionId)
+    await this.poller.poll()
+  }
+
+  /** Attaches to a stopped session, which resumes it (design section 4). */
+  async resumeSession(projectId: string, sessionId: string): Promise<void> {
+    const session = this.requireChat(projectId, sessionId)
+    this.resumedAt.set(sessionId, Date.now())
+    await this.attach(session, this.requireProject(projectId))
+    this.emit(projectId)
+  }
+
+  /** Called for every terminal that ends. */
+  terminalExited(terminalId: string): void {
+    for (const [sessionId, attachedTerminal] of this.attached) {
+      if (attachedTerminal === terminalId) this.attached.delete(sessionId)
+    }
+    if (this.trust?.terminalId === terminalId) {
+      const { projectId } = this.trust
+      this.trust = null
+      this.emit(projectId)
+      // The trust prompt is answered. Try the chat again.
+      void this.newChat(projectId).catch(() => {})
+      return
+    }
+    if (this.selected) this.emit(this.selected)
+  }
+
+  // Running chats of the selected project get a terminal; everything else lets go of its own.
+  private async sync(): Promise<void> {
+    const project = this.selected ? this.options.project(this.selected) : null
+    const keep = new Set<string>()
+    if (project) {
+      for (const session of this.chats(project.id)) {
+        if (session.status === null) continue
+        keep.add(session.id)
+        if (!this.attached.has(session.id)) await this.attach(session, project).catch(() => {})
+      }
+    }
+    for (const [sessionId, terminalId] of this.attached) {
+      if (keep.has(sessionId)) continue
+      // A session just resumed still shows as stopped for a moment. Anything
+      // else that stopped, vanished or belongs to another project is let go.
+      const resumed = this.resumedAt.get(sessionId)
+      const stillResuming =
+        resumed !== undefined && Date.now() - resumed < RESUME_GRACE_MS && project !== null
+      if (stillResuming && this.chats(project.id).some((session) => session.id === sessionId))
+        continue
+      this.resumedAt.delete(sessionId)
+      this.attached.delete(sessionId)
+      try {
+        this.options.terminals.close(terminalId)
+      } catch {
+        // Already gone.
+      }
+    }
+    if (this.selected) this.emit(this.selected)
+  }
+
+  private async attach(session: SessionInfo, project: AgentProject): Promise<void> {
+    if (this.attached.has(session.id)) return
+    const command = this.options.runner.attachCommand(session.id)
+    const terminalId = await this.options.terminals.open({
+      command: command.command,
+      args: command.args,
+      env: command.env,
+      cwd: project.baseFolder,
+      cols: 80,
+      rows: 24
+    })
+    this.attached.set(session.id, terminalId)
+  }
+
+  private chats(projectId: string): SessionInfo[] {
+    return this.sessions.filter((session) => this.isChat(projectId, session))
+  }
+
+  private isChat(projectId: string, session: SessionInfo): boolean {
+    return chatNumber(projectId, session.name) !== null
+  }
+
+  private requireProject(projectId: string): AgentProject {
+    const project = this.options.project(projectId)
+    if (!project) throw new UnknownAgentError(`No project ${projectId}`)
+    return project
+  }
+
+  // Only the app's own chats of this project are ever stopped, removed or resumed.
+  private requireChat(projectId: string, sessionId: string): SessionInfo {
+    const session = this.sessions.find((candidate) => candidate.id === sessionId)
+    if (!session || !this.isChat(projectId, session)) {
+      throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)
+    }
+    return session
+  }
+
+  private fail(projectId: string | null, text: string): void {
+    if (!projectId) return
+    this.errors.set(projectId, text)
+    this.emit(projectId)
+  }
+
+  private emit(projectId: string): void {
+    if (this.options.project(projectId)) this.options.onChange(this.view(projectId))
+  }
+}
+
+export class UnknownAgentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'UnknownAgentError'
+  }
+}
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}

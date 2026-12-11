@@ -26,12 +26,12 @@ export class ClaudeBackgroundRunner implements SessionRunner {
       throw new SessionStartError(`A session name must start with ${SESSION_PREFIX}: ${name}`)
     }
     // A prompt that starts with a dash would be read as an option.
-    if (kickoff.trimStart().startsWith('-')) {
+    if (kickoff?.trimStart().startsWith('-')) {
       throw new SessionStartError('The kickoff prompt must not start with a dash')
     }
     const args = ['--bg', '--name', name]
     if (briefFile) args.push('--append-system-prompt-file', briefFile)
-    args.push(kickoff)
+    if (kickoff) args.push(kickoff)
 
     let result: RunResult
     try {

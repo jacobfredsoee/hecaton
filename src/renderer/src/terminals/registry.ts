@@ -31,8 +31,13 @@ window.hecaton.subscribe('terminal.exit', ({ id, exitCode }) => {
   for (const listener of exitListeners) listener(id, exitCode)
 })
 
-/** Creates the terminal for an id the main process returned. Call right after opening it. */
+/**
+ * The xterm for a terminal id the main process gave, created on first use.
+ * Call it right after opening a terminal, so no output is missed.
+ */
 export function createTerminalInstance(id: string): TerminalInstance {
+  const existing = instances.get(id)
+  if (existing) return existing
   const terminal = new Terminal({
     scrollback: 10_000,
     cursorBlink: true,

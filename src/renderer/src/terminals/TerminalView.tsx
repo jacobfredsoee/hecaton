@@ -1,5 +1,5 @@
 import { useEffect, useRef, type JSX } from 'react'
-import { getTerminalInstance } from './registry'
+import { createTerminalInstance, getTerminalInstance } from './registry'
 
 interface TerminalViewProps {
   id: string
@@ -12,8 +12,8 @@ export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
 
   useEffect(() => {
     const container = containerRef.current
-    const instance = getTerminalInstance(id)
-    if (!container || !instance) return
+    if (!container) return
+    const instance = createTerminalInstance(id)
     container.appendChild(instance.element)
     if (!instance.opened) {
       instance.terminal.open(instance.element)

@@ -406,3 +406,102 @@ body,
 .issue-repo {
   color: var(--text);
 }
+
+.terminal-title {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.terminal-stopped {
+  padding: 12px 0;
+  color: var(--text-muted);
+}
+
+.terminal-stopped p {
+  margin: 0 0 8px;
+}
+
+.terminal-stopped .pane-action {
+  margin-left: 0;
+}
+
+.agents-problems,
+.agents-error {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid #6b4a2b;
+  border-radius: 4px;
+  color: #e8b37a;
+  font-size: 12px;
+}
+
+.agents-problems p {
+  margin: 0;
+}
+
+.agent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent[data-selected='true'] {
+  background: var(--border);
+}
+
+.agent-badge {
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.agent-badge[data-badge='working'] {
+  color: #8ab4f8;
+  border-color: #2d4a73;
+}
+
+.agent-badge[data-badge='permission prompt'],
+.agent-badge[data-badge='needs you'] {
+  color: #e8b37a;
+  border-color: #6b4a2b;
+}
+
+.agent-actions,
+.confirm-inline {
+  padding: 4px 8px 8px;
+  font-size: 12px;
+}
+
+.confirm-inline p {
+  margin: 0 0 6px;
+}
+
+.agent-actions button,
+.confirm-inline button {
+  margin-right: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}

@@ -117,6 +117,8 @@ export class IssueListService {
     const fetches = project.repos.map((repo) => this.fetchRepo(projectId, repo))
     this.emit(projectId)
     await Promise.all(fetches)
+    // A repo another project was already fetching emitted only to that project.
+    this.emit(projectId)
   }
 
   private fetchRepo(projectId: string, repo: Repo): Promise<void> {

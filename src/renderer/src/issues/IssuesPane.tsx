@@ -42,6 +42,9 @@ function IssuesBody({
 }): JSX.Element {
   if (!projectId) return <p className="placeholder">No project selected.</p>
   if (!view) return <p className="placeholder">Loading issues.</p>
+  if (view.repos.length === 0) {
+    return <p className="placeholder">This project has no GitHub repos to list issues from.</p>
+  }
 
   const failures = view.repos.filter((repo) => repo.error)
   const empty = view.ready.length === 0 && view.hasOpenPr.length === 0

@@ -179,6 +179,12 @@ a git repository:
 - A stopped session is not in `claude agents --json`. With `--all` it is listed
   with no `status` and `state: "done"`. `claude stop` prints `stopped <id>` and
   `claude rm` prints `removed <id>`.
+- `claude --bg` needs no prompt. Without one it prints
+  `backgrounded · <id> · <name> (idle — send a prompt to start)` and the
+  session reports `status: "idle"`, `state: "blocked"` until you type. Chats
+  started from the app are started this way.
+- A chat started from the app, answered, and left running is listed again after
+  the app quits and starts, and its terminal attaches with the conversation.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
