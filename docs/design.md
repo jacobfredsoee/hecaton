@@ -734,6 +734,23 @@ of its issues. The issue list is fetched again once a pair is cleaned up. An
 issue that is still open five minutes after its pull request was merged is
 flagged on its row.
 
+**Auto-merge.** Each pair has an Auto-merge switch in the strip. It starts from
+the project's "Auto-merge by default" setting, and you can turn it on or off at
+any time. A pure `decideAutoMerge` (step 6) merges a pair with the switch on
+only when it is running, every gate is open, and nothing about it needs you: no
+question, permission prompt, gone session, failed agent, round limit or
+reconciler alert. A failed or stopped pair is never merged. The merge takes the
+same path as the button: the gates are worked out again from fresh reads, and
+the merge is pinned to the head commit. The `merged` event records
+`via: "auto"`. Turning the switch on while every gate is open merges on the
+next run. If GitHub refuses, the strip says why and auto-merge tries again a
+minute later.
+
+A merge gate's inputs are gathered again at once when the team reports
+something or the issue's blockers change. A project in the background with a
+running pair has its issue list fetched once a minute, so its Blockers gate,
+and auto-merge, do not wait until you open it.
+
 There is no way to bypass a gate in the app. To override one, merge on GitHub.
 
 ## 16. The window

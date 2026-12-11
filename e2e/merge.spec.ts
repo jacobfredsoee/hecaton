@@ -108,6 +108,10 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
       }
     ])
     expect(record().status).toBe('merged')
+    // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
+    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', {
+      timeout: 30_000
+    })
     await app.close()
   } finally {
     base.cleanup()

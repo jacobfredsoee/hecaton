@@ -25,7 +25,7 @@ export function git(cwd: string, ...args: string[]): string {
 /** A temporary folder that is removed by `cleanup`. */
 export function tempFolder(prefix = 'hecaton-'): { path: string; cleanup(): void } {
   const path = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
-  return { path, cleanup: () => rmSync(path, { recursive: true, force: true }) }
+  return { path, cleanup: () => rmSync(path, { recursive: true, force: true, maxRetries: 5 }) }
 }
 
 export interface RepoOptions {

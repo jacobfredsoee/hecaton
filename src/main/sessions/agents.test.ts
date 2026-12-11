@@ -272,7 +272,8 @@ describe('AgentService', () => {
             events: [],
             maxRounds: 3,
             attention: null,
-            merge: null
+            merge: null,
+            autoMerge: false
           }
         ]
       })
@@ -322,7 +323,8 @@ describe('AgentService', () => {
             events: [],
             maxRounds: 3,
             attention: null,
-            merge: null
+            merge: null,
+            autoMerge: false
           }
         ]
       })

@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import type { Gate, PairDescription } from '../../shared/pairs'
+import { decideAutoMerge, type AutoMergeState } from './automerge'
+
+const open = (name: Gate['name'], label: string): Gate => ({
+  name,
+  label,
+  open: true,
+  reason: 'ok'
+})
+const gates: Gate[] = [
+  open('approved', 'Approved'),
+  open('checks', 'Checks'),
+  open('blockers', 'Blockers'),
+  open('main-healthy', 'Main healthy')
+]
+
+const description = (phase: PairDescription['phase']): PairDescription => ({
+  phase,
+  agents: [],
+  question: null,
+  pullRequest: 12,
+  round: { current: 1, max: 3 },
+  timeline: [],
+  rejected: 0
+})
+
+function state(change: Partial<AutoMergeState>): AutoMergeState {
+  return {
+    autoMerge: true,
+    status: 'running',
+    attention: null,
+    description: description('approved'),
+    gates,
+    ...change
+  }
+}
+
+describe('decideAutoMerge', () => {
+  it('merges a running pair with auto-merge on when every gate is open', () => {
+    expect(decideAutoMerge(state({}))).toEqual({ merge: true })
+  })
+
+  it('does not merge with a closed gate, and says which', () => {
+    const blocked = gates.map((gate) =>
+      gate.name === 'blockers'
+        ? { ...gate, open: false, reason: 'Blocked by o/app#5 (open).' }
+        : gate
+    )
+    expect(decideAutoMerge(state({ gates: blocked }))).toEqual({
+      merge: false,
+      reason: 'The Blockers gate is closed: Blocked by o/app#5 (open).'
+    })
+    expect(decideAutoMerge(state({ gates: null }))).toEqual({
+      merge: false,
+      reason: 'No pull request yet.'
+    })
+  })
+
+  it('does not merge with the switch off', () => {
+    expect(decideAutoMerge(state({ autoMerge: false }))).toEqual({
+      merge: false,
+      reason: 'Auto-merge is off.'
+    })
+  })
+
+  it.each([
+    ['needs you', { description: description('needs you') }, 'An agent needs you.'],
+    [
+      'on a permission prompt',
+      { description: description('permission prompt') },
+      'An agent is waiting on a permission prompt.'
+    ],
+    [
+      'needs you, as the reconciler found',
+      { attention: { kind: 'review-token-missing', message: 'The token file is missing.' } },
+      'The token file is missing.'
+    ],
+    [
+      'at the round limit',
+      { description: description('round limit') },
+      'The round limit is reached.'
+    ],
+    ['failed', { description: description('failed') }, 'An agent failed.'],
+    ['failed to start', { status: 'failed' }, 'The pair is failed.'],
+    ['stopped', { status: 'stopped' }, 'The pair is stopped.'],
+    ['merged already', { status: 'merged' }, 'The pair is merged.']
+  ] as [string, Partial<AutoMergeState>, string][])(
+    'does not merge a pair that %s',
+    (_, change, reason) => {
+      expect(decideAutoMerge(state(change))).toEqual({ merge: false, reason })
+    }
+  )
+})

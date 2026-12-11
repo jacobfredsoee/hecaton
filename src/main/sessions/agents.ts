@@ -64,6 +64,7 @@ export interface PairAgentsSource {
   maxRounds: number
   attention: PairAgentsView['attention']
   merge: PairAgentsView['merge']
+  autoMerge: boolean
 }
 
 export interface AgentServiceOptions {
@@ -449,6 +450,7 @@ export class AgentService {
       description,
       attention: pair.attention,
       merge: pair.merge,
+      autoMerge: pair.autoMerge,
       agents: pair.agents.flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)

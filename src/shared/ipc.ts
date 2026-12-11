@@ -95,6 +95,11 @@ export interface Requests {
   }
   /** Merges the pair's pull request, only when every gate is open on fresh reads. */
   'pairs.merge': { arg: { projectId: string; pairId: string }; result: MergeResult }
+  /** Turns a pair's auto-merge on or off (design section 15). */
+  'pairs.setAutoMerge': {
+    arg: { projectId: string; pairId: string; on: boolean }
+    result: { changed: boolean }
+  }
 }
 
 export interface OpenTerminalArg {

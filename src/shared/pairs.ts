@@ -48,6 +48,8 @@ export interface PairView {
   agents: PairAgentView[]
   /** What needs you about this pair, or null. */
   attention: PairAttention | null
+  /** Whether the app merges it as soon as every gate is open. */
+  autoMerge: boolean
   createdAt: number
   /** When it stopped, failed or merged. */
   endedAt: number | null
@@ -127,4 +129,6 @@ export interface MergeView {
     conflicts: 'none' | 'conflicting' | 'unknown'
   } | null
   gates: Gate[]
+  /** Why the last automatic merge did not go through, when GitHub refused it. */
+  autoMergeProblem?: string
 }

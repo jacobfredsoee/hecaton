@@ -92,6 +92,7 @@ export function toPairView(pair: PairRecord): PairView {
     status: pair.status,
     error: pair.error,
     attention: pair.attention,
+    autoMerge: pair.autoMerge,
     endedAt: pair.endedAt,
     branch: pair.branch,
     agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt }) => ({

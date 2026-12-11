@@ -36,6 +36,8 @@ export interface PairAgentsView {
   attention: PairAttention | null
   /** Its pull request and merge gates, once one is reported. */
   merge: MergeView | null
+  /** Whether the app merges it as soon as every gate is open. */
+  autoMerge: boolean
 }
 
 export interface AgentsView {
