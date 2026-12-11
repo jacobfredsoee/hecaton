@@ -123,7 +123,12 @@ void app.whenReady().then(async () => {
 
   const approvalCounts = (role: string): boolean =>
     roleLibrary.roles.roles.find((candidate) => candidate.name === role)?.approvalCounts ?? false
-  const services: { pairs?: PairService; agents?: AgentService; needs?: NeedsService } = {}
+  const services: {
+    pairs?: PairService
+    agents?: AgentService
+    needs?: NeedsService
+    issues?: IssueListService
+  } = {}
   const follower = new PairEventFollower({
     paths,
     approvalCounts,
@@ -133,13 +138,23 @@ void app.whenReady().then(async () => {
       void services.pairs?.reconcile(projectId)
     }
   })
-  // Every project's pairs move on, not only the selected one's.
+  // Every project's pairs move on, not only the selected one's. A project in
+  // the background with a running pair has its issue list fetched once a
+  // minute too, so its Blockers gate, and auto-merge, do not wait for you.
+  const issuesFetchedAt = new Map<string, number>()
   const reconcileAll = (): void => {
     const pairService = services.pairs
     if (!pairService) return
+    const selected = registry.projects?.state().selectedProjectId ?? null
     for (const project of registry.projects?.state().projects ?? []) {
       void pairService.records(project.id).then((records) => {
         follower.sync(project.id, records)
+        const running = records.some((record) => record.status === 'running')
+        const fetchedAt = issuesFetchedAt.get(project.id) ?? 0
+        if (running && project.id !== selected && Date.now() - fetchedAt >= 60_000) {
+          issuesFetchedAt.set(project.id, Date.now())
+          void services.issues?.refresh(project.id)
+        }
         return pairService.reconcile(project.id)
       })
     }
@@ -163,8 +178,13 @@ void app.whenReady().then(async () => {
         mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null
       })),
     redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
-    onChange: (view) => emitEvent('issues.changed', view)
+    onChange: (view) => {
+      emitEvent('issues.changed', view)
+      // Blockers may have closed: the merge gates, and auto-merge, look again.
+      void services.pairs?.reconcile(view.projectId)
+    }
   })
+  services.issues = issues
 
   const agentService = new AgentService({
     runner,
@@ -195,7 +215,8 @@ void app.whenReady().then(async () => {
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
           attention: pair.attention,
-          merge: services.pairs?.mergeView(projectId, pair.id) ?? null
+          merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
+          autoMerge: pair.autoMerge
         })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {

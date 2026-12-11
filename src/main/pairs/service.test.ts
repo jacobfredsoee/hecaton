@@ -773,3 +773,126 @@ describe('PairService: after a merge', () => {
     expect(service.redRepos('p')).toEqual([])
   })
 })
+
+describe('PairService: auto-merge', () => {
+  /** A pair whose pull request is open, checked and approved on its head commit. */
+  async function approvedPair(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+  }
+
+  const mergedEvents = async () =>
+    (await events('pair-1')).filter((event) => event.line.type === 'merged')
+
+  it('merges an approved, green pull request with no click, exactly once', async () => {
+    settings.autoMerge = true
+    await approvedPair()
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'squash', headSha: 'aaa1111' }])
+    expect((await service.records('p'))[0]?.status).toBe('merged')
+    expect(await mergedEvents()).toMatchObject([{ line: { pr: 12, via: 'auto' } }])
+
+    clock += 120_000
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(forge.merged).toHaveLength(1)
+  })
+
+  it('waits for an open blocker, and merges once it closes', async () => {
+    settings.autoMerge = true
+    const blocked = (state: 'open' | 'closed') =>
+      issues.set('o/app#3', {
+        ...issue(3),
+        blockers: [{ key: 'o/app#5', url: '', state, unreadable: false }]
+      })
+    blocked('open')
+    try {
+      await approvedPair()
+      await service.reconcile('p')
+      expect(forge.merged).toEqual([])
+      expect(service.mergeView('p', 'pair-1')?.gates[2]).toMatchObject({
+        open: false,
+        reason: 'Blocked by o/app#5 (open).'
+      })
+
+      // The issue list shows the blocker closed: the gates are gathered again at once.
+      blocked('closed')
+      await service.reconcile('p')
+      expect(forge.merged).toHaveLength(1)
+    } finally {
+      issues.set('o/app#3', issue(3))
+    }
+  })
+
+  it.each([
+    ['needs you', [['worker-1', 'needs-you', { question: 'Squash or not?' }]]],
+    ['failed', [['worker-1', 'failed', { reason: 'No simulator' }]]],
+    [
+      'hit the round limit',
+      [
+        ['reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }],
+        ['reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }],
+        ['reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }],
+        ['reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }]
+      ]
+    ]
+  ] as [string, [string, string, Record<string, unknown>][]][])(
+    'never merges a pair that %s',
+    async (_, reports) => {
+      settings.autoMerge = true
+      await approvedPair()
+      for (const [agent, type, fields] of reports) await report(agent, type, fields)
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(forge.merged).toEqual([])
+    }
+  )
+
+  it('never merges a stopped pair', async () => {
+    settings.autoMerge = true
+    await approvedPair()
+    await service.stop('p', 'pair-1')
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([])
+  })
+
+  it("follows the pair's own switch: off by the project default, then on", async () => {
+    await approvedPair()
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([])
+    expect(await service.setAutoMerge('p', 'pair-1', true)).toEqual({ changed: true })
+    await service.reconcile('p')
+    expect(forge.merged).toHaveLength(1)
+    expect(await mergedEvents()).toMatchObject([{ line: { via: 'auto' } }])
+  })
+
+  it('tries again a minute after GitHub refused, and says why', async () => {
+    settings.autoMerge = true
+    await approvedPair()
+    forge.mergeFailure = new ForgeError('unknown', 'Base branch was modified.')
+    await service.reconcile('p')
+    const tries = () => forge.calls.filter((call) => call.startsWith('merge')).length
+    expect(tries()).toBe(1)
+    expect(service.mergeView('p', 'pair-1')?.autoMergeProblem).toBe(
+      'GitHub did not merge PR #12: Base branch was modified.'
+    )
+    clock += 30_000
+    await service.reconcile('p')
+    expect(tries()).toBe(1)
+
+    forge.mergeFailure = null
+    clock += 31_000
+    await service.reconcile('p')
+    expect(tries()).toBe(2)
+    expect((await service.records('p'))[0]?.status).toBe('merged')
+  })
+})

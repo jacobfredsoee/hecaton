@@ -36,8 +36,9 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         </p>
       ) : null}
       <div className="pair-facts">
+        {/* A done pair's log is no longer read, so its own status says where it stands. */}
         <span className="pair-phase">
-          #{pair.issueNumber}: {description.phase}
+          #{pair.issueNumber}: {pair.status === 'done' ? 'done' : description.phase}
         </span>
         {description.pullRequest !== null ? (
           <a
@@ -51,6 +52,22 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         <span>
           round {description.round.current} of {description.round.max}
         </span>
+        {pair.status === 'running' ? (
+          <label className="pair-auto">
+            <input
+              type="checkbox"
+              checked={pair.autoMerge}
+              onChange={(event) =>
+                void window.hecaton.request('pairs.setAutoMerge', {
+                  projectId,
+                  pairId: pair.pairId,
+                  on: event.target.checked
+                })
+              }
+            />{' '}
+            Auto-merge
+          </label>
+        ) : null}
         {description.rejected > 0 ? (
           <span className="pair-rejected">
             {description.rejected} {description.rejected === 1 ? 'report was' : 'reports were'}{' '}
@@ -113,7 +130,7 @@ function MergeGates({
   }
   return (
     <div className="pair-merge">
-      {pair.status === 'merged' ? (
+      {pair.status === 'merged' || pair.status === 'done' ? (
         <p className="pair-merged">PR #{merge.pullRequest?.number} is merged.</p>
       ) : (
         <p className="pair-merge-action">
@@ -124,6 +141,7 @@ function MergeGates({
           >
             {merging ? 'Merging' : 'Merge'}
           </button>
+
           {closed.length > 0 ? (
             <span className="pair-merge-closed">
               Closed: {closed.map((gate) => gate.label).join(', ')}
@@ -134,6 +152,11 @@ function MergeGates({
       {problem ? (
         <p className="pair-question" role="alert">
           {problem}
+        </p>
+      ) : null}
+      {merge.autoMergeProblem && pair.autoMerge && pair.status === 'running' ? (
+        <p className="pair-question" role="alert">
+          Auto-merge did not go through, and tries again in a minute: {merge.autoMergeProblem}
         </p>
       ) : null}
       {merge.pullRequest ? (

@@ -52,6 +52,7 @@ function pair(
     },
     attention: null,
     merge: null,
+    autoMerge: false,
     ...change
   }
 }

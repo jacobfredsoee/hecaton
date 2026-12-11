@@ -13,6 +13,7 @@ import type {
   MergeResult,
   MergeView,
   PairAttention,
+  PairDescription,
   PairsView,
   StartResult
 } from '../../shared/pairs'
@@ -38,7 +39,9 @@ import { defaultAssignment, startingRoles } from './assignment'
 import { decide, type IssueFacts } from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
+import { decideAutoMerge } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
+import { describePair } from './describe'
 import { computeGates } from './gates'
 import { decideTeam, type PullRequestFact, type ReviewIdentity, type TeamState } from './team'
 
@@ -103,6 +106,8 @@ const START_RETRY_MS = 60_000
 const GATES_RECHECK_MS = 20_000
 /** How long a repo's default branch pipeline is kept before GitHub is asked again. */
 const PIPELINE_RECHECK_MS = 30_000
+/** How long to wait before auto-merge tries again after GitHub refused. */
+const AUTO_MERGE_RETRY_MS = 60_000
 /** How long after a merge its repo's default branch is watched, unless it is red. */
 const WATCH_AFTER_MERGE_MS = 60 * 60_000
 
@@ -110,6 +115,7 @@ type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
+  | { kind: 'auto-merge'; pairId: string; on: boolean; done(result: { changed: boolean }): void }
 
 export class PairService {
   private readonly stores = new Map<string, PairStore>()
@@ -122,7 +128,9 @@ export class PairService {
   /** Hand-offs typed in this run of the app, in case writing their event failed. */
   private readonly typed = new Set<string>()
   /** Per pair: its merge gates, when they were last gathered, and from which events. */
-  private readonly merges = new Map<string, { at: number; events: number; view: MergeView }>()
+  private readonly merges = new Map<string, { at: number; inputs: string; view: MergeView }>()
+  /** Per pair: when auto-merge last tried and GitHub refused. */
+  private readonly autoMergeFailedAt = new Map<string, number>()
   /** Per repo: its default branch pipeline, and when it was read. */
   private readonly pipelines = new Map<string, { at: number; pipeline: Pipeline | null }>()
   /** Per project: its repos whose default branch failed after a merge, by `owner/name`. */
@@ -196,13 +204,27 @@ export class PairService {
         .filter((record) => record.status === 'merged')
         .map((record) => record.id)
     )
+    for (const request of pending) {
+      if (request.kind !== 'auto-merge') continue
+      const record = store.get(request.pairId)
+      if (!record || record.autoMerge === request.on || !isActive(record)) {
+        request.done({ changed: false })
+        continue
+      }
+      await store.put({ ...record, autoMerge: request.on })
+      this.autoMergeFailedAt.delete(`${projectId} ${record.id}`)
+      this.options.onChange(projectId)
+      request.done({ changed: true })
+    }
     const merges = pending.filter((request) => request.kind === 'merge')
-    const others = pending.filter((request) => request.kind !== 'merge')
+    const others = pending.filter(
+      (request) => request.kind !== 'merge' && request.kind !== 'auto-merge'
+    )
     if (others.length > 0) await this.handleRequests(projectId, project, store, others)
     for (const request of merges) {
       request.done(
         project
-          ? await this.mergePair(projectId, project, request.pairId, store).catch(
+          ? await this.mergePair(projectId, project, request.pairId, store, 'button').catch(
               (error: unknown) => ({
                 merged: false as const,
                 reason: error instanceof Error ? error.message : String(error)
@@ -484,6 +506,75 @@ export class PairService {
     }
 
     await this.updateGates(projectId, record, decision.reported, state, now)
+    await this.autoMerge(projectId, project, record.id, store, state, now)
+  }
+
+  /** Step 6: merges a pair with auto-merge on once every gate is open (design section 15). */
+  private async autoMerge(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    pairId: string,
+    store: PairStore,
+    state: TeamState,
+    now: number
+  ): Promise<void> {
+    const record = store.get(pairId)
+    if (!record) return
+    const key = `${projectId} ${pairId}`
+    const merge = this.merges.get(key)
+    const decision = decideAutoMerge({
+      autoMerge: record.autoMerge,
+      status: record.status,
+      attention: record.attention,
+      description: this.describe(state, now),
+      gates: merge?.view.gates ?? null
+    })
+    if (!decision.merge) return
+    const failedAt = this.autoMergeFailedAt.get(key)
+    if (failedAt !== undefined && now - failedAt < AUTO_MERGE_RETRY_MS) return
+    // The same path as the button: gates from fresh reads, then the merge pinned to the head.
+    const result = await this.mergePair(projectId, project, pairId, store, 'auto')
+    if (result.merged) {
+      this.autoMergeFailedAt.delete(key)
+      return
+    }
+    this.autoMergeFailedAt.set(key, now)
+    const latest = this.merges.get(key)
+    if (latest) {
+      latest.view = { ...latest.view, autoMergeProblem: result.reason }
+      this.options.onGates?.(projectId)
+    }
+  }
+
+  /** Where a pair stands, as the strip shows it, for the rules that hold auto-merge back. */
+  private describe(state: TeamState, now: number): PairDescription {
+    const sessions = this.options.sessions()
+    return describePair({
+      agents: state.agents.map((agent) => {
+        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        return {
+          id: agent.id,
+          role: agent.role,
+          approvalCounts: agent.approvalCounts,
+          startedAt: agent.startedAt,
+          session: agent.sessionId
+            ? session
+              ? { status: session.status, waitingFor: session.waitingFor }
+              : sessions === null
+                ? ('unknown' as const)
+                : ('unlisted' as const)
+            : null
+        }
+      }),
+      events: state.events,
+      maxRounds: state.maxRounds,
+      now
+    })
+  }
+
+  /** Turns a pair's auto-merge on or off. On, with every gate open, it merges on the next run. */
+  setAutoMerge(projectId: string, pairId: string, on: boolean): Promise<{ changed: boolean }> {
+    return new Promise((done) => this.enqueue(projectId, { kind: 'auto-merge', pairId, on, done }))
   }
 
   /**
@@ -507,12 +598,22 @@ export class PairService {
       }
       return
     }
-    // The agents' reports, not the app's own events, are what can change a gate.
-    const events = state.events.filter((event) => event.kind === 'agent').length
-    if (cached && cached.events === events && now - cached.at < GATES_RECHECK_MS) return
+    const inputs = this.gateInputs(projectId, record, state)
+    if (cached && cached.inputs === inputs && now - cached.at < GATES_RECHECK_MS) return
     const { view } = await this.gatherGates(projectId, record, reported, state, now, false)
-    this.merges.set(key, { at: now, events, view })
+    this.merges.set(key, { at: now, inputs, view })
     if (JSON.stringify(cached?.view) !== JSON.stringify(view)) this.options.onGates?.(projectId)
+  }
+
+  /**
+   * What the app itself knows that can change a gate: the agents' reports (not
+   * the app's own events) and the issue's blockers. When it changes, the gates
+   * are gathered again at once.
+   */
+  private gateInputs(projectId: string, record: PairRecord, state: TeamState): string {
+    const reports = state.events.filter((event) => event.kind === 'agent').length
+    const blockers = this.options.issues(projectId).get(record.issueKey)?.blockers ?? null
+    return JSON.stringify([reports, blockers])
   }
 
   /** Reads what the gates need from GitHub and works them out. `fresh` reads the pipeline again too. */
@@ -622,7 +723,8 @@ export class PairService {
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     pairId: string,
-    store: PairStore
+    store: PairStore,
+    via: 'button' | 'auto'
   ): Promise<MergeResult> {
     const refuse = (reason: string): MergeResult => ({ merged: false, reason })
     const record = store.get(pairId)
@@ -645,7 +747,7 @@ export class PairService {
     )
     this.merges.set(`${projectId} ${record.id}`, {
       at: now,
-      events: state.events.filter((event) => event.kind === 'agent').length,
+      inputs: this.gateInputs(projectId, record, state),
       view
     })
     this.options.onGates?.(projectId)
@@ -676,8 +778,7 @@ export class PairService {
       pr: reported,
       sha: pullRequest.headSha,
       method,
-      // Auto-merge will record itself the same way.
-      via: 'button'
+      via
     }).catch(() => {})
     const latest = store.get(record.id) ?? record
     await store.put({
