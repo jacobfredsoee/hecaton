@@ -529,7 +529,9 @@ The window contains terminals that run as you, so:
   is set. Navigation and new windows are blocked; links open in the system
   browser, and only `http` and `https` links.
 - Commands are run with argument arrays. Issue titles, branch names and other
-  text from GitHub never reach a shell.
+  text from GitHub never reach a shell. The one shell command line is fixed: at
+  startup the app runs your login shell (`-l -i -c`) once with a command built
+  only from its own executable path, to read the shell's environment.
 - Text from GitHub is rendered as text, never as HTML.
 - Tokens are never written to the app's data or logs.
 

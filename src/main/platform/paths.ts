@@ -1,0 +1,40 @@
+// Where the app keeps its data: design section 6. Everything lives under the
+// user data folder (~/Library/Application Support/Hecaton on macOS).
+
+import { join } from 'node:path'
+
+export interface AppPaths {
+  root: string
+  /** The project registry. */
+  projectsFile: string
+  /** The app's own log folder. */
+  logsDir: string
+  /** The pair records of one project. */
+  pairsFile(projectId: string): string
+  /** The event log folder of one project. */
+  eventsDir(projectId: string): string
+  /** The event log of one pair. */
+  eventLog(projectId: string, pairId: string): string
+}
+
+export function appPaths(root: string): AppPaths {
+  return {
+    root,
+    projectsFile: join(root, 'projects.json'),
+    logsDir: join(root, 'logs'),
+    pairsFile: (projectId) => join(root, 'pairs', `${safeId(projectId, 'project id')}.json`),
+    eventsDir: (projectId) => join(root, 'events', safeId(projectId, 'project id')),
+    eventLog: (projectId, pairId) =>
+      join(root, 'events', safeId(projectId, 'project id'), `${safeId(pairId, 'pair id')}.jsonl`)
+  }
+}
+
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
+
+/** Returns the id if it is safe as a file name. Throws otherwise, so no id can leave the folder. */
+export function safeId(id: string, what = 'id'): string {
+  if (!SAFE_ID.test(id)) {
+    throw new Error(`Invalid ${what}: ${JSON.stringify(id.slice(0, 100))}`)
+  }
+  return id
+}
