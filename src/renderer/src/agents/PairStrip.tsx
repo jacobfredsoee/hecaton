@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import type { PairAgentsView } from '../../../shared/agents'
+import type { MergeView } from '../../../shared/pairs'
 
 interface PairStripProps {
   pair: PairAgentsView
@@ -56,6 +57,7 @@ export function PairStrip({ pair }: PairStripProps): JSX.Element {
           </span>
         ) : null}
       </div>
+      {pair.merge ? <MergeGates merge={pair.merge} /> : null}
       {description.timeline.length > 0 ? (
         <ol className="pair-timeline" aria-label="Timeline">
           {description.timeline.map((entry, index) => (
@@ -67,5 +69,41 @@ export function PairStrip({ pair }: PairStripProps): JSX.Element {
         </ol>
       ) : null}
     </section>
+  )
+}
+
+const CHECKS: Record<NonNullable<MergeView['pullRequest']>['checks'], string> = {
+  passed: 'Checks passed',
+  failed: 'Checks failed',
+  running: 'Checks running',
+  none: 'No checks yet',
+  unknown: 'Checks not known'
+}
+
+const CONFLICTS: Record<NonNullable<MergeView['pullRequest']>['conflicts'], string> = {
+  none: 'No conflicts',
+  conflicting: 'Has conflicts',
+  unknown: 'Conflicts not known yet'
+}
+
+/** The pull request's checks and conflicts, and the four merge gates with their reasons. */
+function MergeGates({ merge }: { merge: MergeView }): JSX.Element {
+  return (
+    <div className="pair-merge">
+      {merge.pullRequest ? (
+        <p className="pair-facts">
+          <span>{CHECKS[merge.pullRequest.checks]}</span>
+          <span>{CONFLICTS[merge.pullRequest.conflicts]}</span>
+        </p>
+      ) : null}
+      <ul className="pair-gates" aria-label="Merge gates">
+        {merge.gates.map((gate) => (
+          <li key={gate.name} data-open={gate.open}>
+            <span className="gate-state">{gate.open ? 'open' : 'closed'}</span>{' '}
+            <span className="gate-label">{gate.label}:</span> {gate.reason}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

@@ -51,6 +51,7 @@ function pair(
       rejected: 0
     },
     attention: null,
+    merge: null,
     ...change
   }
 }

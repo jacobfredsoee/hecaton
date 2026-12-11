@@ -63,6 +63,7 @@ export interface PairAgentsSource {
   events: TeamEvent[]
   maxRounds: number
   attention: PairAgentsView['attention']
+  merge: PairAgentsView['merge']
 }
 
 export interface AgentServiceOptions {
@@ -447,6 +448,7 @@ export class AgentService {
       status: pair.status,
       description,
       attention: pair.attention,
+      merge: pair.merge,
       agents: pair.agents.flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)

@@ -98,3 +98,27 @@ export interface PairDescription {
   /** Reports ignored because of a wrong token, an unknown agent or a type the role may not send. */
   rejected: number
 }
+
+export type GateName = 'approved' | 'checks' | 'blockers' | 'main-healthy'
+
+/** One of the four merge gates (design section 15), open or closed, with why. */
+export interface Gate {
+  name: GateName
+  /** What the window shows, for example `Approved`. */
+  label: string
+  open: boolean
+  /** One line saying why it is open or closed. */
+  reason: string
+}
+
+/** A pair's pull request as the strip shows it, with the merge gates. */
+export interface MergeView {
+  pullRequest: {
+    number: number
+    url: string
+    /** passed, failed, running or none, as GitHub reports the checks that count. */
+    checks: 'passed' | 'failed' | 'running' | 'none' | 'unknown'
+    conflicts: 'none' | 'conflicting' | 'unknown'
+  } | null
+  gates: Gate[]
+}

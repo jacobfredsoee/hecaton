@@ -676,6 +676,26 @@ head commit counts instead, so its CI still has to pass.
 
 A closed gate disables the button and names itself.
 
+A pure `computeGates` works them out, and the reconciler (step 5) gathers its
+inputs. It asks GitHub again when the team reports something, and otherwise
+every 20 seconds; the default branch's pipeline is read at most every 30 seconds
+per repo. The strip shows the pull request's checks and conflicts, and each gate
+with its reason. Details:
+
+- **Approved** without a review account needs the latest accepted `verdict` of
+  every agent whose role's approval counts to be `approve` on the head commit. A
+  verdict's commit may be the head commit's first 7 or more characters. With a
+  review account, only that account's latest approval or change request counts,
+  and comments are ignored. Every role posts as that one account.
+- **Checks** is closed while GitHub has not worked out whether there are
+  conflicts, and while no check has reported on the head commit at all.
+  Whether "no checks" should open the gate after a while, for a repo with no
+  CI, is an open question for Jacob (#20).
+- **Blockers**: a blocker that cannot be read counts as open. If the issue is
+  not in the issue list, its blockers are not known and the gate is closed.
+- **Main healthy** is open when the default branch has no runs at all. A
+  pipeline that cannot be read keeps it closed.
+
 **Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
 `--match-head-commit` makes GitHub refuse if the head moved after the gates were
 checked.

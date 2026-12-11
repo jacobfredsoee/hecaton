@@ -8,12 +8,13 @@
 
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { PairAttention, PairsView, StartResult } from '../../shared/pairs'
+import type { BlockerView } from '../../shared/issues'
+import type { MergeView, PairAttention, PairsView, StartResult } from '../../shared/pairs'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
-import type { Forge } from '../forge/forge'
+import type { Forge, Pipeline } from '../forge/forge'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
@@ -31,6 +32,7 @@ import { defaultAssignment, startingRoles } from './assignment'
 import { decide, type IssueFacts } from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
+import { computeGates } from './gates'
 import { decideTeam, type PullRequestFact, type ReviewIdentity, type TeamState } from './team'
 
 export interface PairIssue {
@@ -41,6 +43,8 @@ export interface PairIssue {
   /** `owner/name`. */
   repo: string
   facts: IssueFacts
+  /** Its "Blocked by" issues, for the Blockers gate. */
+  blockers: BlockerView[]
 }
 
 export interface PairServiceOptions {
@@ -56,7 +60,12 @@ export interface PairServiceOptions {
   reportRuntime: ReportRuntime
   onChange(projectId: string): void
   now?: () => number
-  forge: Pick<Forge, 'findPullRequest'>
+  forge: Pick<
+    Forge,
+    'findPullRequest' | 'getPullRequest' | 'getChecks' | 'listReviews' | 'getDefaultBranchPipeline'
+  >
+  /** A pair's merge gates changed (design section 15). */
+  onGates?(projectId: string): void
   /** The events read so far from a pair's log. */
   events(projectId: string, pairId: string): TeamEvent[]
   /** The sessions as last listed, or null until the list has loaded once. */
@@ -76,6 +85,10 @@ export interface PairServiceOptions {
 const PULL_REQUEST_RECHECK_MS = 15_000
 /** How long to wait before trying again to start an agent that failed to start. */
 const START_RETRY_MS = 60_000
+/** How long the inputs of a pair's merge gates are kept before GitHub is asked again. */
+const GATES_RECHECK_MS = 20_000
+/** How long a repo's default branch pipeline is kept before GitHub is asked again. */
+const PIPELINE_RECHECK_MS = 30_000
 
 type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
@@ -91,12 +104,21 @@ export class PairService {
   private readonly startFailedAt = new Map<string, number>()
   /** Hand-offs typed in this run of the app, in case writing their event failed. */
   private readonly typed = new Set<string>()
+  /** Per pair: its merge gates, when they were last gathered, and from which events. */
+  private readonly merges = new Map<string, { at: number; events: number; view: MergeView }>()
+  /** Per repo: its default branch pipeline, and when it was read. */
+  private readonly pipelines = new Map<string, { at: number; pipeline: Pipeline | null }>()
 
   constructor(private readonly options: PairServiceOptions) {}
 
   /** The project's pairs, oldest first. */
   async records(projectId: string): Promise<PairRecord[]> {
     return (await this.store(projectId)).all()
+  }
+
+  /** A pair's pull request and merge gates, once it has reported a pull request. */
+  merge(projectId: string, pairId: string): MergeView | null {
+    return this.merges.get(`${projectId} ${pairId}`)?.view ?? null
   }
 
   /** The project's pairs as the window shows them. Synchronous once the store is loaded. */
@@ -422,6 +444,87 @@ export class PairService {
       await store.put({ ...current, attention })
       this.options.onChange(projectId)
     }
+
+    await this.updateGates(projectId, record, decision.reported, state, now)
+  }
+
+  /**
+   * Step 5: gathers what the merge gates need and computes them again (design
+   * section 15). GitHub is asked again when the team reported something new,
+   * and otherwise every 20 seconds.
+   */
+  private async updateGates(
+    projectId: string,
+    record: PairRecord,
+    reported: number | null,
+    state: TeamState,
+    now: number
+  ): Promise<void> {
+    const key = `${projectId} ${record.id}`
+    const cached = this.merges.get(key)
+    if (reported === null) {
+      if (cached) {
+        this.merges.delete(key)
+        this.options.onGates?.(projectId)
+      }
+      return
+    }
+    // The agents' reports, not the app's own events, are what can change a gate.
+    const events = state.events.filter((event) => event.kind === 'agent').length
+    if (cached && cached.events === events && now - cached.at < GATES_RECHECK_MS) return
+
+    const repo = { owner: record.repo.owner, name: record.repo.name }
+    const pullRequest = await this.options.forge.getPullRequest(repo, reported).catch(() => null)
+    const checks = pullRequest
+      ? await this.options.forge.getChecks(repo, reported).catch(() => null)
+      : null
+    const reviews =
+      state.review.kind === 'review-account'
+        ? await this.options.forge.listReviews(repo, reported).catch(() => null)
+        : null
+    const pipeline = await this.pipeline(record.repo, now)
+    const issue = this.options.issues(projectId).get(record.issueKey)
+    const gates = computeGates({
+      pullRequest,
+      checks,
+      reviews,
+      events: state.events,
+      agents: state.agents,
+      review:
+        state.review.kind === 'review-account'
+          ? { kind: 'review-account', account: state.review.account }
+          : { kind: 'comment' },
+      blockers: issue ? issue.blockers : null,
+      pipeline,
+      defaultBranch: record.repo.defaultBranch
+    })
+    const view: MergeView = {
+      pullRequest: {
+        number: reported,
+        url: pullRequest?.url ?? `https://github.com/${repo.owner}/${repo.name}/pull/${reported}`,
+        checks: checks?.summary ?? 'unknown',
+        conflicts: pullRequest?.conflicts ?? 'unknown'
+      },
+      gates
+    }
+    this.merges.set(key, { at: now, events, view })
+    if (JSON.stringify(cached?.view) !== JSON.stringify(view)) this.options.onGates?.(projectId)
+  }
+
+  /** The default branch's latest pipeline, read at most every 30 seconds per repo. */
+  private async pipeline(repo: PairRecord['repo'], now: number): Promise<Pipeline | null> {
+    const key = `${repo.owner}/${repo.name}`
+    const cached = this.pipelines.get(key)
+    if (cached && now - cached.at < PIPELINE_RECHECK_MS) return cached.pipeline
+    const pipeline = await this.options.forge
+      .getDefaultBranchPipeline({
+        owner: repo.owner,
+        name: repo.name,
+        defaultBranch: repo.defaultBranch
+      })
+      .catch(() => null)
+    this.pipelines.set(key, { at: now, pipeline })
+    return pipeline
   }
 
   /** Starts the agents whose approval counts, to review the confirmed pull request. */
