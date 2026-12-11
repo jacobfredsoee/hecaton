@@ -143,6 +143,20 @@ describe('checks', () => {
     expect(await forge.getChecks(repo, 7)).toMatchObject({ summary: 'running' })
   })
 
+  it('reads a failed required check, which gh reports with exit code 1 once all are done', async () => {
+    const forge = forgeWith([
+      {
+        args: [...checksArgs, '--required', ...fields],
+        stdout: JSON.stringify([
+          check('Checks', 'fail', 'FAILURE'),
+          check('Lint', 'pass', 'SUCCESS')
+        ]),
+        exitCode: 1
+      }
+    ])
+    expect(await forge.getChecks(repo, 7)).toMatchObject({ summary: 'failed', requiredOnly: true })
+  })
+
   it('reads a failed check, even while others run', async () => {
     const forge = forgeWith([
       {

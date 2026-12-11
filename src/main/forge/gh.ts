@@ -156,12 +156,12 @@ export class GhCliForge implements Forge {
   async getChecks(repo: RepoRef, number: number): Promise<ChecksSummary> {
     const args = ['pr', 'checks', String(number), '-R', slug(repo)]
     const fields = ['name', 'bucket', 'state', 'workflow', 'link']
-    // gh exits 8 while checks are pending.
+    // gh exits 1 when a check failed and 8 while checks are pending, even with --json.
     const required = await this.ghOrEmpty(
       [...args, '--required'],
       fields,
       checksSchema,
-      [0, 8],
+      [0, 1, 8],
       NO_CHECKS
     )
     if (required !== null) return summarizeChecks(required, true)
