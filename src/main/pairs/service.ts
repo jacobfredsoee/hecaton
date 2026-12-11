@@ -218,7 +218,9 @@ export class PairService {
           console.error(`Reconciling ${record.id} failed:`, error)
         })
       } else if (record.status === 'merged' && mergedBefore.has(record.id)) {
-        await this.cleanUp(projectId, record, store)
+        await this.cleanUp(projectId, record, store).catch((error: unknown) => {
+          console.error(`Cleaning up ${record.id} failed:`, error)
+        })
       }
     }
     await this.watchDefaultBranches(projectId, store.all())
