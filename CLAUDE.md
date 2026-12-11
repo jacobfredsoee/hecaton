@@ -14,12 +14,12 @@ decision, update the design in the same pull request.
 | Path | What |
 | --- | --- |
 | `docs/design.md` | The design: decisions, architecture, protocol |
-| `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `briefs`, `pairs`, `ipc` |
+| `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `roles`, `pairs`, `ipc` |
 | `src/preload/` | The small typed API exposed to the window |
 | `src/renderer/` | The window: React |
 | `src/shared/` | Types shared by main process and window |
 | `src/cli/` | The report command that agents run |
-| `resources/briefs/` | Role brief templates |
+| `resources/roles/` | Built-in role files |
 | `test/fakes/bin/` | Fake `claude` and `gh` programs for tests |
 | `e2e/` | Playwright tests that launch the real app |
 

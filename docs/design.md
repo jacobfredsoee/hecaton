@@ -27,7 +27,7 @@ same pull request.
 10. [Checkout slots](#10-checkout-slots)
 11. [Pair lifecycle](#11-pair-lifecycle)
 12. [Event log and the report command](#12-event-log-and-the-report-command)
-13. [Role briefs](#13-role-briefs)
+13. [Roles](#13-roles)
 14. [Whose approval counts](#14-whose-approval-counts)
 15. [Merging](#15-merging)
 16. [The window](#16-the-window)
@@ -72,14 +72,15 @@ built after that point and will be refined in a second design talk.
 | Project | A base folder you added to the app. Projects are isolated: nothing is shared between them. |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
-| Role | `worker`, `reviewer`, later `planner`. |
+| Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. |
+| Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
 | Pair | The worker and reviewer sessions for one issue, plus their checkout and event log. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
 | Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted). |
 | Gate | A condition that must hold before a merge. |
-| Role brief | The instructions a session gets for its role. The successor of the `duo` skill. |
+| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
 
 ## 3. Decisions
 
@@ -104,12 +105,15 @@ built after that point and will be refined in a second design talk.
 | 17 | Board-started sessions use your normal permission mode (currently `auto`). Nothing is bypassed. | Same trust level as the sessions you start by hand. |
 | 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. | One place for rules such as "check both simulators when reviewing". |
 | 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
+| 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
+| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
+| 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
 
-**Note on decision 19.** The interview settled on worker and reviewer messaging
-each other directly. Writing the design down showed a better fit with decisions
-6 and 8: the event log already records every hand-off, so the app can deliver
-it. The agents may still message each other to clarify something, but nothing
-depends on it.
+**Note on decision 19.** The interview first settled on worker and reviewer
+messaging each other directly. Writing the design down showed a better fit with
+decisions 6 and 8: the event log already records every hand-off, so the app can
+deliver it. Jacob confirmed this on 2026-12-11. The agents may still message
+each other to clarify something, but nothing depends on it.
 
 ## 4. What is verified about Claude Code
 
@@ -143,7 +147,7 @@ Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11.
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - `--append-system-prompt-file` (or `--append-system-prompt`) combined with
-  `--bg`. Fallback: put the role brief in the first prompt.
+  `--bg`. Fallback: put the brief in the first prompt.
 - How long a prompt `--bg` accepts on the command line.
 - Whether a session that has an attached terminal is exempt from the idle stop
   that applies to unattached background sessions (about an hour).
@@ -181,7 +185,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 | `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
 | `checkouts` | Checkout slots: create, prepare for an issue, release. |
 | `events` | The event log: the report command, reading, following. |
-| `briefs` | Role brief templates and their rendering. |
+| `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
 | `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
 | `ipc` | The typed contract between main process and window. |
 
@@ -207,6 +211,7 @@ project except worktrees and one local git exclude line
 | `projects.json` | The registry: base folder, discovered repos, settings per project. |
 | `pairs/<project-id>.json` | Pair records: issue key, slot, branch, session ids, tokens, auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
+| `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
 Files are created with mode `0600`. Review tokens are never stored: a project
@@ -270,7 +275,8 @@ claude --bg --name <name> --append-system-prompt-file <brief> "<kickoff>"
 run with the project's base folder as working directory.
 
 - **Name:** `hecaton-<project>-<repo>-<number>-<role>`, lower case. Plain
-  sessions you start yourself: `hecaton-<project>-chat-<n>`.
+  sessions you start yourself: `hecaton-<project>-chat-<n>`. An agent started
+  with one of your own roles: `hecaton-<project>-<role>-<n>`.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
 - **State** comes from `claude agents --json`, polled every few seconds.
@@ -387,15 +393,56 @@ A line whose token does not match the pair's token for that role is ignored and
 logged as rejected. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
-## 13. Role briefs
+## 13. Roles
 
-A role brief is a template shipped inside the app and filled in per session. It
-replaces the `duo` skill. Project conventions are not in the brief: sessions
-start in the base folder and read `CLAUDE.md` and memory as usual.
+Every agent has a role: the job it does. A role is one Markdown file with a few
+facts at the top and a brief below them.
 
-**Values filled in:** issue key and title, repo path, checkout path, branch,
-default branch, pull request number (reviewer), the report command line,
-`maxRounds`, and how to post the verdict ([section 14](#14-whose-approval-counts)).
+```
+---
+name: reviewer
+title: Reviewer
+description: Reviews the pull request and gives a verdict
+belongs-to: issue
+started-by: app
+edits-files: false
+approval-counts: true
+skills: []
+---
+You are the reviewer for {{issue}} ...
+```
+
+| Fact | Values | Meaning |
+| --- | --- | --- |
+| `name` | lower-case letters, digits, dashes | The role's id. Unique. |
+| `title`, `description` | text | Shown in the app. |
+| `belongs-to` | `issue` or `project` | An issue role works on one issue in its checkout. A project role belongs to the whole project. |
+| `started-by` | `app` or `you` | Whether the app starts it at a point in an issue's path, or you start it by hand. |
+| `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
+| `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
+| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. |
+
+The controller reads these facts and never a role's name, so that a later
+version can put other roles in an issue's path.
+
+**Built-in roles** ship in `resources/roles/`: `worker` and `reviewer`. They
+replace the `duo` skill. In the beta an issue's path is fixed: worker, then
+reviewer, then merge.
+
+**Your own roles** are files in `roles/` in the app's data folder. They appear
+under "New agent", and you start them and talk to them. In the beta they must
+be project roles that you start yourself, their approval never counts, and they
+cannot reuse a built-in name. A file that breaks a rule is shown as invalid,
+with the reason.
+
+**Briefs.** A brief is filled in per session. Project conventions are not in
+it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
+
+**Values filled in for the built-in roles:** issue key and title, repo path,
+checkout path, branch, default branch, pull request number (reviewer), the
+report command line, `maxRounds`, and how to post the verdict
+([section 14](#14-whose-approval-counts)). Your own roles get the project name,
+the base folder and the repos.
 
 **Rules for both roles**
 
@@ -569,9 +616,19 @@ built for Electron and the Electron tooling assumes npm.
 Not built before the beta, and not filed as issues yet. They are refined in a
 second design talk once the beta works.
 
-- **Planner:** a third role you talk to, which explores the repos, splits a
+- **Planner:** a project role you talk to, which explores the repos, splits a
   feature into one issue per repo with "Blocked by" lines, and files them after
-  you approve the list. Comes with a fixed issue template.
+  you approve the list. Comes with a fixed issue template. It can be tried in
+  the beta as one of your own roles.
+- **Taskmaster:** a project role that decides which roles work on an issue. Its
+  decision is written down as an assignment ("issue 12: worker, reviewer and
+  tester") that the app carries out, so starting, hand-offs and gates stay in
+  code. With the planner, the first topic of the second design talk.
+- **A configurable path** for an issue per project, and **your own issue
+  roles**.
+- **A librarian** that keeps a project wiki the agents report to and ask
+  (issue #31).
+- **Reports for project roles**, and a roles folder per project.
 - **Stall badge and nudge buttons:** flag a pair that has reported nothing for a
   while and offer "nudge worker" and "nudge reviewer".
 - **A guard** that blocks a session from editing files outside its checkout.
