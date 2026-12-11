@@ -18,7 +18,12 @@ const { version } = JSON.parse(readFileSync(join(projectRoot, 'package.json'), '
 // `window.hecaton` typed loosely, so a test can also send requests the contract
 // does not declare. Only a type: evaluate callbacks run inside the window.
 interface LooseWindow {
-  hecaton: { request(name: string, arg?: unknown): Promise<unknown> }
+  hecaton: {
+    request(name: string, arg?: unknown): Promise<unknown>
+    subscribe(name: string, handler: (payload: unknown) => void): () => void
+  }
+  received?: unknown[]
+  unsubscribers?: (() => void)[]
 }
 
 let app: ElectronApplication
@@ -91,4 +96,47 @@ test('answers a bad request from the window with plain error data', async () => 
     ok: false,
     error: { code: 'unknown-request', message: 'Unknown request: "no.such.request"' }
   })
+})
+
+test('delivers events to many subscribers without piling up listeners', async () => {
+  const warnings: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('MaxListenersExceeded')) warnings.push(message.text())
+  })
+
+  // More subscriptions than Node's default listener limit of 10.
+  await page.evaluate(() => {
+    const w = globalThis as unknown as LooseWindow
+    w.received = []
+    w.unsubscribers = Array.from({ length: 12 }, (_, i) =>
+      w.hecaton.subscribe('test.ping', (payload) => w.received?.push([i, payload]))
+    )
+  })
+
+  const sendPing = (payload: number) =>
+    app.evaluate(({ BrowserWindow }, value) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send('hecaton:event', {
+        name: 'test.ping',
+        payload: value
+      })
+    }, payload)
+  const received = () =>
+    page.evaluate(() => (globalThis as unknown as LooseWindow).received?.length ?? 0)
+
+  await sendPing(1)
+  await expect.poll(received).toBe(12)
+
+  // Unsubscribing stops delivery to exactly that subscription.
+  await page.evaluate(() => {
+    const w = globalThis as unknown as LooseWindow
+    w.received = []
+    w.unsubscribers?.slice(0, 11).forEach((unsubscribe) => unsubscribe())
+  })
+  await sendPing(2)
+  await expect.poll(received).toBe(1)
+  expect(await page.evaluate(() => (globalThis as unknown as LooseWindow).received)).toEqual([
+    [11, 2]
+  ])
+
+  expect(warnings).toEqual([])
 })
