@@ -1,0 +1,184 @@
+// The four merge gates: design section 15. Pure: it takes what GitHub and the
+// team's log say and returns each gate, open or closed, with a one-line reason.
+// It works over the team's agents and their roles' facts: the Approved gate
+// needs every role whose approval counts, never a role by name.
+
+import type { Gate } from '../../shared/pairs'
+import type { BlockerView } from '../../shared/issues'
+import type { TeamEvent } from '../events/log'
+import type { ChecksSummary, Pipeline, PullRequestInfo, Review } from '../forge/forge'
+
+export interface GatesInput {
+  /** The pair's pull request as GitHub has it, or null when none is known yet. */
+  pullRequest: PullRequestInfo | null
+  /** Null when they could not be read. */
+  checks: ChecksSummary | null
+  /** The pull request's reviews. Null when they could not be read. Only read with a review account. */
+  reviews: Review[] | null
+  events: TeamEvent[]
+  agents: { id: string; role: string; approvalCounts: boolean }[]
+  /** How approvals are given (design section 14). */
+  review: { kind: 'comment' } | { kind: 'review-account'; account: string }
+  /** The issue's "Blocked by" issues. Null when the issue is not in the issue list. */
+  blockers: BlockerView[] | null
+  /** The default branch's latest pipeline. Null when it could not be read. */
+  pipeline: Pipeline | null
+  defaultBranch: string
+}
+
+const NO_PULL_REQUEST = 'No pull request yet.'
+
+export function computeGates(input: GatesInput): Gate[] {
+  return [approved(input), checks(input), blockers(input), mainHealthy(input)]
+}
+
+function gate(name: Gate['name'], label: string, open: boolean, reason: string): Gate {
+  return { name, label, open, reason }
+}
+
+function short(sha: string): string {
+  return sha.slice(0, 7)
+}
+
+/** Whether a reported commit is the head commit: the same, or a prefix of at least 7 characters. */
+function sameCommit(reported: string | undefined, head: string): boolean {
+  if (!reported) return false
+  const a = reported.toLowerCase()
+  const b = head.toLowerCase()
+  return a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a))
+}
+
+function approved({ pullRequest, reviews, events, agents, review }: GatesInput): Gate {
+  const closed = (reason: string): Gate => gate('approved', 'Approved', false, reason)
+  if (!pullRequest) return closed(NO_PULL_REQUEST)
+  const head = pullRequest.headSha
+
+  if (review.kind === 'review-account') {
+    if (reviews === null) return closed('The reviews could not be read.')
+    // Comments do not change a review decision; approvals and change requests do.
+    const latest = reviews
+      .filter(
+        (candidate) =>
+          candidate.author.toLowerCase() === review.account.toLowerCase() &&
+          (candidate.state === 'APPROVED' || candidate.state === 'CHANGES_REQUESTED')
+      )
+      .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
+      .at(-1)
+    if (!latest) return closed(`No review from ${review.account} yet.`)
+    if (latest.state === 'CHANGES_REQUESTED') return closed(`${review.account} requested changes.`)
+    if (!sameCommit(latest.commit, head)) {
+      return closed(
+        `${review.account} approved an older commit (${short(latest.commit)}), not the head (${short(head)}).`
+      )
+    }
+    return gate('approved', 'Approved', true, `Approved by ${review.account} on the head commit.`)
+  }
+
+  const approvers = agents.filter((agent) => agent.approvalCounts)
+  if (approvers.length === 0) return closed('No one in this team gives approvals.')
+  const ordered = events
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
+    .map(({ event }) => event)
+  for (const agent of approvers) {
+    // Only accepted reports count: one with a wrong token is ignored.
+    const verdict = ordered
+      .filter(
+        (event): event is Extract<TeamEvent, { kind: 'agent' }> =>
+          event.kind === 'agent' &&
+          event.rejected === null &&
+          event.line.agent === agent.id &&
+          event.line.type === 'verdict'
+      )
+      .at(-1)
+    if (!verdict) return closed(`No verdict from the ${agent.role} yet.`)
+    if (verdict.line.verdict !== 'approve') return closed(`The ${agent.role} requested changes.`)
+    if (!sameCommit(verdict.line.sha, head)) {
+      return closed(
+        `The ${agent.role} approved an older commit (${short(verdict.line.sha ?? '')}), not the head (${short(head)}).`
+      )
+    }
+  }
+  const roles = [...new Set(approvers.map((agent) => agent.role))].join(' and ')
+  return gate('approved', 'Approved', true, `Approved by the ${roles} on the head commit.`)
+}
+
+function checks({ pullRequest, checks: summary }: GatesInput): Gate {
+  const closed = (reason: string): Gate => gate('checks', 'Checks', false, reason)
+  if (!pullRequest) return closed(NO_PULL_REQUEST)
+  if (pullRequest.state !== 'open')
+    return closed(`PR #${pullRequest.number} is ${pullRequest.state}.`)
+  if (summary === null) return closed('The checks could not be read.')
+  const which = summary.requiredOnly ? 'required checks' : 'checks'
+  const names = (buckets: string[]): string =>
+    summary.checks
+      .filter((check) => buckets.includes(check.bucket))
+      .map((check) => check.name)
+      .join(', ')
+  if (summary.summary === 'failed') return closed(`Failed: ${names(['fail', 'cancel'])}.`)
+  if (summary.summary === 'running') return closed(`Still running: ${names(['pending'])}.`)
+  // Right after a push GitHub may not have registered the runs yet, so no
+  // checks at all does not count as passed. Open question for Jacob (#20).
+  if (summary.summary === 'none') return closed('No checks have reported on the head commit yet.')
+  if (pullRequest.conflicts === 'conflicting') return closed('The pull request has conflicts.')
+  if (pullRequest.conflicts === 'unknown') {
+    return closed('GitHub is still working out whether the pull request has conflicts.')
+  }
+  const count = summary.checks.length
+  return gate(
+    'checks',
+    'Checks',
+    true,
+    `${count === 1 ? `The one ${which.replace('checks', 'check')}` : `All ${count} ${which}`} passed, and there are no conflicts.`
+  )
+}
+
+function blockers({ blockers: list }: GatesInput): Gate {
+  if (list === null) {
+    return gate(
+      'blockers',
+      'Blockers',
+      false,
+      'The issue is not in the issue list, so its blockers are not known.'
+    )
+  }
+  const open = list.filter((blocker) => blocker.state !== 'closed' || blocker.unreadable)
+  if (open.length > 0) {
+    const named = open
+      .map((blocker) => `${blocker.key}${blocker.unreadable ? ' (cannot be read)' : ' (open)'}`)
+      .join(', ')
+    return gate('blockers', 'Blockers', false, `Blocked by ${named}.`)
+  }
+  return gate(
+    'blockers',
+    'Blockers',
+    true,
+    list.length === 0 ? 'Not blocked by any issue.' : 'Every issue it is blocked by is closed.'
+  )
+}
+
+function mainHealthy({ pipeline, defaultBranch }: GatesInput): Gate {
+  const label = 'Main healthy'
+  if (pipeline === null)
+    return gate(
+      'main-healthy',
+      label,
+      false,
+      `The latest run on ${defaultBranch} could not be read.`
+    )
+  switch (pipeline.status) {
+    case 'failed':
+      return gate('main-healthy', label, false, `The latest run on ${defaultBranch} failed.`)
+    case 'running':
+      return gate(
+        'main-healthy',
+        label,
+        false,
+        `The latest run on ${defaultBranch} is still running.`
+      )
+    case 'passed':
+      return gate('main-healthy', label, true, `The latest run on ${defaultBranch} passed.`)
+    case 'none':
+      return gate('main-healthy', label, true, `${defaultBranch} has no pipeline runs.`)
+  }
+}

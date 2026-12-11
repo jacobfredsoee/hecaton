@@ -55,7 +55,8 @@ function issue(number: number, facts: Partial<PairIssue['facts']> = {}): PairIss
     title: `Issue number ${number}`,
     url: `https://github.com/o/app/issues/${number}`,
     repo: 'o/app',
-    facts: { openBlockers: [], hasOpenPullRequest: false, ...facts }
+    facts: { openBlockers: [], hasOpenPullRequest: false, ...facts },
+    blockers: []
   }
 }
 
@@ -504,5 +505,64 @@ describe('PairService: the review', () => {
     await service.reconcile('p')
     expect(typed).toEqual([])
     expect((await service.records('p'))[0]?.attention?.kind).toBe('session-stopped')
+  })
+})
+
+describe('PairService: the merge gates', () => {
+  it('gathers the gates once a pull request is reported, again when the team reports, and otherwise every 20 seconds', async () => {
+    await service.start('p', 'o/app#3')
+    const branch = (await service.records('p'))[0]?.branch ?? ''
+    expect(service.merge('p', 'pair-1')).toBeNull()
+    openPullRequest(branch)
+    forge.checks.set('o/app#12', {
+      summary: 'running',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pending', state: 'IN_PROGRESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+
+    const gates = () =>
+      service.merge('p', 'pair-1')?.gates.map(({ name, open, reason }) => [name, open, reason])
+    expect(service.merge('p', 'pair-1')?.pullRequest).toEqual({
+      number: 12,
+      url: 'https://github.com/o/app/pull/12',
+      checks: 'running',
+      conflicts: 'none'
+    })
+    expect(gates()).toEqual([
+      ['approved', false, 'No verdict from the reviewer yet.'],
+      ['checks', false, 'Still running: Checks.'],
+      ['blockers', true, 'Not blocked by any issue.'],
+      ['main-healthy', true, 'The latest run on main passed.']
+    ])
+    const asked = () => forge.calls.filter((call) => call.startsWith('getChecks')).length
+    expect(asked()).toBe(1)
+
+    // Nothing new, and not 20 seconds yet: GitHub is not asked again.
+    clock += 5_000
+    await service.reconcile('p')
+    expect(asked()).toBe(1)
+
+    // The reviewer approves the head commit: gathered again at once.
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(asked()).toBe(2)
+    expect(gates()?.slice(0, 2)).toEqual([
+      ['approved', true, 'Approved by the reviewer on the head commit.'],
+      ['checks', true, 'The one required check passed, and there are no conflicts.']
+    ])
+
+    // The default branch fails: seen within the next 20 seconds.
+    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    clock += 30_000
+    await service.reconcile('p')
+    expect(gates()?.[3]).toEqual(['main-healthy', false, 'The latest run on main failed.'])
   })
 })

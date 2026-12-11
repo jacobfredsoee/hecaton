@@ -17,7 +17,7 @@ export interface AgentView {
   agentId?: string
 }
 
-import type { PairAttention, PairDescription } from './pairs'
+import type { MergeView, PairAttention, PairDescription } from './pairs'
 
 /** A pair's agents, grouped under its issue (design section 16). */
 export interface PairAgentsView {
@@ -34,6 +34,8 @@ export interface PairAgentsView {
   description: PairDescription
   /** What needs you about the pair, as the reconciler found it. */
   attention: PairAttention | null
+  /** Its pull request and merge gates, once one is reported. */
+  merge: MergeView | null
 }
 
 export interface AgentsView {

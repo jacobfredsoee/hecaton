@@ -66,6 +66,8 @@ export interface TeamDecision {
    */
   lookUpPullRequest: boolean
   attention: PairAttention | null
+  /** The latest pull request number reported, from accepted reports. */
+  reported: number | null
 }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
@@ -205,5 +207,5 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
-  return { start, deliver, lookUpPullRequest, attention }
+  return { start, deliver, lookUpPullRequest, attention, reported: pr ?? null }
 }

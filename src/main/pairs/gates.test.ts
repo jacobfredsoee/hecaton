@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vitest'
+import type { BlockerView } from '../../shared/issues'
+import type { TeamEvent } from '../events/log'
+import type { ChecksSummary, CheckRun, PullRequestInfo, Review } from '../forge/forge'
+import { computeGates, type GatesInput } from './gates'
+
+const HEAD = 'def5678901234567890123456789012345678901'
+const OLD = 'abc1234901234567890123456789012345678901'
+
+const pr: PullRequestInfo = {
+  number: 12,
+  state: 'open',
+  headBranch: 'hecaton/3-x',
+  headSha: HEAD,
+  draft: false,
+  conflicts: 'none',
+  url: 'https://github.com/o/app/pull/12'
+}
+
+function run(name: string, bucket: CheckRun['bucket']): CheckRun {
+  return { name, bucket, state: bucket.toUpperCase(), workflow: 'CI', url: '' }
+}
+
+const passed: ChecksSummary = {
+  summary: 'passed',
+  requiredOnly: true,
+  checks: [run('Checks', 'pass'), run('Lint', 'pass')]
+}
+
+let clock = 0
+function verdict(
+  verdict: 'approve' | 'request-changes',
+  sha: string,
+  change: { agent?: string; rejected?: string } = {}
+): TeamEvent {
+  clock += 1
+  const agent = change.agent ?? 'reviewer-1'
+  return {
+    kind: 'agent',
+    line: {
+      time: new Date(Date.UTC(2026, 11, 11, 18, 0, clock)).toISOString(),
+      agent,
+      role: agent.split('-')[0] ?? '',
+      type: 'verdict',
+      verdict,
+      sha
+    },
+    rejected: (change.rejected ?? null) as never
+  }
+}
+
+function review(author: string, state: string, commit: string, minute: number): Review {
+  return {
+    author,
+    state,
+    commit,
+    submittedAt: `2026-12-11T18:${String(minute).padStart(2, '0')}:00Z`
+  }
+}
+
+const agents = [
+  { id: 'worker-1', role: 'worker', approvalCounts: false },
+  { id: 'reviewer-1', role: 'reviewer', approvalCounts: true }
+]
+
+function input(change: Partial<GatesInput>): GatesInput {
+  return {
+    pullRequest: pr,
+    checks: passed,
+    reviews: null,
+    events: [verdict('approve', HEAD)],
+    agents,
+    review: { kind: 'comment' },
+    blockers: [],
+    pipeline: { status: 'passed', headSha: 'aaa', url: 'u' },
+    defaultBranch: 'main',
+    ...change
+  }
+}
+
+function gateOf(name: string, change: Partial<GatesInput>) {
+  const found = computeGates(input(change)).find((candidate) => candidate.name === name)
+  return { open: found?.open, reason: found?.reason }
+}
+
+describe('computeGates', () => {
+  it('opens all four gates when everything holds', () => {
+    expect(computeGates(input({}))).toEqual([
+      {
+        name: 'approved',
+        label: 'Approved',
+        open: true,
+        reason: 'Approved by the reviewer on the head commit.'
+      },
+      {
+        name: 'checks',
+        label: 'Checks',
+        open: true,
+        reason: 'All 2 required checks passed, and there are no conflicts.'
+      },
+      { name: 'blockers', label: 'Blockers', open: true, reason: 'Not blocked by any issue.' },
+      {
+        name: 'main-healthy',
+        label: 'Main healthy',
+        open: true,
+        reason: 'The latest run on main passed.'
+      }
+    ])
+  })
+
+  it('closes every gate that needs a pull request when there is none', () => {
+    const gates = computeGates(input({ pullRequest: null }))
+    expect(gates.filter((g) => !g.open).map((g) => [g.name, g.reason])).toEqual([
+      ['approved', 'No pull request yet.'],
+      ['checks', 'No pull request yet.']
+    ])
+  })
+
+  describe('Approved, with a review account', () => {
+    const account = { kind: 'review-account', account: 'hansi-bot' } as const
+    it.each([
+      [
+        'an approval on the head commit',
+        [review('hansi-bot', 'APPROVED', HEAD, 1)],
+        true,
+        'Approved by hansi-bot on the head commit.'
+      ],
+      [
+        'an approval made on an older commit',
+        [review('hansi-bot', 'APPROVED', OLD, 1)],
+        false,
+        'hansi-bot approved an older commit (abc1234), not the head (def5678).'
+      ],
+      [
+        'an approval by another account',
+        [review('someone-else', 'APPROVED', HEAD, 1)],
+        false,
+        'No review from hansi-bot yet.'
+      ],
+      [
+        'changes requested after an earlier approval',
+        [
+          review('hansi-bot', 'APPROVED', HEAD, 1),
+          review('hansi-bot', 'CHANGES_REQUESTED', HEAD, 2)
+        ],
+        false,
+        'hansi-bot requested changes.'
+      ],
+      [
+        'a comment after an approval',
+        [review('hansi-bot', 'APPROVED', HEAD, 1), review('hansi-bot', 'COMMENTED', HEAD, 2)],
+        true,
+        'Approved by hansi-bot on the head commit.'
+      ],
+      [
+        'the account named in another case',
+        [review('Hansi-Bot', 'APPROVED', HEAD, 1)],
+        true,
+        'Approved by hansi-bot on the head commit.'
+      ],
+      ['reviews that could not be read', null, false, 'The reviews could not be read.']
+    ])('%s', (_, reviews, open, reason) => {
+      // A verdict event does not count with a review account: GitHub decides.
+      expect(gateOf('approved', { review: account, reviews, events: [] })).toEqual({ open, reason })
+    })
+  })
+
+  describe('Approved, without a review account', () => {
+    it.each([
+      [
+        'a valid approve event on the head commit',
+        [verdict('approve', HEAD)],
+        true,
+        'Approved by the reviewer on the head commit.'
+      ],
+      [
+        'a short head commit in the event',
+        [verdict('approve', 'def5678')],
+        true,
+        'Approved by the reviewer on the head commit.'
+      ],
+      [
+        'an approve event with a rejected token',
+        [verdict('approve', HEAD, { rejected: 'wrong-token' })],
+        false,
+        'No verdict from the reviewer yet.'
+      ],
+      [
+        'an approval made on an older commit',
+        [verdict('approve', OLD)],
+        false,
+        'The reviewer approved an older commit (abc1234), not the head (def5678).'
+      ],
+      [
+        'changes requested after an earlier approval',
+        [verdict('approve', HEAD), verdict('request-changes', HEAD)],
+        false,
+        'The reviewer requested changes.'
+      ],
+      [
+        'an approval after changes were requested',
+        [verdict('request-changes', OLD), verdict('approve', HEAD)],
+        true,
+        'Approved by the reviewer on the head commit.'
+      ],
+      ['no verdict at all', [], false, 'No verdict from the reviewer yet.']
+    ])('%s', (_, events, open, reason) => {
+      expect(gateOf('approved', { events })).toEqual({ open, reason })
+    })
+
+    it('needs every role whose approval counts, for a team of any size', () => {
+      const team = [...agents, { id: 'tester-1', role: 'tester', approvalCounts: true }]
+      expect(gateOf('approved', { agents: team, events: [verdict('approve', HEAD)] })).toEqual({
+        open: false,
+        reason: 'No verdict from the tester yet.'
+      })
+      expect(
+        gateOf('approved', {
+          agents: team,
+          events: [verdict('approve', HEAD), verdict('approve', HEAD, { agent: 'tester-1' })]
+        })
+      ).toEqual({ open: true, reason: 'Approved by the reviewer and tester on the head commit.' })
+    })
+  })
+
+  describe('Checks', () => {
+    it.each([
+      [
+        'checks running',
+        {
+          checks: {
+            summary: 'running',
+            requiredOnly: true,
+            checks: [run('Checks', 'pending'), run('Lint', 'pass')]
+          }
+        },
+        false,
+        'Still running: Checks.'
+      ],
+      [
+        'a failed check',
+        {
+          checks: {
+            summary: 'failed',
+            requiredOnly: false,
+            checks: [run('Checks', 'fail'), run('E2E', 'cancel')]
+          }
+        },
+        false,
+        'Failed: Checks, E2E.'
+      ],
+      [
+        'no checks at all',
+        { checks: { summary: 'none', requiredOnly: false, checks: [] } },
+        false,
+        'No checks have reported on the head commit yet.'
+      ],
+      ['checks that could not be read', { checks: null }, false, 'The checks could not be read.'],
+      [
+        'a conflict',
+        { pullRequest: { ...pr, conflicts: 'conflicting' } },
+        false,
+        'The pull request has conflicts.'
+      ],
+      [
+        'conflicts not worked out yet',
+        { pullRequest: { ...pr, conflicts: 'unknown' } },
+        false,
+        'GitHub is still working out whether the pull request has conflicts.'
+      ],
+      [
+        'a closed pull request',
+        { pullRequest: { ...pr, state: 'closed' } },
+        false,
+        'PR #12 is closed.'
+      ],
+      [
+        'every check, with no required ones',
+        { checks: { summary: 'passed', requiredOnly: false, checks: [run('Checks', 'pass')] } },
+        true,
+        'The one check passed, and there are no conflicts.'
+      ]
+    ] as [string, Partial<GatesInput>, boolean, string][])('%s', (_, change, open, reason) => {
+      expect(gateOf('checks', change)).toEqual({ open, reason })
+    })
+  })
+
+  describe('Blockers', () => {
+    const blocker = (key: string, state: 'open' | 'closed', unreadable = false): BlockerView => ({
+      key,
+      url: '',
+      state,
+      unreadable
+    })
+    it.each([
+      [
+        'an open blocker in another repo',
+        [blocker('o/other#7', 'open'), blocker('o/app#2', 'closed')],
+        false,
+        'Blocked by o/other#7 (open).'
+      ],
+      [
+        'an unreadable blocker',
+        [blocker('secret/repo#1', 'open', true)],
+        false,
+        'Blocked by secret/repo#1 (cannot be read).'
+      ],
+      [
+        'every blocker closed',
+        [blocker('o/app#2', 'closed')],
+        true,
+        'Every issue it is blocked by is closed.'
+      ],
+      [
+        'an issue not in the list',
+        null,
+        false,
+        'The issue is not in the issue list, so its blockers are not known.'
+      ]
+    ] as [string, BlockerView[] | null, boolean, string][])('%s', (_, blockers, open, reason) => {
+      expect(gateOf('blockers', { blockers })).toEqual({ open, reason })
+    })
+  })
+
+  describe('Main healthy', () => {
+    it.each([
+      [
+        'the default branch failed',
+        { status: 'failed', headSha: 'a', url: 'u' },
+        false,
+        'The latest run on trunk failed.'
+      ],
+      [
+        'the default branch still running',
+        { status: 'running', headSha: 'a', url: 'u' },
+        false,
+        'The latest run on trunk is still running.'
+      ],
+      [
+        'no runs at all',
+        { status: 'none', headSha: null, url: null },
+        true,
+        'trunk has no pipeline runs.'
+      ],
+      [
+        'a pipeline that could not be read',
+        null,
+        false,
+        'The latest run on trunk could not be read.'
+      ]
+    ] as [string, GatesInput['pipeline'], boolean, string][])('%s', (_, pipeline, open, reason) => {
+      expect(gateOf('main-healthy', { pipeline, defaultBranch: 'trunk' })).toEqual({ open, reason })
+    })
+  })
+})

@@ -191,7 +191,8 @@ void app.whenReady().then(async () => {
           createdAt: pair.createdAt,
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
-          attention: pair.attention
+          attention: pair.attention,
+          merge: services.pairs?.merge(projectId, pair.id) ?? null
         })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {
@@ -219,6 +220,7 @@ void app.whenReady().then(async () => {
     events: (projectId, pairId) => follower.events(projectId, pairId),
     sessions: () => agentService.knownSessions(),
     typer: agentService,
+    onGates: (projectId) => agentService.notify(projectId),
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)
@@ -350,7 +352,8 @@ function issuesForPairs(view: {
           .filter((blocker) => blocker.state === 'open')
           .map((blocker) => blocker.key),
         hasOpenPullRequest: row.pullRequest !== null
-      }
+      },
+      blockers: row.blockers
     })
   }
   return issues

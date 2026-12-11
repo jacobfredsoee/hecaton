@@ -271,7 +271,8 @@ describe('AgentService', () => {
             createdAt: startedAt,
             events: [],
             maxRounds: 3,
-            attention: null
+            attention: null,
+            merge: null
           }
         ]
       })
@@ -320,7 +321,8 @@ describe('AgentService', () => {
             createdAt: startedAt,
             events: [],
             maxRounds: 3,
-            attention: null
+            attention: null,
+            merge: null
           }
         ]
       })

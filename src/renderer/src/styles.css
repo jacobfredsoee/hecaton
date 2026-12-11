@@ -761,3 +761,27 @@ body,
   line-height: 16px;
   text-align: center;
 }
+
+.pair-merge {
+  margin-top: 6px;
+}
+
+.pair-gates {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pair-gates .gate-state {
+  display: inline-block;
+  min-width: 48px;
+  color: #f28b82;
+}
+
+.pair-gates li[data-open='true'] .gate-state {
+  color: #81c995;
+}
+
+.pair-gates .gate-label {
+  color: var(--text);
+}
