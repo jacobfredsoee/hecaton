@@ -12,12 +12,24 @@ import {
 import type { Repo } from '../../shared/projects'
 import { mapLimit } from '../projects/discovery'
 import { parseBlockers } from './blocked-by'
-import { ForgeError, type Forge, type ForgeIssue, type ForgePullRequest } from './forge'
+import {
+  ForgeError,
+  OPEN_ISSUE_LIMIT,
+  type Forge,
+  type ForgeIssue,
+  type ForgePullRequest
+} from './forge'
 
 export interface RepoIssues {
   repo: { owner: string; name: string }
   issues: ForgeIssue[]
   pullRequests: ForgePullRequest[]
+  /**
+   * False when `issues` may not be every open issue: the latest fetch failed,
+   * has not happened yet, or was cut off. Only a complete list means a
+   * missing issue is closed. Defaults to complete.
+   */
+  complete?: boolean
 }
 
 /** What is known about a blocker outside the project's repos. */
@@ -33,8 +45,10 @@ export interface BlockerState {
  * that an open pull request closes is in "Has open PR", and every other one is
  * "Ready". (Running comes with pairs.)
  *
- * A blocker in one of the project's repos is open when it is in that repo's
- * open issues. Others come from `external`; one not looked up yet counts as open.
+ * A blocker in one of the project's repos whose list is complete is open when
+ * it is in that list. Any other blocker comes from `external`, including one in
+ * a project repo whose list failed, is still loading or was cut off. One not
+ * looked up yet counts as open.
  */
 export function groupIssues(
   repos: RepoIssues[],
@@ -42,7 +56,7 @@ export function groupIssues(
   external: ReadonlyMap<IssueKey, BlockerState> = new Map()
 ): Pick<IssueListView, 'ready' | 'blocked' | 'hasOpenPr'> {
   const hidden = new Set(hiddenLabels)
-  const projectRepos = new Set(repos.map(({ repo }) => `${repo.owner}/${repo.name}`))
+  const completeRepos = completeRepoNames(repos)
   const open = new Set<IssueKey>()
   for (const { repo, issues } of repos) {
     for (const issue of issues) open.add(issueKey(repo.owner, repo.name, issue.number))
@@ -51,7 +65,7 @@ export function groupIssues(
     const parsed = parseIssueKey(key)
     const repo = parsed ? `${parsed.owner}/${parsed.repo}` : ''
     const url = parsed ? `https://github.com/${repo}/issues/${parsed.number}` : ''
-    if (projectRepos.has(repo)) {
+    if (completeRepos.has(repo)) {
       return { key, url, state: open.has(key) ? 'open' : 'closed', unreadable: false }
     }
     const known = external.get(key)
@@ -94,10 +108,13 @@ export function groupIssues(
   }
 }
 
-/** Blockers of a project's issues that are in repos outside the project. */
+/**
+ * Blockers that must be looked up: those in repos outside the project, and
+ * those in project repos whose open-issue list is not complete.
+ */
 export function externalBlockers(repos: RepoIssues[], hiddenLabels: readonly string[]): IssueKey[] {
   const hidden = new Set(hiddenLabels)
-  const projectRepos = new Set(repos.map(({ repo }) => `${repo.owner}/${repo.name}`))
+  const projectRepos = completeRepoNames(repos)
   const keys = new Set<IssueKey>()
   for (const { repo, issues } of repos) {
     for (const issue of issues) {
@@ -111,12 +128,22 @@ export function externalBlockers(repos: RepoIssues[], hiddenLabels: readonly str
   return [...keys]
 }
 
+function completeRepoNames(repos: RepoIssues[]): Set<string> {
+  return new Set(
+    repos
+      .filter(({ complete }) => complete !== false)
+      .map(({ repo }) => `${repo.owner}/${repo.name}`)
+  )
+}
+
 interface RepoState {
   issues: ForgeIssue[]
   pullRequests: ForgePullRequest[]
   error: { kind: ForgeError['kind']; message: string } | null
   fetchedAt: number | null
   inFlight: Promise<void> | null
+  /** The latest fetch worked. `fetchedAt` is set on failures too. */
+  lastFetchOk: boolean
 }
 
 export interface IssueListProject {
@@ -197,7 +224,8 @@ export class IssueListService {
       return {
         repo: { owner: repo.owner, name: repo.name },
         issues: state.issues,
-        pullRequests: state.pullRequests
+        pullRequests: state.pullRequests,
+        complete: state.lastFetchOk && state.issues.length < OPEN_ISSUE_LIMIT
       }
     })
   }
@@ -212,9 +240,11 @@ export class IssueListService {
           this.options.forge.listOpenIssues(ref),
           this.options.forge.listOpenPullRequests(ref)
         ])
-        Object.assign(state, { issues, pullRequests, error: null })
+        Object.assign(state, { issues, pullRequests, error: null, lastFetchOk: true })
       } catch (error) {
-        // One repo failing does not hide the others. Its last list stays.
+        // One repo failing does not hide the others. Its last list stays, but no
+        // longer counts as complete for reading blockers.
+        state.lastFetchOk = false
         state.error =
           error instanceof ForgeError
             ? { kind: error.kind, message: error.message }
@@ -232,7 +262,14 @@ export class IssueListService {
     const key = `${repo.owner}/${repo.name}`
     let state = this.repos.get(key)
     if (!state) {
-      state = { issues: [], pullRequests: [], error: null, fetchedAt: null, inFlight: null }
+      state = {
+        issues: [],
+        pullRequests: [],
+        error: null,
+        fetchedAt: null,
+        inFlight: null,
+        lastFetchOk: false
+      }
       this.repos.set(key, state)
     }
     return state

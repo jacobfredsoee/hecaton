@@ -321,3 +321,77 @@ describe('IssueListService and blockers', () => {
     expect(forge.calls.filter((call) => call.startsWith('getIssueState'))).toEqual([])
   })
 })
+
+describe('blockers in project repos whose list is not complete', () => {
+  it('counts a blocker open while its repo has not loaded yet', () => {
+    const { blocked: blockedRows } = groupIssues(
+      [
+        { repo: app, issues: [blocked(1, 'Blocked by o/lib#3')], pullRequests: [], complete: true },
+        { repo: lib, issues: [], pullRequests: [], complete: false }
+      ],
+      []
+    )
+    expect(blockedRows.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(blockedRows[0]?.blockers[0]).toMatchObject({ key: 'o/lib#3', state: 'open' })
+  })
+
+  it('looks the blocker up when its repo is incomplete, and only then', () => {
+    expect(
+      externalBlockers(
+        [
+          {
+            repo: app,
+            issues: [blocked(1, 'Blocked by o/lib#3, #2')],
+            pullRequests: [],
+            complete: true
+          },
+          { repo: lib, issues: [], pullRequests: [], complete: false }
+        ],
+        []
+      )
+    ).toEqual(['o/lib#3'])
+  })
+
+  it('keeps an issue blocked when the blocker repo fails, with the blocker unreadable', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#3')])
+    forge.failures.set('o/lib', new ForgeError('rate-limited', 'GitHub rate limit reached'))
+    await service.refresh('p')
+    const view = service.view('p')
+    expect(view.ready).toEqual([])
+    expect(view.blocked.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(view.blocked[0]?.blockers[0]).toEqual({
+      key: 'o/lib#3',
+      url: 'https://github.com/o/lib/issues/3',
+      state: 'open',
+      unreadable: true
+    })
+  })
+
+  it('stops trusting a list once a later fetch of it fails', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#3')])
+    forge.issues.set('o/lib', [issue(3, '2026-12-01T00:00:00Z')])
+    await service.refresh('p')
+    expect(service.view('p').blocked).toHaveLength(1)
+
+    // lib#3 closes, but the next fetch of lib fails, so the old list is stale.
+    forge.issues.set('o/lib', [])
+    forge.failures.set('o/lib', new ForgeError('network', 'offline'))
+    await service.refresh('p')
+    expect(service.view('p').blocked).toHaveLength(1)
+    expect(service.view('p').blocked[0]?.blockers[0]?.unreadable).toBe(true)
+  })
+
+  it('looks up a blocker missing from a list that may be cut off', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#999')])
+    forge.issues.set(
+      'o/lib',
+      Array.from({ length: 500 }, (_, i) => issue(i + 1, '2026-12-01T00:00:00Z'))
+    )
+    await service.refresh('p')
+    expect(forge.calls).toContain('getIssueState o/lib')
+    expect(service.view('p').blocked.map((row) => row.key)).toEqual(['o/app#1'])
+  })
+})

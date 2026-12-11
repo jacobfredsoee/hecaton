@@ -26,7 +26,11 @@ export interface ForgePullRequest {
   closes: IssueKey[]
 }
 
+/** The most open issues `listOpenIssues` returns. A list this long may be cut off. */
+export const OPEN_ISSUE_LIMIT = 500
+
 export interface Forge {
+  /** At most OPEN_ISSUE_LIMIT issues. */
   listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]>
   /** Works for any repo you can read, not only the project's. */
   getIssueState(key: IssueKey): Promise<'open' | 'closed'>
