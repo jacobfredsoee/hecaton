@@ -253,7 +253,12 @@ Adding a base folder creates a project.
 - A child whose `.git` is a file (a linked worktree) is skipped.
 - A repo needs a `github.com` origin. Others are listed as unsupported and
   ignored.
-- Owner, name and default branch come from the origin URL and `gh`.
+- Owner and name come from the origin URL (`https://` or `git@` form). The
+  default branch comes from git: what `origin/HEAD` points to, or else
+  `origin/main` or `origin/master`.
+- Folders that cannot be used (a linked worktree, no origin, another host, an
+  unknown default branch) are shown with the reason, never silently dropped.
+- Discovery runs again on every start and from "Rescan".
 
 Projects appear as tabs across the top. Each tab has its own issues, agents,
 pairs and settings.

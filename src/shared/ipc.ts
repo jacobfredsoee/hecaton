@@ -3,6 +3,8 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { ProjectsState, ProjectView } from './projects'
+
 /** Facts about the running app. */
 export interface AppInfo {
   name: string
@@ -33,6 +35,14 @@ export interface Requests {
   'terminal.resize': { arg: { id: string; cols: number; rows: number }; result: null }
   /** Kills the terminal's command. A `terminal.exit` event follows. */
   'terminal.close': { arg: { id: string }; result: null }
+  'projects.list': { arg: undefined; result: ProjectsState }
+  /** Asks for a folder with the system folder picker. `added` is null when cancelled. */
+  'projects.add': { arg: undefined; result: { added: ProjectView | null; state: ProjectsState } }
+  /** Forgets the project. Nothing in its folder is touched. */
+  'projects.remove': { arg: { id: string }; result: ProjectsState }
+  'projects.select': { arg: { id: string }; result: ProjectsState }
+  /** Finds the project's repos again. */
+  'projects.rescan': { arg: { id: string }; result: ProjectsState }
 }
 
 export interface OpenTerminalArg {
@@ -50,6 +60,8 @@ export interface Events {
   'terminal.data': { id: string; data: string }
   /** A terminal's command ended. The terminal is gone. */
   'terminal.exit': { id: string; exitCode: number; signal: number | null }
+  /** The projects, after any change. */
+  'projects.changed': ProjectsState
 }
 
 export type RequestName = keyof Requests

@@ -29,13 +29,134 @@ body,
 
 .app {
   display: grid;
-  grid-template-rows: 36px 1fr 24px;
+  grid-template-rows: 36px auto 1fr 24px;
   height: 100%;
 }
 
 .tab-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
   background: var(--bg-bar);
   border-bottom: 1px solid var(--border);
+}
+
+.project-tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.project-tab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 4px 4px 0 0;
+}
+
+.project-tab[data-selected='true'] {
+  background: var(--bg-pane);
+}
+
+.project-tab button,
+.project-add,
+.confirm button,
+.rescan {
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-tab .project-tab-remove {
+  padding: 4px 6px;
+  color: var(--text-muted);
+}
+
+.project-add {
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.tab-bar-error {
+  color: #f28b82;
+}
+
+.confirm {
+  position: absolute;
+  top: 34px;
+  left: 8px;
+  z-index: 10;
+  max-width: 420px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-pane);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+
+.confirm p {
+  margin: 0 0 10px;
+}
+
+.confirm button {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-right: 6px;
+}
+
+.project-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 30px;
+  padding: 4px 12px;
+  background: var(--bg-pane);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.project-folder {
+  color: var(--text-muted);
+}
+
+.repo-list {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.repo-branch {
+  color: var(--text-muted);
+}
+
+.repo-unusable {
+  border-color: #6b4a2b;
+  color: #e8b37a;
+}
+
+.rescan {
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 8px;
 }
 
 .panes {

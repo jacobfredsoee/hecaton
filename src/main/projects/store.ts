@@ -1,0 +1,210 @@
+// The project registry in projects.json: design sections 6 and 7. Every change
+// is written at once, atomically, and announced to the window.
+
+import { readFile, rename } from 'node:fs/promises'
+import { basename, resolve } from 'node:path'
+import { z } from 'zod'
+import type { ProjectsState, ProjectView } from '../../shared/projects'
+import { writePrivateFile } from '../platform/files'
+import { discoverRepos, type Discovery } from './discovery'
+
+export const settingsSchema = z.object({
+  pairsAtOnce: z.number().int().min(1).max(20).default(1),
+  autoMerge: z.boolean().default(false),
+  mergeMethod: z.enum(['squash', 'merge', 'rebase']).default('squash'),
+  firstPairUsesMainCheckout: z.boolean().default(false),
+  reviewAccount: z.string().optional(),
+  reviewTokenFile: z.string().optional(),
+  hiddenLabels: z.array(z.string()).default(['needs:jacob']),
+  maxRounds: z.number().int().min(1).max(20).default(3)
+})
+
+export type ProjectSettings = z.infer<typeof settingsSchema>
+
+const repoSchema = z.object({
+  path: z.string(),
+  folder: z.string(),
+  owner: z.string(),
+  name: z.string(),
+  defaultBranch: z.string()
+})
+
+const unusableSchema = z.object({ path: z.string(), folder: z.string(), reason: z.string() })
+
+const projectSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  name: z.string(),
+  baseFolder: z.string(),
+  repos: z.array(repoSchema).default([]),
+  unusable: z.array(unusableSchema).default([]),
+  settings: settingsSchema.prefault({})
+})
+
+const registrySchema = z.object({
+  version: z.literal(1),
+  selectedProjectId: z.string().nullable().default(null),
+  projects: z.array(projectSchema).default([])
+})
+
+export type Project = z.infer<typeof projectSchema>
+type Registry = z.infer<typeof registrySchema>
+
+// Letters that Unicode does not split into a base letter and an accent.
+const LETTERS: Record<string, string> = { æ: 'ae', ø: 'o', œ: 'oe', ß: 'ss' }
+
+export class UnknownProjectError extends Error {
+  constructor(readonly id: string) {
+    super(`No project ${id}`)
+    this.name = 'UnknownProjectError'
+  }
+}
+
+export interface ProjectStoreOptions {
+  discover?: (baseFolder: string) => Promise<Discovery>
+  /** Called with the new state after every change. */
+  onChange?: (state: ProjectsState) => void
+  log?: (message: string) => void
+}
+
+export class ProjectStore {
+  private registry: Registry = { version: 1, selectedProjectId: null, projects: [] }
+  private writes: Promise<void> = Promise.resolve()
+  private readonly discover: (baseFolder: string) => Promise<Discovery>
+
+  constructor(
+    private readonly file: string,
+    private readonly options: ProjectStoreOptions = {}
+  ) {
+    this.discover = options.discover ?? discoverRepos
+  }
+
+  /** Reads projects.json. A missing file is an empty registry. A broken one is set aside. */
+  async load(): Promise<void> {
+    let text: string
+    try {
+      text = await readFile(this.file, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+      throw error
+    }
+    let parsed: ReturnType<typeof registrySchema.safeParse>
+    try {
+      parsed = registrySchema.safeParse(JSON.parse(text))
+    } catch {
+      parsed = registrySchema.safeParse(undefined)
+    }
+    if (parsed.success) {
+      this.registry = parsed.data
+      return
+    }
+    const aside = `${this.file}.broken-${Date.now()}`
+    await rename(this.file, aside)
+    this.options.log?.(`projects.json could not be read. It was moved to ${aside}.`)
+  }
+
+  state(): ProjectsState {
+    return {
+      selectedProjectId: this.registry.selectedProjectId,
+      projects: this.registry.projects.map(toView)
+    }
+  }
+
+  /** The full record of a project, settings included. */
+  project(id: string): Project {
+    const project = this.registry.projects.find((candidate) => candidate.id === id)
+    if (!project) throw new UnknownProjectError(id)
+    return structuredClone(project)
+  }
+
+  /** Adds a base folder as a project and selects it. A folder already added is just selected. */
+  async add(baseFolder: string): Promise<ProjectView> {
+    const folder = resolve(baseFolder)
+    const existing = this.registry.projects.find((project) => project.baseFolder === folder)
+    if (existing) {
+      this.registry.selectedProjectId = existing.id
+      await this.save()
+      return toView(existing)
+    }
+    const discovery = await this.discover(folder)
+    const name = basename(folder) || folder
+    const project: Project = {
+      id: this.uniqueId(name),
+      name,
+      baseFolder: folder,
+      ...discovery,
+      settings: settingsSchema.parse({})
+    }
+    this.registry.projects.push(project)
+    this.registry.selectedProjectId = project.id
+    await this.save()
+    return toView(project)
+  }
+
+  /** Forgets a project. Nothing in its folder is touched. */
+  async remove(id: string): Promise<void> {
+    this.project(id)
+    this.registry.projects = this.registry.projects.filter((project) => project.id !== id)
+    if (this.registry.selectedProjectId === id) {
+      this.registry.selectedProjectId = this.registry.projects[0]?.id ?? null
+    }
+    await this.save()
+  }
+
+  async select(id: string): Promise<void> {
+    this.project(id)
+    this.registry.selectedProjectId = id
+    await this.save()
+  }
+
+  /** Finds the project's repos again. */
+  async rescan(id: string): Promise<void> {
+    const { baseFolder } = this.project(id)
+    const discovery = await this.discover(baseFolder)
+    // The project may have been removed while discovery ran.
+    const project = this.registry.projects.find((candidate) => candidate.id === id)
+    if (!project) return
+    project.repos = discovery.repos
+    project.unusable = discovery.unusable
+    await this.save()
+  }
+
+  async rescanAll(): Promise<void> {
+    await Promise.all(this.registry.projects.map((project) => this.rescan(project.id)))
+  }
+
+  private uniqueId(name: string): string {
+    const slug =
+      name
+        .toLowerCase()
+        .replace(/[æøœß]/g, (letter) => LETTERS[letter] ?? letter)
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 50) || 'project'
+    const taken = new Set(this.registry.projects.map((project) => project.id))
+    let id = slug
+    for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`
+    return id
+  }
+
+  // Writes happen one after another, each with the state at that moment.
+  private save(): Promise<void> {
+    const write = this.writes.then(() =>
+      writePrivateFile(this.file, `${JSON.stringify(this.registry, null, 2)}\n`)
+    )
+    this.writes = write.catch(() => {})
+    this.options.onChange?.(this.state())
+    return write
+  }
+}
+
+function toView(project: Project): ProjectView {
+  return {
+    id: project.id,
+    name: project.name,
+    baseFolder: project.baseFolder,
+    repos: structuredClone(project.repos),
+    unusable: structuredClone(project.unusable)
+  }
+}

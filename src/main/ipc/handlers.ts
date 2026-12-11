@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import { CommandError } from '../platform/exec'
+import { UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
 import { IpcFailure, type RequestHandlers } from './registry'
 
@@ -15,13 +16,17 @@ export interface HandlerContext {
   terminals: TerminalManager
   /** Where a development terminal starts when no folder is given. */
   homeDir: string
+  projects: ProjectStore
+  /** Shows the system folder picker. Null when cancelled. */
+  pickFolder(): Promise<string | null>
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
 const terminalSize = z.number().int().min(1).max(1000)
+const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals } = context
+  const { terminals, projects } = context
   return {
     'app.getInfo': {
       arg: z.undefined(),
@@ -72,7 +77,41 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'terminal.close': {
       arg: z.strictObject({ id: terminalId }),
       handle: ({ id }) => withTerminal(() => terminals.close(id))
+    },
+    'projects.list': {
+      arg: z.undefined(),
+      handle: () => projects.state()
+    },
+    'projects.add': {
+      arg: z.undefined(),
+      handle: async () => {
+        const folder = await context.pickFolder()
+        const added = folder === null ? null : await projects.add(folder)
+        return { added, state: projects.state() }
+      }
+    },
+    'projects.remove': {
+      arg: projectArg,
+      handle: ({ id }) => withProject(() => projects.remove(id), projects)
+    },
+    'projects.select': {
+      arg: projectArg,
+      handle: ({ id }) => withProject(() => projects.select(id), projects)
+    },
+    'projects.rescan': {
+      arg: projectArg,
+      handle: ({ id }) => withProject(() => projects.rescan(id), projects)
     }
+  }
+}
+
+async function withProject(action: () => Promise<void>, projects: ProjectStore) {
+  try {
+    await action()
+    return projects.state()
+  } catch (error) {
+    if (error instanceof UnknownProjectError) throw new IpcFailure('not-found', error.message)
+    throw error
   }
 }
 

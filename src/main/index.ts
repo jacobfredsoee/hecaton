@@ -1,9 +1,10 @@
-import { app } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { homedir } from 'node:os'
 import { emitEvent, registerIpc } from './ipc'
 import { createHandlers } from './ipc/handlers'
-import { environmentStatus, startResolvingEnvironment } from './platform'
+import { environmentStatus, startResolvingEnvironment, userDataPaths } from './platform'
 import { spawnPty } from './platform/pty'
+import { ProjectStore } from './projects/store'
 import { isAppPage } from './security'
 import { TerminalManager } from './sessions/terminals'
 import { appPage, createMainWindow, hardenWebContents } from './window'
@@ -31,16 +32,40 @@ app.on('window-all-closed', () => app.quit())
 
 app.on('will-quit', () => terminals.closeAll())
 
-void app.whenReady().then(() => {
+async function pickFolder(): Promise<string | null> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Add project',
+    buttonLabel: 'Add project',
+    properties: ['openDirectory']
+  }
+  const window = BrowserWindow.getFocusedWindow()
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+}
+
+void app.whenReady().then(async () => {
+  const projects = new ProjectStore(userDataPaths().projectsFile, {
+    onChange: (state) => emitEvent('projects.changed', state),
+    log: (message) => console.warn(message)
+  })
+  await projects.load().catch((error: unknown) => console.error('Loading projects failed:', error))
+
   const page = appPage()
   registerIpc(
     createHandlers({
       appInfo: { name: app.getName(), version: app.getVersion(), development: !app.isPackaged },
       environmentStatus,
       terminals,
-      homeDir: homedir()
+      homeDir: homedir(),
+      projects,
+      pickFolder
     }),
     (url) => isAppPage(url, page)
   )
   createMainWindow()
+
+  // Repos may have been added, removed or moved since the last run.
+  void projects.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
 })

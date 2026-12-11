@@ -1,0 +1,163 @@
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
+import type { Discovery } from './discovery'
+import { ProjectStore, UnknownProjectError } from './store'
+
+let dir: { path: string; cleanup(): void }
+let file: string
+beforeEach(() => {
+  dir = tempFolder('hecaton-store-')
+  file = join(dir.path, 'projects.json')
+})
+afterEach(() => dir.cleanup())
+
+function discovery(owner: string, name: string): Discovery {
+  return {
+    repos: [{ path: `/code/${name}`, folder: name, owner, name, defaultBranch: 'main' }],
+    unusable: []
+  }
+}
+
+function store(options: { discover?: (folder: string) => Promise<Discovery> } = {}) {
+  const onChange = vi.fn()
+  const log = vi.fn()
+  const projects = new ProjectStore(file, {
+    discover:
+      options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
+    onChange,
+    log
+  })
+  return { projects, onChange, log }
+}
+
+describe('ProjectStore', () => {
+  it('starts empty without a file', async () => {
+    const { projects } = store()
+    await projects.load()
+    expect(projects.state()).toEqual({ selectedProjectId: null, projects: [] })
+  })
+
+  it('adds a project with its repos and the default settings, selects it and saves', async () => {
+    const { projects, onChange } = store()
+    const added = await projects.add('/code/memini/')
+    expect(added).toEqual({
+      id: 'memini',
+      name: 'memini',
+      baseFolder: '/code/memini',
+      ...discovery('o', 'memini')
+    })
+    expect(projects.state().selectedProjectId).toBe('memini')
+    expect(projects.project('memini').settings).toEqual({
+      pairsAtOnce: 1,
+      autoMerge: false,
+      mergeMethod: 'squash',
+      firstPairUsesMainCheckout: false,
+      hiddenLabels: ['needs:jacob'],
+      maxRounds: 3
+    })
+    expect(onChange).toHaveBeenLastCalledWith(projects.state())
+
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved).toMatchObject({ version: 1, selectedProjectId: 'memini' })
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+  })
+
+  it('gives each project a unique, file-safe id', async () => {
+    const { projects } = store()
+    await projects.add('/a/app')
+    await projects.add('/b/app')
+    await projects.add('/c/Fredsøe Økonomi')
+    await projects.add('/d/Café')
+    expect(projects.state().projects.map((project) => project.id)).toEqual([
+      'app',
+      'app-2',
+      'fredsoe-okonomi',
+      'cafe'
+    ])
+  })
+
+  it('selects a folder that was already added instead of adding it twice', async () => {
+    const { projects } = store()
+    await projects.add('/code/one')
+    await projects.add('/code/two')
+    await projects.add('/code/one')
+    expect(projects.state()).toMatchObject({
+      selectedProjectId: 'one',
+      projects: [{ id: 'one' }, { id: 'two' }]
+    })
+  })
+
+  it('keeps everything across a restart', async () => {
+    const first = store().projects
+    await first.add('/code/one')
+    await first.add('/code/two')
+    await first.select('one')
+
+    const second = store().projects
+    await second.load()
+    expect(second.state()).toEqual(first.state())
+  })
+
+  it('removes a project and selects another', async () => {
+    const { projects } = store()
+    await projects.add('/code/one')
+    await projects.add('/code/two')
+    await projects.remove('two')
+    expect(projects.state()).toMatchObject({ selectedProjectId: 'one', projects: [{ id: 'one' }] })
+    await projects.remove('one')
+    expect(projects.state()).toEqual({ selectedProjectId: null, projects: [] })
+  })
+
+  it('updates repos on rescan', async () => {
+    let owner = 'before'
+    const { projects } = store({ discover: async () => discovery(owner, 'app') })
+    await projects.add('/code/app')
+    owner = 'after'
+    await projects.rescan('app')
+    expect(projects.state().projects[0]?.repos[0]?.owner).toBe('after')
+  })
+
+  it('refuses an unknown id', async () => {
+    const { projects } = store()
+    await expect(projects.select('nope')).rejects.toThrow(UnknownProjectError)
+    await expect(projects.remove('nope')).rejects.toThrow('No project nope')
+    await expect(projects.rescan('nope')).rejects.toThrow(UnknownProjectError)
+  })
+
+  it('fills in settings added after the file was written', async () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [
+          { id: 'old', name: 'old', baseFolder: '/code/old', settings: { autoMerge: true } }
+        ]
+      })
+    )
+    const { projects } = store()
+    await projects.load()
+    expect(projects.project('old').settings).toMatchObject({ autoMerge: true, maxRounds: 3 })
+  })
+
+  it.each([
+    ['not JSON', '{ broken'],
+    ['the wrong shape', JSON.stringify({ version: 99 })]
+  ])('sets aside a file that is %s and starts empty', async (_label, text) => {
+    writeFileSync(file, text)
+    const { projects, log } = store()
+    await projects.load()
+    expect(projects.state()).toEqual({ selectedProjectId: null, projects: [] })
+    expect(readdirSync(dir.path)).toEqual([expect.stringMatching(/^projects\.json\.broken-\d+$/)])
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('could not be read'))
+  })
+
+  it('writes changes in order', async () => {
+    const { projects } = store()
+    await Promise.all([projects.add('/code/a'), projects.add('/code/b'), projects.add('/code/c')])
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved.projects.map((project: { id: string }) => project.id)).toEqual(['a', 'b', 'c'])
+  })
+})
