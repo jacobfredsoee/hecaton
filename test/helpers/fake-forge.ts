@@ -2,10 +2,14 @@
 
 import {
   ForgeError,
+  type ChecksSummary,
   type Forge,
   type ForgeIssue,
   type ForgePullRequest,
-  type RepoRef
+  type Pipeline,
+  type PullRequestInfo,
+  type RepoRef,
+  type Review
 } from '../../src/main/forge/forge'
 import { parseIssueKey, type IssueKey } from '../../src/shared/issues'
 
@@ -19,6 +23,60 @@ export class FakeForge implements Forge {
   readonly calls: string[] = []
   /** When set, calls wait for this before answering. */
   gate: Promise<void> | null = null
+  /** Pull requests by repo slug. */
+  readonly pullRequestInfo = new Map<string, PullRequestInfo[]>()
+  /** Checks by `owner/name#number`. */
+  readonly checks = new Map<string, ChecksSummary>()
+  /** Reviews by `owner/name#number`. */
+  readonly reviews = new Map<string, Review[]>()
+  /** The default branch pipeline by repo slug. */
+  readonly pipelines = new Map<string, Pipeline>()
+
+  async findPullRequest(repo: RepoRef, branch: string): Promise<PullRequestInfo | null> {
+    return this.answer('findPullRequest', repo, () => {
+      const prs = (this.pullRequestInfo.get(slug(repo)) ?? []).filter(
+        (pr) => pr.headBranch === branch
+      )
+      return (
+        prs.find((pr) => pr.state === 'open') ?? prs.sort((a, b) => b.number - a.number)[0] ?? null
+      )
+    })
+  }
+
+  async getPullRequest(repo: RepoRef, number: number): Promise<PullRequestInfo> {
+    return this.answer('getPullRequest', repo, () => {
+      const pr = (this.pullRequestInfo.get(slug(repo)) ?? []).find(
+        (candidate) => candidate.number === number
+      )
+      if (!pr) throw new ForgeError('no-access', `No pull request ${slug(repo)}#${number}`)
+      return pr
+    })
+  }
+
+  async getChecks(repo: RepoRef, number: number): Promise<ChecksSummary> {
+    return this.answer(
+      'getChecks',
+      repo,
+      () =>
+        this.checks.get(`${slug(repo)}#${number}`) ?? {
+          summary: 'none',
+          requiredOnly: false,
+          checks: []
+        }
+    )
+  }
+
+  async listReviews(repo: RepoRef, number: number): Promise<Review[]> {
+    return this.answer('listReviews', repo, () => this.reviews.get(`${slug(repo)}#${number}`) ?? [])
+  }
+
+  async getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline> {
+    return this.answer(
+      'getDefaultBranchPipeline',
+      repo,
+      () => this.pipelines.get(slug(repo)) ?? { status: 'none', headSha: null, url: null }
+    )
+  }
 
   async listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]> {
     return this.answer('listOpenIssues', repo, () => this.issues.get(slug(repo)) ?? [])

@@ -589,6 +589,10 @@ exact `gh` command.
 | Blockers | Every "Blocked by" issue is closed. |
 | Main healthy | The default branch's latest pipeline is not failed and not still running. |
 
+When a repo has no required checks (no branch protection), every check on the
+head commit counts instead, so its CI still has to pass. A head commit with no
+checks at all leaves the Checks gate to the conflict state alone.
+
 A closed gate disables the button and names itself.
 
 **Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
