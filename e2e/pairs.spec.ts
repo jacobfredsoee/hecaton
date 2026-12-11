@@ -104,7 +104,7 @@ test('starts a pair, shows the worker under its issue, refuses a second at the c
     await pair.getByRole('button', { name: 'Stop', exact: true }).click()
     const confirm = pair.getByRole('dialog', { name: 'Stop the pair on #3' })
     await expect(confirm).toContainText(
-      'The branch hecaton/3-mirror-figure and any pull request are left as they are.'
+      'The branch hecaton/3-mirror-figure and any pull request are kept.'
     )
     await confirm.getByRole('button', { name: 'Stop' }).click()
     await expect(page.getByRole('region', { name: 'Pair on #3' })).toHaveCount(0)

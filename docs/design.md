@@ -392,10 +392,16 @@ setting.
 default branch; a main slot is switched back to the default branch and
 fast-forwarded. The local branch is deleted.
 
-**After a stop**, or a start that failed, the slot is freed without touching
-its files or its branch, since the branch may hold commits that were never
-pushed. Stop says so when it asks you to confirm. Whether a later release may
-delete such a branch is an open question for Jacob (#22).
+**After a stop**, or a start that failed, the slot is freed without being
+reset: a worktree's HEAD is detached, with its files left as they are, and the
+main checkout is left exactly as it is. The branch is kept, since it may hold
+commits that were never pushed. Changes not committed in a worktree are
+discarded when the worktree is next prepared for an issue. Stop says this when
+it asks you to confirm.
+
+Preparing a slot refuses to branch anew over a kept issue branch that has
+commits not on origin, and says which branch and how many commits. Whether a
+later release may delete such a branch is an open question for Jacob (#22).
 
 Slots isolate files only. Simulators and local ports are shared by the whole
 machine, so a project whose checks need them should keep `pairsAtOnce` at 1.

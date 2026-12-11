@@ -150,7 +150,8 @@ function PairGroup({
           <p>
             Stop the pair on #{pair.issueNumber}? Its sessions stop.
             {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
-            left as they are.
+            kept. Changes not committed in its worktree are discarded when the worktree is used
+            again.
           </p>
           <button type="button" onClick={() => void stop()}>
             Stop

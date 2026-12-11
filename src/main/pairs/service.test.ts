@@ -195,4 +195,39 @@ describe('PairService.stop', () => {
       reason: 'This pair is not running.'
     })
   })
+
+  it('starts an issue again after a stop, in whichever worktree is free', async () => {
+    settings.pairsAtOnce = 2
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#3')
+    const pairs = await service.records('p')
+    expect(pairs.map((pair) => pair.slot?.id)).toEqual(['hecaton-1', 'hecaton-2'])
+
+    await service.stop('p', 'pair-1')
+    await service.stop('p', 'pair-2')
+    // hecaton-1 is the first free worktree; #3's branch was checked out in hecaton-2.
+    expect(await service.start('p', 'o/app#3')).toMatchObject({ started: true })
+    expect((await service.records('p')).find((pair) => pair.issueKey === 'o/app#3')).toMatchObject({
+      status: 'running',
+      slot: { id: 'hecaton-1' }
+    })
+  })
+
+  it('refuses to start an issue again over a kept branch with work not pushed', async () => {
+    await service.start('p', 'o/app#3')
+    const [record] = await service.records('p')
+    const checkout = record?.slot?.path ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work not pushed')
+    await service.stop('p', 'pair-1')
+
+    expect(await service.start('p', 'o/app#3')).toMatchObject({
+      started: false,
+      reason: expect.stringContaining('has 1 commit that is not on origin')
+    })
+    expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-issue-number-3')).toBe(
+      'Work not pushed'
+    )
+  })
 })
