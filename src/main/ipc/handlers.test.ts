@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -300,5 +300,70 @@ describe('agent requests', () => {
       ok: false,
       error: { code: 'invalid-argument' }
     })
+  })
+})
+
+describe('settings requests', () => {
+  const settings = {
+    pairsAtOnce: 2,
+    autoMerge: true,
+    mergeMethod: 'rebase' as const,
+    firstPairUsesMainCheckout: true,
+    hiddenLabels: ['needs:jacob', 'later'],
+    maxRounds: 5
+  }
+
+  it('saves valid settings and reads them back', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('projects.updateSettings', { id: 'app', settings })).toEqual({
+      ok: true,
+      value: { saved: true, settings, errors: {}, warnings: {} }
+    })
+    expect(await request('projects.getSettings', { id: 'app' })).toEqual({
+      ok: true,
+      value: { settings, warnings: {} }
+    })
+  })
+
+  it('saves nothing when a field is wrong, and says which', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const result = await request('projects.updateSettings', {
+      id: 'app',
+      settings: { ...settings, pairsAtOnce: 20 }
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      value: { saved: false, errors: { pairsAtOnce: expect.stringContaining('1 to 8') } }
+    })
+    expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+      value: { settings: { pairsAtOnce: 1 } }
+    })
+  })
+
+  it('never puts the token in a result', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const dir = mkdtempSync(join(tmpdir(), 'hecaton-token-'))
+    const tokenFile = join(dir, 'token')
+    writeFileSync(tokenFile, 'ghp_SECRETTOKEN123', { mode: 0o600 })
+    const results = [
+      await request('projects.updateSettings', {
+        id: 'app',
+        settings: { ...settings, reviewAccount: 'hansi-bot', reviewTokenFile: tokenFile }
+      }),
+      await request('projects.getSettings', { id: 'app' })
+    ]
+    expect(results[0]).toMatchObject({ value: { saved: true } })
+    expect(JSON.stringify(results)).not.toContain('SECRETTOKEN')
+  })
+
+  it('rejects settings of the wrong shape', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(
+      await request('projects.updateSettings', { id: 'app', settings: { ...settings, token: 'x' } })
+    ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
   })
 })

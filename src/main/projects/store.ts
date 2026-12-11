@@ -4,7 +4,7 @@
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
-import type { ProjectsState, ProjectView } from '../../shared/projects'
+import type { ProjectSettings, ProjectsState, ProjectView } from '../../shared/projects'
 import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
 import { discoverRepos, type Discovery } from './discovery'
@@ -20,7 +20,7 @@ export const settingsSchema = z.object({
   maxRounds: z.number().int().min(1).max(20).default(3)
 })
 
-export type ProjectSettings = z.infer<typeof settingsSchema>
+export type { ProjectSettings }
 
 const repoSchema = z.object({
   path: z.string(),
@@ -146,6 +146,14 @@ export class ProjectStore {
     if (this.registry.selectedProjectId === id) {
       this.registry.selectedProjectId = this.registry.projects[0]?.id ?? null
     }
+    await this.save()
+  }
+
+  /** Replaces a project's settings with ones already checked. Pairs started afterwards use them. */
+  async updateSettings(id: string, settings: ProjectSettings): Promise<void> {
+    const project = this.registry.projects.find((candidate) => candidate.id === id)
+    if (!project) throw new UnknownProjectError(id)
+    project.settings = settingsSchema.parse(settings)
     await this.save()
   }
 

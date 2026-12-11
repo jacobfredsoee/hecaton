@@ -1,0 +1,104 @@
+// Checking a project's settings before they are saved. Pure apart from the
+// file check, which is passed in. Messages are shown next to their field.
+
+import { statSync } from 'node:fs'
+import type { MergeMethod, ProjectSettings, SettingsField } from '../../shared/projects'
+
+/** What is known about the token file, without reading it. */
+export type FileCheck =
+  | { exists: false }
+  | {
+      exists: true
+      isFile: boolean
+      /** Readable by the group or by others. */ sharedRead: boolean
+    }
+
+export type SettingsCheck =
+  | { ok: true; settings: ProjectSettings; warnings: Partial<Record<SettingsField, string>> }
+  | {
+      ok: false
+      errors: Partial<Record<SettingsField, string>>
+      warnings: Partial<Record<SettingsField, string>>
+    }
+
+const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
+// A GitHub login, or a GitHub App's bot account (`name[bot]`).
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\[bot\])?$/
+const MAX_LABELS = 50
+const MAX_LABEL_LENGTH = 50
+
+export function checkSettings(
+  input: ProjectSettings,
+  checkFile: (path: string) => FileCheck
+): SettingsCheck {
+  const errors: Partial<Record<SettingsField, string>> = {}
+  const warnings: Partial<Record<SettingsField, string>> = {}
+
+  if (!Number.isInteger(input.pairsAtOnce) || input.pairsAtOnce < 1 || input.pairsAtOnce > 8) {
+    errors.pairsAtOnce = 'Pairs at once must be a whole number from 1 to 8.'
+  }
+  if (!Number.isInteger(input.maxRounds) || input.maxRounds < 1 || input.maxRounds > 10) {
+    errors.maxRounds = 'Maximum review rounds must be a whole number from 1 to 10.'
+  }
+  if (!MERGE_METHODS.includes(input.mergeMethod)) {
+    errors.mergeMethod = 'Choose squash, merge or rebase.'
+  }
+
+  const account = input.reviewAccount?.trim() || undefined
+  const tokenFile = input.reviewTokenFile?.trim() || undefined
+  if (account && !LOGIN.test(account)) {
+    errors.reviewAccount = 'Enter a GitHub login, for example hansi-bot.'
+  }
+  if (account && !tokenFile) errors.reviewTokenFile = 'A review account needs a token file.'
+  if (tokenFile && !account) errors.reviewAccount = 'A token file needs a review account.'
+  if (tokenFile && !errors.reviewTokenFile) {
+    if (!tokenFile.startsWith('/')) {
+      errors.reviewTokenFile = 'Enter the full path of the token file, starting with /.'
+    } else {
+      const file = checkFile(tokenFile)
+      if (!file.exists) errors.reviewTokenFile = 'There is no file at this path.'
+      else if (!file.isFile) errors.reviewTokenFile = 'This path is not a file.'
+      else if (file.sharedRead) {
+        warnings.reviewTokenFile =
+          'Other users on this computer can read this file. Run chmod 600 on it.'
+      }
+    }
+  }
+
+  const labels: string[] = []
+  for (const raw of input.hiddenLabels) {
+    const label = raw.trim()
+    if (label === '') continue
+    if (label.length > MAX_LABEL_LENGTH) {
+      errors.hiddenLabels = `A label can be at most ${MAX_LABEL_LENGTH} characters: ${label.slice(0, 20)}...`
+      break
+    }
+    if (!labels.includes(label)) labels.push(label)
+  }
+  if (labels.length > MAX_LABELS) errors.hiddenLabels = `At most ${MAX_LABELS} hidden labels.`
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors, warnings }
+  return {
+    ok: true,
+    warnings,
+    settings: {
+      pairsAtOnce: input.pairsAtOnce,
+      autoMerge: input.autoMerge,
+      mergeMethod: input.mergeMethod,
+      firstPairUsesMainCheckout: input.firstPairUsesMainCheckout,
+      ...(account && tokenFile ? { reviewAccount: account, reviewTokenFile: tokenFile } : {}),
+      hiddenLabels: labels,
+      maxRounds: input.maxRounds
+    }
+  }
+}
+
+/** Checks the token file with stat only. Its contents are never read. */
+export function checkTokenFile(path: string): FileCheck {
+  try {
+    const stats = statSync(path)
+    return { exists: true, isFile: stats.isFile(), sharedRead: (stats.mode & 0o044) !== 0 }
+  } catch {
+    return { exists: false }
+  }
+}
