@@ -8,10 +8,27 @@ interface AgentsPaneProps {
   view: AgentsView | null
   selection: AgentSelection | null
   onSelect(selection: AgentSelection): void
+  /** The sessions that need you. */
+  needsYou: ReadonlySet<string>
+}
+
+/** The mark on an agent that needs you (design section 17). */
+function NeedsMark(): JSX.Element {
+  return (
+    <span className="needs-mark" role="img" aria-label="Needs you">
+      !
+    </span>
+  )
 }
 
 /** The left pane: the selected project's agents with a state badge each, and New chat. */
-export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneProps): JSX.Element {
+export function AgentsPane({
+  projectId,
+  view,
+  selection,
+  onSelect,
+  needsYou
+}: AgentsPaneProps): JSX.Element {
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -94,6 +111,7 @@ export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneP
             projectId={view.projectId}
             selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
             onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+            needsYou={needsYou.has(agent.sessionId)}
           />
         ))}
       </ul>
@@ -104,6 +122,7 @@ export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneP
           projectId={view.projectId}
           selection={selection}
           onSelect={onSelect}
+          needsYou={needsYou}
         />
       ))}
     </section>
@@ -115,12 +134,14 @@ function PairGroup({
   pair,
   projectId,
   selection,
-  onSelect
+  onSelect,
+  needsYou
 }: {
   pair: PairAgentsView
   projectId: string
   selection: AgentSelection | null
   onSelect(selection: AgentSelection): void
+  needsYou: ReadonlySet<string>
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -176,6 +197,7 @@ function PairGroup({
               onClick={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
             >
               <span className="agent-label">{agent.label}</span>
+              {needsYou.has(agent.sessionId) ? <NeedsMark /> : null}
               <span className="agent-badge" data-badge={agent.badge}>
                 {agent.badge}
               </span>
@@ -191,12 +213,14 @@ function AgentRow({
   agent,
   projectId,
   selected,
-  onSelect
+  onSelect,
+  needsYou
 }: {
   agent: AgentView
   projectId: string
   selected: boolean
   onSelect(): void
+  needsYou: boolean
 }): JSX.Element {
   const [confirming, setConfirming] = useState<'stop' | 'remove' | null>(null)
   const act = async (action: 'stop' | 'remove'): Promise<void> => {
@@ -211,6 +235,7 @@ function AgentRow({
     <li className="agent-item">
       <button type="button" className="agent" data-selected={selected} onClick={onSelect}>
         <span className="agent-label">{agent.label}</span>
+        {needsYou ? <NeedsMark /> : null}
         <span className="agent-badge" data-badge={agent.badge}>
           {agent.badge}
         </span>

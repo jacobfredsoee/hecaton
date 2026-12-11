@@ -13,6 +13,8 @@ export interface AgentView {
   /** The terminal attached to it, or null when it is stopped. */
   terminalId: string | null
   stopped: boolean
+  /** For an agent of a pair: its id in the pair, for example `worker-1`. */
+  agentId?: string
 }
 
 import type { PairAttention, PairDescription } from './pairs'

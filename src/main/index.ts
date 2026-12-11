@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import type { IssueRow } from '../shared/issues'
 import { SlotManager } from './checkouts/slots'
 import type { ReportRuntime } from './events/command'
+import { listNeeds } from './notifications/needs'
+import { NeedsService } from './notifications/service'
 import { PairEventFollower } from './pairs/events'
+import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
 import { RoleLibrary } from './roles/loader'
@@ -120,7 +123,7 @@ void app.whenReady().then(async () => {
 
   const approvalCounts = (role: string): boolean =>
     roleLibrary.roles.roles.find((candidate) => candidate.name === role)?.approvalCounts ?? false
-  const services: { pairs?: PairService; agents?: AgentService } = {}
+  const services: { pairs?: PairService; agents?: AgentService; needs?: NeedsService } = {}
   const follower = new PairEventFollower({
     paths,
     approvalCounts,
@@ -165,7 +168,10 @@ void app.whenReady().then(async () => {
     runner,
     terminals,
     project: findProject,
-    onChange: (view) => emitEvent('agents.changed', view),
+    onChange: (view) => {
+      emitEvent('agents.changed', view)
+      services.needs?.update()
+    },
     checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn()),
     pairAgents: (projectId) =>
       pairsOf(projectId)
@@ -188,7 +194,10 @@ void app.whenReady().then(async () => {
           attention: pair.attention
         })),
     // A session that went idle may be waiting for a hand-off.
-    onSessions: reconcileAll
+    onSessions: () => {
+      reconcileAll()
+      services.needs?.update()
+    }
   })
   agents = agentService
   services.agents = agentService
@@ -218,6 +227,39 @@ void app.whenReady().then(async () => {
     }
   })
   services.pairs = pairService
+
+  // What needs you, across all projects: notifications and badges (design section 17).
+  const shown: { window?: BrowserWindow } = {}
+  const needs = new NeedsService({
+    collect: () =>
+      listNeeds(
+        (registry.projects?.state().projects ?? []).map((project) => ({
+          projectId: project.id,
+          projectName: project.name,
+          view: agentService.view(project.id)
+        }))
+      ),
+    notifier: electronNotifier,
+    onChange: (view) => emitEvent('needs.changed', view),
+    onOpen: (item) => {
+      const target = shown.window
+      if (target && !target.isDestroyed()) {
+        if (target.isMinimized()) target.restore()
+        target.show()
+        target.focus()
+      }
+      app.focus({ steal: true })
+      void registry.projects
+        ?.select(item.projectId)
+        .then(() =>
+          emitEvent('needs.open', { projectId: item.projectId, sessionId: item.sessionId })
+        )
+        .catch(() => {})
+    }
+  })
+  services.needs = needs
+  const needsTimer = setInterval(() => needs.update(), 5_000)
+  app.on('will-quit', () => clearInterval(needsTimer))
 
   let listedFor = ''
   const store = new ProjectStore(userDataPaths().projectsFile, {
@@ -255,11 +297,13 @@ void app.whenReady().then(async () => {
       pickFolder,
       issues,
       agents: agentService,
-      pairs: pairService
+      pairs: pairService,
+      needs
     }),
     (url) => isAppPage(url, page)
   )
   const window = createMainWindow()
+  shown.window = window
 
   // The selected project's issues are fetched every minute and whenever the
   // window comes back into focus, but not more than every 15 seconds.

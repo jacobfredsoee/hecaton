@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest'
+import type { AgentsView, PairAgentsView } from '../../shared/agents'
+import type { AgentState, PairDescription } from '../../shared/pairs'
+import { listNeeds, newNeeds } from './needs'
+
+function pair(
+  states: Partial<Record<'worker-1' | 'reviewer-1', AgentState>>,
+  change: Partial<PairAgentsView> = {},
+  phase: PairDescription['phase'] = 'implementing'
+): PairAgentsView {
+  const worker = states['worker-1'] ?? { kind: 'working' }
+  const reviewer = states['reviewer-1'] ?? { kind: 'not-started' }
+  return {
+    pairId: 'pair-1',
+    issueKey: 'o/app#3',
+    repo: 'o/app',
+    issueNumber: 3,
+    title: 'Mirror figure',
+    branch: 'hecaton/3-mirror-figure',
+    status: 'running',
+    agents: [
+      {
+        sessionId: 'w1',
+        agentId: 'worker-1',
+        name: 'n',
+        label: 'Worker',
+        badge: 'working',
+        terminalId: null,
+        stopped: false
+      },
+      {
+        sessionId: 'r1',
+        agentId: 'reviewer-1',
+        name: 'n',
+        label: 'Reviewer',
+        badge: 'idle',
+        terminalId: null,
+        stopped: false
+      }
+    ],
+    description: {
+      phase,
+      agents: [
+        { id: 'worker-1', role: 'worker', state: worker, label: '' },
+        { id: 'reviewer-1', role: 'reviewer', state: reviewer, label: '' }
+      ],
+      question: null,
+      pullRequest: null,
+      round: { current: 1, max: 3 },
+      timeline: [],
+      rejected: 0
+    },
+    attention: null,
+    ...change
+  }
+}
+
+function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): AgentsView {
+  return { projectId: 'app', agents, pairs, trust: null, problems: [], error: null }
+}
+
+const project = (v: AgentsView) => [{ projectId: 'app', projectName: 'App', view: v }]
+
+describe('listNeeds', () => {
+  it('lists nothing while everyone is working', () => {
+    expect(listNeeds(project(view([pair({})])))).toEqual([])
+  })
+
+  it('lists a question, with the question as the text', () => {
+    expect(
+      listNeeds(
+        project(
+          view([pair({ 'worker-1': { kind: 'needs-you', question: 'Include archived rows?' } })])
+        )
+      )
+    ).toEqual([
+      {
+        key: 'app pair-1 worker-1 needs-you Include archived rows?',
+        projectId: 'app',
+        kind: 'needs-you',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: Worker asks',
+        body: 'Include archived rows?'
+      }
+    ])
+  })
+
+  it('lists permission prompts, failures and gone sessions of pair agents', () => {
+    const items = listNeeds(
+      project(
+        view([
+          pair({
+            'worker-1': { kind: 'permission-prompt' },
+            'reviewer-1': { kind: 'failed', reason: 'No simulator' }
+          }),
+          pair(
+            { 'worker-1': { kind: 'vanished' } },
+            { pairId: 'pair-2', issueNumber: 4, title: 'Map' }
+          )
+        ])
+      )
+    )
+    expect(
+      items.map(({ key, kind, sessionId, title, body }) => ({ key, kind, sessionId, title, body }))
+    ).toEqual([
+      {
+        key: 'app pair-1 worker-1 permission-prompt',
+        kind: 'permission-prompt',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: Worker is waiting on a permission prompt',
+        body: 'Open its terminal to answer it.'
+      },
+      {
+        key: 'app pair-1 reviewer-1 failed',
+        kind: 'failed',
+        sessionId: 'r1',
+        title: '#3 Mirror figure: Reviewer failed',
+        body: 'No simulator'
+      },
+      {
+        key: 'app pair-2 worker-1 session-gone',
+        kind: 'session-gone',
+        sessionId: 'w1',
+        title: '#4 Map: the worker session is gone',
+        body: 'It was removed or has died. Stop the pair, or start the issue again.'
+      }
+    ])
+  })
+
+  it('lists the round limit and a missing review token for the pair', () => {
+    const atLimit = pair(
+      {},
+      { attention: { kind: 'round-limit', message: 'Changes were requested 3 times.' } },
+      'round limit'
+    )
+    const token = pair(
+      {},
+      {
+        pairId: 'pair-2',
+        attention: { kind: 'review-token-missing', message: 'The review token file is missing.' }
+      }
+    )
+    expect(
+      listNeeds(project(view([atLimit, token]))).map(({ key, kind, sessionId, body }) => ({
+        key,
+        kind,
+        sessionId,
+        body
+      }))
+    ).toEqual([
+      {
+        key: 'app pair-1 round-limit',
+        kind: 'round-limit',
+        sessionId: 'w1',
+        body: 'Changes were requested 3 times.'
+      },
+      {
+        key: 'app pair-2 review-token-missing',
+        kind: 'review-token-missing',
+        sessionId: 'w1',
+        body: 'The review token file is missing.'
+      }
+    ])
+  })
+
+  it('lists a hand-off waiting for a stopped session, but not twice for a gone one', () => {
+    const message =
+      'A hand-off is waiting, but the worker session is stopped. Resume it to deliver the hand-off.'
+    const stopped = pair(
+      { 'worker-1': { kind: 'stopped' } },
+      { attention: { kind: 'session-stopped', message } }
+    )
+    expect(listNeeds(project(view([stopped])))).toEqual([
+      {
+        key: 'app pair-1 session-stopped',
+        projectId: 'app',
+        kind: 'session-stopped',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: a hand-off is waiting',
+        body: message
+      }
+    ])
+    const gone = pair(
+      { 'worker-1': { kind: 'vanished' } },
+      {
+        attention: {
+          kind: 'session-stopped',
+          message:
+            'A hand-off is waiting, but the worker session is gone, so it cannot be delivered.'
+        }
+      }
+    )
+    expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
+  })
+
+  it('does not list a pull request that GitHub has not confirmed yet: it is checked again by itself', () => {
+    const waiting = pair(
+      {},
+      { attention: { kind: 'pull-request-mismatch', message: 'Checking again.' } }
+    )
+    expect(listNeeds(project(view([waiting])))).toEqual([])
+  })
+
+  it('lists a chat on a permission prompt, and not a busy one', () => {
+    const chat = (sessionId: string, badge: string) => ({
+      sessionId,
+      name: 'n',
+      label: 'Chat 1',
+      badge,
+      terminalId: null,
+      stopped: false
+    })
+    expect(
+      listNeeds(project(view([], [chat('c1', 'permission prompt'), chat('c2', 'working')])))
+    ).toEqual([
+      {
+        key: 'app c1 permission-prompt',
+        projectId: 'app',
+        kind: 'permission-prompt',
+        sessionId: 'c1',
+        title: 'App: Chat 1 is waiting on a permission prompt',
+        body: 'Open its terminal to answer it.'
+      }
+    ])
+  })
+})
+
+describe('newNeeds', () => {
+  const question = listNeeds(
+    project(view([pair({ 'worker-1': { kind: 'needs-you', question: 'x?' } })]))
+  )
+  const prompt = listNeeds(project(view([pair({ 'reviewer-1': { kind: 'permission-prompt' } })])))
+
+  it('finds a second question in a row as a new occurrence', () => {
+    const second = listNeeds(
+      project(view([pair({ 'worker-1': { kind: 'needs-you', question: 'y?' } })]))
+    )
+    expect(newNeeds(question, second)).toEqual(second)
+  })
+
+  it('finds an item appearing, not one that stays, and again one that comes back after it was resolved', () => {
+    expect(newNeeds([], question)).toEqual(question)
+    expect(newNeeds(question, question)).toEqual([])
+    expect(newNeeds(question, [...question, ...prompt])).toEqual(prompt)
+    expect(newNeeds([...question, ...prompt], prompt)).toEqual([])
+    expect(newNeeds(prompt, [])).toEqual([])
+    expect(newNeeds([], question)).toEqual(question)
+  })
+})
