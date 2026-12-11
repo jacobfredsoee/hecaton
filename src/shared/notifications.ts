@@ -6,6 +6,7 @@ export type NeedKind =
   | 'round-limit'
   | 'failed'
   | 'session-gone'
+  | 'session-stopped'
   | 'review-token-missing'
 
 /** One thing that needs you, open until it is resolved. */

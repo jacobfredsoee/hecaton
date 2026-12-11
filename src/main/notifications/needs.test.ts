@@ -75,7 +75,7 @@ describe('listNeeds', () => {
       )
     ).toEqual([
       {
-        key: 'app pair-1 worker-1 needs-you',
+        key: 'app pair-1 worker-1 needs-you Include archived rows?',
         projectId: 'app',
         kind: 'needs-you',
         sessionId: 'w1',
@@ -120,7 +120,7 @@ describe('listNeeds', () => {
       {
         key: 'app pair-2 worker-1 session-gone',
         kind: 'session-gone',
-        sessionId: null,
+        sessionId: 'w1',
         title: '#4 Map: the worker session is gone',
         body: 'It was removed or has died. Stop the pair, or start the issue again.'
       }
@@ -163,6 +163,36 @@ describe('listNeeds', () => {
     ])
   })
 
+  it('lists a hand-off waiting for a stopped session, but not twice for a gone one', () => {
+    const message =
+      'A hand-off is waiting, but the worker session is stopped. Resume it to deliver the hand-off.'
+    const stopped = pair(
+      { 'worker-1': { kind: 'stopped' } },
+      { attention: { kind: 'session-stopped', message } }
+    )
+    expect(listNeeds(project(view([stopped])))).toEqual([
+      {
+        key: 'app pair-1 session-stopped',
+        projectId: 'app',
+        kind: 'session-stopped',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: a hand-off is waiting',
+        body: message
+      }
+    ])
+    const gone = pair(
+      { 'worker-1': { kind: 'vanished' } },
+      {
+        attention: {
+          kind: 'session-stopped',
+          message:
+            'A hand-off is waiting, but the worker session is gone, so it cannot be delivered.'
+        }
+      }
+    )
+    expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
+  })
+
   it('does not list a pull request that GitHub has not confirmed yet: it is checked again by itself', () => {
     const waiting = pair(
       {},
@@ -200,6 +230,13 @@ describe('newNeeds', () => {
     project(view([pair({ 'worker-1': { kind: 'needs-you', question: 'x?' } })]))
   )
   const prompt = listNeeds(project(view([pair({ 'reviewer-1': { kind: 'permission-prompt' } })])))
+
+  it('finds a second question in a row as a new occurrence', () => {
+    const second = listNeeds(
+      project(view([pair({ 'worker-1': { kind: 'needs-you', question: 'y?' } })]))
+    )
+    expect(newNeeds(question, second)).toEqual(second)
+  })
 
   it('finds an item appearing, not one that stays, and again one that comes back after it was resolved', () => {
     expect(newNeeds([], question)).toEqual(question)

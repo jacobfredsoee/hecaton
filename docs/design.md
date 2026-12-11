@@ -735,16 +735,17 @@ reports change:
   or whose session is gone (only once the session list has loaded, see
   [section 11](#11-pair-lifecycle))
 - one of your chats on a permission prompt
-- a pair at the round limit, whose review token file is missing, or whose
-  reviewer could not be started
+- a pair at the round limit, whose review token file is missing, whose
+  reviewer could not be started, or whose hand-off waits for a stopped session
 
 A pull request that GitHub has not confirmed yet is not listed: the app checks
 it again by itself.
 
 Each item is notified once, when it appears. It stays open, with no new
 notification, until it is resolved. If the same thing happens again later, that
-is a new item. The Dock badge is the number of open items. Each project tab
-shows its own count, and each agent that needs you has a mark.
+is a new item, and so is a second question from the same agent. The Dock badge
+is the number of open items. Each project tab shows its own count, and each
+agent that needs you has a mark.
 
 ## 18. Security
 

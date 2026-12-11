@@ -42,7 +42,8 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         const { state } = agent
         if (state.kind === 'needs-you') {
           add({
-            key: `${key} needs-you`,
+            // A second question in a row is a new occurrence.
+            key: `${key} needs-you ${state.question}`,
             kind: 'needs-you',
             sessionId,
             title: `${heading}: ${role(agent.role)} asks`,
@@ -68,7 +69,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           add({
             key: `${key} session-gone`,
             kind: 'session-gone',
-            sessionId: null,
+            sessionId,
             title: `${heading}: the ${agent.role} session is gone`,
             body: 'It was removed or has died. Stop the pair, or start the issue again.'
           })
@@ -87,6 +88,19 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             pair.attention?.kind === 'round-limit'
               ? pair.attention.message
               : `Changes were requested ${pair.description.round.max} times. Read the pull request and decide how to go on.`
+        })
+      }
+      // A hand-off waiting for a stopped session. The same attention is used for
+      // a gone one, which is listed above already.
+      const gone = pair.description.agents.some((agent) => agent.state.kind === 'vanished')
+      if (pair.attention?.kind === 'session-stopped' && !gone) {
+        const stopped = pair.description.agents.find((agent) => agent.state.kind === 'stopped')
+        add({
+          key: `${projectId} ${pair.pairId} session-stopped`,
+          kind: 'session-stopped',
+          sessionId: (stopped ? sessionOf(stopped.id) : null) ?? firstSession,
+          title: `${heading}: a hand-off is waiting`,
+          body: pair.attention.message
         })
       }
       if (
