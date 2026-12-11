@@ -1,6 +1,8 @@
 // Pure security rules for the window. No Electron imports here, so they can be
 // unit tested and used by the build config. See docs/design.md, section 18.
 
+import { fileURLToPath } from 'node:url'
+
 export type CspMode = 'production' | 'development'
 
 const PRODUCTION_POLICY: Record<string, string[]> = {
@@ -30,6 +32,35 @@ export function contentSecurityPolicy(mode: CspMode): string {
     return [directive, ...sources, ...extra].join(' ')
   })
   return policy.join('; ')
+}
+
+/** Where the app's own window page lives. */
+export interface AppPage {
+  /** Absolute path of the built index.html. */
+  indexFile: string
+  /** The dev server URL, only when run by `npm run dev`. */
+  devServerUrl?: string | undefined
+}
+
+/** Whether a URL is the app's own window page, the only page allowed to make requests. */
+export function isAppPage(url: string, page: AppPage): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  try {
+    if (parsed.protocol === 'file:') {
+      parsed.search = ''
+      parsed.hash = ''
+      return fileURLToPath(parsed) === page.indexFile
+    }
+    return page.devServerUrl !== undefined && parsed.origin === new URL(page.devServerUrl).origin
+  } catch {
+    // A file URL with a remote host, or a malformed dev server URL.
+    return false
+  }
 }
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:'])

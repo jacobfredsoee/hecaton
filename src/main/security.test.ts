@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contentSecurityPolicy, isOpenableExternally } from './security'
+import { pathToFileURL } from 'node:url'
+import { contentSecurityPolicy, isAppPage, isOpenableExternally } from './security'
 
 describe('isOpenableExternally', () => {
   it.each(['https://github.com/fredsoe-io/hecaton', 'http://example.com/a?b=c'])(
@@ -39,5 +40,40 @@ describe('contentSecurityPolicy', () => {
     expect(policy).toContain("script-src 'self' 'unsafe-inline'")
     expect(policy).toContain('ws://localhost:*')
     expect(policy).not.toContain('unsafe-eval')
+  })
+})
+
+describe('isAppPage', () => {
+  const indexFile = '/Applications/Hecaton App/out/renderer/index.html'
+  const fileUrl = pathToFileURL(indexFile).href
+
+  it('accepts the built index.html, with or without a hash or query', () => {
+    expect(isAppPage(fileUrl, { indexFile })).toBe(true)
+    expect(isAppPage(`${fileUrl}#/settings`, { indexFile })).toBe(true)
+    expect(isAppPage(`${fileUrl}?a=1`, { indexFile })).toBe(true)
+  })
+
+  it.each([
+    'file:///Applications/Hecaton%20App/out/renderer/other.html',
+    'file:///tmp/index.html',
+    'file://evil-host/Applications/Hecaton%20App/out/renderer/index.html',
+    'https://evil.example/',
+    'http://localhost:5173/',
+    'about:blank',
+    'not a url'
+  ])('refuses %s when there is no dev server', (url) => {
+    expect(isAppPage(url, { indexFile })).toBe(false)
+  })
+
+  it('accepts the dev server origin only when one is given', () => {
+    const page = { indexFile, devServerUrl: 'http://localhost:5173/' }
+    expect(isAppPage('http://localhost:5173/', page)).toBe(true)
+    expect(isAppPage('http://localhost:5173/src/main.tsx', page)).toBe(true)
+    expect(isAppPage('http://localhost:5174/', page)).toBe(false)
+    expect(isAppPage('http://127.0.0.1:5173/', page)).toBe(false)
+  })
+
+  it('refuses everything but the file when the dev server URL is malformed', () => {
+    expect(isAppPage('http://localhost:5173/', { indexFile, devServerUrl: '' })).toBe(false)
   })
 })

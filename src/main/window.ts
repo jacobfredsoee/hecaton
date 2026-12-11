@@ -1,6 +1,17 @@
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { isOpenableExternally } from './security'
+import { isOpenableExternally, type AppPage } from './security'
+
+/**
+ * The app's own page: the built index.html, or the dev server when run by
+ * `npm run dev`. The dev server is only honoured in an unpackaged app.
+ */
+export function appPage(): AppPage {
+  return {
+    indexFile: join(__dirname, '../renderer/index.html'),
+    devServerUrl: app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
+  }
+}
 
 /** Creates the app's single window with the security settings from design section 18. */
 export function createMainWindow(): BrowserWindow {
@@ -25,12 +36,11 @@ export function createMainWindow(): BrowserWindow {
 
   window.once('ready-to-show', () => window.show())
 
-  // The dev server URL is only honoured in an unpackaged app run by `npm run dev`.
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devServerUrl) {
-    void window.loadURL(devServerUrl)
+  const page = appPage()
+  if (page.devServerUrl) {
+    void window.loadURL(page.devServerUrl)
   } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'))
+    void window.loadFile(page.indexFile)
   }
 
   return window
