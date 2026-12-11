@@ -2,7 +2,7 @@
 // Commands are an executable plus an argument array: nothing is ever passed
 // through a shell string.
 
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { commandEnvironment } from './environment'
 
@@ -76,13 +76,24 @@ export function runWithEnvironment(
   const label = [command, ...args].join(' ')
 
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: options.cwd,
-      env,
-      shell: false,
-      windowsHide: true,
-      stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
-    })
+    let child: ChildProcess
+    try {
+      child = spawn(command, args, {
+        cwd: options.cwd,
+        env,
+        shell: false,
+        windowsHide: true,
+        stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
+      })
+    } catch (error) {
+      // Some failures, such as arguments that are too long (E2BIG), are thrown
+      // instead of emitted.
+      const reason = error instanceof Error ? error.message : String(error)
+      reject(
+        new CommandError('failed-to-start', command, args, `${command} could not start: ${reason}`)
+      )
+      return
+    }
 
     const stdout = new OutputBuffer(maxOutputBytes)
     const stderr = new OutputBuffer(maxOutputBytes)

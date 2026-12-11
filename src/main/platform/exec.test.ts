@@ -104,12 +104,18 @@ describe('run', () => {
   })
 
   it('keeps multi-byte characters intact across chunks', async () => {
-    const text = 'æøå 🐙 '.repeat(20_000)
+    // The text is made in the child: an argument this long is too long on Linux.
     const result = await run(process.execPath, [
       '-e',
-      `process.stdout.write(${JSON.stringify(text)})`
+      "process.stdout.write('æøå 🐙 '.repeat(20000))"
     ])
-    expect(result.stdout).toBe(text)
+    expect(result.stdout).toBe('æøå 🐙 '.repeat(20_000))
+  })
+
+  it('fails with "failed-to-start" when the arguments are too long', async () => {
+    const error = await failure(run(process.execPath, ['-e', 'x'.repeat(3 * 1024 * 1024)]))
+    expect(error.kind).toBe('failed-to-start')
+    expect(error.message).toContain('E2BIG')
   })
 })
 
