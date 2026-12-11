@@ -24,13 +24,18 @@ describe('isOpenableExternally', () => {
   })
 })
 
+function directive(policy: string, name: string): string | undefined {
+  return policy.split('; ').find((part) => part.startsWith(`${name} `))
+}
+
 describe('contentSecurityPolicy', () => {
   it('is strict for the built app', () => {
     const policy = contentSecurityPolicy('production')
     expect(policy).toContain("default-src 'none'")
-    expect(policy).toContain("script-src 'self'")
     expect(policy).toContain("object-src 'none'")
-    expect(policy).not.toContain('unsafe-inline')
+    expect(directive(policy, 'script-src')).toBe("script-src 'self'")
+    // Inline styles only, for the <style> elements xterm.js writes.
+    expect(directive(policy, 'style-src')).toBe("style-src 'self' 'unsafe-inline'")
     expect(policy).not.toContain('unsafe-eval')
     expect(policy).not.toContain('localhost')
   })

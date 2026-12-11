@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { StatusBar } from './StatusBar'
+import { TerminalPane } from './terminals/TerminalPane'
 
 /** The window layout from design section 16. Placeholders only for now. */
 export function App(): JSX.Element {
@@ -8,7 +9,7 @@ export function App(): JSX.Element {
       <nav className="tab-bar" aria-label="Projects" />
       <div className="panes">
         <Pane id="agents" title="Agents" placeholder="No agents yet." />
-        <Pane id="terminal" title="Terminal" placeholder="No session selected." />
+        <TerminalPane />
         <Pane id="issues" title="Issues" placeholder="No issues yet." />
       </div>
       <StatusBar />

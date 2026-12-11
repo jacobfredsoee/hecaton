@@ -7,6 +7,8 @@
 export interface AppInfo {
   name: string
   version: string
+  /** True in an unpackaged app run from the repo. Development tools are shown then. */
+  development: boolean
 }
 
 /** Where the environment commands run with came from. Never the values: they may hold tokens. */
@@ -25,11 +27,30 @@ export interface EnvironmentStatus {
 export interface Requests {
   'app.getInfo': { arg: undefined; result: AppInfo }
   'app.getEnvironment': { arg: undefined; result: EnvironmentStatus }
+  /** Development only: opens a terminal on any command. Sessions will open their own. */
+  'terminal.openDev': { arg: OpenTerminalArg; result: { id: string } }
+  'terminal.write': { arg: { id: string; data: string }; result: null }
+  'terminal.resize': { arg: { id: string; cols: number; rows: number }; result: null }
+  /** Kills the terminal's command. A `terminal.exit` event follows. */
+  'terminal.close': { arg: { id: string }; result: null }
+}
+
+export interface OpenTerminalArg {
+  command: string
+  args: string[]
+  /** The working folder. Defaults to your home folder. */
+  cwd?: string | undefined
+  cols: number
+  rows: number
 }
 
 /** Events the main process sends to the window, by name, with their payload. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- empty until the first event
-export interface Events {}
+export interface Events {
+  /** Output from a terminal's command. */
+  'terminal.data': { id: string; data: string }
+  /** A terminal's command ended. The terminal is gone. */
+  'terminal.exit': { id: string; exitCode: number; signal: number | null }
+}
 
 export type RequestName = keyof Requests
 export type RequestArg<K extends RequestName> = Requests[K]['arg']
@@ -38,7 +59,13 @@ export type EventName = keyof Events
 export type EventPayload<K extends EventName> = Events[K]
 
 /** Why a request failed. Feature code adds its own codes here. */
-export type IpcErrorCode = 'unknown-request' | 'invalid-argument' | 'untrusted-sender' | 'internal'
+export type IpcErrorCode =
+  | 'unknown-request'
+  | 'invalid-argument'
+  | 'untrusted-sender'
+  | 'internal'
+  | 'not-found'
+  | 'not-available'
 
 /** An error as it crosses the boundary: plain data, never a thrown object. */
 export interface IpcError {

@@ -1,0 +1,44 @@
+import { useEffect, useRef, type JSX } from 'react'
+import { getTerminalInstance } from './registry'
+
+interface TerminalViewProps {
+  id: string
+  visible: boolean
+}
+
+/** Shows one terminal. It stays mounted while hidden, so its screen stays current. */
+export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const container = containerRef.current
+    const instance = getTerminalInstance(id)
+    if (!container || !instance) return
+    container.appendChild(instance.element)
+    if (!instance.opened) {
+      instance.terminal.open(instance.element)
+      instance.opened = true
+    }
+    // Follow the pane's size. A hidden view has no size and is left alone.
+    const observer = new ResizeObserver(() => {
+      if (container.offsetWidth > 0 && container.offsetHeight > 0) instance.fit.fit()
+    })
+    observer.observe(container)
+    return () => {
+      observer.disconnect()
+      instance.element.remove()
+    }
+  }, [id])
+
+  useEffect(() => {
+    const instance = getTerminalInstance(id)
+    if (visible && instance?.opened) {
+      instance.fit.fit()
+      instance.terminal.focus()
+    }
+  }, [id, visible])
+
+  return (
+    <div ref={containerRef} className="terminal-view" hidden={!visible} data-terminal-id={id} />
+  )
+}
