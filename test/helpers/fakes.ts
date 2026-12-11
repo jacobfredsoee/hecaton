@@ -54,6 +54,8 @@ export interface FakeScenario {
   env: Record<string, string>
   /** Every call the fakes received, in order. */
   calls(): FakeCall[]
+  /** Every line typed into a fake session through `claude attach`, in order. */
+  typed(): { id: string; name: string; line: string }[]
   cleanup(): void
 }
 
@@ -107,6 +109,18 @@ export function createFakeScenario(
         .split('\n')
         .filter(Boolean)
         .map((line) => JSON.parse(line) as FakeCall)
+    },
+    typed: () => {
+      let text: string
+      try {
+        text = readFileSync(join(dir, 'claude-typed.jsonl'), 'utf8')
+      } catch {
+        return []
+      }
+      return text
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { id: string; name: string; line: string })
     },
     cleanup: () => rmSync(dir, { recursive: true, force: true })
   }

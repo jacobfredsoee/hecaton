@@ -92,6 +92,10 @@ function setup(
     },
     issues: () => new Map(),
     reportRuntime: { kind: 'node', script: '/x/report.cjs' },
+    forge: { findPullRequest: async () => null },
+    events: () => [],
+    sessions: () => null,
+    typer: { typeWhenIdle: async () => 'not-idle' },
     onChange: () => {}
   })
   const handlers = createHandlers({

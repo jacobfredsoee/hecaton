@@ -62,6 +62,7 @@ export interface PairAgentsSource {
   createdAt: number
   events: TeamEvent[]
   maxRounds: number
+  attention: PairAgentsView['attention']
 }
 
 export interface AgentServiceOptions {
@@ -75,10 +76,33 @@ export interface AgentServiceOptions {
   pairAgents?(projectId: string): PairAgentsSource[]
   pollIntervalMs?: number
   now?(): number
+  /** Called after each change in the session list, for example to deliver hand-offs. */
+  onSessions?(): void
+  /** Waits used when typing a hand-off, shorter in tests. */
+  typing?: Partial<TypingTimes>
 }
+
+export interface TypingTimes {
+  /** Between the text and the carriage return that sends it. */
+  gapMs: number
+  /** How long a new attach terminal must be quiet before it is typed into. */
+  settleMs: number
+  /** The longest wait for a new attach terminal to draw. */
+  readyMs: number
+  /** How long a terminal opened only to type stays open after it. */
+  lingerMs: number
+}
+
+const TYPING: TypingTimes = { gapMs: 250, settleMs: 400, readyMs: 5_000, lingerMs: 1_500 }
+
+/** What became of a line to type: typed, or refused because the session was not idle or was gone. */
+export type TypeResult = 'typed' | 'not-idle' | 'gone'
 
 export class AgentService {
   private sessions: SessionInfo[] = []
+  /** Whether the session list has loaded once. Until then a missing session is not known to be gone. */
+  private sessionsLoaded = false
+  private stopped = false
   private selected: string | null = null
   /** Session id to terminal id, for the selected project's running sessions. */
   private readonly attached = new Map<string, string>()
@@ -98,7 +122,9 @@ export class AgentService {
       intervalMs: options.pollIntervalMs,
       onChange: (sessions) => {
         this.sessions = sessions
+        this.sessionsLoaded = true
         void this.sync()
+        options.onSessions?.()
       },
       onError: (error) => this.fail(this.selected, `Could not list sessions: ${message(error)}`)
     })
@@ -109,13 +135,91 @@ export class AgentService {
     this.poller.start()
   }
 
+  /** The sessions as last listed, or null until the list has loaded once. */
+  knownSessions(): SessionInfo[] | null {
+    return this.sessionsLoaded ? this.sessions : null
+  }
+
+  /**
+   * Types one line into a session and sends it, as a hand-off (design section
+   * 9). Only into a session that is idle right now, by a fresh look at the
+   * session list: never into one that is busy, and never into one that is
+   * waiting, where a carriage return would answer its permission prompt. It
+   * uses the session's attach terminal when it has one, and otherwise opens
+   * one for the moment.
+   */
+  async typeWhenIdle(sessionId: string, line: string, cwd: string): Promise<TypeResult> {
+    if (!/^[\x20-\x7e]+$/.test(line)) throw new Error('A hand-off is one line of plain text.')
+    const times = { ...TYPING, ...this.options.typing }
+    const idle = async (): Promise<TypeResult | null> => {
+      const session = (await this.options.runner.list()).find(
+        (candidate) => candidate.id === sessionId
+      )
+      if (!session || session.status === null) return 'gone'
+      return session.status === 'idle' ? null : 'not-idle'
+    }
+    if (this.stopped) return 'not-idle'
+    const before = await idle()
+    if (before) return before
+
+    let terminalId = this.attached.get(sessionId)
+    const temporary = terminalId === undefined
+    if (terminalId === undefined) {
+      const command = this.options.runner.attachCommand(sessionId)
+      terminalId = await this.options.terminals.open({
+        command: command.command,
+        args: command.args,
+        env: command.env,
+        cwd,
+        cols: 120,
+        rows: 30
+      })
+      await this.drawn(terminalId, times)
+    }
+    try {
+      // Look again right before typing: the session may have moved on meanwhile.
+      const now = await idle()
+      if (now) return now
+      this.options.terminals.write(terminalId, line)
+      await delay(times.gapMs)
+      this.options.terminals.write(terminalId, '\r')
+      return 'typed'
+    } finally {
+      if (temporary) {
+        await delay(times.lingerMs)
+        this.closeTerminal(terminalId)
+      }
+    }
+  }
+
+  /** Waits until a new terminal has drawn something and then been quiet for a moment. */
+  private drawn(terminalId: string, times: TypingTimes): Promise<void> {
+    return new Promise((done) => {
+      let quiet: ReturnType<typeof setTimeout> | undefined
+      const finish = (): void => {
+        clearTimeout(quiet)
+        clearTimeout(limit)
+        stop()
+        done()
+      }
+      const limit = setTimeout(finish, times.readyMs)
+      const stop = this.options.terminals.watch(terminalId, () => {
+        clearTimeout(quiet)
+        quiet = setTimeout(finish, times.settleMs)
+      })
+    })
+  }
+
   /** Lists the sessions now, for example right after a pair started or stopped. */
   async refresh(): Promise<void> {
+    if (this.stopped) return
     await this.poller.poll()
     await this.sync()
   }
 
+  /** Stops watching sessions, when the app quits. Nothing is listed, attached or typed after this. */
   stop(): void {
+    this.stopped = true
     this.poller.stop()
     for (const timer of this.graceTimers.values()) clearTimeout(timer)
     this.graceTimers.clear()
@@ -283,7 +387,7 @@ export class AgentService {
   }
 
   private async attach(session: SessionInfo, project: AgentProject): Promise<void> {
-    if (this.attached.has(session.id) || this.attaching.has(session.id)) return
+    if (this.stopped || this.attached.has(session.id) || this.attaching.has(session.id)) return
     this.attaching.add(session.id)
     try {
       const command = this.options.runner.attachCommand(session.id)
@@ -323,7 +427,9 @@ export class AgentService {
           session: agent.sessionId
             ? session
               ? { status: session.status, waitingFor: session.waitingFor }
-              : ('unlisted' as const)
+              : this.sessionsLoaded
+                ? ('unlisted' as const)
+                : ('unknown' as const)
             : null
         }
       }),
@@ -340,6 +446,7 @@ export class AgentService {
       branch: pair.branch,
       status: pair.status,
       description,
+      attention: pair.attention,
       agents: pair.agents.flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
@@ -418,7 +525,7 @@ export class AgentService {
    * ends, so it then shows as gone even if the session list never changes.
    */
   private emitAfterGrace(projectId: string): void {
-    if (this.graceTimers.has(projectId)) return
+    if (this.graceTimers.has(projectId) || !this.sessionsLoaded) return
     const now = this.now()
     const ends = this.pairs(projectId).flatMap((pair) =>
       pair.agents
@@ -456,4 +563,8 @@ function escape(text: string): string {
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((done) => setTimeout(done, ms))
 }

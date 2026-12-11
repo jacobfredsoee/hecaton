@@ -20,9 +20,10 @@ export interface DescribeAgent {
   approvalCounts: boolean
   /**
    * The agent's session as the session list reports it; `unlisted` when it was
-   * started but is not in the list; null when it was never started.
+   * started but is not in the list; `unknown` while the list has not loaded
+   * yet; null when it was never started.
    */
-  session: { status: string | null; waitingFor: string | null } | 'unlisted' | null
+  session: { status: string | null; waitingFor: string | null } | 'unlisted' | 'unknown' | null
   /** When the session was started, in milliseconds. */
   startedAt: number | null
 }
@@ -103,6 +104,7 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
   else if (question) phase = 'needs you'
   else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (described.some((agent) => agent.state.kind === 'failed')) phase = 'failed'
+  else if (requestedChanges >= maxRounds && lastVerdict === 'request-changes') phase = 'round limit'
   else if (pullRequest === null) phase = 'implementing'
   else if (!reviewedSinceUpdate) phase = 'in review'
   else phase = lastVerdict === 'approve' ? 'approved' : 'changes requested'
@@ -127,6 +129,10 @@ function agentState(
   // What the session list says about the session itself comes first: a
   // permission prompt always wins over the last reported state.
   if (agent.session === null) return { kind: 'not-started' }
+  // Until the session list has loaded, nothing is known to be gone: go by the reports.
+  if (agent.session === 'unknown') {
+    return reportedState(last, waitsFor) ?? { kind: 'working' }
+  }
   if (agent.session === 'unlisted') {
     // Not listed yet, just after its start, it counts as working. Missing
     // for longer, it is gone, and the pair must not look healthy.
@@ -138,12 +144,20 @@ function agentState(
   }
   if (agent.session.status === null) return { kind: 'stopped' }
   if (!last) return agent.session.status === 'busy' ? { kind: 'working' } : { kind: 'idle' }
+  return reportedState(last, waitsFor) ?? { kind: 'idle' }
+}
+
+function reportedState(
+  last: (TeamEvent & { kind: 'agent' }) | undefined,
+  waitsFor: string[]
+): AgentState | null {
+  if (!last) return null
   const { line } = last
   if (line.type === 'needs-you') return { kind: 'needs-you', question: line.question ?? '' }
   if (line.type === 'failed') return { kind: 'failed', reason: line.reason ?? '' }
   if (line.type === 'waiting' || HANDOFF.has(line.type)) return { kind: 'waiting', for: waitsFor }
   if (WORKING.has(line.type)) return { kind: 'working' }
-  return { kind: 'idle' }
+  return null
 }
 
 export function stateLabel(state: AgentState): string {

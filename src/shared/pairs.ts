@@ -16,6 +16,20 @@ export interface PairAgentView {
   startedAt: number | null
 }
 
+/**
+ * Something about a running pair that needs you, set by the reconciler. The
+ * pair keeps its place while it waits (design section 11).
+ */
+export interface PairAttention {
+  kind:
+    | 'review-token-missing'
+    | 'pull-request-mismatch'
+    | 'round-limit'
+    | 'session-stopped'
+    | 'start-failed'
+  message: string
+}
+
 export interface PairView {
   id: string
   issueKey: string
@@ -28,6 +42,8 @@ export interface PairView {
   error: string | null
   branch: string | null
   agents: PairAgentView[]
+  /** What needs you about this pair, or null. */
+  attention: PairAttention | null
   createdAt: number
 }
 
@@ -61,6 +77,7 @@ export type PairPhase =
   | 'permission prompt'
   | 'session gone'
   | 'failed'
+  | 'round limit'
 
 export interface TimelineEntry {
   time: string

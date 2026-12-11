@@ -22,8 +22,11 @@ export class UnknownTerminalError extends Error {
 export class TerminalManager {
   private readonly terminals = new Map<string, Pty>()
   private readonly pending = new Map<string, string>()
+  private readonly watchers = new Map<string, Set<(data: string) => void>>()
   private flushTimer: ReturnType<typeof setTimeout> | undefined
   private nextId = 1
+  /** Set when the app quits: no terminal is opened after that, or quitting would wait for it. */
+  private closed = false
 
   constructor(
     private readonly spawn: PtySpawner,
@@ -32,16 +35,34 @@ export class TerminalManager {
 
   /** Starts a command in a new terminal and returns its id. */
   async open(options: PtyOptions): Promise<string> {
+    if (this.closed) throw new Error('The app is quitting, so no terminal is opened.')
     const pty = await this.spawn(options)
+    if (this.closed) {
+      pty.kill()
+      throw new Error('The app is quitting, so no terminal is opened.')
+    }
     const id = `terminal-${this.nextId++}`
     this.terminals.set(id, pty)
-    pty.onData((data) => this.queue(id, data))
+    pty.onData((data) => {
+      this.queue(id, data)
+      for (const watcher of this.watchers.get(id) ?? []) watcher(data)
+    })
     pty.onExit(({ exitCode, signal }) => {
       this.flush()
       this.terminals.delete(id)
+      this.watchers.delete(id)
       this.events.exit(id, exitCode, signal)
     })
     return id
+  }
+
+  /** Calls `listener` with everything the terminal's command prints from now on. Returns a function that stops it. */
+  watch(id: string, listener: (data: string) => void): () => void {
+    this.get(id)
+    const watchers = this.watchers.get(id) ?? new Set()
+    watchers.add(listener)
+    this.watchers.set(id, watchers)
+    return () => watchers.delete(listener)
   }
 
   write(id: string, data: string): void {
@@ -57,8 +78,9 @@ export class TerminalManager {
     this.get(id).kill()
   }
 
-  /** Kills every terminal, when the app quits. */
+  /** Kills every terminal, when the app quits. No terminal is opened after this. */
   closeAll(): void {
+    this.closed = true
     for (const pty of this.terminals.values()) pty.kill()
   }
 

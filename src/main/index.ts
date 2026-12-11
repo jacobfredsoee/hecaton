@@ -124,13 +124,29 @@ void app.whenReady().then(async () => {
   const follower = new PairEventFollower({
     paths,
     approvalCounts,
-    onChange: (projectId) => services.agents?.notify(projectId)
+    onChange: (projectId) => {
+      services.agents?.notify(projectId)
+      // A new report may call for a hand-off or for starting the reviewer.
+      void services.pairs?.reconcile(projectId)
+    }
   })
+  // Every project's pairs move on, not only the selected one's.
+  const reconcileAll = (): void => {
+    const pairService = services.pairs
+    if (!pairService) return
+    for (const project of registry.projects?.state().projects ?? []) {
+      void pairService.records(project.id).then((records) => {
+        follower.sync(project.id, records)
+        return pairService.reconcile(project.id)
+      })
+    }
+  }
+  const forge = new GhCliForge()
   const pairsOf = (projectId: string) =>
     [...(services.pairs?.view(projectId).pairs ?? [])].sort((a, b) => a.createdAt - b.createdAt)
 
   const issues = new IssueListService({
-    forge: new GhCliForge(),
+    forge,
     project: (projectId) => {
       const project = findProject(projectId)
       return project ? { repos: project.repos, hiddenLabels: project.settings.hiddenLabels } : null
@@ -168,8 +184,11 @@ void app.whenReady().then(async () => {
           })),
           createdAt: pair.createdAt,
           events: follower.events(projectId, pair.id),
-          maxRounds: findProject(projectId)?.settings.maxRounds ?? 3
-        }))
+          maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
+          attention: pair.attention
+        })),
+    // A session that went idle may be waiting for a hand-off.
+    onSessions: reconcileAll
   })
   agents = agentService
   services.agents = agentService
@@ -187,6 +206,10 @@ void app.whenReady().then(async () => {
     },
     issues: (projectId) => issuesForPairs(issues.view(projectId)),
     reportRuntime,
+    forge,
+    events: (projectId, pairId) => follower.events(projectId, pairId),
+    sessions: () => agentService.knownSessions(),
+    typer: agentService,
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)
@@ -250,10 +273,9 @@ void app.whenReady().then(async () => {
   setInterval(() => refreshSelected(0), 60_000)
 
   // The reconciler also runs on a timer, not only when you press a button.
-  setInterval(() => {
-    const id = store.state().selectedProjectId
-    if (id) void pairService.reconcile(id)
-  }, 10_000)
+  const reconcileTimer = setInterval(reconcileAll, 10_000)
+  app.on('will-quit', () => clearInterval(reconcileTimer))
+  reconcileAll()
   window.on('focus', () => refreshSelected(15_000))
 
   // Sessions are watched from the start, so the app finds the ones from its last run.

@@ -231,4 +231,28 @@ describe('describePair', () => {
     })
     expect(d.agents[0]?.label).toBe('session gone')
   })
+
+  it('shows the round limit once changes were requested maxRounds times', () => {
+    const d = describePair({
+      now: NOW,
+      agents: agents(),
+      events: [
+        report('worker-1', 'pr-opened', { pr: 12, sha: 'a' }),
+        report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+      ],
+      maxRounds: 1
+    })
+    expect(d).toMatchObject({ phase: 'round limit', round: { current: 1, max: 1 } })
+  })
+
+  it('goes by the reports while the session list has not loaded, and shows no session as gone', () => {
+    const d = describePair({
+      now: NOW,
+      agents: agents({ 'worker-1': { session: 'unknown' }, 'reviewer-1': { session: 'unknown' } }),
+      events: [report('worker-1', 'pr-opened', { pr: 12, sha: 'a' })],
+      maxRounds: 3
+    })
+    expect(d.phase).toBe('in review')
+    expect(d.agents.map((agent) => agent.label)).toEqual(['waiting for reviewer', 'working'])
+  })
 })

@@ -194,10 +194,10 @@ describe('kickoffs and hand-off lines', () => {
     expect(reviewerKickoff(12, 'o/app#3')).toBe(
       'Review pull request #12 for issue o/app#3. Your brief has the steps.'
     )
-    expect(handoffLine('pr-updated', 12)).toBe(
+    expect(handoffLine('pr-updated', 12, 'worker')).toBe(
       'The worker pushed new commits to PR #12. Review the new head.'
     )
-    expect(handoffLine('verdict', 12)).toBe(
+    expect(handoffLine('verdict', 12, 'reviewer')).toBe(
       'The reviewer posted a verdict on PR #12. Read it and continue.'
     )
   })

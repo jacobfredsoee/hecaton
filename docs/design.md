@@ -204,6 +204,18 @@ a git repository:
   prompt. `--allowed-tools` takes a list of values, so it must come after the
   prompt: placed before it, it takes the prompt as one more tool rule and the
   session starts idle.
+- Hand-offs, through the app's own delivery code (`typeWhenIdle`, run against
+  probes `hecaton-probe-handoff` and `hecaton-probe-permission2`, stopped and
+  removed afterwards):
+  - Into an idle session with no attach terminal open, the app opened one,
+    typed the line, a carriage return 250 ms later, and closed the terminal
+    1.5 s after that. The session received the line as a prompt and answered
+    it, and kept running after the terminal closed.
+  - A session in `manual` mode that was asked to run `node -e ...` stopped on
+    a permission prompt (`waiting`, `waitingFor: "permission prompt"`). The
+    delivery code refused (`not-idle`), opened no terminal, and typed nothing:
+    the session was still waiting on the same prompt afterwards. In `manual`
+    mode a read-only command such as `echo` runs with no prompt.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
@@ -365,6 +377,18 @@ is `idle`. It is never written to a session that is `busy`, and above all never
 to one that is `waiting`, because a carriage return would answer its permission
 prompt.
 
+The delivery code checks this itself, with a fresh `claude agents` rather than
+the last poll, right before it types. It uses the session's attach terminal
+when one is open. Otherwise it opens one, waits until the screen has drawn,
+looks at the session list again, types, and closes the terminal shortly after.
+It types the line, then a carriage return 250 ms later. A line is one line of
+plain text.
+
+**Known gap:** `claude agents` cannot see text you have typed into a session's
+terminal but not sent. A hand-off typed into that terminal is added to your
+text and sent with it. Holding hand-offs while such text is waiting is left for
+later.
+
 ## 10. Checkout slots
 
 A slot is a working copy that one pair uses at a time. Which kind a team gets
@@ -443,6 +467,30 @@ on the team's assignment and on role facts. The agents started when a pull
 request is reported are the roles whose approval counts. A pull request
 hand-off goes to every agent whose role's approval counts, and a verdict
 hand-off goes to the agent that reported the pull request.
+
+**How steps 2 to 4 run.** A pure `decideTeam` reads the team's log and session
+states, and the executor does what it says. It runs for every project's running
+pairs: when a report arrives, when the session list changes, and every 10
+seconds.
+
+- Only accepted reports count. Rounds are the valid `request-changes`
+  verdicts of the whole team. The verdict that reaches `maxRounds` is not
+  handed off.
+- Each delivery writes `handoff-delivered` with the report it passes on
+  (`<agent> <type> <time>`) and the agent it went to. A hand-off with that
+  record is never delivered again.
+- A pull request hand-off goes only to agents started before the push; one
+  started after it reviews the new head anyway. Each session gets at most one
+  hand-off per run, oldest first.
+- GitHub is asked about the pull request at most every 15 seconds per pair. A
+  reviewer start that fails is tried again after a minute.
+- Until the session list has loaded once, no session counts as stopped or
+  gone.
+
+A running pair that needs you keeps its place and shows why, under the
+terminal: the review token file is missing, the reported pull request is not
+the open one from the pair's branch, the round limit is reached, a hand-off
+waits for a stopped or gone session, or the reviewer could not be started.
 
 A stopped or vanished session is shown as such with a "Restart" action, which
 attaches to it again.

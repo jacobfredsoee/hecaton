@@ -1,12 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FakeForge } from '../../../test/helpers/fake-forge'
+import { ForgeError } from '../forge/forge'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import { SlotManager } from '../checkouts/slots'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
-import { appPaths } from '../platform/paths'
+import { parseEventLog, type TeamEvent } from '../events/log'
+import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { PairService, type PairIssue } from './service'
 
@@ -21,6 +24,29 @@ let settings: ProjectSettings
 let service: PairService
 let slots: SlotManager
 let changes: string[]
+let forge: FakeForge
+let paths: AppPaths
+let clock: number
+/** What was typed into which session, and what the fake typer answers. */
+let typed: { sessionId: string; line: string }[]
+
+/** The pair's log, read as the app's follower would, with the record's tokens. */
+async function events(pairId: string): Promise<TeamEvent[]> {
+  const record = (await service.records('p')).find((pair) => pair.id === pairId)
+  let text: string
+  try {
+    text = readFileSync(paths.eventLog('p', pairId), 'utf8')
+  } catch {
+    return []
+  }
+  const agents = Object.fromEntries(
+    (record?.agents ?? []).map((agent) => [
+      agent.id,
+      { role: agent.role, token: agent.token, approvalCounts: agent.role === 'reviewer' }
+    ])
+  )
+  return parseEventLog(text, agents).events
+}
 
 function issue(number: number, facts: Partial<PairIssue['facts']> = {}): PairIssue {
   return {
@@ -49,7 +75,11 @@ beforeEach(async () => {
     hiddenLabels: [],
     maxRounds: 3
   }
-  const paths = appPaths(join(base.path, 'data'))
+  paths = appPaths(join(base.path, 'data'))
+  forge = new FakeForge()
+  clock = Date.UTC(2026, 11, 11, 18, 0, 0)
+  typed = []
+  const eventCache = new Map<string, TeamEvent[]>()
   slots = new SlotManager({ file: paths.slotsFile('p') })
   changes = []
   service = new PairService({
@@ -60,8 +90,30 @@ beforeEach(async () => {
     project: () => ({ baseFolder: origin.work, repos: [repo], settings }),
     issues: () => issues,
     reportRuntime: { kind: 'node', script: SCRIPT },
-    onChange: (projectId) => changes.push(projectId)
+    onChange: (projectId) => changes.push(projectId),
+    now: () => clock,
+    forge,
+    events: (_projectId, pairId) => eventCache.get(pairId) ?? [],
+    sessions: () => runner.sessions,
+    typer: {
+      typeWhenIdle: async (sessionId, line) => {
+        const session = runner.sessions.find((candidate) => candidate.id === sessionId)
+        if (!session || session.status === null) return 'gone'
+        if (session.status !== 'idle') return 'not-idle'
+        typed.push({ sessionId, line })
+        runner.update(sessionId, { status: 'busy' })
+        return 'typed'
+      }
+    }
   })
+  // Before each run, read the logs as the follower would.
+  const reconcile = service.reconcile.bind(service)
+  service.reconcile = async (projectId: string) => {
+    for (const record of await service.records(projectId)) {
+      eventCache.set(record.id, await events(record.id))
+    }
+    return reconcile(projectId)
+  }
 })
 afterEach(() => base.cleanup())
 
@@ -229,5 +281,228 @@ describe('PairService.stop', () => {
     expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-issue-number-3')).toBe(
       'Work not pushed'
     )
+  })
+})
+
+/** Writes an agent's report to the pair's log, as the report command would. */
+async function report(
+  agentId: string,
+  type: string,
+  fields: Record<string, unknown> = {}
+): Promise<void> {
+  const record = (await service.records('p')).find((pair) => pair.id === 'pair-1')
+  const agent = record?.agents.find((candidate) => candidate.id === agentId)
+  if (!agent) throw new Error(`No agent ${agentId}`)
+  clock += 1000
+  const line = {
+    time: new Date(clock).toISOString(),
+    agent: agent.id,
+    role: agent.role,
+    type,
+    ...fields,
+    token: agent.token
+  }
+  appendFileSync(paths.eventLog('p', 'pair-1'), `${JSON.stringify(line)}\n`)
+}
+
+function openPullRequest(branch: string): void {
+  forge.pullRequestInfo.set('o/app', [
+    {
+      number: 12,
+      state: 'open',
+      headBranch: branch,
+      headSha: 'aaa1111',
+      draft: false,
+      conflicts: 'none',
+      url: 'https://github.com/o/app/pull/12'
+    }
+  ])
+}
+
+describe('PairService: the review', () => {
+  it('starts the reviewer once GitHub confirms the pull request, then delivers each hand-off once', async () => {
+    await service.start('p', 'o/app#3')
+    const branch = (await service.records('p'))[0]?.branch ?? ''
+    await report('worker-1', 'implementing')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+
+    // GitHub does not show it yet: the mismatch is shown, and nothing starts.
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toEqual({
+      kind: 'pull-request-mismatch',
+      message: `PR #12 was reported, but GitHub shows no open pull request from ${branch}. Checking again.`
+    })
+    expect(runner.started).toHaveLength(1)
+
+    openPullRequest(branch)
+    clock += 20_000
+    await service.reconcile('p')
+    const record = (await service.records('p'))[0]
+    expect(record?.attention).toBeNull()
+    expect(forge.calls.filter((call) => call.startsWith('findPullRequest'))).toHaveLength(2)
+    expect(runner.started[1]).toMatchObject({
+      name: 'hecaton-p-app-3-reviewer',
+      kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`]
+    })
+    const brief = readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')
+    expect(brief).toContain('gh pr comment 12 --repo o/app --body-file -')
+    expect(brief).toContain(
+      `--agent reviewer-1 --role reviewer --token ${record?.agents[1]?.token}`
+    )
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'reviewer-started')
+    ).toMatchObject([{ kind: 'app', line: { agent: 'reviewer-1', pr: 12 } }])
+    const workerSession = record?.agents[0]?.sessionId ?? ''
+    const reviewerSession = record?.agents[1]?.sessionId ?? ''
+    expect(record?.agents[1]?.startedAt).toBe(clock)
+
+    // Started once.
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(2)
+
+    // A verdict is typed into the worker only once it is idle.
+    await report('reviewer-1', 'reviewing')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    await service.reconcile('p')
+    runner.update(workerSession, {
+      status: 'waiting',
+      state: 'blocked',
+      waitingFor: 'permission prompt'
+    })
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+    runner.update(workerSession, { status: 'idle', state: 'done', waitingFor: null })
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      {
+        sessionId: workerSession,
+        line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+      }
+    ])
+
+    // Delivered once, even when the worker is idle again.
+    runner.update(workerSession, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toHaveLength(1)
+
+    // New commits are typed into the reviewer.
+    await report('worker-1', 'addressing-feedback')
+    await report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' })
+    runner.update(reviewerSession, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed[1]).toEqual({
+      sessionId: reviewerSession,
+      line: 'The worker pushed new commits to PR #12. Review the new head.'
+    })
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
+    ).toMatchObject([{ line: { to: 'worker-1' } }, { line: { to: 'reviewer-1' } }])
+  })
+
+  it('asks GitHub again after a mismatch, keeping the alert up in between, and starts the reviewer once it matches', async () => {
+    await service.start('p', 'o/app#3')
+    const branch = (await service.records('p'))[0]?.branch ?? ''
+    const pullRequest = (number: number, state: 'open' | 'closed') => ({
+      number,
+      state,
+      headBranch: branch,
+      headSha: 'aaa1111',
+      draft: false,
+      conflicts: 'none' as const,
+      url: `https://github.com/o/app/pull/${number}`
+    })
+    // An older pull request from the same branch, closed.
+    forge.pullRequestInfo.set('o/app', [pullRequest(12, 'closed')])
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const lookups = () => forge.calls.filter((call) => call.startsWith('findPullRequest')).length
+    expect(lookups()).toBe(1)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('pull-request-mismatch')
+
+    // Another number is open now. Not asked again yet, and the alert stays.
+    forge.pullRequestInfo.set('o/app', [pullRequest(13, 'open')])
+    clock += 5_000
+    changes = []
+    await service.reconcile('p')
+    expect(lookups()).toBe(1)
+    expect((await service.records('p'))[0]?.attention?.message).toBe(
+      `PR #12 was reported, but GitHub shows no open pull request from ${branch}. Checking again.`
+    )
+    expect(changes).toEqual([])
+
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(2)
+    expect((await service.records('p'))[0]?.attention?.message).toBe(
+      `PR #12 was reported, but the open pull request from ${branch} is #13. Checking again.`
+    )
+
+    // A failed look keeps the last answer and its alert.
+    forge.failures.set('o/app', new ForgeError('network', 'offline'))
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(3)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('pull-request-mismatch')
+    forge.failures.clear()
+
+    forge.pullRequestInfo.set('o/app', [pullRequest(12, 'open')])
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(4)
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+    expect(runner.started.map((started) => started.name)).toEqual([
+      'hecaton-p-app-3-worker',
+      'hecaton-p-app-3-reviewer'
+    ])
+  })
+
+  it('needs you when the review token file is missing, and starts the reviewer once it is there', async () => {
+    const tokenFile = join(base.path, 'review token')
+    settings.reviewAccount = 'hansi-bot'
+    settings.reviewTokenFile = tokenFile
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toEqual({
+      kind: 'review-token-missing',
+      message: `The review token file ${tokenFile} does not exist, so the reviewer was not started. Create it, or change the review account in Settings.`
+    })
+    expect(runner.started).toHaveLength(1)
+
+    writeFileSync(tokenFile, 'not a real token')
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')).toContain(
+      `GH_TOKEN="$(cat '${tokenFile}')" gh pr review 12 --repo o/app --approve --body-file -`
+    )
+  })
+
+  it('marks the pair at the round limit and hands nothing more off', async () => {
+    settings.maxRounds = 1
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    runner.update(workerSession, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('round-limit')
+  })
+
+  it('marks the pair when the session a hand-off is for has stopped', async () => {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await runner.stop(workerSession)
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('session-stopped')
   })
 })

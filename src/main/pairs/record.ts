@@ -26,6 +26,17 @@ const assignmentSchema = z.object({
   checkout: z.enum(['worktree', 'main'])
 })
 
+const attentionSchema = z.object({
+  kind: z.enum([
+    'review-token-missing',
+    'pull-request-mismatch',
+    'round-limit',
+    'session-stopped',
+    'start-failed'
+  ]),
+  message: z.string()
+})
+
 const recordSchema = z.object({
   id: z.string(),
   issueKey: z.string(),
@@ -47,6 +58,8 @@ const recordSchema = z.object({
   autoMerge: z.boolean(),
   status: z.enum(['starting', 'running', 'failed', 'stopped']),
   error: z.string().nullable(),
+  /** What needs you about a running pair. Records written before this was kept have none. */
+  attention: attentionSchema.nullable().default(null),
   createdAt: z.number(),
   endedAt: z.number().nullable()
 })
@@ -75,6 +88,7 @@ export function toPairView(pair: PairRecord): PairView {
     repo: `${pair.repo.owner}/${pair.repo.name}`,
     status: pair.status,
     error: pair.error,
+    attention: pair.attention,
     branch: pair.branch,
     agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt }) => ({
       id,

@@ -78,11 +78,14 @@ export function reviewerKickoff(pr: number, issueKey: string): string {
   return `Review pull request #${pr} for issue ${issueKey}. Your brief has the steps.`
 }
 
-/** The fixed line typed into the waiting session at a hand-off (design section 11). */
-export function handoffLine(event: 'pr-updated' | 'verdict', pr: number): string {
+/**
+ * The fixed line typed into a waiting session at a hand-off (design section
+ * 11), worded from the role of the agent whose report it passes on.
+ */
+export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRole: string): string {
   return event === 'pr-updated'
-    ? `The worker pushed new commits to PR #${pr}. Review the new head.`
-    : `The reviewer posted a verdict on PR #${pr}. Read it and continue.`
+    ? `The ${fromRole} pushed new commits to PR #${pr}. Review the new head.`
+    : `The ${fromRole} posted a verdict on PR #${pr}. Read it and continue.`
 }
 
 /** Writes a filled-in brief for `--append-system-prompt-file`. Readable by you only. */

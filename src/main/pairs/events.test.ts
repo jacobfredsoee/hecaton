@@ -40,6 +40,7 @@ function record(
     autoMerge: false,
     status,
     error: null,
+    attention: null,
     createdAt: 0,
     endedAt: null
   }
