@@ -1,0 +1,195 @@
+// What a running team needs next, from its event log and its sessions: steps
+// 2, 3 and 4 of the reconciler in design section 11. Pure: it takes what is
+// known and returns what to do; the executor in service.ts does it.
+//
+// Stated by role facts and events, never by the names worker and reviewer:
+// the agents started when a pull request is reported are those whose
+// approval counts; a pull request hand-off goes to each of them; a verdict
+// hand-off goes to the agent that reported the pull request.
+
+import type { PairAttention } from '../../shared/pairs'
+import type { TeamEvent } from '../events/log'
+import { handoffLine } from '../roles/builtin'
+import { UNLISTED_GRACE_MS } from './describe'
+
+export interface TeamAgentFacts {
+  id: string
+  role: string
+  approvalCounts: boolean
+  sessionId: string | null
+  /** When its session was started, in milliseconds. */
+  startedAt: number | null
+  /** Its session's status as listed (null when stopped), or `unlisted`. */
+  session: { status: string | null } | 'unlisted' | null
+}
+
+/** How verdicts are posted (design section 14). */
+export type ReviewIdentity =
+  | { kind: 'comment' }
+  | { kind: 'review-account'; account: string; tokenFile: string; tokenFileExists: boolean }
+
+/**
+ * What GitHub says about the pull request from the team's branch: its number
+ * and whether it is open, null when there is none, or `unavailable` when it
+ * was not looked up or the lookup failed.
+ */
+export type PullRequestFact = { number: number; open: boolean } | null | 'unavailable'
+
+export interface TeamState {
+  branch: string
+  agents: TeamAgentFacts[]
+  events: TeamEvent[]
+  maxRounds: number
+  review: ReviewIdentity
+  pullRequest: PullRequestFact
+  /** False until the session list has loaded once: until then no session counts as stopped. */
+  sessionsKnown: boolean
+  now: number
+}
+
+export interface Handoff {
+  /** The report it passes on, as `<agent> <type> <time>`. With `to`, it makes the hand-off unique. */
+  source: string
+  to: string
+  sessionId: string
+  line: string
+}
+
+export interface TeamDecision {
+  /** Agents to start now, and the pull request they are to review. */
+  start: { agentIds: string[]; pr: number } | null
+  /** Hand-offs to type now. Each target session is idle as far as is known. */
+  deliver: Handoff[]
+  /** Whether a start waits only for GitHub to confirm the pull request: look it up and decide again. */
+  lookUpPullRequest: boolean
+  attention: PairAttention | null
+}
+
+type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
+
+export function decideTeam(state: TeamState): TeamDecision {
+  const ordered = state.events
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
+    .map(({ event }) => event)
+  const delivered = new Set<string>()
+  for (const event of ordered) {
+    if (event.kind !== 'app' || event.line.type !== 'handoff-delivered') continue
+    const { source, to } = event.line
+    if (typeof source === 'string' && typeof to === 'string') delivered.add(`${source}>${to}`)
+  }
+  const reports = ordered.filter(
+    (event): event is AgentEvent => event.kind === 'agent' && event.rejected === null
+  )
+  const approvers = state.agents.filter((agent) => agent.approvalCounts)
+
+  // Walk the reports in order: the pull request, the rounds, and the hand-offs they call for.
+  let opened: AgentEvent | undefined
+  let pr: number | undefined
+  let changesRequested = 0
+  let roundLimit = false
+  const handoffs: Omit<Handoff, 'sessionId'>[] = []
+  for (const event of reports) {
+    const { line } = event
+    const source = `${line.agent} ${line.type} ${line.time}`
+    if (line.type === 'pr-opened') {
+      opened ??= event
+      pr = line.pr
+    } else if (line.type === 'pr-updated' && line.pr !== undefined) {
+      pr = line.pr
+      if (roundLimit) continue
+      // An agent started after this report reviews the new head anyway.
+      const at = Date.parse(line.time)
+      for (const agent of approvers) {
+        if (agent.startedAt !== null && agent.startedAt <= at) {
+          handoffs.push({
+            source,
+            to: agent.id,
+            line: handoffLine('pr-updated', line.pr, line.role)
+          })
+        }
+      }
+    } else if (line.type === 'verdict') {
+      if (roundLimit) continue
+      if (line.verdict === 'request-changes') {
+        changesRequested++
+        if (changesRequested >= state.maxRounds) {
+          roundLimit = true
+          continue
+        }
+      }
+      if (opened && pr !== undefined) {
+        handoffs.push({
+          source,
+          to: opened.line.agent,
+          line: handoffLine('verdict', pr, line.role)
+        })
+      }
+    }
+  }
+
+  // Hand-offs: one per target per run, in order, each only once, and only into an idle session.
+  const deliver: Handoff[] = []
+  const handled = new Set<string>()
+  const stopped: TeamAgentFacts[] = []
+  for (const handoff of handoffs) {
+    if (delivered.has(`${handoff.source}>${handoff.to}`) || handled.has(handoff.to)) continue
+    handled.add(handoff.to)
+    const target = state.agents.find((agent) => agent.id === handoff.to)
+    if (!target?.sessionId || !state.sessionsKnown) continue
+    const { session } = target
+    if (session === null) continue
+    if (session === 'unlisted') {
+      const missingFor = target.startedAt === null ? Infinity : state.now - target.startedAt
+      if (missingFor >= UNLISTED_GRACE_MS) stopped.push(target)
+      continue
+    }
+    if (session.status === null) stopped.push(target)
+    else if (session.status === 'idle') deliver.push({ ...handoff, sessionId: target.sessionId })
+  }
+
+  // Starting the agents whose approval counts, once a pull request is reported.
+  let start: TeamDecision['start'] = null
+  let lookUpPullRequest = false
+  let attention: PairAttention | null = null
+  const toStart = approvers.filter((agent) => agent.sessionId === null)
+  if (opened?.line.pr !== undefined && toStart.length > 0 && !roundLimit) {
+    const reported = opened.line.pr
+    const found = state.pullRequest
+    if (state.review.kind === 'review-account' && !state.review.tokenFileExists) {
+      attention = {
+        kind: 'review-token-missing',
+        message: `The review token file ${state.review.tokenFile} does not exist, so the ${toStart[0]?.role ?? 'agent'} was not started. Create it, or change the review account in Settings.`
+      }
+    } else if (found === 'unavailable') {
+      lookUpPullRequest = true
+    } else if (found === null || !found.open) {
+      attention = {
+        kind: 'pull-request-mismatch',
+        message: `PR #${reported} was reported, but GitHub shows no open pull request from ${state.branch}. Checking again.`
+      }
+    } else if (found.number !== reported) {
+      attention = {
+        kind: 'pull-request-mismatch',
+        message: `PR #${reported} was reported, but the open pull request from ${state.branch} is #${found.number}. Checking again.`
+      }
+    } else {
+      start = { agentIds: toStart.map((agent) => agent.id), pr: reported }
+    }
+  }
+
+  if (!attention && roundLimit) {
+    attention = {
+      kind: 'round-limit',
+      message: `Changes were requested ${changesRequested} times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.`
+    }
+  }
+  if (!attention && stopped.length > 0) {
+    const roles = [...new Set(stopped.map((agent) => agent.role))].join(' and ')
+    attention = {
+      kind: 'session-stopped',
+      message: `A hand-off is waiting, but the ${roles} session is stopped or gone. Resume it to deliver the hand-off.`
+    }
+  }
+  return { start, deliver, lookUpPullRequest, attention }
+}

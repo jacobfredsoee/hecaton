@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'vitest'
+import type { TeamEvent } from '../events/log'
+import { decideTeam, type TeamAgentFacts, type TeamState } from './team'
+
+const T0 = Date.UTC(2026, 11, 11, 18, 0, 0)
+let clock = 0
+function at(): string {
+  clock += 1
+  return new Date(T0 + clock * 1000).toISOString()
+}
+
+function report(
+  agent: string,
+  type: string,
+  fields: Record<string, unknown> = {},
+  rejected: string | null = null
+): TeamEvent {
+  const role = agent.split('-')[0] ?? ''
+  return {
+    kind: 'agent',
+    line: { time: at(), agent, role, type, ...fields } as never,
+    rejected: rejected as never
+  }
+}
+
+function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
+  return { kind: 'app', line: { time: at(), by: 'app', type, ...fields } as never }
+}
+
+const idle = { status: 'idle' }
+const busy = { status: 'busy' }
+
+function worker(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
+  return {
+    id: 'worker-1',
+    role: 'worker',
+    approvalCounts: false,
+    sessionId: 'w1',
+    startedAt: T0,
+    session: busy,
+    ...change
+  }
+}
+
+function reviewer(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
+  return {
+    id: 'reviewer-1',
+    role: 'reviewer',
+    approvalCounts: true,
+    sessionId: null,
+    startedAt: null,
+    session: null,
+    ...change
+  }
+}
+
+/** A reviewer started after the pull request was opened. */
+const started = (change: Partial<TeamAgentFacts> = {}) =>
+  reviewer({ sessionId: 'r1', startedAt: T0 + 1500, session: busy, ...change })
+
+function state(change: Partial<TeamState>): TeamState {
+  return {
+    branch: 'hecaton/3-x',
+    agents: [worker(), reviewer()],
+    events: [],
+    maxRounds: 3,
+    review: { kind: 'comment' },
+    pullRequest: 'unavailable',
+    sessionsKnown: true,
+    now: T0 + 60_000,
+    ...change
+  }
+}
+
+const opened = () => report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+
+describe('decideTeam: starting the agents whose approval counts', () => {
+  it('asks for the pull request first, then starts the reviewer once GitHub confirms it', () => {
+    clock = 0
+    const events = [opened()]
+    expect(decideTeam(state({ events }))).toMatchObject({
+      start: null,
+      lookUpPullRequest: true,
+      attention: null
+    })
+    expect(decideTeam(state({ events, pullRequest: { number: 12, open: true } }))).toMatchObject({
+      start: { agentIds: ['reviewer-1'], pr: 12 },
+      lookUpPullRequest: false
+    })
+  })
+
+  it('starts the reviewer only once', () => {
+    clock = 0
+    const d = decideTeam(
+      state({
+        events: [opened()],
+        agents: [worker(), started()],
+        pullRequest: { number: 12, open: true }
+      })
+    )
+    expect(d).toMatchObject({ start: null, lookUpPullRequest: false, attention: null })
+  })
+
+  it('starts nothing before a pull request is reported, or for a rejected report', () => {
+    clock = 0
+    expect(decideTeam(state({ events: [report('worker-1', 'implementing')] }))).toMatchObject({
+      start: null,
+      lookUpPullRequest: false
+    })
+    expect(
+      decideTeam(
+        state({ events: [report('worker-1', 'pr-opened', { pr: 12, sha: 'a' }, 'wrong-token')] })
+      ).lookUpPullRequest
+    ).toBe(false)
+  })
+
+  it('shows a mismatch, and keeps checking, when GitHub does not confirm the pull request', () => {
+    clock = 0
+    const events = [opened()]
+    expect(decideTeam(state({ events, pullRequest: null })).attention).toEqual({
+      kind: 'pull-request-mismatch',
+      message:
+        'PR #12 was reported, but GitHub shows no open pull request from hecaton/3-x. Checking again.'
+    })
+    expect(
+      decideTeam(state({ events, pullRequest: { number: 13, open: true } })).attention?.message
+    ).toBe(
+      'PR #12 was reported, but the open pull request from hecaton/3-x is #13. Checking again.'
+    )
+    expect(decideTeam(state({ events, pullRequest: { number: 12, open: false } })).start).toBeNull()
+  })
+
+  it('needs you when the review token file is missing, and starts nothing', () => {
+    clock = 0
+    const d = decideTeam(
+      state({
+        events: [opened()],
+        pullRequest: { number: 12, open: true },
+        review: {
+          kind: 'review-account',
+          account: 'hansi-bot',
+          tokenFile: '/keys/review',
+          tokenFileExists: false
+        }
+      })
+    )
+    expect(d.start).toBeNull()
+    expect(d.attention).toEqual({
+      kind: 'review-token-missing',
+      message:
+        'The review token file /keys/review does not exist, so the reviewer was not started. Create it, or change the review account in Settings.'
+    })
+  })
+
+  it('starts every agent whose approval counts, for a team of any size', () => {
+    clock = 0
+    const tester: TeamAgentFacts = { ...reviewer(), id: 'tester-1', role: 'tester' }
+    const d = decideTeam(
+      state({
+        agents: [worker(), reviewer(), tester],
+        events: [opened()],
+        pullRequest: { number: 12, open: true }
+      })
+    )
+    expect(d.start).toEqual({ agentIds: ['reviewer-1', 'tester-1'], pr: 12 })
+  })
+})
+
+describe('decideTeam: hand-offs', () => {
+  it('tells the worker about a verdict once its session is idle, and only once', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'reviewing'),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    ]
+    const agents = (session: TeamAgentFacts['session']) => [worker({ session }), started()]
+
+    expect(decideTeam(state({ events, agents: agents(busy) })).deliver).toEqual([])
+    expect(decideTeam(state({ events, agents: agents({ status: 'waiting' }) })).deliver).toEqual([])
+    const d = decideTeam(state({ events, agents: agents(idle) }))
+    expect(d.deliver).toEqual([
+      {
+        source: `reviewer-1 verdict ${events[2]?.line.time}`,
+        to: 'worker-1',
+        sessionId: 'w1',
+        line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+      }
+    ])
+
+    const after = [
+      ...events,
+      app('handoff-delivered', { source: d.deliver[0]?.source, to: 'worker-1' })
+    ]
+    expect(decideTeam(state({ events: after, agents: agents(idle) })).deliver).toEqual([])
+  })
+
+  it('tells every agent whose approval counts about new commits, if it was started before them', () => {
+    clock = 0
+    const tester: TeamAgentFacts = {
+      ...started(),
+      id: 'tester-1',
+      role: 'tester',
+      sessionId: 't1',
+      session: idle
+    }
+    const events = [opened(), report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' })]
+    const d = decideTeam(state({ events, agents: [worker(), started({ session: idle }), tester] }))
+    expect(d.deliver.map(({ to, line }) => [to, line])).toEqual([
+      ['reviewer-1', 'The worker pushed new commits to PR #12. Review the new head.'],
+      ['tester-1', 'The worker pushed new commits to PR #12. Review the new head.']
+    ])
+
+    // A reviewer started after the push reviews the new head anyway.
+    const late = started({ session: idle, startedAt: T0 + 3600_000 })
+    expect(decideTeam(state({ events, agents: [worker(), late] })).deliver).toEqual([])
+  })
+
+  it('delivers one hand-off per session per run, oldest first', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' }),
+      report('worker-1', 'pr-updated', { pr: 12, sha: 'b' }),
+      report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'b' })
+    ]
+    const d = decideTeam(
+      state({ events, agents: [worker({ session: idle }), started({ session: idle })] })
+    )
+    expect(d.deliver.map(({ source, to }) => [source.split(' ')[1], to])).toEqual([
+      ['verdict', 'worker-1'],
+      ['pr-updated', 'reviewer-1']
+    ])
+  })
+
+  it('ignores rejected reports', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' }, 'wrong-token')
+    ]
+    expect(
+      decideTeam(state({ events, agents: [worker({ session: idle }), started()] })).deliver
+    ).toEqual([])
+  })
+
+  it('delivers nothing into a stopped or gone session, and says so', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+    ]
+    const stopped = decideTeam(
+      state({ events, agents: [worker({ session: { status: null } }), started()] })
+    )
+    expect(stopped.deliver).toEqual([])
+    expect(stopped.attention).toEqual({
+      kind: 'session-stopped',
+      message:
+        'A hand-off is waiting, but the worker session is stopped or gone. Resume it to deliver the hand-off.'
+    })
+    const gone = decideTeam(state({ events, agents: [worker({ session: 'unlisted' }), started()] }))
+    expect(gone.attention?.kind).toBe('session-stopped')
+    // Not listed yet, just after its start: wait.
+    const young = decideTeam(
+      state({ events, now: T0 + 10_000, agents: [worker({ session: 'unlisted' }), started()] })
+    )
+    expect(young).toMatchObject({ deliver: [], attention: null })
+  })
+
+  it('decides nothing about sessions until the session list has loaded', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+    ]
+    const d = decideTeam(
+      state({ events, sessionsKnown: false, agents: [worker({ session: 'unlisted' }), started()] })
+    )
+    expect(d).toMatchObject({ deliver: [], attention: null })
+  })
+})
+
+describe('decideTeam: the round limit', () => {
+  it('stops handing off at maxRounds request-changes verdicts, and says so', () => {
+    clock = 0
+    const events = [opened()]
+    for (let round = 1; round <= 3; round++) {
+      events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: `s${round}` }))
+      events.push(
+        app('handoff-delivered', {
+          source: `reviewer-1 verdict ${events.at(-1)?.line.time}`,
+          to: 'worker-1'
+        })
+      )
+      events.push(report('worker-1', 'pr-updated', { pr: 12, sha: `t${round}` }))
+    }
+    // Only the first two verdicts were hand-offs; the third hit the limit.
+    const d = decideTeam(
+      state({ events, agents: [worker({ session: idle }), started({ session: idle })] })
+    )
+    expect(d.deliver.map((handoff) => handoff.to)).toEqual(['reviewer-1'])
+    expect(d.deliver[0]?.source).toBe(`worker-1 pr-updated ${events[3]?.line.time}`)
+    expect(d.attention).toEqual({
+      kind: 'round-limit',
+      message:
+        'Changes were requested 3 times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.'
+    })
+  })
+
+  it('counts rounds per team, whoever asked for the changes', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' }),
+      report('tester-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+    ]
+    const tester: TeamAgentFacts = { ...started(), id: 'tester-1', role: 'tester', sessionId: 't1' }
+    const d = decideTeam(
+      state({ maxRounds: 2, events, agents: [worker({ session: idle }), started(), tester] })
+    )
+    expect(d.attention?.kind).toBe('round-limit')
+    expect(d.deliver.map((handoff) => handoff.source.split(' ')[0])).toEqual(['reviewer-1'])
+  })
+})

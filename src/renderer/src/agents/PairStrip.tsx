@@ -23,6 +23,11 @@ export function PairStrip({ pair }: PairStripProps): JSX.Element {
   const { description } = pair
   return (
     <section className="pair-strip" aria-label="Pair status">
+      {pair.attention ? (
+        <p className="pair-question" role="alert">
+          {pair.attention.message}
+        </p>
+      ) : null}
       {description.question ? (
         <p className="pair-question" role="alert">
           {roleOf(pair, description.question.agent)} asks: {description.question.text}

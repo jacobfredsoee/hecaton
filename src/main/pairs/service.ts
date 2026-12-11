@@ -1,26 +1,37 @@
-// Carrying out the reconciler's decisions for pairs (design section 11, step 1,
-// and stopping). Start requests and stop requests are queued per project and
-// handled one run at a time: decide() says what to do, this does it. If a
-// start fails at any step, nothing is left half-made: the slot is freed and
-// the record is marked failed with the reason.
+// Carrying out the reconciler's decisions for pairs (design section 11).
+// Start requests and stop requests are queued per project and handled one run
+// at a time: decide() says what to do, this does it. If a start fails at any
+// step, nothing is left half-made: the slot is freed and the record is marked
+// failed with the reason. Each run then moves every running team on, as
+// decideTeam() says: starting the agents whose approval counts once the pull
+// request is confirmed, and delivering hand-offs.
 
+import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { PairsView, StartResult } from '../../shared/pairs'
+import type { PairAttention, PairsView, StartResult } from '../../shared/pairs'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
-import { appendAppEvent } from '../events/log'
+import { appendAppEvent, type TeamEvent } from '../events/log'
+import type { Forge } from '../forge/forge'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
-import { workerKickoff, workerValues, writeBrief } from '../roles/builtin'
+import {
+  reviewerKickoff,
+  reviewerValues,
+  workerKickoff,
+  workerValues,
+  writeBrief
+} from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
 import { renderBrief } from '../roles/render'
-import type { SessionRunner } from '../sessions/runner'
+import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import { defaultAssignment, startingRoles } from './assignment'
 import { decide, type IssueFacts } from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
+import { decideTeam, type PullRequestFact, type ReviewIdentity, type TeamState } from './team'
 
 export interface PairIssue {
   key: string
@@ -45,7 +56,26 @@ export interface PairServiceOptions {
   reportRuntime: ReportRuntime
   onChange(projectId: string): void
   now?: () => number
+  forge: Pick<Forge, 'findPullRequest'>
+  /** The events read so far from a pair's log. */
+  events(projectId: string, pairId: string): TeamEvent[]
+  /** The sessions as last listed, or null until the list has loaded once. */
+  sessions(): SessionInfo[] | null
+  /** Types a hand-off line into a session, only if it is idle (design section 9). */
+  typer: {
+    typeWhenIdle(
+      sessionId: string,
+      line: string,
+      cwd: string
+    ): Promise<'typed' | 'not-idle' | 'gone'>
+  }
+  fileExists?(path: string): Promise<boolean>
 }
+
+/** How long to wait before asking GitHub again about the same pair's pull request. */
+const PULL_REQUEST_RECHECK_MS = 15_000
+/** How long to wait before trying again to start an agent that failed to start. */
+const START_RETRY_MS = 60_000
 
 type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
@@ -55,6 +85,12 @@ export class PairService {
   private readonly stores = new Map<string, PairStore>()
   private readonly queues = new Map<string, Pending[]>()
   private readonly runs = new Map<string, Promise<void>>()
+  /** Per pair: the last answer from GitHub about its pull request, and when. */
+  private readonly pullRequests = new Map<string, { at: number; fact: PullRequestFact }>()
+  /** Per pair: when starting an agent last failed. */
+  private readonly startFailedAt = new Map<string, number>()
+  /** Hand-offs typed in this run of the app, in case writing their event failed. */
+  private readonly typed = new Set<string>()
 
   constructor(private readonly options: PairServiceOptions) {}
 
@@ -96,9 +132,24 @@ export class PairService {
   private async runOnce(projectId: string): Promise<void> {
     const pending = this.queues.get(projectId) ?? []
     this.queues.set(projectId, [])
-    if (pending.length === 0) return
     const project = this.options.project(projectId)
     const store = await this.store(projectId)
+    if (pending.length > 0) await this.handleRequests(projectId, project, store, pending)
+    if (!project) return
+    for (const record of store.all()) {
+      if (record.status !== 'running') continue
+      await this.advance(projectId, project, record, store).catch((error: unknown) => {
+        console.error(`Reconciling ${record.id} failed:`, error)
+      })
+    }
+  }
+
+  private async handleRequests(
+    projectId: string,
+    project: ReturnType<PairServiceOptions['project']>,
+    store: PairStore,
+    pending: Pending[]
+  ): Promise<void> {
     const issues = this.options.issues(projectId)
     const requests = new Map(pending.map((request, index) => [String(index), request]))
     const actions = decide({
@@ -201,6 +252,7 @@ export class PairService {
       autoMerge: project.settings.autoMerge,
       status: 'starting',
       error: null,
+      attention: null,
       createdAt: now(),
       endedAt: null
     }
@@ -279,6 +331,175 @@ export class PairService {
     }
   }
 
+  /** Moves a running team on: steps 2 to 4 of design section 11. */
+  private async advance(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore
+  ): Promise<void> {
+    if (!record.branch || !record.slot) return
+    const now = (this.options.now ?? Date.now)()
+    const roles = this.options.roles()
+    const sessions = this.options.sessions()
+    const state: TeamState = {
+      branch: record.branch,
+      agents: record.agents.map((agent) => {
+        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        return {
+          id: agent.id,
+          role: agent.role,
+          approvalCounts:
+            roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false,
+          sessionId: agent.sessionId,
+          startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
+          session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
+        }
+      }),
+      events: this.options.events(projectId, record.id),
+      maxRounds: project.settings.maxRounds,
+      review: await this.reviewIdentity(project.settings),
+      pullRequest: this.pullRequests.get(record.id)?.fact ?? 'unavailable',
+      sessionsKnown: sessions !== null,
+      now
+    }
+    let decision = decideTeam(state)
+    if (decision.lookUpPullRequest) {
+      const last = this.pullRequests.get(record.id)
+      if (!last || now - last.at >= PULL_REQUEST_RECHECK_MS) {
+        const fact: PullRequestFact = await this.options.forge
+          .findPullRequest({ owner: record.repo.owner, name: record.repo.name }, record.branch)
+          .then(
+            (pr) => (pr ? { number: pr.number, open: pr.state === 'open' } : null),
+            () => 'unavailable' as const
+          )
+        this.pullRequests.set(record.id, { at: now, fact })
+        decision = decideTeam({ ...state, pullRequest: fact })
+      }
+    }
+
+    let attention = decision.attention
+    const log = this.options.paths.eventLog(projectId, record.id)
+    if (decision.start) {
+      const failedAt = this.startFailedAt.get(record.id)
+      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
+        try {
+          await this.startApprovers(projectId, project, record, store, decision.start, state.review)
+          this.startFailedAt.delete(record.id)
+          this.pullRequests.delete(record.id)
+        } catch (error) {
+          this.startFailedAt.set(record.id, now)
+          attention = {
+            kind: 'start-failed',
+            message: `Could not start the review: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+          }
+        }
+      } else {
+        attention = store.get(record.id)?.attention ?? attention
+      }
+    }
+
+    for (const handoff of decision.deliver) {
+      const key = `${record.id} ${handoff.source}>${handoff.to}`
+      if (this.typed.has(key)) continue
+      const result = await this.options.typer.typeWhenIdle(
+        handoff.sessionId,
+        handoff.line,
+        project.baseFolder
+      )
+      if (result !== 'typed') continue
+      this.typed.add(key)
+      await appendAppEvent(log, 'handoff-delivered', {
+        source: handoff.source,
+        to: handoff.to,
+        text: handoff.line
+      })
+    }
+
+    const current = store.get(record.id)
+    if (current && !sameAttention(current.attention, attention)) {
+      await store.put({ ...current, attention })
+      this.options.onChange(projectId)
+    }
+  }
+
+  /** Starts the agents whose approval counts, to review the confirmed pull request. */
+  private async startApprovers(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    start: { agentIds: string[]; pr: number },
+    review: ReviewIdentity
+  ): Promise<void> {
+    const now = this.options.now ?? Date.now
+    const log = this.options.paths.eventLog(projectId, record.id)
+    for (const agentId of start.agentIds) {
+      const current = store.get(record.id)
+      const agent = current?.agents.find((candidate) => candidate.id === agentId)
+      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
+      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
+      const report = reportCommandLine(this.options.reportRuntime, {
+        log,
+        agent: agent.id,
+        role: agent.role,
+        token: agent.token
+      })
+      const brief = renderBrief(
+        roleFile,
+        reviewerValues({
+          issue: {
+            key: record.issueKey,
+            number: record.issueNumber,
+            title: record.issueTitle,
+            url: record.issueUrl
+          },
+          repo: {
+            owner: record.repo.owner,
+            name: record.repo.name,
+            defaultBranch: record.repo.defaultBranch
+          },
+          checkout: record.slot.path,
+          branch: record.branch,
+          report,
+          maxRounds: project.settings.maxRounds,
+          pr: start.pr,
+          verdict:
+            review.kind === 'review-account'
+              ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
+              : { kind: 'comment' }
+        })
+      )
+      const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
+      await writeBrief(briefFile, brief)
+      const sessionId = await this.options.runner.start({
+        name: agent.sessionName,
+        cwd: project.baseFolder,
+        kickoff: reviewerKickoff(start.pr, record.issueKey),
+        briefFile,
+        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      })
+      const latest = store.get(record.id) ?? current
+      await store.put({
+        ...latest,
+        agents: latest.agents.map((candidate) =>
+          candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now() } : candidate
+        )
+      })
+      await appendAppEvent(log, 'reviewer-started', { agent: agent.id, pr: start.pr })
+      this.options.onChange(projectId)
+    }
+  }
+
+  /** The project's review identity, and whether its token file is there (design section 14). */
+  private async reviewIdentity(settings: ProjectSettings): Promise<ReviewIdentity> {
+    const { reviewAccount: account, reviewTokenFile: tokenFile } = settings
+    if (!account || !tokenFile) return { kind: 'comment' }
+    const exists = this.options.fileExists ?? defaultFileExists
+    return { kind: 'review-account', account, tokenFile, tokenFileExists: await exists(tokenFile) }
+  }
+
   private async stopPair(
     projectId: string,
     pairId: string,
@@ -318,4 +539,15 @@ export class PairService {
     await store.load()
     return store
   }
+}
+
+function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {
+  return a?.kind === b?.kind && a?.message === b?.message
+}
+
+async function defaultFileExists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
 }

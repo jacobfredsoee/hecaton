@@ -82,4 +82,15 @@ describe('TerminalManager', () => {
     manager.closeAll()
     expect(started.every((pty) => pty.killed)).toBe(true)
   })
+
+  it('opens no terminal once every terminal was closed, as the app quits', async () => {
+    const pty = fakePtySpawner()
+    const manager = new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} })
+    await manager.open({ command: 'sh', args: [], cwd: '/', cols: 80, rows: 24 })
+    manager.closeAll()
+    await expect(
+      manager.open({ command: 'sh', args: [], cwd: '/', cols: 80, rows: 24 })
+    ).rejects.toThrow('The app is quitting, so no terminal is opened.')
+    expect(pty.started).toHaveLength(1)
+  })
 })

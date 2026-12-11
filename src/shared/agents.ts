@@ -15,7 +15,7 @@ export interface AgentView {
   stopped: boolean
 }
 
-import type { PairDescription } from './pairs'
+import type { PairAttention, PairDescription } from './pairs'
 
 /** A pair's agents, grouped under its issue (design section 16). */
 export interface PairAgentsView {
@@ -30,6 +30,8 @@ export interface PairAgentsView {
   agents: AgentView[]
   /** Where the pair stands, from its event log and its sessions. */
   description: PairDescription
+  /** What needs you about the pair, as the reconciler found it. */
+  attention: PairAttention | null
 }
 
 export interface AgentsView {

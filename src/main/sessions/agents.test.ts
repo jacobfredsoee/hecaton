@@ -270,11 +270,62 @@ describe('AgentService', () => {
             ],
             createdAt: startedAt,
             events: [],
-            maxRounds: 3
+            maxRounds: 3,
+            attention: null
           }
         ]
       })
       await service.selectProject('app')
+      // Until the session list has loaded, a missing session is not known to be gone.
+      await vi.advanceTimersByTimeAsync(UNLISTED_GRACE_MS + 100)
+      expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('working')
+      await service.refresh()
+      expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('session gone')
+      expect(onChange.mock.lastCall?.[0].pairs[0].agents[0].badge).toBe('session gone')
+      service.stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("re-sends the view when a missing session's grace ends", async () => {
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn()
+      const startedAt = Date.now()
+      const service = new AgentService({
+        runner: new FakeSessionRunner(),
+        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+        onChange,
+        checkEnvironment: async () => [],
+        pairAgents: () => [
+          {
+            pairId: 'pair-1',
+            issueKey: 'o/app#3',
+            repo: 'o/app',
+            issueNumber: 3,
+            title: 'X',
+            branch: 'hecaton/3-x',
+            status: 'running',
+            agents: [
+              {
+                id: 'worker-1',
+                role: 'worker',
+                sessionId: 'bbbbbbb1',
+                startedAt,
+                approvalCounts: false
+              }
+            ],
+            createdAt: startedAt,
+            events: [],
+            maxRounds: 3,
+            attention: null
+          }
+        ]
+      })
+      await service.selectProject('app')
+      await service.refresh()
       expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('working')
 
       // The session list never changes, yet the view is sent again when the grace ends.
@@ -289,5 +340,119 @@ describe('AgentService', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('typeWhenIdle', () => {
+    function typing() {
+      const runner = new FakeSessionRunner()
+      const pty = fakePtySpawner()
+      const terminals = new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} })
+      const service = new AgentService({
+        runner,
+        terminals,
+        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+        onChange: () => {},
+        checkEnvironment: async () => [],
+        typing: { gapMs: 1, settleMs: 5, readyMs: 200, lingerMs: 1 }
+      })
+      return { runner, pty, service }
+    }
+    const LINE = 'The reviewer posted a verdict on PR #12. Read it and continue.'
+
+    it('never types into a session that is busy or waiting, or one that is gone', async () => {
+      const { runner, pty, service } = typing()
+      runner.add({
+        id: 'ccccccc1',
+        name: 'hecaton-app-app-3-worker',
+        status: 'busy',
+        state: 'working'
+      })
+      runner.add({
+        id: 'ccccccc2',
+        name: 'hecaton-app-app-4-worker',
+        status: 'waiting',
+        state: 'blocked',
+        waitingFor: 'permission prompt'
+      })
+      runner.add({ id: 'ccccccc3', name: 'hecaton-app-app-5-worker', status: null, state: 'done' })
+      expect(await service.typeWhenIdle('ccccccc1', LINE, '/code/app')).toBe('not-idle')
+      expect(await service.typeWhenIdle('ccccccc2', LINE, '/code/app')).toBe('not-idle')
+      expect(await service.typeWhenIdle('ccccccc3', LINE, '/code/app')).toBe('gone')
+      expect(await service.typeWhenIdle('ccccccc9', LINE, '/code/app')).toBe('gone')
+      // Nothing was attached, so nothing could resume a stopped session either.
+      expect(pty.started).toEqual([])
+    })
+
+    it('types the line and then a carriage return into an idle session, through an attach terminal opened for it', async () => {
+      const { runner, pty, service } = typing()
+      runner.add({
+        id: 'ccccccc1',
+        name: 'hecaton-app-app-3-worker',
+        status: 'idle',
+        state: 'done'
+      })
+      const typed = service.typeWhenIdle('ccccccc1', LINE, '/code/app')
+      await vi.waitFor(() => expect(pty.started).toHaveLength(1))
+      pty.started[0]?.print('the session screen')
+      expect(await typed).toBe('typed')
+      expect(pty.started[0]?.options).toMatchObject({
+        command: 'claude',
+        args: ['attach', 'ccccccc1'],
+        cwd: '/code/app'
+      })
+      expect(pty.started[0]?.written).toEqual([LINE, '\r'])
+      expect(pty.started[0]?.killed).toBe(true)
+    })
+
+    it('looks again once the terminal is ready, and types nothing if the session moved on', async () => {
+      const { runner, pty, service } = typing()
+      runner.add({
+        id: 'ccccccc1',
+        name: 'hecaton-app-app-3-worker',
+        status: 'idle',
+        state: 'done'
+      })
+      const typed = service.typeWhenIdle('ccccccc1', LINE, '/code/app')
+      await vi.waitFor(() => expect(pty.started).toHaveLength(1))
+      runner.update('ccccccc1', {
+        status: 'waiting',
+        state: 'blocked',
+        waitingFor: 'permission prompt'
+      })
+      pty.started[0]?.print('the session screen')
+      expect(await typed).toBe('not-idle')
+      expect(pty.started[0]?.written).toEqual([])
+      expect(pty.started[0]?.killed).toBe(true)
+    })
+
+    it("uses the session's own attach terminal when it has one, and leaves it open", async () => {
+      const { runner, pty, service } = typing()
+      runner.add({ id: 'ccccccc1', name: 'hecaton-app-chat-1', status: 'idle', state: 'done' })
+      await service.selectProject('app')
+      await service.refresh()
+      expect(pty.started).toHaveLength(1)
+      expect(await service.typeWhenIdle('ccccccc1', LINE, '/code/app')).toBe('typed')
+      expect(pty.started).toHaveLength(1)
+      expect(pty.started[0]?.written).toEqual([LINE, '\r'])
+      expect(pty.started[0]?.killed).toBe(false)
+    })
+
+    it('lists, attaches and types nothing once stopped, so quitting never waits for a terminal', async () => {
+      const { runner, pty, service } = typing()
+      runner.add({ id: 'ccccccc1', name: 'hecaton-app-chat-1', status: 'idle', state: 'done' })
+      await service.selectProject('app')
+      service.stop()
+      await service.refresh()
+      expect(pty.started).toEqual([])
+      expect(await service.typeWhenIdle('ccccccc1', LINE, '/code/app')).toBe('not-idle')
+      expect(pty.started).toEqual([])
+    })
+
+    it('refuses anything but one line of plain text', async () => {
+      const { service } = typing()
+      await expect(service.typeWhenIdle('ccccccc1', 'two\nlines', '/code/app')).rejects.toThrow(
+        'A hand-off is one line of plain text.'
+      )
+    })
   })
 })

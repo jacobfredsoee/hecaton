@@ -20,7 +20,9 @@
 // refused as Claude Code refuses a folder you have not trusted.
 //
 // Without a rule, `claude attach <id>` prints `Attached to <name> (<id>)` and
-// answers every line it reads with `<name> heard: <line>`. Plain `claude` in an
+// answers every line it reads with `<name> heard: <line>`. Each line is also
+// appended to <dir>/claude-typed.jsonl as { "id", "name", "line" }, and the
+// session turns busy, as a real one does when it gets a prompt. Plain `claude` in an
 // untrusted folder asks the trust question: Enter means "No, exit", as in the
 // real one, and typing `yes` trusts the folder and goes on running.
 // `--version` and `gh auth status` answer as a working, signed-in install.
@@ -140,7 +142,22 @@ function fakeSessions(dir, args) {
     fs.writeSync(1, `Attached to ${session.name} (${session.id})\n`)
     require('node:readline')
       .createInterface({ input: process.stdin })
-      .on('line', (line) => fs.writeSync(1, `${session.name} heard: ${line}\n`))
+      .on('line', (line) => {
+        fs.appendFileSync(
+          path.join(dir, 'claude-typed.jsonl'),
+          `${JSON.stringify({ id: session.id, name: session.name, line })}\n`
+        )
+        // Read the store again: it may have changed since this attach began.
+        const current = JSON.parse(fs.readFileSync(file, 'utf8'))
+        const now = current.sessions.find((candidate) => candidate.id === session.id)
+        if (now && now.status !== undefined) {
+          now.status = 'busy'
+          now.state = 'working'
+          delete now.waitingFor
+          fs.writeFileSync(file, JSON.stringify(current, null, 2))
+        }
+        fs.writeSync(1, `${session.name} heard: ${line}\n`)
+      })
       .on('close', () => process.exit(0))
     return true
   }
