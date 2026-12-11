@@ -43,6 +43,22 @@ describe('groupIssues', () => {
     ])
   })
 
+  it('flags an issue still open five minutes after its pull request was merged', () => {
+    const merged = (mergedAt: number) => ({
+      id: 'pair-1',
+      issueKey: 'o/app#1',
+      status: 'done' as const,
+      error: null,
+      mergedAt
+    })
+    const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
+    const now = Date.UTC(2026, 11, 11, 18, 10)
+    const at = (mergedAt: number) =>
+      groupIssues(repos, [], new Map(), [merged(mergedAt)], now).ready[0]?.pair
+    expect(at(now - 4 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: false })
+    expect(at(now - 5 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: true })
+  })
+
   it('lists the newest first across repos', () => {
     const { ready } = groupIssues(
       [
@@ -144,7 +160,8 @@ describe('IssueListService', () => {
     expect(view.repos[1]).toEqual({
       repo: 'o/lib',
       loading: false,
-      error: { kind: 'no-access', message: 'No access to this repository: o/lib' }
+      error: { kind: 'no-access', message: 'No access to this repository: o/lib' },
+      mainFailed: false
     })
   })
 

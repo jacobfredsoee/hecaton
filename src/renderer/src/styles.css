@@ -800,3 +800,18 @@ body,
 .pair-merged {
   color: #81c995;
 }
+
+.issue-main-failed {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 11px;
+}
+
+.done-pairs > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 6px 0;
+}

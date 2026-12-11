@@ -168,11 +168,17 @@ export class SlotManager {
   }
 
   /**
-   * Gives the slot back after a merge or a stop. A worktree is left detached on
-   * the default branch; the repo's own checkout is switched to the default
-   * branch and fast-forwarded. The issue branch is deleted.
+   * Gives the slot back after a merge. A worktree is left detached on the
+   * default branch; the repo's own checkout is switched to the default branch
+   * and fast-forwarded. The issue branch is deleted only if everything on it
+   * was merged: its tip is `mergedHead`, the merged pull request's head, or
+   * comes before it. Otherwise it is kept, and the result says why.
    */
-  async release(slot: Slot, repo: Repo): Promise<void> {
+  async release(
+    slot: Slot,
+    repo: Repo,
+    { mergedHead }: { mergedHead: string | null }
+  ): Promise<{ branch: string | null; deleted: boolean }> {
     return this.serial(async () => {
       const recorded = this.recorded(slot, repo)
       const base = `origin/${repo.defaultBranch}`
@@ -183,13 +189,26 @@ export class SlotManager {
         await this.git(slot.path, ['checkout', '--quiet', repo.defaultBranch])
         await this.git(slot.path, ['merge', '--quiet', '--ff-only', base])
       }
-      if (recorded.branch) {
-        await this.git(slot.path, ['branch', '--quiet', '-D', recorded.branch]).catch(() => '')
+      const branch = recorded.branch
+      let deleted = false
+      if (branch && mergedHead && (await this.merged(repo, branch, mergedHead))) {
+        await this.git(repo.path, ['branch', '--quiet', '-D', branch])
+        deleted = true
       }
       recorded.branch = null
       recorded.heldBy = null
       await this.save()
+      return { branch, deleted }
     })
+  }
+
+  /** Whether everything on a local branch is in a commit: its tip is that commit or comes before it. */
+  private async merged(repo: Repo, branch: string, commit: string): Promise<boolean> {
+    if (!/^[0-9a-f]{7,40}$/i.test(commit)) return false
+    // A commit that is not here at all (never fetched) answers no: the branch is kept.
+    return this.git(repo.path, ['merge-base', '--is-ancestor', `refs/heads/${branch}`, commit])
+      .then(() => true)
+      .catch(() => false)
   }
 
   /**

@@ -194,6 +194,34 @@ describe('listNeeds', () => {
     expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
   })
 
+  it('lists a clean-up after a merge that failed', () => {
+    const failed = pair(
+      {},
+      { status: 'merged', attention: { kind: 'cleanup-failed', message: 'Cleaning up failed.' } }
+    )
+    expect(
+      listNeeds(project(view([failed]))).map(({ key, kind, body }) => ({ key, kind, body }))
+    ).toEqual([{ key: 'app pair-1 cleanup-failed', kind: 'failed', body: 'Cleaning up failed.' }])
+  })
+
+  it('lists nothing for a done pair, and for a merged pair only a failed clean-up', () => {
+    const states = {
+      'worker-1': { kind: 'vanished' },
+      'reviewer-1': { kind: 'needs-you', question: 'x?' }
+    } as const
+    const done = pair(states, { status: 'done' })
+    const merged = pair(states, { pairId: 'pair-2', status: 'merged' })
+    expect(listNeeds(project(view([done, merged])))).toEqual([])
+    const failed = pair(states, {
+      pairId: 'pair-3',
+      status: 'merged',
+      attention: { kind: 'cleanup-failed', message: 'Cleaning up failed.' }
+    })
+    expect(listNeeds(project(view([done, failed]))).map((item) => item.key)).toEqual([
+      'app pair-3 cleanup-failed'
+    ])
+  })
+
   it('does not list a pull request that GitHub has not confirmed yet: it is checked again by itself', () => {
     const waiting = pair(
       {},

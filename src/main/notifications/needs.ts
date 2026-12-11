@@ -29,7 +29,22 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
     }
 
     for (const pair of view.pairs) {
+      // A done pair needs nothing more. A merged one only needs you if its clean-up failed.
+      if (pair.status === 'done') continue
       const heading = `#${pair.issueNumber} ${pair.title}`
+      if (pair.status === 'merged') {
+        if (pair.attention?.kind === 'cleanup-failed') {
+          items.push({
+            key: `${projectId} ${pair.pairId} cleanup-failed`,
+            projectId,
+            kind: 'failed',
+            sessionId: pair.agents[0]?.sessionId ?? null,
+            title: `${heading}: needs you`,
+            body: pair.attention.message
+          })
+        }
+        continue
+      }
       const sessionOf = (agentId: string): string | null =>
         pair.agents.find((agent) => agent.agentId === agentId)?.sessionId ?? null
       const role = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1)
@@ -109,7 +124,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       ) {
         add({
           key: `${projectId} ${pair.pairId} ${pair.attention.kind}`,
-          kind: pair.attention.kind === 'start-failed' ? 'failed' : 'review-token-missing',
+          kind: pair.attention.kind === 'review-token-missing' ? 'review-token-missing' : 'failed',
           sessionId: firstSession,
           title: `${heading}: needs you`,
           body: pair.attention.message

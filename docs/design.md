@@ -414,7 +414,10 @@ setting.
 
 **Releasing a slot** after a merge: a worktree slot is left detached on the
 default branch; a main slot is switched back to the default branch and
-fast-forwarded. The local branch is deleted.
+fast-forwarded. The local branch is deleted only if its tip is the merged pull
+request's head commit, or comes before it. A branch with commits the merge did
+not have, or one whose merged commit is not known locally, is kept, and the
+`cleaned` event says so (`branchDeleted: false`).
 
 **After a stop**, or a start that failed, the slot is freed without being
 reset: a worktree's HEAD is detached, with its files left as they are, and the
@@ -461,6 +464,16 @@ Side states, each of which needs you: `needs you` (a reported question),
 6. **Merge.** If auto-merge is on for the pair and every gate is open, merge.
 7. **After merge.** Stop both sessions, release the slot, mark the pair done,
    and watch the default branch's pipeline.
+
+**How step 7 runs.** A pure `decideCleanup` returns the steps still to do: stop
+the sessions that are still running (stopped, not removed, so their
+conversations are kept), release the slot if it is still held, write `cleaned`
+if it is not written, and mark the pair `done`. A clean-up cut off halfway
+simply runs again. It starts from the reconciler run after the merge, and waits
+while the session list has not loaded. If a step fails, for example a main
+checkout that cannot be switched, the pair shows why and notifies you, and the
+step is tried again on the next run. Done pairs are listed under a collapsed
+"Done" in the Agents pane, with their stopped sessions.
 
 **Built for teams.** The steps above describe a pair, but the reconciler works
 on the team's assignment and on role facts. The agents started when a pull
@@ -714,6 +727,12 @@ stays as it was. A draft pull request keeps the Checks gate closed.
 **After a merge** the app cleans up ([section 11](#11-pair-lifecycle), step 7)
 and watches the default branch's pipeline. If it fails, the repo is marked red
 and its "Main healthy" gate stays closed until a later run passes.
+
+A repo is watched for an hour after a merge, and for as long as it is red. Red
+shows on the project's issues: a notice for the repo, and "main failed" on each
+of its issues. The issue list is fetched again once a pair is cleaned up. An
+issue that is still open five minutes after its pull request was merged is
+flagged on its row.
 
 There is no way to bypass a gate in the app. To override one, merge on GitHub.
 

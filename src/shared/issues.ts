@@ -38,7 +38,13 @@ export interface IssueRow {
   /** From the "Blocked by" lines in its body. */
   blockers: BlockerView[]
   /** The pair working on it, or the last one, if it failed or was stopped. */
-  pair: { id: string; status: PairStatus; error: string | null } | null
+  pair: {
+    id: string
+    status: PairStatus
+    error: string | null
+    /** Merged a while ago, yet the issue is still open (design section 11, step 7). */
+    stillOpenAfterMerge: boolean
+  } | null
 }
 
 export type ForgeErrorKind =
@@ -49,6 +55,8 @@ export interface RepoIssuesStatus {
   repo: string
   loading: boolean
   error: { kind: ForgeErrorKind; message: string } | null
+  /** Its default branch failed after a merge, and no later run has passed (design section 15). */
+  mainFailed: boolean
 }
 
 import type { PairStatus } from './pairs'

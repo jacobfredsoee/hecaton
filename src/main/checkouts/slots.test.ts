@@ -64,7 +64,7 @@ describe('SlotManager', () => {
       limit: 2,
       isTeamAlive
     })
-    await first.release(slot, repo)
+    await first.release(slot, repo, { mergedHead: null })
 
     // A new manager reads the same registry, as after a restart.
     const second = manager()
@@ -136,10 +136,14 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
+    const branch = await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
+    writeFileSync(join(slot.path, 'feature.txt'), 'work')
+    git(slot.path, 'add', 'feature.txt')
+    git(slot.path, 'commit', '--quiet', '-m', 'Work')
+    const head = git(slot.path, 'rev-parse', 'HEAD')
     origin.pushToOrigin('AFTER.md', 'merged')
 
-    await slots.release(slot, repo)
+    expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({ branch, deleted: true })
     expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')
     expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
     expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
@@ -150,10 +154,11 @@ describe('SlotManager', () => {
     alive.add('team-1')
     const slots = manager()
     const slot = await slots.acquire({ repo, team: 'team-1', kind: 'main', limit: 1, isTeamAlive })
-    await slots.prepare(slot, repo, { number: 4, title: 'Main slot' })
+    const branch = await slots.prepare(slot, repo, { number: 4, title: 'Main slot' })
+    const head = git(repo.path, 'rev-parse', branch)
     origin.pushToOrigin('MERGED.md', 'merged')
 
-    await slots.release(slot, repo)
+    await slots.release(slot, repo, { mergedHead: head })
     expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
     expect(existsSync(join(repo.path, 'MERGED.md'))).toBe(true)
     expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
@@ -259,5 +264,63 @@ describe('SlotManager', () => {
       'The branch hecaton/3-x has 1 commit that is not on origin, so the app will not reset it. Push it, or delete it with git branch -D hecaton/3-x, then start again.'
     )
     expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-x')).toBe('Work not pushed')
+  })
+
+  it('keeps the issue branch when it has work the merged pull request did not have', async () => {
+    alive.add('team-1')
+    const slots = manager()
+    const slot = await slots.acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 1,
+      isTeamAlive
+    })
+    const branch = await slots.prepare(slot, repo, { number: 5, title: 'X' })
+    const commit = (name: string): string => {
+      writeFileSync(join(slot.path, name), name)
+      git(slot.path, 'add', name)
+      git(slot.path, 'commit', '--quiet', '-m', name)
+      return git(slot.path, 'rev-parse', 'HEAD')
+    }
+    const merged = commit('a.txt')
+    commit('b.txt')
+
+    expect(await slots.release(slot, repo, { mergedHead: merged })).toEqual({
+      branch,
+      deleted: false
+    })
+    expect(git(repo.path, 'log', '--format=%s', '-1', branch)).toBe('b.txt')
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+  })
+
+  it('keeps the issue branch when the merged commit is not known here, or not given', async () => {
+    alive.add('team-1').add('team-2')
+    const slots = manager()
+    const slot = await slots.acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 1,
+      isTeamAlive
+    })
+    const branch = await slots.prepare(slot, repo, { number: 6, title: 'Y' })
+    expect(
+      await slots.release(slot, repo, { mergedHead: 'abc1234567890abcdef1234567890abcdef12345' })
+    ).toEqual({ branch, deleted: false })
+    expect(git(repo.path, 'branch', '--list', branch)).toContain(branch)
+
+    const again = await slots.acquire({
+      repo,
+      team: 'team-2',
+      kind: 'worktree',
+      limit: 1,
+      isTeamAlive
+    })
+    const other = await slots.prepare(again, repo, { number: 7, title: 'Z' })
+    expect(await slots.release(again, repo, { mergedHead: null })).toEqual({
+      branch: other,
+      deleted: false
+    })
   })
 })

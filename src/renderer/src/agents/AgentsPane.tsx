@@ -115,16 +115,35 @@ export function AgentsPane({
           />
         ))}
       </ul>
-      {view?.pairs.map((pair) => (
-        <PairGroup
-          key={pair.pairId}
-          pair={pair}
-          projectId={view.projectId}
-          selection={selection}
-          onSelect={onSelect}
-          needsYou={needsYou}
-        />
-      ))}
+      {view?.pairs
+        .filter((pair) => pair.status !== 'done')
+        .map((pair) => (
+          <PairGroup
+            key={pair.pairId}
+            pair={pair}
+            projectId={view.projectId}
+            selection={selection}
+            onSelect={onSelect}
+            needsYou={needsYou}
+          />
+        ))}
+      {view && view.pairs.some((pair) => pair.status === 'done') ? (
+        <details className="done-pairs">
+          <summary>Done ({view.pairs.filter((pair) => pair.status === 'done').length})</summary>
+          {view.pairs
+            .filter((pair) => pair.status === 'done')
+            .map((pair) => (
+              <PairGroup
+                key={pair.pairId}
+                pair={pair}
+                projectId={view.projectId}
+                selection={selection}
+                onSelect={onSelect}
+                needsYou={needsYou}
+              />
+            ))}
+        </details>
+      ) : null}
     </section>
   )
 }
@@ -158,8 +177,8 @@ function PairGroup({
           #{pair.issueNumber} {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
-        {pair.status === 'merged' ? (
-          <span className="pair-merged">Merged</span>
+        {pair.status === 'merged' || pair.status === 'done' ? (
+          <span className="pair-merged">{pair.status === 'done' ? 'Done' : 'Merged'}</span>
         ) : (
           <button type="button" onClick={() => setConfirming(true)}>
             Stop

@@ -32,7 +32,8 @@ const attentionSchema = z.object({
     'pull-request-mismatch',
     'round-limit',
     'session-stopped',
-    'start-failed'
+    'start-failed',
+    'cleanup-failed'
   ]),
   message: z.string()
 })
@@ -56,10 +57,12 @@ const recordSchema = z.object({
   branch: z.string().nullable(),
   agents: z.array(agentSchema),
   autoMerge: z.boolean(),
-  status: z.enum(['starting', 'running', 'failed', 'stopped', 'merged']),
+  status: z.enum(['starting', 'running', 'failed', 'stopped', 'merged', 'done']),
   error: z.string().nullable(),
   /** What needs you about a running pair. Records written before this was kept have none. */
   attention: attentionSchema.nullable().default(null),
+  /** The head commit of the pull request the app merged, for the clean-up. */
+  mergedHead: z.string().nullable().default(null),
   createdAt: z.number(),
   endedAt: z.number().nullable()
 })
@@ -89,6 +92,7 @@ export function toPairView(pair: PairRecord): PairView {
     status: pair.status,
     error: pair.error,
     attention: pair.attention,
+    endedAt: pair.endedAt,
     branch: pair.branch,
     agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt }) => ({
       id,
