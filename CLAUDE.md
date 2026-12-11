@@ -76,6 +76,9 @@ created by the scaffold issue; keep this section exact when they change.
   `test/fakes/bin/` or the in-memory fakes of the interfaces. Tests must pass
   with no login and no network.
 - Git behaviour is tested against temporary repositories created in the test.
+- `e2e/flow.spec.ts` is the safety net for the whole pair flow, from adding a
+  project to a cleaned-up merge. Run it alone with
+  `npm run build && npx playwright test e2e/flow.spec.ts`.
 
 ## Checking against the real Claude Code
 
