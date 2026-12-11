@@ -56,7 +56,7 @@ const recordSchema = z.object({
   branch: z.string().nullable(),
   agents: z.array(agentSchema),
   autoMerge: z.boolean(),
-  status: z.enum(['starting', 'running', 'failed', 'stopped']),
+  status: z.enum(['starting', 'running', 'failed', 'stopped', 'merged']),
   error: z.string().nullable(),
   /** What needs you about a running pair. Records written before this was kept have none. */
   attention: attentionSchema.nullable().default(null),

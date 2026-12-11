@@ -6,7 +6,7 @@
 import type { NeedsView } from './notifications'
 import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
-import type { PairsView, StartResult } from './pairs'
+import type { MergeResult, PairsView, StartResult } from './pairs'
 import type {
   ProjectSettings,
   ProjectsState,
@@ -93,6 +93,8 @@ export interface Requests {
     arg: { projectId: string; pairId: string }
     result: { stopped: boolean; reason?: string | undefined }
   }
+  /** Merges the pair's pull request, only when every gate is open on fresh reads. */
+  'pairs.merge': { arg: { projectId: string; pairId: string }; result: MergeResult }
 }
 
 export interface OpenTerminalArg {

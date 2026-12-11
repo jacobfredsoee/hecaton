@@ -3,7 +3,10 @@
 // a list of agents, not a worker and a reviewer.
 
 /** starting: being set up. running: working. failed: could not start. stopped: stopped by you. */
-export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped'
+export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped' | 'merged'
+
+/** What became of pressing Merge. */
+export type MergeResult = { merged: true } | { merged: false; reason: string }
 
 export interface PairAgentView {
   /** For example `worker-1`. */

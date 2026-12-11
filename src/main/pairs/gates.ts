@@ -9,8 +9,11 @@ import type { TeamEvent } from '../events/log'
 import type { ChecksSummary, Pipeline, PullRequestInfo, Review } from '../forge/forge'
 
 export interface GatesInput {
-  /** The pair's pull request as GitHub has it, or null when none is known yet. */
-  pullRequest: PullRequestInfo | null
+  /**
+   * The pair's pull request as GitHub has it; `unreadable` with its number when
+   * GitHub could not be asked; null when none is reported yet.
+   */
+  pullRequest: PullRequestInfo | { number: number; unreadable: true } | null
   /** Null when they could not be read. */
   checks: ChecksSummary | null
   /** The pull request's reviews. Null when they could not be read. Only read with a review account. */
@@ -27,6 +30,13 @@ export interface GatesInput {
 }
 
 const NO_PULL_REQUEST = 'No pull request yet.'
+
+/** Why a gate that needs the pull request is closed when it is not there to read, or null. */
+function missing(pullRequest: GatesInput['pullRequest']): string | null {
+  if (pullRequest === null) return NO_PULL_REQUEST
+  if ('unreadable' in pullRequest) return `PR #${pullRequest.number} could not be read.`
+  return null
+}
 
 export function computeGates(input: GatesInput): Gate[] {
   return [approved(input), checks(input), blockers(input), mainHealthy(input)]
@@ -50,7 +60,10 @@ function sameCommit(reported: string | undefined, head: string): boolean {
 
 function approved({ pullRequest, reviews, events, agents, review }: GatesInput): Gate {
   const closed = (reason: string): Gate => gate('approved', 'Approved', false, reason)
-  if (!pullRequest) return closed(NO_PULL_REQUEST)
+  const absent = missing(pullRequest)
+  if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
+    return closed(absent ?? NO_PULL_REQUEST)
+  }
   const head = pullRequest.headSha
 
   if (review.kind === 'review-account') {
@@ -105,9 +118,15 @@ function approved({ pullRequest, reviews, events, agents, review }: GatesInput):
 
 function checks({ pullRequest, checks: summary }: GatesInput): Gate {
   const closed = (reason: string): Gate => gate('checks', 'Checks', false, reason)
-  if (!pullRequest) return closed(NO_PULL_REQUEST)
-  if (pullRequest.state !== 'open')
+  const absent = missing(pullRequest)
+  if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
+    return closed(absent ?? NO_PULL_REQUEST)
+  }
+  if (pullRequest.state !== 'open') {
     return closed(`PR #${pullRequest.number} is ${pullRequest.state}.`)
+  }
+  // GitHub does not merge a draft.
+  if (pullRequest.draft) return closed(`PR #${pullRequest.number} is a draft.`)
   if (summary === null) return closed('The checks could not be read.')
   const which = summary.requiredOnly ? 'required checks' : 'checks'
   const names = (buckets: string[]): string =>

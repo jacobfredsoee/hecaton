@@ -700,6 +700,17 @@ with its reason. Details:
 `--match-head-commit` makes GitHub refuse if the head moved after the gates were
 checked.
 
+**The Merge button** in the strip is disabled while any gate is closed, with
+the closed gates named next to it. Pressing it works the gates out again from
+fresh GitHub reads, not from what was gathered before, and merges nothing if one
+is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
+only the branch on GitHub and never switches or deletes the app's local
+branches. A merge writes a `merged` event with the pull request, the head
+commit, the method and `via: "button"`, and the pair's status becomes `merged`.
+It stays in view, with its sessions, until it is cleaned up (step 7). If GitHub
+refuses, for example because the head moved, the strip says why and the pair
+stays as it was. A draft pull request keeps the Checks gate closed.
+
 **After a merge** the app cleans up ([section 11](#11-pair-lifecycle), step 7)
 and watches the default branch's pipeline. If it fails, the repo is marked red
 and its "Main healthy" gate stays closed until a later run passes.

@@ -785,3 +785,18 @@ body,
 .pair-gates .gate-label {
   color: var(--text);
 }
+
+.pair-merge-action {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 6px 0 0;
+}
+
+.pair-merge-closed {
+  color: #f28b82;
+}
+
+.pair-merged {
+  color: #81c995;
+}

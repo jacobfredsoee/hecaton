@@ -1,8 +1,9 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import type { PairAgentsView } from '../../../shared/agents'
 import type { MergeView } from '../../../shared/pairs'
 
 interface PairStripProps {
+  projectId: string
   pair: PairAgentsView
 }
 
@@ -20,7 +21,7 @@ function roleOf(pair: PairAgentsView, agentId: string | null): string {
 }
 
 /** Under the terminal: where the selected pair stands (design section 16). */
-export function PairStrip({ pair }: PairStripProps): JSX.Element {
+export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   const { description } = pair
   return (
     <section className="pair-strip" aria-label="Pair status">
@@ -57,7 +58,7 @@ export function PairStrip({ pair }: PairStripProps): JSX.Element {
           </span>
         ) : null}
       </div>
-      {pair.merge ? <MergeGates merge={pair.merge} /> : null}
+      {pair.merge ? <MergeGates projectId={projectId} pair={pair} merge={pair.merge} /> : null}
       {description.timeline.length > 0 ? (
         <ol className="pair-timeline" aria-label="Timeline">
           {description.timeline.map((entry, index) => (
@@ -86,10 +87,55 @@ const CONFLICTS: Record<NonNullable<MergeView['pullRequest']>['conflicts'], stri
   unknown: 'Conflicts not known yet'
 }
 
-/** The pull request's checks and conflicts, and the four merge gates with their reasons. */
-function MergeGates({ merge }: { merge: MergeView }): JSX.Element {
+/**
+ * The pull request's checks and conflicts, the four merge gates with their
+ * reasons, and Merge, which only works while every gate is open.
+ */
+function MergeGates({
+  projectId,
+  pair,
+  merge
+}: {
+  projectId: string
+  pair: PairAgentsView
+  merge: MergeView
+}): JSX.Element {
+  const [merging, setMerging] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const closed = merge.gates.filter((gate) => !gate.open)
+  const mergeNow = async (): Promise<void> => {
+    setMerging(true)
+    setProblem(null)
+    const result = await window.hecaton.request('pairs.merge', { projectId, pairId: pair.pairId })
+    setMerging(false)
+    if (!result.ok) setProblem(result.error.message)
+    else if (!result.value.merged) setProblem(result.value.reason)
+  }
   return (
     <div className="pair-merge">
+      {pair.status === 'merged' ? (
+        <p className="pair-merged">PR #{merge.pullRequest?.number} is merged.</p>
+      ) : (
+        <p className="pair-merge-action">
+          <button
+            type="button"
+            disabled={closed.length > 0 || merging || pair.status !== 'running'}
+            onClick={() => void mergeNow()}
+          >
+            {merging ? 'Merging' : 'Merge'}
+          </button>
+          {closed.length > 0 ? (
+            <span className="pair-merge-closed">
+              Closed: {closed.map((gate) => gate.label).join(', ')}
+            </span>
+          ) : null}
+        </p>
+      )}
+      {problem ? (
+        <p className="pair-question" role="alert">
+          {problem}
+        </p>
+      ) : null}
       {merge.pullRequest ? (
         <p className="pair-facts">
           <span>{CHECKS[merge.pullRequest.checks]}</span>

@@ -88,7 +88,11 @@ export function App(): JSX.Element {
           }
           visibleDevTerminalId={selection?.kind === 'dev' ? selection.terminalId : null}
           onSelectDevTerminal={(id) => setSelection(id ? { kind: 'dev', terminalId: id } : null)}
-          strip={selectedPair ? <PairStrip pair={selectedPair} /> : null}
+          strip={
+            selectedPair && projectId ? (
+              <PairStrip projectId={projectId} pair={selectedPair} />
+            ) : null
+          }
         />
         <IssuesPane projectId={projectId} />
       </div>

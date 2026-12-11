@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../../../test/helpers/fakes'
 import { CommandError, run, type RunOptions } from '../platform/exec'
@@ -165,6 +167,56 @@ describe('GhCliForge against the fake gh', () => {
     await expect(forge.listOpenPullRequests({ owner: 'o', name: 'app' })).rejects.toThrow(
       'unexpected JSON'
     )
+  })
+})
+
+describe('GhCliForge.merge against the fake gh', () => {
+  const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
+
+  it('merges with the method, deletes the branch, and pins the head commit, from outside any checkout', async () => {
+    const { forge, scenario: fake } = forgeWith([{ argsPrefix: ['pr', 'merge'], stdout: '' }])
+    await forge.merge({ owner: 'o', name: 'app' }, 12, { method: 'squash', headSha: HEAD })
+    const [call] = fake.calls()
+    expect(call?.args).toEqual([
+      'pr',
+      'merge',
+      '12',
+      '-R',
+      'o/app',
+      '--squash',
+      '--delete-branch',
+      '--match-head-commit',
+      HEAD
+    ])
+    expect(realpathSync(call?.cwd ?? '')).toBe(realpathSync(tmpdir()))
+  })
+
+  it("uses the project's merge method", async () => {
+    const { forge, scenario: fake } = forgeWith([{ argsPrefix: ['pr', 'merge'], stdout: '' }])
+    await forge.merge({ owner: 'o', name: 'app' }, 7, { method: 'rebase', headSha: HEAD })
+    expect(fake.calls()[0]?.args).toContain('--rebase')
+  })
+
+  it('says why GitHub refused, for example when the head moved', async () => {
+    const { forge } = forgeWith([
+      {
+        argsPrefix: ['pr', 'merge'],
+        stderr:
+          'X Pull request o/app#12 is not mergeable: Head branch was modified. Review and try the merge again.\n',
+        exitCode: 1
+      }
+    ])
+    await expect(
+      forge.merge({ owner: 'o', name: 'app' }, 12, { method: 'squash', headSha: HEAD })
+    ).rejects.toThrow('Head branch was modified')
+  })
+
+  it('refuses a head commit that is not a hash', async () => {
+    const { forge, scenario: fake } = forgeWith([])
+    await expect(
+      forge.merge({ owner: 'o', name: 'app' }, 12, { method: 'squash', headSha: '--admin' })
+    ).rejects.toThrow('Not a commit hash.')
+    expect(fake.calls()).toEqual([])
   })
 })
 

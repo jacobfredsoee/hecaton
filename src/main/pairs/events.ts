@@ -23,7 +23,8 @@ export class PairEventFollower {
 
   /** Follows every running pair of the project, and lets go of the others. */
   sync(projectId: string, pairs: PairRecord[]): void {
-    const active = pairs.filter(isActive)
+    // A merged pair stays in view until it is cleaned up, with its history.
+    const active = pairs.filter((pair) => isActive(pair) || pair.status === 'merged')
     const wanted = new Set(active.map((pair) => key(projectId, pair.id)))
     for (const [id, follow] of this.follows) {
       if (id.startsWith(`${projectId}/`) && !wanted.has(id)) {

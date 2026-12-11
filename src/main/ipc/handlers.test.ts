@@ -432,9 +432,19 @@ describe('pair requests', () => {
     })
   })
 
+  it('refuses to merge a pair that is not running', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('pairs.merge', { projectId: 'app', pairId: 'pair-3' })).toEqual({
+      ok: true,
+      value: { merged: false, reason: 'This pair is not running.' }
+    })
+  })
+
   it.each([
     ['an issue key with a path', 'pairs.start', { projectId: 'app', issueKey: '../x#1' }],
-    ['a made-up pair id', 'pairs.stop', { projectId: 'app', pairId: '../pair' }]
+    ['a made-up pair id', 'pairs.stop', { projectId: 'app', pairId: '../pair' }],
+    ['a made-up pair id to merge', 'pairs.merge', { projectId: 'app', pairId: 'pair-1 --admin' }]
   ])('rejects %s', async (_label, name, arg) => {
     const { request } = setup()
     await request('projects.add')
