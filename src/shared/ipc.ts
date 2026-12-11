@@ -5,7 +5,13 @@
 
 import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
-import type { ProjectsState, ProjectView } from './projects'
+import type {
+  ProjectSettings,
+  ProjectsState,
+  ProjectView,
+  SettingsField,
+  SettingsResult
+} from './projects'
 
 /** Facts about the running app. */
 export interface AppInfo {
@@ -45,6 +51,16 @@ export interface Requests {
   'projects.select': { arg: { id: string }; result: ProjectsState }
   /** Finds the project's repos again. */
   'projects.rescan': { arg: { id: string }; result: ProjectsState }
+  /** A project's settings, with any warning about them, such as a token file others can read. */
+  'projects.getSettings': {
+    arg: { id: string }
+    result: { settings: ProjectSettings; warnings: Partial<Record<SettingsField, string>> }
+  }
+  /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
+  'projects.updateSettings': {
+    arg: { id: string; settings: ProjectSettings }
+    result: SettingsResult
+  }
   /** The project's issue list as last fetched. Starts a fetch if there was none. */
   'issues.list': { arg: { projectId: string }; result: IssueListView }
   /** Fetches the project's issues again. The list arrives as `issues.changed`. */

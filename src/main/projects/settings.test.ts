@@ -1,0 +1,153 @@
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
+import type { ProjectSettings } from '../../shared/projects'
+import { checkSettings, checkTokenFile, type FileCheck } from './settings'
+
+const DEFAULTS: ProjectSettings = {
+  pairsAtOnce: 1,
+  autoMerge: false,
+  mergeMethod: 'squash',
+  firstPairUsesMainCheckout: false,
+  hiddenLabels: ['needs:jacob'],
+  maxRounds: 3
+}
+
+const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
+
+function errors(change: Partial<ProjectSettings>, file: () => FileCheck = privateFile) {
+  const result = checkSettings({ ...DEFAULTS, ...change }, file)
+  return result.ok ? {} : result.errors
+}
+
+describe('checkSettings', () => {
+  it('accepts the defaults', () => {
+    expect(checkSettings(DEFAULTS, privateFile)).toEqual({
+      ok: true,
+      settings: DEFAULTS,
+      warnings: {}
+    })
+  })
+
+  it.each([0, 9, 1.5, Number.NaN])('refuses %s pairs at once', (pairsAtOnce) => {
+    expect(errors({ pairsAtOnce })).toEqual({
+      pairsAtOnce: 'Pairs at once must be a whole number from 1 to 8.'
+    })
+  })
+
+  it.each([1, 8])('accepts %s pairs at once', (pairsAtOnce) => {
+    expect(errors({ pairsAtOnce })).toEqual({})
+  })
+
+  it.each([0, 11, 2.5])('refuses %s review rounds', (maxRounds) => {
+    expect(errors({ maxRounds })).toEqual({
+      maxRounds: 'Maximum review rounds must be a whole number from 1 to 10.'
+    })
+  })
+
+  it('refuses an unknown merge method', () => {
+    expect(errors({ mergeMethod: 'fast-forward' as ProjectSettings['mergeMethod'] })).toEqual({
+      mergeMethod: 'Choose squash, merge or rebase.'
+    })
+  })
+
+  it('needs the review account and the token file together', () => {
+    expect(errors({ reviewAccount: 'hansi-bot' })).toEqual({
+      reviewTokenFile: 'A review account needs a token file.'
+    })
+    expect(errors({ reviewTokenFile: '/x/token' })).toEqual({
+      reviewAccount: 'A token file needs a review account.'
+    })
+  })
+
+  it.each(['hansi-bot', 'Hansi', 'my-app[bot]', 'a'])('accepts the login %j', (reviewAccount) => {
+    expect(errors({ reviewAccount, reviewTokenFile: '/x/token' })).toEqual({})
+  })
+
+  it.each(['-bad', 'bad-', 'two--dashes', 'has space', 'x'.repeat(40), 'name@host'])(
+    'refuses the login %j',
+    (reviewAccount) => {
+      expect(errors({ reviewAccount, reviewTokenFile: '/x/token' })).toMatchObject({
+        reviewAccount: expect.any(String)
+      })
+    }
+  )
+
+  it('checks the token file exists, is a file and is a full path', () => {
+    const review = { reviewAccount: 'hansi-bot' }
+    expect(errors({ ...review, reviewTokenFile: '/missing' }, () => ({ exists: false }))).toEqual({
+      reviewTokenFile: 'There is no file at this path.'
+    })
+    expect(
+      errors({ ...review, reviewTokenFile: '/folder' }, () => ({
+        exists: true,
+        isFile: false,
+        sharedRead: false
+      }))
+    ).toEqual({
+      reviewTokenFile: 'This path is not a file.'
+    })
+    expect(errors({ ...review, reviewTokenFile: 'token.txt' })).toEqual({
+      reviewTokenFile: 'Enter the full path of the token file, starting with /.'
+    })
+  })
+
+  it('warns, but saves, when other users can read the token file', () => {
+    const result = checkSettings(
+      { ...DEFAULTS, reviewAccount: 'hansi-bot', reviewTokenFile: '/x/token' },
+      () => ({ exists: true, isFile: true, sharedRead: true })
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      warnings: {
+        reviewTokenFile: 'Other users on this computer can read this file. Run chmod 600 on it.'
+      }
+    })
+  })
+
+  it('trims, drops empty and repeated labels, and treats blank review fields as unset', () => {
+    const result = checkSettings(
+      {
+        ...DEFAULTS,
+        hiddenLabels: [' needs:jacob ', '', 'later', 'later'],
+        reviewAccount: '  ',
+        reviewTokenFile: ''
+      },
+      privateFile
+    )
+    expect(result).toEqual({
+      ok: true,
+      warnings: {},
+      settings: { ...DEFAULTS, hiddenLabels: ['needs:jacob', 'later'] }
+    })
+  })
+
+  it('refuses a label that is too long', () => {
+    expect(errors({ hiddenLabels: ['x'.repeat(51)] })).toMatchObject({
+      hiddenLabels: expect.stringContaining('at most 50')
+    })
+  })
+})
+
+describe('checkTokenFile', () => {
+  let dir: { path: string; cleanup(): void }
+  beforeEach(() => {
+    dir = tempFolder('hecaton-token-')
+  })
+  afterEach(() => dir.cleanup())
+
+  it('tells a private file from one others can read, a folder and nothing', () => {
+    const own = join(dir.path, 'own')
+    const shared = join(dir.path, 'shared')
+    writeFileSync(own, 'secret')
+    writeFileSync(shared, 'secret')
+    chmodSync(own, 0o600)
+    chmodSync(shared, 0o644)
+    mkdirSync(join(dir.path, 'folder'))
+    expect(checkTokenFile(own)).toEqual({ exists: true, isFile: true, sharedRead: false })
+    expect(checkTokenFile(shared)).toEqual({ exists: true, isFile: true, sharedRead: true })
+    expect(checkTokenFile(join(dir.path, 'folder'))).toMatchObject({ isFile: false })
+    expect(checkTokenFile(join(dir.path, 'missing'))).toEqual({ exists: false })
+  })
+})

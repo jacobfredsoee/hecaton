@@ -3,10 +3,11 @@ import type { ProjectsState, ProjectView } from '../../../shared/projects'
 
 interface ProjectTabsProps {
   state: ProjectsState | null
+  onOpenSettings(): void
 }
 
 /** The project tabs across the top, with `+` to add one. */
-export function ProjectTabs({ state }: ProjectTabsProps): JSX.Element {
+export function ProjectTabs({ state, onOpenSettings }: ProjectTabsProps): JSX.Element {
   const [removing, setRemoving] = useState<ProjectView | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,6 +59,11 @@ export function ProjectTabs({ state }: ProjectTabsProps): JSX.Element {
       >
         +
       </button>
+      {state?.selectedProjectId ? (
+        <button type="button" className="tab-bar-settings" onClick={onOpenSettings}>
+          Settings
+        </button>
+      ) : null}
       {error ? (
         <span className="tab-bar-error" role="alert">
           {error}

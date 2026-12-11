@@ -94,9 +94,11 @@ void app.whenReady().then(async () => {
   const store = new ProjectStore(userDataPaths().projectsFile, {
     onChange: (state) => {
       emitEvent('projects.changed', state)
-      // A newly selected project, or a rescan that changed its repos, gets a fresh list.
+      // A newly selected project, a rescan that changed its repos, or new hidden
+      // labels, gets a fresh list.
       const selected = state.projects.find((project) => project.id === state.selectedProjectId)
-      const key = selected ? JSON.stringify([selected.id, selected.repos]) : ''
+      const hidden = selected ? findProject(selected.id)?.settings.hiddenLabels : undefined
+      const key = selected ? JSON.stringify([selected.id, selected.repos, hidden]) : ''
       if (selected && key !== listedFor) void issues.refresh(selected.id)
       listedFor = key
       void agentService.selectProject(state.selectedProjectId)

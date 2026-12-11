@@ -530,3 +530,99 @@ body,
 .issue-blockers li[data-state='closed'] .blocker-state {
   color: #81c995;
 }
+
+.tab-bar-settings {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 60px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.dialog {
+  width: min(520px, 90vw);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-pane);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+}
+
+.dialog-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 4px 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.settings-field input:not([type='checkbox']),
+.settings-field select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-bar);
+  color: var(--text);
+  font: inherit;
+}
+
+.settings-field input[type='checkbox'] {
+  justify-self: start;
+}
+
+.settings-error,
+.settings-warning {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+
+.settings-error {
+  color: #f28b82;
+}
+
+.settings-warning {
+  color: #e8b37a;
+}
+
+.settings-note {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dialog-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}

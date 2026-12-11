@@ -4,6 +4,7 @@ import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { IssuesPane } from './issues/IssuesPane'
 import { ProjectBar } from './projects/ProjectBar'
 import { ProjectTabs } from './projects/ProjectTabs'
+import { SettingsDialog } from './projects/SettingsDialog'
 import { useProjects } from './projects/useProjects'
 import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
@@ -16,6 +17,8 @@ export function App(): JSX.Element {
   const projectId = projects?.selectedProjectId ?? null
   const agents = useAgents(projectId)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
 
   const agent =
     selection?.kind === 'agent'
@@ -28,7 +31,7 @@ export function App(): JSX.Element {
 
   return (
     <div className="app">
-      <ProjectTabs state={projects} />
+      <ProjectTabs state={projects} onOpenSettings={() => setSettingsOpen(true)} />
       <ProjectBar state={projects} />
       <div className="panes">
         <AgentsPane
@@ -59,6 +62,14 @@ export function App(): JSX.Element {
         <IssuesPane projectId={projectId} />
       </div>
       <StatusBar />
+      {settingsOpen && selectedProject ? (
+        <SettingsDialog
+          key={selectedProject.id}
+          projectId={selectedProject.id}
+          projectName={selectedProject.name}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { IssueListService } from '../forge/issue-list'
 import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import { CommandError } from '../platform/exec'
+import { checkSettings, checkTokenFile } from '../projects/settings'
 import { UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
 import { IpcFailure, type RequestHandlers } from './registry'
@@ -21,6 +22,8 @@ export interface HandlerContext {
   projects: ProjectStore
   /** Shows the system folder picker. Null when cancelled. */
   pickFolder(): Promise<string | null>
+  /** Checks a token file without reading it. Tests pass a fake. */
+  checkTokenFile?: typeof checkTokenFile
   issues: IssueListService
   agents: AgentService
 }
@@ -28,6 +31,16 @@ export interface HandlerContext {
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
 const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
+const settingsArg = z.strictObject({
+  pairsAtOnce: z.number(),
+  autoMerge: z.boolean(),
+  mergeMethod: z.enum(['squash', 'merge', 'rebase']),
+  firstPairUsesMainCheckout: z.boolean(),
+  reviewAccount: z.string().max(200).optional(),
+  reviewTokenFile: z.string().max(4096).optional(),
+  hiddenLabels: z.array(z.string().max(200)).max(200),
+  maxRounds: z.number()
+})
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
   const { terminals, projects, issues, agents } = context
@@ -109,6 +122,27 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'projects.rescan': {
       arg: projectArg,
       handle: ({ id }) => withProject(() => projects.rescan(id), projects)
+    },
+    'projects.getSettings': {
+      arg: projectArg,
+      handle: ({ id }) => {
+        requireProject(projects, id)
+        const { settings } = projects.project(id)
+        const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
+        return { settings, warnings: check.warnings }
+      }
+    },
+    'projects.updateSettings': {
+      arg: z.strictObject({ id: projectArg.shape.id, settings: settingsArg }),
+      handle: async ({ id, settings }) => {
+        requireProject(projects, id)
+        const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
+        if (!check.ok) {
+          return { saved: false, settings, errors: check.errors, warnings: check.warnings }
+        }
+        await projects.updateSettings(id, check.settings)
+        return { saved: true, settings: check.settings, errors: {}, warnings: check.warnings }
+      }
     },
     'issues.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),

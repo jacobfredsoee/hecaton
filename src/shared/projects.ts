@@ -31,3 +31,29 @@ export interface ProjectsState {
   /** The project whose tab is selected. Remembered across restarts. */
   selectedProjectId: string | null
 }
+
+export type MergeMethod = 'squash' | 'merge' | 'rebase'
+
+/** A project's settings: design section 6. */
+export interface ProjectSettings {
+  pairsAtOnce: number
+  autoMerge: boolean
+  mergeMethod: MergeMethod
+  firstPairUsesMainCheckout: boolean
+  /** The GitHub login whose review counts (section 14). Set together with the token file. */
+  reviewAccount?: string | undefined
+  /** The path of a file holding that account's token. The app never reads it into the window. */
+  reviewTokenFile?: string | undefined
+  hiddenLabels: string[]
+  maxRounds: number
+}
+
+export type SettingsField = keyof ProjectSettings
+
+/** What saving settings gave: saved, or a message per field that is wrong. */
+export interface SettingsResult {
+  saved: boolean
+  settings: ProjectSettings
+  errors: Partial<Record<SettingsField, string>>
+  warnings: Partial<Record<SettingsField, string>>
+}
