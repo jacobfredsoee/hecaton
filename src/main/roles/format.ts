@@ -1,0 +1,180 @@
+// The role file format: design section 13. A role is one Markdown file with a
+// block of facts at the top and the brief below. Pure, so every rule is unit
+// tested. An error names the file and says what to fix.
+
+export interface RoleFacts {
+  name: string
+  title: string
+  description: string
+  belongsTo: 'issue' | 'project'
+  startedBy: 'app' | 'you'
+  editsFiles: boolean
+  approvalCounts: boolean
+  skills: string[]
+}
+
+export interface RoleFile extends RoleFacts {
+  /** The brief, with its placeholders still in it. */
+  brief: string
+  /** The placeholders the brief uses, such as `issue` for `{{issue}}`. */
+  placeholders: string[]
+}
+
+export type ParsedRole = { ok: true; role: RoleFile } | { ok: false; error: string }
+
+/** Lower-case letters, digits and single dashes. */
+export const ROLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/
+/** `{{name}}`, where name starts with a letter. */
+export const PLACEHOLDER = /\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g
+
+type FactKey =
+  | 'name'
+  | 'title'
+  | 'description'
+  | 'belongs-to'
+  | 'started-by'
+  | 'edits-files'
+  | 'approval-counts'
+  | 'skills'
+
+const REQUIRED: readonly FactKey[] = [
+  'name',
+  'title',
+  'description',
+  'belongs-to',
+  'started-by',
+  'edits-files',
+  'approval-counts'
+]
+const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills']
+
+type RawValue = string | string[]
+
+export function parseRoleFile(text: string, file: string): ParsedRole {
+  const fail = (message: string): ParsedRole => ({ ok: false, error: `${file}: ${message}` })
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  if (lines[0]?.trim() !== '---') {
+    return fail('A role file starts with a line of three dashes (---), then its facts.')
+  }
+  const end = lines.findIndex((line, i) => i > 0 && line.trim() === '---')
+  if (end === -1) return fail('The facts must end with a line of three dashes (---).')
+
+  const raw = new Map<string, RawValue>()
+  let listKey: string | null = null
+  for (const [index, line] of lines.slice(1, end).entries()) {
+    const lineNumber = index + 2
+    if (line.trim() === '' || line.trim().startsWith('#')) continue
+    const item = /^\s+-\s*(.*)$/.exec(line)
+    if (item) {
+      const list = listKey ? raw.get(listKey) : undefined
+      if (!listKey || !Array.isArray(list)) {
+        return fail(`Line ${lineNumber}: a list item must follow a fact such as "skills:".`)
+      }
+      list.push(unquote(item[1] ?? ''))
+      continue
+    }
+    const fact = /^([A-Za-z][A-Za-z0-9-]*)\s*:\s*(.*)$/.exec(line)
+    if (!fact) return fail(`Line ${lineNumber}: write each fact as "name: value".`)
+    const key = fact[1] ?? ''
+    const value = (fact[2] ?? '').trim()
+    if (!(ALL_FACTS as readonly string[]).includes(key)) {
+      return fail(`Unknown fact "${key}". The facts are: ${ALL_FACTS.join(', ')}.`)
+    }
+    if (raw.has(key)) return fail(`The fact "${key}" is given twice.`)
+    if (value === '') {
+      raw.set(key, [])
+      listKey = key
+    } else if (value.startsWith('[')) {
+      if (!value.endsWith(']'))
+        return fail(`"${key}" opens a list with [ but does not close it with ].`)
+      const inner = value.slice(1, -1).trim()
+      raw.set(key, inner === '' ? [] : inner.split(',').map((part) => unquote(part.trim())))
+      listKey = null
+    } else {
+      raw.set(key, unquote(value))
+      listKey = null
+    }
+  }
+
+  for (const key of REQUIRED) {
+    if (!raw.has(key)) return fail(`The fact "${key}" is missing.`)
+  }
+
+  const text_ = (key: FactKey): string | { error: string } => {
+    const value = raw.get(key)
+    if (typeof value !== 'string' || value.trim() === '')
+      return { error: `"${key}" needs a value.` }
+    return value.trim()
+  }
+  const choice = <T extends string>(key: FactKey, allowed: readonly T[]): T | { error: string } => {
+    const value = text_(key)
+    if (typeof value !== 'string') return value
+    if (!(allowed as readonly string[]).includes(value)) {
+      return { error: `"${key}" must be ${allowed.join(' or ')}, not "${value}".` }
+    }
+    return value as T
+  }
+  const flag = (key: FactKey): boolean | { error: string } => {
+    const value = choice(key, ['true', 'false'] as const)
+    return typeof value === 'string' ? value === 'true' : value
+  }
+
+  const name = text_('name')
+  const title = text_('title')
+  const description = text_('description')
+  const belongsTo = choice('belongs-to', ['issue', 'project'] as const)
+  const startedBy = choice('started-by', ['app', 'you'] as const)
+  const editsFiles = flag('edits-files')
+  const approvalCounts = flag('approval-counts')
+  for (const value of [
+    name,
+    title,
+    description,
+    belongsTo,
+    startedBy,
+    editsFiles,
+    approvalCounts
+  ]) {
+    if (typeof value === 'object') return fail(value.error)
+  }
+  if (!ROLE_NAME.test(name as string)) {
+    return fail(`"name" must be lower-case letters, digits and dashes, not "${name as string}".`)
+  }
+
+  const skillsValue = raw.get('skills') ?? []
+  if (!Array.isArray(skillsValue)) {
+    return fail('"skills" must be a list, for example [] or [grill-me].')
+  }
+  for (const skill of skillsValue) {
+    if (!SKILL_NAME.test(skill)) return fail(`"${skill}" is not a skill name.`)
+  }
+
+  const brief = lines
+    .slice(end + 1)
+    .join('\n')
+    .trim()
+  if (brief === '') return fail('The brief, below the facts, is empty.')
+  const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
+
+  return {
+    ok: true,
+    role: {
+      name: name as string,
+      title: title as string,
+      description: description as string,
+      belongsTo: belongsTo as RoleFacts['belongsTo'],
+      startedBy: startedBy as RoleFacts['startedBy'],
+      editsFiles: editsFiles as boolean,
+      approvalCounts: approvalCounts as boolean,
+      skills: [...new Set(skillsValue)],
+      brief,
+      placeholders
+    }
+  }
+}
+
+function unquote(value: string): string {
+  const quoted = /^(["'])(.*)\1$/.exec(value)
+  return quoted ? (quoted[2] ?? '') : value
+}

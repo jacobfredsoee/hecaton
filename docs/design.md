@@ -504,6 +504,12 @@ You are the reviewer for {{issue}} ...
 The controller reads these facts and never a role's name, so that a later
 version can put other roles in an issue's path.
 
+Every fact but `skills` is required; `skills` defaults to an empty list. An
+unknown fact is an error, so a typo is caught. Placeholders in the brief are
+written `{{name}}`. When a brief is filled in, every placeholder needs a value,
+and each value goes in as one line of plain text, so text from GitHub cannot
+add placeholders or start a heading, a list or a code block of its own.
+
 **Built-in roles** ship in `resources/roles/`: `worker` and `reviewer`. They
 replace the `duo` skill. In the beta an issue's path is fixed: worker, then
 reviewer, then merge.
@@ -511,8 +517,9 @@ reviewer, then merge.
 **Your own roles** are files in `roles/` in the app's data folder. They appear
 under "New agent", and you start them and talk to them. In the beta they must
 be project roles that you start yourself, their approval never counts, and they
-cannot reuse a built-in name. A file that breaks a rule is shown as invalid,
-with the reason.
+cannot reuse a built-in name or the reserved name `chat`, which would give the
+same session names as chat sessions. A file that breaks a rule is shown as
+invalid, with the reason.
 
 **Briefs.** A brief is filled in per session. Project conventions are not in
 it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.

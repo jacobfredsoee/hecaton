@@ -1,0 +1,144 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
+import { loadRoles, RoleLibrary } from './loader'
+
+let dir: { path: string; cleanup(): void }
+let builtIn: string
+let yours: string
+
+beforeEach(() => {
+  dir = tempFolder('hecaton-roles-')
+  builtIn = join(dir.path, 'resources', 'roles')
+  yours = join(dir.path, 'data', 'roles')
+  mkdirSync(builtIn, { recursive: true })
+  mkdirSync(yours, { recursive: true })
+})
+afterEach(() => dir.cleanup())
+
+function role(facts: Record<string, string>, brief = 'Do the job for {{project}}.'): string {
+  const all = {
+    name: 'planner',
+    title: 'Planner',
+    description: 'Splits a feature into issues',
+    'belongs-to': 'project',
+    'started-by': 'you',
+    'edits-files': 'false',
+    'approval-counts': 'false',
+    ...facts
+  }
+  return `---\n${Object.entries(all)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n')}\n---\n${brief}\n`
+}
+
+const worker = role({
+  name: 'worker',
+  title: 'Worker',
+  'belongs-to': 'issue',
+  'started-by': 'app',
+  'edits-files': 'true'
+})
+const reviewer = role({
+  name: 'reviewer',
+  title: 'Reviewer',
+  'belongs-to': 'issue',
+  'started-by': 'app',
+  'approval-counts': 'true'
+})
+
+describe('loadRoles', () => {
+  it('loads the built-in roles and your own', async () => {
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    writeFileSync(join(builtIn, 'reviewer.md'), reviewer)
+    writeFileSync(join(yours, 'planner.md'), role({}))
+    writeFileSync(join(yours, 'notes.txt'), 'not a role')
+
+    const { roles, invalid } = await loadRoles(builtIn, yours)
+    expect(roles.map(({ name, source, file }) => ({ name, source, file }))).toEqual([
+      { name: 'reviewer', source: 'built-in', file: 'reviewer.md' },
+      { name: 'worker', source: 'built-in', file: 'worker.md' },
+      { name: 'planner', source: 'yours', file: 'planner.md' }
+    ])
+    expect(invalid).toEqual([])
+  })
+
+  it.each([
+    [{ 'belongs-to': 'issue' }, 'In the beta your own roles must have "belongs-to: project".'],
+    [{ 'started-by': 'app' }, 'In the beta your own roles must have "started-by: you".'],
+    [
+      { 'approval-counts': 'true' },
+      'In the beta your own roles must have "approval-counts: false".'
+    ],
+    [{ name: 'worker' }, '"worker" is the name of a built-in role. Choose another name.'],
+    [{ name: 'chat' }, '"chat" is reserved. Choose another name.']
+  ])('lists your role with %j as invalid, with the reason', async (facts, reason) => {
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    writeFileSync(join(yours, 'mine.md'), role(facts))
+    const { roles, invalid } = await loadRoles(builtIn, yours)
+    expect(roles.map((loaded) => loaded.name)).toEqual(['worker'])
+    expect(invalid).toEqual([{ source: 'yours', file: 'mine.md', reason: `mine.md: ${reason}` }])
+  })
+
+  it('lists a file that does not parse, and a second role with the same name', async () => {
+    writeFileSync(join(yours, 'a.md'), role({}))
+    writeFileSync(join(yours, 'b.md'), role({}))
+    writeFileSync(join(yours, 'c.md'), role({ colour: 'blue' }))
+    const { roles, invalid } = await loadRoles(builtIn, yours)
+    expect(roles.map((loaded) => loaded.file)).toEqual(['a.md'])
+    expect(invalid).toEqual([
+      { source: 'yours', file: 'b.md', reason: 'b.md: another of your roles is named "planner".' },
+      {
+        source: 'yours',
+        file: 'c.md',
+        reason: expect.stringContaining('c.md: Unknown fact "colour".')
+      }
+    ])
+  })
+
+  it('reports a broken built-in role too, instead of hiding it', async () => {
+    writeFileSync(join(builtIn, 'worker.md'), '---\nname: worker\n---\nbrief')
+    const { roles, invalid } = await loadRoles(builtIn, yours)
+    expect(roles).toEqual([])
+    expect(invalid).toMatchObject([{ source: 'built-in', file: 'worker.md' }])
+  })
+
+  it('has no roles when the folders do not exist', async () => {
+    expect(await loadRoles(join(dir.path, 'nope'), join(dir.path, 'nope2'))).toEqual({
+      roles: [],
+      invalid: []
+    })
+  })
+})
+
+describe('RoleLibrary', () => {
+  it('picks up a changed, an added and a removed file in your roles folder', async () => {
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    writeFileSync(join(yours, 'planner.md'), role({}))
+    const onChange = vi.fn()
+    const library = new RoleLibrary({
+      builtInDir: builtIn,
+      userDir: yours,
+      onChange,
+      debounceMs: 20
+    })
+    await library.start()
+    expect(library.role('planner')?.title).toBe('Planner')
+
+    writeFileSync(join(yours, 'planner.md'), role({ title: 'Feature planner' }))
+    await vi.waitFor(() => expect(library.role('planner')?.title).toBe('Feature planner'))
+
+    writeFileSync(join(yours, 'broken.md'), 'no facts here')
+    await vi.waitFor(() => expect(library.roles.invalid).toMatchObject([{ file: 'broken.md' }]))
+    expect(onChange).toHaveBeenCalled()
+    library.stop()
+  })
+
+  it('reloads on demand', async () => {
+    const library = new RoleLibrary({ builtInDir: builtIn, userDir: yours })
+    expect((await library.reload()).roles).toEqual([])
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    expect((await library.reload()).roles.map((loaded) => loaded.name)).toEqual(['worker'])
+  })
+})
