@@ -197,6 +197,13 @@ a git repository:
   the prompt ends without trusting, the app tries once and then says so.
 - A session just started can be listed for a moment with no `status`, so it
   reads as stopped until the next poll.
+- In the default `auto` permission mode a session runs the report command
+  without a permission prompt. In `manual` mode it stops on one (`waiting`,
+  `waitingFor: "permission prompt"`) unless the session is started with
+  `--allowed-tools "Bash(node <report script> *)"`, which lets it run with no
+  prompt. `--allowed-tools` takes a list of values, so it must come after the
+  prompt: placed before it, it takes the prompt as one more tool rule and the
+  session starts idle.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
@@ -343,6 +350,9 @@ run with the project's base folder as working directory.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
   `claude` in a terminal in that folder so you can accept the trust prompt, then
   retries.
+- **Report command:** a pair's sessions start with `--allowed-tools` set to
+  the report command, so reporting never stops on a permission prompt (see
+  section 4). The prompt goes before that flag.
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session (`CLAUDECODE`,
   `CLAUDE_CODE_CHILD_SESSION`, the messaging socket and token, and the like;
@@ -378,9 +388,14 @@ setting.
 3. Main slot: refuse if there are uncommitted changes and say so; otherwise
    create the same branch.
 
-**Releasing a slot** after merge or stop: a worktree slot is left detached on
-the default branch; a main slot is switched back to the default branch and
+**Releasing a slot** after a merge: a worktree slot is left detached on the
+default branch; a main slot is switched back to the default branch and
 fast-forwarded. The local branch is deleted.
+
+**After a stop**, or a start that failed, the slot is freed without touching
+its files or its branch, since the branch may hold commits that were never
+pushed. Stop says so when it asks you to confirm. Whether a later release may
+delete such a branch is an open question for Jacob (#22).
 
 Slots isolate files only. Simulators and local ports are shared by the whole
 machine, so a project whose checks need them should keep `pairsAtOnce` at 1.

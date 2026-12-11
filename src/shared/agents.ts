@@ -15,9 +15,22 @@ export interface AgentView {
   stopped: boolean
 }
 
+/** A pair's agents, grouped under its issue (design section 16). */
+export interface PairAgentsView {
+  pairId: string
+  issueKey: string
+  issueNumber: number
+  title: string
+  branch: string | null
+  status: 'starting' | 'running' | 'failed' | 'stopped'
+  agents: AgentView[]
+}
+
 export interface AgentsView {
   projectId: string
+  /** Plain chat sessions, listed above the pairs. */
   agents: AgentView[]
+  pairs: PairAgentsView[]
   /** An interactive `claude` asking to trust a folder, before a chat can start there. */
   trust: { folder: string; terminalId: string } | null
   /** What is missing for sessions to work. Null until checked. */

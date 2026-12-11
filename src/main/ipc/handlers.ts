@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { IssueListService } from '../forge/issue-list'
 import { UnknownAgentError, type AgentService } from '../sessions/agents'
+import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
 import { checkSettings, checkTokenFile } from '../projects/settings'
 import { UnknownProjectError, type ProjectStore } from '../projects/store'
@@ -26,6 +27,7 @@ export interface HandlerContext {
   checkTokenFile?: typeof checkTokenFile
   issues: IssueListService
   agents: AgentService
+  pairs: PairService
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -43,7 +45,7 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents } = context
+  const { terminals, projects, issues, agents, pairs } = context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -188,6 +190,36 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: sessionArg,
       handle: ({ projectId, sessionId }) =>
         withAgent(() => agents.resumeSession(projectId, sessionId)).then(() => null)
+    },
+    'pairs.list': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: async ({ projectId }) => {
+        requireProject(projects, projectId)
+        await pairs.records(projectId)
+        return pairs.view(projectId)
+      }
+    },
+    'pairs.start': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        // owner/repo#number. A GitHub owner starts with a letter or digit.
+        issueKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/),
+        force: z.boolean().optional()
+      }),
+      handle: ({ projectId, issueKey, force }) => {
+        requireProject(projects, projectId)
+        return pairs.start(projectId, issueKey, force ?? false)
+      }
+    },
+    'pairs.stop': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        pairId: z.string().regex(/^pair-\d{1,9}$/)
+      }),
+      handle: ({ projectId, pairId }) => {
+        requireProject(projects, projectId)
+        return pairs.stop(projectId, pairId)
+      }
     }
   }
 }

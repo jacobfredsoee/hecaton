@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import type { AgentsView, AgentView } from '../../../shared/agents'
+import type { AgentsView, AgentView, PairAgentsView } from '../../../shared/agents'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
 
@@ -83,7 +83,7 @@ export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneP
           </div>
         </div>
       ) : null}
-      {view && view.agents.length === 0 && !view.trust ? (
+      {view && view.agents.length === 0 && view.pairs.length === 0 && !view.trust ? (
         <p className="placeholder">No agents yet.</p>
       ) : null}
       <ul className="agent-list" aria-label="Agents">
@@ -95,6 +95,91 @@ export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneP
             selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
             onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
           />
+        ))}
+      </ul>
+      {view?.pairs.map((pair) => (
+        <PairGroup
+          key={pair.pairId}
+          pair={pair}
+          projectId={view.projectId}
+          selection={selection}
+          onSelect={onSelect}
+        />
+      ))}
+    </section>
+  )
+}
+
+/** A pair's agents, under its issue, with Stop for the whole pair. */
+function PairGroup({
+  pair,
+  projectId,
+  selection,
+  onSelect
+}: {
+  pair: PairAgentsView
+  projectId: string
+  selection: AgentSelection | null
+  onSelect(selection: AgentSelection): void
+}): JSX.Element {
+  const [confirming, setConfirming] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const stop = async (): Promise<void> => {
+    setConfirming(false)
+    const result = await window.hecaton.request('pairs.stop', { projectId, pairId: pair.pairId })
+    if (!result.ok) setProblem(result.error.message)
+    else setProblem(result.value.reason ?? null)
+  }
+  return (
+    <section className="pair-group" aria-label={`Pair on #${pair.issueNumber}`}>
+      <div className="pair-heading">
+        <span className="pair-title">
+          #{pair.issueNumber} {pair.title}
+        </span>
+        {pair.status === 'starting' ? <span>starting</span> : null}
+        <button type="button" onClick={() => setConfirming(true)}>
+          Stop
+        </button>
+      </div>
+      {confirming ? (
+        <div
+          className="confirm-inline"
+          role="dialog"
+          aria-label={`Stop the pair on #${pair.issueNumber}`}
+        >
+          <p>
+            Stop the pair on #{pair.issueNumber}? Its sessions stop.
+            {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
+            left as they are.
+          </p>
+          <button type="button" onClick={() => void stop()}>
+            Stop
+          </button>
+          <button type="button" onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+      {problem ? (
+        <p className="agents-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <ul className="agent-list" aria-label={`Agents of #${pair.issueNumber}`}>
+        {pair.agents.map((agent) => (
+          <li key={agent.sessionId} className="agent-item">
+            <button
+              type="button"
+              className="agent"
+              data-selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
+              onClick={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+            >
+              <span className="agent-label">{agent.label}</span>
+              <span className="agent-badge" data-badge={agent.badge}>
+                {agent.badge}
+              </span>
+            </button>
+          </li>
         ))}
       </ul>
     </section>

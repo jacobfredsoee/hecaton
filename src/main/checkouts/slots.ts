@@ -175,6 +175,19 @@ export class SlotManager {
     })
   }
 
+  /**
+   * Gives the slot back without touching its files or its branch: after a
+   * start that failed, or a stop, whose branch may hold commits not pushed yet.
+   */
+  async free(slot: Slot, repo: Repo): Promise<void> {
+    return this.serial(async () => {
+      const recorded = this.recorded(slot, repo)
+      recorded.heldBy = null
+      recorded.branch = null
+      await this.save()
+    })
+  }
+
   /** Frees every slot held by a team that no longer exists. Their worktrees stay. */
   async reclaim(isTeamAlive: (team: string) => boolean): Promise<Slot[]> {
     return this.serial(async () => {

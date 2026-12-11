@@ -626,3 +626,67 @@ body,
   font: inherit;
   cursor: pointer;
 }
+
+.issue-start {
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.issue-running {
+  margin-left: auto;
+  color: #8ab4f8;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.issue-error {
+  margin: 4px 0 0;
+  color: #f28b82;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.pair-group {
+  margin-top: 12px;
+}
+
+.pair-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pair-heading .pair-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pair-heading button {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pair-group .agent {
+  padding-left: 18px;
+}

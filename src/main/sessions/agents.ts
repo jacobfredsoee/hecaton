@@ -2,7 +2,7 @@
 // process owns the list and the terminal attached to each running session, so
 // the window can rebuild everything after a reload.
 
-import type { AgentBadge, AgentsView, AgentView } from '../../shared/agents'
+import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
 import {
@@ -40,6 +40,17 @@ export interface AgentProject {
   baseFolder: string
 }
 
+/** A pair as the agents pane needs it, from the pair records. */
+export interface PairAgentsSource {
+  pairId: string
+  issueKey: string
+  issueNumber: number
+  title: string
+  branch: string | null
+  status: PairAgentsView['status']
+  agents: { id: string; role: string; sessionId: string | null }[]
+}
+
 export interface AgentServiceOptions {
   runner: SessionRunner
   terminals: TerminalManager
@@ -47,6 +58,8 @@ export interface AgentServiceOptions {
   onChange(view: AgentsView): void
   /** What is missing for sessions to work: tools, sign-ins. Empty when all is well. */
   checkEnvironment(): Promise<string[]>
+  /** The project's running pairs, whose agents are listed under their issue. */
+  pairAgents?(projectId: string): PairAgentsSource[]
   pollIntervalMs?: number
 }
 
@@ -78,6 +91,12 @@ export class AgentService {
   /** Starts watching sessions. */
   start(): void {
     this.poller.start()
+  }
+
+  /** Lists the sessions now, for example right after a pair started or stopped. */
+  async refresh(): Promise<void> {
+    await this.poller.poll()
+    await this.sync()
   }
 
   stop(): void {
@@ -116,6 +135,29 @@ export class AgentService {
     return {
       projectId,
       agents,
+      pairs: this.pairs(projectId).map((pair) => ({
+        pairId: pair.pairId,
+        issueKey: pair.issueKey,
+        issueNumber: pair.issueNumber,
+        title: pair.title,
+        branch: pair.branch,
+        status: pair.status,
+        agents: pair.agents.flatMap((agent) => {
+          if (!agent.sessionId) return []
+          const session = this.sessions.find((candidate) => candidate.id === agent.sessionId)
+          return [
+            {
+              sessionId: agent.sessionId,
+              name: session?.name ?? agent.id,
+              label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
+              // A session just started may not be listed yet.
+              badge: session ? badgeFor(session) : 'starting',
+              terminalId: this.attached.get(agent.sessionId) ?? null,
+              stopped: session?.status === null
+            }
+          ]
+        })
+      })),
       trust,
       problems: this.problems.get(projectId) ?? null,
       error: this.errors.get(projectId) ?? null
@@ -190,9 +232,11 @@ export class AgentService {
     await this.poller.poll()
   }
 
-  /** Attaches to a stopped session, which resumes it (design section 4). */
+  /** Attaches to a stopped chat or pair session, which resumes it (design section 4). */
   async resumeSession(projectId: string, sessionId: string): Promise<void> {
-    const session = this.requireChat(projectId, sessionId)
+    const session =
+      this.pairSessions(projectId).find((candidate) => candidate.id === sessionId) ??
+      this.requireChat(projectId, sessionId)
     this.resumedAt.set(sessionId, Date.now())
     await this.attach(session, this.requireProject(projectId))
     this.emit(projectId)
@@ -220,7 +264,7 @@ export class AgentService {
     const project = this.selected ? this.options.project(this.selected) : null
     const keep = new Set<string>()
     if (project) {
-      for (const session of this.chats(project.id)) {
+      for (const session of [...this.chats(project.id), ...this.pairSessions(project.id)]) {
         if (session.status === null) continue
         keep.add(session.id)
         if (!this.attached.has(session.id)) await this.attach(session, project).catch(() => {})
@@ -267,6 +311,20 @@ export class AgentService {
     } catch {
       // Already gone.
     }
+  }
+
+  private pairs(projectId: string): PairAgentsSource[] {
+    return this.options.pairAgents?.(projectId) ?? []
+  }
+
+  // The sessions of the project's running pairs, as recorded by the pairs.
+  private pairSessions(projectId: string): SessionInfo[] {
+    const ids = new Set(
+      this.pairs(projectId).flatMap((pair) =>
+        pair.agents.flatMap((agent) => (agent.sessionId ? [agent.sessionId] : []))
+      )
+    )
+    return this.sessions.filter((session) => ids.has(session.id))
   }
 
   private chats(projectId: string): SessionInfo[] {

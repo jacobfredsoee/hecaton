@@ -22,7 +22,9 @@ export function App(): JSX.Element {
 
   const agent =
     selection?.kind === 'agent'
-      ? (agents?.agents.find((candidate) => candidate.sessionId === selection.sessionId) ?? null)
+      ? ([...(agents?.agents ?? []), ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])].find(
+          (candidate) => candidate.sessionId === selection.sessionId
+        ) ?? null)
       : null
   const visibleAgentTerminalId =
     selection?.kind === 'trust' ? (agents?.trust?.terminalId ?? null) : (agent?.terminalId ?? null)

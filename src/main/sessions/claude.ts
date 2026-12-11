@@ -21,7 +21,7 @@ const SESSION_ID = /^[0-9a-f]{8}$/
 export class ClaudeBackgroundRunner implements SessionRunner {
   constructor(private readonly runCommand: Run = run) {}
 
-  async start({ name, cwd, kickoff, briefFile }: StartOptions): Promise<string> {
+  async start({ name, cwd, kickoff, briefFile, allowedTools }: StartOptions): Promise<string> {
     if (!name.startsWith(SESSION_PREFIX)) {
       throw new SessionStartError(`A session name must start with ${SESSION_PREFIX}: ${name}`)
     }
@@ -32,6 +32,9 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     const args = ['--bg', '--name', name]
     if (briefFile) args.push('--append-system-prompt-file', briefFile)
     if (kickoff) args.push(kickoff)
+    // --allowed-tools takes a list and would swallow a prompt after it, so it
+    // comes last (design section 4).
+    if (allowedTools?.length) args.push('--allowed-tools', ...allowedTools)
 
     let result: RunResult
     try {

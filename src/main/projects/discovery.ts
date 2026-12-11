@@ -72,6 +72,12 @@ async function readRepoSafely(path: string): Promise<Repo | UnusableRepo> {
 
 async function readRepo(path: string): Promise<Repo | UnusableRepo> {
   const folder = basename(path)
+  // The URL as configured, before any url.<base>.insteadOf rewriting, which is
+  // what names the GitHub repository. Rewriting only changes how git reaches it.
+  const configured = await gitResult(path, ['config', '--get', 'remote.origin.url'])
+  if (configured.ok && parseGitHubRemote(configured.stdout).ok) {
+    return readGitHubRepo(path, folder, configured.stdout)
+  }
   const origin = await gitResult(path, ['remote', 'get-url', 'origin'])
   if (!origin.ok) {
     // "No such remote" is the usual case. Others, such as git refusing a repo
@@ -81,7 +87,15 @@ async function readRepo(path: string): Promise<Repo | UnusableRepo> {
       : `git: ${firstLine(origin.stderr) || 'could not read the origin remote'}`
     return { path, folder, reason }
   }
-  const remote = parseGitHubRemote(origin.stdout)
+  return readGitHubRepo(path, folder, origin.stdout)
+}
+
+async function readGitHubRepo(
+  path: string,
+  folder: string,
+  url: string
+): Promise<Repo | UnusableRepo> {
+  const remote = parseGitHubRemote(url)
   if (!remote.ok) {
     return { path, folder, reason: remote.reason }
   }
