@@ -47,7 +47,7 @@ function IssuesBody({
   }
 
   const failures = view.repos.filter((repo) => repo.error)
-  const empty = view.ready.length === 0 && view.hasOpenPr.length === 0
+  const empty = view.ready.length === 0 && view.blocked.length === 0 && view.hasOpenPr.length === 0
   return (
     <div className="issues">
       {failures.map((repo) => (
@@ -61,6 +61,7 @@ function IssuesBody({
         </p>
       ) : null}
       <IssueGroup title="Ready" rows={view.ready} showRepo={view.showRepo} />
+      <IssueGroup title="Blocked" rows={view.blocked} showRepo={view.showRepo} />
       <IssueGroup title="Has open PR" rows={view.hasOpenPr} showRepo={view.showRepo} />
     </div>
   )
@@ -104,6 +105,23 @@ function IssueGroup({
                 </a>
               ) : null}
             </div>
+            {row.blockers.length > 0 ? (
+              <ul className="issue-blockers" aria-label={`Blockers of #${row.number}`}>
+                {row.blockers.map((blocker) => (
+                  <li key={blocker.key} data-state={blocker.state}>
+                    Blocked by{' '}
+                    <a href={blocker.url} target="_blank" rel="noreferrer">
+                      {blocker.key.startsWith(`${row.repo}#`)
+                        ? `#${blocker.key.split('#')[1]}`
+                        : blocker.key}
+                    </a>{' '}
+                    <span className="blocker-state">
+                      {blocker.unreadable ? 'unreadable, counted as open' : blocker.state}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ul>

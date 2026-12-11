@@ -1,8 +1,17 @@
 // The issue list of a project: design section 8. Fetches every repo's open
 // issues and pull requests through the Forge, groups them, and refreshes.
 
-import { issueKey, type IssueListView, type IssueRow } from '../../shared/issues'
+import {
+  issueKey,
+  parseIssueKey,
+  type BlockerView,
+  type IssueKey,
+  type IssueListView,
+  type IssueRow
+} from '../../shared/issues'
 import type { Repo } from '../../shared/projects'
+import { mapLimit } from '../projects/discovery'
+import { parseBlockers } from './blocked-by'
 import { ForgeError, type Forge, type ForgeIssue, type ForgePullRequest } from './forge'
 
 export interface RepoIssues {
@@ -11,16 +20,44 @@ export interface RepoIssues {
   pullRequests: ForgePullRequest[]
 }
 
+/** What is known about a blocker outside the project's repos. */
+export interface BlockerState {
+  state: 'open' | 'closed'
+  unreadable: boolean
+}
+
 /**
  * Groups a project's open issues, newest first. Issues with a hidden label are
- * left out. An issue that an open pull request closes is in "Has open PR",
- * every other one is "Ready". (Blocked and Running come later.)
+ * left out. An issue with an open blocker is "Blocked" (decision 5: blockers
+ * lock the merge, so this wins over an open pull request). Otherwise an issue
+ * that an open pull request closes is in "Has open PR", and every other one is
+ * "Ready". (Running comes with pairs.)
+ *
+ * A blocker in one of the project's repos is open when it is in that repo's
+ * open issues. Others come from `external`; one not looked up yet counts as open.
  */
 export function groupIssues(
   repos: RepoIssues[],
-  hiddenLabels: readonly string[]
-): Pick<IssueListView, 'ready' | 'hasOpenPr'> {
+  hiddenLabels: readonly string[],
+  external: ReadonlyMap<IssueKey, BlockerState> = new Map()
+): Pick<IssueListView, 'ready' | 'blocked' | 'hasOpenPr'> {
   const hidden = new Set(hiddenLabels)
+  const projectRepos = new Set(repos.map(({ repo }) => `${repo.owner}/${repo.name}`))
+  const open = new Set<IssueKey>()
+  for (const { repo, issues } of repos) {
+    for (const issue of issues) open.add(issueKey(repo.owner, repo.name, issue.number))
+  }
+  const blocker = (key: IssueKey): BlockerView => {
+    const parsed = parseIssueKey(key)
+    const repo = parsed ? `${parsed.owner}/${parsed.repo}` : ''
+    const url = parsed ? `https://github.com/${repo}/issues/${parsed.number}` : ''
+    if (projectRepos.has(repo)) {
+      return { key, url, state: open.has(key) ? 'open' : 'closed', unreadable: false }
+    }
+    const known = external.get(key)
+    return { key, url, state: known?.state ?? 'open', unreadable: known?.unreadable ?? false }
+  }
+
   const closingPr = new Map<string, { number: number; url: string }>()
   for (const { pullRequests } of repos) {
     for (const pr of pullRequests) {
@@ -43,15 +80,35 @@ export function groupIssues(
         labels: issue.labels,
         url: issue.url,
         updatedAt: issue.updatedAt,
-        pullRequest: closingPr.get(key) ?? null
+        pullRequest: closingPr.get(key) ?? null,
+        blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker)
       })
     }
   }
   rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
+  const isBlocked = (row: IssueRow): boolean => row.blockers.some((b) => b.state === 'open')
   return {
-    ready: rows.filter((row) => row.pullRequest === null),
-    hasOpenPr: rows.filter((row) => row.pullRequest !== null)
+    ready: rows.filter((row) => !isBlocked(row) && row.pullRequest === null),
+    blocked: rows.filter(isBlocked),
+    hasOpenPr: rows.filter((row) => !isBlocked(row) && row.pullRequest !== null)
   }
+}
+
+/** Blockers of a project's issues that are in repos outside the project. */
+export function externalBlockers(repos: RepoIssues[], hiddenLabels: readonly string[]): IssueKey[] {
+  const hidden = new Set(hiddenLabels)
+  const projectRepos = new Set(repos.map(({ repo }) => `${repo.owner}/${repo.name}`))
+  const keys = new Set<IssueKey>()
+  for (const { repo, issues } of repos) {
+    for (const issue of issues) {
+      if (issue.labels.some((label) => hidden.has(label))) continue
+      for (const key of parseBlockers(issue.body, repo.owner, repo.name)) {
+        const parsed = parseIssueKey(key)
+        if (parsed && !projectRepos.has(`${parsed.owner}/${parsed.repo}`)) keys.add(key)
+      }
+    }
+  }
+  return [...keys]
 }
 
 interface RepoState {
@@ -75,8 +132,12 @@ export interface IssueListOptions {
   now?: () => number
 }
 
+/** How many blockers in other repos are looked up at once. */
+const BLOCKER_LOOKUPS_AT_ONCE = 4
+
 export class IssueListService {
   private readonly repos = new Map<string, RepoState>()
+  private readonly blockers = new Map<IssueKey, BlockerState>()
 
   constructor(private readonly options: IssueListOptions) {}
 
@@ -85,14 +146,7 @@ export class IssueListService {
     const project = this.options.project(projectId)
     const repos = project?.repos ?? []
     const states = repos.map((repo) => ({ repo, state: this.state(repo) }))
-    const grouped = groupIssues(
-      states.map(({ repo, state }) => ({
-        repo: { owner: repo.owner, name: repo.name },
-        issues: state.issues,
-        pullRequests: state.pullRequests
-      })),
-      project?.hiddenLabels ?? []
-    )
+    const grouped = groupIssues(this.repoIssues(repos), project?.hiddenLabels ?? [], this.blockers)
     const fetched = states.map(({ state }) => state.fetchedAt).filter((time) => time !== null)
     return {
       projectId,
@@ -117,8 +171,35 @@ export class IssueListService {
     const fetches = project.repos.map((repo) => this.fetchRepo(projectId, repo))
     this.emit(projectId)
     await Promise.all(fetches)
-    // A repo another project was already fetching emitted only to that project.
+    await this.resolveBlockers(project)
+    // Also covers a repo another project was already fetching, which emitted
+    // only to that project.
     this.emit(projectId)
+  }
+
+  // Blockers in other repos are looked up again on every refresh. One that
+  // cannot be read counts as open and is marked as unreadable.
+  private async resolveBlockers(project: IssueListProject): Promise<void> {
+    const keys = externalBlockers(this.repoIssues(project.repos), project.hiddenLabels)
+    await mapLimit(keys, BLOCKER_LOOKUPS_AT_ONCE, async (key) => {
+      try {
+        const state = await this.options.forge.getIssueState(key)
+        this.blockers.set(key, { state, unreadable: false })
+      } catch {
+        this.blockers.set(key, { state: 'open', unreadable: true })
+      }
+    })
+  }
+
+  private repoIssues(repos: Repo[]): RepoIssues[] {
+    return repos.map((repo) => {
+      const state = this.state(repo)
+      return {
+        repo: { owner: repo.owner, name: repo.name },
+        issues: state.issues,
+        pullRequests: state.pullRequests
+      }
+    })
   }
 
   private fetchRepo(projectId: string, repo: Repo): Promise<void> {

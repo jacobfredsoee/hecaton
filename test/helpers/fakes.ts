@@ -48,6 +48,8 @@ export interface FakeScenario {
   updateSession(id: string, change: Partial<FakeSession>): void
   /** Makes the fake `claude` refuse to start in these folders. */
   untrust(...folders: string[]): void
+  /** Replaces a fake program's rules, for example to close an issue mid-test. */
+  setRules(program: 'claude' | 'gh', rules: FakeRule[]): void
   /** Environment changes that put the fakes first on the PATH. Pass as `run(..., { env })`. */
   env: Record<string, string>
   /** Every call the fakes received, in order. */
@@ -86,6 +88,9 @@ export function createFakeScenario(
     },
     untrust: (...folders) => {
       writeFileSync(join(dir, 'claude-untrusted.json'), JSON.stringify(folders))
+    },
+    setRules: (program, programRules) => {
+      writeFileSync(join(dir, `${program}.json`), JSON.stringify(programRules))
     },
     env: {
       PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),

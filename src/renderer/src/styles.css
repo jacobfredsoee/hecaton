@@ -510,3 +510,23 @@ body,
   margin: 0 0 6px;
   color: var(--text-muted);
 }
+
+.issue-blockers {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.issue-blockers a {
+  color: var(--text);
+}
+
+.issue-blockers li[data-state='open'] .blocker-state {
+  color: #e8b37a;
+}
+
+.issue-blockers li[data-state='closed'] .blocker-state {
+  color: #81c995;
+}

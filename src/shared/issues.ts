@@ -13,6 +13,16 @@ export function parseIssueKey(key: string): { owner: string; repo: string; numbe
   return { owner: match[1] ?? '', repo: match[2] ?? '', number: Number(match[3]) }
 }
 
+/** An issue another issue is blocked by. */
+export interface BlockerView {
+  key: IssueKey
+  url: string
+  /** A blocker is open until its issue is closed. One that cannot be read counts as open. */
+  state: 'open' | 'closed'
+  /** True when its state could not be read, for example in a repo you cannot access. */
+  unreadable: boolean
+}
+
 /** One row in the issue list. */
 export interface IssueRow {
   key: IssueKey
@@ -25,6 +35,8 @@ export interface IssueRow {
   updatedAt: string
   /** The open pull request that closes it, if any. */
   pullRequest: { number: number; url: string } | null
+  /** From the "Blocked by" lines in its body. */
+  blockers: BlockerView[]
 }
 
 export type ForgeErrorKind =
@@ -43,6 +55,8 @@ export interface IssueListView {
   showRepo: boolean
   repos: RepoIssuesStatus[]
   ready: IssueRow[]
+  /** At least one blocker is open. */
+  blocked: IssueRow[]
   hasOpenPr: IssueRow[]
   /** When the list was last fetched, in ms since the epoch. Null before the first fetch. */
   refreshedAt: number | null
