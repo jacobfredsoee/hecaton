@@ -260,6 +260,7 @@ project except worktrees and one local git exclude line
 | `projects.json` | The registry: base folder, discovered repos, settings per project. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
+| `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 

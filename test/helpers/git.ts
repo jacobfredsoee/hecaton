@@ -1,7 +1,7 @@
 // Temporary git repositories for tests.
 
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -59,4 +59,42 @@ export function createRepo(path: string, options: RepoOptions = {}): string {
     )
   }
   return path
+}
+
+export interface RepoWithOrigin {
+  /** The working repo, a clone of origin, with origin/HEAD set. */
+  work: string
+  /** A local bare repository standing in for GitHub. */
+  origin: string
+  /** Pushes a new commit to origin's default branch, as another person would. */
+  pushToOrigin(file: string, content: string): void
+}
+
+/**
+ * A repo whose origin is a local bare repository, with a first commit on main
+ * that ignores `*.log`.
+ */
+export function createRepoWithOrigin(base: string): RepoWithOrigin {
+  const origin = join(base, 'origin.git')
+  const seed = join(base, 'seed')
+  const work = join(base, 'work')
+  git(base, 'init', '--quiet', '--bare', '--initial-branch=main', origin)
+  createRepo(seed)
+  writeFileSync(join(seed, '.gitignore'), '*.log\n')
+  writeFileSync(join(seed, 'README.md'), '# Test\n')
+  git(seed, 'add', '.')
+  git(seed, 'commit', '--quiet', '-m', 'First commit')
+  git(seed, 'remote', 'add', 'origin', origin)
+  git(seed, 'push', '--quiet', 'origin', 'main')
+  git(base, 'clone', '--quiet', origin, work)
+  return {
+    work,
+    origin,
+    pushToOrigin: (file, content) => {
+      writeFileSync(join(seed, file), content)
+      git(seed, 'add', file)
+      git(seed, 'commit', '--quiet', '-m', `Change ${file}`)
+      git(seed, 'push', '--quiet', 'origin', 'main')
+    }
+  }
 }

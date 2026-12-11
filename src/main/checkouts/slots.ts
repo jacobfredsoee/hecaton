@@ -1,0 +1,280 @@
+// Checkout slots: design section 10. Every running team gets its own working
+// copy, created only when needed and kept afterwards, and the repo's own
+// checkout is never switched under unsaved work.
+
+import { appendFile, mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { z } from 'zod'
+import type { Repo } from '../../shared/projects'
+import { CommandError, run } from '../platform/exec'
+import { writePrivateFile } from '../platform/files'
+import { issueBranch } from './branch'
+
+export type SlotKind = 'worktree' | 'main'
+
+const slotSchema = z.object({
+  /** `main`, or `hecaton-<n>` for a worktree. */
+  id: z.string(),
+  kind: z.enum(['worktree', 'main']),
+  path: z.string(),
+  /** The team holding it, or null when free. */
+  heldBy: z.string().nullable(),
+  /** The issue branch prepared in it, while held. */
+  branch: z.string().nullable()
+})
+
+export type Slot = z.infer<typeof slotSchema>
+
+const registrySchema = z.object({
+  version: z.literal(1),
+  /** Slots by repo path. */
+  repos: z.record(z.string(), z.array(slotSchema))
+})
+
+type Registry = z.infer<typeof registrySchema>
+
+/** The repo already has as many slots as the project allows, all held. */
+export class SlotLimitError extends Error {
+  constructor(
+    readonly repo: string,
+    readonly limit: number
+  ) {
+    super(`All ${limit} checkout slots of ${repo} are in use.`)
+    this.name = 'SlotLimitError'
+  }
+}
+
+/** The repo's own checkout has changes, so it is not switched. */
+export class DirtyCheckoutError extends Error {
+  constructor(
+    readonly repo: string,
+    readonly changes: string[]
+  ) {
+    super(
+      `${repo} has uncommitted changes, so the app will not switch it:\n${changes.map((line) => `  ${line}`).join('\n')}`
+    )
+    this.name = 'DirtyCheckoutError'
+  }
+}
+
+export interface AcquireOptions {
+  repo: Repo
+  /** The team that will use the slot. */
+  team: string
+  /** Chosen by the caller per team. The beta takes it from the project setting. */
+  kind: SlotKind
+  /** The project's `pairsAtOnce`. */
+  limit: number
+  /** Whether a team still exists. A slot held by one that does not is taken back. */
+  isTeamAlive(team: string): boolean
+}
+
+export interface SlotManagerOptions {
+  /** slots/<project>.json */
+  file: string
+  git?: (cwd: string, args: string[]) => Promise<string>
+}
+
+const WORKTREES = join('.claude', 'worktrees')
+
+export class SlotManager {
+  private registry: Registry = { version: 1, repos: {} }
+  private loaded = false
+  private queue: Promise<unknown> = Promise.resolve()
+  private readonly git: (cwd: string, args: string[]) => Promise<string>
+
+  constructor(private readonly options: SlotManagerOptions) {
+    this.git = options.git ?? gitCommand
+  }
+
+  /** The slots of a repo, as recorded. */
+  async slots(repo: Repo): Promise<Slot[]> {
+    return this.serial(async () => structuredClone(this.registry.repos[repo.path] ?? []))
+  }
+
+  /**
+   * Gives the team a slot of the kind asked for: a free one if there is one,
+   * one held by a team that is gone, or a new worktree while under the limit.
+   */
+  async acquire(options: AcquireOptions): Promise<Slot> {
+    return this.serial(async () => {
+      const { repo, team, kind, limit } = options
+      const slots = (this.registry.repos[repo.path] ??= [])
+      const free = (slot: Slot): boolean =>
+        slot.heldBy === null || slot.heldBy === team || !options.isTeamAlive(slot.heldBy)
+
+      let slot = slots.find((candidate) => candidate.kind === kind && free(candidate))
+      if (!slot && kind === 'main' && !slots.some((candidate) => candidate.kind === 'main')) {
+        if (slots.length >= limit) throw new SlotLimitError(repo.path, limit)
+        slot = { id: 'main', kind: 'main', path: repo.path, heldBy: null, branch: null }
+        slots.push(slot)
+      }
+      if (!slot && kind === 'worktree') {
+        if (slots.length >= limit) throw new SlotLimitError(repo.path, limit)
+        slot = await this.createWorktree(repo, slots)
+        slots.push(slot)
+      }
+      if (!slot) throw new SlotLimitError(repo.path, limit)
+
+      slot.heldBy = team
+      await this.save()
+      return structuredClone(slot)
+    })
+  }
+
+  /**
+   * Readies a held slot for an issue: fetch, then branch
+   * `hecaton/<number>-<slug>` from the default branch on origin. A worktree is
+   * the app's own, so untracked files that are not ignored are removed and
+   * local changes are dropped. The repo's own checkout is refused when it has
+   * any change, and the error lists them.
+   */
+  async prepare(slot: Slot, repo: Repo, issue: { number: number; title: string }): Promise<string> {
+    return this.serial(async () => {
+      const branch = issueBranch(issue.number, issue.title)
+      const base = `origin/${repo.defaultBranch}`
+      await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+      if (slot.kind === 'worktree') {
+        await this.git(slot.path, ['clean', '--force', '-d', '--quiet'])
+        await this.git(slot.path, ['checkout', '--quiet', '--force', '-B', branch, base])
+      } else {
+        const changes = (await this.git(slot.path, ['status', '--porcelain']))
+          .split('\n')
+          .filter((line) => line.trim() !== '')
+        if (changes.length > 0) throw new DirtyCheckoutError(repo.path, changes)
+        await this.git(slot.path, ['checkout', '--quiet', '-B', branch, base])
+      }
+      this.recorded(slot, repo).branch = branch
+      await this.save()
+      return branch
+    })
+  }
+
+  /**
+   * Gives the slot back after a merge or a stop. A worktree is left detached on
+   * the default branch; the repo's own checkout is switched to the default
+   * branch and fast-forwarded. The issue branch is deleted.
+   */
+  async release(slot: Slot, repo: Repo): Promise<void> {
+    return this.serial(async () => {
+      const recorded = this.recorded(slot, repo)
+      const base = `origin/${repo.defaultBranch}`
+      await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+      if (slot.kind === 'worktree') {
+        await this.git(slot.path, ['checkout', '--quiet', '--force', '--detach', base])
+      } else {
+        await this.git(slot.path, ['checkout', '--quiet', repo.defaultBranch])
+        await this.git(slot.path, ['merge', '--quiet', '--ff-only', base])
+      }
+      if (recorded.branch) {
+        await this.git(slot.path, ['branch', '--quiet', '-D', recorded.branch]).catch(() => '')
+      }
+      recorded.branch = null
+      recorded.heldBy = null
+      await this.save()
+    })
+  }
+
+  /** Frees every slot held by a team that no longer exists. Their worktrees stay. */
+  async reclaim(isTeamAlive: (team: string) => boolean): Promise<Slot[]> {
+    return this.serial(async () => {
+      const freed: Slot[] = []
+      for (const slots of Object.values(this.registry.repos)) {
+        for (const slot of slots) {
+          if (slot.heldBy !== null && !isTeamAlive(slot.heldBy)) {
+            slot.heldBy = null
+            slot.branch = null
+            freed.push(structuredClone(slot))
+          }
+        }
+      }
+      if (freed.length > 0) await this.save()
+      return freed
+    })
+  }
+
+  private async createWorktree(repo: Repo, slots: Slot[]): Promise<Slot> {
+    const taken = new Set(slots.map((slot) => slot.id))
+    let n = 1
+    while (taken.has(`hecaton-${n}`)) n++
+    const id = `hecaton-${n}`
+    const path = join(repo.path, WORKTREES, id)
+    await this.excludeWorktrees(repo)
+    await mkdir(join(repo.path, WORKTREES), { recursive: true })
+    await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+    await this.git(repo.path, [
+      'worktree',
+      'add',
+      '--quiet',
+      '--detach',
+      path,
+      `origin/${repo.defaultBranch}`
+    ])
+    return { id, kind: 'worktree', path, heldBy: null, branch: null }
+  }
+
+  // `.claude/worktrees/` goes in the repo's local exclude file, which changes
+  // nothing in the repo itself.
+  private async excludeWorktrees(repo: Repo): Promise<void> {
+    const gitDir = await this.git(repo.path, ['rev-parse', '--git-common-dir'])
+    const exclude = join(
+      gitDir.startsWith('/') ? gitDir : join(repo.path, gitDir),
+      'info',
+      'exclude'
+    )
+    const current = await readFile(exclude, 'utf8').catch(() => '')
+    if (current.split('\n').some((line) => line.trim() === '.claude/worktrees/')) return
+    await mkdir(join(exclude, '..'), { recursive: true })
+    await appendFile(
+      exclude,
+      `${current === '' || current.endsWith('\n') ? '' : '\n'}.claude/worktrees/\n`
+    )
+  }
+
+  private recorded(slot: Slot, repo: Repo): Slot {
+    const recorded = this.registry.repos[repo.path]?.find((candidate) => candidate.id === slot.id)
+    if (!recorded) throw new Error(`No slot ${slot.id} in ${repo.path}`)
+    return recorded
+  }
+
+  // One operation at a time, so two teams never create the same worktree.
+  private serial<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(async () => {
+      await this.load()
+      return operation()
+    })
+    this.queue = next.catch(() => {})
+    return next
+  }
+
+  private async load(): Promise<void> {
+    if (this.loaded) return
+    this.loaded = true
+    try {
+      const parsed = registrySchema.safeParse(JSON.parse(await readFile(this.options.file, 'utf8')))
+      if (parsed.success) this.registry = parsed.data
+    } catch {
+      // No file yet, or one that cannot be read: start empty.
+    }
+  }
+
+  private async save(): Promise<void> {
+    await writePrivateFile(this.options.file, `${JSON.stringify(this.registry, null, 2)}\n`)
+  }
+}
+
+async function gitCommand(cwd: string, args: string[]): Promise<string> {
+  try {
+    const { stdout } = await run('git', args, { cwd, timeoutMs: 120_000 })
+    // Only the end: `status --porcelain` lines start with a meaningful space.
+    return stdout.trimEnd()
+  } catch (error) {
+    if (error instanceof CommandError && error.kind === 'exited') {
+      const stderr = error.details.stderr?.trim().split('\n')[0] ?? ''
+      throw new Error(`git ${args[0]} failed in ${cwd}: ${stderr || error.message}`, {
+        cause: error
+      })
+    }
+    throw error
+  }
+}
