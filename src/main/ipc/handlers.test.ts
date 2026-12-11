@@ -1,7 +1,11 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
+import { ProjectStore } from '../projects/store'
 import { TerminalManager } from '../sessions/terminals'
 import { createHandlers } from './handlers'
 import { createRequestDispatcher } from './registry'
@@ -9,7 +13,14 @@ import { createRequestDispatcher } from './registry'
 const appInfo = { name: 'Hecaton', version: '1.2.3', development: true }
 const environment = { source: 'login-shell' as const, shell: '/bin/zsh' }
 
-function setup(options: { development?: boolean; spawn?: PtySpawner } = {}) {
+const discovery = {
+  repos: [{ path: '/code/app', folder: 'app', owner: 'o', name: 'app', defaultBranch: 'main' }],
+  unusable: []
+}
+
+function setup(
+  options: { development?: boolean; spawn?: PtySpawner; picked?: string | null } = {}
+) {
   const fake = fakePtySpawner()
   const terminals = new TerminalManager(options.spawn ?? fake.spawn, {
     data: () => {},
@@ -19,7 +30,11 @@ function setup(options: { development?: boolean; spawn?: PtySpawner } = {}) {
     appInfo: { ...appInfo, development: options.development ?? true },
     environmentStatus: async () => environment,
     terminals,
-    homeDir: '/Users/someone'
+    homeDir: '/Users/someone',
+    projects: new ProjectStore(join(mkdtempSync(join(tmpdir(), 'hecaton-h-')), 'projects.json'), {
+      discover: async () => discovery
+    }),
+    pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked)
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
@@ -104,6 +119,59 @@ describe('terminal requests', () => {
     ['an empty command', 'terminal.openDev', { ...open, command: '' }],
     ['args as a string', 'terminal.openDev', { ...open, args: '-p hi' }],
     ['an extra field', 'terminal.close', { id: 'terminal-1', force: true }]
+  ])('rejects %s', async (_label, name, arg) => {
+    expect(await setup().request(name, arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+  })
+})
+
+describe('project requests', () => {
+  it('adds the picked folder, selects it and lists it', async () => {
+    const { request } = setup()
+    const result = await request('projects.add')
+    const project = { id: 'app', name: 'app', baseFolder: '/code/app', ...discovery }
+    expect(result).toEqual({
+      ok: true,
+      value: { added: project, state: { selectedProjectId: 'app', projects: [project] } }
+    })
+    expect(await request('projects.list')).toEqual({
+      ok: true,
+      value: { selectedProjectId: 'app', projects: [project] }
+    })
+  })
+
+  it('adds nothing when the folder picker is cancelled', async () => {
+    const { request } = setup({ picked: null })
+    expect(await request('projects.add')).toEqual({
+      ok: true,
+      value: { added: null, state: { selectedProjectId: null, projects: [] } }
+    })
+  })
+
+  it('selects, rescans and removes a project', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('projects.select', { id: 'app' })).toMatchObject({ ok: true })
+    expect(await request('projects.rescan', { id: 'app' })).toMatchObject({ ok: true })
+    expect(await request('projects.remove', { id: 'app' })).toEqual({
+      ok: true,
+      value: { selectedProjectId: null, projects: [] }
+    })
+  })
+
+  it('answers an unknown project with not-found', async () => {
+    expect(await setup().request('projects.select', { id: 'nope' })).toEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'No project nope' }
+    })
+  })
+
+  it.each([
+    ['a path as id', 'projects.remove', { id: '../x' }],
+    ['no id', 'projects.select', {}],
+    ['an argument to add', 'projects.add', { folder: '/etc' }]
   ])('rejects %s', async (_label, name, arg) => {
     expect(await setup().request(name, arg)).toMatchObject({
       ok: false,

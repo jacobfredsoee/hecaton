@@ -1,12 +1,17 @@
 import type { JSX } from 'react'
+import { ProjectBar } from './projects/ProjectBar'
+import { ProjectTabs } from './projects/ProjectTabs'
+import { useProjects } from './projects/useProjects'
 import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
 
-/** The window layout from design section 16. Placeholders only for now. */
+/** The window layout from design section 16. */
 export function App(): JSX.Element {
+  const projects = useProjects()
   return (
     <div className="app">
-      <nav className="tab-bar" aria-label="Projects" />
+      <ProjectTabs state={projects} />
+      <ProjectBar state={projects} />
       <div className="panes">
         <Pane id="agents" title="Agents" placeholder="No agents yet." />
         <TerminalPane />
