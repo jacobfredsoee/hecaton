@@ -15,15 +15,21 @@ export interface AgentView {
   stopped: boolean
 }
 
+import type { PairDescription } from './pairs'
+
 /** A pair's agents, grouped under its issue (design section 16). */
 export interface PairAgentsView {
   pairId: string
   issueKey: string
+  /** `owner/name`. */
+  repo: string
   issueNumber: number
   title: string
   branch: string | null
   status: 'starting' | 'running' | 'failed' | 'stopped'
   agents: AgentView[]
+  /** Where the pair stands, from its event log and its sessions. */
+  description: PairDescription
 }
 
 export interface AgentsView {

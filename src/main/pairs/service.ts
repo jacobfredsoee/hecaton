@@ -195,6 +195,7 @@ export class PairService {
         model,
         sessionName: pairSessionName(projectId, repo.name, issue.number, name),
         sessionId: null,
+        startedAt: null,
         token: newToken()
       })),
       autoMerge: project.settings.autoMerge,
@@ -265,6 +266,7 @@ export class PairService {
           briefFile,
           allowedTools: [reportAllowRule(this.options.reportRuntime)]
         })
+        agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
       }
       await save({ status: 'running' })

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type JSX } from 'react'
+import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { useAppInfo } from '../appInfo'
 import { createTerminalInstance, disposeTerminalInstance, onTerminalExit } from './registry'
 import { TerminalView } from './TerminalView'
@@ -21,6 +21,8 @@ export interface TerminalPaneProps {
   /** The development terminal to show, if one is selected. */
   visibleDevTerminalId: string | null
   onSelectDevTerminal(id: string | null): void
+  /** Shown under the terminal: the selected pair's status strip. */
+  strip?: ReactNode
 }
 
 /** The middle pane: the selected agent's terminal, and development terminals. */
@@ -105,6 +107,7 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
           <TerminalView key={tab.id} id={tab.id} visible={tab.id === visibleDevTerminalId} />
         ))}
       </div>
+      {props.strip}
     </section>
   )
 }
