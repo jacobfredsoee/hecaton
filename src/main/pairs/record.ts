@@ -2,10 +2,9 @@
 // written atomically with mode 0600. A record holds a list of agents and the
 // assignment it was started from, so it is not shaped for exactly two.
 
-import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import type { PairView } from '../../shared/pairs'
-import { writePrivateFile } from '../platform/files'
+import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 
 const agentSchema = z.object({
   /** For example `worker-1`. */
@@ -112,17 +111,24 @@ export class PairStore {
   private loaded = false
   private writes: Promise<void> = Promise.resolve()
 
-  constructor(private readonly path: string) {}
+  constructor(
+    private readonly path: string,
+    private readonly report: (message: string) => void = (message) => console.warn(message)
+  ) {}
 
+  /** No file yet is an empty list. One that cannot be read is set aside and reported. */
   async load(): Promise<void> {
     if (this.loaded) return
     this.loaded = true
-    try {
-      const parsed = fileSchema.safeParse(JSON.parse(await readFile(this.path, 'utf8')))
-      if (parsed.success) this.file_ = parsed.data
-    } catch {
-      // No file yet, or one that cannot be read: start empty.
-    }
+    const file = await readJsonOrSetAside(
+      this.path,
+      (value) => {
+        const parsed = fileSchema.safeParse(value)
+        return parsed.success ? parsed.data : null
+      },
+      this.report
+    )
+    if (file) this.file_ = file
   }
 
   all(): PairRecord[] {

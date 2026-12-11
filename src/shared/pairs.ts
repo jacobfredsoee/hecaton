@@ -5,6 +5,10 @@
 /** starting: being set up. running: working. failed: could not start. stopped: stopped by you. */
 export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
 
+/** What became of pressing Restart on an agent whose session stopped or is gone. */
+export type RestartResult =
+  { restarted: true; how: 'resumed' | 'started' } | { restarted: false; reason: string }
+
 /** What became of pressing Merge. */
 export type MergeResult = { merged: true } | { merged: false; reason: string }
 

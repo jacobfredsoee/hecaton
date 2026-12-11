@@ -22,7 +22,8 @@ export const APP_EVENT_TYPES = [
   'handoff-delivered',
   'merged',
   'cleaned',
-  'stopped'
+  'stopped',
+  'restarted'
 ] as const
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number]

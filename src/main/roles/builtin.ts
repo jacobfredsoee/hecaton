@@ -78,6 +78,13 @@ export function reviewerKickoff(pr: number, issueKey: string): string {
   return `Review pull request #${pr} for issue ${issueKey}. Your brief has the steps.`
 }
 
+/** The first prompt of a session started again after the old one was removed. */
+export function restartKickoff(issueKey: string, pr: number | null): string {
+  return pr === null
+    ? `You were started again. Re-read issue ${issueKey} and your branch, and continue from what is there. Your brief has the steps.`
+    : `You were started again. Re-read issue ${issueKey} and pull request #${pr}, and continue from what is there. Your brief has the steps.`
+}
+
 /**
  * The fixed line typed into a waiting session at a hand-off (design section
  * 11), worded from the role of the agent whose report it passes on.

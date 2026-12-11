@@ -2,12 +2,12 @@
 // copy, created only when needed and kept afterwards, and the repo's own
 // checkout is never switched under unsaved work.
 
-import { appendFile, mkdir, readFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
 import { CommandError, run } from '../platform/exec'
-import { writePrivateFile } from '../platform/files'
+import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 import { issueBranch } from './branch'
 
 export type SlotKind = 'worktree' | 'main'
@@ -86,6 +86,8 @@ export interface SlotManagerOptions {
   /** slots/<project>.json */
   file: string
   git?: (cwd: string, args: string[]) => Promise<string>
+  /** Told when the registry could not be read and was set aside. */
+  report?: (message: string) => void
 }
 
 const WORKTREES = join('.claude', 'worktrees')
@@ -237,6 +239,10 @@ export class SlotManager {
       for (const slots of Object.values(this.registry.repos)) {
         for (const slot of slots) {
           if (slot.heldBy !== null && !isTeamAlive(slot.heldBy)) {
+            // Detached, so another worktree can check out that team's branch later.
+            if (slot.kind === 'worktree') {
+              await this.git(slot.path, ['checkout', '--quiet', '--detach']).catch(() => '')
+            }
             slot.heldBy = null
             slot.branch = null
             freed.push(structuredClone(slot))
@@ -271,8 +277,15 @@ export class SlotManager {
 
   private async createWorktree(repo: Repo, slots: Slot[]): Promise<Slot> {
     const taken = new Set(slots.map((slot) => slot.id))
+    // A folder already on disk is never reused, for example a worktree left
+    // from before the registry was lost: its files are not the app's to change.
+    const onDisk = (id: string): Promise<boolean> =>
+      access(join(repo.path, WORKTREES, id)).then(
+        () => true,
+        () => false
+      )
     let n = 1
-    while (taken.has(`hecaton-${n}`)) n++
+    while (taken.has(`hecaton-${n}`) || (await onDisk(`hecaton-${n}`))) n++
     const id = `hecaton-${n}`
     const path = join(repo.path, WORKTREES, id)
     await this.excludeWorktrees(repo)
@@ -323,15 +336,19 @@ export class SlotManager {
     return next
   }
 
+  /** No registry yet is an empty one. One that cannot be read is set aside and reported. */
   private async load(): Promise<void> {
     if (this.loaded) return
     this.loaded = true
-    try {
-      const parsed = registrySchema.safeParse(JSON.parse(await readFile(this.options.file, 'utf8')))
-      if (parsed.success) this.registry = parsed.data
-    } catch {
-      // No file yet, or one that cannot be read: start empty.
-    }
+    const registry = await readJsonOrSetAside(
+      this.options.file,
+      (value) => {
+        const parsed = registrySchema.safeParse(value)
+        return parsed.success ? parsed.data : null
+      },
+      this.options.report ?? ((message) => console.warn(message))
+    )
+    if (registry) this.registry = registry
   }
 
   private async save(): Promise<void> {

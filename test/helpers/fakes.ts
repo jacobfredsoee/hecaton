@@ -46,6 +46,8 @@ export interface FakeScenario {
   sessions(): FakeSession[]
   /** Changes a fake session, as if Claude Code had moved on. */
   updateSession(id: string, change: Partial<FakeSession>): void
+  /** Removes a fake session, as `claude rm` does. */
+  removeSession(id: string): void
   /** Makes the fake `claude` refuse to start in these folders. */
   untrust(...folders: string[]): void
   /** Replaces a fake program's rules, for example to close an issue mid-test. */
@@ -86,6 +88,11 @@ export function createFakeScenario(
       const session = store.sessions.find((candidate) => candidate.id === id)
       if (!session) throw new Error(`No fake session ${id}`)
       Object.assign(session, change)
+      writeFileSync(sessionsFile, JSON.stringify(store))
+    },
+    removeSession: (id) => {
+      const store = readSessions()
+      store.sessions = store.sessions.filter((session) => session.id !== id)
       writeFileSync(sessionsFile, JSON.stringify(store))
     },
     untrust: (...folders) => {

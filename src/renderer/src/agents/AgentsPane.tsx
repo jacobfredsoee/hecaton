@@ -164,6 +164,15 @@ function PairGroup({
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const restart = async (agentId: string): Promise<void> => {
+    const result = await window.hecaton.request('pairs.restartAgent', {
+      projectId,
+      pairId: pair.pairId,
+      agentId
+    })
+    if (!result.ok) setProblem(result.error.message)
+    else setProblem(result.value.restarted ? null : result.value.reason)
+  }
   const stop = async (): Promise<void> => {
     setConfirming(false)
     const result = await window.hecaton.request('pairs.stop', { projectId, pairId: pair.pairId })
@@ -225,6 +234,18 @@ function PairGroup({
                 {agent.badge}
               </span>
             </button>
+            {pair.status === 'running' &&
+            agent.agentId &&
+            (agent.stopped || agent.badge === 'session gone') ? (
+              <button
+                type="button"
+                className="agent-restart"
+                aria-label={`Restart ${agent.label}`}
+                onClick={() => void restart(agent.agentId ?? '')}
+              >
+                Restart
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -216,6 +216,13 @@ a git repository:
     delivery code refused (`not-idle`), opened no terminal, and typed nothing:
     the session was still waiting on the same prompt afterwards. In `manual`
     mode a read-only command such as `echo` runs with no prompt.
+- Quitting and reopening the app (the built app, with the real `claude`, on a
+  chat it started as `hecaton-probe-cwd-chat-1` with no prompt, stopped and
+  removed afterwards): after the app quit, the session stayed listed as
+  `idle` with no terminal attached, checked every minute for 10 minutes. It was
+  not stopped by an idle timeout in that time; whether the one of about an hour
+  applies was not observed. Reopened, the app listed the chat as idle and its
+  terminal attached with the conversation.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
@@ -286,6 +293,17 @@ project except worktrees and one local git exclude line
 
 Files are created with mode `0600`. Review tokens are never stored: a project
 setting holds the path to a token file.
+
+Every JSON file is written atomically: to a temporary file, then renamed over
+the old one. A JSON file that cannot be read when the app starts is moved
+aside to `<file>.broken-<time>` and reported, never silently replaced. The app
+then starts with an empty one.
+
+**After a restart** nothing is lost. Quitting the app stops no session. On
+start the app loads the projects and pair records, lists the sessions, reads
+each pair's event log from the start, and the reconciler goes on: a hand-off
+with a `handoff-delivered` event is not delivered again. Terminals attach again
+when an agent's project is selected.
 
 **Per-project settings**
 
@@ -419,6 +437,11 @@ request's head commit, or comes before it. A branch with commits the merge did
 not have, or one whose merged commit is not known locally, is kept, and the
 `cleaned` event says so (`branchDeleted: false`).
 
+A slot whose team no longer exists is reclaimed: a worktree is detached, so
+another worktree can check that team's branch out. A new worktree never takes
+a folder already on disk, such as one left from before the slot registry was
+lost; its files are not the app's to change.
+
 **After a stop**, or a start that failed, the slot is freed without being
 reset: a worktree's HEAD is detached, with its files left as they are, and the
 main checkout is left exactly as it is. The branch is kept, since it may hold
@@ -505,8 +528,12 @@ terminal: the review token file is missing, the reported pull request is not
 the open one from the pair's branch, the round limit is reached, a hand-off
 waits for a stopped or gone session, or the reviewer could not be started.
 
-A stopped or vanished session is shown as such with a "Restart" action, which
-attaches to it again.
+A stopped or vanished session is shown as such with a "Restart" action. For a
+stopped session it attaches, which resumes the session with its conversation.
+For one that was removed, it starts a fresh session with the same name and
+brief and the kickoff "You were started again. Re-read issue <key> and pull
+request #<n>, and continue from what is there." It writes a `restarted` event.
+Only sessions a pair record names are ever resumed, stopped or removed.
 
 The session list includes stopped sessions, so one that is missing from it has
 been removed or has died. A session just started can take a poll or two to be

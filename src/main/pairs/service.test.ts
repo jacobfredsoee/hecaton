@@ -11,7 +11,7 @@ import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
-import { PairService, type PairIssue } from './service'
+import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
 const SCRIPT = '/code/hecaton/out/cli/report.cjs'
@@ -24,6 +24,11 @@ let settings: ProjectSettings
 let service: PairService
 let slots: SlotManager
 let changes: string[]
+let serviceOptions: PairServiceOptions
+/** The events the service sees, as the follower would have read them. */
+let eventCache: Map<string, TeamEvent[]>
+/** Sessions resumed by attaching to them. */
+let resumed: string[]
 let forge: FakeForge
 let paths: AppPaths
 let clock: number
@@ -80,10 +85,10 @@ beforeEach(async () => {
   forge = new FakeForge()
   clock = Date.UTC(2026, 11, 11, 18, 0, 0)
   typed = []
-  const eventCache = new Map<string, TeamEvent[]>()
+  eventCache = new Map<string, TeamEvent[]>()
   slots = new SlotManager({ file: paths.slotsFile('p') })
   changes = []
-  service = new PairService({
+  serviceOptions = {
     paths,
     runner,
     slots: () => slots,
@@ -105,17 +110,27 @@ beforeEach(async () => {
         runner.update(sessionId, { status: 'busy' })
         return 'typed'
       }
+    },
+    resume: async (_projectId, sessionId) => {
+      resumed.push(sessionId)
+      runner.update(sessionId, { status: 'idle', state: 'done' })
     }
-  })
-  // Before each run, read the logs as the follower would.
-  const reconcile = service.reconcile.bind(service)
-  service.reconcile = async (projectId: string) => {
-    for (const record of await service.records(projectId)) {
-      eventCache.set(record.id, await events(record.id))
+  }
+  resumed = []
+  service = followed(new PairService(serviceOptions), eventCache)
+})
+
+/** Before each run, reads the logs as the app's follower would. */
+function followed(target: PairService, cache: Map<string, TeamEvent[]>): PairService {
+  const reconcile = target.reconcile.bind(target)
+  target.reconcile = async (projectId: string) => {
+    for (const record of await target.records(projectId)) {
+      cache.set(record.id, await events(record.id))
     }
     return reconcile(projectId)
   }
-})
+  return target
+}
 afterEach(() => base.cleanup())
 
 describe('PairService.start', () => {
@@ -894,5 +909,97 @@ describe('PairService: auto-merge', () => {
     await service.reconcile('p')
     expect(tries()).toBe(2)
     expect((await service.records('p'))[0]?.status).toBe('merged')
+  })
+})
+
+describe('PairService: after the app restarts', () => {
+  it('reads the log again and delivers no hand-off a second time', async () => {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    runner.update(workerSession, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toHaveLength(1)
+
+    // A new app run: a new service over the same data folder, reading the log from the start.
+    runner.update(workerSession, { status: 'idle' })
+    eventCache.clear()
+    const again = followed(new PairService(serviceOptions), eventCache)
+    await again.reconcile('p')
+    await again.reconcile('p')
+    expect(typed).toHaveLength(1)
+    expect(runner.started).toHaveLength(2)
+    expect((await again.records('p'))[0]).toMatchObject({ status: 'running' })
+  })
+})
+
+describe('PairService.restart', () => {
+  async function inReview(): Promise<{ worker: string; reviewer: string }> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
+  }
+
+  it('resumes a stopped session by attaching to it', async () => {
+    const { worker } = await inReview()
+    await runner.stop(worker)
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: true,
+      how: 'resumed'
+    })
+    expect(resumed).toEqual([worker])
+    expect(runner.started).toHaveLength(2)
+  })
+
+  it('starts a removed session again, with its brief and a kickoff to continue', async () => {
+    const { reviewer } = await inReview()
+    await runner.remove(reviewer)
+    clock += 60_000
+    expect(await service.restart('p', 'pair-1', 'reviewer-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started[2]).toMatchObject({
+      name: 'hecaton-p-app-3-reviewer',
+      kickoff:
+        'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`]
+    })
+    const record = (await service.records('p'))[0]
+    expect(record?.agents[1]).toMatchObject({
+      sessionId: runner.started.length ? expect.any(String) : null,
+      startedAt: clock
+    })
+    expect(record?.agents[1]?.sessionId).not.toBe(reviewer)
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')).toContain(
+      `--agent reviewer-1 --role reviewer --token ${record?.agents[1]?.token}`
+    )
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'restarted')
+    ).toMatchObject([{ line: { agent: 'reviewer-1' } }])
+  })
+
+  it('refuses a running session, an agent never started, and a pair not running', async () => {
+    await inReview()
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: false,
+      reason: 'Its session is running.'
+    })
+    expect(await service.restart('p', 'pair-1', 'tester-1')).toEqual({
+      restarted: false,
+      reason: 'This agent has not been started yet.'
+    })
+    await service.stop('p', 'pair-1')
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: false,
+      reason: 'This pair is not running.'
+    })
+    expect(runner.started).toHaveLength(2)
   })
 })
