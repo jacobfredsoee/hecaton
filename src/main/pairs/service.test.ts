@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { ForgeError } from '../forge/forge'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
@@ -639,5 +639,137 @@ describe('PairService.merge', () => {
       merged: false,
       reason: 'This pair is not running.'
     })
+  })
+})
+
+describe('PairService: after a merge', () => {
+  /** Starts a pair, commits on its branch, and merges its pull request on that commit. */
+  async function mergedPair(): Promise<{ branch: string; checkout: string; head: string }> {
+    await service.start('p', 'o/app#3')
+    const record = (await service.records('p'))[0]
+    const branch = record?.branch ?? ''
+    const checkout = record?.slot?.path ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work')
+    const head = git(checkout, 'rev-parse', 'HEAD')
+    forge.pullRequestInfo.set('o/app', [
+      {
+        number: 12,
+        state: 'open',
+        headBranch: branch,
+        headSha: head,
+        draft: false,
+        conflicts: 'none',
+        url: 'https://github.com/o/app/pull/12'
+      }
+    ])
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: head })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: head })
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    return { branch, checkout, head }
+  }
+
+  const sessionStatuses = () => runner.sessions.map((session) => session.status)
+
+  it('stops the sessions, frees the slot, deletes the merged branch and marks the pair done', async () => {
+    const { branch } = await mergedPair()
+    expect(sessionStatuses()).toEqual(['busy', 'busy'])
+    await service.reconcile('p')
+
+    expect(sessionStatuses()).toEqual([null, null])
+    // Stopped, not removed: their conversations are kept.
+    expect(runner.sessions).toHaveLength(2)
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+    expect(git(repo.path, 'branch', '--list', branch)).toBe('')
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done', attention: null })
+    expect((await events('pair-1')).filter((event) => event.line.type === 'cleaned')).toMatchObject(
+      [{ line: { branch, branchDeleted: true } }]
+    )
+
+    // Done is done: nothing runs again.
+    await service.reconcile('p')
+    expect((await events('pair-1')).filter((event) => event.line.type === 'cleaned')).toHaveLength(
+      1
+    )
+  })
+
+  it('resumes a clean-up that was cut off halfway', async () => {
+    const { branch } = await mergedPair()
+    // The first stop fails, as if the app had quit in the middle.
+    const stop = runner.stop.bind(runner)
+    let failures = 1
+    runner.stop = async (id: string) => {
+      if (failures-- > 0) throw new Error('claude stop did not answer.')
+      return stop(id)
+    }
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]).toMatchObject({
+      status: 'merged',
+      attention: {
+        kind: 'cleanup-failed',
+        message:
+          'Cleaning up after the merge failed: claude stop did not answer. Fix it, and the app tries again.'
+      }
+    })
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: 'pair-1' }])
+
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done', attention: null })
+    expect(sessionStatuses()).toEqual([null, null])
+    expect(git(repo.path, 'branch', '--list', branch)).toBe('')
+  })
+
+  it('skips what is done already: sessions stopped and the slot released by hand', async () => {
+    await mergedPair()
+    for (const session of runner.sessions) await runner.stop(session.id)
+    const stops = vi.spyOn(runner, 'stop')
+    const [slot] = await slots.slots(repo)
+    if (slot) await slots.release(slot, repo, { mergedHead: null })
+
+    await service.reconcile('p')
+    expect(stops).not.toHaveBeenCalled()
+    expect((await service.records('p'))[0]?.status).toBe('done')
+    expect((await events('pair-1')).filter((event) => event.line.type === 'cleaned')).toHaveLength(
+      1
+    )
+  })
+
+  it('keeps the branch when it has work the merged pull request did not have', async () => {
+    const { branch, checkout } = await mergedPair()
+    writeFileSync(join(checkout, 'later.txt'), 'later')
+    git(checkout, 'add', 'later.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Later')
+    await service.reconcile('p')
+    expect(git(repo.path, 'branch', '--list', branch)).toContain(branch)
+    expect((await events('pair-1')).filter((event) => event.line.type === 'cleaned')).toMatchObject(
+      [{ line: { branch, branchDeleted: false } }]
+    )
+    expect((await service.records('p'))[0]?.status).toBe('done')
+  })
+
+  it('marks the repo red when its default branch fails after the merge, until a later run passes', async () => {
+    await mergedPair()
+    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    clock += 31_000
+    await service.reconcile('p')
+    expect(service.redRepos('p')).toEqual(['o/app'])
+
+    // Still red an hour later, while it has not passed.
+    clock += 2 * 60 * 60_000
+    await service.reconcile('p')
+    expect(service.redRepos('p')).toEqual(['o/app'])
+
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'ddd', url: 'u' })
+    clock += 31_000
+    await service.reconcile('p')
+    expect(service.redRepos('p')).toEqual([])
   })
 })

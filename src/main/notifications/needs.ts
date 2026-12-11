@@ -105,11 +105,12 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
       if (
         pair.attention?.kind === 'review-token-missing' ||
-        pair.attention?.kind === 'start-failed'
+        pair.attention?.kind === 'start-failed' ||
+        pair.attention?.kind === 'cleanup-failed'
       ) {
         add({
           key: `${projectId} ${pair.pairId} ${pair.attention.kind}`,
-          kind: pair.attention.kind === 'start-failed' ? 'failed' : 'review-token-missing',
+          kind: pair.attention.kind === 'review-token-missing' ? 'review-token-missing' : 'failed',
           sessionId: firstSession,
           title: `${heading}: needs you`,
           body: pair.attention.message

@@ -38,6 +38,7 @@ import { defaultAssignment, startingRoles } from './assignment'
 import { decide, type IssueFacts } from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
+import { decideCleanup, type SessionFact } from './cleanup'
 import { computeGates } from './gates'
 import { decideTeam, type PullRequestFact, type ReviewIdentity, type TeamState } from './team'
 
@@ -77,6 +78,8 @@ export interface PairServiceOptions {
   >
   /** A pair's merge gates changed (design section 15). */
   onGates?(projectId: string): void
+  /** A repo's default branch went red or green again, or a merged pair was cleaned up. */
+  onRepoHealth?(projectId: string): void
   /** The events read so far from a pair's log. */
   events(projectId: string, pairId: string): TeamEvent[]
   /** The sessions as last listed, or null until the list has loaded once. */
@@ -100,6 +103,8 @@ const START_RETRY_MS = 60_000
 const GATES_RECHECK_MS = 20_000
 /** How long a repo's default branch pipeline is kept before GitHub is asked again. */
 const PIPELINE_RECHECK_MS = 30_000
+/** How long after a merge its repo's default branch is watched, unless it is red. */
+const WATCH_AFTER_MERGE_MS = 60 * 60_000
 
 type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
@@ -120,12 +125,19 @@ export class PairService {
   private readonly merges = new Map<string, { at: number; events: number; view: MergeView }>()
   /** Per repo: its default branch pipeline, and when it was read. */
   private readonly pipelines = new Map<string, { at: number; pipeline: Pipeline | null }>()
+  /** Per project: its repos whose default branch failed after a merge, by `owner/name`. */
+  private readonly red = new Map<string, Map<string, PairRecord['repo']>>()
 
   constructor(private readonly options: PairServiceOptions) {}
 
   /** The project's pairs, oldest first. */
   async records(projectId: string): Promise<PairRecord[]> {
     return (await this.store(projectId)).all()
+  }
+
+  /** The project's repos whose default branch failed after a merge, as `owner/name`. */
+  redRepos(projectId: string): string[] {
+    return [...(this.red.get(projectId)?.keys() ?? [])].sort()
   }
 
   /** A pair's pull request and merge gates, once it has reported a pull request. */
@@ -177,6 +189,13 @@ export class PairService {
     this.queues.set(projectId, [])
     const project = this.options.project(projectId)
     const store = await this.store(projectId)
+    // A pair merged in this run is cleaned up from the next one on.
+    const mergedBefore = new Set(
+      store
+        .all()
+        .filter((record) => record.status === 'merged')
+        .map((record) => record.id)
+    )
     const merges = pending.filter((request) => request.kind === 'merge')
     const others = pending.filter((request) => request.kind !== 'merge')
     if (others.length > 0) await this.handleRequests(projectId, project, store, others)
@@ -194,11 +213,15 @@ export class PairService {
     }
     if (!project) return
     for (const record of store.all()) {
-      if (record.status !== 'running') continue
-      await this.advance(projectId, project, record, store).catch((error: unknown) => {
-        console.error(`Reconciling ${record.id} failed:`, error)
-      })
+      if (record.status === 'running') {
+        await this.advance(projectId, project, record, store).catch((error: unknown) => {
+          console.error(`Reconciling ${record.id} failed:`, error)
+        })
+      } else if (record.status === 'merged' && mergedBefore.has(record.id)) {
+        await this.cleanUp(projectId, record, store)
+      }
     }
+    await this.watchDefaultBranches(projectId, store.all())
   }
 
   private async handleRequests(
@@ -310,6 +333,7 @@ export class PairService {
       status: 'starting',
       error: null,
       attention: null,
+      mergedHead: null,
       createdAt: now(),
       endedAt: null
     }
@@ -654,9 +678,118 @@ export class PairService {
       via: 'button'
     }).catch(() => {})
     const latest = store.get(record.id) ?? record
-    await store.put({ ...latest, status: 'merged', attention: null, endedAt: now })
+    await store.put({
+      ...latest,
+      status: 'merged',
+      attention: null,
+      mergedHead: pullRequest.headSha,
+      endedAt: now
+    })
     this.options.onChange(projectId)
     return { merged: true }
+  }
+
+  /**
+   * Step 7: after a merge, stops the team's sessions (kept, not removed),
+   * releases the slot, writes `cleaned` and marks the pair done. Each step is
+   * skipped when it is done already, so a clean-up cut off halfway resumes.
+   */
+  private async cleanUp(projectId: string, record: PairRecord, store: PairStore): Promise<void> {
+    const sessions = this.options.sessions()
+    const events = this.options.events(projectId, record.id)
+    const appEvent = (type: string) =>
+      events.find((event) => event.kind === 'app' && event.line.type === type)?.line
+    const repo = { ...record.repo, folder: record.repo.name }
+    const slots = this.options.slots(projectId)
+    const slotHeld = record.slot
+      ? (await slots.slots(repo)).some(
+          (slot) => slot.id === record.slot?.id && slot.heldBy === record.id
+        )
+      : false
+    const steps = decideCleanup({
+      sessions: record.agents.flatMap((agent) => {
+        if (!agent.sessionId) return []
+        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        const state: SessionFact =
+          sessions === null
+            ? 'unknown'
+            : !session
+              ? 'gone'
+              : session.status === null
+                ? 'stopped'
+                : 'running'
+        return [{ sessionId: agent.sessionId, state }]
+      }),
+      slotHeld,
+      cleaned: appEvent('cleaned') !== undefined
+    })
+    const log = this.options.paths.eventLog(projectId, record.id)
+    let released: { branch: string | null; deleted: boolean } | null = null
+    try {
+      for (const step of steps) {
+        if (step.type === 'stop-sessions') {
+          for (const sessionId of step.sessionIds) await this.options.runner.stop(sessionId)
+        } else if (step.type === 'release-slot' && record.slot) {
+          released = await slots.release(
+            { ...record.slot, heldBy: record.id, branch: record.branch },
+            repo,
+            { mergedHead: record.mergedHead }
+          )
+        } else if (step.type === 'write-cleaned') {
+          await appendAppEvent(log, 'cleaned', {
+            branch: released?.branch ?? record.branch,
+            // Kept when it had work the merged pull request did not have.
+            branchDeleted: released?.deleted ?? null
+          })
+        } else if (step.type === 'mark-done') {
+          const latest = store.get(record.id) ?? record
+          await store.put({ ...latest, status: 'done', attention: null })
+          this.options.onChange(projectId)
+          this.options.onRepoHealth?.(projectId)
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      const attention: PairAttention = {
+        kind: 'cleanup-failed',
+        message: `Cleaning up after the merge failed: ${message} Fix it, and the app tries again.`
+      }
+      const latest = store.get(record.id) ?? record
+      if (!sameAttention(latest.attention, attention)) {
+        await store.put({ ...latest, attention })
+        this.options.onChange(projectId)
+      }
+    }
+  }
+
+  /**
+   * Watches the default branch of each repo with a merge in the last hour. A
+   * failed run marks the repo red until a later run passes (design section 15).
+   */
+  private async watchDefaultBranches(projectId: string, records: PairRecord[]): Promise<void> {
+    const now = (this.options.now ?? Date.now)()
+    const red = this.red.get(projectId) ?? new Map<string, PairRecord['repo']>()
+    const watched = new Map(red)
+    for (const record of records) {
+      const recent =
+        (record.status === 'merged' || record.status === 'done') &&
+        record.endedAt !== null &&
+        now - record.endedAt < WATCH_AFTER_MERGE_MS
+      if (recent) watched.set(`${record.repo.owner}/${record.repo.name}`, record.repo)
+    }
+    let changed = false
+    for (const [slug, repo] of watched) {
+      const pipeline = await this.pipeline(repo, now)
+      if (pipeline?.status === 'failed' && !red.has(slug)) {
+        red.set(slug, repo)
+        changed = true
+      } else if (pipeline?.status === 'passed' && red.has(slug)) {
+        red.delete(slug)
+        changed = true
+      }
+    }
+    this.red.set(projectId, red)
+    if (changed) this.options.onRepoHealth?.(projectId)
   }
 
   /** Starts the agents whose approval counts, to review the confirmed pull request. */

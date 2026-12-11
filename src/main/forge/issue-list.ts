@@ -39,7 +39,12 @@ export interface PairOfIssue {
   issueKey: IssueKey
   status: PairStatus
   error: string | null
+  /** When it merged, or null. */
+  mergedAt: number | null
 }
+
+/** How long after a merge an issue that is still open gets flagged. */
+export const STILL_OPEN_AFTER_MERGE_MS = 5 * 60_000
 
 /** What is known about a blocker outside the project's repos. */
 export interface BlockerState {
@@ -63,7 +68,8 @@ export function groupIssues(
   repos: RepoIssues[],
   hiddenLabels: readonly string[],
   external: ReadonlyMap<IssueKey, BlockerState> = new Map(),
-  pairs: readonly PairOfIssue[] = []
+  pairs: readonly PairOfIssue[] = [],
+  now: number = Date.now()
 ): Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'> {
   const hidden = new Set(hiddenLabels)
   const completeRepos = completeRepoNames(repos)
@@ -92,7 +98,17 @@ export function groupIssues(
   }
 
   const pairOf = new Map(
-    pairs.map((pair) => [pair.issueKey, { id: pair.id, status: pair.status, error: pair.error }])
+    pairs.map((pair) => [
+      pair.issueKey,
+      {
+        id: pair.id,
+        status: pair.status,
+        error: pair.error,
+        // The pull request closes it, so an issue still listed long after the merge is flagged.
+        stillOpenAfterMerge:
+          pair.mergedAt !== null && now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS
+      }
+    ])
   )
   const rows: IssueRow[] = []
   for (const { repo, issues } of repos) {
@@ -176,6 +192,8 @@ export interface IssueListOptions {
   onChange(view: IssueListView): void
   /** The project's pairs, newest last, so each issue shows the latest. */
   pairs?(projectId: string): PairOfIssue[]
+  /** The repos whose default branch failed after a merge, as `owner/name`. */
+  redRepos?(projectId: string): string[]
   now?: () => number
 }
 
@@ -197,8 +215,10 @@ export class IssueListService {
       this.repoIssues(repos),
       project?.hiddenLabels ?? [],
       this.blockers,
-      this.options.pairs?.(projectId) ?? []
+      this.options.pairs?.(projectId) ?? [],
+      (this.options.now ?? Date.now)()
     )
+    const red = new Set(this.options.redRepos?.(projectId) ?? [])
     const fetched = states.map(({ state }) => state.fetchedAt).filter((time) => time !== null)
     return {
       projectId,
@@ -206,7 +226,8 @@ export class IssueListService {
       repos: states.map(({ repo, state }) => ({
         repo: `${repo.owner}/${repo.name}`,
         loading: state.inFlight !== null,
-        error: state.error
+        error: state.error,
+        mainFailed: red.has(`${repo.owner}/${repo.name}`)
       })),
       ...grouped,
       refreshedAt: fetched.length > 0 ? Math.max(...fetched) : null

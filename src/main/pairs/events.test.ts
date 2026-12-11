@@ -41,6 +41,7 @@ function record(
     status,
     error: null,
     attention: null,
+    mergedHead: null,
     createdAt: 0,
     endedAt: null
   }

@@ -3,7 +3,7 @@
 // a list of agents, not a worker and a reviewer.
 
 /** starting: being set up. running: working. failed: could not start. stopped: stopped by you. */
-export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped' | 'merged'
+export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
 
 /** What became of pressing Merge. */
 export type MergeResult = { merged: true } | { merged: false; reason: string }
@@ -30,6 +30,7 @@ export interface PairAttention {
     | 'round-limit'
     | 'session-stopped'
     | 'start-failed'
+    | 'cleanup-failed'
   message: string
 }
 
@@ -48,6 +49,8 @@ export interface PairView {
   /** What needs you about this pair, or null. */
   attention: PairAttention | null
   createdAt: number
+  /** When it stopped, failed or merged. */
+  endedAt: number | null
 }
 
 export interface PairsView {

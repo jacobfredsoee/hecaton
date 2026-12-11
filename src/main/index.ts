@@ -159,8 +159,10 @@ void app.whenReady().then(async () => {
         id: pair.id,
         issueKey: pair.issueKey,
         status: pair.status,
-        error: pair.error
+        error: pair.error,
+        mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null
       })),
+    redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
     onChange: (view) => emitEvent('issues.changed', view)
   })
 
@@ -175,8 +177,8 @@ void app.whenReady().then(async () => {
     checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn()),
     pairAgents: (projectId) =>
       pairsOf(projectId)
-        // A merged pair stays in view, with its sessions, until it is cleaned up.
-        .filter((pair) => isActive(pair) || pair.status === 'merged')
+        // A merged pair stays in view until it is cleaned up; then it is listed under Done.
+        .filter((pair) => isActive(pair) || pair.status === 'merged' || pair.status === 'done')
         .map((pair) => ({
           pairId: pair.id,
           issueKey: pair.issueKey,
@@ -222,6 +224,8 @@ void app.whenReady().then(async () => {
     sessions: () => agentService.knownSessions(),
     typer: agentService,
     onGates: (projectId) => agentService.notify(projectId),
+    // A cleaned-up pair's issue should be closed now, and a red repo shows on its issues.
+    onRepoHealth: (projectId) => void issues.refresh(projectId),
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)

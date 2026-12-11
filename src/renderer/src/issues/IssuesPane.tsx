@@ -47,6 +47,7 @@ function IssuesBody({
   }
 
   const failures = view.repos.filter((repo) => repo.error)
+  const redRepos = new Set(view.repos.filter((repo) => repo.mainFailed).map((repo) => repo.repo))
   const empty =
     view.running.length === 0 &&
     view.ready.length === 0 &&
@@ -57,6 +58,12 @@ function IssuesBody({
       {failures.map((repo) => (
         <p key={repo.repo} className="issues-error" role="alert">
           {repo.repo}: {repo.error?.message}
+        </p>
+      ))}
+      {[...redRepos].map((repo) => (
+        <p key={`${repo}-red`} className="issues-error" role="alert">
+          {repo}: the default branch failed after a merge. Nothing more merges in this repo until a
+          later run passes.
         </p>
       ))}
       {empty ? (
@@ -70,6 +77,7 @@ function IssuesBody({
         projectId={projectId}
         rows={view.running}
         showRepo={view.showRepo}
+        redRepos={redRepos}
       />
       <IssueGroup
         title="Ready"
@@ -77,6 +85,7 @@ function IssuesBody({
         projectId={projectId}
         rows={view.ready}
         showRepo={view.showRepo}
+        redRepos={redRepos}
       />
       <IssueGroup
         title="Blocked"
@@ -84,6 +93,7 @@ function IssuesBody({
         projectId={projectId}
         rows={view.blocked}
         showRepo={view.showRepo}
+        redRepos={redRepos}
       />
       <IssueGroup
         title="Has open PR"
@@ -91,6 +101,7 @@ function IssuesBody({
         projectId={projectId}
         rows={view.hasOpenPr}
         showRepo={view.showRepo}
+        redRepos={redRepos}
       />
     </div>
   )
@@ -103,13 +114,15 @@ function IssueGroup({
   kind,
   projectId,
   rows,
-  showRepo
+  showRepo,
+  redRepos
 }: {
   title: string
   kind: GroupKind
   projectId: string
   rows: IssueRow[]
   showRepo: boolean
+  redRepos: ReadonlySet<string>
 }): JSX.Element | null {
   if (rows.length === 0) return null
   return (
@@ -125,6 +138,7 @@ function IssueGroup({
             kind={kind}
             projectId={projectId}
             showRepo={showRepo}
+            mainFailed={redRepos.has(row.repo)}
           />
         ))}
       </ul>
@@ -136,12 +150,14 @@ function IssueItem({
   row,
   kind,
   projectId,
-  showRepo
+  showRepo,
+  mainFailed
 }: {
   row: IssueRow
   kind: GroupKind
   projectId: string
   showRepo: boolean
+  mainFailed: boolean
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -197,6 +213,11 @@ function IssueItem({
             {row.pair?.status === 'starting' ? 'Starting' : 'Running'}
           </span>
         ) : null}
+        {mainFailed ? (
+          <span className="issue-main-failed" title="The default branch failed after a merge">
+            main failed
+          </span>
+        ) : null}
       </div>
       <div className="issue-meta">
         {showRepo ? <span className="issue-repo">{row.repo.split('/')[1]}</span> : null}
@@ -242,6 +263,9 @@ function IssueItem({
             Cancel
           </button>
         </div>
+      ) : null}
+      {row.pair?.stillOpenAfterMerge ? (
+        <p className="issue-error">Its pull request was merged, but the issue is still open.</p>
       ) : null}
       {refusal ? (
         <p className="issue-error" role="alert">

@@ -194,6 +194,16 @@ describe('listNeeds', () => {
     expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
   })
 
+  it('lists a clean-up after a merge that failed', () => {
+    const failed = pair(
+      {},
+      { status: 'merged', attention: { kind: 'cleanup-failed', message: 'Cleaning up failed.' } }
+    )
+    expect(
+      listNeeds(project(view([failed]))).map(({ key, kind, body }) => ({ key, kind, body }))
+    ).toEqual([{ key: 'app pair-1 cleanup-failed', kind: 'failed', body: 'Cleaning up failed.' }])
+  })
+
   it('does not list a pull request that GitHub has not confirmed yet: it is checked again by itself', () => {
     const waiting = pair(
       {},
