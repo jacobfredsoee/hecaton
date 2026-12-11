@@ -60,17 +60,28 @@ export function AgentsPane({ projectId, view, selection, onSelect }: AgentsPaneP
         </p>
       ) : null}
       {view?.trust ? (
-        <button
-          type="button"
-          className="agent"
-          data-selected={selection?.kind === 'trust'}
-          onClick={() => onSelect({ kind: 'trust' })}
-        >
-          <span className="agent-label">Trust this folder</span>
-          <span className="agent-badge" data-badge="needs you">
-            needs you
-          </span>
-        </button>
+        <div className="agent-item">
+          <button
+            type="button"
+            className="agent"
+            data-selected={selection?.kind === 'trust'}
+            onClick={() => onSelect({ kind: 'trust' })}
+          >
+            <span className="agent-label">Trust this folder</span>
+            <span className="agent-badge" data-badge="needs you">
+              needs you
+            </span>
+          </button>
+          <div className="agent-actions">
+            <p className="agent-hint">
+              Choose Yes in the terminal to trust {view.trust.folder}, then press Start chat.
+              Choosing No closes it.
+            </p>
+            <button type="button" disabled={starting} onClick={() => void newChat()}>
+              Start chat
+            </button>
+          </div>
+        </div>
       ) : null}
       {view && view.agents.length === 0 && !view.trust ? (
         <p className="placeholder">No agents yet.</p>

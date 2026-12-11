@@ -21,7 +21,8 @@
 //
 // Without a rule, `claude attach <id>` prints `Attached to <name> (<id>)` and
 // answers every line it reads with `<name> heard: <line>`. Plain `claude` in an
-// untrusted folder asks the trust question; Enter trusts the folder and exits.
+// untrusted folder asks the trust question: Enter means "No, exit", as in the
+// real one, and typing `yes` trusts the folder and goes on running.
 // `--version` and `gh auth status` answer as a working, signed-in install.
 //
 // Each call also records which Claude Code session markers (CLAUDECODE,
@@ -84,23 +85,35 @@ function fakeDefaults(dir, program, args) {
       fs.writeSync(1, 'fake interactive claude\n')
       process.exit(0)
     }
-    fs.writeSync(1, `Do you trust the files in ${process.cwd()}? Press Enter to trust it.\n`)
-    readLine(() => {
+    // Like the real prompt (design section 4): Enter takes the default, "No,
+    // exit". Typing "yes" trusts the folder, and claude then goes on as an
+    // interactive session instead of exiting.
+    fs.writeSync(
+      1,
+      `Do you trust the files in ${process.cwd()}? Type yes to trust it. Enter means No, exit.\n`
+    )
+    const lines = require('node:readline').createInterface({ input: process.stdin })
+    let trusted = false
+    lines.on('line', (line) => {
+      if (trusted) {
+        fs.writeSync(1, `fake interactive claude heard: ${line}\n`)
+        return
+      }
+      if (line.trim().toLowerCase() !== 'yes') {
+        fs.writeSync(1, "Claude Code didn't start because this folder isn't trusted.\n")
+        process.exit(1)
+      }
+      trusted = true
       fs.writeFileSync(
         untrustedFile,
         JSON.stringify(untrusted.filter((folder) => folder !== process.cwd()))
       )
-      fs.writeSync(1, 'Folder trusted.\n')
-      process.exit(0)
+      fs.writeSync(1, 'Folder trusted. Welcome to fake interactive claude.\n')
     })
+    lines.on('close', () => process.exit(0))
     return true
   }
   return false
-}
-
-// Calls `done` with the first line read from stdin.
-function readLine(done) {
-  require('node:readline').createInterface({ input: process.stdin }).once('line', done)
 }
 
 // Background sessions. Returns false when the arguments are not a session command.

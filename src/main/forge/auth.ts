@@ -4,7 +4,8 @@ import { CommandError, run } from '../platform/exec'
 
 export async function ghSignedIn(): Promise<{ ok: true } | { ok: false; reason: string }> {
   try {
-    await run('gh', ['auth', 'status'], { timeoutMs: 15_000 })
+    // Only github.com: a stale login to another host must not count against it.
+    await run('gh', ['auth', 'status', '--hostname', 'github.com'], { timeoutMs: 15_000 })
     return { ok: true }
   } catch (error) {
     if (error instanceof CommandError && error.kind === 'not-found') {

@@ -505,3 +505,8 @@ body,
   font: inherit;
   cursor: pointer;
 }
+
+.agent-hint {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+}

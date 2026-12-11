@@ -55,6 +55,8 @@ export class AgentService {
   private selected: string | null = null
   /** Session id to terminal id, for the selected project's running sessions. */
   private readonly attached = new Map<string, string>()
+  /** Sessions whose attach terminal is being opened, so two syncs never open two. */
+  private readonly attaching = new Set<string>()
   private trust: { projectId: string; folder: string; terminalId: string } | null = null
   private readonly problems = new Map<string, string[]>()
   private readonly errors = new Map<string, string>()
@@ -122,13 +124,18 @@ export class AgentService {
 
   /**
    * Starts a plain session in the project's base folder. If Claude Code does
-   * not trust the folder yet, opens an interactive `claude` there instead, and
-   * starts the chat again when that terminal ends (design section 9).
+   * not trust the folder yet, opens an interactive `claude` there instead
+   * (design section 9). While that terminal is open, calling this again tries
+   * the start once more and closes the terminal when it works. When the
+   * terminal ends, the start is tried once; if the folder is still not
+   * trusted, the app says so and opens no new prompt.
    */
   async newChat(
-    projectId: string
+    projectId: string,
+    { promptForTrust = true }: { promptForTrust?: boolean } = {}
   ): Promise<{ sessionId: string | null; trustTerminalId: string | null }> {
     const project = this.requireProject(projectId)
+    const openTrust = this.trust?.projectId === projectId ? this.trust : null
     const numbers = this.sessions
       .map((session) => chatNumber(projectId, session.name))
       .filter((number) => number !== null)
@@ -136,9 +143,23 @@ export class AgentService {
     this.errors.delete(projectId)
     try {
       const sessionId = await this.options.runner.start({ name, cwd: project.baseFolder })
+      if (openTrust) {
+        // Trusted now. The interactive claude that asked is not needed any more.
+        this.trust = null
+        this.closeTerminal(openTrust.terminalId)
+      }
       await this.poller.poll()
       return { sessionId, trustTerminalId: null }
     } catch (error) {
+      if (error instanceof WorkspaceNotTrustedError && (openTrust || !promptForTrust)) {
+        this.fail(
+          projectId,
+          openTrust
+            ? `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start chat.`
+            : `Claude Code still does not trust ${error.folder}. Press New chat to be asked again.`
+        )
+        return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
+      }
       if (error instanceof WorkspaceNotTrustedError) {
         const terminalId = await this.options.terminals.open({
           command: 'claude',
@@ -186,8 +207,9 @@ export class AgentService {
       const { projectId } = this.trust
       this.trust = null
       this.emit(projectId)
-      // The trust prompt is answered. Try the chat again.
-      void this.newChat(projectId).catch(() => {})
+      // The prompt was answered or closed. Try the chat once; if the folder is
+      // still not trusted (No is the default answer), say so and stop there.
+      void this.newChat(projectId, { promptForTrust: false }).catch(() => {})
       return
     }
     if (this.selected) this.emit(this.selected)
@@ -215,27 +237,36 @@ export class AgentService {
         continue
       this.resumedAt.delete(sessionId)
       this.attached.delete(sessionId)
-      try {
-        this.options.terminals.close(terminalId)
-      } catch {
-        // Already gone.
-      }
+      this.closeTerminal(terminalId)
     }
     if (this.selected) this.emit(this.selected)
   }
 
   private async attach(session: SessionInfo, project: AgentProject): Promise<void> {
-    if (this.attached.has(session.id)) return
-    const command = this.options.runner.attachCommand(session.id)
-    const terminalId = await this.options.terminals.open({
-      command: command.command,
-      args: command.args,
-      env: command.env,
-      cwd: project.baseFolder,
-      cols: 80,
-      rows: 24
-    })
-    this.attached.set(session.id, terminalId)
+    if (this.attached.has(session.id) || this.attaching.has(session.id)) return
+    this.attaching.add(session.id)
+    try {
+      const command = this.options.runner.attachCommand(session.id)
+      const terminalId = await this.options.terminals.open({
+        command: command.command,
+        args: command.args,
+        env: command.env,
+        cwd: project.baseFolder,
+        cols: 80,
+        rows: 24
+      })
+      this.attached.set(session.id, terminalId)
+    } finally {
+      this.attaching.delete(session.id)
+    }
+  }
+
+  private closeTerminal(terminalId: string): void {
+    try {
+      this.options.terminals.close(terminalId)
+    } catch {
+      // Already gone.
+    }
   }
 
   private chats(projectId: string): SessionInfo[] {

@@ -161,6 +161,62 @@ describe('AgentService', () => {
     expect(service.view('app').trust).toBeNull()
   })
 
+  it('says so and opens no new prompt when the trust prompt ends without trusting', async () => {
+    const { runner, pty, service } = setup()
+    runner.untrusted.add('/code/app')
+    await service.selectProject('app')
+    await service.newChat('app')
+
+    // No is the default answer: the interactive claude ends, still untrusted.
+    pty.started[0]?.exit({ exitCode: 1, signal: null })
+    await vi.waitFor(() =>
+      expect(service.view('app').error).toBe(
+        'Claude Code still does not trust /code/app. Press New chat to be asked again.'
+      )
+    )
+    expect(service.view('app').trust).toBeNull()
+    expect(pty.started).toHaveLength(1)
+    expect(runner.sessions).toEqual([])
+  })
+
+  it('starts the chat from an open trust prompt, and closes that terminal', async () => {
+    const { runner, pty, service } = setup()
+    runner.untrusted.add('/code/app')
+    await service.selectProject('app')
+    await service.newChat('app')
+
+    // Start chat before trusting: the prompt stays, nothing new opens.
+    expect(await service.newChat('app')).toEqual({
+      sessionId: null,
+      trustTerminalId: service.view('app').trust?.terminalId
+    })
+    expect(service.view('app').error).toContain('Choose Yes in the terminal')
+    expect(pty.started).toHaveLength(1)
+
+    // You choose Yes; the real claude goes on running. Start chat again.
+    runner.untrusted.delete('/code/app')
+    const result = await service.newChat('app')
+    expect(result.sessionId).not.toBeNull()
+    expect(pty.started[0]?.killed).toBe(true)
+    expect(service.view('app').trust).toBeNull()
+    expect(service.view('app').error).toBeNull()
+    expect(service.view('app').agents).toHaveLength(1)
+  })
+
+  it('opens one attach terminal per session even when syncs overlap', async () => {
+    const { runner, pty, service } = setup()
+    runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'busy', state: 'working' })
+    service.start()
+    await Promise.all([service.selectProject('app'), service.newChat('app')])
+    await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(2))
+    const attaches = pty.started.filter((terminal) => terminal.options.args[0] === 'attach')
+    expect(attaches.map((terminal) => terminal.options.args[1]).sort()).toEqual(
+      [...new Set(attaches.map((terminal) => terminal.options.args[1]))].sort()
+    )
+    expect(attaches).toHaveLength(2)
+    service.stop()
+  })
+
   it('checks the environment once per project and reports what is missing', async () => {
     const { service, checkEnvironment } = setup()
     expect(service.view('app').problems).toBeNull()
