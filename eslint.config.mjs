@@ -18,6 +18,11 @@ export default defineConfig(
     languageOptions: { globals: globals.node }
   },
   {
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
+  },
+  {
     // Only the platform module spawns processes (CLAUDE.md, design section 5).
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/main/platform/**'],

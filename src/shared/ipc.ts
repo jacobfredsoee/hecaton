@@ -9,12 +9,22 @@ export interface AppInfo {
   version: string
 }
 
+/** Where the environment commands run with came from. Never the values: they may hold tokens. */
+export interface EnvironmentStatus {
+  source: 'login-shell' | 'fallback'
+  /** The login shell that was asked. */
+  shell: string
+  /** Why the login shell was not used, when `source` is `fallback`. */
+  reason?: string
+}
+
 /**
  * Requests the window can make. Each entry names the argument the window sends
  * and the result it gets back. Use `undefined` for a request without argument.
  */
 export interface Requests {
   'app.getInfo': { arg: undefined; result: AppInfo }
+  'app.getEnvironment': { arg: undefined; result: EnvironmentStatus }
 }
 
 /** Events the main process sends to the window, by name, with their payload. */
