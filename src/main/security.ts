@@ -8,7 +8,9 @@ export type CspMode = 'production' | 'development'
 const PRODUCTION_POLICY: Record<string, string[]> = {
   'default-src': ["'none'"],
   'script-src': ["'self'"],
-  'style-src': ["'self'"],
+  // xterm.js writes its own <style> elements, with sizes and colours that
+  // change at runtime, so a hash or nonce cannot cover them. Scripts stay strict.
+  'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:'],
   'font-src': ["'self'"],
   'connect-src': ["'self'"],
@@ -17,11 +19,10 @@ const PRODUCTION_POLICY: Record<string, string[]> = {
   'form-action': ["'none'"]
 }
 
-// Hot reload in the dev server injects inline scripts and styles and talks to
-// the dev server over a WebSocket. Only `npm run dev` gets this policy.
+// Hot reload in the dev server injects inline scripts and talks to the dev
+// server over a WebSocket. Only `npm run dev` gets this policy.
 const DEVELOPMENT_ADDITIONS: Record<string, string[]> = {
   'script-src': ["'unsafe-inline'"],
-  'style-src': ["'unsafe-inline'"],
   'connect-src': ['ws://localhost:*', 'http://localhost:*']
 }
 

@@ -66,7 +66,7 @@ test('runs the window with the security settings on', async () => {
     .locator('meta[http-equiv="Content-Security-Policy"]')
     .getAttribute('content')
   expect(csp).toContain("default-src 'none'")
-  expect(csp).not.toContain('unsafe-inline')
+  expect(csp).toContain("script-src 'self';")
 })
 
 test('shows the app version, fetched from the main process over IPC', async () => {

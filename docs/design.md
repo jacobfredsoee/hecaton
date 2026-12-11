@@ -144,6 +144,21 @@ Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11.
 - There is no command for sending text to a session from outside. Typing into
   its terminal is the only way, and the session sees that as the user typing.
 
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, running the
+interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
+
+- The screen draws correctly, with 16-colour, 256-colour and truecolour text.
+- Typing, Enter, arrow keys and slash commands work. A multi-line prompt works
+  with a backslash before Enter.
+- Resizing the window reflows the screen correctly.
+- The mouse wheel scrolls back through earlier output.
+- The folder trust prompt selects "No, exit" by default.
+- **Quirk:** a `claude` started by an app that was itself launched from inside
+  a Claude Code session inherits that session's markers, such as
+  `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE`, and shows "Transcript saving is
+  off". An app started from the Dock does not have them. The app should remove
+  them before starting sessions.
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - `--append-system-prompt-file` (or `--append-system-prompt`) combined with
@@ -573,7 +588,8 @@ The window contains terminals that run as you, so:
   `sandbox: true`. The preload script exposes a small, typed API and nothing
   else.
 - The window loads only the app's own files. A strict Content Security Policy
-  is set. Navigation and new windows are blocked; links open in the system
+  is set. Scripts must be the app's own files; inline styles are allowed,
+  because xterm.js writes its own `<style>` elements. Navigation and new windows are blocked; links open in the system
   browser, and only `http` and `https` links.
 - Commands are run with argument arrays. Issue titles, branch names and other
   text from GitHub never reach a shell. The one shell command line is fixed: at
