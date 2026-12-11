@@ -1,0 +1,9 @@
+out
+dist
+release
+coverage
+test-results
+playwright-report
+package-lock.json
+# Markdown is written by hand, with tables kept narrow on purpose.
+*.md
