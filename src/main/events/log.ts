@@ -125,7 +125,9 @@ export interface FollowOptions {
  */
 export function followEventLog(path: string, options: FollowOptions): () => void {
   let offset = 0
-  let partial = ''
+  // The bytes after the last newline: a line not finished yet. Kept as bytes,
+  // since a write can stop in the middle of a multi-byte character.
+  let partial: Buffer = Buffer.alloc(0)
   let reading: Promise<void> | null = null
   let again = false
   let stopped = false
@@ -142,7 +144,7 @@ export function followEventLog(path: string, options: FollowOptions): () => void
     if (size < offset) {
       // The file was replaced or cut. Start over.
       offset = 0
-      partial = ''
+      partial = Buffer.alloc(0)
     }
     if (size === offset) return
     const handle = await open(path, 'r')
@@ -150,10 +152,14 @@ export function followEventLog(path: string, options: FollowOptions): () => void
       const buffer = Buffer.alloc(size - offset)
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
       offset += bytesRead
-      const text = partial + buffer.subarray(0, bytesRead).toString('utf8')
-      const lines = text.split('\n')
-      partial = lines.pop() ?? ''
-      const parsed = parseEventLog(lines.join('\n'), agents())
+      const bytes = Buffer.concat([partial, buffer.subarray(0, bytesRead)])
+      const end = bytes.lastIndexOf(0x0a)
+      if (end === -1) {
+        partial = bytes
+        return
+      }
+      partial = bytes.subarray(end + 1)
+      const parsed = parseEventLog(bytes.subarray(0, end).toString('utf8'), agents())
       if (!stopped && parsed.events.length > 0) options.onEvents(parsed.events)
       if (!stopped && parsed.badLines > 0) options.onBadLines?.(parsed.badLines)
     } finally {

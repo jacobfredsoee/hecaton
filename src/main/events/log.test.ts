@@ -179,6 +179,30 @@ describe('followEventLog', () => {
     stop()
   })
 
+  it('reads a line whose write stopped inside a multi-byte character', async () => {
+    const path = join(dir.path, 'utf8.jsonl')
+    writeFileSync(path, '')
+    const questions: (string | undefined)[] = []
+    const stop = followEventLog(path, {
+      agents,
+      pollMs: 50,
+      onEvents: (events) =>
+        questions.push(
+          ...events.map((event) => (event.kind === 'agent' ? event.line.question : undefined))
+        )
+    })
+    const bytes = Buffer.from(
+      `${line({ agent: 'worker-1', role: 'worker', type: 'needs-you', question: 'Skal rækkerne med på side ø?', token: 'w0rkert0ken00000' })}\n`
+    )
+    // Cut between the two bytes of "ø".
+    const cut = bytes.indexOf(Buffer.from('ø')) + 1
+    appendFileSync(path, bytes.subarray(0, cut))
+    await new Promise((done) => setTimeout(done, 200))
+    appendFileSync(path, bytes.subarray(cut))
+    await vi.waitFor(() => expect(questions).toEqual(['Skal rækkerne med på side ø?']))
+    stop()
+  })
+
   it('waits for a log that does not exist yet, and reports bad lines', async () => {
     const path = join(dir.path, 'later.jsonl')
     const seen: string[] = []
