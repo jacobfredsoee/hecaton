@@ -7,10 +7,15 @@ import { CommandError, run, type RunOptions, type RunResult } from '../platform/
 import {
   ForgeError,
   OPEN_ISSUE_LIMIT,
+  type CheckBucket,
+  type ChecksSummary,
   type Forge,
   type ForgeIssue,
   type ForgePullRequest,
-  type RepoRef
+  type Pipeline,
+  type PullRequestInfo,
+  type RepoRef,
+  type Review
 } from './forge'
 
 type Run = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>
@@ -46,6 +51,48 @@ const pullRequestsSchema = z.array(
 )
 
 const issueStateSchema = z.object({ state: z.string() })
+
+const PR_FIELDS = ['number', 'state', 'headRefName', 'headRefOid', 'isDraft', 'mergeable', 'url']
+
+const pullRequestSchema = z.object({
+  number: z.number(),
+  state: z.string(),
+  headRefName: z.string(),
+  headRefOid: z.string(),
+  isDraft: z.boolean(),
+  mergeable: z.string(),
+  url: z.string()
+})
+
+const checksSchema = z.array(
+  z.object({
+    name: z.string(),
+    bucket: z.string(),
+    state: z.string(),
+    workflow: z.string().nullish(),
+    link: z.string().nullish()
+  })
+)
+
+const reviewsSchema = z.object({
+  reviews: z.array(
+    z.object({
+      author: z.object({ login: z.string() }).nullish(),
+      state: z.string(),
+      submittedAt: z.string().nullish(),
+      commit: z.object({ oid: z.string() }).nullish()
+    })
+  )
+})
+
+const runsSchema = z.array(
+  z.object({
+    status: z.string(),
+    conclusion: z.string().nullish(),
+    headSha: z.string(),
+    url: z.string()
+  })
+)
 
 export class GhCliForge implements Forge {
   constructor(private readonly runCommand: Run = run) {}
@@ -86,13 +133,116 @@ export class GhCliForge implements Forge {
     }))
   }
 
-  private async gh<T>(args: string[], fields: string[], schema: z.ZodType<T>): Promise<T> {
+  async findPullRequest(repo: RepoRef, branch: string): Promise<PullRequestInfo | null> {
+    const data = await this.gh(
+      ['pr', 'list', '-R', slug(repo), '--head', branch, '--state', 'all', '--limit', '20'],
+      PR_FIELDS,
+      z.array(pullRequestSchema)
+    )
+    const prs = data.filter((pr) => pr.headRefName === branch).map(mapPullRequest)
+    return (
+      prs.find((pr) => pr.state === 'open') ?? prs.sort((a, b) => b.number - a.number)[0] ?? null
+    )
+  }
+
+  async getPullRequest(repo: RepoRef, number: number): Promise<PullRequestInfo> {
+    return mapPullRequest(
+      await this.gh(['pr', 'view', String(number), '-R', slug(repo)], PR_FIELDS, pullRequestSchema)
+    )
+  }
+
+  // Required checks count when the repo has any; otherwise every check does,
+  // so a repo without branch protection still waits for its CI.
+  async getChecks(repo: RepoRef, number: number): Promise<ChecksSummary> {
+    const args = ['pr', 'checks', String(number), '-R', slug(repo)]
+    const fields = ['name', 'bucket', 'state', 'workflow', 'link']
+    // gh exits 1 when a check failed and 8 while checks are pending, even with --json.
+    const required = await this.ghOrEmpty(
+      [...args, '--required'],
+      fields,
+      checksSchema,
+      [0, 1, 8],
+      NO_CHECKS
+    )
+    if (required !== null) return summarizeChecks(required, true)
+    const all = await this.ghOrEmpty(args, fields, checksSchema, [0, 1, 8], NO_CHECKS)
+    return summarizeChecks(all ?? [], false)
+  }
+
+  async listReviews(repo: RepoRef, number: number): Promise<Review[]> {
+    const { reviews } = await this.gh(
+      ['pr', 'view', String(number), '-R', slug(repo)],
+      ['reviews'],
+      reviewsSchema
+    )
+    return reviews.map((review) => ({
+      author: review.author?.login ?? '',
+      state: review.state,
+      commit: review.commit?.oid ?? '',
+      submittedAt: review.submittedAt ?? ''
+    }))
+  }
+
+  async getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline> {
+    const [run] = await this.gh(
+      ['run', 'list', '-R', slug(repo), '--branch', repo.defaultBranch, '--limit', '1'],
+      ['status', 'conclusion', 'headSha', 'url'],
+      runsSchema
+    )
+    if (!run) return { status: 'none', headSha: null, url: null }
+    return {
+      status: pipelineStatus(run.status, run.conclusion ?? null),
+      headSha: run.headSha,
+      url: run.url
+    }
+  }
+
+  /** Runs gh with --json and checks the output. `okExitCodes` still mean an answer. */
+  private async gh<T>(
+    args: string[],
+    fields: string[],
+    schema: z.ZodType<T>,
+    okExitCodes: number[] = [0]
+  ): Promise<T> {
+    const result = await this.ghOrEmpty(args, fields, schema, okExitCodes)
+    if (result === null) throw new ForgeError('unknown', `gh ${args[0]} ${args[1]} gave no answer`)
+    return result
+  }
+
+  /**
+   * Like `gh`, but null instead of an error when stderr matches `emptyWhen`.
+   * An exit code in `okExitCodes` counts as an answer when gh printed JSON.
+   */
+  private async ghOrEmpty<T>(
+    args: string[],
+    fields: string[],
+    schema: z.ZodType<T>,
+    okExitCodes: number[],
+    emptyWhen?: RegExp
+  ): Promise<T | null> {
+    const fullArgs = [...args, '--json', fields.join(',')]
     let stdout: string
     try {
-      ;({ stdout } = await this.runCommand('gh', [...args, '--json', fields.join(',')], {
-        timeoutMs: 30_000
-      }))
+      const result = await this.runCommand('gh', fullArgs, { timeoutMs: 30_000, okExitCodes })
+      stdout = result.stdout
+      if (stdout.trim() === '' && emptyWhen?.test(result.stderr)) return null
+      if (stdout.trim() === '' && result.code !== 0) {
+        throw new CommandError(
+          'exited',
+          'gh',
+          fullArgs,
+          `gh exited with code ${result.code}`,
+          result
+        )
+      }
     } catch (error) {
+      if (
+        emptyWhen &&
+        error instanceof CommandError &&
+        emptyWhen.test(error.details.stderr ?? '')
+      ) {
+        return null
+      }
       throw toForgeError(error)
     }
     let json: unknown
@@ -107,6 +257,56 @@ export class GhCliForge implements Forge {
     }
     return parsed.data
   }
+}
+
+/** gh's words when a pull request has no checks, or no required ones. */
+const NO_CHECKS = /no (required )?checks reported/i
+
+function mapPullRequest(pr: z.infer<typeof pullRequestSchema>): PullRequestInfo {
+  const state = pr.state.toUpperCase()
+  const mergeable = pr.mergeable.toUpperCase()
+  return {
+    number: pr.number,
+    state: state === 'MERGED' ? 'merged' : state === 'CLOSED' ? 'closed' : 'open',
+    headBranch: pr.headRefName,
+    headSha: pr.headRefOid,
+    draft: pr.isDraft,
+    conflicts:
+      mergeable === 'MERGEABLE' ? 'none' : mergeable === 'CONFLICTING' ? 'conflicting' : 'unknown',
+    url: pr.url
+  }
+}
+
+const BUCKETS: readonly CheckBucket[] = ['pass', 'fail', 'pending', 'skipping', 'cancel']
+
+/** One summary for the checks that count. */
+export function summarizeChecks(
+  checks: z.infer<typeof checksSchema>,
+  requiredOnly: boolean
+): ChecksSummary {
+  const runs = checks.map((check) => ({
+    name: check.name,
+    // An unknown bucket is treated as still running, never as passed.
+    bucket: (BUCKETS as readonly string[]).includes(check.bucket)
+      ? (check.bucket as CheckBucket)
+      : 'pending',
+    state: check.state,
+    workflow: check.workflow ?? '',
+    url: check.link ?? ''
+  }))
+  let summary: ChecksSummary['summary'] = 'passed'
+  if (runs.length === 0) summary = 'none'
+  else if (runs.some((run) => run.bucket === 'fail' || run.bucket === 'cancel')) summary = 'failed'
+  else if (runs.some((run) => run.bucket === 'pending')) summary = 'running'
+  return { summary, requiredOnly, checks: runs }
+}
+
+/** A workflow run's status and conclusion as passed, failed or running. */
+export function pipelineStatus(status: string, conclusion: string | null): Pipeline['status'] {
+  if (status !== 'completed') return 'running'
+  return conclusion === 'success' || conclusion === 'skipped' || conclusion === 'neutral'
+    ? 'passed'
+    : 'failed'
 }
 
 export function mapIssue(issue: z.infer<typeof issuesSchema>[number]): ForgeIssue {
