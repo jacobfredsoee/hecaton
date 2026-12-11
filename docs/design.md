@@ -111,6 +111,7 @@ built after that point and will be refined in a second design talk.
 | 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
 | 23 | A team's make-up is an assignment: the roles, a model for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
+| 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
 
 **Note on decision 19.** The interview first settled on worker and reviewer
 messaging each other directly. Writing the design down showed a better fit with
@@ -700,7 +701,7 @@ which models.
   a worktree or the main checkout.
 - It can start the **librarian** (issue #31) to update the project's documents.
 
-**How it fits this design (proposed, not yet agreed).** The taskmaster decides
+**How it fits this design (decision 24).** The taskmaster decides
 and the app carries out. To start an agent the taskmaster asks the app, with a
 command like the report command. The app checks the request against your
 limits (agents at once, allowed roles and models, the checkout rules) and then
