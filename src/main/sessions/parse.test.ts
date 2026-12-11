@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+
+// What Claude Code 2.1.332 printed in the hand check (design section 4).
+const FIRST_START = `Starting background service…
+backgrounded · 1bc2dc82 · hecaton-probe-brief
+  claude agents             list sessions
+  claude attach 1bc2dc82    open in this terminal
+  claude logs 1bc2dc82      show recent output
+  claude stop 1bc2dc82      stop this session
+`
+
+describe('parseStartOutput', () => {
+  it('finds the id and name among the other lines', () => {
+    expect(parseStartOutput(FIRST_START)).toEqual({ id: '1bc2dc82', name: 'hecaton-probe-brief' })
+  })
+
+  it('reads a later start, which prints no service line, and ignores colour codes', () => {
+    const output = '\x1b[2mbackgrounded\x1b[0m · a6f46cab · hecaton-memini-app-12-worker\n'
+    expect(parseStartOutput(output)).toEqual({
+      id: 'a6f46cab',
+      name: 'hecaton-memini-app-12-worker'
+    })
+  })
+
+  it.each(['', 'Error: something else', 'backgrounded · XYZ · name'])(
+    'finds nothing in %j',
+    (output) => {
+      expect(parseStartOutput(output)).toBeNull()
+    }
+  )
+})
+
+describe('parseNotTrusted', () => {
+  it('reads the folder from the refusal', () => {
+    const output =
+      'Workspace not trusted. Run `claude` in /Users/me/code/new repo once and accept the trust prompt, then retry.'
+    expect(parseNotTrusted(output)).toBe('/Users/me/code/new repo')
+  })
+
+  it('returns null for other output', () => {
+    expect(parseNotTrusted('Error: rate limited')).toBeNull()
+  })
+})
+
+describe('parseAgentsJson', () => {
+  const base = {
+    pid: 29722,
+    cwd: '/Users/me/code/app',
+    kind: 'background',
+    startedAt: 1797008517337,
+    sessionId: '1bc2dc82-a693-44a8-b8d7-791ec7f648ad',
+    name: 'hecaton-app-app-3-worker'
+  }
+
+  it('reads the three verified states, an unknown one, and skips interactive sessions', () => {
+    const output = JSON.stringify([
+      { ...base, id: '00000001', status: 'busy', state: 'working' },
+      { ...base, id: '00000002', status: 'idle', state: 'done' },
+      {
+        ...base,
+        id: '00000003',
+        status: 'waiting',
+        state: 'blocked',
+        waitingFor: 'permission prompt'
+      },
+      { ...base, id: '00000004', status: 'hibernating', state: { phase: 2 }, extra: 'field' },
+      { pid: 1, cwd: '/x', kind: 'interactive', name: 'mine', status: 'idle', sessionId: 's' }
+    ])
+    const sessions = parseAgentsJson(output)
+    expect(
+      sessions.map(({ id, status, state, waitingFor }) => [id, status, state, waitingFor])
+    ).toEqual([
+      ['00000001', 'busy', 'working', null],
+      ['00000002', 'idle', 'done', null],
+      ['00000003', 'waiting', 'blocked', 'permission prompt'],
+      // Unknown values are kept as they are, never dropped.
+      ['00000004', 'hibernating', '{"phase":2}', null]
+    ])
+    expect(sessions[0]).toEqual({
+      id: '00000001',
+      name: 'hecaton-app-app-3-worker',
+      kind: 'background',
+      status: 'busy',
+      state: 'working',
+      waitingFor: null,
+      cwd: '/Users/me/code/app',
+      sessionId: '1bc2dc82-a693-44a8-b8d7-791ec7f648ad',
+      startedAt: 1797008517337,
+      pid: 29722
+    })
+  })
+
+  it('reads a stopped session, which has no status', () => {
+    const [session] = parseAgentsJson(JSON.stringify([{ ...base, id: '0000000a', state: 'done' }]))
+    expect(session).toMatchObject({ status: null, state: 'done' })
+  })
+
+  it('accepts a start time written as a date', () => {
+    const [session] = parseAgentsJson(
+      JSON.stringify([{ ...base, id: '0000000b', startedAt: '2026-12-11T17:01:57.337Z' }])
+    )
+    expect(session?.startedAt).toBe(Date.parse('2026-12-11T17:01:57.337Z'))
+  })
+
+  it('refuses output that is not a JSON array', () => {
+    expect(() => parseAgentsJson('{"sessions":[]}')).toThrow('did not print a JSON array')
+    expect(() => parseAgentsJson('not json')).toThrow()
+  })
+})

@@ -156,20 +156,36 @@ interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
 - **Quirk:** a `claude` started by an app that was itself launched from inside
   a Claude Code session inherits that session's markers, such as
   `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE`, and shows "Transcript saving is
-  off". An app started from the Dock does not have them. The app should remove
-  them before starting sessions.
+  off". An app started from the Dock does not have them. The app removes them
+  before it runs `claude` (section 9).
+
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, with
+throwaway `hecaton-probe-*` background sessions in a trusted folder that is not
+a git repository:
+
+- `--append-system-prompt-file` works together with `--bg`. A session whose
+  brief file held a marker word repeated it when asked, and the marker was in
+  no prompt. No fallback is needed.
+- A kickoff prompt of 8,072 characters on the command line works.
+- `claude attach <id>` on a stopped session resumes it, with its conversation.
+  It keeps running after the attaching process ends.
+- `--bg` works in a folder that is not a git repository.
+- The first `--bg` of a run prints `Starting background service…` before the
+  `backgrounded · <id> · <name>` line. Every start then prints a few help lines
+  (`claude agents`, `claude attach <id>`, ...).
+- `claude agents --json` prints a JSON array. `startedAt` is milliseconds since
+  the epoch, and `sessionId` is a UUID that starts with the id. Interactive
+  sessions are listed too, with no `id` and no `state`.
+- A stopped session is not in `claude agents --json`. With `--all` it is listed
+  with no `status` and `state: "done"`. `claude stop` prints `stopped <id>` and
+  `claude rm` prints `removed <id>`.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
-- `--append-system-prompt-file` (or `--append-system-prompt`) combined with
-  `--bg`. Fallback: put the brief in the first prompt.
-- How long a prompt `--bg` accepts on the command line.
 - Whether a session that has an attached terminal is exempt from the idle stop
   that applies to unattached background sessions (about an hour).
-- That `claude attach <id>` on a stopped session resumes it.
 - The full set of `status`, `state` and `waitingFor` values. Unknown values must
   be shown as they are, never hidden.
-- Behaviour in a base folder that is not a git repository.
 
 ## 5. Architecture
 
@@ -299,12 +315,18 @@ run with the project's base folder as working directory.
   with one of your own roles: `hecaton-<project>-<role>-<n>`.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
-- **State** comes from `claude agents --json`, polled every few seconds.
+- **State** comes from `claude agents --json --all`, polled every few seconds.
+  `--all` keeps stopped sessions in the list, with no `status`, so a stopped
+  session (which `claude attach` resumes) is told apart from one that is gone.
 - **Terminal:** each visible session has a pseudo-terminal running
   `claude attach <id>`, drawn with xterm.js.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
   `claude` in a terminal in that folder so you can accept the trust prompt, then
   retries.
+- **Environment:** sessions start without the variables that mark a process as
+  running inside another Claude Code session (`CLAUDECODE`,
+  `CLAUDE_CODE_CHILD_SESSION`, the messaging socket and token, and the like;
+  see section 4). The same applies to `claude attach`.
 
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line

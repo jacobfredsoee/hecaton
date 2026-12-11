@@ -1,0 +1,92 @@
+// The one interface through which the app starts and tracks Claude Code
+// sessions. ClaudeBackgroundRunner is the real one; tests use the fake `claude`.
+
+/** A session as `claude agents --json` reports it. Unknown values are kept as they are. */
+export interface SessionInfo {
+  id: string
+  name: string
+  kind: string
+  /** For example `busy`, `idle` or `waiting`. Null for a stopped session. */
+  status: string | null
+  /** For example `working`, `done` or `blocked`. */
+  state: string | null
+  /** What a waiting session waits for, for example `permission prompt`. */
+  waitingFor: string | null
+  cwd: string
+  sessionId: string
+  /** Milliseconds since the epoch. */
+  startedAt: number | null
+  pid: number | null
+}
+
+export interface StartOptions {
+  /** Must start with `hecaton-`. */
+  name: string
+  cwd: string
+  /** The first prompt. */
+  kickoff: string
+  /** A file whose text is added to the system prompt: the session's brief. */
+  briefFile?: string
+}
+
+/** What to run in a pseudo-terminal to show a session. */
+export interface AttachCommand {
+  command: string
+  args: string[]
+  /** Environment changes, as for `run` and `spawnPty`. */
+  env: Record<string, string | undefined>
+}
+
+export interface SessionRunner {
+  /** Starts a background session and returns its id. */
+  start(options: StartOptions): Promise<string>
+  /**
+   * The app's own sessions: those whose name starts with `hecaton-`. Stopped
+   * sessions are included, with a null status. A removed session is not.
+   */
+  list(): Promise<SessionInfo[]>
+  /** Stops a session. Its conversation is kept, and attaching resumes it. */
+  stop(id: string): Promise<void>
+  /** Removes a stopped session from the list. Its conversation is kept. */
+  remove(id: string): Promise<void>
+  attachCommand(id: string): AttachCommand
+}
+
+export const SESSION_PREFIX = 'hecaton-'
+
+/** Claude Code refused to start in a folder you have not trusted yet. */
+export class WorkspaceNotTrustedError extends Error {
+  constructor(readonly folder: string) {
+    super(`Claude Code does not trust ${folder} yet. Run claude there once and accept the prompt.`)
+    this.name = 'WorkspaceNotTrustedError'
+  }
+}
+
+/** A session could not be started, for another reason. */
+export class SessionStartError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SessionStartError'
+  }
+}
+
+/**
+ * Variables that mark a process as running inside a Claude Code session. An
+ * app launched from inside one (an agent running `npm run dev`) inherits them,
+ * and a session started with them believes it is a child session: it shows
+ * "Transcript saving is off", and could reach the parent's messaging socket.
+ * See design section 4. `undefined` removes a variable.
+ */
+export const SESSION_ENV: Record<string, undefined> = {
+  CLAUDECODE: undefined,
+  CLAUDE_CODE_CHILD_SESSION: undefined,
+  CLAUDE_CODE_SESSION_ID: undefined,
+  CLAUDE_CODE_SESSION_ATTENDED: undefined,
+  CLAUDE_CODE_ENTRYPOINT: undefined,
+  CLAUDE_CODE_EXECPATH: undefined,
+  CLAUDE_CODE_MESSAGING_SOCKET: undefined,
+  CLAUDE_CODE_MESSAGING_TOKEN: undefined,
+  CLAUDE_CODE_CHILD_NOTES_DIR: undefined,
+  CLAUDE_PID: undefined,
+  AI_AGENT: undefined
+}
