@@ -12,6 +12,8 @@ export interface PairAgentView {
   sessionName: string
   /** Null until the agent's session is started. */
   sessionId: string | null
+  /** When the agent's session was started, in milliseconds. Null until then. */
+  startedAt: number | null
 }
 
 export interface PairView {
@@ -45,6 +47,8 @@ export type AgentState =
   | { kind: 'permission-prompt' }
   | { kind: 'failed'; reason: string }
   | { kind: 'stopped' }
+  /** The session is missing from the session list, past the grace after its start. */
+  | { kind: 'vanished' }
   | { kind: 'not-started' }
   | { kind: 'idle' }
 
@@ -55,6 +59,7 @@ export type PairPhase =
   | 'approved'
   | 'needs you'
   | 'permission prompt'
+  | 'session gone'
   | 'failed'
 
 export interface TimelineEntry {

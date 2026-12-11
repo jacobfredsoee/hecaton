@@ -5,25 +5,40 @@
 import type { AgentState, PairDescription, PairPhase, TimelineEntry } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
 
+/**
+ * How long a session may be missing from the session list after it was
+ * started before it counts as gone. A session just started can take a poll or
+ * two to be listed (design section 4); since the list includes stopped
+ * sessions, one missing for longer was removed or has died.
+ */
+export const UNLISTED_GRACE_MS = 45_000
+
 export interface DescribeAgent {
   id: string
   role: string
   /** Whether this agent's role is one whose approval counts. */
   approvalCounts: boolean
-  /** The agent's session as the session list reports it, or null when not started. */
-  session: { status: string | null; waitingFor: string | null } | null
+  /**
+   * The agent's session as the session list reports it; `unlisted` when it was
+   * started but is not in the list; null when it was never started.
+   */
+  session: { status: string | null; waitingFor: string | null } | 'unlisted' | null
+  /** When the session was started, in milliseconds. */
+  startedAt: number | null
 }
 
 export interface DescribeInput {
   agents: DescribeAgent[]
   events: TeamEvent[]
   maxRounds: number
+  /** The time now, in milliseconds. */
+  now: number
 }
 
 const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing'])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
 
-export function describePair({ agents, events, maxRounds }: DescribeInput): PairDescription {
+export function describePair({ agents, events, maxRounds, now }: DescribeInput): PairDescription {
   // Reports can arrive out of order; the time each was made decides.
   const ordered = events
     .map((event, index) => ({ event, index }))
@@ -67,7 +82,12 @@ export function describePair({ agents, events, maxRounds }: DescribeInput): Pair
   }
 
   const described = agents.map((agent) => {
-    const state = agentState(agent, lastByAgent.get(agent.id), rolesWhere(!agent.approvalCounts))
+    const state = agentState(
+      agent,
+      lastByAgent.get(agent.id),
+      rolesWhere(!agent.approvalCounts),
+      now
+    )
     return { id: agent.id, role: agent.role, state, label: stateLabel(state) }
   })
 
@@ -81,6 +101,7 @@ export function describePair({ agents, events, maxRounds }: DescribeInput): Pair
   if (described.some((agent) => agent.state.kind === 'permission-prompt'))
     phase = 'permission prompt'
   else if (question) phase = 'needs you'
+  else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (described.some((agent) => agent.state.kind === 'failed')) phase = 'failed'
   else if (pullRequest === null) phase = 'implementing'
   else if (!reviewedSinceUpdate) phase = 'in review'
@@ -100,11 +121,18 @@ export function describePair({ agents, events, maxRounds }: DescribeInput): Pair
 function agentState(
   agent: DescribeAgent,
   last: (TeamEvent & { kind: 'agent' }) | undefined,
-  waitsFor: string[]
+  waitsFor: string[],
+  now: number
 ): AgentState {
   // What the session list says about the session itself comes first: a
   // permission prompt always wins over the last reported state.
   if (agent.session === null) return { kind: 'not-started' }
+  if (agent.session === 'unlisted') {
+    // Not listed yet, just after its start, it counts as working. Missing
+    // for longer, it is gone, and the pair must not look healthy.
+    const missingFor = agent.startedAt === null ? Infinity : now - agent.startedAt
+    return missingFor < UNLISTED_GRACE_MS ? { kind: 'working' } : { kind: 'vanished' }
+  }
   if (agent.session.status === 'waiting' && agent.session.waitingFor === 'permission prompt') {
     return { kind: 'permission-prompt' }
   }
@@ -132,6 +160,8 @@ export function stateLabel(state: AgentState): string {
       return 'failed'
     case 'stopped':
       return 'stopped'
+    case 'vanished':
+      return 'session gone'
     case 'not-started':
       return 'not started'
     case 'idle':

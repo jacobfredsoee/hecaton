@@ -447,6 +447,11 @@ hand-off goes to the agent that reported the pull request.
 A stopped or vanished session is shown as such with a "Restart" action, which
 attaches to it again.
 
+The session list includes stopped sessions, so one that is missing from it has
+been removed or has died. A session just started can take a poll or two to be
+listed, so an agent's session counts as working for 45 seconds after its start
+and as vanished ("session gone") after that.
+
 ## 12. Event log and the report command
 
 Agents record what they are doing by running the report command. The exact

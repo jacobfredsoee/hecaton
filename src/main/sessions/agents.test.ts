@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
+import { UNLISTED_GRACE_MS } from '../pairs/describe'
 import { AgentService, badgeFor, chatNumber } from './agents'
 import { SESSION_ENV } from './runner'
 import { TerminalManager } from './terminals'
@@ -236,5 +237,57 @@ describe('AgentService', () => {
     await expect(service.stopSession('app', 'aaaaaaa3')).rejects.toThrow('No chat aaaaaaa3')
     await expect(service.removeSession('app', 'aaaaaaa3')).rejects.toThrow('No chat')
     expect(runner.sessions).toHaveLength(1)
+  })
+
+  it('shows a pair agent whose session is not listed as working for a grace, then as gone', async () => {
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn()
+      const startedAt = Date.now()
+      const service = new AgentService({
+        runner: new FakeSessionRunner(),
+        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+        onChange,
+        checkEnvironment: async () => [],
+        pairAgents: () => [
+          {
+            pairId: 'pair-1',
+            issueKey: 'o/app#3',
+            repo: 'o/app',
+            issueNumber: 3,
+            title: 'X',
+            branch: 'hecaton/3-x',
+            status: 'running',
+            agents: [
+              {
+                id: 'worker-1',
+                role: 'worker',
+                sessionId: 'bbbbbbb1',
+                startedAt,
+                approvalCounts: false
+              }
+            ],
+            createdAt: startedAt,
+            events: [],
+            maxRounds: 3
+          }
+        ]
+      })
+      await service.selectProject('app')
+      expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('working')
+
+      // The session list never changes, yet the view is sent again when the grace ends.
+      const sent = onChange.mock.calls.length
+      await vi.advanceTimersByTimeAsync(UNLISTED_GRACE_MS + 100)
+      expect(onChange.mock.calls.length).toBeGreaterThan(sent)
+      expect(onChange.mock.lastCall?.[0].pairs[0]).toMatchObject({
+        description: { phase: 'session gone' },
+        agents: [{ badge: 'session gone', stopped: false }]
+      })
+      service.stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

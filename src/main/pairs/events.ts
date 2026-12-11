@@ -14,7 +14,10 @@ export interface PairEventFollowerOptions {
 }
 
 export class PairEventFollower {
-  private readonly follows = new Map<string, { stop(): void; events: TeamEvent[] }>()
+  private readonly follows = new Map<
+    string,
+    { stop(): void; events: TeamEvent[]; pair: PairRecord }
+  >()
 
   constructor(private readonly options: PairEventFollowerOptions) {}
 
@@ -30,21 +33,27 @@ export class PairEventFollower {
     }
     for (const pair of active) {
       const id = key(projectId, pair.id)
-      if (this.follows.has(id)) continue
-      const agents: TeamAgents = Object.fromEntries(
-        pair.agents.map((agent) => [
-          agent.id,
-          {
-            role: agent.role,
-            token: agent.token,
-            approvalCounts: this.options.approvalCounts(agent.role)
-          }
-        ])
-      )
-      const follow = { stop: () => {}, events: [] as TeamEvent[] }
+      const followed = this.follows.get(id)
+      if (followed) {
+        // Reports are checked against the team as the record now has it, so
+        // agents added while the pair runs are known too.
+        followed.pair = pair
+        continue
+      }
+      const follow = { stop: () => {}, events: [] as TeamEvent[], pair }
       this.follows.set(id, follow)
       follow.stop = followEventLog(this.options.paths.eventLog(projectId, pair.id), {
-        agents,
+        agents: (): TeamAgents =>
+          Object.fromEntries(
+            follow.pair.agents.map((agent) => [
+              agent.id,
+              {
+                role: agent.role,
+                token: agent.token,
+                approvalCounts: this.options.approvalCounts(agent.role)
+              }
+            ])
+          ),
         pollMs: this.options.pollMs,
         onEvents: (events) => {
           follow.events.push(...events)

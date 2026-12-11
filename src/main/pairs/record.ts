@@ -15,6 +15,8 @@ const agentSchema = z.object({
   model: z.string().nullable(),
   sessionName: z.string(),
   sessionId: z.string().nullable(),
+  /** When the session was started. Records written before this was kept have none. */
+  startedAt: z.number().nullable().default(null),
   /** The agent's report token. A guard against mistakes, not a secret credential. */
   token: z.string()
 })
@@ -74,11 +76,12 @@ export function toPairView(pair: PairRecord): PairView {
     status: pair.status,
     error: pair.error,
     branch: pair.branch,
-    agents: pair.agents.map(({ id, role, sessionName, sessionId }) => ({
+    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt }) => ({
       id,
       role,
       sessionName,
-      sessionId
+      sessionId,
+      startedAt
     })),
     createdAt: pair.createdAt
   }

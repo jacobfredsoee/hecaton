@@ -4,7 +4,7 @@
 
 import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
 import type { TeamEvent } from '../events/log'
-import { describePair } from '../pairs/describe'
+import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
 import {
@@ -51,7 +51,15 @@ export interface PairAgentsSource {
   title: string
   branch: string | null
   status: PairAgentsView['status']
-  agents: { id: string; role: string; sessionId: string | null; approvalCounts: boolean }[]
+  agents: {
+    id: string
+    role: string
+    sessionId: string | null
+    /** When the session was started; the pair's own start for records that do not say. */
+    startedAt: number | null
+    approvalCounts: boolean
+  }[]
+  createdAt: number
   events: TeamEvent[]
   maxRounds: number
 }
@@ -66,6 +74,7 @@ export interface AgentServiceOptions {
   /** The project's running pairs, whose agents are listed under their issue. */
   pairAgents?(projectId: string): PairAgentsSource[]
   pollIntervalMs?: number
+  now?(): number
 }
 
 export class AgentService {
@@ -81,6 +90,8 @@ export class AgentService {
   /** When a stopped session was resumed. It shows as stopped until Claude Code catches up. */
   private readonly resumedAt = new Map<string, number>()
   private readonly poller: SessionPoller
+  /** Per project: a view to send again when a missing session's grace ends. */
+  private readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(private readonly options: AgentServiceOptions) {
     this.poller = new SessionPoller(options.runner, {
@@ -106,6 +117,8 @@ export class AgentService {
 
   stop(): void {
     this.poller.stop()
+    for (const timer of this.graceTimers.values()) clearTimeout(timer)
+    this.graceTimers.clear()
   }
 
   /** The project whose tab is selected. Its running sessions get terminals; others do not. */
@@ -306,16 +319,17 @@ export class AgentService {
           id: agent.id,
           role: agent.role,
           approvalCounts: agent.approvalCounts,
-          // A session just started may not be listed yet: count it as working.
+          startedAt: agent.startedAt ?? pair.createdAt,
           session: agent.sessionId
             ? session
               ? { status: session.status, waitingFor: session.waitingFor }
-              : { status: 'busy', waitingFor: null }
+              : ('unlisted' as const)
             : null
         }
       }),
       events: pair.events,
-      maxRounds: pair.maxRounds
+      maxRounds: pair.maxRounds,
+      now: this.now()
     })
     return {
       pairId: pair.pairId,
@@ -393,7 +407,39 @@ export class AgentService {
   }
 
   private emit(projectId: string): void {
-    if (this.options.project(projectId)) this.options.onChange(this.view(projectId))
+    if (!this.options.project(projectId)) return
+    this.options.onChange(this.view(projectId))
+    this.emitAfterGrace(projectId)
+  }
+
+  /**
+   * A pair agent whose session is not listed shows as working only for a
+   * grace after its start. Sends the view again when the first such grace
+   * ends, so it then shows as gone even if the session list never changes.
+   */
+  private emitAfterGrace(projectId: string): void {
+    if (this.graceTimers.has(projectId)) return
+    const now = this.now()
+    const ends = this.pairs(projectId).flatMap((pair) =>
+      pair.agents
+        .filter((agent) => agent.sessionId && !this.sessions.some((s) => s.id === agent.sessionId))
+        .map((agent) => (agent.startedAt ?? pair.createdAt) + UNLISTED_GRACE_MS)
+        .filter((end) => end > now)
+    )
+    if (ends.length === 0) return
+    const timer = setTimeout(
+      () => {
+        this.graceTimers.delete(projectId)
+        this.emit(projectId)
+      },
+      Math.min(...ends) - now + 50
+    )
+    timer.unref?.()
+    this.graceTimers.set(projectId, timer)
+  }
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now()
   }
 }
 

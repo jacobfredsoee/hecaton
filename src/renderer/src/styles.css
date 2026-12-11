@@ -738,6 +738,7 @@ body,
 }
 
 .agent-badge[data-badge='needs you'],
+.agent-badge[data-badge='session gone'],
 .agent-badge[data-badge='failed'] {
   color: #e8b37a;
   border-color: #6b4a2b;

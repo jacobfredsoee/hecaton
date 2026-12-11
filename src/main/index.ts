@@ -166,6 +166,7 @@ void app.whenReady().then(async () => {
             ...agent,
             approvalCounts: approvalCounts(agent.role)
           })),
+          createdAt: pair.createdAt,
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3
         }))
