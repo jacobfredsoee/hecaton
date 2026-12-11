@@ -439,6 +439,14 @@ hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-change
 It appends one JSON line and exits. It validates its arguments, stamps the time,
 and fails loudly on a mistake so the agent can correct itself.
 
+A report line holds `time`, `agent`, `role`, `type`, the type's fields and
+`token`, in that order. The app's own lines hold `time`, `"by": "app"`, `type`
+and any details. The command is built to one file, `out/cli/report.cjs`. A brief
+runs it with `node` in development and with the app's own binary in Node mode
+(`ELECTRON_RUN_AS_NODE=1`) in a packaged app. It never creates folders, and it
+writes each report with one append, so reports written at the same moment stay
+whole lines.
+
 **Event types reported by agents**
 
 | Type | Who | Meaning |

@@ -3,10 +3,12 @@
   "include": [
     "electron.vite.config.ts",
     "vitest.config.mts",
+    "vite.cli.config.mts",
     "playwright.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
+    "src/cli/**/*",
     "e2e/**/*",
     "test/**/*"
   ],
