@@ -4,10 +4,12 @@ import type { ProjectsState, ProjectView } from '../../../shared/projects'
 interface ProjectTabsProps {
   state: ProjectsState | null
   onOpenSettings(): void
+  /** How many things need you, by project id. */
+  needs: ReadonlyMap<string, number>
 }
 
 /** The project tabs across the top, with `+` to add one. */
-export function ProjectTabs({ state, onOpenSettings }: ProjectTabsProps): JSX.Element {
+export function ProjectTabs({ state, onOpenSettings, needs }: ProjectTabsProps): JSX.Element {
   const [removing, setRemoving] = useState<ProjectView | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -37,6 +39,11 @@ export function ProjectTabs({ state, onOpenSettings }: ProjectTabsProps): JSX.El
                 onClick={() => void window.hecaton.request('projects.select', { id: project.id })}
               >
                 {project.name}
+                {needs.get(project.id) ? (
+                  <span className="needs-count" aria-label={`${needs.get(project.id)} need you`}>
+                    {needs.get(project.id)}
+                  </span>
+                ) : null}
               </button>
               <button
                 type="button"

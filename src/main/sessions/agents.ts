@@ -454,6 +454,7 @@ export class AgentService {
         return [
           {
             sessionId: agent.sessionId,
+            agentId: agent.id,
             name: session?.name ?? agent.id,
             label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
             badge: described?.label ?? 'starting',

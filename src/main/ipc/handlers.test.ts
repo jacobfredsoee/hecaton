@@ -1,3 +1,4 @@
+import { NeedsService } from '../notifications/service'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -107,7 +108,13 @@ function setup(
     pickFolder: async () => (options.picked === undefined ? '/code/app' : options.picked),
     issues,
     agents,
-    pairs
+    pairs,
+    needs: new NeedsService({
+      collect: () => [],
+      notifier: { show: () => {}, setBadgeCount: () => {} },
+      onChange: () => {},
+      onOpen: () => {}
+    })
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })

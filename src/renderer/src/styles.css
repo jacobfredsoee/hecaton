@@ -747,3 +747,17 @@ body,
 .agent-badge[data-badge^='waiting for'] {
   color: var(--text-muted);
 }
+
+.needs-mark,
+.needs-count {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}

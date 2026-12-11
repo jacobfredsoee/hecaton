@@ -727,6 +727,25 @@ agent are raised when:
 
 Clicking a notification focuses the app on that agent's terminal.
 
+What needs you is worked out across all projects from the same agents views the
+window gets, by a pure function, every few seconds and whenever sessions or
+reports change:
+
+- a pair agent that reported `needs-you`, failed, is on a permission prompt,
+  or whose session is gone (only once the session list has loaded, see
+  [section 11](#11-pair-lifecycle))
+- one of your chats on a permission prompt
+- a pair at the round limit, whose review token file is missing, or whose
+  reviewer could not be started
+
+A pull request that GitHub has not confirmed yet is not listed: the app checks
+it again by itself.
+
+Each item is notified once, when it appears. It stays open, with no new
+notification, until it is resolved. If the same thing happens again later, that
+is a new item. The Dock badge is the number of open items. Each project tab
+shows its own count, and each agent that needs you has a mark.
+
 ## 18. Security
 
 The window contains terminals that run as you, so:

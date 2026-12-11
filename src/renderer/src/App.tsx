@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { PairStrip } from './agents/PairStrip'
@@ -9,6 +9,7 @@ import { SettingsDialog } from './projects/SettingsDialog'
 import { useProjects } from './projects/useProjects'
 import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
+import { useNeeds } from './useNeeds'
 
 type Selection = AgentSelection | { kind: 'dev'; terminalId: string }
 
@@ -20,6 +21,21 @@ export function App(): JSX.Element {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
+  const needs = useNeeds()
+  const needsByProject = new Map<string, number>()
+  for (const item of needs) {
+    needsByProject.set(item.projectId, (needsByProject.get(item.projectId) ?? 0) + 1)
+  }
+  const needsYou = new Set(needs.flatMap((item) => (item.sessionId ? [item.sessionId] : [])))
+
+  // A clicked notification: the main process selected its project; show its agent.
+  useEffect(
+    () =>
+      window.hecaton.subscribe('needs.open', ({ sessionId }) => {
+        if (sessionId) setSelection({ kind: 'agent', sessionId })
+      }),
+    []
+  )
 
   const agent =
     selection?.kind === 'agent'
@@ -40,7 +56,11 @@ export function App(): JSX.Element {
 
   return (
     <div className="app">
-      <ProjectTabs state={projects} onOpenSettings={() => setSettingsOpen(true)} />
+      <ProjectTabs
+        state={projects}
+        onOpenSettings={() => setSettingsOpen(true)}
+        needs={needsByProject}
+      />
       <ProjectBar state={projects} />
       <div className="panes">
         <AgentsPane
@@ -48,6 +68,7 @@ export function App(): JSX.Element {
           view={agents}
           selection={selection?.kind === 'dev' ? null : selection}
           onSelect={setSelection}
+          needsYou={needsYou}
         />
         <TerminalPane
           agentTerminalIds={agentTerminalIds(agents)}

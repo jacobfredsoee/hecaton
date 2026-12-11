@@ -1,0 +1,26 @@
+// What needs you: design section 17.
+
+export type NeedKind =
+  | 'needs-you'
+  | 'permission-prompt'
+  | 'round-limit'
+  | 'failed'
+  | 'session-gone'
+  | 'review-token-missing'
+
+/** One thing that needs you, open until it is resolved. */
+export interface NeedItem {
+  /** The same while the item stays open. An item that resolves and comes back is a new occurrence. */
+  key: string
+  projectId: string
+  kind: NeedKind
+  /** The session whose terminal to show, when there is one. */
+  sessionId: string | null
+  title: string
+  body: string
+}
+
+/** Everything that needs you, across all projects. */
+export interface NeedsView {
+  items: NeedItem[]
+}
