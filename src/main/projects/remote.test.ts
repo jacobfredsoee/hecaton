@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseGitHubRemote } from './remote'
+import { parseGitHubRemote, withoutCredentials } from './remote'
 
 describe('parseGitHubRemote', () => {
   it.each([
@@ -25,5 +25,38 @@ describe('parseGitHubRemote', () => {
     ['', 'Not a git remote URL: ']
   ])('refuses %j', (url, reason) => {
     expect(parseGitHubRemote(url)).toEqual({ ok: false, reason })
+  })
+})
+
+describe('credentials in remote URLs', () => {
+  it.each([
+    'https://x-access-token:ghp_SECRET123@github.com/owner/repo/extra',
+    'https://ghp_SECRET123@github.com/owner',
+    'ftp://user:ghp_SECRET123@host.example/x',
+    'https://user:ghp_SECRET123@gitlab.com/group/app.git',
+    'not a url //user:ghp_SECRET123@host/x',
+    'https://user:ghp_SECRET123@github.com/owner/%E0%A4%A'
+  ])('never puts them in a reason: %s', (url) => {
+    const result = parseGitHubRemote(url)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.reason).not.toContain('SECRET123')
+  })
+
+  it('reads owner and name from a credentialed GitHub URL without keeping the token', () => {
+    expect(parseGitHubRemote('https://x-access-token:ghp_SECRET123@github.com/o/r.git')).toEqual({
+      ok: true,
+      owner: 'o',
+      name: 'r'
+    })
+  })
+
+  it.each([
+    ['https://user:pw@github.com/o/r', 'https://github.com/o/r'],
+    ['https://token@github.com/o/r', 'https://github.com/o/r'],
+    ['https://github.com/o/r', 'https://github.com/o/r'],
+    ['token@github.com:o/r.git', 'github.com:o/r.git'],
+    ['/local/path.git', '/local/path.git']
+  ])('withoutCredentials(%j) is %j', (url, expected) => {
+    expect(withoutCredentials(url)).toBe(expected)
   })
 })

@@ -11,6 +11,7 @@ const NAME = /^[A-Za-z0-9_.-]+$/
  */
 export function parseGitHubRemote(url: string): ParsedRemote {
   const trimmed = url.trim()
+  const shown = withoutCredentials(trimmed)
   const scp = /^[^@/\s]+@([^:/\s]+):(.+)$/.exec(trimmed)
   let host: string
   let path: string
@@ -22,13 +23,17 @@ export function parseGitHubRemote(url: string): ParsedRemote {
     try {
       parsed = new URL(trimmed)
     } catch {
-      return { ok: false, reason: `Not a git remote URL: ${trimmed}` }
+      return { ok: false, reason: `Not a git remote URL: ${shown}` }
     }
     if (!['https:', 'http:', 'ssh:', 'git:'].includes(parsed.protocol)) {
-      return { ok: false, reason: `Unsupported remote URL: ${trimmed}` }
+      return { ok: false, reason: `Unsupported remote URL: ${shown}` }
     }
     host = parsed.hostname
-    path = decodeURIComponent(parsed.pathname)
+    try {
+      path = decodeURIComponent(parsed.pathname)
+    } catch {
+      return { ok: false, reason: `Not a GitHub repository URL: ${shown}` }
+    }
   }
 
   if (host.toLowerCase() !== 'github.com') {
@@ -37,7 +42,27 @@ export function parseGitHubRemote(url: string): ParsedRemote {
   const [owner, rawName, ...rest] = path.replace(/^\/+|\/+$/g, '').split('/')
   const name = rawName?.replace(/\.git$/, '')
   if (!owner || !name || rest.length > 0 || !NAME.test(owner) || !NAME.test(name)) {
-    return { ok: false, reason: `Not a GitHub repository URL: ${trimmed}` }
+    return { ok: false, reason: `Not a GitHub repository URL: ${shown}` }
   }
   return { ok: true, owner, name }
+}
+
+/**
+ * The URL with any user name and password removed, for showing and storing.
+ * Remote URLs can hold tokens (`https://x-access-token:ghp_...@github.com/...`),
+ * and no token may reach the app's data or logs.
+ */
+export function withoutCredentials(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.username || parsed.password) {
+      parsed.username = ''
+      parsed.password = ''
+      return parsed.href
+    }
+    if (url.includes('://')) return url
+  } catch {
+    // Not a URL git would parse as one. Strip anything that looks like user info.
+  }
+  return url.replace(/\/\/[^/\s]*@/g, '//').replace(/^[^@/\s:]+@(?=[^:/\s]+:)/, '')
 }

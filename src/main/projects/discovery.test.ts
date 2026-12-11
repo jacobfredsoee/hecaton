@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRepo, git, tempFolder } from '../../../test/helpers/git'
-import { discoverRepos } from './discovery'
+import { discoverRepos, mapLimit } from './discovery'
 
 let base: { path: string; cleanup(): void }
 beforeEach(() => {
@@ -128,5 +128,72 @@ describe('discoverRepos', () => {
       repos: [],
       unusable: [{ path: missing, folder: 'gone', reason: 'The folder does not exist' }]
     })
+  })
+})
+
+describe('discoverRepos when a repo fails', () => {
+  it('keeps a token in the origin URL out of the reason', async () => {
+    createRepo(join(base.path, 'leaky'), {
+      origin: 'https://x-access-token:ghp_SECRET123@github.com/owner/repo/extra',
+      originHead: 'main'
+    })
+    const { unusable } = await discoverRepos(base.path)
+    expect(unusable).toHaveLength(1)
+    expect(unusable[0]?.reason).toBe(
+      'Not a GitHub repository URL: https://github.com/owner/repo/extra'
+    )
+  })
+
+  it('shows what git said when it refuses a repo, and still reads the others', async () => {
+    createRepo(join(base.path, 'good'), {
+      origin: 'https://github.com/o/good.git',
+      originHead: 'main'
+    })
+    // A .git folder git does not accept as a repository.
+    mkdirSync(join(base.path, 'broken', '.git'), { recursive: true })
+
+    const { repos, unusable } = await discoverRepos(base.path)
+    expect(repos.map((repo) => repo.folder)).toEqual(['good'])
+    expect(unusable).toEqual([
+      {
+        path: join(base.path, 'broken'),
+        folder: 'broken',
+        reason: expect.stringMatching(/^git: fatal: not a git repository/)
+      }
+    ])
+  })
+
+  it('lists each repo as unusable when git cannot run, instead of failing', async () => {
+    createRepo(join(base.path, 'a'), { origin: 'https://github.com/o/a.git', originHead: 'main' })
+    const path = process.env['PATH']
+    process.env['PATH'] = base.path
+    try {
+      expect(await discoverRepos(base.path)).toEqual({
+        repos: [],
+        unusable: [{ path: join(base.path, 'a'), folder: 'a', reason: 'Command not found: git' }]
+      })
+    } finally {
+      process.env['PATH'] = path
+    }
+  })
+})
+
+describe('mapLimit', () => {
+  it('runs at most the limit at once and keeps the order', async () => {
+    let running = 0
+    let most = 0
+    const results = await mapLimit([5, 1, 4, 2, 3, 0, 6, 7, 8, 9], 3, async (n) => {
+      running++
+      most = Math.max(most, running)
+      await new Promise((done) => setTimeout(done, n))
+      running--
+      return n * 10
+    })
+    expect(results).toEqual([50, 10, 40, 20, 30, 0, 60, 70, 80, 90])
+    expect(most).toBe(3)
+  })
+
+  it('handles an empty list', async () => {
+    expect(await mapLimit([], 8, async () => 1)).toEqual([])
   })
 })

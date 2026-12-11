@@ -50,20 +50,38 @@ export async function discoverRepos(baseFolder: string): Promise<Discovery> {
   }
 
   const repos: Repo[] = []
-  for (const result of await Promise.all(candidates.map(readRepo))) {
+  for (const result of await mapLimit(candidates, GIT_PROCESSES_AT_ONCE, readRepoSafely)) {
     if ('reason' in result) unusable.push(result)
     else repos.push(result)
   }
   return { repos, unusable }
 }
 
+/** How many repos are read at once. A folder of hundreds of repos must not start hundreds of gits. */
+const GIT_PROCESSES_AT_ONCE = 8
+
+/** Reads one repo. Whatever goes wrong, it is that repo that is unusable, not the discovery. */
+async function readRepoSafely(path: string): Promise<Repo | UnusableRepo> {
+  try {
+    return await readRepo(path)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { path, folder: basename(path), reason: firstLine(message) }
+  }
+}
+
 async function readRepo(path: string): Promise<Repo | UnusableRepo> {
   const folder = basename(path)
-  const origin = await git(path, ['remote', 'get-url', 'origin'])
-  if (origin === null) {
-    return { path, folder, reason: 'It has no origin remote' }
+  const origin = await gitResult(path, ['remote', 'get-url', 'origin'])
+  if (!origin.ok) {
+    // "No such remote" is the usual case. Others, such as git refusing a repo
+    // owned by another user, are shown as git says them.
+    const reason = /no such remote/i.test(origin.stderr)
+      ? 'It has no origin remote'
+      : `git: ${firstLine(origin.stderr) || 'could not read the origin remote'}`
+    return { path, folder, reason }
   }
-  const remote = parseGitHubRemote(origin)
+  const remote = parseGitHubRemote(origin.stdout)
   if (!remote.ok) {
     return { path, folder, reason: remote.reason }
   }
@@ -97,13 +115,46 @@ async function readDefaultBranch(path: string): Promise<string | null> {
 
 /** Runs git in the folder. Returns trimmed stdout, or null when git says no. */
 async function git(cwd: string, args: string[]): Promise<string | null> {
+  const result = await gitResult(cwd, args)
+  return result.ok ? result.stdout : null
+}
+
+/** Runs git in the folder. A non-zero exit is an answer; anything else is thrown. */
+async function gitResult(
+  cwd: string,
+  args: string[]
+): Promise<{ ok: true; stdout: string } | { ok: false; stderr: string }> {
   try {
     const { stdout } = await run('git', args, { cwd, timeoutMs: 15_000 })
-    return stdout.trim()
+    return { ok: true, stdout: stdout.trim() }
   } catch (error) {
-    if (error instanceof CommandError && error.kind === 'exited') return null
+    if (error instanceof CommandError && error.kind === 'exited') {
+      return { ok: false, stderr: error.details.stderr?.trim() ?? '' }
+    }
     throw error
   }
+}
+
+function firstLine(text: string): string {
+  return text.trim().split('\n')[0]?.trim() ?? ''
+}
+
+/** Like Promise.all over `items`, with at most `limit` running at once. Keeps the order. */
+export async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await fn(items[index] as T)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }
 
 async function gitEntry(folder: string): Promise<'directory' | 'file' | 'none'> {

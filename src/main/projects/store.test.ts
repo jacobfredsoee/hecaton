@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
@@ -89,6 +89,17 @@ describe('ProjectStore', () => {
     })
   })
 
+  it('treats a folder reached through a symlink as the same project', async () => {
+    const real = join(dir.path, 'real')
+    const link = join(dir.path, 'link')
+    mkdirSync(real)
+    symlinkSync(real, link)
+    const { projects } = store()
+    await projects.add(real)
+    await projects.add(link)
+    expect(projects.state().projects.map((project) => project.baseFolder)).toEqual([real])
+  })
+
   it('keeps everything across a restart', async () => {
     const first = store().projects
     await first.add('/code/one')
@@ -154,10 +165,15 @@ describe('ProjectStore', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('could not be read'))
   })
 
-  it('writes changes in order', async () => {
+  it('saves the final state when changes overlap', async () => {
     const { projects } = store()
     await Promise.all([projects.add('/code/a'), projects.add('/code/b'), projects.add('/code/c')])
     const saved = JSON.parse(readFileSync(file, 'utf8'))
-    expect(saved.projects.map((project: { id: string }) => project.id)).toEqual(['a', 'b', 'c'])
+    expect(saved.projects.map((project: { id: string }) => project.id).sort()).toEqual([
+      'a',
+      'b',
+      'c'
+    ])
+    expect(saved.selectedProjectId).toBe(projects.state().selectedProjectId)
   })
 })

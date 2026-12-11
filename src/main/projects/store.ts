@@ -1,7 +1,7 @@
 // The project registry in projects.json: design sections 6 and 7. Every change
 // is written at once, atomically, and announced to the window.
 
-import { readFile, rename } from 'node:fs/promises'
+import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
 import type { ProjectsState, ProjectView } from '../../shared/projects'
@@ -118,7 +118,8 @@ export class ProjectStore {
 
   /** Adds a base folder as a project and selects it. A folder already added is just selected. */
   async add(baseFolder: string): Promise<ProjectView> {
-    const folder = resolve(baseFolder)
+    // The real path, so the same folder reached through a symlink is one project.
+    const folder = await realpath(resolve(baseFolder)).catch(() => resolve(baseFolder))
     const existing = this.registry.projects.find((project) => project.baseFolder === folder)
     if (existing) {
       this.registry.selectedProjectId = existing.id
@@ -168,8 +169,13 @@ export class ProjectStore {
     await this.save()
   }
 
+  /** Rescans every project, one at a time, so a start does not run git everywhere at once. */
   async rescanAll(): Promise<void> {
-    await Promise.all(this.registry.projects.map((project) => this.rescan(project.id)))
+    for (const { id } of [...this.registry.projects]) {
+      await this.rescan(id).catch((error: unknown) => {
+        this.options.log?.(`Rescanning ${id} failed: ${String(error)}`)
+      })
+    }
   }
 
   private uniqueId(name: string): string {
