@@ -5,6 +5,7 @@ import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
 import type { ProjectsState, ProjectView } from '../../shared/projects'
+import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
 import { discoverRepos, type Discovery } from './discovery'
 
@@ -48,9 +49,6 @@ const registrySchema = z.object({
 
 export type Project = z.infer<typeof projectSchema>
 type Registry = z.infer<typeof registrySchema>
-
-// Letters that Unicode does not split into a base letter and an accent.
-const LETTERS: Record<string, string> = { æ: 'ae', ø: 'o', œ: 'oe', ß: 'ss' }
 
 export class UnknownProjectError extends Error {
   constructor(readonly id: string) {
@@ -179,15 +177,7 @@ export class ProjectStore {
   }
 
   private uniqueId(name: string): string {
-    const slug =
-      name
-        .toLowerCase()
-        .replace(/[æøœß]/g, (letter) => LETTERS[letter] ?? letter)
-        .normalize('NFKD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 50) || 'project'
+    const slug = slugify(name, 50) || 'project'
     const taken = new Set(this.registry.projects.map((project) => project.id))
     let id = slug
     for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`
