@@ -23,11 +23,31 @@ export interface FakeCall {
   args: string[]
   cwd: string
   stdin: string
+  /** Claude Code session markers that were in the call's environment. */
+  markers: string[]
+}
+
+/** A background session as the fake `claude` keeps it. */
+export interface FakeSession {
+  id: string
+  name: string
+  cwd: string
+  kind: string
+  status?: string
+  state?: string
+  waitingFor?: string
+  [field: string]: unknown
 }
 
 export interface FakeScenario {
   /** The scenario folder (HECATON_FAKE_DIR). */
   dir: string
+  /** The fake `claude`'s background sessions. */
+  sessions(): FakeSession[]
+  /** Changes a fake session, as if Claude Code had moved on. */
+  updateSession(id: string, change: Partial<FakeSession>): void
+  /** Makes the fake `claude` refuse to start in these folders. */
+  untrust(...folders: string[]): void
   /** Environment changes that put the fakes first on the PATH. Pass as `run(..., { env })`. */
   env: Record<string, string>
   /** Every call the fakes received, in order. */
@@ -43,8 +63,30 @@ export function createFakeScenario(
   for (const [program, programRules] of Object.entries(rules)) {
     writeFileSync(join(dir, `${program}.json`), JSON.stringify(programRules))
   }
+  const sessionsFile = join(dir, 'claude-sessions.json')
+  const readSessions = (): { next: number; sessions: FakeSession[] } => {
+    try {
+      return JSON.parse(readFileSync(sessionsFile, 'utf8')) as {
+        next: number
+        sessions: FakeSession[]
+      }
+    } catch {
+      return { next: 1, sessions: [] }
+    }
+  }
   return {
     dir,
+    sessions: () => readSessions().sessions,
+    updateSession: (id, change) => {
+      const store = readSessions()
+      const session = store.sessions.find((candidate) => candidate.id === id)
+      if (!session) throw new Error(`No fake session ${id}`)
+      Object.assign(session, change)
+      writeFileSync(sessionsFile, JSON.stringify(store))
+    },
+    untrust: (...folders) => {
+      writeFileSync(join(dir, 'claude-untrusted.json'), JSON.stringify(folders))
+    },
     env: {
       PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
       HECATON_FAKE_DIR: dir

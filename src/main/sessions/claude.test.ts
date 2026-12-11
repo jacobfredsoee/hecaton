@@ -1,0 +1,148 @@
+import { realpathSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
+import { run, type RunOptions } from '../platform/exec'
+import { ClaudeBackgroundRunner } from './claude'
+import { SESSION_ENV, SessionStartError, WorkspaceNotTrustedError } from './runner'
+
+let scenario: FakeScenario | undefined
+afterEach(() => scenario?.cleanup())
+
+/** A runner whose `claude` is the fake. */
+function setup(): { runner: ClaudeBackgroundRunner; scenario: FakeScenario; cwd: string } {
+  scenario = createFakeScenario()
+  const fake = scenario
+  const runner = new ClaudeBackgroundRunner((command, args, options: RunOptions = {}) =>
+    run(command, args, { ...options, env: { ...options.env, ...fake.env } })
+  )
+  return { runner, scenario: fake, cwd: realpathSync(fake.dir) }
+}
+
+describe('ClaudeBackgroundRunner against the fake claude', () => {
+  it('starts a session with its name, brief and kickoff, and returns its id', async () => {
+    const { runner, scenario, cwd } = setup()
+    const id = await runner.start({
+      name: 'hecaton-app-app-3-worker',
+      cwd,
+      kickoff: 'Start on issue fredsoe-io/app#3.',
+      briefFile: '/tmp/brief.md'
+    })
+    expect(id).toMatch(/^[0-9a-f]{8}$/)
+    expect(scenario.calls().at(-1)).toMatchObject({
+      args: [
+        '--bg',
+        '--name',
+        'hecaton-app-app-3-worker',
+        '--append-system-prompt-file',
+        '/tmp/brief.md',
+        'Start on issue fredsoe-io/app#3.'
+      ],
+      cwd
+    })
+  })
+
+  it('lists only the app sessions, with their state as Claude Code reports it', async () => {
+    const { runner, scenario, cwd } = setup()
+    const worker = await runner.start({ name: 'hecaton-app-app-3-worker', cwd, kickoff: 'Go.' })
+    const reviewer = await runner.start({ name: 'hecaton-app-app-3-reviewer', cwd, kickoff: 'Go.' })
+    // A session someone started by hand, not by the app.
+    await run('claude', ['--bg', '--name', 'my-own-session', 'hi'], { env: scenario.env })
+    scenario.updateSession(reviewer, {
+      status: 'waiting',
+      state: 'blocked',
+      waitingFor: 'permission prompt'
+    })
+
+    const sessions = await runner.list()
+    expect(
+      sessions.map(({ id, name, status, state, waitingFor, kind, cwd: folder }) => ({
+        id,
+        name,
+        status,
+        state,
+        waitingFor,
+        kind,
+        cwd: folder
+      }))
+    ).toEqual([
+      {
+        id: worker,
+        name: 'hecaton-app-app-3-worker',
+        status: 'busy',
+        state: 'working',
+        waitingFor: null,
+        kind: 'background',
+        cwd
+      },
+      {
+        id: reviewer,
+        name: 'hecaton-app-app-3-reviewer',
+        status: 'waiting',
+        state: 'blocked',
+        waitingFor: 'permission prompt',
+        kind: 'background',
+        cwd
+      }
+    ])
+  })
+
+  it('stops and removes a session', async () => {
+    const { runner, scenario, cwd } = setup()
+    const id = await runner.start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hello.' })
+    await runner.stop(id)
+    expect(await runner.list()).toEqual([])
+    expect(scenario.sessions()).toMatchObject([{ id, state: 'done' }])
+    await runner.remove(id)
+    expect(scenario.sessions()).toEqual([])
+  })
+
+  it('reports a folder Claude Code does not trust yet, with the folder', async () => {
+    const { runner, scenario, cwd } = setup()
+    scenario.untrust(cwd)
+    const error = await runner
+      .start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hello.' })
+      .catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(WorkspaceNotTrustedError)
+    expect((error as WorkspaceNotTrustedError).folder).toBe(cwd)
+  })
+
+  it('starts sessions without the markers of a Claude Code session the app runs inside', async () => {
+    const { runner, scenario, cwd } = setup()
+    const saved = { ...process.env }
+    Object.assign(process.env, {
+      CLAUDECODE: '1',
+      CLAUDE_CODE_CHILD_SESSION: '1',
+      CLAUDE_CODE_MESSAGING_TOKEN: 'secret',
+      AI_AGENT: 'claude-code'
+    })
+    try {
+      const id = await runner.start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hello.' })
+      await runner.list()
+      await runner.stop(id)
+      expect(scenario.calls().map((call) => call.markers)).toEqual([[], [], []])
+    } finally {
+      process.env = saved
+    }
+  })
+
+  it('refuses a name without the prefix, a kickoff that looks like an option, and a bad id', async () => {
+    const { runner, cwd } = setup()
+    await expect(runner.start({ name: 'other', cwd, kickoff: 'Hi.' })).rejects.toThrow(
+      SessionStartError
+    )
+    await expect(
+      runner.start({ name: 'hecaton-x', cwd, kickoff: '--dangerously-skip-permissions' })
+    ).rejects.toThrow('must not start with a dash')
+    await expect(runner.stop('--all')).rejects.toThrow('Not a session id')
+    expect(() => runner.attachCommand('../x')).toThrow('Not a session id')
+  })
+
+  it('gives the attach command without the session markers', () => {
+    const { runner } = setup()
+    expect(runner.attachCommand('1bc2dc82')).toEqual({
+      command: 'claude',
+      args: ['attach', '1bc2dc82'],
+      env: SESSION_ENV
+    })
+  })
+})

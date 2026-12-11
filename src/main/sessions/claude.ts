@@ -1,0 +1,86 @@
+// The SessionRunner that drives Claude Code background sessions through the
+// `claude` command: design sections 4 and 9.
+
+import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
+import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+import {
+  SESSION_ENV,
+  SESSION_PREFIX,
+  SessionStartError,
+  WorkspaceNotTrustedError,
+  type AttachCommand,
+  type SessionInfo,
+  type SessionRunner,
+  type StartOptions
+} from './runner'
+
+type Run = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>
+
+const SESSION_ID = /^[0-9a-f]{8}$/
+
+export class ClaudeBackgroundRunner implements SessionRunner {
+  constructor(private readonly runCommand: Run = run) {}
+
+  async start({ name, cwd, kickoff, briefFile }: StartOptions): Promise<string> {
+    if (!name.startsWith(SESSION_PREFIX)) {
+      throw new SessionStartError(`A session name must start with ${SESSION_PREFIX}: ${name}`)
+    }
+    // A prompt that starts with a dash would be read as an option.
+    if (kickoff.trimStart().startsWith('-')) {
+      throw new SessionStartError('The kickoff prompt must not start with a dash')
+    }
+    const args = ['--bg', '--name', name]
+    if (briefFile) args.push('--append-system-prompt-file', briefFile)
+    args.push(kickoff)
+
+    let result: RunResult
+    try {
+      result = await this.claude(args, { cwd, timeoutMs: 60_000 })
+    } catch (error) {
+      if (error instanceof CommandError && error.kind === 'exited') {
+        const output = `${error.details.stdout ?? ''}\n${error.details.stderr ?? ''}`
+        const folder = parseNotTrusted(output)
+        if (folder) throw new WorkspaceNotTrustedError(folder)
+        throw new SessionStartError(`claude --bg failed: ${firstLine(output) || error.message}`)
+      }
+      throw error
+    }
+    const started = parseStartOutput(result.stdout) ?? parseStartOutput(result.stderr)
+    if (!started) {
+      throw new SessionStartError(
+        `claude --bg printed no session id: ${firstLine(result.stdout) || '(nothing)'}`
+      )
+    }
+    return started.id
+  }
+
+  async list(): Promise<SessionInfo[]> {
+    const { stdout } = await this.claude(['agents', '--json'], { timeoutMs: 15_000 })
+    return parseAgentsJson(stdout).filter((session) => session.name.startsWith(SESSION_PREFIX))
+  }
+
+  async stop(id: string): Promise<void> {
+    await this.claude(['stop', checkId(id)], { timeoutMs: 30_000 })
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.claude(['rm', checkId(id)], { timeoutMs: 30_000 })
+  }
+
+  attachCommand(id: string): AttachCommand {
+    return { command: 'claude', args: ['attach', checkId(id)], env: { ...SESSION_ENV } }
+  }
+
+  private claude(args: string[], options: RunOptions): Promise<RunResult> {
+    return this.runCommand('claude', args, { ...options, env: { ...SESSION_ENV, ...options.env } })
+  }
+}
+
+function checkId(id: string): string {
+  if (!SESSION_ID.test(id)) throw new Error(`Not a session id: ${JSON.stringify(id)}`)
+  return id
+}
+
+function firstLine(text: string): string {
+  return text.trim().split('\n')[0]?.trim() ?? ''
+}
