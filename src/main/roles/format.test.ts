@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest'
+import { parseRoleFile } from './format'
+
+const FACTS = {
+  name: 'reviewer',
+  title: 'Reviewer',
+  description: 'Reviews the pull request and gives a verdict',
+  'belongs-to': 'issue',
+  'started-by': 'app',
+  'edits-files': 'false',
+  'approval-counts': 'true',
+  skills: '[]'
+}
+
+function file(
+  facts: Record<string, string | undefined> = {},
+  brief = 'You are the reviewer for {{issue}} in {{repo}}.'
+): string {
+  const lines = Object.entries({ ...FACTS, ...facts })
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${value}`)
+  return `---\n${lines.join('\n')}\n---\n${brief}\n`
+}
+
+function error(text: string): string {
+  const result = parseRoleFile(text, 'reviewer.md')
+  if (result.ok) throw new Error('expected an error')
+  return result.error
+}
+
+describe('parseRoleFile', () => {
+  it('reads the facts and the brief, and lists the placeholders', () => {
+    expect(parseRoleFile(file(), 'reviewer.md')).toEqual({
+      ok: true,
+      role: {
+        name: 'reviewer',
+        title: 'Reviewer',
+        description: 'Reviews the pull request and gives a verdict',
+        belongsTo: 'issue',
+        startedBy: 'app',
+        editsFiles: false,
+        approvalCounts: true,
+        skills: [],
+        brief: 'You are the reviewer for {{issue}} in {{repo}}.',
+        placeholders: ['issue', 'repo']
+      }
+    })
+  })
+
+  it.each([
+    ['belongs-to', 'issue', { belongsTo: 'issue' }],
+    ['belongs-to', 'project', { belongsTo: 'project' }],
+    ['started-by', 'app', { startedBy: 'app' }],
+    ['started-by', 'you', { startedBy: 'you' }],
+    ['edits-files', 'true', { editsFiles: true }],
+    ['edits-files', 'false', { editsFiles: false }],
+    ['approval-counts', 'true', { approvalCounts: true }],
+    ['approval-counts', 'false', { approvalCounts: false }]
+  ])('accepts %s: %s', (key, value, expected) => {
+    const result = parseRoleFile(file({ [key]: value }), 'r.md')
+    expect(result).toMatchObject({ ok: true, role: expected })
+  })
+
+  it.each([
+    ['belongs-to', 'team', '"belongs-to" must be issue or project, not "team".'],
+    ['started-by', 'taskmaster', '"started-by" must be app or you, not "taskmaster".'],
+    ['edits-files', 'yes', '"edits-files" must be true or false, not "yes".'],
+    ['approval-counts', '1', '"approval-counts" must be true or false, not "1".'],
+    ['name', 'Reviewer', '"name" must be lower-case letters, digits and dashes, not "Reviewer".'],
+    [
+      'name',
+      'code_review',
+      '"name" must be lower-case letters, digits and dashes, not "code_review".'
+    ],
+    ['name', '-reviewer', '"name" must be lower-case letters, digits and dashes, not "-reviewer".'],
+    ['title', '""', '"title" needs a value.'],
+    ['skills', 'grill-me', '"skills" must be a list, for example [] or [grill-me].'],
+    ['skills', '[grill-me, "bad skill"]', '"bad skill" is not a skill name.'],
+    ['skills', '[grill-me', '"skills" opens a list with [ but does not close it with ].']
+  ])('refuses %s: %s', (key, value, message) => {
+    expect(error(file({ [key]: value }))).toBe(`reviewer.md: ${message}`)
+  })
+
+  it.each([
+    'name',
+    'title',
+    'description',
+    'belongs-to',
+    'started-by',
+    'edits-files',
+    'approval-counts'
+  ])('refuses a file without %s', (key) => {
+    expect(error(file({ [key]: undefined }))).toBe(`reviewer.md: The fact "${key}" is missing.`)
+  })
+
+  it('treats skills as optional, and reads both list forms', () => {
+    expect(parseRoleFile(file({ skills: undefined }), 'r.md')).toMatchObject({
+      ok: true,
+      role: { skills: [] }
+    })
+    expect(parseRoleFile(file({ skills: '[grill-me, "plugin:skill"]' }), 'r.md')).toMatchObject({
+      ok: true,
+      role: { skills: ['grill-me', 'plugin:skill'] }
+    })
+    const block = file({ skills: '' }).replace('skills: \n', 'skills:\n  - grill-me\n  - duo\n')
+    expect(parseRoleFile(block, 'r.md')).toMatchObject({
+      ok: true,
+      role: { skills: ['grill-me', 'duo'] }
+    })
+  })
+
+  it('catches an unknown fact, such as a typo', () => {
+    expect(error(file({ 'approval-count': 'true' }))).toBe(
+      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills.'
+    )
+  })
+
+  it('catches a fact given twice', () => {
+    expect(error(file().replace('title: Reviewer\n', 'title: Reviewer\ntitle: Again\n'))).toBe(
+      'reviewer.md: The fact "title" is given twice.'
+    )
+  })
+
+  it.each([
+    ['no facts block', 'Just a brief.', 'A role file starts with a line of three dashes'],
+    ['an unclosed facts block', '---\nname: x\n', 'The facts must end with a line of three dashes'],
+    [
+      'a line that is not a fact',
+      file().replace('title: Reviewer', 'title Reviewer'),
+      'Line 3: write each fact as "name: value".'
+    ],
+    [
+      'a stray list item',
+      file().replace('title: Reviewer', '  - item'),
+      'a list item must follow a fact'
+    ],
+    ['an empty brief', file({}, ''), 'The brief, below the facts, is empty.']
+  ])('explains %s', (_label, text, message) => {
+    expect(error(text)).toContain(message)
+  })
+
+  it('reads quoted values, comments, a byte order mark and Windows line endings', () => {
+    const text =
+      `\uFEFF${file({ title: '"Code reviewer: strict"' }).replace('name: reviewer', '# the id\nname: reviewer')}`.replace(
+        /\n/g,
+        '\r\n'
+      )
+    expect(parseRoleFile(text, 'r.md')).toMatchObject({
+      ok: true,
+      role: { title: 'Code reviewer: strict' }
+    })
+  })
+})

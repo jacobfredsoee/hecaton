@@ -1,0 +1,166 @@
+// Loading roles: the built-in ones from resources/roles/ and your own from
+// roles/ in the app's data folder (design sections 6 and 13). A file that
+// breaks a rule is listed as invalid with the reason. It is never loaded, and
+// never silently dropped.
+
+import { watch, type FSWatcher } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseRoleFile, type RoleFile } from './format'
+
+export type RoleSource = 'built-in' | 'yours'
+
+export interface LoadedRole extends RoleFile {
+  source: RoleSource
+  file: string
+}
+
+export interface InvalidRole {
+  source: RoleSource
+  file: string
+  reason: string
+}
+
+export interface LoadedRoles {
+  roles: LoadedRole[]
+  invalid: InvalidRole[]
+}
+
+/**
+ * Names your own roles may not take, besides the built-in ones. `chat` would
+ * give the same session names as chat sessions (`hecaton-<project>-chat-<n>`).
+ */
+export const RESERVED_NAMES: readonly string[] = ['chat']
+
+/** The beta rules for your own roles (decision 21). Null when the role keeps them. */
+export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>): string | null {
+  if (builtInNames.has(role.name)) {
+    return `"${role.name}" is the name of a built-in role. Choose another name.`
+  }
+  if (RESERVED_NAMES.includes(role.name)) {
+    return `"${role.name}" is reserved. Choose another name.`
+  }
+  if (role.belongsTo !== 'project') {
+    return 'In the beta your own roles must have "belongs-to: project".'
+  }
+  if (role.startedBy !== 'you') {
+    return 'In the beta your own roles must have "started-by: you".'
+  }
+  if (role.approvalCounts) {
+    return 'In the beta your own roles must have "approval-counts: false".'
+  }
+  return null
+}
+
+/** Reads both folders and applies every rule. Missing folders have no roles. */
+export async function loadRoles(builtInDir: string, userDir: string): Promise<LoadedRoles> {
+  const roles: LoadedRole[] = []
+  const invalid: InvalidRole[] = []
+
+  for (const { file, text } of await readRoleFiles(builtInDir)) {
+    const parsed = parseRoleFile(text, file)
+    if (!parsed.ok) invalid.push({ source: 'built-in', file, reason: parsed.error })
+    else if (roles.some((role) => role.name === parsed.role.name)) {
+      invalid.push({
+        source: 'built-in',
+        file,
+        reason: `${file}: another built-in role is named "${parsed.role.name}".`
+      })
+    } else roles.push({ ...parsed.role, source: 'built-in', file })
+  }
+
+  const builtInNames = new Set(roles.map((role) => role.name))
+  for (const { file, text } of await readRoleFiles(userDir)) {
+    const parsed = parseRoleFile(text, file)
+    if (!parsed.ok) {
+      invalid.push({ source: 'yours', file, reason: parsed.error })
+      continue
+    }
+    const broken = betaRuleBroken(parsed.role, builtInNames)
+    if (broken) {
+      invalid.push({ source: 'yours', file, reason: `${file}: ${broken}` })
+    } else if (roles.some((role) => role.name === parsed.role.name)) {
+      invalid.push({
+        source: 'yours',
+        file,
+        reason: `${file}: another of your roles is named "${parsed.role.name}".`
+      })
+    } else {
+      roles.push({ ...parsed.role, source: 'yours', file })
+    }
+  }
+  return { roles, invalid }
+}
+
+async function readRoleFiles(dir: string): Promise<{ file: string; text: string }[]> {
+  let names: string[]
+  try {
+    names = (await readdir(dir)).filter((name) => name.endsWith('.md')).sort()
+  } catch {
+    return []
+  }
+  const files: { file: string; text: string }[] = []
+  for (const name of names) {
+    try {
+      files.push({ file: name, text: await readFile(join(dir, name), 'utf8') })
+    } catch {
+      // Gone between listing and reading; the next load sees the folder as it is.
+    }
+  }
+  return files
+}
+
+export interface RoleLibraryOptions {
+  builtInDir: string
+  userDir: string
+  /** Called with the roles after every load that changed them. */
+  onChange?(roles: LoadedRoles): void
+  /** How long to wait after a file change before loading, so a save is read once. */
+  debounceMs?: number
+}
+
+/** The roles, kept current: reloaded when a file in your roles folder changes, and on demand. */
+export class RoleLibrary {
+  private current: LoadedRoles = { roles: [], invalid: [] }
+  private watcher: FSWatcher | undefined
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private last = ''
+
+  constructor(private readonly options: RoleLibraryOptions) {}
+
+  get roles(): LoadedRoles {
+    return structuredClone(this.current)
+  }
+
+  role(name: string): LoadedRole | undefined {
+    return structuredClone(this.current.roles.find((role) => role.name === name))
+  }
+
+  /** Loads both folders now. */
+  async reload(): Promise<LoadedRoles> {
+    const loaded = await loadRoles(this.options.builtInDir, this.options.userDir)
+    this.current = loaded
+    const serialized = JSON.stringify(loaded)
+    if (serialized !== this.last) {
+      this.last = serialized
+      this.options.onChange?.(structuredClone(loaded))
+    }
+    return structuredClone(loaded)
+  }
+
+  /** Loads, then watches your roles folder. The folder must exist. */
+  async start(): Promise<void> {
+    await this.reload()
+    this.watcher = watch(this.options.userDir, () => {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(() => void this.reload(), this.options.debounceMs ?? 100)
+    })
+    this.watcher.on('error', () => {})
+  }
+
+  stop(): void {
+    clearTimeout(this.timer)
+    this.watcher?.close()
+    this.watcher = undefined
+  }
+}
