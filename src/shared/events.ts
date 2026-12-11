@@ -1,0 +1,78 @@
+// The event log: design section 12. The report command and the app's reader
+// share these definitions, so a report the command accepts is one the app reads.
+
+/** Events agents report with `hecaton-report`. */
+export const AGENT_EVENT_TYPES = [
+  'implementing',
+  'checks',
+  'pr-opened',
+  'addressing-feedback',
+  'pr-updated',
+  'reviewing',
+  'verdict',
+  'waiting',
+  'needs-you',
+  'failed'
+] as const
+
+/** Events the app writes to the same log. */
+export const APP_EVENT_TYPES = [
+  'started',
+  'reviewer-started',
+  'handoff-delivered',
+  'merged',
+  'cleaned',
+  'stopped'
+] as const
+
+export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number]
+export type AppEventType = (typeof APP_EVENT_TYPES)[number]
+
+export type ReportField = 'pr' | 'sha' | 'verdict' | 'question' | 'reason'
+
+/** The flags each agent event type requires. No other flags are allowed with it. */
+export const REQUIRED_FIELDS: Record<AgentEventType, readonly ReportField[]> = {
+  implementing: [],
+  checks: [],
+  'pr-opened': ['pr', 'sha'],
+  'addressing-feedback': [],
+  'pr-updated': ['pr', 'sha'],
+  reviewing: [],
+  verdict: ['verdict', 'sha'],
+  waiting: [],
+  'needs-you': ['question'],
+  failed: ['reason']
+}
+
+/** Event types only a role whose approval counts may report (design section 12). */
+export const APPROVAL_EVENT_TYPES: readonly AgentEventType[] = ['verdict']
+
+export type Verdict = 'approve' | 'request-changes'
+
+/** One agent's report, as one JSON line in the log. */
+export interface AgentEventLine {
+  time: string
+  agent: string
+  role: string
+  type: AgentEventType
+  pr?: number
+  sha?: string
+  verdict?: Verdict
+  question?: string
+  reason?: string
+  token: string
+}
+
+/** One of the app's own events, as one JSON line in the log. */
+export interface AppEventLine {
+  time: string
+  by: 'app'
+  type: AppEventType
+  /** Details, such as the agent a hand-off was delivered to. */
+  [field: string]: unknown
+}
+
+export const MAX_LINE_TEXT = 300
+
+/** Role names and agent ids: lower-case letters, digits and dashes. */
+export const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/

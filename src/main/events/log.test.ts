@@ -1,0 +1,205 @@
+import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
+import { appendAppEvent, followEventLog, parseEventLog, type TeamAgents } from './log'
+import { newToken } from './tokens'
+
+const agents: TeamAgents = {
+  'worker-1': { role: 'worker', token: 'w0rkert0ken00000', approvalCounts: false },
+  'reviewer-1': { role: 'reviewer', token: 'rev1ewert0ken000', approvalCounts: true }
+}
+
+function line(fields: Record<string, unknown>): string {
+  return JSON.stringify({ time: '2026-12-11T18:00:00.000Z', ...fields })
+}
+
+describe('parseEventLog', () => {
+  it('reads agent and app events, without the tokens', () => {
+    const text = [
+      line({
+        agent: 'worker-1',
+        role: 'worker',
+        type: 'pr-opened',
+        pr: 12,
+        sha: 'abc1234',
+        token: 'w0rkert0ken00000'
+      }),
+      line({ by: 'app', type: 'handoff-delivered', to: 'reviewer-1' }),
+      line({
+        agent: 'reviewer-1',
+        role: 'reviewer',
+        type: 'verdict',
+        verdict: 'approve',
+        sha: 'abc1234',
+        token: 'rev1ewert0ken000'
+      })
+    ].join('\n')
+    const { events, badLines } = parseEventLog(text, agents)
+    expect(badLines).toBe(0)
+    expect(events).toEqual([
+      {
+        kind: 'agent',
+        line: {
+          time: '2026-12-11T18:00:00.000Z',
+          agent: 'worker-1',
+          role: 'worker',
+          type: 'pr-opened',
+          pr: 12,
+          sha: 'abc1234'
+        },
+        rejected: null
+      },
+      {
+        kind: 'app',
+        line: {
+          time: '2026-12-11T18:00:00.000Z',
+          by: 'app',
+          type: 'handoff-delivered',
+          to: 'reviewer-1'
+        }
+      },
+      {
+        kind: 'agent',
+        line: {
+          time: '2026-12-11T18:00:00.000Z',
+          agent: 'reviewer-1',
+          role: 'reviewer',
+          type: 'verdict',
+          verdict: 'approve',
+          sha: 'abc1234'
+        },
+        rejected: null
+      }
+    ])
+  })
+
+  it('skips and counts bad lines, never failing', () => {
+    const text = [
+      'not json',
+      line({ agent: 'worker-1', role: 'worker', type: 'celebrating', token: 'w0rkert0ken00000' }),
+      line({ by: 'someone', type: 'merged' }),
+      '{"half": ',
+      line({ agent: 'worker-1', role: 'worker', type: 'checks', token: 'w0rkert0ken00000' }),
+      ''
+    ].join('\n')
+    const { events, badLines } = parseEventLog(text, agents)
+    expect(badLines).toBe(4)
+    expect(events).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      'a token that does not match the agent',
+      { agent: 'worker-1', role: 'worker', type: 'checks', token: 'someoneelse00000' },
+      'wrong-token'
+    ],
+    [
+      'an agent the team does not have',
+      { agent: 'intruder', role: 'worker', type: 'checks', token: 'w0rkert0ken00000' },
+      'unknown-agent'
+    ],
+    [
+      'a role that is not the agent role',
+      { agent: 'worker-1', role: 'reviewer', type: 'reviewing', token: 'w0rkert0ken00000' },
+      'wrong-role'
+    ],
+    [
+      'a verdict from a role whose approval does not count',
+      {
+        agent: 'worker-1',
+        role: 'worker',
+        type: 'verdict',
+        verdict: 'approve',
+        sha: 'abc1234',
+        token: 'w0rkert0ken00000'
+      },
+      'not-allowed'
+    ],
+    [
+      'a prototype key as agent',
+      { agent: '__proto__', role: 'worker', type: 'checks', token: 'x' },
+      'unknown-agent'
+    ]
+  ])('rejects %s', (_label, fields, reason) => {
+    const { events } = parseEventLog(line(fields), agents)
+    expect(events).toMatchObject([{ kind: 'agent', rejected: reason }])
+  })
+})
+
+describe('appendAppEvent', () => {
+  let dir: { path: string; cleanup(): void }
+  beforeEach(() => {
+    dir = tempFolder('hecaton-events-')
+  })
+  afterEach(() => dir.cleanup())
+
+  it('appends the app event as one line, creating the file with mode 0600', async () => {
+    const path = join(dir.path, 'events', 'app', 'pair-1.jsonl')
+    const now = () => new Date('2026-12-11T18:00:00.000Z')
+    await appendAppEvent(path, 'started', { agent: 'worker-1' }, now)
+    await appendAppEvent(path, 'stopped', {}, now)
+    expect(readFileSync(path, 'utf8')).toBe(
+      '{"agent":"worker-1","time":"2026-12-11T18:00:00.000Z","by":"app","type":"started"}\n' +
+        '{"time":"2026-12-11T18:00:00.000Z","by":"app","type":"stopped"}\n'
+    )
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+  })
+})
+
+describe('followEventLog', () => {
+  let dir: { path: string; cleanup(): void }
+  beforeEach(() => {
+    dir = tempFolder('hecaton-follow-')
+  })
+  afterEach(() => dir.cleanup())
+
+  it('emits what is there, then each line as it is appended, waiting for whole lines', async () => {
+    const path = join(dir.path, 'team.jsonl')
+    writeFileSync(path, `${line({ by: 'app', type: 'started' })}\n`)
+    const seen: string[] = []
+    const stop = followEventLog(path, {
+      agents,
+      pollMs: 50,
+      onEvents: (events) => seen.push(...events.map((event) => event.line.type))
+    })
+    await vi.waitFor(() => expect(seen).toEqual(['started']))
+
+    const next = line({
+      agent: 'worker-1',
+      role: 'worker',
+      type: 'implementing',
+      token: 'w0rkert0ken00000'
+    })
+    appendFileSync(path, next.slice(0, 20))
+    await new Promise((done) => setTimeout(done, 200))
+    expect(seen).toEqual(['started'])
+    appendFileSync(path, `${next.slice(20)}\n${line({ by: 'app', type: 'merged' })}\n`)
+    await vi.waitFor(() => expect(seen).toEqual(['started', 'implementing', 'merged']))
+    stop()
+  })
+
+  it('waits for a log that does not exist yet, and reports bad lines', async () => {
+    const path = join(dir.path, 'later.jsonl')
+    const seen: string[] = []
+    const onBadLines = vi.fn()
+    const stop = followEventLog(path, {
+      agents: () => agents,
+      pollMs: 50,
+      onEvents: (events) => seen.push(...events.map((event) => event.line.type)),
+      onBadLines
+    })
+    writeFileSync(path, `garbage\n${line({ by: 'app', type: 'cleaned' })}\n`)
+    await vi.waitFor(() => expect(seen).toEqual(['cleaned']))
+    expect(onBadLines).toHaveBeenCalledWith(1)
+    stop()
+  })
+})
+
+describe('newToken', () => {
+  it('makes a different 32-character hex token each time', () => {
+    const tokens = new Set(Array.from({ length: 50 }, newToken))
+    expect(tokens.size).toBe(50)
+    for (const token of tokens) expect(token).toMatch(/^[0-9a-f]{32}$/)
+  })
+})

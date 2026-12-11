@@ -1,0 +1,197 @@
+// Reading, following and writing a team's event log: design section 12. One
+// log per team; every agent in the team writes to it with the report command,
+// and the app writes its own events.
+
+import { open, stat } from 'node:fs/promises'
+import { watch, type FSWatcher } from 'node:fs'
+import { z } from 'zod'
+import {
+  AGENT_EVENT_TYPES,
+  APP_EVENT_TYPES,
+  APPROVAL_EVENT_TYPES,
+  type AgentEventLine,
+  type AppEventLine,
+  type AppEventType
+} from '../../shared/events'
+import { appendPrivateFile } from '../platform/files'
+
+/** The agents of a team, as the team record lists them. */
+export interface TeamAgents {
+  [agentId: string]: {
+    role: string
+    token: string
+    /** Whether this agent's role is one whose approval counts (a role fact). */
+    approvalCounts: boolean
+  }
+}
+
+export type RejectReason = 'unknown-agent' | 'wrong-token' | 'wrong-role' | 'not-allowed'
+
+export type TeamEvent =
+  | { kind: 'agent'; line: Omit<AgentEventLine, 'token'>; rejected: RejectReason | null }
+  | { kind: 'app'; line: AppEventLine }
+
+export interface ParsedLog {
+  events: TeamEvent[]
+  /** Lines that were not a valid event. They are skipped, never fatal. */
+  badLines: number
+}
+
+const agentLineSchema = z.object({
+  time: z.string(),
+  agent: z.string(),
+  role: z.string(),
+  type: z.enum(AGENT_EVENT_TYPES),
+  pr: z.number().int().positive().optional(),
+  sha: z.string().optional(),
+  verdict: z.enum(['approve', 'request-changes']).optional(),
+  question: z.string().optional(),
+  reason: z.string().optional(),
+  token: z.string()
+})
+
+const appLineSchema = z.looseObject({
+  time: z.string(),
+  by: z.literal('app'),
+  type: z.enum(APP_EVENT_TYPES)
+})
+
+/** Parses one line. Null for a line that is not a valid event. */
+export function parseEventLine(text: string, agents: TeamAgents): TeamEvent | null {
+  let json: unknown
+  try {
+    json = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const app = appLineSchema.safeParse(json)
+  if (app.success) return { kind: 'app', line: app.data as AppEventLine }
+  const agent = agentLineSchema.safeParse(json)
+  if (!agent.success) return null
+  const { token, ...line } = agent.data
+  return { kind: 'agent', line, rejected: checkAgentLine(agent.data, token, agents) }
+}
+
+// The token guards against mistakes, such as a worker reporting a verdict. It
+// is not a security boundary: everything runs as one user.
+function checkAgentLine(
+  line: AgentEventLine,
+  token: string,
+  agents: TeamAgents
+): RejectReason | null {
+  const agent = Object.hasOwn(agents, line.agent) ? agents[line.agent] : undefined
+  if (!agent) return 'unknown-agent'
+  if (agent.token !== token) return 'wrong-token'
+  if (agent.role !== line.role) return 'wrong-role'
+  if (APPROVAL_EVENT_TYPES.includes(line.type) && !agent.approvalCounts) return 'not-allowed'
+  return null
+}
+
+/** Parses a whole log. Bad lines are counted and skipped. */
+export function parseEventLog(text: string, agents: TeamAgents): ParsedLog {
+  const events: TeamEvent[] = []
+  let badLines = 0
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    const event = parseEventLine(line, agents)
+    if (event) events.push(event)
+    else badLines++
+  }
+  return { events, badLines }
+}
+
+/** Appends one of the app's own events. The file is created with mode 0600. */
+export async function appendAppEvent(
+  path: string,
+  type: AppEventType,
+  details: Record<string, unknown> = {},
+  now: () => Date = () => new Date()
+): Promise<void> {
+  const line: AppEventLine = { ...details, time: now().toISOString(), by: 'app', type }
+  await appendPrivateFile(path, `${JSON.stringify(line)}\n`)
+}
+
+export interface FollowOptions {
+  agents: TeamAgents | (() => TeamAgents)
+  onEvents(events: TeamEvent[]): void
+  onBadLines?(count: number): void
+  /** How often to look for new lines when the file system gives no notice. */
+  pollMs?: number
+}
+
+/**
+ * Follows a log: reads what is there, then every line appended after. A line
+ * is only read once it is complete. Returns a function that stops following.
+ */
+export function followEventLog(path: string, options: FollowOptions): () => void {
+  let offset = 0
+  let partial = ''
+  let reading: Promise<void> | null = null
+  let again = false
+  let stopped = false
+  const agents = (): TeamAgents =>
+    typeof options.agents === 'function' ? options.agents() : options.agents
+
+  const readNew = async (): Promise<void> => {
+    let size: number
+    try {
+      size = (await stat(path)).size
+    } catch {
+      return // Not written yet.
+    }
+    if (size < offset) {
+      // The file was replaced or cut. Start over.
+      offset = 0
+      partial = ''
+    }
+    if (size === offset) return
+    const handle = await open(path, 'r')
+    try {
+      const buffer = Buffer.alloc(size - offset)
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
+      offset += bytesRead
+      const text = partial + buffer.subarray(0, bytesRead).toString('utf8')
+      const lines = text.split('\n')
+      partial = lines.pop() ?? ''
+      const parsed = parseEventLog(lines.join('\n'), agents())
+      if (!stopped && parsed.events.length > 0) options.onEvents(parsed.events)
+      if (!stopped && parsed.badLines > 0) options.onBadLines?.(parsed.badLines)
+    } finally {
+      await handle.close()
+    }
+  }
+
+  // Reads never overlap; a change during a read means one more read after it.
+  const check = (): void => {
+    if (stopped) return
+    if (reading) {
+      again = true
+      return
+    }
+    reading = readNew()
+      .catch(() => {})
+      .finally(() => {
+        reading = null
+        if (again) {
+          again = false
+          check()
+        }
+      })
+  }
+
+  let watcher: FSWatcher | undefined
+  try {
+    watcher = watch(path, () => check())
+    watcher.on('error', () => {})
+  } catch {
+    // The file may not exist yet; polling covers it.
+  }
+  const timer = setInterval(check, options.pollMs ?? 500)
+  check()
+
+  return () => {
+    stopped = true
+    clearInterval(timer)
+    watcher?.close()
+  }
+}
