@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { IssueRow } from '../shared/issues'
 import { SlotManager } from './checkouts/slots'
 import type { ReportRuntime } from './events/command'
+import { PairEventFollower } from './pairs/events'
 import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
 import { RoleLibrary } from './roles/loader'
@@ -117,7 +118,14 @@ void app.whenReady().then(async () => {
     return manager
   }
 
-  const services: { pairs?: PairService } = {}
+  const approvalCounts = (role: string): boolean =>
+    roleLibrary.roles.roles.find((candidate) => candidate.name === role)?.approvalCounts ?? false
+  const services: { pairs?: PairService; agents?: AgentService } = {}
+  const follower = new PairEventFollower({
+    paths,
+    approvalCounts,
+    onChange: (projectId) => services.agents?.notify(projectId)
+  })
   const pairsOf = (projectId: string) =>
     [...(services.pairs?.view(projectId).pairs ?? [])].sort((a, b) => a.createdAt - b.createdAt)
 
@@ -149,14 +157,21 @@ void app.whenReady().then(async () => {
         .map((pair) => ({
           pairId: pair.id,
           issueKey: pair.issueKey,
+          repo: pair.repo,
           issueNumber: pair.issueNumber,
           title: pair.title,
           branch: pair.branch,
           status: pair.status,
-          agents: pair.agents
+          agents: pair.agents.map((agent) => ({
+            ...agent,
+            approvalCounts: approvalCounts(agent.role)
+          })),
+          events: follower.events(projectId, pair.id),
+          maxRounds: findProject(projectId)?.settings.maxRounds ?? 3
         }))
   })
   agents = agentService
+  services.agents = agentService
 
   const pairService = new PairService({
     paths,
@@ -174,6 +189,7 @@ void app.whenReady().then(async () => {
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)
+      void pairService.records(projectId).then((records) => follower.sync(projectId, records))
       void agentService.refresh()
     }
   })
@@ -191,7 +207,12 @@ void app.whenReady().then(async () => {
       if (selected && key !== listedFor) void issues.refresh(selected.id)
       listedFor = key
       // Load the project's pair records before its agents and issues are shown.
-      if (selected) void pairService.records(selected.id).then(() => issues.notify(selected.id))
+      if (selected) {
+        void pairService.records(selected.id).then((records) => {
+          follower.sync(selected.id, records)
+          issues.notify(selected.id)
+        })
+      }
       void agentService.selectProject(state.selectedProjectId)
     },
     log: (message) => console.warn(message)

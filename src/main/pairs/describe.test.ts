@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest'
+import type { TeamEvent } from '../events/log'
+import { describePair, type DescribeAgent } from './describe'
+
+const busy = { status: 'busy', waitingFor: null }
+const idle = { status: 'idle', waitingFor: null }
+
+function agents(change: Partial<Record<string, Partial<DescribeAgent>>> = {}): DescribeAgent[] {
+  return [
+    { id: 'worker-1', role: 'worker', approvalCounts: false, session: busy, ...change['worker-1'] },
+    {
+      id: 'reviewer-1',
+      role: 'reviewer',
+      approvalCounts: true,
+      session: idle,
+      ...change['reviewer-1']
+    }
+  ]
+}
+
+let clock = 0
+function at(): string {
+  clock += 1
+  return new Date(Date.UTC(2026, 11, 11, 18, 0, clock)).toISOString()
+}
+
+function report(
+  agent: string,
+  type: string,
+  fields: Record<string, unknown> = {},
+  rejected: string | null = null
+): TeamEvent {
+  const role = agent.split('-')[0] ?? ''
+  return {
+    kind: 'agent',
+    line: { time: at(), agent, role, type, ...fields } as never,
+    rejected: rejected as never
+  }
+}
+
+function app(type: string): TeamEvent {
+  return { kind: 'app', line: { time: at(), by: 'app', type } as never }
+}
+
+describe('describePair', () => {
+  it('describes a pair that has just started', () => {
+    const description = describePair({
+      agents: agents({ 'reviewer-1': { session: null } }),
+      events: [app('started'), report('worker-1', 'implementing')],
+      maxRounds: 3
+    })
+    expect(description).toMatchObject({
+      phase: 'implementing',
+      question: null,
+      pullRequest: null,
+      round: { current: 1, max: 3 },
+      rejected: 0
+    })
+    expect(description.agents.map((agent) => agent.label)).toEqual(['working', 'not started'])
+    expect(description.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'Pair started'],
+      ['worker-1', 'started working']
+    ])
+  })
+
+  it('follows a pull request through review, changes and approval', () => {
+    const events = [
+      report('worker-1', 'implementing'),
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting')
+    ]
+    let d = describePair({ agents: agents(), events, maxRounds: 3 })
+    expect(d).toMatchObject({ phase: 'in review', pullRequest: 12 })
+    expect(d.agents[0]?.label).toBe('waiting for reviewer')
+
+    events.push(report('reviewer-1', 'reviewing'))
+    events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }))
+    events.push(report('reviewer-1', 'waiting'))
+    d = describePair({ agents: agents(), events, maxRounds: 3 })
+    expect(d).toMatchObject({ phase: 'changes requested', round: { current: 2, max: 3 } })
+    expect(d.agents[1]?.label).toBe('waiting for worker')
+
+    events.push(report('worker-1', 'addressing-feedback'))
+    expect(describePair({ agents: agents(), events, maxRounds: 3 }).agents[0]?.label).toBe(
+      'working'
+    )
+
+    events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }))
+    expect(describePair({ agents: agents(), events, maxRounds: 3 }).phase).toBe('in review')
+
+    events.push(report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'bbb2222' }))
+    d = describePair({ agents: agents(), events, maxRounds: 3 })
+    expect(d).toMatchObject({ phase: 'approved', round: { current: 2 } })
+    expect(d.timeline.at(-1)).toMatchObject({ agent: 'reviewer-1', text: 'approved' })
+  })
+
+  it('shows the question when an agent needs you', () => {
+    const d = describePair({
+      agents: agents(),
+      events: [report('worker-1', 'needs-you', { question: 'Include archived rows?' })],
+      maxRounds: 3
+    })
+    expect(d).toMatchObject({
+      phase: 'needs you',
+      question: { agent: 'worker-1', text: 'Include archived rows?' }
+    })
+    expect(d.agents[0]?.label).toBe('needs you')
+  })
+
+  it('lets a permission prompt win over the last reported state', () => {
+    const d = describePair({
+      agents: agents({
+        'worker-1': { session: { status: 'waiting', waitingFor: 'permission prompt' } }
+      }),
+      events: [report('worker-1', 'needs-you', { question: 'x?' })],
+      maxRounds: 3
+    })
+    expect(d.phase).toBe('permission prompt')
+    expect(d.agents[0]?.label).toBe('permission prompt')
+  })
+
+  it('ignores rejected reports, and counts them', () => {
+    const d = describePair({
+      agents: agents(),
+      events: [
+        report('worker-1', 'implementing'),
+        report('worker-1', 'verdict', { verdict: 'approve', sha: 'x' }, 'not-allowed'),
+        report('reviewer-1', 'pr-opened', { pr: 99, sha: 'x' }, 'wrong-token')
+      ],
+      maxRounds: 3
+    })
+    expect(d).toMatchObject({ phase: 'implementing', pullRequest: null, rejected: 2 })
+    expect(d.timeline).toHaveLength(1)
+  })
+
+  it('orders reports by when they were made, not when they were read', () => {
+    const opened = report('worker-1', 'pr-opened', { pr: 7, sha: 'a' })
+    const started = report('worker-1', 'implementing')
+    // `started` was made after `opened`, but read first.
+    const d = describePair({ agents: agents(), events: [started, opened], maxRounds: 3 })
+    expect(d.timeline.map((entry) => entry.text)).toEqual(['opened PR #7', 'started working'])
+    expect(d.agents[0]?.label).toBe('working')
+  })
+
+  it('shows a failed agent and a stopped session', () => {
+    const d = describePair({
+      agents: agents({ 'reviewer-1': { session: { status: null, waitingFor: null } } }),
+      events: [report('worker-1', 'failed', { reason: 'No simulator' })],
+      maxRounds: 3
+    })
+    expect(d.phase).toBe('failed')
+    expect(d.agents.map((agent) => agent.label)).toEqual(['failed', 'stopped'])
+  })
+
+  it('words waiting from the roles waited for, for a team of any size', () => {
+    const team: DescribeAgent[] = [
+      { id: 'worker-1', role: 'worker', approvalCounts: false, session: idle },
+      { id: 'reviewer-1', role: 'reviewer', approvalCounts: true, session: idle },
+      { id: 'tester-1', role: 'tester', approvalCounts: true, session: idle }
+    ]
+    const d = describePair({
+      agents: team,
+      events: [report('worker-1', 'pr-opened', { pr: 3, sha: 'a' })],
+      maxRounds: 5
+    })
+    expect(d.agents[0]?.label).toBe('waiting for reviewer and tester')
+  })
+
+  it('never shows a round past the maximum', () => {
+    const events = [1, 2, 3, 4].map(() =>
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+    )
+    expect(describePair({ agents: agents(), events, maxRounds: 3 }).round).toEqual({
+      current: 3,
+      max: 3
+    })
+  })
+})

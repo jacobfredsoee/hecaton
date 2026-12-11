@@ -690,3 +690,59 @@ body,
 .pair-group .agent {
   padding-left: 18px;
 }
+
+.pair-strip {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pair-question {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid #6b4a2b;
+  border-radius: 4px;
+  color: #e8b37a;
+}
+
+.pair-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+
+.pair-phase {
+  color: var(--text);
+}
+
+.pair-facts a {
+  color: var(--text);
+}
+
+.pair-rejected {
+  color: #f28b82;
+}
+
+.pair-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60px;
+  overflow-y: auto;
+}
+
+.agent-badge[data-badge='needs you'],
+.agent-badge[data-badge='failed'] {
+  color: #e8b37a;
+  border-color: #6b4a2b;
+}
+
+.agent-badge[data-badge^='waiting for'] {
+  color: var(--text-muted);
+}

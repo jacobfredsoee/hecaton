@@ -3,6 +3,8 @@
 // the window can rebuild everything after a reload.
 
 import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
+import type { TeamEvent } from '../events/log'
+import { describePair } from '../pairs/describe'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
 import {
@@ -40,15 +42,18 @@ export interface AgentProject {
   baseFolder: string
 }
 
-/** A pair as the agents pane needs it, from the pair records. */
+/** A pair as the agents pane needs it, from the pair records and its event log. */
 export interface PairAgentsSource {
   pairId: string
   issueKey: string
+  repo: string
   issueNumber: number
   title: string
   branch: string | null
   status: PairAgentsView['status']
-  agents: { id: string; role: string; sessionId: string | null }[]
+  agents: { id: string; role: string; sessionId: string | null; approvalCounts: boolean }[]
+  events: TeamEvent[]
+  maxRounds: number
 }
 
 export interface AgentServiceOptions {
@@ -135,29 +140,7 @@ export class AgentService {
     return {
       projectId,
       agents,
-      pairs: this.pairs(projectId).map((pair) => ({
-        pairId: pair.pairId,
-        issueKey: pair.issueKey,
-        issueNumber: pair.issueNumber,
-        title: pair.title,
-        branch: pair.branch,
-        status: pair.status,
-        agents: pair.agents.flatMap((agent) => {
-          if (!agent.sessionId) return []
-          const session = this.sessions.find((candidate) => candidate.id === agent.sessionId)
-          return [
-            {
-              sessionId: agent.sessionId,
-              name: session?.name ?? agent.id,
-              label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
-              // A session just started may not be listed yet.
-              badge: session ? badgeFor(session) : 'starting',
-              terminalId: this.attached.get(agent.sessionId) ?? null,
-              stopped: session?.status === null
-            }
-          ]
-        })
-      })),
+      pairs: this.pairs(projectId).map((pair) => this.pairView(pair)),
       trust,
       problems: this.problems.get(projectId) ?? null,
       error: this.errors.get(projectId) ?? null
@@ -311,6 +294,59 @@ export class AgentService {
     } catch {
       // Already gone.
     }
+  }
+
+  private pairView(pair: PairAgentsSource): PairAgentsView {
+    const sessionOf = (sessionId: string | null) =>
+      sessionId ? this.sessions.find((candidate) => candidate.id === sessionId) : undefined
+    const description = describePair({
+      agents: pair.agents.map((agent) => {
+        const session = sessionOf(agent.sessionId)
+        return {
+          id: agent.id,
+          role: agent.role,
+          approvalCounts: agent.approvalCounts,
+          // A session just started may not be listed yet: count it as working.
+          session: agent.sessionId
+            ? session
+              ? { status: session.status, waitingFor: session.waitingFor }
+              : { status: 'busy', waitingFor: null }
+            : null
+        }
+      }),
+      events: pair.events,
+      maxRounds: pair.maxRounds
+    })
+    return {
+      pairId: pair.pairId,
+      issueKey: pair.issueKey,
+      repo: pair.repo,
+      issueNumber: pair.issueNumber,
+      title: pair.title,
+      branch: pair.branch,
+      status: pair.status,
+      description,
+      agents: pair.agents.flatMap((agent) => {
+        if (!agent.sessionId) return []
+        const session = sessionOf(agent.sessionId)
+        const described = description.agents.find((candidate) => candidate.id === agent.id)
+        return [
+          {
+            sessionId: agent.sessionId,
+            name: session?.name ?? agent.id,
+            label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
+            badge: described?.label ?? 'starting',
+            terminalId: this.attached.get(agent.sessionId) ?? null,
+            stopped: session?.status === null
+          }
+        ]
+      })
+    }
+  }
+
+  /** Sends the project's agents again, for example when a pair's event log grew. */
+  notify(projectId: string): void {
+    this.emit(projectId)
   }
 
   private pairs(projectId: string): PairAgentsSource[] {

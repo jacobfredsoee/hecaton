@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
+import { PairStrip } from './agents/PairStrip'
 import { IssuesPane } from './issues/IssuesPane'
 import { ProjectBar } from './projects/ProjectBar'
 import { ProjectTabs } from './projects/ProjectTabs'
@@ -24,6 +25,12 @@ export function App(): JSX.Element {
     selection?.kind === 'agent'
       ? ([...(agents?.agents ?? []), ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])].find(
           (candidate) => candidate.sessionId === selection.sessionId
+        ) ?? null)
+      : null
+  const selectedPair =
+    selection?.kind === 'agent'
+      ? (agents?.pairs.find((pair) =>
+          pair.agents.some((candidate) => candidate.sessionId === selection.sessionId)
         ) ?? null)
       : null
   const visibleAgentTerminalId =
@@ -60,6 +67,7 @@ export function App(): JSX.Element {
           }
           visibleDevTerminalId={selection?.kind === 'dev' ? selection.terminalId : null}
           onSelectDevTerminal={(id) => setSelection(id ? { kind: 'dev', terminalId: id } : null)}
+          strip={selectedPair ? <PairStrip pair={selectedPair} /> : null}
         />
         <IssuesPane projectId={projectId} />
       </div>

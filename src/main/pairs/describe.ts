@@ -1,0 +1,184 @@
+// Where a pair stands: a pure function over its event log and its sessions
+// (design sections 11 and 12, decision 8). Built over the team's list of
+// agents, however many there are, and worded from roles, never from names.
+
+import type { AgentState, PairDescription, PairPhase, TimelineEntry } from '../../shared/pairs'
+import type { TeamEvent } from '../events/log'
+
+export interface DescribeAgent {
+  id: string
+  role: string
+  /** Whether this agent's role is one whose approval counts. */
+  approvalCounts: boolean
+  /** The agent's session as the session list reports it, or null when not started. */
+  session: { status: string | null; waitingFor: string | null } | null
+}
+
+export interface DescribeInput {
+  agents: DescribeAgent[]
+  events: TeamEvent[]
+  maxRounds: number
+}
+
+const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing'])
+const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
+
+export function describePair({ agents, events, maxRounds }: DescribeInput): PairDescription {
+  // Reports can arrive out of order; the time each was made decides.
+  const ordered = events
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
+    .map(({ event }) => event)
+  const accepted = ordered.filter((event) => event.kind === 'app' || event.rejected === null)
+  const rejected = ordered.length - accepted.length
+
+  // Who each agent waits for: those that do the work wait for those whose
+  // approval counts, and the other way round.
+  const rolesWhere = (approvalCounts: boolean): string[] => [
+    ...new Set(
+      agents.filter((agent) => agent.approvalCounts === approvalCounts).map((agent) => agent.role)
+    )
+  ]
+
+  let pullRequest: number | null = null
+  let requestedChanges = 0
+  let lastVerdict: 'approve' | 'request-changes' | null = null
+  let reviewedSinceUpdate = false
+  const lastByAgent = new Map<string, TeamEvent & { kind: 'agent' }>()
+  const timeline: TimelineEntry[] = []
+
+  for (const event of accepted) {
+    if (event.kind === 'app') {
+      timeline.push({ time: event.line.time, agent: null, text: appText(event.line.type) })
+      continue
+    }
+    const { line } = event
+    lastByAgent.set(line.agent, event)
+    if ((line.type === 'pr-opened' || line.type === 'pr-updated') && line.pr !== undefined) {
+      pullRequest = line.pr
+      reviewedSinceUpdate = false
+    }
+    if (line.type === 'verdict') {
+      lastVerdict = line.verdict ?? null
+      reviewedSinceUpdate = true
+      if (line.verdict === 'request-changes') requestedChanges++
+    }
+    timeline.push({ time: line.time, agent: line.agent, text: agentText(line) })
+  }
+
+  const described = agents.map((agent) => {
+    const state = agentState(agent, lastByAgent.get(agent.id), rolesWhere(!agent.approvalCounts))
+    return { id: agent.id, role: agent.role, state, label: stateLabel(state) }
+  })
+
+  const asking = described.find((agent) => agent.state.kind === 'needs-you')
+  const question =
+    asking && asking.state.kind === 'needs-you'
+      ? { agent: asking.id, text: asking.state.question }
+      : null
+
+  let phase: PairPhase
+  if (described.some((agent) => agent.state.kind === 'permission-prompt'))
+    phase = 'permission prompt'
+  else if (question) phase = 'needs you'
+  else if (described.some((agent) => agent.state.kind === 'failed')) phase = 'failed'
+  else if (pullRequest === null) phase = 'implementing'
+  else if (!reviewedSinceUpdate) phase = 'in review'
+  else phase = lastVerdict === 'approve' ? 'approved' : 'changes requested'
+
+  return {
+    phase,
+    agents: described,
+    question,
+    pullRequest,
+    round: { current: Math.min(requestedChanges + 1, Math.max(maxRounds, 1)), max: maxRounds },
+    timeline,
+    rejected
+  }
+}
+
+function agentState(
+  agent: DescribeAgent,
+  last: (TeamEvent & { kind: 'agent' }) | undefined,
+  waitsFor: string[]
+): AgentState {
+  // What the session list says about the session itself comes first: a
+  // permission prompt always wins over the last reported state.
+  if (agent.session === null) return { kind: 'not-started' }
+  if (agent.session.status === 'waiting' && agent.session.waitingFor === 'permission prompt') {
+    return { kind: 'permission-prompt' }
+  }
+  if (agent.session.status === null) return { kind: 'stopped' }
+  if (!last) return agent.session.status === 'busy' ? { kind: 'working' } : { kind: 'idle' }
+  const { line } = last
+  if (line.type === 'needs-you') return { kind: 'needs-you', question: line.question ?? '' }
+  if (line.type === 'failed') return { kind: 'failed', reason: line.reason ?? '' }
+  if (line.type === 'waiting' || HANDOFF.has(line.type)) return { kind: 'waiting', for: waitsFor }
+  if (WORKING.has(line.type)) return { kind: 'working' }
+  return { kind: 'idle' }
+}
+
+export function stateLabel(state: AgentState): string {
+  switch (state.kind) {
+    case 'working':
+      return 'working'
+    case 'waiting':
+      return state.for.length > 0 ? `waiting for ${state.for.join(' and ')}` : 'waiting'
+    case 'needs-you':
+      return 'needs you'
+    case 'permission-prompt':
+      return 'permission prompt'
+    case 'failed':
+      return 'failed'
+    case 'stopped':
+      return 'stopped'
+    case 'not-started':
+      return 'not started'
+    case 'idle':
+      return 'idle'
+  }
+}
+
+function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string {
+  switch (line.type) {
+    case 'implementing':
+      return 'started working'
+    case 'checks':
+      return 'is running the checks'
+    case 'pr-opened':
+      return `opened PR #${line.pr}`
+    case 'addressing-feedback':
+      return 'is addressing the review'
+    case 'pr-updated':
+      return `pushed to PR #${line.pr}`
+    case 'reviewing':
+      return 'started reviewing'
+    case 'verdict':
+      return line.verdict === 'approve' ? 'approved' : 'requested changes'
+    case 'waiting':
+      return 'is waiting'
+    case 'needs-you':
+      return `asks: ${line.question}`
+    case 'failed':
+      return `failed: ${line.reason}`
+  }
+}
+
+function appText(type: string): string {
+  switch (type) {
+    case 'started':
+      return 'Pair started'
+    case 'reviewer-started':
+      return 'Reviewer started'
+    case 'handoff-delivered':
+      return 'Hand-off delivered'
+    case 'merged':
+      return 'Merged'
+    case 'cleaned':
+      return 'Cleaned up'
+    case 'stopped':
+      return 'Pair stopped'
+    default:
+      return type
+  }
+}

@@ -1,70 +1,9 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
-import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { git } from '../test/helpers/git'
 import { launchApp } from './launch'
-
-const GITHUB = 'https://github.com/fredsoe-io/app.git'
-
-function issue(number: number, title: string, body = '') {
-  return {
-    number,
-    title,
-    body,
-    labels: [],
-    url: `https://github.com/fredsoe-io/app/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`
-  }
-}
-
-/**
- * A project whose repo names GitHub as its origin but fetches from a local
- * bare repository, so the app runs real git with no network.
- */
-function setup(): {
-  base: { path: string; cleanup(): void }
-  work: string
-  scenario: FakeScenario
-} {
-  const base = tempFolder('hecaton-pair-')
-  const origin = createRepoWithOrigin(base.path)
-  git(origin.work, 'remote', 'set-url', 'origin', GITHUB)
-  git(origin.work, 'config', `url.${origin.origin}.insteadOf`, GITHUB)
-  const scenario = createFakeScenario({
-    gh: [
-      {
-        argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify([
-          issue(3, 'Mirror figure'),
-          issue(4, 'Detailed map', 'Blocked by #5'),
-          issue(5, 'Map data'),
-          issue(6, 'Check-in')
-        ])
-      },
-      { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
-    ]
-  })
-  return { base, work: origin.work, scenario }
-}
-
-async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-  await page.getByRole('button', { name: 'Add project' }).click()
-}
-
-function item(page: Page, group: string, title: string) {
-  return page
-    .getByRole('region', { name: 'Issues' })
-    .getByRole('region', { name: group })
-    .getByRole('listitem')
-    .filter({ hasText: title })
-}
+import { addProject, item, setup } from './pair-setup'
 
 test('starts a pair, shows the worker under its issue, refuses a second at the cap, and stops it', async () => {
   const { base, work, scenario } = setup()
