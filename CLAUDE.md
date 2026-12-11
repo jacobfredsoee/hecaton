@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+Hecaton is a desktop app (Electron, TypeScript) that runs worker and reviewer
+Claude Code sessions on GitHub issues, from start to merge, and shows every
+session in a terminal inside the app.
+
+**Read [`docs/design.md`](docs/design.md) before working on any issue.** It is
+the source of truth for what the app does and why. If an issue and the design
+disagree, say so on the issue instead of guessing. If your change alters a
+decision, update the design in the same pull request.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `docs/design.md` | The design: decisions, architecture, protocol |
+| `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `briefs`, `pairs`, `ipc` |
+| `src/preload/` | The small typed API exposed to the window |
+| `src/renderer/` | The window: React |
+| `src/shared/` | Types shared by main process and window |
+| `src/cli/` | The report command that agents run |
+| `resources/briefs/` | Role brief templates |
+| `test/fakes/bin/` | Fake `claude` and `gh` programs for tests |
+| `e2e/` | Playwright tests that launch the real app |
+
+This layout is created by the first issues. Keep to it.
+
+## Pre-PR checks
+
+These gate CI. Run them before pushing:
+
+```sh
+npm ci
+npm run typecheck && npm run lint && npm run format:check && npm run test && npm run e2e
+```
+
+If `format:check` fails, run `npm run format` and check again. The scripts are
+created by the scaffold issue; keep this section exact when they change.
+
+## Conventions
+
+- **One issue, one pull request.** Branch off `main`.
+- **Conventional Commits with a scope** naming the module: `feat(forge): ...`,
+  `fix(pairs): ...`, `feat(ui): ...`, `chore(ci): ...`. Put the issue in the
+  subject `(#NN)` and `Closes #NN` in the pull request body.
+- **After a merge, unblock what it unblocked.** Remove the `blocked` label from
+  every open issue whose "Blocked by" issues are now all closed.
+- **Labels:** `blocked` means waiting on another issue. `needs:jacob` means
+  waiting on Jacob; do not pick those up.
+- **App text is English.** No em-dashes in text the user sees.
+- **Small modules with plain data.** Decisions (gates, the reconciler, parsers)
+  are pure functions that take data and return data, so they can be unit tested
+  without Electron.
+
+## Rules that protect the design
+
+- **Only `src/main/platform/` spawns processes** or contains OS-specific code.
+  Everything else goes through it.
+- **Commands are run with an argument array**, never a shell string. Text from
+  GitHub (titles, branch names, bodies) must never reach a shell.
+- **`Forge` and `SessionRunner` are interfaces.** Code outside `forge/` and
+  `sessions/` never calls `gh` or `claude` directly.
+- **The window holds no truth.** It renders what the main process sends over the
+  typed IPC contract and sends user actions back.
+- **Window security settings stay on:** `contextIsolation: true`,
+  `nodeIntegration: false`, `sandbox: true`, no remote content, links open in
+  the system browser. The app never opens a network port.
+- **The app types into a session only when that session is `idle`.** Never when
+  it is `waiting`: a carriage return would answer its permission prompt.
+- **No tokens in the repo, the app's data or its logs.**
+
+## Testing
+
+- Unit and integration tests: Vitest. End-to-end: Playwright launching the app.
+- **No test calls the real `claude` or `gh`.** Use the fakes in
+  `test/fakes/bin/` or the in-memory fakes of the interfaces. Tests must pass
+  with no login and no network.
+- Git behaviour is tested against temporary repositories created in the test.
+
+## Checking against the real Claude Code
+
+Some issues ask for a hand check of real Claude Code behaviour.
+
+- Use a throwaway background session whose name starts with `hecaton-probe-`,
+  with a prompt that touches no files.
+- Stop and remove it afterwards (`claude stop <id>`, `claude rm <id>`).
+- Never type into, stop or remove a session you did not start for the check.
+- Record what you found in `docs/design.md`, section 4, with the Claude Code
+  version and the date.
+
+## Guardrails
+
+- Never `git push` to `main`. Push a branch and open a pull request.
+- Do not bypass hooks (`--no-verify`) or skip the pre-PR checks.
