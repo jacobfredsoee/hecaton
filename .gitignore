@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+out/
+dist/
+release/
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# Local overrides and secrets: never commit
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+mise.local.toml
+.mise.local.toml
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS
+.DS_Store

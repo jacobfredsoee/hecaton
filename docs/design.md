@@ -1,0 +1,585 @@
+# Hecaton design
+
+Hecaton is a desktop app that runs Claude Code sessions on your issues. You pick
+an issue, it starts a **worker** and a **reviewer** session for it, they take
+the issue to an approved pull request, and the app merges it. You watch and talk
+to every session in a terminal inside the app.
+
+The name is short for the Hecatoncheires, the hundred-handed giants of Greek
+myth: many hands on the work at once.
+
+This document is the source of truth for what the app does and why. It records
+the decisions from the design interview on 2026-12-11. If an issue and this
+document disagree, raise it; if a decision changes, change this document in the
+same pull request.
+
+## Contents
+
+1. [Goals and limits](#1-goals-and-limits)
+2. [Vocabulary](#2-vocabulary)
+3. [Decisions](#3-decisions)
+4. [What is verified about Claude Code](#4-what-is-verified-about-claude-code)
+5. [Architecture](#5-architecture)
+6. [Data on disk](#6-data-on-disk)
+7. [Projects and repos](#7-projects-and-repos)
+8. [Issues and "Blocked by"](#8-issues-and-blocked-by)
+9. [Sessions](#9-sessions)
+10. [Checkout slots](#10-checkout-slots)
+11. [Pair lifecycle](#11-pair-lifecycle)
+12. [Event log and the report command](#12-event-log-and-the-report-command)
+13. [Role briefs](#13-role-briefs)
+14. [Whose approval counts](#14-whose-approval-counts)
+15. [Merging](#15-merging)
+16. [The window](#16-the-window)
+17. [Notifications](#17-notifications)
+18. [Security](#18-security)
+19. [Testing](#19-testing)
+20. [Stack and tooling](#20-stack-and-tooling)
+21. [After the beta](#21-after-the-beta)
+
+## 1. Goals and limits
+
+**Goals**
+
+- Pick an issue and get a worker and a reviewer working on it, with no terminal
+  juggling.
+- See every session's state at a glance, and know immediately when one needs
+  you.
+- Talk to any session in a real Claude Code terminal inside the app.
+- Merge with a button, or automatically, behind gates that are checked in code.
+- Work for any project: a single repo (memini) or a folder of several repos
+  (finansberegner).
+
+**The beta target.** The first milestone is a beta that can build the rest of
+Hecaton through itself: add this repo as a project, start a pair on an issue,
+get it reviewed, merge it. Everything in [section 21](#21-after-the-beta) is
+built after that point and will be refined in a second design talk.
+
+**Limits of the first version**
+
+- Runs on one computer, for one person. No accounts, no network access to the
+  app.
+- macOS first. Windows and WSL are a later goal, so platform-specific code stays
+  in one module ([section 5](#5-architecture)).
+- GitHub only, reached through the `gh` command. Other forges are a later goal,
+  so forge access stays behind one interface.
+- One issue is one repo and one pull request.
+
+## 2. Vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| Project | A base folder you added to the app. Projects are isolated: nothing is shared between them. |
+| Repo | A git repository in a project: the base folder itself, or a direct child folder. |
+| Issue key | `owner/repo#number`. Unique across a project's repos. |
+| Role | `worker`, `reviewer`, later `planner`. |
+| Session | One Claude Code background session, started and owned by the app. |
+| Pair | The worker and reviewer sessions for one issue, plus their checkout and event log. |
+| Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
+| Event log | An append-only file per pair where agents and the app record what happened. |
+| Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted). |
+| Gate | A condition that must hold before a merge. |
+| Role brief | The instructions a session gets for its role. The successor of the `duo` skill. |
+
+## 3. Decisions
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 1 | The app manages the machine it runs on. Only the laptop is built now. | Memini's reviewer needs the simulators, which only exist there. |
+| 2 | A project is a base folder. Its repos are the folder itself or its direct children. All sessions start in the base folder. | Sessions then get the base folder's memory and settings, and can read every repo. |
+| 3 | One pair takes one issue in one repo and opens one pull request. Other repos are read-only context. | The whole protocol (verdict, CI, merge) is defined per pull request. |
+| 4 | A worker that needs a change in another repo files an issue there, adds a "Blocked by" line to its own issue, reports it, and stops. | Keeps every pair inside one repo. |
+| 5 | "Blocked by" always locks the merge. It also locks the start, with a "start anyway" override. | Merging early breaks production in projects that deploy on merge; starting early only risks rework. |
+| 6 | The app is the controller: it starts sessions, delivers hand-offs, merges and cleans up. | The merge gate belongs in code, and the reviewer stays independent because the worker never briefs it. |
+| 7 | No supervisor agent. | A timer over the event log finds the same stalls without a third session. Left out to reduce scope. |
+| 8 | Agents report their state through a small command into an event log. | An idle session is ambiguous: it may be waiting for its peer or for you. Reports remove the ambiguity and carry the question. |
+| 9 | Every session is shown in a real terminal inside the app, with a way to switch between them. | You need to talk to them, and rebuilding Claude Code's interface would be large and brittle. |
+| 10 | Merging is a button plus an auto setting: a per-project default (off) and a per-pair switch. The same gates apply to both. There is no "merge anyway". | Projects carry different risk. Every merge the app makes has passed every gate. |
+| 11 | Per project: "pairs at once" (default 1). Each running pair has its own checkout. Worktrees are created only when needed and are reused. A project can let the first pair use the main checkout. | Fresh worktrees are slow and large in projects with native builds. |
+| 12 | Worker and reviewer share the pair's checkout, in turns. | They strictly alternate, so the reviewer builds from what the worker pushed without a second install. |
+| 13 | Approval counts when it comes from the project's review account, or else from the reviewer session's token-bound report. | Stops a worker from approving its own pull request by accident where no bot account exists. |
+| 14 | After three rounds of requested changes the pair stops and asks you. | A worker and reviewer that disagree must not loop forever. |
+| 15 | This computer only. The app opens no network port. | The window contains live terminals running as you. |
+| 16 | Electron with TypeScript throughout. | A real app with no port, the most proven embedded-terminal stack, one language, and Playwright can drive the real app in tests. |
+| 17 | Board-started sessions use your normal permission mode (currently `auto`). Nothing is bypassed. | Same trust level as the sessions you start by hand. |
+| 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. | One place for rules such as "check both simulators when reviewing". |
+| 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
+
+**Note on decision 19.** The interview settled on worker and reviewer messaging
+each other directly. Writing the design down showed a better fit with decisions
+6 and 8: the event log already records every hand-off, so the app can deliver
+it. The agents may still message each other to clarify something, but nothing
+depends on it.
+
+## 4. What is verified about Claude Code
+
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11.
+
+**Verified**
+
+- `claude --bg --name <name> "<prompt>"` starts a background session in the
+  current folder and prints `backgrounded · <id> · <name>`. `<id>` is 8 hex
+  characters.
+- In a folder that has never been trusted it refuses and prints
+  `Workspace not trusted. Run \`claude\` in <folder> once and accept the trust
+  prompt, then retry.`
+- `claude agents --json` prints one object per session. Background sessions
+  have: `id`, `name`, `kind` (`background`), `status`, `state`, `sessionId`,
+  `pid`, `cwd`, `startedAt`, and `waitingFor` when waiting.
+  - working: `status: "busy"`
+  - finished its turn: `status: "idle"`, `state: "done"`
+  - stopped on a permission prompt: `status: "waiting"`, `state: "blocked"`,
+    `waitingFor: "permission prompt"`
+- `claude attach <id>` run inside a pseudo-terminal shows the session's screen.
+  Text written to that terminal followed by a carriage return is received as a
+  prompt and answered.
+- Killing the `claude attach` process leaves the session running.
+- `claude stop <id>` stops a session and keeps its conversation.
+  `claude rm <id>` removes it. `claude logs <id>` prints its recent terminal
+  output, escape codes included.
+- There is no command for sending text to a session from outside. Typing into
+  its terminal is the only way, and the session sees that as the user typing.
+
+**Not verified. Each is checked by the first issue that depends on it.**
+
+- `--append-system-prompt-file` (or `--append-system-prompt`) combined with
+  `--bg`. Fallback: put the role brief in the first prompt.
+- How long a prompt `--bg` accepts on the command line.
+- Whether a session that has an attached terminal is exempt from the idle stop
+  that applies to unattached background sessions (about an hour).
+- That `claude attach <id>` on a stopped session resumes it.
+- The full set of `status`, `state` and `waitingFor` values. Unknown values must
+  be shown as they are, never hidden.
+- Behaviour in a base folder that is not a git repository.
+
+## 5. Architecture
+
+Electron has two sides. The **main process** does all the work. The **window**
+(renderer) only draws and sends user actions.
+
+```
++---------------------- main process ----------------------+
+|  projects   forge(gh)   sessions(claude)   checkouts(git)|
+|      \          |             |                 /        |
+|       +------ pairs: reconciler + gates -------+         |
+|                      |            |                      |
+|                 event log      terminals (pty)           |
++----------------------|-- typed IPC --|-------------------+
+                       |               |
++---------------------- window ----------------------------+
+|  project tabs | agents | terminal + strip | issues       |
++----------------------------------------------------------+
+```
+
+**Modules in the main process**
+
+| Module | Responsibility |
+| --- | --- |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment. |
+| `projects` | The project registry, repo discovery, per-project settings. |
+| `forge` | Interface `Forge` for issues, pull requests, checks, reviews, merging. One implementation: `GhCliForge`. |
+| `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
+| `checkouts` | Checkout slots: create, prepare for an issue, release. |
+| `events` | The event log: the report command, reading, following. |
+| `briefs` | Role brief templates and their rendering. |
+| `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
+| `ipc` | The typed contract between main process and window. |
+
+**Rules**
+
+- `forge`, `sessions` and `platform` are interfaces with a fake implementation
+  for tests. Nothing outside `platform` spawns a process.
+- Commands are run with an argument array, never through a shell string.
+- The reconciler is idempotent: it looks at recorded state, the event log, the
+  session list and GitHub, and takes the next step. Running it twice does
+  nothing extra. That is what makes restart recovery work.
+- The window holds no truth. It renders what the main process sends.
+
+## 6. Data on disk
+
+Everything lives under Electron's user data folder
+(`~/Library/Application Support/Hecaton/` on macOS). Nothing is written into a
+project except worktrees and one local git exclude line
+([section 10](#10-checkout-slots)).
+
+| Path | Content |
+| --- | --- |
+| `projects.json` | The registry: base folder, discovered repos, settings per project. |
+| `pairs/<project-id>.json` | Pair records: issue key, slot, branch, session ids, tokens, auto-merge switch, status. |
+| `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
+| `logs/` | The app's own log. |
+
+Files are created with mode `0600`. Review tokens are never stored: a project
+setting holds the path to a token file.
+
+**Per-project settings**
+
+| Setting | Default |
+| --- | --- |
+| `pairsAtOnce` | `1` |
+| `autoMerge` | `false` |
+| `mergeMethod` | `squash` |
+| `firstPairUsesMainCheckout` | `false` |
+| `reviewAccount` (GitHub login) and `reviewTokenFile` (path) | unset |
+| `hiddenLabels` | `["needs:jacob"]` |
+| `maxRounds` | `3` |
+
+## 7. Projects and repos
+
+Adding a base folder creates a project.
+
+- If the base folder is a git repository, it is the project's only repo.
+- Otherwise every direct child folder that is a git repository is a repo.
+- A child whose `.git` is a file (a linked worktree) is skipped.
+- A repo needs a `github.com` origin. Others are listed as unsupported and
+  ignored.
+- Owner, name and default branch come from the origin URL and `gh`.
+
+Projects appear as tabs across the top. Each tab has its own issues, agents,
+pairs and settings.
+
+## 8. Issues and "Blocked by"
+
+The issue list shows the open issues of every repo in the project, each tagged
+with its repo when the project has more than one. Issues with a hidden label are
+left out.
+
+**Groups**
+
+| Group | Rule |
+| --- | --- |
+| Running | A pair exists for the issue. |
+| Ready | No open blockers and no open pull request for it. |
+| Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway". |
+| Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
+
+**"Blocked by" lines.** A line in the issue body that starts with `Blocked by`
+(any letter case, optional leading list marker or bold) lists blockers as `#12`
+or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same
+repo. A blocker is open until its issue is closed. The `blocked` label is not
+read: the app works it out from the issues themselves.
+
+## 9. Sessions
+
+A session is a Claude Code background session started by the app:
+
+```
+claude --bg --name <name> --append-system-prompt-file <brief> "<kickoff>"
+```
+
+run with the project's base folder as working directory.
+
+- **Name:** `hecaton-<project>-<repo>-<number>-<role>`, lower case. Plain
+  sessions you start yourself: `hecaton-<project>-chat-<n>`.
+- **Only the app's own sessions are shown.** Sessions whose name does not start
+  with `hecaton-` are ignored.
+- **State** comes from `claude agents --json`, polled every few seconds.
+- **Terminal:** each visible session has a pseudo-terminal running
+  `claude attach <id>`, drawn with xterm.js.
+- **Untrusted folder:** when the start is refused, the app opens an interactive
+  `claude` in a terminal in that folder so you can accept the trust prompt, then
+  retries.
+
+**Typing into a session.** The app writes to a session's terminal in exactly two
+cases: you typed it, or the app delivers a hand-off line
+([section 11](#11-pair-lifecycle)). A hand-off is only written when the session
+is `idle`. It is never written to a session that is `busy`, and above all never
+to one that is `waiting`, because a carriage return would answer its permission
+prompt.
+
+## 10. Checkout slots
+
+A slot is a working copy that one pair uses at a time.
+
+- **Worktree slot:** `<repo>/.claude/worktrees/hecaton-<n>`. The app adds
+  `.claude/worktrees/` to the repo's `.git/info/exclude`, which is local and
+  changes nothing in the repo.
+- **Main slot:** the repo's own checkout, only when the project has
+  `firstPairUsesMainCheckout` on.
+- A repo has at most `pairsAtOnce` slots. Worktree slots are created when a pair
+  first needs one and are kept afterwards, with their installed dependencies and
+  build caches.
+
+**Preparing a slot for an issue**
+
+1. `git fetch origin`.
+2. Worktree slot: remove untracked files that are not ignored, then create
+   branch `hecaton/<number>-<slug>` from the default branch on origin.
+3. Main slot: refuse if there are uncommitted changes and say so; otherwise
+   create the same branch.
+
+**Releasing a slot** after merge or stop: a worktree slot is left detached on
+the default branch; a main slot is switched back to the default branch and
+fast-forwarded. The local branch is deleted.
+
+Slots isolate files only. Simulators and local ports are shared by the whole
+machine, so a project whose checks need them should keep `pairsAtOnce` at 1.
+
+## 11. Pair lifecycle
+
+```
+start -> implementing -> in review -> approved -> merged -> cleaned up
+                            ^    |
+                            |    v
+                     changes requested (rounds, max 3)
+```
+
+Side states, each of which needs you: `needs you` (a reported question),
+`permission prompt` (from the session list), `round limit`, `failed`, `stopped`.
+
+**What the reconciler does, in order, for each pair**
+
+1. **Start.** On "Start": check the cap, prepare a slot, create the pair record
+   with two fresh tokens, render the worker brief, start the worker session.
+2. **Reviewer start.** When the worker reports `pr-opened` and GitHub confirms
+   an open pull request from the pair's branch, start the reviewer session with
+   the reviewer brief.
+3. **Hand-offs.** When one role reports a hand-off event, type one fixed line
+   into the other session once it is `idle`:
+   - worker reported `pr-updated`: tell the reviewer
+     `The worker pushed new commits to PR #<n>. Review the new head.`
+   - reviewer reported `verdict`: tell the worker
+     `The reviewer posted a verdict on PR #<n>. Read it and continue.`
+4. **Round limit.** When the number of `request-changes` verdicts reaches
+   `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
+5. **Gates.** Compute the merge gates ([section 15](#15-merging)).
+6. **Merge.** If auto-merge is on for the pair and every gate is open, merge.
+7. **After merge.** Stop both sessions, release the slot, mark the pair done,
+   and watch the default branch's pipeline.
+
+A stopped or vanished session is shown as such with a "Restart" action, which
+attaches to it again.
+
+## 12. Event log and the report command
+
+Agents record what they are doing by running the report command. The exact
+command line, with the pair's log path, role and token filled in, is given to
+each session in its brief.
+
+```
+hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-changes]
+               [--question "<one line>"] [--reason "<one line>"]
+               --log <path> --role <role> --token <token>
+```
+
+It appends one JSON line and exits. It validates its arguments, stamps the time,
+and fails loudly on a mistake so the agent can correct itself.
+
+**Event types reported by agents**
+
+| Type | Who | Meaning |
+| --- | --- | --- |
+| `implementing` | worker | Working on the issue. |
+| `checks` | worker | Running the repo's checks. |
+| `pr-opened` (`--pr`, `--sha`) | worker | Pull request exists. Hand-off. |
+| `addressing-feedback` | worker | Working on requested changes. |
+| `pr-updated` (`--pr`, `--sha`) | worker | New commits pushed. Hand-off. |
+| `reviewing` | reviewer | Reviewing the head commit. |
+| `verdict` (`--verdict`, `--sha`) | reviewer | Verdict posted on GitHub. Hand-off. |
+| `waiting` | both | Done for now, waiting for the other role. |
+| `needs-you` (`--question`) | both | Blocked on a question for you. |
+| `failed` (`--reason`) | both | Cannot continue. |
+
+The app writes its own events to the same log: `started`, `reviewer-started`,
+`handoff-delivered`, `merged`, `cleaned`, `stopped`.
+
+A line whose token does not match the pair's token for that role is ignored and
+logged as rejected. The token guards against mistakes, such as a worker
+reporting a verdict. It is not a security boundary: everything runs as one user.
+
+## 13. Role briefs
+
+A role brief is a template shipped inside the app and filled in per session. It
+replaces the `duo` skill. Project conventions are not in the brief: sessions
+start in the base folder and read `CLAUDE.md` and memory as usual.
+
+**Values filled in:** issue key and title, repo path, checkout path, branch,
+default branch, pull request number (reviewer), the report command line,
+`maxRounds`, and how to post the verdict ([section 14](#14-whose-approval-counts)).
+
+**Rules for both roles**
+
+- Report every state change with the report command.
+- When you need the human, report `needs-you` with a one-line question and stop.
+- GitHub is the record. After a hand-off line, re-read the pull request and act
+  on what is there, not on the line.
+- Never push to the default branch. Never merge. The app merges.
+
+**Worker**
+
+1. Read the issue. If the scope is unclear, report `needs-you`.
+2. Work only inside the given checkout. Every other folder is read-only.
+3. Implement following the repo's conventions and run its pre-PR checks.
+4. Commit, push the branch, and open a pull request with what, why and how it
+   was tested. The body contains `Closes #<n>` and
+   `<!-- hecaton:pr issue=<issue key> -->`.
+5. Report `pr-opened`, then `waiting`, and stop.
+6. After a verdict hand-off: if changes were requested, report
+   `addressing-feedback`, fix, push, reply on the pull request, report
+   `pr-updated`, then `waiting`. If approved, stop.
+7. If something is needed from another repo: file an issue there, add a
+   "Blocked by" line to this issue, report `needs-you`, and stop.
+
+**Reviewer**
+
+1. Check that the checkout is clean and its head is the pull request's head
+   commit. If not, report `needs-you`.
+2. Report `reviewing`. Review for correctness, tests, error handling, security,
+   the repo's conventions and simplicity. Do the project's own verification
+   (for example simulator checks) when `CLAUDE.md` or memory calls for it.
+3. Be decisive: `approve` or `request-changes`.
+   - A blocker in scope: request changes.
+   - Out of scope but trivial and close to the changed files: ask for it inline
+     in this pull request.
+   - Out of scope, not trivial, and a real bug or risk: search for an existing
+     issue first, and only file a new one if there is none.
+   - Nits: mention them and let them go.
+4. Post the verdict on GitHub, ending with
+   `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
+5. Report `verdict`, then `waiting`, and stop.
+6. Never edit files, push or merge.
+
+## 14. Whose approval counts
+
+- **Project has a review account** (`reviewAccount` and `reviewTokenFile` set):
+  the reviewer posts a formal GitHub review as that account. The approval gate
+  reads GitHub: the latest review by that account must be `APPROVED` on the
+  pull request's current head commit.
+- **No review account:** the reviewer posts a comment as you. The approval gate
+  reads the event log: the latest `verdict` event with the reviewer's token must
+  be `approve` with the current head commit.
+
+The reviewer brief tells the session which of the two applies and gives the
+exact `gh` command.
+
+## 15. Merging
+
+**Gates.** All four must be open, for the button and for auto-merge alike.
+
+| Gate | Open when |
+| --- | --- |
+| Approved | The approval rule in section 14 holds for the current head commit. |
+| Checks | Every required check on the head commit passed, and the pull request has no conflicts. |
+| Blockers | Every "Blocked by" issue is closed. |
+| Main healthy | The default branch's latest pipeline is not failed and not still running. |
+
+A closed gate disables the button and names itself.
+
+**Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
+`--match-head-commit` makes GitHub refuse if the head moved after the gates were
+checked.
+
+**After a merge** the app cleans up ([section 11](#11-pair-lifecycle), step 7)
+and watches the default branch's pipeline. If it fails, the repo is marked red
+and its "Main healthy" gate stays closed until a later run passes.
+
+There is no way to bypass a gate in the app. To override one, merge on GitHub.
+
+## 16. The window
+
+```
+[ memini ] [ finansberegner ] [ + ]                        settings
+-----------+------------------------------------+------------------
+ AGENTS    | #556 Mirror figure - worker        | ISSUES
+           | +--------------------------------+ |
+ Chat 1    | |                                | | RUNNING
+           | |                                | |  #556 Mirror figure
+ #556      | |   live Claude Code terminal    | |
+ * worker  | |                                | | READY
+   NEEDS U | |                                | |  #564 Detailed map
+   reviewer| |                                | |      [Start]
+   waiting | +--------------------------------+ |  #543 Check-in
+           | "Include archived rows?"           |      [Start]
+           | PR #571  CI ok  round 1            | BLOCKED
+           | started > PR opened > review > ... |  #547 (by #540)
+           | [Stop]  [Merge] auto [ ]           |
+```
+
+- **Top:** project tabs, each with a badge when something in it needs you.
+- **Left:** agents grouped by issue, with a state badge each. Plain chat
+  sessions are listed above the pairs.
+- **Middle:** the selected agent's terminal, taking most of the window. Under
+  it, a strip with the pair's question if any, pull request state, round,
+  timeline, gates and actions.
+- **Right:** the issue list in the groups from section 8.
+
+All text in the app is English.
+
+## 17. Notifications
+
+A system notification, a dock badge count and a badge on the project tab and
+agent are raised when:
+
+- an agent reports `needs-you` (the notification shows the question)
+- a session is waiting on a permission prompt
+- a pair hits the round limit, fails, or its session vanishes
+
+Clicking a notification focuses the app on that agent's terminal.
+
+## 18. Security
+
+The window contains terminals that run as you, so:
+
+- The app opens no network port. Window and main process talk over Electron's
+  IPC only.
+- The window runs with `contextIsolation: true`, `nodeIntegration: false` and
+  `sandbox: true`. The preload script exposes a small, typed API and nothing
+  else.
+- The window loads only the app's own files. A strict Content Security Policy
+  is set. Navigation and new windows are blocked; links open in the system
+  browser, and only `http` and `https` links.
+- Commands are run with argument arrays. Issue titles, branch names and other
+  text from GitHub never reach a shell.
+- Text from GitHub is rendered as text, never as HTML.
+- Tokens are never written to the app's data or logs.
+
+## 19. Testing
+
+- **Unit tests** cover the pure logic: repo discovery, "Blocked by" parsing,
+  gates, the reconciler's decisions, brief rendering, event log parsing.
+- **Integration tests** run the real `GhCliForge`, `ClaudeBackgroundRunner` and
+  checkout code against **fake `claude` and `gh` programs** on the `PATH`
+  (`test/fakes/bin/`) and temporary git repositories.
+- **End-to-end tests** launch the real app with Playwright and the same fakes.
+- **No test ever calls the real `claude` or `gh`.** Tests need no login, no
+  network and no tokens, and CI runs them on Linux.
+- Behaviour that only the real Claude Code can show is checked by hand once and
+  written into [section 4](#4-what-is-verified-about-claude-code).
+
+## 20. Stack and tooling
+
+| Area | Choice |
+| --- | --- |
+| App shell | Electron |
+| Language | TypeScript, strict |
+| Build | electron-vite |
+| Window | React, Zustand for state |
+| Terminal | `@xterm/xterm` in the window, `node-pty` in the main process |
+| Tests | Vitest for unit and integration, Playwright for end-to-end |
+| Lint and format | ESLint, Prettier |
+| Packages | npm with a committed lockfile, Node version pinned |
+| Packaging | electron-builder, an unsigned local macOS build |
+| CI | GitHub Actions on Linux |
+
+npm is used here, not Bun, because `node-pty` is a native module that must be
+built for Electron and the Electron tooling assumes npm.
+
+## 21. After the beta
+
+Not built before the beta, and not filed as issues yet. They are refined in a
+second design talk once the beta works.
+
+- **Planner:** a third role you talk to, which explores the repos, splits a
+  feature into one issue per repo with "Blocked by" lines, and files them after
+  you approve the list. Comes with a fixed issue template.
+- **Stall badge and nudge buttons:** flag a pair that has reported nothing for a
+  while and offer "nudge worker" and "nudge reviewer".
+- **A guard** that blocks a session from editing files outside its checkout.
+- **"Start a fix"** for a red default branch, and **"rebuild from scratch"** for
+  a slot.
+- **Several pairs at once**, polished, and a lock for shared devices such as
+  simulators.
+- **`hecaton .`** to open the app on the current folder.
+- **Sessions on your phone** through Claude's Remote Control.
+- **"Explain why this is stuck"**: a one-off read of both sessions.
+- **Other forges** (Forgejo), **Windows and WSL**, and a signed build.
