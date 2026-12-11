@@ -869,6 +869,12 @@ The window contains terminals that run as you, so:
   checkout code against **fake `claude` and `gh` programs** on the `PATH`
   (`test/fakes/bin/`) and temporary git repositories.
 - **End-to-end tests** launch the real app with Playwright and the same fakes.
+  The fake `claude` can play the agents: a script in the scenario folder says,
+  per role, what a session reports when it starts or when a line containing
+  some text is typed into it. It runs the real report command from the
+  session's own brief, then finishes its turn. `e2e/flow.spec.ts` uses this
+  for the whole flow: the button path through a round of changes, the auto
+  path held back by a blocker in another repo, and a question that needs you.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

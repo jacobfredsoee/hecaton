@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const eslint = new ESLint({ cwd: resolve(__dirname, '..') })
 
@@ -12,6 +12,12 @@ async function restrictedImportErrors(code: string, filePath: string): Promise<s
 }
 
 describe('the "only platform spawns processes" lint rule', () => {
+  // ESLint's first run loads its config and parsers, which alone can take
+  // longer than a test's 5 seconds on a busy machine. Warm it up once.
+  beforeAll(async () => {
+    await eslint.lintText('\n', { filePath: 'src/main/forge/gh.ts' })
+  }, 60_000)
+
   it.each([
     "import { spawn } from 'node:child_process'",
     "import { execFile } from 'child_process'",

@@ -29,6 +29,15 @@
 //
 // Each call also records which Claude Code session markers (CLAUDECODE,
 // CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT) were in its environment, as `markers`.
+//
+// Scripted agents: <dir>/claude-script.json is a list of steps, each
+//   { "role": "worker", "on": "start" | "<text in a typed line>",
+//     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...] }
+// When a session whose name ends in -<role> starts, or a line containing the
+// text is typed into it, the first step not yet run that matches runs: each
+// report is run with the real report command from the session's brief, the
+// way an agent would, and the session then finishes its turn (idle). Steps
+// that ran are kept in <dir>/claude-script-done.json.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -157,6 +166,7 @@ function fakeSessions(dir, args) {
           fs.writeFileSync(file, JSON.stringify(current, null, 2))
         }
         fs.writeSync(1, `${session.name} heard: ${line}\n`)
+        runScript(dir, session.id, line)
       })
       .on('close', () => process.exit(0))
     return true
@@ -178,6 +188,7 @@ function fakeSessions(dir, args) {
     }
     const id = (0xa0000000 + store.next).toString(16).slice(-8)
     const name = option('--name') ?? `session-${store.next}`
+    const brief = option('--append-system-prompt-file')
     const optionsWithValues = new Set([
       '--name',
       '--append-system-prompt-file',
@@ -197,11 +208,13 @@ function fakeSessions(dir, args) {
       startedAt: Date.now(),
       sessionId: `${id}-0000-4000-8000-000000000000`,
       name,
+      brief,
       // Without a prompt a session waits idle (design section 4).
       status: prompt ? 'busy' : 'idle',
       state: prompt ? 'working' : 'blocked'
     })
     save()
+    if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
       1,
@@ -234,6 +247,71 @@ function fakeSessions(dir, args) {
   }
 
   return false
+}
+
+// Runs the first scripted step for this session and trigger, if there is one.
+function runScript(dir, sessionId, trigger) {
+  const scriptFile = path.join(dir, 'claude-script.json')
+  if (!fs.existsSync(scriptFile)) return
+  const steps = JSON.parse(fs.readFileSync(scriptFile, 'utf8'))
+  const doneFile = path.join(dir, 'claude-script-done.json')
+  const done = fs.existsSync(doneFile) ? JSON.parse(fs.readFileSync(doneFile, 'utf8')) : []
+  const sessionsFile = path.join(dir, 'claude-sessions.json')
+  const read = () => JSON.parse(fs.readFileSync(sessionsFile, 'utf8'))
+  const session = read().sessions.find((candidate) => candidate.id === sessionId)
+  if (!session) return
+  const role = session.name.split('-').pop()
+  const index = steps.findIndex(
+    (step, i) =>
+      !done.includes(i) &&
+      step.role === role &&
+      (trigger === 'start' ? step.on === 'start' : step.on !== 'start' && trigger.includes(step.on))
+  )
+  if (index === -1) return
+  done.push(index)
+  fs.writeFileSync(doneFile, JSON.stringify(done))
+  const command = reportCommand(session.brief)
+  for (const args of steps[index].reports) {
+    require('node:child_process').execFileSync(process.execPath, [...command, ...args], {
+      stdio: 'ignore'
+    })
+  }
+  // The turn is over.
+  const store = read()
+  const now = store.sessions.find((candidate) => candidate.id === sessionId)
+  if (now && now.status !== undefined) {
+    now.status = 'idle'
+    now.state = 'done'
+    fs.writeFileSync(sessionsFile, JSON.stringify(store, null, 2))
+  }
+}
+
+// The report command from a brief, as words: `node <script> --log … --token …`,
+// without the program. The brief gives it as a shell line with single quotes.
+function reportCommand(briefFile) {
+  const text = fs.readFileSync(briefFile, 'utf8')
+  const line = text.split('\n').find((candidate) => /^\s*node .*--token \S+/.test(candidate))
+  if (!line) throw new Error(`No report command in ${briefFile}`)
+  const words = []
+  let word = ''
+  let quoted = false
+  let any = false
+  for (const char of line.trim()) {
+    if (char === "'") {
+      quoted = !quoted
+      any = true
+    } else if (char === ' ' && !quoted) {
+      if (any) words.push(word)
+      word = ''
+      any = false
+    } else {
+      word += char
+      any = true
+    }
+  }
+  if (any) words.push(word)
+  const end = words.indexOf('--token') + 2
+  return words.slice(1, end)
 }
 
 function readStdin() {
