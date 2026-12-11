@@ -89,7 +89,8 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     await merge.click()
 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
-    await expect(pair).toContainText('Merged')
+    // Merged, or already Done once the clean-up has run.
+    await expect(pair).toContainText(/Merged|Done/)
     expect(
       scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
     ).toMatchObject([
@@ -107,11 +108,13 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
         ]
       }
     ])
-    expect(record().status).toBe('merged')
-    // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
+    // The clean-up after the merge (#22) follows within seconds, and runs git in
+    // the repo: wait for it, then the pair is done. Checking for `merged` before
+    // that raced with it.
     await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', {
       timeout: 30_000
     })
+    expect(record().status).toBe('done')
     await app.close()
   } finally {
     base.cleanup()
