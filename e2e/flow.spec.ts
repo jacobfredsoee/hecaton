@@ -169,11 +169,14 @@ test('the button path: two repos, a pair through one round of changes, merged an
     const strip = page.getByRole('region', { name: 'Pair status' })
     const merge = strip.getByRole('button', { name: 'Merge' })
     await expect(merge).toBeEnabled(SLOW)
-    expect(scenario.typed().map(({ name, line }) => [name.split('-').pop(), line])).toEqual([
-      ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'],
-      ['reviewer', 'The worker pushed new commits to PR #12. Review the new head.'],
-      ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.']
-    ])
+    // The approval is handed to the worker while the gates open, so wait for it.
+    await expect
+      .poll(() => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line]), SLOW)
+      .toEqual([
+        ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'],
+        ['reviewer', 'The worker pushed new commits to PR #12. Review the new head.'],
+        ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.']
+      ])
     await expect(strip).toContainText('round 2 of 3')
 
     await merge.click()
