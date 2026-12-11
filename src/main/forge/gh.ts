@@ -6,6 +6,7 @@ import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
 import {
   ForgeError,
+  OPEN_ISSUE_LIMIT,
   type Forge,
   type ForgeIssue,
   type ForgePullRequest,
@@ -14,7 +15,7 @@ import {
 
 type Run = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>
 
-const ISSUE_LIMIT = '500'
+const ISSUE_LIMIT = String(OPEN_ISSUE_LIMIT)
 const PR_LIMIT = '200'
 
 const issuesSchema = z.array(

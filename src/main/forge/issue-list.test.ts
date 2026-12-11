@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import type { Repo } from '../../shared/projects'
 import { ForgeError, type ForgeIssue } from './forge'
-import { groupIssues, IssueListService } from './issue-list'
+import { externalBlockers, groupIssues, IssueListService } from './issue-list'
 
 function issue(number: number, updatedAt: string, labels: string[] = []): ForgeIssue {
   return {
@@ -169,5 +169,229 @@ describe('IssueListService', () => {
     const { onChange, service } = setup()
     await service.refresh('gone')
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+function blocked(number: number, body: string, updatedAt = '2026-12-01T00:00:00Z'): ForgeIssue {
+  return { ...issue(number, updatedAt), body }
+}
+
+describe('blockers', () => {
+  it('reads a blocker in the project as open while it is an open issue, and closed otherwise', () => {
+    const { ready, blocked: blockedRows } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [
+            blocked(1, 'Blocked by #2'),
+            issue(2, '2026-12-01T00:00:00Z'),
+            blocked(3, 'Blocked by #99')
+          ],
+          pullRequests: []
+        }
+      ],
+      []
+    )
+    expect(blockedRows.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(blockedRows[0]?.blockers).toEqual([
+      { key: 'o/app#2', url: 'https://github.com/o/app/issues/2', state: 'open', unreadable: false }
+    ])
+    expect(ready.map((row) => row.key).sort()).toEqual(['o/app#2', 'o/app#3'])
+    expect(ready.find((row) => row.number === 3)?.blockers[0]?.state).toBe('closed')
+  })
+
+  it('reads a blocker in another project repo from that repo', () => {
+    const { blocked: blockedRows } = groupIssues(
+      [
+        { repo: app, issues: [blocked(1, 'Blocked by o/lib#5')], pullRequests: [] },
+        { repo: lib, issues: [issue(5, '2026-12-01T00:00:00Z')], pullRequests: [] }
+      ],
+      []
+    )
+    expect(blockedRows.map((row) => row.key)).toEqual(['o/app#1'])
+  })
+
+  it('takes blockers outside the project from what was looked up, and counts unknown ones as open', () => {
+    const external = new Map([
+      ['other/x#1', { state: 'closed' as const, unreadable: false }],
+      ['other/x#2', { state: 'open' as const, unreadable: true }]
+    ])
+    const { ready, blocked: blockedRows } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [
+            blocked(1, 'Blocked by other/x#1'),
+            blocked(2, 'Blocked by other/x#2'),
+            blocked(3, 'Blocked by other/x#3')
+          ],
+          pullRequests: []
+        }
+      ],
+      [],
+      external
+    )
+    expect(ready.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(blockedRows.map((row) => [row.key, row.blockers[0]?.unreadable])).toEqual([
+      ['o/app#3', false],
+      ['o/app#2', true]
+    ])
+  })
+
+  it('puts a blocked issue under Blocked even when a pull request closes it', () => {
+    const { blocked: blockedRows, hasOpenPr } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [blocked(1, 'Blocked by #2'), issue(2, '2026-12-01T00:00:00Z')],
+          pullRequests: [{ number: 9, headBranch: 'b', url: 'u', closes: ['o/app#1'] }]
+        }
+      ],
+      []
+    )
+    expect(blockedRows.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(blockedRows[0]?.pullRequest?.number).toBe(9)
+    expect(hasOpenPr).toEqual([])
+  })
+
+  it('does not read the blocked label', () => {
+    const { ready } = groupIssues(
+      [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z', ['blocked'])], pullRequests: [] }],
+      []
+    )
+    expect(ready.map((row) => row.key)).toEqual(['o/app#1'])
+  })
+
+  it('lists only blockers outside the project, from issues that are shown', () => {
+    expect(
+      externalBlockers(
+        [
+          {
+            repo: app,
+            issues: [
+              blocked(1, 'Blocked by #2, o/lib#3, other/x#4'),
+              { ...blocked(5, 'Blocked by other/x#6'), labels: ['needs:jacob'] }
+            ],
+            pullRequests: []
+          },
+          { repo: lib, issues: [], pullRequests: [] }
+        ],
+        ['needs:jacob']
+      )
+    ).toEqual(['other/x#4'])
+  })
+})
+
+describe('IssueListService and blockers', () => {
+  it('looks up blockers in other repos on every refresh, and moves the issue when one closes', async () => {
+    const { forge, service } = setup([repo('app')])
+    forge.issues.set('o/app', [blocked(1, 'Blocked by other/x#7')])
+    await service.refresh('p')
+    expect(service.view('p').blocked.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(forge.calls).toContain('getIssueState other/x')
+
+    forge.closed.add('other/x#7')
+    await service.refresh('p')
+    expect(service.view('p').blocked).toEqual([])
+    expect(service.view('p').ready[0]?.blockers[0]).toMatchObject({
+      key: 'other/x#7',
+      state: 'closed'
+    })
+  })
+
+  it('counts a blocker it cannot read as open, and marks it', async () => {
+    const { forge, service } = setup([repo('app')])
+    forge.issues.set('o/app', [blocked(1, 'Blocked by secret/repo#1')])
+    forge.failures.set('secret/repo', new ForgeError('no-access', 'No access'))
+    await service.refresh('p')
+    expect(service.view('p').blocked[0]?.blockers).toEqual([
+      {
+        key: 'secret/repo#1',
+        url: 'https://github.com/secret/repo/issues/1',
+        state: 'open',
+        unreadable: true
+      }
+    ])
+  })
+
+  it('does not call the forge for blockers in the project', async () => {
+    const { forge, service } = setup([repo('app')])
+    forge.issues.set('o/app', [blocked(1, 'Blocked by #2')])
+    await service.refresh('p')
+    expect(forge.calls.filter((call) => call.startsWith('getIssueState'))).toEqual([])
+  })
+})
+
+describe('blockers in project repos whose list is not complete', () => {
+  it('counts a blocker open while its repo has not loaded yet', () => {
+    const { blocked: blockedRows } = groupIssues(
+      [
+        { repo: app, issues: [blocked(1, 'Blocked by o/lib#3')], pullRequests: [], complete: true },
+        { repo: lib, issues: [], pullRequests: [], complete: false }
+      ],
+      []
+    )
+    expect(blockedRows.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(blockedRows[0]?.blockers[0]).toMatchObject({ key: 'o/lib#3', state: 'open' })
+  })
+
+  it('looks the blocker up when its repo is incomplete, and only then', () => {
+    expect(
+      externalBlockers(
+        [
+          {
+            repo: app,
+            issues: [blocked(1, 'Blocked by o/lib#3, #2')],
+            pullRequests: [],
+            complete: true
+          },
+          { repo: lib, issues: [], pullRequests: [], complete: false }
+        ],
+        []
+      )
+    ).toEqual(['o/lib#3'])
+  })
+
+  it('keeps an issue blocked when the blocker repo fails, with the blocker unreadable', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#3')])
+    forge.failures.set('o/lib', new ForgeError('rate-limited', 'GitHub rate limit reached'))
+    await service.refresh('p')
+    const view = service.view('p')
+    expect(view.ready).toEqual([])
+    expect(view.blocked.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(view.blocked[0]?.blockers[0]).toEqual({
+      key: 'o/lib#3',
+      url: 'https://github.com/o/lib/issues/3',
+      state: 'open',
+      unreadable: true
+    })
+  })
+
+  it('stops trusting a list once a later fetch of it fails', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#3')])
+    forge.issues.set('o/lib', [issue(3, '2026-12-01T00:00:00Z')])
+    await service.refresh('p')
+    expect(service.view('p').blocked).toHaveLength(1)
+
+    // lib#3 closes, but the next fetch of lib fails, so the old list is stale.
+    forge.issues.set('o/lib', [])
+    forge.failures.set('o/lib', new ForgeError('network', 'offline'))
+    await service.refresh('p')
+    expect(service.view('p').blocked).toHaveLength(1)
+    expect(service.view('p').blocked[0]?.blockers[0]?.unreadable).toBe(true)
+  })
+
+  it('looks up a blocker missing from a list that may be cut off', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#999')])
+    forge.issues.set(
+      'o/lib',
+      Array.from({ length: 500 }, (_, i) => issue(i + 1, '2026-12-01T00:00:00Z'))
+    )
+    await service.refresh('p')
+    expect(forge.calls).toContain('getIssueState o/lib')
+    expect(service.view('p').blocked.map((row) => row.key)).toEqual(['o/app#1'])
   })
 })
