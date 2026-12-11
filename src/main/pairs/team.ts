@@ -60,7 +60,10 @@ export interface TeamDecision {
   start: { agentIds: string[]; pr: number } | null
   /** Hand-offs to type now. Each target session is idle as far as is known. */
   deliver: Handoff[]
-  /** Whether a start waits only for GitHub to confirm the pull request: look it up and decide again. */
+  /**
+   * Whether a start waits for GitHub to confirm the pull request: look it up
+   * (again, when the last answer did not confirm it) and decide again.
+   */
   lookUpPullRequest: boolean
   attention: PairAttention | null
 }
@@ -132,6 +135,7 @@ export function decideTeam(state: TeamState): TeamDecision {
   const deliver: Handoff[] = []
   const handled = new Set<string>()
   const stopped: TeamAgentFacts[] = []
+  const gone: TeamAgentFacts[] = []
   for (const handoff of handoffs) {
     if (delivered.has(`${handoff.source}>${handoff.to}`) || handled.has(handoff.to)) continue
     handled.add(handoff.to)
@@ -141,7 +145,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     if (session === null) continue
     if (session === 'unlisted') {
       const missingFor = target.startedAt === null ? Infinity : state.now - target.startedAt
-      if (missingFor >= UNLISTED_GRACE_MS) stopped.push(target)
+      if (missingFor >= UNLISTED_GRACE_MS) gone.push(target)
       continue
     }
     if (session.status === null) stopped.push(target)
@@ -153,8 +157,9 @@ export function decideTeam(state: TeamState): TeamDecision {
   let lookUpPullRequest = false
   let attention: PairAttention | null = null
   const toStart = approvers.filter((agent) => agent.sessionId === null)
-  if (opened?.line.pr !== undefined && toStart.length > 0 && !roundLimit) {
-    const reported = opened.line.pr
+  if (opened && pr !== undefined && toStart.length > 0 && !roundLimit) {
+    // The latest number reported: the worker may have opened another pull request since.
+    const reported = pr
     const found = state.pullRequest
     if (state.review.kind === 'review-account' && !state.review.tokenFileExists) {
       attention = {
@@ -164,11 +169,13 @@ export function decideTeam(state: TeamState): TeamDecision {
     } else if (found === 'unavailable') {
       lookUpPullRequest = true
     } else if (found === null || !found.open) {
+      lookUpPullRequest = true
       attention = {
         kind: 'pull-request-mismatch',
         message: `PR #${reported} was reported, but GitHub shows no open pull request from ${state.branch}. Checking again.`
       }
     } else if (found.number !== reported) {
+      lookUpPullRequest = true
       attention = {
         kind: 'pull-request-mismatch',
         message: `PR #${reported} was reported, but the open pull request from ${state.branch} is #${found.number}. Checking again.`
@@ -184,11 +191,18 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `Changes were requested ${changesRequested} times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.`
     }
   }
+  const roles = (agents: TeamAgentFacts[]): string =>
+    [...new Set(agents.map((agent) => agent.role))].join(' and ')
   if (!attention && stopped.length > 0) {
-    const roles = [...new Set(stopped.map((agent) => agent.role))].join(' and ')
     attention = {
       kind: 'session-stopped',
-      message: `A hand-off is waiting, but the ${roles} session is stopped or gone. Resume it to deliver the hand-off.`
+      message: `A hand-off is waiting, but the ${roles(stopped)} session is stopped. Resume it to deliver the hand-off.`
+    }
+  }
+  if (!attention && gone.length > 0) {
+    attention = {
+      kind: 'session-stopped',
+      message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
   return { start, deliver, lookUpPullRequest, attention }

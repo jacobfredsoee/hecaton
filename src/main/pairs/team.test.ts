@@ -166,6 +166,37 @@ describe('decideTeam: starting the agents whose approval counts', () => {
   })
 })
 
+describe('decideTeam: the pull request check', () => {
+  it('asks GitHub again while its last answer does not confirm the pull request', () => {
+    clock = 0
+    const events = [opened()]
+    for (const pullRequest of [null, { number: 12, open: false }, { number: 13, open: true }]) {
+      expect(decideTeam(state({ events, pullRequest }))).toMatchObject({
+        start: null,
+        lookUpPullRequest: true,
+        attention: { kind: 'pull-request-mismatch' }
+      })
+    }
+    expect(
+      decideTeam(state({ events, pullRequest: { number: 12, open: true } })).lookUpPullRequest
+    ).toBe(false)
+  })
+
+  it('checks the latest pull request reported', () => {
+    clock = 0
+    const events = [opened(), report('worker-1', 'pr-opened', { pr: 14, sha: 'ccc3333' })]
+    expect(decideTeam(state({ events, pullRequest: { number: 14, open: true } })).start).toEqual({
+      agentIds: ['reviewer-1'],
+      pr: 14
+    })
+    expect(
+      decideTeam(state({ events, pullRequest: { number: 12, open: true } })).attention?.message
+    ).toBe(
+      'PR #14 was reported, but the open pull request from hecaton/3-x is #12. Checking again.'
+    )
+  })
+})
+
 describe('decideTeam: hand-offs', () => {
   it('tells the worker about a verdict once its session is idle, and only once', () => {
     clock = 0
@@ -257,10 +288,13 @@ describe('decideTeam: hand-offs', () => {
     expect(stopped.attention).toEqual({
       kind: 'session-stopped',
       message:
-        'A hand-off is waiting, but the worker session is stopped or gone. Resume it to deliver the hand-off.'
+        'A hand-off is waiting, but the worker session is stopped. Resume it to deliver the hand-off.'
     })
     const gone = decideTeam(state({ events, agents: [worker({ session: 'unlisted' }), started()] }))
-    expect(gone.attention?.kind).toBe('session-stopped')
+    expect(gone.attention).toEqual({
+      kind: 'session-stopped',
+      message: 'A hand-off is waiting, but the worker session is gone, so it cannot be delivered.'
+    })
     // Not listed yet, just after its start: wait.
     const young = decideTeam(
       state({ events, now: T0 + 10_000, agents: [worker({ session: 'unlisted' }), started()] })

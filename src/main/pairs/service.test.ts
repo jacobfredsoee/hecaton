@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
+import { ForgeError } from '../forge/forge'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
 import type { ProjectSettings, Repo } from '../../shared/projects'
@@ -397,6 +398,63 @@ describe('PairService: the review', () => {
     expect(
       (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
     ).toMatchObject([{ line: { to: 'worker-1' } }, { line: { to: 'reviewer-1' } }])
+  })
+
+  it('asks GitHub again after a mismatch, keeping the alert up in between, and starts the reviewer once it matches', async () => {
+    await service.start('p', 'o/app#3')
+    const branch = (await service.records('p'))[0]?.branch ?? ''
+    const pullRequest = (number: number, state: 'open' | 'closed') => ({
+      number,
+      state,
+      headBranch: branch,
+      headSha: 'aaa1111',
+      draft: false,
+      conflicts: 'none' as const,
+      url: `https://github.com/o/app/pull/${number}`
+    })
+    // An older pull request from the same branch, closed.
+    forge.pullRequestInfo.set('o/app', [pullRequest(12, 'closed')])
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const lookups = () => forge.calls.filter((call) => call.startsWith('findPullRequest')).length
+    expect(lookups()).toBe(1)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('pull-request-mismatch')
+
+    // Another number is open now. Not asked again yet, and the alert stays.
+    forge.pullRequestInfo.set('o/app', [pullRequest(13, 'open')])
+    clock += 5_000
+    changes = []
+    await service.reconcile('p')
+    expect(lookups()).toBe(1)
+    expect((await service.records('p'))[0]?.attention?.message).toBe(
+      `PR #12 was reported, but GitHub shows no open pull request from ${branch}. Checking again.`
+    )
+    expect(changes).toEqual([])
+
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(2)
+    expect((await service.records('p'))[0]?.attention?.message).toBe(
+      `PR #12 was reported, but the open pull request from ${branch} is #13. Checking again.`
+    )
+
+    // A failed look keeps the last answer and its alert.
+    forge.failures.set('o/app', new ForgeError('network', 'offline'))
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(3)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('pull-request-mismatch')
+    forge.failures.clear()
+
+    forge.pullRequestInfo.set('o/app', [pullRequest(12, 'open')])
+    clock += 15_000
+    await service.reconcile('p')
+    expect(lookups()).toBe(4)
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+    expect(runner.started.map((started) => started.name)).toEqual([
+      'hecaton-p-app-3-worker',
+      'hecaton-p-app-3-reviewer'
+    ])
   })
 
   it('needs you when the review token file is missing, and starts the reviewer once it is there', async () => {

@@ -384,6 +384,11 @@ looks at the session list again, types, and closes the terminal shortly after.
 It types the line, then a carriage return 250 ms later. A line is one line of
 plain text.
 
+**Known gap:** `claude agents` cannot see text you have typed into a session's
+terminal but not sent. A hand-off typed into that terminal is added to your
+text and sent with it. Holding hand-offs while such text is waiting is left for
+later.
+
 ## 10. Checkout slots
 
 A slot is a working copy that one pair uses at a time. Which kind a team gets

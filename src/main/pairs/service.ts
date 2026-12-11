@@ -342,6 +342,7 @@ export class PairService {
     const now = (this.options.now ?? Date.now)()
     const roles = this.options.roles()
     const sessions = this.options.sessions()
+    const cached = this.pullRequests.get(record.id)
     const state: TeamState = {
       branch: record.branch,
       agents: record.agents.map((agent) => {
@@ -359,23 +360,23 @@ export class PairService {
       events: this.options.events(projectId, record.id),
       maxRounds: project.settings.maxRounds,
       review: await this.reviewIdentity(project.settings),
-      pullRequest: this.pullRequests.get(record.id)?.fact ?? 'unavailable',
+      // The last answer stands, with its alert, until the next look replaces it.
+      pullRequest: cached ? cached.fact : 'unavailable',
       sessionsKnown: sessions !== null,
       now
     }
     let decision = decideTeam(state)
-    if (decision.lookUpPullRequest) {
-      const last = this.pullRequests.get(record.id)
-      if (!last || now - last.at >= PULL_REQUEST_RECHECK_MS) {
-        const fact: PullRequestFact = await this.options.forge
-          .findPullRequest({ owner: record.repo.owner, name: record.repo.name }, record.branch)
-          .then(
-            (pr) => (pr ? { number: pr.number, open: pr.state === 'open' } : null),
-            () => 'unavailable' as const
-          )
-        this.pullRequests.set(record.id, { at: now, fact })
-        decision = decideTeam({ ...state, pullRequest: fact })
-      }
+    if (decision.lookUpPullRequest && (!cached || now - cached.at >= PULL_REQUEST_RECHECK_MS)) {
+      const answer: PullRequestFact = await this.options.forge
+        .findPullRequest({ owner: record.repo.owner, name: record.repo.name }, record.branch)
+        .then(
+          (pr) => (pr ? { number: pr.number, open: pr.state === 'open' } : null),
+          () => 'unavailable' as const
+        )
+      // A failed look keeps the last answer, so its alert does not come and go.
+      const fact = answer === 'unavailable' && cached ? cached.fact : answer
+      this.pullRequests.set(record.id, { at: now, fact })
+      decision = decideTeam({ ...state, pullRequest: fact })
     }
 
     let attention = decision.attention
