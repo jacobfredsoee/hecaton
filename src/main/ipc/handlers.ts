@@ -237,6 +237,17 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         return pairs.merge(projectId, pairId)
       }
     },
+    'pairs.restartAgent': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        pairId: z.string().regex(/^pair-\d{1,9}$/),
+        agentId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+      }),
+      handle: ({ projectId, pairId, agentId }) => {
+        requireProject(projects, projectId)
+        return pairs.restart(projectId, pairId, agentId)
+      }
+    },
     'pairs.setAutoMerge': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -322,5 +322,81 @@ describe('SlotManager', () => {
       branch: other,
       deleted: false
     })
+  })
+
+  it('sets an unreadable registry aside and says so, rather than replacing it', async () => {
+    mkdirSync(join(base.path, 'data', 'slots'), { recursive: true })
+    writeFileSync(file, '{ not json')
+    const reports: string[] = []
+    const slots = new SlotManager({ file, report: (message) => reports.push(message) })
+    alive.add('team-1')
+    await slots.acquire({ repo, team: 'team-1', kind: 'worktree', limit: 1, isTeamAlive })
+    expect(reports).toEqual([
+      expect.stringMatching(/^p\.json could not be read\. It was moved to .*p\.json\.broken-\d+\.$/)
+    ])
+    const aside = readdirSync(join(base.path, 'data', 'slots')).filter((name) =>
+      name.includes('.broken-')
+    )
+    expect(aside).toHaveLength(1)
+    expect(readFileSync(join(base.path, 'data', 'slots', aside[0] ?? ''), 'utf8')).toBe(
+      '{ not json'
+    )
+  })
+
+  it('never reuses a worktree folder already on disk, as after the registry was lost', async () => {
+    alive.add('team-1').add('team-2')
+    const first = await manager().acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    writeFileSync(join(first.path, 'left.txt'), 'work from before')
+    rmSync(file)
+    const slot = await manager().acquire({
+      repo,
+      team: 'team-2',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    expect(slot.id).toBe('hecaton-2')
+    expect(readFileSync(join(first.path, 'left.txt'), 'utf8')).toBe('work from before')
+  })
+
+  it('detaches a reclaimed worktree, so another worktree can check its branch out', async () => {
+    alive.add('team-1')
+    const slots = manager()
+    const slot = await slots.acquire({
+      repo,
+      team: 'team-1',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    const branch = await slots.prepare(slot, repo, { number: 8, title: 'Reclaim' })
+    alive.delete('team-1')
+    expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
+    expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')
+
+    alive.add('team-2')
+    const other = await slots.acquire({
+      repo,
+      team: 'team-2',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive
+    })
+    const second = await slots.acquire({
+      repo,
+      team: 'team-3',
+      kind: 'worktree',
+      limit: 2,
+      isTeamAlive: () => true
+    })
+    const target = other.id === 'hecaton-1' ? second : other
+    git(target.path, 'checkout', '--quiet', branch)
+    expect(git(target.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(branch)
   })
 })

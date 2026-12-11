@@ -6,7 +6,7 @@
 import type { NeedsView } from './notifications'
 import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
-import type { MergeResult, PairsView, StartResult } from './pairs'
+import type { MergeResult, PairsView, RestartResult, StartResult } from './pairs'
 import type {
   ProjectSettings,
   ProjectsState,
@@ -95,6 +95,11 @@ export interface Requests {
   }
   /** Merges the pair's pull request, only when every gate is open on fresh reads. */
   'pairs.merge': { arg: { projectId: string; pairId: string }; result: MergeResult }
+  /** Starts a pair agent again whose session stopped or is gone (design section 11). */
+  'pairs.restartAgent': {
+    arg: { projectId: string; pairId: string; agentId: string }
+    result: RestartResult
+  }
   /** Turns a pair's auto-merge on or off (design section 15). */
   'pairs.setAutoMerge': {
     arg: { projectId: string; pairId: string; on: boolean }

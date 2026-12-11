@@ -222,6 +222,8 @@ function appText(type: string): string {
       return 'Cleaned up'
     case 'stopped':
       return 'Pair stopped'
+    case 'restarted':
+      return 'An agent was restarted'
     default:
       return type
   }

@@ -15,6 +15,7 @@ import type {
   PairAttention,
   PairDescription,
   PairsView,
+  RestartResult,
   StartResult
 } from '../../shared/pairs'
 import type { ProjectSettings, Repo } from '../../shared/projects'
@@ -26,6 +27,7 @@ import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
+  restartKickoff,
   reviewerKickoff,
   reviewerValues,
   workerKickoff,
@@ -83,6 +85,8 @@ export interface PairServiceOptions {
   onGates?(projectId: string): void
   /** A repo's default branch went red or green again, or a merged pair was cleaned up. */
   onRepoHealth?(projectId: string): void
+  /** Attaches to a stopped session, which resumes it (design section 4). */
+  resume?(projectId: string, sessionId: string): Promise<void>
   /** The events read so far from a pair's log. */
   events(projectId: string, pairId: string): TeamEvent[]
   /** The sessions as last listed, or null until the list has loaded once. */
@@ -116,6 +120,7 @@ type Pending =
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
   | { kind: 'auto-merge'; pairId: string; on: boolean; done(result: { changed: boolean }): void }
+  | { kind: 'restart'; pairId: string; agentId: string; done(result: RestartResult): void }
 
 export class PairService {
   private readonly stores = new Map<string, PairStore>()
@@ -216,9 +221,27 @@ export class PairService {
       this.options.onChange(projectId)
       request.done({ changed: true })
     }
+    for (const request of pending) {
+      if (request.kind !== 'restart') continue
+      request.done(
+        project
+          ? await this.restartAgent(
+              projectId,
+              project,
+              request.pairId,
+              request.agentId,
+              store
+            ).catch((error: unknown) => ({
+              restarted: false as const,
+              reason: error instanceof Error ? error.message : String(error)
+            }))
+          : { restarted: false, reason: 'No such project.' }
+      )
+    }
     const merges = pending.filter((request) => request.kind === 'merge')
     const others = pending.filter(
-      (request) => request.kind !== 'merge' && request.kind !== 'auto-merge'
+      (request) =>
+        request.kind !== 'merge' && request.kind !== 'auto-merge' && request.kind !== 'restart'
     )
     if (others.length > 0) await this.handleRequests(projectId, project, store, others)
     for (const request of merges) {
@@ -570,6 +593,108 @@ export class PairService {
       maxRounds: state.maxRounds,
       now
     })
+  }
+
+  /**
+   * Restarts an agent whose session stopped or is gone (design section 11): a
+   * stopped session is attached to, which resumes it with its conversation; a
+   * removed one is started fresh with the same brief and a kickoff that tells
+   * it to read where things stand and continue.
+   */
+  restart(projectId: string, pairId: string, agentId: string): Promise<RestartResult> {
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'restart', pairId, agentId, done })
+    )
+  }
+
+  private async restartAgent(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    pairId: string,
+    agentId: string,
+    store: PairStore
+  ): Promise<RestartResult> {
+    const refuse = (reason: string): RestartResult => ({ restarted: false, reason })
+    const record = store.get(pairId)
+    if (!record || record.status !== 'running' || !record.branch || !record.slot) {
+      return refuse('This pair is not running.')
+    }
+    const agent = record.agents.find((candidate) => candidate.id === agentId)
+    if (!agent?.sessionId) return refuse('This agent has not been started yet.')
+    // A fresh look: only a session this pair names is ever touched.
+    const session = (await this.options.runner.list()).find(
+      (candidate) => candidate.id === agent.sessionId
+    )
+    if (session && session.status !== null) return refuse('Its session is running.')
+    if (session) {
+      if (!this.options.resume) return refuse('Resuming a session is not available.')
+      await this.options.resume(projectId, session.id)
+      return { restarted: true, how: 'resumed' }
+    }
+
+    // Removed: start it again with the same brief.
+    const now = (this.options.now ?? Date.now)()
+    const state = await this.teamState(projectId, project, record, record.branch, now)
+    const pr = decideTeam(state).reported
+    const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+    if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const context = {
+      issue: {
+        key: record.issueKey,
+        number: record.issueNumber,
+        title: record.issueTitle,
+        url: record.issueUrl
+      },
+      repo: {
+        owner: record.repo.owner,
+        name: record.repo.name,
+        defaultBranch: record.repo.defaultBranch
+      },
+      checkout: record.slot.path,
+      branch: record.branch,
+      report: reportCommandLine(this.options.reportRuntime, {
+        log,
+        agent: agent.id,
+        role: agent.role,
+        token: agent.token
+      }),
+      maxRounds: project.settings.maxRounds
+    }
+    let values: Record<string, string>
+    if (roleFile.approvalCounts) {
+      if (pr === null) return refuse('No pull request has been reported for it to review.')
+      const review = await this.reviewIdentity(project.settings)
+      values = reviewerValues({
+        ...context,
+        pr,
+        verdict:
+          review.kind === 'review-account'
+            ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
+            : { kind: 'comment' }
+      })
+    } else {
+      values = workerValues(context)
+    }
+    const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
+    await writeBrief(briefFile, renderBrief(roleFile, values))
+    const sessionId = await this.options.runner.start({
+      name: agent.sessionName,
+      cwd: project.baseFolder,
+      kickoff: restartKickoff(record.issueKey, pr),
+      briefFile,
+      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+    })
+    const latest = store.get(record.id) ?? record
+    await store.put({
+      ...latest,
+      agents: latest.agents.map((candidate) =>
+        candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now } : candidate
+      )
+    })
+    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
+    this.options.onChange(projectId)
+    return { restarted: true, how: 'started' }
   }
 
   /** Turns a pair's auto-merge on or off. On, with every gate open, it merges on the next run. */

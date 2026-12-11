@@ -245,6 +245,7 @@ void app.whenReady().then(async () => {
     sessions: () => agentService.knownSessions(),
     typer: agentService,
     onGates: (projectId) => agentService.notify(projectId),
+    resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),
     // A cleaned-up pair's issue should be closed now, and a red repo shows on its issues.
     onRepoHealth: (projectId) => void issues.refresh(projectId),
     onChange: (projectId) => {
