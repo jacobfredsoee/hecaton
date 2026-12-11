@@ -89,7 +89,8 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     await merge.click()
 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
-    await expect(pair).toContainText('Merged')
+    // Merged, or already Done once the clean-up has run.
+    await expect(pair).toContainText(/Merged|Done/)
     expect(
       scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
     ).toMatchObject([
