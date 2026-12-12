@@ -28,7 +28,8 @@
 // `--version` and `gh auth status` answer as a working, signed-in install.
 //
 // Each call also records which Claude Code session markers (CLAUDECODE,
-// CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT) were in its environment, as `markers`.
+// CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT, CLAUDE_JOB_DIR) were in its environment,
+// as `markers`.
 //
 // A session started with --append-system-prompt-file has the brief's text
 // kept in <dir>/claude-briefs.json, by session name.
@@ -61,7 +62,7 @@ function main(program) {
 
   const stdin = process.stdin.isTTY ? '' : readStdin()
   const markers = Object.keys(process.env)
-    .filter((name) => /^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|AI_AGENT$)/.test(name))
+    .filter((name) => /^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|AI_AGENT$|CLAUDE_JOB_DIR$)/.test(name))
     .sort()
   const call = { program, args, cwd: process.cwd(), stdin, markers }
   fs.appendFileSync(path.join(dir, 'calls.jsonl'), `${JSON.stringify(call)}\n`)
