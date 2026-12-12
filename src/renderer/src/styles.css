@@ -1401,7 +1401,43 @@ body,
   font-size: 11px;
 }
 
+/*
+ * The agents pane (#150). Nothing in it is ever drawn outside it, over the
+ * status bar or the terminal. What runs takes the height it needs and scrolls
+ * when it needs more than the pane has; an open Done fills the room left
+ * below it and scrolls on its own.
+ */
+.pane-agents {
+  overflow: hidden;
+}
+
+.agents-running {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Closed, Done is one line under what runs. */
+.agents-done {
+  flex: none;
+}
+
+/*
+ * Opened, it keeps room for its "Done (N)" line (27 px) and about four rows,
+ * however much runs: a stopped agent with its Restart is 59 px.
+ */
+.agents-done[open] {
+  flex: 1 1 0;
+  min-height: 264px;
+  overflow-y: auto;
+}
+
+/* The "Done (N)" line stays at the top of Done while the list scrolls under it. */
 .agents-done > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-pane);
   cursor: pointer;
   color: var(--text-muted);
   padding: 6px 0;

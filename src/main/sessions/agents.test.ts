@@ -1725,3 +1725,138 @@ describe('AgentService, when listing sessions fails (#110)', () => {
     expect(service.view('app').error).toBe('The chat could not start: claude is missing')
   })
 })
+
+describe('Done (#150)', () => {
+  function doneSetup(folder: string, runner = new FakeSessionRunner()) {
+    const clock = { now: 1_000 }
+    const store = new RoleAgentStore(join(folder, 'agents'))
+    const pair = (pairId: string, issueNumber: number, endedAt: number): PairAgentsSource => ({
+      pairId,
+      issueKey: `o/app#${issueNumber}`,
+      repo: 'o/app',
+      issueNumber,
+      title: 'X',
+      branch: null,
+      status: 'done',
+      agents: [],
+      createdAt: 1,
+      endedAt,
+      events: [],
+      maxRounds: 3,
+      attention: null,
+      merge: null,
+      autoMerge: false
+    })
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      projectIds: () => ['app'],
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      now: () => clock.now,
+      pairAgents: () => [pair('pair-1', 3, 2_500), pair('pair-2', 4, 500)],
+      roleAgents: { store, roles: () => ({ roles: [], invalid: [] }), briefFile: () => '' }
+    })
+    return { runner, service, store, clock }
+  }
+
+  it('lists stopped chats and done pairs in one list, by when each finished', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const { runner, service, store, clock } = doneSetup(folder.path)
+      await store.load('app')
+      await service.selectProject('app')
+      const one = (await service.newChat('app')).sessionId ?? ''
+      const two = (await service.newChat('app')).sessionId ?? ''
+      // Stopped while the app was closed: no stop time, so its start orders it.
+      runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-9', status: null, startedAt: 800 })
+      await service.refresh()
+
+      clock.now = 3_000
+      await service.stopSession('app', two)
+      clock.now = 2_000
+      await service.stopSession('app', one)
+
+      expect(service.view('app').done).toEqual([
+        { kind: 'pair', pairId: 'pair-2' },
+        { kind: 'agent', sessionId: 'aaaaaaa1' },
+        { kind: 'agent', sessionId: one },
+        { kind: 'pair', pairId: 'pair-1' },
+        { kind: 'agent', sessionId: two }
+      ])
+      expect(Object.fromEntries(store.stopTimes('app'))).toEqual({ [one]: 2_000, [two]: 3_000 })
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('keeps a stop time across a restart of the app, clears it on Restart and forgets it on Remove', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const first = doneSetup(folder.path)
+      await first.store.load('app')
+      await first.service.selectProject('app')
+      const one = (await first.service.newChat('app')).sessionId ?? ''
+      const two = (await first.service.newChat('app')).sessionId ?? ''
+      first.clock.now = 5_000
+      await first.service.stopSession('app', one)
+      await first.service.stopSession('app', two)
+      // Written to agents/app.json.
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).stopped
+        ).toEqual([
+          { sessionId: one, at: 5_000 },
+          { sessionId: two, at: 5_000 }
+        ])
+      )
+
+      // The app restarts: the same sessions, a new service and store.
+      const again = doneSetup(folder.path, first.runner)
+      await again.store.load('app')
+      again.clock.now = 9_000
+      await again.service.selectProject('app')
+      await again.service.refresh()
+      expect([...again.store.stopTimes('app')]).toEqual([
+        [one, 5_000],
+        [two, 5_000]
+      ])
+
+      // Restart: running again, so no longer done.
+      await again.service.resumeSession('app', one)
+      expect(again.store.stopTimes('app').has(one)).toBe(false)
+      first.runner.update(one, { status: 'idle' })
+      await again.service.refresh()
+      expect(again.store.stopTimes('app').has(one)).toBe(false)
+      // Stopped again: a new time.
+      await again.service.stopSession('app', one)
+      expect(again.store.stopTimes('app').get(one)).toBe(9_000)
+
+      await again.service.removeSession('app', two)
+      expect([...again.store.stopTimes('app')]).toEqual([[one, 9_000]])
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).stopped
+        ).toEqual([{ sessionId: one, at: 9_000 }])
+      )
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('reads the record of a project not loaded yet before it keeps a stop time', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const { runner, service, store, clock } = doneSetup(folder.path)
+      runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'idle' })
+      await service.refresh()
+      runner.update('aaaaaaa1', { status: null })
+      clock.now = 4_000
+      await service.refresh()
+      await vi.waitFor(() => expect(store.stopTimes('app').get('aaaaaaa1')).toBe(4_000))
+    } finally {
+      folder.cleanup()
+    }
+  })
+})

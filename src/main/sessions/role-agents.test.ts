@@ -156,4 +156,109 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
     expect(store.chatName('app', 'c1')).toBeNull()
   })
+
+  describe('stop times (#150)', () => {
+    const times = (entries: [string, number][]) => new Map(entries)
+
+    it('keeps when chats and role agents stopped across a new store, as after a restart', async () => {
+      const agents = join(dir.path, 'agents')
+      const store = new RoleAgentStore(agents)
+      expect(store.isLoaded('app')).toBe(false)
+      expect(store.stopTimes('app').size).toBe(0)
+      await store.add('app', record)
+      await store.setStopTimes(
+        'app',
+        times([
+          ['a1', 5],
+          ['c1', 7]
+        ])
+      )
+      const again = new RoleAgentStore(agents)
+      await again.load('app')
+      expect([...again.stopTimes('app')]).toEqual([
+        ['a1', 5],
+        ['c1', 7]
+      ])
+    })
+
+    it('knows new times at once, before the file is written', async () => {
+      const store = new RoleAgentStore(join(dir.path, 'agents'))
+      await store.load('app')
+      const written = store.setStopTimes('app', times([['c1', 7]]))
+      expect(store.stopTimes('app').get('c1')).toBe(7)
+      await written
+    })
+
+    it('refuses times for a project that is not loaded', async () => {
+      const store = new RoleAgentStore(join(dir.path, 'agents'))
+      await expect(store.setStopTimes('app', times([['c1', 7]]))).rejects.toThrow(/not loaded/)
+    })
+
+    it('forgets the time on Remove and on Restart', async () => {
+      const agents = join(dir.path, 'agents')
+      const store = new RoleAgentStore(agents)
+      await store.add('app', record)
+      await store.setStopTimes(
+        'app',
+        times([
+          ['a1', 5],
+          ['c1', 7],
+          ['c2', 9]
+        ])
+      )
+      await store.remove('app', 'a1')
+      await store.forgetStop('app', 'c1')
+      const again = new RoleAgentStore(agents)
+      await again.load('app')
+      expect([...again.stopTimes('app')]).toEqual([['c2', 9]])
+    })
+
+    it('forgets the old session’s time when one is restarted on another model', async () => {
+      const store = new RoleAgentStore(join(dir.path, 'agents'))
+      await store.add('app', record)
+      await store.setStopTimes(
+        'app',
+        times([
+          ['a1', 5],
+          ['c1', 7]
+        ])
+      )
+      await store.replace('app', 'a1', 'a2', { model: 'opus', effort: null })
+      await store.replaceChat('app', 'c1', 'c2', { model: 'opus', effort: null })
+      expect(store.stopTimes('app').size).toBe(0)
+    })
+
+    it('reads a project once when two loads overlap, so the second never undoes a change', async () => {
+      const agents = join(dir.path, 'agents')
+      await new RoleAgentStore(agents).add('app', record)
+      const store = new RoleAgentStore(agents)
+      const first = store.load('app')
+      const second = store.load('app')
+      expect(await first).toBe(await second)
+      await store.setStopTimes('app', times([['a1', 5]]))
+      await store.load('app')
+      expect(store.stopTimes('app').get('a1')).toBe(5)
+    })
+
+    it('writes one at a time, so the file ends with the last change', async () => {
+      const agents = join(dir.path, 'agents')
+      const store = new RoleAgentStore(agents)
+      await store.load('app')
+      await Promise.all(
+        Array.from({ length: 20 }, (_, i) => store.setStopTimes('app', times([['c1', i]])))
+      )
+      const again = new RoleAgentStore(agents)
+      await again.load('app')
+      expect(again.stopTimes('app').get('c1')).toBe(19)
+    })
+
+    it('reads a file from before stop times with none', async () => {
+      const agents = join(dir.path, 'agents')
+      mkdirSync(agents)
+      writeFileSync(join(agents, 'app.json'), JSON.stringify({ version: 1, agents: [record] }))
+      const store = new RoleAgentStore(agents)
+      expect(await store.load('app')).toEqual([record])
+      expect(store.stopTimes('app').size).toBe(0)
+    })
+  })
 })
