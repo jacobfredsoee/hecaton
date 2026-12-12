@@ -62,7 +62,7 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
 
     const top = pane.getByRole('list', { name: 'Agents', exact: true })
     const done = pane.locator('details.agents-done')
-    const stoppedList = pane.getByRole('list', { name: 'Stopped agents' })
+    const stoppedList = pane.getByRole('list', { name: 'Done' })
     const stop = async (): Promise<void> => {
       await top.getByRole('button', { name: 'Stop', exact: true }).click()
       const confirmStop = pane.getByRole('dialog', { name: 'Stop Chat 1' })

@@ -1,9 +1,11 @@
 // The agents started with one of your own roles (#34): which session is
 // which role, and the model and effort each runs on (#39, #103), for chats
 // too, with the name you gave a chat (#115) and the name it gave itself
-// (#144), and the talks about issues (#123). The app only lists, stops, removes or resumes a role agent's or a
-// talk's session when this record names it. One file per project,
-// agents/<project>.json, written atomically; an unreadable one is set aside.
+// (#144), and the talks about issues (#123), and when the app saw each of
+// them stop (#150). The app only lists, stops, removes or resumes a role
+// agent's or a talk's session when this record names it. One file per
+// project, agents/<project>.json, written atomically; an unreadable one is
+// set aside.
 
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -64,11 +66,22 @@ const talkSchema = z.object({
   effort: z.enum(EFFORT_LEVELS).nullable().default(null)
 })
 
+/**
+ * When the app saw a chat's, a talk's or a role agent's session stop (#150).
+ * Claude Code's listing has no stop time.
+ */
+const stopSchema = z.object({
+  sessionId: z.string(),
+  /** Milliseconds since the epoch. */
+  at: z.number()
+})
+
 const fileSchema = z.object({
   version: z.literal(1),
   agents: z.array(recordSchema),
   chats: z.array(chatSchema).default([]),
-  talks: z.array(talkSchema).default([])
+  talks: z.array(talkSchema).default([]),
+  stopped: z.array(stopSchema).default([])
 })
 
 export type RoleAgentRecord = z.infer<typeof recordSchema>
@@ -79,6 +92,11 @@ export class RoleAgentStore {
   private readonly loaded = new Map<string, RoleAgentRecord[]>()
   private readonly chats = new Map<string, ChatRecord[]>()
   private readonly talkRecords = new Map<string, TalkRecord[]>()
+  private readonly stops = new Map<string, ReadonlyMap<string, number>>()
+  /** Reads under way, so two loads of a project read it once. */
+  private readonly reading = new Map<string, Promise<RoleAgentRecord[]>>()
+  /** The last write of each project's file: writes go one at a time, in order. */
+  private readonly writes = new Map<string, Promise<void>>()
 
   constructor(
     private readonly dir: string,
@@ -89,6 +107,18 @@ export class RoleAgentStore {
   async load(projectId: string): Promise<RoleAgentRecord[]> {
     const known = this.loaded.get(projectId)
     if (known) return known
+    // A second load while the first reads waits for it, and never overwrites
+    // what was changed after the first one finished.
+    const reading = this.reading.get(projectId) ?? this.read(projectId)
+    this.reading.set(projectId, reading)
+    try {
+      return await reading
+    } finally {
+      this.reading.delete(projectId)
+    }
+  }
+
+  private async read(projectId: string): Promise<RoleAgentRecord[]> {
     const file = await readJsonOrSetAside(
       this.file(projectId),
       (value) => {
@@ -101,12 +131,47 @@ export class RoleAgentStore {
     this.loaded.set(projectId, agents)
     this.chats.set(projectId, file?.chats ?? [])
     this.talkRecords.set(projectId, file?.talks ?? [])
+    this.stops.set(
+      projectId,
+      new Map((file?.stopped ?? []).map((stop) => [stop.sessionId, stop.at]))
+    )
     return agents
   }
 
   /** A loaded project's role agents. Empty until it is loaded. */
   list(projectId: string): RoleAgentRecord[] {
     return this.loaded.get(projectId) ?? []
+  }
+
+  /** Whether a project's record has been read. */
+  isLoaded(projectId: string): boolean {
+    return this.loaded.has(projectId)
+  }
+
+  /**
+   * When each of a loaded project's chats, talks and role agents stopped, as
+   * the app saw it, by session id (#150). Empty until it is loaded.
+   */
+  stopTimes(projectId: string): ReadonlyMap<string, number> {
+    return this.stops.get(projectId) ?? new Map()
+  }
+
+  /**
+   * Keeps a loaded project's stop times (#150). They are known at once; the
+   * file is written after.
+   */
+  setStopTimes(projectId: string, times: ReadonlyMap<string, number>): Promise<void> {
+    const agents = this.loaded.get(projectId)
+    if (!agents) return Promise.reject(new Error(`The agents of ${projectId} are not loaded.`))
+    this.stops.set(projectId, new Map(times))
+    return this.save(projectId, agents)
+  }
+
+  /** Forgets when a session stopped, as Restart does (#150). Writes only if it had a time. */
+  async forgetStop(projectId: string, sessionId: string): Promise<void> {
+    const agents = await this.load(projectId)
+    if (!this.dropStop(projectId, sessionId)) return
+    await this.save(projectId, agents)
   }
 
   async add(projectId: string, record: RoleAgentRecord): Promise<void> {
@@ -126,6 +191,8 @@ export class RoleAgentStore {
       projectId,
       this.talks(projectId).filter((talk) => talk.sessionId !== sessionId)
     )
+    // And when it stopped (#150).
+    this.dropStop(projectId, sessionId)
     await this.save(projectId, agents)
   }
 
@@ -171,6 +238,7 @@ export class RoleAgentStore {
         talk.sessionId === oldSessionId ? { ...talk, sessionId, model, effort } : talk
       )
     )
+    this.dropStop(projectId, oldSessionId)
     await this.save(projectId, agents)
   }
 
@@ -272,6 +340,7 @@ export class RoleAgentStore {
         ownName: old?.ownName ?? null
       })
     )
+    this.dropStop(projectId, oldSessionId)
     await this.save(projectId, agents)
   }
 
@@ -285,7 +354,18 @@ export class RoleAgentStore {
     const agents = (await this.load(projectId)).map((agent) =>
       agent.sessionId === oldSessionId ? { ...agent, sessionId, model, effort } : agent
     )
+    this.dropStop(projectId, oldSessionId)
     await this.save(projectId, agents)
+  }
+
+  /** Forgets a session's stop time in memory. Whether it had one. */
+  private dropStop(projectId: string, sessionId: string): boolean {
+    const times = this.stopTimes(projectId)
+    if (!times.has(sessionId)) return false
+    const kept = new Map(times)
+    kept.delete(sessionId)
+    this.stops.set(projectId, kept)
+    return true
   }
 
   private chatRecords(projectId: string): ChatRecord[] {
@@ -317,13 +397,28 @@ export class RoleAgentStore {
     await this.save(projectId, agents)
   }
 
-  private async save(projectId: string, agents: RoleAgentRecord[]): Promise<void> {
+  /**
+   * Writes a project's file. Writes go one at a time, and each writes what
+   * the store holds when its turn comes, so the file never ends up with an
+   * older state than the last change.
+   */
+  private save(projectId: string, agents: RoleAgentRecord[]): Promise<void> {
     this.loaded.set(projectId, agents)
+    const write = (this.writes.get(projectId) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => this.write(projectId))
+    this.writes.set(projectId, write)
+    return write
+  }
+
+  private async write(projectId: string): Promise<void> {
+    const agents = this.list(projectId)
     const chats = this.chatRecords(projectId)
     const talks = this.talks(projectId)
+    const stopped = [...this.stopTimes(projectId)].map(([sessionId, at]) => ({ sessionId, at }))
     await writePrivateFile(
       this.file(projectId),
-      `${JSON.stringify({ version: 1, agents, chats, talks }, null, 2)}\n`
+      `${JSON.stringify({ version: 1, agents, chats, talks, stopped }, null, 2)}\n`
     )
   }
 

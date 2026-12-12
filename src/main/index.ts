@@ -309,6 +309,7 @@ void app.whenReady().then(async () => {
       allowRule: chatNameAllowRule(reportRuntime)
     },
     project: findProject,
+    projectIds: () => registry.projects?.state().projects.map((project) => project.id) ?? [],
     runningModel: (conversationId) => usage.runningModel(conversationId),
     runningEffort: (conversationId) => usage.runningEffort(conversationId),
     restartPairAgentOnModel: (projectId, pairId, agentId, choice): Promise<ModelRestart> =>
@@ -337,6 +338,7 @@ void app.whenReady().then(async () => {
             approvalCounts: approvalCounts(agent.role)
           })),
           createdAt: pair.createdAt,
+          endedAt: pair.endedAt,
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
           attention: pair.attention,

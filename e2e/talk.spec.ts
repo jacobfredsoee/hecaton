@@ -111,7 +111,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     const againDone = again.locator('details.agents-done')
     await expect(againDone.locator('summary')).toHaveText('Done (1)')
     await againDone.locator('summary').click()
-    const stopped = again.getByRole('list', { name: 'Stopped agents' })
+    const stopped = again.getByRole('list', { name: 'Done' })
     await expect(stopped.getByRole('button', { name: /^Talk #3/ })).toContainText('stopped')
     await expect(stopped.getByRole('button', { name: 'Restart Talk #3' })).toBeVisible()
 

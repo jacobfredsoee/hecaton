@@ -74,6 +74,7 @@ function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): Agent
     agents,
     stoppedAgents: [],
     pairs,
+    done: [],
     queued: [],
     trust: null,
     problems: [],

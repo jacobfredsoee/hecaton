@@ -26,6 +26,7 @@ import { renderBrief } from '../roles/render'
 import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
+import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
 import { SessionPoller } from './poller'
 import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName } from './talks'
 import {
@@ -164,6 +165,8 @@ export interface PairAgentsSource {
     effort: Effort | null
   }[]
   createdAt: number
+  /** When it ended, as its record says: for a done pair, when it merged. Null or left out when not known. */
+  endedAt?: number | null
   events: TeamEvent[]
   maxRounds: number
   attention: PairAgentsView['attention']
@@ -175,6 +178,8 @@ export interface AgentServiceOptions {
   runner: SessionRunner
   terminals: TerminalManager
   project(projectId: string): AgentProject | null
+  /** Every project, by id: each listing keeps when their chats and role agents stopped (#150). */
+  projectIds?(): string[]
   onChange(view: AgentsView): void
   /** What is missing for sessions to work: tools, sign-ins. Empty when all is well. */
   checkEnvironment(): Promise<string[]>
@@ -269,8 +274,10 @@ export class AgentService {
     this.poller = new SessionPoller(options.runner, {
       intervalMs: options.pollIntervalMs,
       onChange: (sessions) => {
+        const before = this.sessionsLoaded ? this.sessions : null
         this.sessions = sessions
         this.sessionsLoaded = true
+        this.noteStops(before, sessions)
         void this.sync()
         options.onSessions?.()
         // An agent that went idle may have a change of model or effort waiting.
@@ -426,12 +433,22 @@ export class AgentService {
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
     const agents: AgentView[] = []
     const stoppedAgents: AgentView[] = []
+    const stops = store?.stopTimes(projectId)
+    const done: DoneCandidate[] = []
     for (const { session, label, asked, canRename, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
       const stopped = session.status === null
       const list = group === 'top' ? agents : stoppedAgents
+      if (group === 'done') {
+        done.push({
+          entry: { kind: 'agent', sessionId: session.id },
+          finishedAt: stops?.get(session.id) ?? null,
+          startedAt: session.startedAt,
+          name: session.name
+        })
+      }
       list.push({
         sessionId: session.id,
         name: session.name,
@@ -455,11 +472,24 @@ export class AgentService {
             talk: this.trustWaiting.kind === 'talk' ? this.trustWaiting.issueKey : null
           }
         : null
+    const pairs = this.pairs(projectId).map((source) => {
+      const pair = this.pairView(source)
+      if (pair.status === 'done') {
+        done.push({
+          entry: { kind: 'pair', pairId: pair.pairId },
+          finishedAt: source.endedAt ?? null,
+          startedAt: source.createdAt,
+          name: pair.agents[0]?.name ?? pair.pairId
+        })
+      }
+      return pair
+    })
     return {
       projectId,
       agents,
       stoppedAgents,
-      pairs: this.pairs(projectId).map((pair) => this.pairView(pair)),
+      pairs,
+      done: doneOrder(done),
       queued: this.options.queuedPairs?.(projectId) ?? [],
       trust,
       problems: this.problems.get(projectId) ?? null,
@@ -839,6 +869,8 @@ export class AgentService {
       this.pairSessions(projectId).find((candidate) => candidate.id === sessionId) ??
       this.requireChat(projectId, sessionId)
     this.resumedAt.set(sessionId, Date.now())
+    // Running again: no longer done, so when it stopped is forgotten (#150).
+    await this.options.roleAgents?.store.forgetStop(projectId, sessionId)
     await this.attach(session, this.requireProject(projectId))
     this.emit(projectId)
   }
@@ -1049,6 +1081,37 @@ export class AgentService {
     if (this.selected) this.emit(this.selected)
   }
 
+  /**
+   * Keeps when each project's chats, talks and role agents stopped, from a
+   * new listing and the one before it (#150), in `agents/<project>.json`.
+   * For a project whose record is read, the times are known before the view
+   * is sent; another's is read first.
+   */
+  private noteStops(before: SessionInfo[] | null, sessions: SessionInfo[]): void {
+    const store = this.options.roleAgents?.store
+    if (!store) return
+    const at = this.now()
+    for (const projectId of this.options.projectIds?.() ?? []) {
+      const note = (): boolean => {
+        const known = store.stopTimes(projectId)
+        const times = stopTimes(known, before, this.ownSessions(projectId, sessions), at)
+        if (sameStopTimes(known, times)) return false
+        store.setStopTimes(projectId, times).catch((error: unknown) => {
+          console.warn(`Could not keep when agents stopped: ${message(error)}`)
+        })
+        return true
+      }
+      if (store.isLoaded(projectId)) note()
+      else
+        void store.load(projectId).then(
+          () => {
+            if (note()) this.emit(projectId)
+          },
+          () => {}
+        )
+    }
+  }
+
   // Running chats of the selected project get a terminal; everything else lets go of its own.
   private async sync(): Promise<void> {
     const project = this.selected ? this.options.project(this.selected) : null
@@ -1207,14 +1270,14 @@ export class AgentService {
     return this.sessions.filter((session) => ids.has(session.id))
   }
 
-  private chats(projectId: string): SessionInfo[] {
-    return this.sessions.filter((session) => this.isChat(projectId, session))
+  private chats(projectId: string, sessions = this.sessions): SessionInfo[] {
+    return sessions.filter((session) => this.isChat(projectId, session))
   }
 
   /** The listed sessions of agents started with your own roles, by the record. */
-  private roleAgentSessions(projectId: string) {
+  private roleAgentSessions(projectId: string, sessions = this.sessions) {
     return (this.options.roleAgents?.store.list(projectId) ?? []).flatMap((record) => {
-      const session = this.sessions.find((candidate) => candidate.id === record.sessionId)
+      const session = sessions.find((candidate) => candidate.id === record.sessionId)
       return session ? [{ record, session }] : []
     })
   }
@@ -1223,19 +1286,19 @@ export class AgentService {
    * The listed sessions of talks (#123), by the record. A session the record
    * names is a talk only if its name is a talk's, so a chat is never one.
    */
-  private talkSessions(projectId: string) {
+  private talkSessions(projectId: string, sessions = this.sessions) {
     return (this.options.roleAgents?.store.talks(projectId) ?? []).flatMap((record) => {
-      const session = this.sessions.find((candidate) => candidate.id === record.sessionId)
+      const session = sessions.find((candidate) => candidate.id === record.sessionId)
       return session && isTalkSessionName(projectId, session.name) ? [{ record, session }] : []
     })
   }
 
   /** The sessions of the project's chats, role agents and talks: the ones you start yourself. */
-  private ownSessions(projectId: string): SessionInfo[] {
+  private ownSessions(projectId: string, sessions = this.sessions): SessionInfo[] {
     return [
-      ...this.chats(projectId),
-      ...this.roleAgentSessions(projectId).map((agent) => agent.session),
-      ...this.talkSessions(projectId).map((talk) => talk.session)
+      ...this.chats(projectId, sessions),
+      ...this.roleAgentSessions(projectId, sessions).map((agent) => agent.session),
+      ...this.talkSessions(projectId, sessions).map((talk) => talk.session)
     ]
   }
 
