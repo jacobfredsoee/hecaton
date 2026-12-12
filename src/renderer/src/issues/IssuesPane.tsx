@@ -1,14 +1,29 @@
-import { useState, type JSX } from 'react'
-import type { IssueListView, IssueRow } from '../../../shared/issues'
+import { useState, type JSX, type MouseEvent } from 'react'
+import type { IssueGroupName, IssueListView, IssueRow } from '../../../shared/issues'
+import {
+  GROUP_TITLES,
+  IssueBlockers,
+  StartAction,
+  StartConfirm,
+  StartError,
+  useIssueStart
+} from './IssueParts'
 import { ActiveLabelFilter, LabelFilterPanel } from './LabelFilter'
 import { useIssues } from './useIssues'
 
 interface IssuesPaneProps {
   projectId: string | null
+  /** The issue shown in the middle (#85), marked in the list. */
+  selectedIssueKey: string | null
+  onSelectIssue(issueKey: string): void
 }
 
 /** The right pane: the selected project's open issues, in groups. */
-export function IssuesPane({ projectId }: IssuesPaneProps): JSX.Element {
+export function IssuesPane({
+  projectId,
+  selectedIssueKey,
+  onSelectIssue
+}: IssuesPaneProps): JSX.Element {
   const view = useIssues(projectId)
   const loading = view?.repos.some((repo) => repo.loading) ?? false
   const [filterOpen, setFilterOpen] = useState(false)
@@ -45,17 +60,26 @@ export function IssuesPane({ projectId }: IssuesPaneProps): JSX.Element {
         <LabelFilterPanel projectId={projectId} view={view} />
       ) : null}
       {projectId && view ? <ActiveLabelFilter projectId={projectId} view={view} /> : null}
-      <IssuesBody projectId={projectId} view={view} />
+      <IssuesBody
+        projectId={projectId}
+        view={view}
+        selectedIssueKey={selectedIssueKey}
+        onSelectIssue={onSelectIssue}
+      />
     </section>
   )
 }
 
 function IssuesBody({
   projectId,
-  view
+  view,
+  selectedIssueKey,
+  onSelectIssue
 }: {
   projectId: string | null
   view: IssueListView | null
+  selectedIssueKey: string | null
+  onSelectIssue(issueKey: string): void
 }): JSX.Element {
   if (!projectId) return <p className="placeholder">No project selected.</p>
   if (!view) return <p className="placeholder">Loading issues.</p>
@@ -92,60 +116,43 @@ function IssuesBody({
               : 'No open issues.'}
         </p>
       ) : null}
-      <IssueGroup
-        title="Running"
-        kind="running"
-        projectId={projectId}
-        rows={view.running}
-        showRepo={view.showRepo}
-        redRepos={redRepos}
-      />
-      <IssueGroup
-        title="Ready"
-        kind="ready"
-        projectId={projectId}
-        rows={view.ready}
-        showRepo={view.showRepo}
-        redRepos={redRepos}
-      />
-      <IssueGroup
-        title="Blocked"
-        kind="blocked"
-        projectId={projectId}
-        rows={view.blocked}
-        showRepo={view.showRepo}
-        redRepos={redRepos}
-      />
-      <IssueGroup
-        title="Has open PR"
-        kind="pr"
-        projectId={projectId}
-        rows={view.hasOpenPr}
-        showRepo={view.showRepo}
-        redRepos={redRepos}
-      />
+      {GROUP_ORDER.map((group) => (
+        <IssueGroup
+          key={group}
+          group={group}
+          projectId={projectId}
+          rows={view[group]}
+          showRepo={view.showRepo}
+          redRepos={redRepos}
+          selectedIssueKey={selectedIssueKey}
+          onSelectIssue={onSelectIssue}
+        />
+      ))}
     </div>
   )
 }
 
-type GroupKind = 'running' | 'ready' | 'blocked' | 'pr'
+const GROUP_ORDER: readonly IssueGroupName[] = ['running', 'ready', 'blocked', 'hasOpenPr']
 
 function IssueGroup({
-  title,
-  kind,
+  group,
   projectId,
   rows,
   showRepo,
-  redRepos
+  redRepos,
+  selectedIssueKey,
+  onSelectIssue
 }: {
-  title: string
-  kind: GroupKind
+  group: IssueGroupName
   projectId: string
   rows: IssueRow[]
   showRepo: boolean
   redRepos: ReadonlySet<string>
+  selectedIssueKey: string | null
+  onSelectIssue(issueKey: string): void
 }): JSX.Element | null {
   if (rows.length === 0) return null
+  const title = GROUP_TITLES[group]
   return (
     <section className="issue-group" aria-label={title}>
       <h3 className="issue-group-title">
@@ -156,10 +163,12 @@ function IssueGroup({
           <IssueItem
             key={row.key}
             row={row}
-            kind={kind}
+            group={group}
             projectId={projectId}
             showRepo={showRepo}
             mainFailed={redRepos.has(row.repo)}
+            selected={row.key === selectedIssueKey}
+            onSelect={() => onSelectIssue(row.key)}
           />
         ))}
       </ul>
@@ -169,71 +178,41 @@ function IssueGroup({
 
 function IssueItem({
   row,
-  kind,
+  group,
   projectId,
   showRepo,
-  mainFailed
+  mainFailed,
+  selected,
+  onSelect
 }: {
   row: IssueRow
-  kind: GroupKind
+  group: IssueGroupName
   projectId: string
   showRepo: boolean
   mainFailed: boolean
+  selected: boolean
+  onSelect(): void
 }): JSX.Element {
-  const [confirming, setConfirming] = useState(false)
-  const [starting, setStarting] = useState(false)
-  const [refusal, setRefusal] = useState<string | null>(null)
-  const openBlockers = row.blockers
-    .filter((blocker) => blocker.state === 'open')
-    .map((blocker) => blocker.key)
-
-  const start = async (force: boolean): Promise<void> => {
-    setConfirming(false)
-    setStarting(true)
-    const result = await window.hecaton.request('pairs.start', {
-      projectId,
-      issueKey: row.key,
-      force
-    })
-    setStarting(false)
-    if (!result.ok) setRefusal(result.error.message)
-    else setRefusal(result.value.started ? null : result.value.reason)
+  const start = useIssueStart(projectId, row.key)
+  // A click anywhere on the row selects it, except on its own links and buttons.
+  const clickRow = (event: MouseEvent<HTMLLIElement>): void => {
+    if (!(event.target as Element).closest('a, button, input, [role="dialog"]')) onSelect()
   }
 
-  const failed = row.pair?.status === 'failed' ? row.pair.error : null
   return (
-    <li className="issue">
+    <li className="issue" data-selected={selected || undefined} onClick={clickRow}>
       <div className="issue-line">
         <span className="issue-number">#{row.number}</span>
-        {/* Links open in the system browser (design section 18). */}
-        <a className="issue-title" href={row.url} target="_blank" rel="noreferrer">
+        {/* Shows the issue in the middle (#85). "Open on GitHub" is there. */}
+        <button
+          type="button"
+          className="issue-title"
+          aria-current={selected || undefined}
+          onClick={onSelect}
+        >
           {row.title}
-        </a>
-        {kind === 'ready' ? (
-          <button
-            type="button"
-            className="issue-start"
-            disabled={starting}
-            onClick={() => void start(false)}
-          >
-            {starting ? 'Starting' : 'Start'}
-          </button>
-        ) : null}
-        {kind === 'blocked' ? (
-          <button
-            type="button"
-            className="issue-start"
-            disabled={starting}
-            onClick={() => setConfirming(true)}
-          >
-            Start anyway
-          </button>
-        ) : null}
-        {kind === 'running' ? (
-          <span className="issue-running">
-            {row.pair?.status === 'starting' ? 'Starting' : 'Running'}
-          </span>
-        ) : null}
+        </button>
+        <StartAction group={group} row={row} start={start} />
         {mainFailed ? (
           <span className="issue-main-failed" title="The default branch failed after a merge">
             main failed
@@ -253,50 +232,12 @@ function IssueItem({
           </a>
         ) : null}
       </div>
-      {row.blockers.length > 0 ? (
-        <ul className="issue-blockers" aria-label={`Blockers of #${row.number}`}>
-          {row.blockers.map((blocker) => (
-            <li key={blocker.key} data-state={blocker.state}>
-              Blocked by{' '}
-              <a href={blocker.url} target="_blank" rel="noreferrer">
-                {blocker.key.startsWith(`${row.repo}#`)
-                  ? `#${blocker.key.split('#')[1]}`
-                  : blocker.key}
-              </a>{' '}
-              <span className="blocker-state">
-                {blocker.unreadable ? 'unreadable, counted as open' : blocker.state}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {confirming ? (
-        <div className="confirm-inline" role="dialog" aria-label={`Start #${row.number} anyway`}>
-          <p>
-            Start #{row.number} anyway? It is blocked by {openBlockers.join(', ')}, which{' '}
-            {openBlockers.length === 1 ? 'is' : 'are'} still open. It cannot be merged until{' '}
-            {openBlockers.length === 1 ? 'it closes' : 'they close'}.
-          </p>
-          <button type="button" onClick={() => void start(true)}>
-            Start anyway
-          </button>
-          <button type="button" onClick={() => setConfirming(false)}>
-            Cancel
-          </button>
-        </div>
-      ) : null}
+      <IssueBlockers row={row} />
+      <StartConfirm row={row} start={start} />
       {row.pair?.stillOpenAfterMerge ? (
         <p className="issue-error">Its pull request was merged, but the issue is still open.</p>
       ) : null}
-      {refusal ? (
-        <p className="issue-error" role="alert">
-          {refusal}
-        </p>
-      ) : failed ? (
-        <p className="issue-error" role="alert">
-          Could not start: {failed}
-        </p>
-      ) : null}
+      <StartError row={row} start={start} />
     </li>
   )
 }

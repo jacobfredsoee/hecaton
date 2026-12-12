@@ -23,11 +23,19 @@ export interface TerminalPaneProps {
   onSelectDevTerminal(id: string | null): void
   /** Shown under the terminal: the selected pair's status strip. */
   strip?: ReactNode
+  /**
+   * The selected issue (#85), shown instead of a terminal. Terminals stay
+   * mounted and keep their output meanwhile.
+   */
+  issue?: ReactNode
 }
 
-/** The middle pane: the selected agent's terminal, and development terminals. */
+/** The middle pane: the selected agent's terminal, development terminals, or the selected issue. */
 export function TerminalPane(props: TerminalPaneProps): JSX.Element {
-  const { agentTerminalIds, visibleAgentTerminalId, title, stopped, visibleDevTerminalId } = props
+  const { agentTerminalIds, title, stopped, issue } = props
+  // While an issue is shown, no terminal is.
+  const visibleAgentTerminalId = issue ? null : props.visibleAgentTerminalId
+  const visibleDevTerminalId = issue ? null : props.visibleDevTerminalId
   const info = useAppInfo()
   const [tabs, setTabs] = useState<TerminalTab[]>([])
 
@@ -49,18 +57,20 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
     disposeTerminalInstance(tab.id)
     const remaining = tabs.filter((other) => other.id !== tab.id)
     setTabs(remaining)
-    if (visibleDevTerminalId === tab.id) props.onSelectDevTerminal(remaining.at(-1)?.id ?? null)
+    if (props.visibleDevTerminalId === tab.id) {
+      props.onSelectDevTerminal(remaining.at(-1)?.id ?? null)
+    }
   }
 
-  const nothingShown = !visibleAgentTerminalId && !visibleDevTerminalId && !stopped
+  const nothingShown = !issue && !visibleAgentTerminalId && !visibleDevTerminalId && !stopped
 
   return (
     <section className="pane pane-terminal" aria-labelledby="terminal-heading">
       <div className="pane-header">
         <h2 id="terminal-heading" className="pane-title">
-          Terminal
+          {issue ? 'Issue' : 'Terminal'}
         </h2>
-        {title ? <span className="terminal-title">{title}</span> : null}
+        {title && !issue ? <span className="terminal-title">{title}</span> : null}
         <div className="terminal-tabs" role="tablist" aria-label="Open terminals">
           {tabs.map((tab) => (
             <div
@@ -92,7 +102,8 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
       </div>
       <div className="terminal-stack">
         {nothingShown ? <p className="placeholder">No session selected.</p> : null}
-        {stopped && !visibleAgentTerminalId ? (
+        {issue}
+        {stopped && !issue && !visibleAgentTerminalId ? (
           <div className="terminal-stopped">
             <p>{stopped.label} is stopped. Its conversation is kept.</p>
             <button type="button" className="pane-action" onClick={stopped.restart}>
@@ -107,7 +118,7 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
           <TerminalView key={tab.id} id={tab.id} visible={tab.id === visibleDevTerminalId} />
         ))}
       </div>
-      {props.strip}
+      {issue ? null : props.strip}
     </section>
   )
 }

@@ -461,6 +461,25 @@ with how many issues carry it. Each label is off, **Only** or **Hide**.
 - Label names are text from GitHub. They are shown as text and never reach a
   command.
 
+**Selecting an issue** (#85). Clicking an issue's row, or Enter on its title,
+selects it and shows it in the middle of the window
+([section 16](#16-the-window)) instead of opening GitHub. The selected row is
+marked. The title is a button, not a link: **Open on GitHub** is in the view.
+
+- The main process sends the selected issue when the window asks
+  (`issues.get`): its row, its group, and its description. It reads them from
+  the last fetch, before the label filter, so a selected issue stays shown
+  whatever the filter says.
+- The window asks again each time the list changes, so a refresh that changes
+  the issue changes the view. It keeps no copy of a description beyond the one
+  it shows: descriptions are not sent with the list.
+- An issue no longer in its repo's complete list is no longer open: the view
+  says so and keeps its title and link. One missing for another reason, such as
+  a label the project hides or a list that may be cut off, is "no longer in the
+  issue list".
+- A long unbroken word in a title wraps, so it never pushes **Start** out of the
+  pane or gives the list a sideways scrollbar.
+
 ## 9. Sessions
 
 A session is a Claude Code background session started by the app:
@@ -1058,14 +1077,16 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   group at the bottom holds the stopped ones first, then the done pairs, and
   counts them together: "Done (3)". Each stopped agent there has **Restart**
   (#102). A selected agent has **Model**, which restarts it on another model,
-  and a chat or role agent has **Stop**, or **Remove** once stopped. A stuck pair's heading says "stuck". A default branch whose failed run
-  holds pairs back is said at the top, once per failed run, with the pull
-  requests it holds and a link to the run (#88).
+  and a chat or role agent has **Stop**, or **Remove** once stopped. A stuck
+  pair's heading says "stuck". A default branch whose failed run holds pairs
+  back is said at the top, once per failed run, with the pull requests it holds
+  and a link to the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
   and on which gate, pull request state, round, timeline, gates and actions.
+  Or the selected issue, in its place (#85).
 - **Right:** the issue list in the groups from section 8, with its label
   filter next to **Refresh**.
 
@@ -1132,6 +1153,28 @@ next to the issue number:
 - The pure `describePair` decides, from the log, the sessions, the merge gates,
   the Auto-merge switch and whether a merge is under way. Each closed gate
   carries what it waits for, from `computeGates`.
+
+**The issue view (#85).** Selecting an issue in the list
+([section 8](#8-issues-and-blocked-by)) shows it in the middle instead of a
+terminal. It is for reading: the description is enough, and everything else
+stays one link away on GitHub.
+
+- It shows the number and title, the repo when the project has several, the
+  labels, the group (Running, Ready, Blocked, Has open PR) with the blockers
+  and the pull request if any, and the description.
+- The description is drawn from GitHub-flavoured Markdown: headings, lists,
+  task lists (shown, not clickable), tables, code blocks, quotes and links. It
+  is text from GitHub and is not trusted ([section 18](#18-security)).
+- Actions: the same **Start** or **Start anyway** as in the list, **Open on
+  GitHub**, which opens the system browser like every other link, and
+  **Close**, which goes back to the terminal shown before.
+- Selecting an agent, a development terminal, or a notification for an agent
+  shows its terminal again. Terminals keep running and keep their output while
+  an issue is shown: they stay in the page, hidden.
+- The selection is per project. It is kept while the app runs, not across
+  restarts.
+- Comments, reactions, the timeline and editing the issue are left out, and so
+  is turning `#12` in the text into a link inside the app.
 
 **Pane widths.** The agents pane and the issue list are made wider or narrower
 by dragging their inner edge (#75). The terminal takes what is left.
@@ -1249,7 +1292,13 @@ The window contains terminals that run as you, so:
   text from GitHub never reach a shell. The one shell command line is fixed: at
   startup the app runs your login shell (`-l -i -c`) once with a command built
   only from its own executable path, to read the shell's environment.
-- Text from GitHub is rendered as text, never as HTML.
+- Text from GitHub is rendered as text, never as HTML. An issue's description
+  (#85) is Markdown: it is parsed into a syntax tree
+  (`mdast-util-from-markdown` with the GFM extensions) and drawn as React
+  elements by the app's own renderer, never put into the page as an HTML
+  string. Raw HTML in it is shown as the text it is. Images are not loaded:
+  each is a link named by its alt text. Only `http` and `https` links are
+  links; any other is shown as its text. Links open in the system browser.
 - Tokens are never written to the app's data or logs.
 
 ## 19. Testing
@@ -1290,6 +1339,7 @@ The window contains terminals that run as you, so:
 | Build | electron-vite |
 | Window | React, Zustand for state |
 | Terminal | `@xterm/xterm` in the window, `node-pty` in the main process |
+| Markdown | `mdast-util-from-markdown` with GFM, drawn by the app's own renderer (section 18) |
 | Tests | Vitest for unit and integration, Playwright for end-to-end |
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node version pinned |

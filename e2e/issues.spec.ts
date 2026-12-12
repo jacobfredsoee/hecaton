@@ -91,10 +91,13 @@ test('lists the open issues of every repo in the project, with repo names and la
     await expect(ready.getByRole('listitem').nth(1)).toContainText('needs:jacob')
     await expect(ready.getByRole('listitem').nth(2)).toContainText('#12Export to CSV')
     await expect(ready.getByRole('listitem').nth(2)).toContainText('finans-api')
-    await expect(ready.getByRole('link', { name: 'Export to CSV' })).toHaveAttribute(
-      'href',
-      'https://github.com/fredsoe-io/finans-api/issues/12'
-    )
+    // The title shows the issue in the middle (#85), where "Open on GitHub" links to it.
+    await ready.getByRole('button', { name: 'Export to CSV' }).click()
+    await expect(
+      page
+        .getByRole('region', { name: 'Issue', exact: true })
+        .getByRole('link', { name: 'Open on GitHub' })
+    ).toHaveAttribute('href', 'https://github.com/fredsoe-io/finans-api/issues/12')
 
     await expect(hasOpenPr.getByRole('listitem')).toHaveCount(1)
     await expect(hasOpenPr).toContainText('Fix the chart')
