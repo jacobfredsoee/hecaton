@@ -44,16 +44,18 @@ export class SlotLimitError extends Error {
   }
 }
 
-/** The issue branch has commits that are not on origin, so it is not reset. */
-export class UnpushedBranchError extends Error {
+/** The issue branch moved on both here and on origin, so the app does not pick a side. */
+export class DivergedBranchError extends Error {
   constructor(
     readonly branch: string,
-    readonly commits: number
+    readonly ahead: number,
+    readonly behind: number
   ) {
+    const commits = (n: number): string => `${n} ${n === 1 ? 'commit' : 'commits'}`
     super(
-      `The branch ${branch} has ${commits} ${commits === 1 ? 'commit' : 'commits'} that ${commits === 1 ? 'is' : 'are'} not on origin, so the app will not reset it. Push it, or delete it with git branch -D ${branch}, then start again.`
+      `The branch ${branch} has diverged: ${commits(ahead)} here ${ahead === 1 ? 'is' : 'are'} not on origin, and ${commits(behind)} on origin ${behind === 1 ? 'is' : 'are'} not here. The app will not pick one side. Bring them together, then start again.`
     )
-    this.name = 'UnpushedBranchError'
+    this.name = 'DivergedBranchError'
   }
 }
 
@@ -138,35 +140,62 @@ export class SlotManager {
   }
 
   /**
-   * Readies a held slot for an issue: fetch, then branch
-   * `hecaton/<number>-<slug>` from the default branch on origin. A worktree is
-   * the app's own, so untracked files that are not ignored are removed and
-   * local changes are dropped. The repo's own checkout is refused when it has
-   * any change, and the error lists them.
+   * Gets a slot ready for an issue, on its branch (decided by Jacob on
+   * 2026-12-12, #64). An existing branch is continued as it is, never reset:
+   * local only, or ahead of origin, is checked out; only on origin, or behind
+   * it, is checked out at origin's tip; moved on both sides is refused. With
+   * no branch anywhere, it branches from the default branch. A worktree is the
+   * app's own, so untracked files that are not ignored are removed and local
+   * changes are dropped. The repo's own checkout is refused when it has any
+   * change, and the error lists them.
    */
-  async prepare(slot: Slot, repo: Repo, issue: { number: number; title: string }): Promise<string> {
+  async prepare(
+    slot: Slot,
+    repo: Repo,
+    issue: { number: number; title: string }
+  ): Promise<{ branch: string; continued: boolean }> {
     return this.serial(async () => {
       const branch = issueBranch(issue.number, issue.title)
-      const base = `origin/${repo.defaultBranch}`
       await this.git(repo.path, ['fetch', '--quiet', 'origin'])
-      // A branch kept from an earlier pair on this issue may hold work that was
-      // never pushed. Branching anew would reset it, so refuse instead.
-      const unpushed = await this.unpushedCommits(repo, branch)
-      if (unpushed > 0) throw new UnpushedBranchError(branch, unpushed)
+      const start = await this.startingPoint(repo, branch)
       if (slot.kind === 'worktree') {
         await this.git(slot.path, ['clean', '--force', '-d', '--quiet'])
-        await this.git(slot.path, ['checkout', '--quiet', '--force', '-B', branch, base])
+        await this.git(slot.path, ['checkout', '--quiet', '--force', '-B', branch, start.commit])
       } else {
         const changes = (await this.git(slot.path, ['status', '--porcelain']))
           .split('\n')
           .filter((line) => line.trim() !== '')
         if (changes.length > 0) throw new DirtyCheckoutError(repo.path, changes)
-        await this.git(slot.path, ['checkout', '--quiet', '-B', branch, base])
+        await this.git(slot.path, ['checkout', '--quiet', '-B', branch, start.commit])
       }
       this.recorded(slot, repo).branch = branch
       await this.save()
-      return branch
+      return { branch, continued: start.continued }
     })
+  }
+
+  /** Where the issue branch starts: its own work if it has any, else the default branch. */
+  private async startingPoint(
+    repo: Repo,
+    branch: string
+  ): Promise<{ commit: string; continued: boolean }> {
+    const commitOf = (ref: string): Promise<string | null> =>
+      this.git(repo.path, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).then(
+        (sha) => sha || null,
+        () => null
+      )
+    const local = await commitOf(`refs/heads/${branch}`)
+    const remote = await commitOf(`refs/remotes/origin/${branch}`)
+    if (!local && !remote) return { commit: `origin/${repo.defaultBranch}`, continued: false }
+    if (!remote || local === remote) return { commit: local ?? '', continued: true }
+    if (!local) return { commit: remote, continued: true }
+    const count = async (range: string): Promise<number> =>
+      Number(await this.git(repo.path, ['rev-list', '--count', range])) || 0
+    const ahead = await count(`${remote}..${local}`)
+    const behind = await count(`${local}..${remote}`)
+    if (ahead > 0 && behind > 0) throw new DivergedBranchError(branch, ahead, behind)
+    // Ahead: the local work is newer. Behind: origin's is, and nothing local is lost.
+    return { commit: ahead > 0 ? local : remote, continued: true }
   }
 
   /**
@@ -252,27 +281,6 @@ export class SlotManager {
       if (freed.length > 0) await this.save()
       return freed
     })
-  }
-
-  /** Commits on a local branch that no origin ref has. Zero when the branch does not exist. */
-  private async unpushedCommits(repo: Repo, branch: string): Promise<number> {
-    const exists = await this.git(repo.path, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/heads/${branch}`
-    ])
-      .then(() => true)
-      .catch(() => false)
-    if (!exists) return 0
-    const count = await this.git(repo.path, [
-      'rev-list',
-      '--count',
-      `refs/heads/${branch}`,
-      '--not',
-      '--remotes=origin'
-    ])
-    return Number(count) || 0
   }
 
   private async createWorktree(repo: Repo, slots: Slot[]): Promise<Slot> {

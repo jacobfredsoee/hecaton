@@ -282,7 +282,7 @@ describe('PairService.stop', () => {
     })
   })
 
-  it('refuses to start an issue again over a kept branch with work not pushed', async () => {
+  it('starts an issue again on its kept branch, and tells the worker to continue (#64)', async () => {
     await service.start('p', 'o/app#3')
     const [record] = await service.records('p')
     const checkout = record?.slot?.path ?? ''
@@ -291,13 +291,45 @@ describe('PairService.stop', () => {
     git(checkout, 'commit', '--quiet', '-m', 'Work not pushed')
     await service.stop('p', 'pair-1')
 
-    expect(await service.start('p', 'o/app#3')).toMatchObject({
-      started: false,
-      reason: expect.stringContaining('has 1 commit that is not on origin')
-    })
-    expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-issue-number-3')).toBe(
-      'Work not pushed'
+    expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-2' })
+    const again = (await service.records('p')).find((pair) => pair.id === 'pair-2')
+    expect(git(again?.slot?.path ?? '', 'log', '--format=%s', '-1')).toBe('Work not pushed')
+    expect(runner.started[1]?.kickoff).toBe(
+      'Continue on issue o/app#3. Its branch hecaton/3-issue-number-3 already has work: read its commits and any open pull request from it, and carry on from there. If a pull request is open from it, continue that one and report pr-opened for it; do not open another. Your brief has the steps.'
     )
+  })
+
+  it('starts an issue with no branch yet with the usual kickoff', async () => {
+    await service.start('p', 'o/app#3')
+    expect(runner.started[0]?.kickoff).toBe('Start on issue o/app#3. Your brief has the steps.')
+  })
+
+  it('continues a branch with an open pull request: the reviewer starts once the worker reports it', async () => {
+    await service.start('p', 'o/app#3')
+    const branch = (await service.records('p'))[0]?.branch ?? ''
+    const checkout = (await service.records('p'))[0]?.slot?.path ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work')
+    git(checkout, 'push', '--quiet', 'origin', branch)
+    openPullRequest(branch)
+    await service.stop('p', 'pair-1')
+
+    expect(await service.start('p', 'o/app#3')).toMatchObject({ started: true, pairId: 'pair-2' })
+    expect(runner.started[1]?.kickoff).toContain('continue that one and report pr-opened for it')
+    // The continuing worker reports the pull request that is already open.
+    clock += 1000
+    const worker = (await service.records('p')).find((pair) => pair.id === 'pair-2')?.agents[0]
+    appendFileSync(
+      paths.eventLog('p', 'pair-2'),
+      `${JSON.stringify({ time: new Date(clock).toISOString(), agent: 'worker-1', role: 'worker', type: 'pr-opened', pr: 12, sha: 'aaa1111', token: worker?.token })}\n`
+    )
+    await service.reconcile('p')
+    expect(runner.started.map((started) => started.name)).toEqual([
+      'hecaton-p-app-3-worker',
+      'hecaton-p-app-3-worker',
+      'hecaton-p-app-3-reviewer'
+    ])
   })
 })
 

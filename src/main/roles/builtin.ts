@@ -78,6 +78,15 @@ export function reviewerKickoff(pr: number, issueKey: string): string {
   return `Review pull request #${pr} for issue ${issueKey}. Your brief has the steps.`
 }
 
+/**
+ * The worker's first prompt when its issue branch already has work, from an
+ * earlier pair on the issue (#64): carry on from it, and continue an open pull
+ * request rather than opening a second one.
+ */
+export function continueKickoff(issueKey: string, branch: string): string {
+  return `Continue on issue ${issueKey}. Its branch ${branch} already has work: read its commits and any open pull request from it, and carry on from there. If a pull request is open from it, continue that one and report pr-opened for it; do not open another. Your brief has the steps.`
+}
+
 /** The first prompt of a session started again after the old one was removed. */
 export function restartKickoff(issueKey: string, pr: number | null): string {
   return pr === null
