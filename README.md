@@ -28,9 +28,30 @@ through itself. Progress is in the issues.
 ## Install
 
 Hecaton is built on your own Mac, for its own processor. It is not signed
-with a developer identity yet.
+with a developer identity yet. Install Node 24 first (the version is in
+`.tool-versions`).
 
-1. Install Node 24 (the version is in `.tool-versions`), then in a checkout:
+**The short way.** In a checkout:
+
+```sh
+scripts/install-mac.sh
+```
+
+It fetches the latest `main` from GitHub, builds it, and replaces
+`/Applications/Hecaton.app`. Run it again whenever `main` has moved. It does
+nothing when the latest commit is already installed.
+
+- The build happens in a copy of the repo that belongs to the script
+  (`~/Library/Caches/hecaton-build`), so it never touches a checkout that you
+  or an agent is working in. It is safe to run while pairs are working.
+- If Hecaton is open, it is closed for the swap and opened again afterwards.
+  Its sessions keep running in the meantime.
+- `--force` builds and installs even if that commit is already installed, and
+  `--no-open` leaves Hecaton closed afterwards.
+
+**By hand.**
+
+1. In a checkout:
 
    ```sh
    npm ci

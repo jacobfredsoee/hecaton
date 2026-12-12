@@ -1000,7 +1000,10 @@ the report command line in a brief runs
 `ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`.
 `node-pty`'s prebuilt binaries work in Electron as they are, so nothing is
 rebuilt. Only one Hecaton runs at a time: starting it again brings the
-existing window to the front. The README says how to install it.
+existing window to the front. The README says how to install it, and
+`scripts/install-mac.sh` does it in one step: it builds the latest `main` in a
+copy of the repo of its own and swaps the app in, closing Hecaton for the swap
+if it is open.
 
 ## 21. After the beta
 
