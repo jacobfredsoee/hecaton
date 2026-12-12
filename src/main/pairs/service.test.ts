@@ -12,6 +12,7 @@ import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
+import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
@@ -1066,8 +1067,11 @@ describe('PairService: after a merge', () => {
     expect(await slots.slots(repo)).toMatchObject([{ id: 'hecaton-1', heldBy: 'pair-2' }])
   })
 
-  it('fetches the issue list again at once, and a pair waiting on the merged one waits until it has (#117)', async () => {
-    let listedAt: number | null = null
+  /** A service whose issue list is `list`, read in full at `listedAt()`, that counts the refreshes after a merge. */
+  function waitingOnMerge(listedAt: () => number | null): {
+    list: Map<string, PairIssue>
+    merged: string[]
+  } {
     const merged: string[] = []
     const list = new Map(issues)
     list.set('o/app#2', issue(2, { openBlockers: ['o/app#3'] }))
@@ -1075,33 +1079,66 @@ describe('PairService: after a merge', () => {
       new PairService({
         ...serviceOptions,
         issues: () => list,
-        issuesListedAt: () => listedAt,
+        issuesListedAt: listedAt,
         onMerged: (projectId) => merged.push(projectId)
       }),
       eventCache
     )
-    await mergedPair()
-    expect(merged).toEqual(['p'])
+    return { list, merged }
+  }
 
-    // #3's pair merged after the list was read, so #2 can still wait for it.
+  it('fetches the issue list again at once, and a pair waiting on the merged one waits while GitHub closes it (#117)', async () => {
+    let listedAt: number | null = null
+    const { merged } = waitingOnMerge(() => listedAt)
+    await mergedPair()
+    const mergedAt = clock
+    expect(merged).toEqual(['p'])
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'merged', endedAt: mergedAt })
+
+    // #3's pair merged, so #2 can still wait for it.
     clock += 1000
     expect(await service.start('p', 'o/app#2', false, true)).toMatchObject({
       queued: true,
       waitsFor: ['o/app#3']
     })
+    // A list read just after the merge still has #3 open: GitHub has not closed it yet.
+    listedAt = clock
     await service.reconcile('p')
-    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
-      ['pair-1', 'done'],
-      ['pair-2', 'queued']
+    expect(
+      (await service.records('p')).map(({ id, status, waitsFor }) => [id, status, waitsFor])
+    ).toEqual([
+      ['pair-1', 'done', null],
+      ['pair-2', 'queued', ['o/app#3']]
     ])
 
-    // A list read after the merge still has #3 open: it was merged without "Closes #3".
+    // A list read the grace after the merge still has #3 open: it was merged
+    // without "Closes #3", and #2 leaves, as its row is flagged.
+    clock = mergedAt + MERGED_ISSUE_CLOSES_WITHIN_MS
     listedAt = clock
     await service.reconcile('p')
     expect((await service.records('p')).find((pair) => pair.id === 'pair-2')).toMatchObject({
       status: 'failed',
       error: '#3 is still open, but no pair works on it.'
     })
+  })
+
+  it('moves a pair waiting on the merged one on as soon as a list shows its issue closed (#117)', async () => {
+    let listedAt: number | null = null
+    const { list } = waitingOnMerge(() => listedAt)
+    await mergedPair()
+    clock += 1000
+    await service.start('p', 'o/app#2', false, true)
+
+    // GitHub closed #3 a little after the merge; the next fetch sees it.
+    clock += 20_000
+    listedAt = clock
+    list.delete('o/app#3')
+    list.set('o/app#2', issue(2))
+    await service.reconcile('p')
+    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'done'],
+      ['pair-2', 'running']
+    ])
   })
 
   it('stops the sessions, frees the slot, deletes the merged branch and marks the pair done', async () => {

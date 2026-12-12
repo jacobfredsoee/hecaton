@@ -7,6 +7,7 @@
 
 import { issueRef, parseIssueKey } from '../../shared/issues'
 import { joinAnd, type PairStatus } from '../../shared/pairs'
+import { STILL_OPEN_AFTER_MERGE_MS } from '../forge/issue-list'
 
 export interface IssueFacts {
   /** The issue's open blockers, as issue keys. */
@@ -46,7 +47,8 @@ export interface ReconcileState {
   /**
    * When the issue list was last read in full: every issue state in it was
    * read after this. Null or left out when that is not known. A blocker whose
-   * pair merged after it may have closed with the merge (#117).
+   * pair merged may still close with the merge until the list is read a
+   * while after it (#117, `MERGED_ISSUE_CLOSES_WITHIN_MS`).
    */
   listedAt?: number | null
   /**
@@ -91,6 +93,14 @@ const ACTIVE: readonly PairStatus[] = ['starting', 'running']
 const HOLDS_A_PLACE: readonly PairStatus[] = [...ACTIVE, 'merged']
 /** A pair with one of these works on its issue, so an issue it blocks can wait for it (#117). */
 const WORKS_ON: readonly PairStatus[] = [...ACTIVE, 'queued']
+/**
+ * How long after a merge its issue may take to close (#117). GitHub closes the
+ * issue that "Closes #N" names a little after the merge, not at once, so a
+ * list read just after the merge can still show it open. The same five
+ * minutes after which its row is flagged as still open (section 15): a pair
+ * waiting for it leaves at that moment, if it is still open.
+ */
+export const MERGED_ISSUE_CLOSES_WITHIN_MS = STILL_OPEN_AFTER_MERGE_MS
 
 export function decide(state: ReconcileState): Action[] {
   const actions: Action[] = []
@@ -167,7 +177,9 @@ export function decide(state: ReconcileState): Action[] {
     }
     waiting = stillWaiting
 
-    // Those already in line go first: a place freed in this run is theirs.
+    // The line, by when each was first queued: a place freed in this run goes
+    // to it before a new start. A pair that moved on just now takes its place
+    // by when it was first queued, so it can go ahead of those in line.
     line = queueOrder([...line, ...movedOn])
     const turns = nextFromQueue({ free: state.cap - running, queue: line, issues: state.issues })
     actions.push(...turns)
@@ -234,9 +246,10 @@ export function decide(state: ReconcileState): Action[] {
 /**
  * The issues a pair works on (#117): one starting, running, queued, or waiting
  * for its own blockers, so a chain can be queued link by link. A pair that
- * merged counts until the issue list has been read after the merge, since its
- * issue may have closed with it; after that, an issue still open has no pair
- * working on it.
+ * merged, or is done after its merge, counts until the issue list has been
+ * read in full `MERGED_ISSUE_CLOSES_WITHIN_MS` after the merge, since GitHub
+ * closes its issue a little after it. An issue still open in a list read
+ * after that has no pair working on it: it was merged without "Closes #N".
  */
 export function workedOn(
   pairs: readonly Pick<PairFacts, 'issueKey' | 'status' | 'endedAt'>[],
@@ -245,10 +258,10 @@ export function workedOn(
   const worked = new Set<string>()
   for (const pair of pairs) {
     const endedAt = pair.endedAt ?? null
-    const mergedSinceListed =
+    const mayStillClose =
       (pair.status === 'merged' || pair.status === 'done') &&
-      (endedAt === null || listedAt === null || endedAt >= listedAt)
-    if (WORKS_ON.includes(pair.status) || mergedSinceListed) worked.add(pair.issueKey)
+      (endedAt === null || listedAt === null || listedAt < endedAt + MERGED_ISSUE_CLOSES_WITHIN_MS)
+    if (WORKS_ON.includes(pair.status) || mayStillClose) worked.add(pair.issueKey)
   }
   return worked
 }

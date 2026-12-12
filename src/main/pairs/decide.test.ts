@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   decide,
   isWaiting,
+  MERGED_ISSUE_CLOSES_WITHIN_MS,
   nextFromQueue,
   queueListing,
   queueOrder,
@@ -808,7 +809,8 @@ describe('decide: a waiting pair (#117)', () => {
             { id: 'pair-1', issueKey: 'o/app#1', status, endedAt: 50 },
             waiting('pair-2', 'o/app#2', 2, ['o/app#1'])
           ],
-          listedAt: 100
+          // Read in full long enough after the end for a merge to have closed it.
+          listedAt: 50 + MERGED_ISSUE_CLOSES_WITHIN_MS
         })
       )
     ).toEqual([
@@ -821,9 +823,12 @@ describe('decide: a waiting pair (#117)', () => {
     ])
   })
 
-  it('keeps waiting on a blocker whose pair merged after the list was last read', () => {
+  it('keeps waiting on a merged blocker until a list read the grace after the merge still has it open', () => {
+    // GitHub closes the issue a little after the merge, so a list read just
+    // after it can still show the blocker open.
+    const grace = MERGED_ISSUE_CLOSES_WITHIN_MS
     for (const status of ['merged', 'done'] as const) {
-      for (const listedAt of [null, 50, 100]) {
+      for (const listedAt of [null, 50, 100, 101, 100 + grace - 1]) {
         expect(
           decide(
             chain({
@@ -836,6 +841,24 @@ describe('decide: a waiting pair (#117)', () => {
           )
         ).toEqual([])
       }
+      expect(
+        decide(
+          chain({
+            pairs: [
+              { id: 'pair-1', issueKey: 'o/app#1', status, endedAt: 100 },
+              waiting('pair-2', 'o/app#2', 2, ['o/app#1'])
+            ],
+            listedAt: 100 + grace
+          })
+        )
+      ).toEqual([
+        {
+          type: 'leave-queue',
+          pairId: 'pair-2',
+          issueKey: 'o/app#2',
+          reason: '#1 is still open, but no pair works on it.'
+        }
+      ])
     }
   })
 
@@ -956,14 +979,16 @@ describe('waiting for blockers (#117)', () => {
       { id: 'pair-7', issueKey: 'o/app#7', status: 'failed', endedAt: 300 },
       { id: 'pair-8', issueKey: 'o/app#8', status: 'stopped', endedAt: 300 }
     ]
-    expect([...workedOn(pairs, 100)].sort()).toEqual([
+    // Read in full the grace after #6 merged, but not after #5 did.
+    expect([...workedOn(pairs, 50 + MERGED_ISSUE_CLOSES_WITHIN_MS)].sort()).toEqual([
       'o/app#1',
       'o/app#2',
       'o/app#3',
       'o/app#4',
       'o/app#5'
     ])
-    // Not read in full yet: a merged pair's issue may have closed with it.
+    // Read just after #6 merged, or not read in full yet: its issue may still close.
+    expect(workedOn(pairs, 100).has('o/app#6')).toBe(true)
     expect(workedOn(pairs, null).has('o/app#6')).toBe(true)
   })
 

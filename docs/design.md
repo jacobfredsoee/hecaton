@@ -899,9 +899,17 @@ blocked issue to wait until its blockers are closed.
   none of the project's places, and holds no one up. Issues behind it that are
   ready start as usual.
 - A pair works on an issue when it is starting, running, queued or waiting. A
-  pair that merged counts until the issue list has been read in full after the
-  merge, since its issue may have closed with it: the list knows when each repo
-  was last fetched (`listedAt`).
+  pair that merged also counts, for a while: GitHub closes the issue that
+  "Closes #N" names a little after the merge, not at once, so a list read just
+  after the merge can still show it open. A merged or done pair counts until
+  the issue list has been read in full five minutes after its merge
+  (`MERGED_ISSUE_CLOSES_WITHIN_MS`, the same five minutes after which section
+  15 flags an issue still open after its merge). The list knows when it was
+  last read in full: the start of the oldest repo fetch behind it (`listedAt`).
+  The merge time is taken once GitHub has merged. The list is fetched right
+  after the merge and once a minute, so a waiting pair moves on within about a
+  minute of GitHub closing the issue, and leaves only when a list read after
+  the five minutes still shows it open.
 - Once none of its blockers is open, it moves on at once: it joins the line,
   by the time it was first queued, not by when its blockers closed. So if a
   place is free and no one is in line before it, it starts; otherwise it waits
@@ -914,11 +922,17 @@ blocked issue to wait until its blockers are closed.
   marked `failed` with the reason, "#111 is still open, but no pair works on
   it", and you are notified, as for a queued pair that could not start. That
   happens when the blocker is removed from the queue, fails to start, is
-  stopped, or is done while its issue stays open (a pull request merged without
-  "Closes #N"). One whose own issue left the list leaves as well.
+  stopped, or is done while its issue stays open five minutes after the merge
+  (a pull request merged without "Closes #N"). One whose own issue left the
+  list leaves as well.
 - A chain leaves link by link: removing or failing one link sends the next one
   away, which sends the one after it, each in the next pass of the same
   reconciler run, each naming the blocker it waited for.
+- Known limit: a cycle of blockers made on GitHub while pairs wait can wait
+  forever. If #A waits for #B, #B waits for #C, and #B then gets "Blocked by
+  #A", #A and #B wait for each other once #C closes, since each counts as
+  worked on by the other. Remove one of them. A cycle cannot be queued from the
+  app: its first issue always has a blocker no pair works on yet.
 - Pure functions decide, extending the queue's: `decide` also queues a waiting
   pair or refuses it, `whenUnblockedRefusal` says why one cannot wait,
   `workedOn` which issues a pair works on, `waitingFate` whether a waiting pair
@@ -1269,9 +1283,8 @@ and its "Main healthy" gate stays closed until a later run passes.
 A repo is watched for an hour after a merge, and for as long as it is red. Red
 shows on the project's issues: a notice for the repo, and "main failed" on each
 of its issues. The issue list is fetched again right after a merge (#117), and
-once a pair is cleaned up. An
-issue that is still open five minutes after its pull request was merged is
-flagged on its row.
+once a pair is cleaned up. An issue that is still open five minutes after its
+pull request was merged is flagged on its row.
 
 **Auto-merge.** Each pair has an Auto-merge switch in the strip. It starts from
 the project's "Auto-merge by default" setting, and you can turn it on or off at
@@ -1317,8 +1330,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 
 - **Top:** project tabs, each with a badge when something in it needs you,
   and an icon when something runs in it (#82).
-- **Left:** agents grouped by issue, with a state badge each and a model
-  line under it: the model and effort each runs, "Opus 5.5, high effort"
+- **Left:** agents grouped by issue, with a state badge each and a model line
+  under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats and agents started with your roles
   are listed above the pairs while they run. Below the running pairs, a
   **Queued** group lists the pairs waiting their turn, each with its place in
@@ -1326,38 +1339,38 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   with "waits for #111, #103" instead of a place and **Remove** (#117), then
   any that left the queue without starting, with why (#100). A collapsed
   **Done** group at the bottom holds the stopped agents first, then the done
-  pairs, and counts them together: "Done (3)". Each stopped agent there has **Restart** (#102). A selected agent has
-  **Model and effort**, which restarts it on another model or effort, and a
-  chat or role agent has **Stop**, or **Remove** once stopped. A selected chat
-  also has **Rename**, and a double click on a chat's name does the same: the
-  name turns into a text field with the name selected. Enter saves, and so
-  does clicking away after a change. Escape, or clicking away without a
-  change, cancels (#115, [section 9](#9-sessions)). A stuck pair's heading
-  says "stuck". A default branch whose failed run holds pairs back is said at
-  the top, once per failed run, with the pull requests it holds and a link to
-  the run (#88).
+  pairs, and counts them together: "Done (3)". Each stopped agent there has
+  **Restart** (#102). A selected agent has **Model and effort**, which restarts
+  it on another model or effort, and a chat or role agent has **Stop**, or
+  **Remove** once stopped. A selected chat also has **Rename**, and a double
+  click on a chat's name does the same: the name turns into a text field with
+  the name selected. Enter saves, and so does clicking away after a change.
+  Escape, or clicking away without a change, cancels (#115,
+  [section 9](#9-sessions)). A stuck pair's heading says "stuck". A default
+  branch whose failed run holds pairs back is said at the top, once per failed
+  run, with the pull requests it holds and a link to the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
   and on which gate, pull request state, round, timeline, gates and actions.
   Or the selected issue, in its place (#85).
-- **Right:** on top, a box with the project's base folder, **Rescan**, and
-  its repos, each with its default branch, then the folders that cannot be
-  used, with why (#111). It stays in place while the list scrolls under it.
-  When the pane is narrow, a long path is cut at the start, so the project's
-  own folder stays in sight (the full path is on hover), and the repos wrap
-  onto more lines. The box takes at most 40% of the pane's height and scrolls
-  on its own past that, so a project with many repos leaves room for the
-  list. With no project added, it says how to add one. Under it, the issue
-  list in the groups from section 8, with its label filter next to
-  **Refresh**. Nothing in the pane scrolls sideways: long words, such as a URL
-  in an error from `gh`, wrap. A queued issue is under **Queued** with its place
-  in line, or with the blockers it waits for (#117). When Start queues an
-  issue, its result says so and gives the place instead of an error (#100);
-  "Start when unblocked" says when it starts: "#113 starts after #111 and #103
-  are closed." A blocked issue's two starts are under its blockers, so its title
-  keeps the row's width.
+- **Right:** on top, a box with the project's base folder, **Rescan**, and its
+  repos, each with its default branch, then the folders that cannot be used,
+  with why (#111). It stays in place while the list scrolls under it. When the
+  pane is narrow, a long path is cut at the start, so the project's own folder
+  stays in sight (the full path is on hover), and the repos wrap onto more
+  lines. The box takes at most 40% of the pane's height and scrolls on its own
+  past that, so a project with many repos leaves room for the list. With no
+  project added, it says how to add one. Under it, the issue list in the groups
+  from section 8, with its label filter next to **Refresh**. Nothing in the
+  pane scrolls sideways: long words, such as a URL in an error from `gh`, wrap.
+  A queued issue is under **Queued** with its place in line, or with the
+  blockers it waits for (#117). When Start queues an issue, its result says so
+  and gives the place instead of an error (#100); "Start when unblocked" says
+  when it starts: "#113 starts after #111 and #103 are closed." A blocked
+  issue's two starts are under its blockers, so its title keeps the row's
+  width.
 
 **What runs where (#82).** A project's tab shows a small ring when something
 runs in it, so you see which projects have work in progress without opening
@@ -1434,9 +1447,10 @@ stays one link away on GitHub.
 - The description is drawn from GitHub-flavoured Markdown: headings, lists,
   task lists (shown, not clickable), tables, code blocks, quotes and links. It
   is text from GitHub and is not trusted ([section 18](#18-security)).
-- Actions: the same **Start**, or **Start anyway** and **Start when
-  unblocked** with why it cannot be used, as in the list, **Open on GitHub**, which opens the system browser like every other link, and
-  **Close**, which goes back to the terminal shown before.
+- Actions: the same **Start**, or **Start anyway** and **Start when unblocked**
+  with why it cannot be used, as in the list, **Open on GitHub**, which opens
+  the system browser like every other link, and **Close**, which goes back to
+  the terminal shown before.
 - Selecting an agent, a development terminal, or a notification for an agent
   shows its terminal again. Terminals keep running and keep their output while
   an issue is shown: they stay in the page, hidden.

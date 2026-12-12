@@ -1450,7 +1450,9 @@ export class PairService {
       status: 'merged',
       attention: null,
       mergedHead: pullRequest.headSha,
-      endedAt: now
+      // When GitHub merged it, after the fresh reads: the time its issue has
+      // to close counts from here (#117).
+      endedAt: (this.options.now ?? Date.now)()
     })
     // Only once it is marked merged, so it is never shown as ready to merge again.
     merging(false, false)
