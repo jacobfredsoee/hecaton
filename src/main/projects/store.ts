@@ -16,7 +16,7 @@ export const settingsSchema = z.object({
   firstPairUsesMainCheckout: z.boolean().default(false),
   reviewAccount: z.string().optional(),
   reviewTokenFile: z.string().optional(),
-  hiddenLabels: z.array(z.string()).default(['needs:jacob']),
+  hiddenLabels: z.array(z.string()).default([]),
   maxRounds: z.number().int().min(1).max(20).default(3),
   roleModels: z.record(z.string(), z.string()).default({})
 })

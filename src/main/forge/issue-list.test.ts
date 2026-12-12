@@ -92,6 +92,34 @@ describe('groupIssues', () => {
     expect(ready.map((row) => row.number)).toEqual([2])
   })
 
+  it('reads no meaning into a label that is not hidden, needs:jacob included', () => {
+    const waiting = ['needs:jacob']
+    const { ready, blocked, hasOpenPr } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [
+            issue(1, '2026-12-01T00:00:00Z', waiting),
+            { ...issue(2, '2026-12-02T00:00:00Z', waiting), body: 'Blocked by #1' },
+            issue(3, '2026-12-03T00:00:00Z', waiting)
+          ],
+          pullRequests: [
+            {
+              number: 9,
+              headBranch: 'b',
+              url: 'https://github.com/o/app/pull/9',
+              closes: ['o/app#3']
+            }
+          ]
+        }
+      ],
+      []
+    )
+    expect(ready).toMatchObject([{ number: 1, labels: waiting }])
+    expect(blocked).toMatchObject([{ number: 2, labels: waiting }])
+    expect(hasOpenPr).toMatchObject([{ number: 3, labels: waiting }])
+  })
+
   it('does not match a pull request in one repo to the same number in another', () => {
     const { hasOpenPr } = groupIssues(
       [

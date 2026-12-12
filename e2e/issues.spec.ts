@@ -24,7 +24,7 @@ function issue(repo: string, number: number, title: string, labels: string[], up
   }
 }
 
-test('lists the open issues of every repo in the project, with repo names, minus hidden labels', async () => {
+test('lists the open issues of every repo in the project, with repo names and labels', async () => {
   const base = tempFolder('hecaton-issues-')
   const scenario = createFakeScenario({
     gh: [
@@ -81,13 +81,16 @@ test('lists the open issues of every repo in the project, with repo names, minus
     const pane = page.getByRole('region', { name: 'Issues' })
     const ready = pane.getByRole('region', { name: 'Ready' })
     const hasOpenPr = pane.getByRole('region', { name: 'Has open PR' })
-    await expect(ready.getByRole('listitem')).toHaveCount(2)
+    await expect(ready.getByRole('listitem')).toHaveCount(3)
 
     // Newest first, each with its repo name, since the project has two repos.
     await expect(ready.getByRole('listitem').nth(0)).toContainText('#4Dark mode')
     await expect(ready.getByRole('listitem').nth(0)).toContainText('finans-web')
-    await expect(ready.getByRole('listitem').nth(1)).toContainText('#12Export to CSV')
-    await expect(ready.getByRole('listitem').nth(1)).toContainText('finans-api')
+    // No label is hidden by default (#77): needs:jacob is listed with its label like any other.
+    await expect(ready.getByRole('listitem').nth(1)).toContainText('#13Waiting on Jacob')
+    await expect(ready.getByRole('listitem').nth(1)).toContainText('needs:jacob')
+    await expect(ready.getByRole('listitem').nth(2)).toContainText('#12Export to CSV')
+    await expect(ready.getByRole('listitem').nth(2)).toContainText('finans-api')
     await expect(ready.getByRole('link', { name: 'Export to CSV' })).toHaveAttribute(
       'href',
       'https://github.com/fredsoe-io/finans-api/issues/12'
@@ -96,9 +99,6 @@ test('lists the open issues of every repo in the project, with repo names, minus
     await expect(hasOpenPr.getByRole('listitem')).toHaveCount(1)
     await expect(hasOpenPr).toContainText('Fix the chart')
     await expect(hasOpenPr).toContainText('PR #20')
-
-    // The needs:jacob label is hidden by default.
-    await expect(pane).not.toContainText('Waiting on Jacob')
     await app.close()
   } finally {
     base.cleanup()
