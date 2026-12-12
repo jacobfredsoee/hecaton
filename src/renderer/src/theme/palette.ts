@@ -53,8 +53,17 @@ export const TEXT_ON_FILLS = [
  */
 export const EMBLEM_TILE = ['--emblem-tile-top', '--emblem-tile-bottom'] as const
 
-/** The emblem's main colour: the cream its charge, such as the chat's speech bubble, is filled with. */
+/**
+ * The emblem's main colour: the cream its charge, such as the chat's speech
+ * bubble or the keep-awake cup, is filled with.
+ */
 export const EMBLEM_MAIN = '--emblem-cream'
+
+/**
+ * The colour of an emblem button's name, written on the tile under the emblem
+ * (#141). It is text, so it reaches 4.5:1 on the whole tile (WCAG 1.4.3).
+ */
+export const EMBLEM_NAME = '--emblem-cream'
 
 /**
  * The parts of an emblem drawn on the tile: the charge, its gold rim, the arms
@@ -96,9 +105,15 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
   ...EMBLEM_ON_TILE.flatMap((foreground) =>
     EMBLEM_TILE.map((background) => ({ foreground, background, minimum: LINE_MINIMUM }))
   ),
+  ...EMBLEM_TILE.map((background) => ({
+    foreground: EMBLEM_NAME,
+    background,
+    minimum: TEXT_MINIMUM
+  })),
   // What is drawn on the cream, such as the plus in the chat's bubble.
   { foreground: '--emblem-ink', background: EMBLEM_MAIN, minimum: LINE_MINIMUM },
-  // The gold rim of an emblem's button on hover, on the agent bar.
+  // The gold rim of an emblem's button on hover, on the agent bar. A toggle
+  // that is on is outlined in --accent, a line colour checked on every surface.
   { foreground: '--emblem-gold', background: '--bg-bar', minimum: LINE_MINIMUM }
 ]
 

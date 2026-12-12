@@ -1388,7 +1388,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
- [   chat   ]                                                           [cup]
+ [  (chat)  ]                                                     [  (cup)   ]
+ [ New chat ]                                                     [Keep awake]
  Model  opus
  Effort high
 -----------+------------------------------------+------------------------------
@@ -1418,14 +1419,25 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   selected project, on what is chosen under it. Choosing starts nothing; it is
   kept per project and agent type ([section 6](#6-data-on-disk)). The bar draws
   from a list of types, each with its icon, name and what it starts, so a new
-  type is one more entry. For now there is one: general purpose, named "New
-  chat" for its tooltip and screen readers. It is the way to start a chat
-  (#139): the chat is listed as "Chat N" and selected, a folder not trusted yet
-  is asked about, and a failed start is said in the agents pane. While it
-  starts the icon is busy and a second click does nothing; with no project it
-  and its choices are disabled. The bar's right end holds
-  toggles for the whole app, the first being **Keep awake** (#114, below).
-  The worker, the reviewer and other types follow the roles round.
+  type is one more entry. Each type's name is written under its emblem, inside
+  the button, small and on one line, in the emblem's cream (4.5:1 on the
+  tile). It is the button's accessible name and the first line of its tooltip
+  too, so what you see and what a screen reader says match (#141). For now
+  there is one type: general purpose, named "New chat". It is the way to start
+  a chat (#139): the chat is listed as "Chat N" and selected, a folder not
+  trusted yet is asked about, and a failed start is said in the agents pane.
+  While it starts the icon is busy and a second click does nothing; with no
+  project it and its choices are disabled. The bar's right end holds toggles
+  for the whole app, the first being **Keep awake** (#114, below). The worker,
+  the reviewer and other types follow the roles round, and get their names
+  the same way.
+- **Room in the bar (#141).** Spacing is on a 4 px grid (`--space-1` to
+  `--space-4` in `styles.css`, used by the agent bar for now), and things
+  that belong together sit closer than things that do not. In a type's
+  column there are 8 px from the icon to its choices, 4 px between the Model
+  and Effort rows, and 8 px from a label to its field; the fields keep their
+  18 px. The bar has 8 px of padding above and below and 12 px at the sides,
+  and 16 px between two types and before the toggles.
 - **The type icons (#131)** are drawn in the app icon's style and colours
   (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
   tile, which is the button's background: the app icon's arms, coral to gold
@@ -1436,15 +1448,19 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   roles round adds look like one family and differ in the charge. General
   purpose is a cream speech bubble with a gold rim and a purple plus in it: a
   new chat, held up by the hundred hands. Each icon's button is as wide as
-  the Model and Effort under it, so the three form one column, and 46 px tall,
-  taller than the two choices (38 px); the emblem fills it. The bar is taller
-  for it, and the panes start right under it. The colours are variables in
-  `styles.css`, and each part of an emblem reaches 3:1 on the tile (WCAG
-  1.4.11). On hover the button gets a gold rim and a glow. With no project it
-  is grey and dim, so no colour says it can be clicked. While a start runs the
-  emblem dims under the turning ring, which stands still with reduced motion.
-  The emblems are inline SVG drawn from data in `shared/agent-types.ts`,
-  never loaded from the network.
+  the type's column (`--agent-column-width`), so it and the Model and Effort
+  under it form one column. The emblem keeps its proportions and is as wide
+  as the button, and the name is under it (#141), so the button is taller
+  than the two choices. The bar is taller for it, and the panes start right
+  under it. The colours are variables in `styles.css`, and each part of an
+  emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the button gets a
+  gold rim and a glow. With no project it is grey and dim, name and all, so
+  no colour says it can be clicked. While a start runs the emblem dims under
+  the turning ring, which is centred on the emblem, not on the name, and
+  stands still with reduced motion. The emblems are inline SVG drawn from
+  data in `shared/agent-types.ts`, never loaded from the network. One
+  component draws every emblem button, an agent type's or the keep-awake
+  toggle, so the two look alike.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started
@@ -1508,9 +1524,20 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 the Mac awake, so agents keep working while you are away and the Mac does not
 doze off in the middle of a pair.
 
-- It is a toggle button named "Keep awake". On and off differ in shape, not
-  only in colour: on, a filled cup with steam, on the selection's background
-  with an accent outline; off, an outline cup with no steam.
+- It is a toggle button named "Keep awake", drawn like an agent type's icon
+  (#141): an emblem the size of the general-purpose button, its top in line
+  with it, with no Model or Effort under it. It is in the app icon's style,
+  from the same parts: the purple tile, the fanned arms, and in front of them
+  a coffee cup on a saucer in cream and gold, with the same rounded corners,
+  border and gold hover. Its name, "Keep awake", is under the emblem, on and
+  off. The cup's data is in `shared/keep-awake.ts`.
+- On and off differ in shape, not only in colour: on, the cup is full and
+  steams, and the button has a steady outline in the accent colour, so on is
+  clear without hovering; off, the cup is empty, with no steam, and the
+  button has its normal border. Off is in full colour, not grey and dim like
+  a disabled icon, since the toggle can always be clicked. While a change
+  runs, the emblem dims under the turning ring and a second click does
+  nothing.
 - Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
   then "Closing the lid still puts it to sleep.", and why it turned off or
   could not start, if it did.
