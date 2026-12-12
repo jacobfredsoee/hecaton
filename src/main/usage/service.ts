@@ -15,7 +15,7 @@ const KEEP_MS = 8 * 24 * 60 * 60_000
 export interface UsageServiceOptions {
   dir: string
   onChange(view: UsageView): void
-  /** The model some session runs changed (#39). */
+  /** The model or effort some session runs changed (#39, #103). */
   onModels?(): void
   /** How often to look again, for stale and reset times too. */
   pollMs?: number
@@ -26,6 +26,8 @@ export class UsageService {
   private current: UsageView = usageView(null, 0)
   /** The model each session is running, by its session id (a UUID), from its newest snapshot. */
   private models = new Map<string, RunningModel>()
+  /** The effort each session is running at, by its session id, from its newest snapshot (#103). */
+  private efforts = new Map<string, string>()
   private timer: ReturnType<typeof setInterval> | undefined
   private watcher: FSWatcher | undefined
   private pending: ReturnType<typeof setTimeout> | undefined
@@ -39,6 +41,11 @@ export class UsageService {
   /** The model a session is really running, by its session id, or null before its first answer. */
   runningModel(sessionId: string): RunningModel | null {
     return this.models.get(sessionId) ?? null
+  }
+
+  /** The effort a session is really running at, such as `high`, or null when its status line has not said. */
+  runningEffort(sessionId: string): string | null {
+    return this.efforts.get(sessionId) ?? null
   }
 
   async start(): Promise<void> {
@@ -66,6 +73,7 @@ export class UsageService {
     const now = (this.options.now ?? Date.now)()
     const snapshots: UsageSnapshot[] = []
     const models = new Map<string, RunningModel>()
+    const efforts = new Map<string, string>()
     const names = await readdir(this.options.dir).catch(() => [] as string[])
     for (const name of names) {
       if (!name.endsWith('.json')) continue
@@ -78,14 +86,20 @@ export class UsageService {
         const data: unknown = JSON.parse(await readFile(file, 'utf8'))
         const snapshot = parseSnapshot(data)
         if (snapshot) snapshots.push(snapshot)
+        const sessionId = name.slice(0, -'.json'.length)
         const model = parseModel(data)
-        if (model) models.set(name.slice(0, -'.json'.length), model)
+        if (model) models.set(sessionId, model)
+        const effort = parseEffort(data)
+        if (effort) efforts.set(sessionId, effort)
       } catch {
         // A file being replaced, or not one of ours: skip it.
       }
     }
-    const modelsChanged = JSON.stringify([...models]) !== JSON.stringify([...this.models])
+    const modelsChanged =
+      JSON.stringify([...models]) !== JSON.stringify([...this.models]) ||
+      JSON.stringify([...efforts]) !== JSON.stringify([...this.efforts])
     this.models = models
+    this.efforts = efforts
     if (modelsChanged) this.options.onModels?.()
     const next = usageView(newestSnapshot(snapshots), now)
     if (JSON.stringify(next) === JSON.stringify(this.current)) return
@@ -105,6 +119,11 @@ function parseModel(value: unknown): RunningModel | null {
   return typeof model?.id === 'string' && typeof model.displayName === 'string'
     ? { id: model.id, displayName: model.displayName }
     : null
+}
+
+function parseEffort(value: unknown): string | null {
+  const effort = (value as { effort?: unknown } | null)?.effort
+  return typeof effort === 'string' && /^[a-z]{1,20}$/.test(effort) ? effort : null
 }
 
 function parseSnapshot(value: unknown): UsageSnapshot | null {

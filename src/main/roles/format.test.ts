@@ -42,6 +42,7 @@ describe('parseRoleFile', () => {
         approvalCounts: true,
         skills: [],
         model: null,
+        effort: null,
         brief: 'You are the reviewer for {{issue}} in {{repo}}.',
         placeholders: ['issue', 'repo']
       }
@@ -112,7 +113,7 @@ describe('parseRoleFile', () => {
 
   it('catches an unknown fact, such as a typo', () => {
     expect(error(file({ 'approval-count': 'true' }))).toBe(
-      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills, model.'
+      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills, model, effort.'
     )
   })
 
@@ -183,6 +184,36 @@ describe('parseRoleFile', () => {
       ['[opus, sonnet]', '"model" is one model, not a list.']
     ])('rejects %s', (model, error) => {
       expect(parseRoleFile(withModel(`model: ${model}`), 'planner.md')).toEqual({
+        ok: false,
+        error: `planner.md: ${error}`
+      })
+    })
+  })
+
+  describe('the effort fact (#103)', () => {
+    const withEffort = (line: string) =>
+      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\nmodel: opus\n${line}\n---\n\nPlan.\n`
+
+    it.each(['low', 'medium', 'high', 'xhigh', 'max'])('accepts %s', (effort) => {
+      expect(parseRoleFile(withEffort(`effort: ${effort}`), 'planner.md')).toMatchObject({
+        ok: true,
+        role: { model: 'opus', effort }
+      })
+    })
+
+    it('leaves the effort out for your Claude Code default', () => {
+      expect(parseRoleFile(withEffort(''), 'planner.md')).toMatchObject({
+        ok: true,
+        role: { effort: null }
+      })
+    })
+
+    it.each([
+      ['huge', '"effort" must be low, medium, high, xhigh or max, not "huge".'],
+      ['High', '"effort" must be low, medium, high, xhigh or max, not "High".'],
+      ['[low, high]', '"effort" is one level, not a list.']
+    ])('makes the role file invalid for %s', (effort, error) => {
+      expect(parseRoleFile(withEffort(`effort: ${effort}`), 'planner.md')).toEqual({
         ok: false,
         error: `planner.md: ${error}`
       })

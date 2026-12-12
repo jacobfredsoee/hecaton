@@ -1,7 +1,7 @@
 // hecaton-statusline: Claude Code runs it as each session's status line
 // command and pipes the session's state to it as JSON (design section 4). It
-// keeps only the subscription's rate limits and the model the session runs
-// (#39) for the app: they are written, with the time they were seen, to
+// keeps only the subscription's rate limits and the model and effort the
+// session runs (#39, #103) for the app: they are written, with the time they were seen, to
 // <dir>/<session id>.json, atomically and readable by you only. Nothing else
 // from the JSON is kept. It prints one short line and always exits 0, so a
 // status line never disturbs a session.
@@ -29,6 +29,7 @@ function main(argv: string[]): string {
     session_id?: unknown
     rate_limits?: { five_hour?: unknown; seven_day?: unknown }
     model?: { id?: unknown; display_name?: unknown }
+    effort?: { level?: unknown }
   }
   try {
     input = JSON.parse(readFileSync(0, 'utf8'))
@@ -43,11 +44,14 @@ function main(argv: string[]): string {
     typeof input.model?.id === 'string' && typeof input.model.display_name === 'string'
       ? { id: input.model.id.slice(0, 100), displayName: input.model.display_name.slice(0, 100) }
       : null
+  // The effort it runs at, as Claude Code names the level, such as `high` (#103).
+  const level = input.effort?.level
+  const effort = typeof level === 'string' && /^[a-z]{1,20}$/.test(level) ? level : null
   if (
     dir &&
     existsSync(dir) &&
     /^[A-Za-z0-9-]{1,100}$/.test(sessionId) &&
-    (input.rate_limits || model)
+    (input.rate_limits || model || effort)
   ) {
     const file = join(dir, `${sessionId}.json`)
     const temporary = `${file}.${process.pid}.tmp`
@@ -55,7 +59,8 @@ function main(argv: string[]): string {
       capturedAt: Date.now(),
       fiveHour: fiveHour ?? null,
       sevenDay: sevenDay ?? null,
-      model
+      model,
+      effort
     }
     try {
       writeFileSync(temporary, `${JSON.stringify(snapshot)}\n`, { mode: 0o600 })

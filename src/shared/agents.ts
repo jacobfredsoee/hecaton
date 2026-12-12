@@ -1,5 +1,7 @@
 // Agents as the main process and the window both see them.
 
+import type { ModelAndEffort } from './models'
+
 /** A short word for an agent's state, or Claude Code's own words when they are unknown. */
 export type AgentBadge =
   'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})
@@ -17,16 +19,19 @@ export interface AgentView {
   /** For an agent of a pair: its id in the pair, for example `worker-1`. */
   agentId?: string
   /**
-   * The model it runs (#39): the one its status line reports, or until then
-   * the one asked for, marked as not confirmed; both when they differ. Null
+   * Its model line (#39, #103), for example "Opus 5.5, high effort": the model
+   * and effort its status line reports, or until then the ones asked for,
+   * marked as not confirmed; what was asked for too when it differs. Null
    * when nothing is known yet.
    */
-  model: string | null
-  /** A model to restart it on once it is idle: an alias or a full name, or null for your default. */
-  pendingModel: { model: string | null } | null
-  /** Whether it can be restarted on another model. */
+  modelLine: string | null
+  /** The model and effort it was asked to run on, each null for your default. */
+  asked: ModelAndEffort
+  /** A model and effort to restart it on once it is idle, each null for your default. */
+  pendingChange: ModelAndEffort | null
+  /** Whether it can be restarted on another model or effort. */
   canChangeModel: boolean
-  /** The sessions this one replaced when it was restarted on another model, for the window to follow. */
+  /** The sessions this one replaced when it was restarted on another model or effort, for the window to follow. */
   replaces?: string[]
 }
 

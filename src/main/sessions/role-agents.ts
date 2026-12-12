@@ -1,11 +1,13 @@
 // The agents started with one of your own roles (#34): which session is
-// which role, and the model each runs on (#39), for chats too. The app only
+// which role, and the model and effort each runs on (#39, #103), for chats too. The app only
 // lists, stops, removes or resumes a role agent's session when this record
 // names it. One file per project, agents/<project>.json, written atomically;
 // an unreadable one is set aside.
 
 import { join } from 'node:path'
 import { z } from 'zod'
+import { EFFORT_LEVELS } from '../../shared/effort'
+import type { ModelAndEffort } from '../../shared/models'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 import { safeId } from '../platform/paths'
 
@@ -19,11 +21,17 @@ const recordSchema = z.object({
   n: z.number().int().positive(),
   startedAt: z.number(),
   /** The model it runs on; null for your default (#39). */
-  model: z.string().nullable().default(null)
+  model: z.string().nullable().default(null),
+  /** The effort it runs at; null for your default (#103). */
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
 })
 
-/** A chat started on a chosen model, or restarted on one. */
-const chatSchema = z.object({ sessionId: z.string(), model: z.string() })
+/** A chat started on a chosen model or effort, or restarted on one. */
+const chatSchema = z.object({
+  sessionId: z.string(),
+  model: z.string().nullable(),
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+})
 
 const fileSchema = z.object({
   version: z.literal(1),
@@ -32,11 +40,11 @@ const fileSchema = z.object({
 })
 
 export type RoleAgentRecord = z.infer<typeof recordSchema>
-type ChatModel = z.infer<typeof chatSchema>
+type ChatChoice = z.infer<typeof chatSchema>
 
 export class RoleAgentStore {
   private readonly loaded = new Map<string, RoleAgentRecord[]>()
-  private readonly chats = new Map<string, ChatModel[]>()
+  private readonly chats = new Map<string, ChatChoice[]>()
 
   constructor(
     private readonly dir: string,
@@ -75,44 +83,49 @@ export class RoleAgentStore {
     const agents = (await this.load(projectId)).filter((agent) => agent.sessionId !== sessionId)
     this.chats.set(
       projectId,
-      this.chatModels(projectId).filter((chat) => chat.sessionId !== sessionId)
+      this.chatChoices(projectId).filter((chat) => chat.sessionId !== sessionId)
     )
     await this.save(projectId, agents)
   }
 
-  /** The model a chat was started on, or null for your default. Null until the project is loaded. */
-  chatModel(projectId: string, sessionId: string): string | null {
-    return this.chatModels(projectId).find((chat) => chat.sessionId === sessionId)?.model ?? null
+  /**
+   * The model and effort a chat was started on, each null for your default.
+   * Both null until the project is loaded.
+   */
+  chatChoice(projectId: string, sessionId: string): ModelAndEffort {
+    const chat = this.chatChoices(projectId).find((candidate) => candidate.sessionId === sessionId)
+    return { model: chat?.model ?? null, effort: chat?.effort ?? null }
   }
 
-  /** Remembers the model a chat runs on; null forgets it, for your default. */
-  async setChatModel(projectId: string, sessionId: string, model: string | null): Promise<void> {
+  /** Remembers the model and effort a chat runs on; both null forgets it, for your default. */
+  async setChatChoice(projectId: string, sessionId: string, choice: ModelAndEffort): Promise<void> {
     const agents = await this.load(projectId)
-    const others = this.chatModels(projectId).filter((chat) => chat.sessionId !== sessionId)
-    this.chats.set(projectId, model ? [...others, { sessionId, model }] : others)
+    const others = this.chatChoices(projectId).filter((chat) => chat.sessionId !== sessionId)
+    const { model, effort } = choice
+    this.chats.set(projectId, model || effort ? [...others, { sessionId, model, effort }] : others)
     await this.save(projectId, agents)
   }
 
-  /** A role agent restarted on another model: a new session on the same conversation. */
+  /** A role agent restarted on another model or effort: a new session on the same conversation. */
   async replace(
     projectId: string,
     oldSessionId: string,
     sessionId: string,
-    model: string | null
+    { model, effort }: ModelAndEffort
   ): Promise<void> {
     const agents = (await this.load(projectId)).map((agent) =>
-      agent.sessionId === oldSessionId ? { ...agent, sessionId, model } : agent
+      agent.sessionId === oldSessionId ? { ...agent, sessionId, model, effort } : agent
     )
     await this.save(projectId, agents)
   }
 
-  private chatModels(projectId: string): ChatModel[] {
+  private chatChoices(projectId: string): ChatChoice[] {
     return this.chats.get(projectId) ?? []
   }
 
   private async save(projectId: string, agents: RoleAgentRecord[]): Promise<void> {
     this.loaded.set(projectId, agents)
-    const chats = this.chatModels(projectId)
+    const chats = this.chatChoices(projectId)
     await writePrivateFile(
       this.file(projectId),
       `${JSON.stringify({ version: 1, agents, chats }, null, 2)}\n`

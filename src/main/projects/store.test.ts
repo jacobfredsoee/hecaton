@@ -56,7 +56,8 @@ describe('ProjectStore', () => {
       firstPairUsesMainCheckout: false,
       hiddenLabels: [],
       maxRounds: 3,
-      roleModels: {}
+      roleModels: {},
+      roleEfforts: {}
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -183,7 +184,8 @@ describe('ProjectStore', () => {
       firstPairUsesMainCheckout: false,
       hiddenLabels: ['needs:jacob'],
       maxRounds: 3,
-      roleModels: {}
+      roleModels: {},
+      roleEfforts: {}
     }
     writeFileSync(
       file,

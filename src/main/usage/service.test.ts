@@ -90,4 +90,33 @@ describe('UsageService', () => {
     expect(service.runningModel('s-1')?.displayName).toBe('Sonnet 5.5')
     expect(onModels).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps the effort each session runs at, and says when one changes (#103)', async () => {
+    const onModels = vi.fn()
+    const service = new UsageService({
+      dir: usage,
+      onChange: () => {},
+      onModels,
+      now: () => NOW,
+      pollMs: 60_000
+    })
+    const snapshot = (name: string, effort: unknown) =>
+      writeFileSync(
+        join(usage, name),
+        JSON.stringify({ capturedAt: NOW, fiveHour: null, sevenDay: null, model: null, effort })
+      )
+    snapshot('s-1.json', 'high')
+    snapshot('s-2.json', null)
+    snapshot('s-3.json', 'Not a level!')
+    await service.refresh()
+    expect(service.runningEffort('s-1')).toBe('high')
+    expect(service.runningEffort('s-2')).toBeNull()
+    expect(service.runningEffort('s-3')).toBeNull()
+    expect(service.runningModel('s-1')).toBeNull()
+    expect(onModels).toHaveBeenCalledTimes(1)
+    snapshot('s-1.json', 'low')
+    await service.refresh()
+    expect(service.runningEffort('s-1')).toBe('low')
+    expect(onModels).toHaveBeenCalledTimes(2)
+  })
 })

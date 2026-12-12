@@ -27,8 +27,9 @@ function pair(
         badge: 'working',
         terminalId: null,
         stopped: false,
-        model: null,
-        pendingModel: null,
+        modelLine: null,
+        asked: { model: null, effort: null },
+        pendingChange: null,
         canChangeModel: true
       },
       {
@@ -39,8 +40,9 @@ function pair(
         badge: 'idle',
         terminalId: null,
         stopped: false,
-        model: null,
-        pendingModel: null,
+        modelLine: null,
+        asked: { model: null, effort: null },
+        pendingChange: null,
         canChangeModel: true
       }
     ],
@@ -289,8 +291,9 @@ describe('listNeeds', () => {
       badge,
       terminalId: null,
       stopped: false,
-      model: null,
-      pendingModel: null,
+      modelLine: null,
+      asked: { model: null, effort: null },
+      pendingChange: null,
       canChangeModel: true
     })
     expect(

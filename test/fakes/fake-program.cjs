@@ -202,6 +202,7 @@ function fakeSessions(dir, args) {
       '--permission-mode',
       '--settings',
       '--model',
+      '--effort',
       '--resume'
     ])
     const allowedAt = args.indexOf('--allowed-tools')
@@ -219,8 +220,9 @@ function fakeSessions(dir, args) {
       sessionId: `${id}-0000-4000-8000-000000000000`,
       name,
       brief,
-      // The model it was asked to run, and the conversation it continues.
+      // The model and effort it was asked to run, and the conversation it continues.
       model: option('--model') ?? null,
+      effort: option('--effort') ?? null,
       resumed: option('--resume') ?? null,
       // Without a prompt a session waits idle (design section 4).
       status: prompt ? 'busy' : 'idle',
@@ -236,7 +238,13 @@ function fakeSessions(dir, args) {
       briefs[name] = fs.existsSync(brief) ? fs.readFileSync(brief, 'utf8') : null
       fs.writeFileSync(briefsFile, JSON.stringify(briefs, null, 2))
     }
-    runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`, option('--model'))
+    runStatusLine(
+      dir,
+      option('--settings'),
+      `${id}-0000-4000-8000-000000000000`,
+      option('--model'),
+      option('--effort')
+    )
     if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
@@ -274,7 +282,7 @@ function fakeSessions(dir, args) {
 
 // Runs the session's status line command, as Claude Code does after an
 // answer, with the canned JSON in <dir>/claude-statusline.json, if there is one.
-function runStatusLine(dir, settings, sessionId, model) {
+function runStatusLine(dir, settings, sessionId, model, effort) {
   const cannedFile = path.join(dir, 'claude-statusline.json')
   if (!settings || !fs.existsSync(cannedFile)) return
   const command = JSON.parse(settings).statusLine?.command
@@ -288,8 +296,11 @@ function runStatusLine(dir, settings, sessionId, model) {
         display_name: `${model.charAt(0).toUpperCase()}${model.slice(1)} 5.5`
       }
     : canned.model
+  // The effort it runs at, as `effort.level`: the one asked for with --effort,
+  // or the canned one, as your own setting would be (#103).
+  const level = effort ? { level: effort } : canned.effort
   require('node:child_process').execFileSync('/bin/sh', ['-c', command], {
-    input: JSON.stringify({ ...canned, model: running, session_id: sessionId }),
+    input: JSON.stringify({ ...canned, model: running, effort: level, session_id: sessionId }),
     stdio: ['pipe', 'ignore', 'ignore']
   })
 }

@@ -1,0 +1,37 @@
+import type { JSX } from 'react'
+import { EFFORT_LEVELS, isEffort, type Effort } from '../../../shared/effort'
+
+interface EffortSelectProps {
+  id: string
+  /** A level, or null for the default. */
+  value: Effort | null
+  /** What the first choice, the default, says: Default, or the role file's effort. */
+  defaultLabel: string
+  onChange(value: Effort | null): void
+  label?: string
+}
+
+/** An effort choice (#103): the default, or one of the five levels of `claude --effort`. */
+export function EffortSelect({
+  id,
+  value,
+  defaultLabel,
+  onChange,
+  label
+}: EffortSelectProps): JSX.Element {
+  return (
+    <select
+      id={id}
+      value={value ?? ''}
+      aria-label={label}
+      onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}
+    >
+      <option value="">{defaultLabel}</option>
+      {EFFORT_LEVELS.map((level) => (
+        <option key={level} value={level}>
+          {level}
+        </option>
+      ))}
+    </select>
+  )
+}

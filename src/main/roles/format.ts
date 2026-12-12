@@ -2,6 +2,7 @@
 // block of facts at the top and the brief below. Pure, so every rule is unit
 // tested. An error names the file and says what to fix.
 
+import { EFFORT_LEVELS, isEffort, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 
 export interface RoleFacts {
@@ -15,6 +16,8 @@ export interface RoleFacts {
   skills: string[]
   /** The model it runs on: an alias or a full name. Null for your Claude Code default (#39). */
   model: string | null
+  /** The effort it runs at. Null for your Claude Code default (#103). */
+  effort: Effort | null
 }
 
 export interface RoleFile extends RoleFacts {
@@ -42,6 +45,7 @@ type FactKey =
   | 'approval-counts'
   | 'skills'
   | 'model'
+  | 'effort'
 
 const REQUIRED: readonly FactKey[] = [
   'name',
@@ -52,7 +56,7 @@ const REQUIRED: readonly FactKey[] = [
   'edits-files',
   'approval-counts'
 ]
-const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills', 'model']
+const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills', 'model', 'effort']
 
 type RawValue = string | string[]
 
@@ -163,6 +167,15 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
     )
   }
 
+  const effortValue = raw.get('effort')
+  if (Array.isArray(effortValue)) return fail('"effort" is one level, not a list.')
+  const effort = effortValue?.trim()
+  if (effort !== undefined && !isEffort(effort)) {
+    return fail(
+      `"effort" must be ${EFFORT_LEVELS.slice(0, -1).join(', ')} or max, not "${effortValue}".`
+    )
+  }
+
   const brief = lines
     .slice(end + 1)
     .join('\n')
@@ -182,6 +195,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
       approvalCounts: approvalCounts as boolean,
       skills: [...new Set(skillsValue)],
       model: modelValue === undefined ? null : modelValue.trim(),
+      effort: effort ?? null,
       brief,
       placeholders
     }
