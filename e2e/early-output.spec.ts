@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, newChat } from './pair-setup'
 
 // The window's page loads this long after the window is made. The chat's
 // terminal is attached at start and prints well before that (#97).
@@ -35,9 +35,7 @@ test('a terminal attached at start shows what it printed before the window loade
   try {
     const first = await launchApp({ scenario })
     await addProject(first.app, first.page, base.path)
-    const pane = first.page.getByRole('region', { name: 'Agents' })
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(first.page)
     await expect(visibleTerminal(first.page)).toContainText('Attached to hecaton-')
     await first.app.close()
 

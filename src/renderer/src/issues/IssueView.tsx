@@ -87,7 +87,7 @@ export function IssueView({ projectId, issueKey, talk, onClose }: IssueViewProps
 
 /**
  * Talk about it (#123), or Open talk once the issue has one. Its failures show
- * in the agents pane, as a failed New agent > Chat does.
+ * in the agents pane, as a failed start from the agent bar does.
  */
 function TalkAction({ talk }: { talk: IssueTalk }): JSX.Element {
   const label = talk.exists ? 'Open talk' : 'Talk about it'

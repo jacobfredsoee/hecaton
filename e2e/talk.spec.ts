@@ -139,7 +139,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
   }
 })
 
-test('shows a failed start in the agents pane, where a failed New agent > Chat shows it', async () => {
+test('shows a failed start in the agents pane, where a failed start from the agent bar shows it', async () => {
   const { base, scenario } = setup()
   scenario.setRules('claude', [
     { argsPrefix: ['--bg'], stderr: 'Not logged in. Run claude login.\n', exitCode: 1 }

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
@@ -138,6 +138,12 @@ describe('RoleLibrary', () => {
       timeout: 5_000
     })
     expect(onChange).toHaveBeenCalled()
+
+    rmSync(join(yours, 'planner.md'))
+    rmSync(join(yours, 'broken.md'))
+    await vi.waitFor(() => expect(library.role('planner')).toBeUndefined(), { timeout: 5_000 })
+    await vi.waitFor(() => expect(library.roles.invalid).toEqual([]), { timeout: 5_000 })
+    expect(library.roles.roles.map((loaded) => loaded.name)).toEqual(['worker'])
     library.stop()
   })
 

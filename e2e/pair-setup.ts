@@ -63,6 +63,19 @@ export async function addProject(
   await page.getByRole('button', { name: 'Add project' }).click()
 }
 
+/** The agent bar under the project tabs (#113). */
+export function agentBar(page: Page) {
+  return page.getByRole('region', { name: 'Agent bar' })
+}
+
+/**
+ * Starts a chat with one click on the agent bar's New chat icon, on the model
+ * and effort chosen under it: the way to start a chat (#113, #139).
+ */
+export async function newChat(page: Page): Promise<void> {
+  await agentBar(page).getByRole('button', { name: 'New chat' }).click()
+}
+
 export function item(page: Page, group: string, title: string) {
   return page
     .getByRole('region', { name: 'Issues' })

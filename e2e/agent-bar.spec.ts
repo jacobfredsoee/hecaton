@@ -4,13 +4,9 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, agentBar } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
-
-function agentBar(page: Page) {
-  return page.getByRole('region', { name: 'Agent bar' })
-}
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
@@ -134,7 +130,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(model).toHaveAttribute('placeholder', 'Default')
     await expect(effort).toHaveValue('')
     await expect(effort.locator('option:checked')).toHaveText('Default')
-    // The same effort levels as New agent.
+    // Claude Code's five effort levels, after Default.
     await expect(effort.locator('option')).toHaveText([
       'Default',
       'low',
@@ -200,7 +196,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
   }
 })
 
-test('asks to trust a new folder as New agent does, then starts the chat on the choice under the icon', async () => {
+test('asks to trust a new folder in a terminal, then starts the chat on the choice under the icon', async () => {
   const base = tempFolder('hecaton-bar-trust-')
   const scenario = createFakeScenario()
   scenario.untrust(base.path)
@@ -235,7 +231,7 @@ test('asks to trust a new folder as New agent does, then starts the chat on the 
   }
 })
 
-test('shows a failed start in the agents pane, where a failed New agent > Chat shows it', async () => {
+test('shows a failed start in the agents pane', async () => {
   const base = tempFolder('hecaton-bar-fail-')
   const scenario = createFakeScenario({
     claude: [{ argsPrefix: ['--bg'], stderr: 'Not logged in. Run claude login.\n', exitCode: 1 }]

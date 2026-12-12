@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { newChat } from './pair-setup'
 
 async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
   await app.evaluate(({ dialog }, picked) => {
@@ -23,17 +24,31 @@ function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
 }
 
+/**
+ * The pane's header is its title only (#139): the agent bar starts chats, so
+ * there is no New agent button or menu, and no text names it.
+ */
+async function expectTitleOnly(page: Page): Promise<void> {
+  const pane = agentsPane(page)
+  await expect(pane.locator('.pane-header')).toHaveText('Agents')
+  await expect(pane.locator('.pane-header').getByRole('button')).toHaveCount(0)
+  await expect(pane.getByRole('menu')).toHaveCount(0)
+  await expect(page.getByText(/New agent/)).toHaveCount(0)
+}
+
 test('starts a chat, talks to it, stops it to Done, restarts it, and removes it from Done', async () => {
   const base = tempFolder('hecaton-agents-')
   const scenario = createFakeScenario()
   try {
     const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, base.path)
     const pane = agentsPane(page)
+    await expect(pane.getByText('No project selected.')).toBeVisible()
+    await expectTitleOnly(page)
+    await addProject(app, page, base.path)
     await expect(pane.getByText('No agents yet.')).toBeVisible()
+    await expectTitleOnly(page)
 
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     expect(scenario.sessions()).toMatchObject([{ cwd: base.path, status: 'idle' }])
@@ -104,36 +119,6 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
   }
 })
 
-test('asks to trust a new folder in a terminal, then starts the chat', async () => {
-  const base = tempFolder('hecaton-trust-')
-  const scenario = createFakeScenario()
-  scenario.untrust(base.path)
-  try {
-    const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, base.path)
-    const pane = agentsPane(page)
-
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
-    await expect(pane.getByRole('button', { name: /Trust this folder/ })).toBeVisible()
-    await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
-
-    // Choose Yes. Like the real claude, the fake then keeps running.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('yes')
-    await page.keyboard.press('Enter')
-    await expect(visibleTerminal(page)).toContainText('Folder trusted.')
-
-    await pane.getByRole('button', { name: 'Start chat' }).click()
-    await expect(pane.getByRole('button', { name: /^Chat 1/ })).toBeVisible()
-    await expect(pane.getByRole('button', { name: /Trust this folder/ })).toHaveCount(0)
-    await app.close()
-  } finally {
-    base.cleanup()
-    scenario.cleanup()
-  }
-})
-
 test('stops asking when you decline to trust the folder', async () => {
   const base = tempFolder('hecaton-decline-')
   const scenario = createFakeScenario()
@@ -143,14 +128,16 @@ test('stops asking when you decline to trust the folder', async () => {
     await addProject(app, page, base.path)
     const pane = agentsPane(page)
 
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
     // Enter takes the default answer, No.
     await page.locator('[data-terminal-id]:visible').click()
     await page.keyboard.press('Enter')
 
-    await expect(pane.getByRole('alert')).toContainText('Claude Code still does not trust')
+    // It says how to be asked again: with New chat in the agent bar (#139).
+    await expect(pane.getByRole('alert')).toHaveText(
+      /^Claude Code still does not trust \S+\. Choose New chat in the agent bar, to be asked again\.$/
+    )
     await expect(pane.getByRole('button', { name: /Trust this folder/ })).toHaveCount(0)
     await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)
     expect(scenario.sessions()).toEqual([])

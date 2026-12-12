@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp } from './launch'
-import { addProject, setup } from './pair-setup'
+import { addProject, agentBar, newChat, setup } from './pair-setup'
 
 // #103: the effort an agent runs at, and restarting it at another one.
 test('starts a chat at the effort chosen for it, and restarts it at another when idle', async () => {
@@ -18,10 +18,9 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     await addProject(app, page, work)
     const pane = page.getByRole('region', { name: 'Agents' })
 
-    // A chat at high effort, chosen in New agent next to the model.
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByLabel('Effort').selectOption('high')
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    // A chat at high effort, chosen under the agent bar's New chat icon (#139).
+    await agentBar(page).getByLabel('Effort').selectOption('high')
+    await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     const line = pane.getByLabel('Model of Chat 1')

@@ -11,7 +11,7 @@ import type { AgentStarter } from './useAgentStarter'
 interface AgentBarProps {
   /** The selected project. With none, the icons and their choices are disabled. */
   project: ProjectView | null
-  /** Starts agents the way New agent does, whose failures show in the agents pane. */
+  /** Starts agents the way the trust row and Talk about it do; failures show in the agents pane. */
   starter: AgentStarter
 }
 
