@@ -156,7 +156,9 @@ export class SlotManager {
   ): Promise<{ branch: string; continued: boolean }> {
     return this.serial(async () => {
       const branch = issueBranch(issue.number, issue.title)
-      await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+      // --prune: a branch deleted on GitHub (after a merge) must not be
+      // continued from the stale origin/ ref it left here.
+      await this.git(repo.path, ['fetch', '--quiet', '--prune', 'origin'])
       const start = await this.startingPoint(repo, branch)
       if (slot.kind === 'worktree') {
         await this.git(slot.path, ['clean', '--force', '-d', '--quiet'])

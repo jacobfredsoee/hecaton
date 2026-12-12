@@ -424,7 +424,8 @@ setting.
 
 **Preparing a slot for an issue**
 
-1. `git fetch origin`.
+1. `git fetch --prune origin`, so a branch deleted on GitHub, for example after
+   a merge, leaves no stale `origin/` ref to continue from.
 2. Find where branch `hecaton/<number>-<slug>` starts. If it exists, it is
    **continued as it is**, never reset (decided by Jacob on 2026-12-12, #64):
    - only here, or here and ahead of origin: the local branch

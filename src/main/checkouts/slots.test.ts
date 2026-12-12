@@ -319,6 +319,27 @@ describe('SlotManager', () => {
       expect(git(repo.path, 'rev-parse', branch)).toBe(local)
     })
 
+    it('does not continue a branch that was deleted on GitHub, from its stale origin ref', async () => {
+      git(repo.path, 'checkout', '--quiet', '-b', 'hecaton/10-x')
+      commit(repo.path, 'merged.txt')
+      git(repo.path, 'push', '--quiet', 'origin', 'hecaton/10-x')
+      git(repo.path, 'checkout', '--quiet', 'main')
+      git(repo.path, 'branch', '--quiet', '-D', 'hecaton/10-x')
+      // Merged and deleted on GitHub; the origin/ ref stays here until a pruning fetch.
+      git(origin.origin, 'branch', '--quiet', '-D', 'hecaton/10-x')
+      expect(git(repo.path, 'branch', '--remotes', '--list', 'origin/hecaton/10-x')).toContain(
+        'hecaton/10-x'
+      )
+
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      expect(await slots.prepare(slot, repo, { number: 10, title: 'X' })).toEqual({
+        branch: 'hecaton/10-x',
+        continued: false
+      })
+      expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
+    })
+
     it('branches from the default branch when there is no branch yet', async () => {
       const slots = manager()
       const slot = await acquire(slots, 'team-1')
