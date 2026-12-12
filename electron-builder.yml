@@ -1,0 +1,29 @@
+# Packaging: `npm run package` builds Hecaton.app for this Mac's own
+# architecture into dist/ (design section 20). It is not signed yet.
+appId: io.fredsoe.hecaton
+productName: Hecaton
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - resources/**/*
+  - package.json
+asarUnpack:
+  # The report command in the briefs runs this script with the app's own
+  # binary in Node mode, which needs a real file (design section 12).
+  - out/cli/**
+  # The built-in roles are read and watched as real files.
+  - resources/roles/**
+  # node-pty's spawn-helper must be a real executable.
+  - node_modules/node-pty/**
+# node-pty ships prebuilt binaries that work in Electron as they are.
+npmRebuild: false
+mac:
+  target: dir
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  # Unsigned for now: ad hoc signed only, so it runs on this Mac. The
+  # hardened runtime is for notarising, which comes later.
+  identity: '-'
+  hardenedRuntime: false

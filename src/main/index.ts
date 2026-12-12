@@ -36,6 +36,10 @@ import { appPage, createMainWindow, hardenWebContents } from './window'
 // Sandbox every renderer, whatever its own settings say.
 app.enableSandbox()
 
+// One Hecaton at a time: starting it again brings the existing window forward.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
+
 // Ask the login shell for its PATH now, so `claude`, `gh` and `git` are found
 // even when the app is started from the Dock. Commands wait for this.
 void startResolvingEnvironment().then((resolved) => {
@@ -79,6 +83,7 @@ async function pickFolder(): Promise<string | null> {
 }
 
 void app.whenReady().then(async () => {
+  if (!primary) return
   // The services look projects up by id, through this function, so they can be
   // created before the store that answers it.
   const registry: { projects?: ProjectStore } = {}
@@ -95,7 +100,11 @@ void app.whenReady().then(async () => {
 
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
-    builtInDir: join(app.getAppPath(), 'resources', 'roles'),
+    // Packaged, the roles are unpacked next to the app archive, as real files.
+    builtInDir: join(app.getAppPath(), 'resources', 'roles').replace(
+      'app.asar',
+      'app.asar.unpacked'
+    ),
     userDir: join(paths.root, 'roles')
   })
   await ensurePrivateDir(join(paths.root, 'roles'))
@@ -354,6 +363,14 @@ void app.whenReady().then(async () => {
   )
   const window = createMainWindow()
   shown.window = window
+  app.on('second-instance', () => {
+    if (window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    // On macOS the app must also take focus from whatever app is in front.
+    app.focus({ steal: true })
+  })
 
   // The reconciler also runs on a timer, not only when you press a button.
   const reconcileTimer = setInterval(reconcileAll, 10_000)

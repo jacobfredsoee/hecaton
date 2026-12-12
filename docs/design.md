@@ -921,6 +921,17 @@ The window contains terminals that run as you, so:
 npm is used here, not Bun, because `node-pty` is a native module that must be
 built for Electron and the Electron tooling assumes npm.
 
+**The macOS app.** `npm run package` builds `Hecaton.app` for the Mac's own
+processor into `dist/` (`electron-builder.yml`). It is ad hoc signed, not
+signed with a developer identity or notarised, so it runs on the Mac that built
+it. The report script, the built-in roles and `node-pty` (with its
+`spawn-helper`) are unpacked next to the app archive, so they are real files:
+the report command line in a brief runs
+`ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`.
+`node-pty`'s prebuilt binaries work in Electron as they are, so nothing is
+rebuilt. Only one Hecaton runs at a time: starting it again brings the
+existing window to the front. The README says how to install it.
+
 ## 21. After the beta
 
 Not built before the beta, and not filed as issues yet. They are refined in a
