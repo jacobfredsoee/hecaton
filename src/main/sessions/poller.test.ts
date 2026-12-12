@@ -61,13 +61,51 @@ describe('SessionPoller', () => {
         new Error('claude crashed'),
         [session('aaaaaaaa', 'busy')]
       ]),
-      { onChange, onError }
+      { failuresBeforeError: 1, onChange, onError }
     )
     await poller.poll()
     await poller.poll()
     await poller.poll()
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onError).toHaveBeenCalledWith(new Error('claude crashed'))
+  })
+
+  it('reports a failed listing only when three in a row have failed, each time with the latest error (#110)', async () => {
+    const onError = vi.fn()
+    const poller = new SessionPoller(
+      fakeRunner([new Error('one'), new Error('two'), new Error('three'), new Error('four')]),
+      { onChange: () => {}, onError }
+    )
+    await poller.poll()
+    await poller.poll()
+    expect(onError).not.toHaveBeenCalled()
+    await poller.poll()
+    expect(onError).toHaveBeenLastCalledWith(new Error('three'))
+    await poller.poll()
+    expect(onError).toHaveBeenLastCalledWith(new Error('four'))
+    expect(onError).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts failed listings again from zero after one works (#110)', async () => {
+    const onError = vi.fn()
+    const poller = new SessionPoller(
+      fakeRunner([new Error('one'), new Error('two'), [], new Error('three'), new Error('four')]),
+      { onChange: () => {}, onError }
+    )
+    for (let i = 0; i < 5; i++) await poller.poll()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('says when a listing worked, whether or not the list changed (#110)', async () => {
+    const onListed = vi.fn()
+    const onChange = vi.fn()
+    const poller = new SessionPoller(fakeRunner([[], new Error('slow'), [], []]), {
+      onChange,
+      onListed
+    })
+    for (let i = 0; i < 4; i++) await poller.poll()
+    expect(onListed).toHaveBeenCalledTimes(3)
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('polls every interval while started, and not after stop', async () => {

@@ -216,7 +216,9 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
       // One Claude Code may add later.
       CLAUDE_CODE_NOT_KNOWN_YET: '1',
       CLAUDE_PID: '123',
-      AI_AGENT: 'claude-code'
+      AI_AGENT: 'claude-code',
+      // The host background session's own folder (#99).
+      CLAUDE_JOB_DIR: '/Users/me/.claude/jobs/3afc1eb5'
     })
     try {
       const id = await runner.start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hello.' })
@@ -243,13 +245,17 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
   it('gives the attach command without the session markers', () => {
     const { runner } = setup()
     const saved = { ...process.env }
-    Object.assign(process.env, { CLAUDECODE: '1', CLAUDE_CODE_NOT_KNOWN_YET: '1' })
+    Object.assign(process.env, {
+      CLAUDECODE: '1',
+      CLAUDE_CODE_NOT_KNOWN_YET: '1',
+      CLAUDE_JOB_DIR: '/Users/me/.claude/jobs/3afc1eb5'
+    })
     try {
       const attach = runner.attachCommand('1bc2dc82')
       expect(attach).toMatchObject({ command: 'claude', args: ['attach', '1bc2dc82'] })
       // toEqual would ignore keys whose value is undefined: check the removals by name.
       expect(Object.keys(attach.env)).toEqual(
-        expect.arrayContaining(['CLAUDECODE', 'CLAUDE_CODE_NOT_KNOWN_YET'])
+        expect.arrayContaining(['CLAUDECODE', 'CLAUDE_CODE_NOT_KNOWN_YET', 'CLAUDE_JOB_DIR'])
       )
       expect(Object.values(attach.env).every((value) => value === undefined)).toBe(true)
     } finally {
@@ -269,6 +275,9 @@ describe('session markers', () => {
       CLAUDE_CODE_CHILD_SESSION: '1',
       CLAUDE_CODE_HOST_SHORT_TEMP_DIRS: '1',
       CLAUDE_CODE_NOT_KNOWN_YET: '1',
+      CLAUDE_JOB_DIR: '/Users/me/.claude/jobs/3afc1eb5',
+      // Every session sets its own, so an inherited one changes nothing (#99).
+      CLAUDE_EFFORT: 'xhigh',
       CLAUDE_CONFIG_DIR: '/Users/me/.claude',
       ANTHROPIC_API_KEY: 'key'
     })
@@ -278,6 +287,7 @@ describe('session markers', () => {
       'CLAUDE_CODE_CHILD_SESSION',
       'CLAUDE_CODE_HOST_SHORT_TEMP_DIRS',
       'CLAUDE_CODE_NOT_KNOWN_YET',
+      'CLAUDE_JOB_DIR',
       'CLAUDE_PID'
     ])
     expect(Object.values(changes).every((value) => value === undefined)).toBe(true)
@@ -292,6 +302,9 @@ describe('session markers', () => {
     ['CLAUDE_PID', true],
     ['AI_AGENT', true],
     ['CLAUDE_CODE_HOST_SHORT_TEMP_DIRS', true],
+    ['CLAUDE_JOB_DIR', true],
+    ['CLAUDE_EFFORT', false],
+    ['CLAUDE_JOB_DIR_X', false],
     ['CLAUDE_CONFIG_DIR', false],
     ['CLAUDE_CODE', false],
     ['AI_AGENT_NAME', false],

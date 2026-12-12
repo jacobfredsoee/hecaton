@@ -26,6 +26,12 @@ export interface LaunchOptions {
   userDataDir?: string
   /** The fake `gh` and `claude` to use. Defaults to one with no rules. */
   scenario?: FakeScenario
+  /**
+   * Runs once the app has started, before the wait for its window, which
+   * returns only once the page is loading. A test that holds the page back
+   * checks here what happened before it loads (#97).
+   */
+  beforeWindow?: (app: ElectronApplication) => Promise<void>
 }
 
 /**
@@ -51,6 +57,12 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       HECATON_E2E: '1'
     }
   })
+  try {
+    await options.beforeWindow?.(app)
+  } catch (error) {
+    await app.close()
+    throw error
+  }
   const page = await app.firstWindow()
   return { app, page, userDataDir, scenario }
 }

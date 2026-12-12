@@ -167,9 +167,30 @@ interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
   `CLAUDE_PID`, `AI_AGENT` and nine `CLAUDE_CODE_*` variables, among them
   `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`, which the app's fixed list did not have
   (#84). So the app matches the markers by name, not by a list. A background
-  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. The app leaves those
-  two alone: `CLAUDE_EFFORT` does not change a session it starts (checked
-  with #103, below).
+  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. What they do is the
+  next point.
+- **`CLAUDE_JOB_DIR` and `CLAUDE_EFFORT` (#99).** Checked on 2026-12-12 with
+  Claude Code 2.1.332, with throwaway `hecaton-probe-99-*` sessions started in
+  the environment the app gives `claude` (every marker removed), once with
+  `CLAUDE_JOB_DIR` set to a stand-in for a host job's folder and
+  `CLAUDE_EFFORT=low`, and once without them. The default effort in settings
+  was `xhigh`.
+  - A background session (`claude --bg`) uses neither. Both probes ran at
+    `xhigh`: the status line's `effort.level` and the session's screen said so.
+    In their commands `CLAUDE_EFFORT` was `xhigh` and `CLAUDE_JOB_DIR` was the
+    session's own folder, `~/.claude/jobs/<id>`. Nothing was written to the
+    stand-in. A variable set only on the `claude --bg` command
+    (`HECATON_PROBE_VAR`) did not reach the session either: the session gets
+    its environment from the background service.
+  - A plain `claude` in a terminal, as the app runs it to ask you to trust a
+    folder, also ran at `xhigh` and set its own `CLAUDE_EFFORT` for its
+    commands. But it kept the inherited `CLAUDE_JOB_DIR` and passed it to its
+    commands unchanged, so they would see the host job's folder, which is
+    deleted along with the host job. Claude Code itself wrote nothing there in
+    one turn.
+  - So the app also removes `CLAUDE_JOB_DIR`, by exact name (section 9). It
+    leaves `CLAUDE_EFFORT`: every session sets its own, so an inherited one
+    changes nothing.
 
 Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, with
 throwaway `hecaton-probe-*` background sessions in a trusted folder that is not
@@ -298,12 +319,12 @@ stopped and removed afterwards (#103):
 - Such a copy started with no `--effort` runs at your own setting, not at the
   effort of the session it continues. So a restart passes the effort again,
   and a restart to "Default" really goes back to your setting.
-- `CLAUDE_EFFORT` does not reach the session. Its process is started by Claude
-  Code's background service, not by the `claude --bg` command, and its
-  environment held no `CLAUDE_EFFORT`. Started from a shell with
-  `CLAUDE_EFFORT=low` and no `--effort`, a session ran at `xhigh`, your own
-  setting; with `CLAUDE_EFFORT=low` and `--effort max` it ran at `max`. So the
-  app does not remove it, and "default" means your own setting.
+- `CLAUDE_EFFORT` does not reach the session, as #99 found too. Its process is
+  started by Claude Code's background service, not by the `claude --bg`
+  command. Started from a shell with `CLAUDE_EFFORT=low` and no `--effort`, a
+  session ran at `xhigh`, your own setting; with `CLAUDE_EFFORT=low` and
+  `--effort max` it ran at `max`. So `--effort` always wins, the app leaves
+  `CLAUDE_EFFORT` alone, and "default" means your own setting.
 
 **Not verified. Each is checked by the first issue that depends on it.**
 
@@ -398,7 +419,12 @@ with a `handoff-delivered` event is not delivered again. Terminals attach again
 when an agent's project is selected. That can happen before the window has
 loaded, so the main process holds its events for the window until the page has
 loaded and then sends them in order: a terminal attached at start keeps its
-first output (#92).
+first output (#92). The window then keeps each terminal's output until it has
+made that terminal's xterm, and writes it there. A terminal whose command ended
+meanwhile keeps its output too, followed by its exit line; the window keeps
+that for the 20 most recently ended terminals that have no xterm yet (#97). So
+a program that prints once and never draws again still shows what it printed
+when the window loaded after it.
 
 **Per-project settings**
 
@@ -539,6 +565,14 @@ run with the project's base folder as working directory.
 - **State** comes from `claude agents --json --all`, polled every few seconds.
   `--all` keeps stopped sessions in the list, with no `status`, so a stopped
   session (which `claude attach` resumes) is told apart from one that is gone.
+- **A failed listing (#110)** keeps the last list and shows nothing at first.
+  One slow listing is not worth a message: a listing that runs while the Mac
+  sleeps is past its 15 second limit when it wakes. When three listings in a
+  row have failed, the selected project's agents pane says "Could not list
+  sessions" with the latest reason, and updates it on each further failure, so
+  a real problem (Claude Code missing, the daemon down) still shows. The
+  message goes as soon as a listing works. Other messages in the pane, such as
+  a chat that could not start, are not cleared by a listing.
 - **Terminal:** each visible session has a pseudo-terminal running
   `claude attach <id>`, drawn with xterm.js.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
@@ -549,9 +583,11 @@ run with the project's base folder as working directory.
   section 4). The prompt goes before that flag.
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
-  `AI_AGENT` and every `CLAUDE_CODE_*`, such as `CLAUDE_CODE_CHILD_SESSION` and
-  the messaging socket and token. They are matched by name, because Claude Code
-  adds new ones (section 4). Only the ones in the app's own environment are
+  `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
+  `CLAUDE_CODE_CHILD_SESSION` and the messaging socket and token. They are
+  matched by name, because Claude Code adds new ones (section 4).
+  `CLAUDE_EFFORT`, which a session also sets, is left alone: every session sets
+  its own (#99). Only the ones in the app's own environment are
   removed, which it inherits when it is launched from inside a session. A
   setting your shell profile adds, such as `CLAUDE_CODE_USE_BEDROCK`, still
   reaches the sessions of an app started from the Dock. The same applies to
@@ -1468,7 +1504,10 @@ The window contains terminals that run as you, so:
   path held back by a blocker in another repo, and a question that needs you.
   `e2e/fixes.spec.ts` and `e2e/stuck.spec.ts` cover failed checks after an
   approval and a stuck pair; an end-to-end run can shorten the stuck wait with
-  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`.
+  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise
+  `HECATON_E2E_LOAD_DELAY_MS` holds the window's page back, so
+  `e2e/early-output.spec.ts` can have a terminal print before the window
+  listens (#97).
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

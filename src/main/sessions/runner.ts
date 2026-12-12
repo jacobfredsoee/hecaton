@@ -85,14 +85,20 @@ export class SessionStartError extends Error {
 
 /**
  * Whether a variable marks a process as running inside a Claude Code session:
- * `CLAUDECODE`, `CLAUDE_PID`, `AI_AGENT` and every `CLAUDE_CODE_*`. Matched by
- * name, because Claude Code adds new ones (#84). See design section 4.
+ * `CLAUDECODE`, `CLAUDE_PID`, `AI_AGENT`, `CLAUDE_JOB_DIR` and every
+ * `CLAUDE_CODE_*`. Matched by name, because Claude Code adds new ones (#84).
+ *
+ * `CLAUDE_JOB_DIR` is the host background session's own folder, which is
+ * deleted with it. A background session gets its own, but a plain `claude`
+ * keeps the inherited one and hands it to its commands (#99). `CLAUDE_EFFORT`
+ * is not a marker: every session sets its own. See design section 4.
  */
 export function isSessionMarker(name: string): boolean {
   return (
     name === 'CLAUDECODE' ||
     name === 'CLAUDE_PID' ||
     name === 'AI_AGENT' ||
+    name === 'CLAUDE_JOB_DIR' ||
     name.startsWith('CLAUDE_CODE_')
   )
 }

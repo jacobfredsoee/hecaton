@@ -59,13 +59,29 @@ export function createMainWindow(): BrowserWindow {
   if (!launchedByTest()) window.once('ready-to-show', () => window.show())
 
   const page = appPage()
-  if (page.devServerUrl) {
-    void window.loadURL(page.devServerUrl)
-  } else {
-    void window.loadFile(page.indexFile)
+  const load = (): void => {
+    if (window.isDestroyed()) return
+    if (page.devServerUrl) {
+      void window.loadURL(page.devServerUrl)
+    } else {
+      void window.loadFile(page.indexFile)
+    }
   }
+  const delayMs = testLoadDelayMs()
+  if (delayMs > 0) setTimeout(load, delayMs)
+  else load()
 
   return window
+}
+
+/**
+ * How long an end-to-end test makes the window's page wait before it loads:
+ * `HECATON_E2E_LOAD_DELAY_MS`, read only when a test launched the app. A test
+ * uses it to make a terminal print before the window listens (#97).
+ */
+function testLoadDelayMs(): number {
+  const delayMs = Number(process.env['HECATON_E2E_LOAD_DELAY_MS'])
+  return launchedByTest() && delayMs > 0 ? delayMs : 0
 }
 
 /**

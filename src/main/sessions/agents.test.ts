@@ -1224,3 +1224,63 @@ describe('whenToRestart', () => {
     expect(whenToRestart(undefined)).toBe('gone')
   })
 })
+
+describe('AgentService, when listing sessions fails (#110)', () => {
+  const timedOut = (n: number): Error =>
+    new Error(`claude agents --json --all timed out after 15000 ms (${n})`)
+
+  async function failListings(runner: FakeSessionRunner, service: AgentService, n: number) {
+    for (let i = 1; i <= n; i++) {
+      vi.spyOn(runner, 'list').mockRejectedValueOnce(timedOut(i))
+      await service.refresh()
+    }
+  }
+
+  it('shows nothing for one or two failed listings in a row, and the message on the third', async () => {
+    const { runner, service } = setup()
+    await service.selectProject('app')
+    await failListings(runner, service, 2)
+    expect(service.view('app').error).toBeNull()
+
+    vi.spyOn(runner, 'list').mockRejectedValueOnce(timedOut(3))
+    await service.refresh()
+    expect(service.view('app').error).toBe(`Could not list sessions: ${timedOut(3).message}`)
+  })
+
+  it('clears the message as soon as a listing works', async () => {
+    const { runner, service, onChange } = setup()
+    await service.selectProject('app')
+    await failListings(runner, service, 3)
+    expect(service.view('app').error).not.toBeNull()
+
+    await service.refresh()
+    expect(service.view('app').error).toBeNull()
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ error: null }))
+  })
+
+  it('counts again from zero after a listing works', async () => {
+    const { runner, service } = setup()
+    await service.selectProject('app')
+    await failListings(runner, service, 2)
+    await service.refresh()
+    await failListings(runner, service, 2)
+    expect(service.view('app').error).toBeNull()
+  })
+
+  it('keeps showing a listing that keeps failing, with the latest reason', async () => {
+    const { runner, service } = setup()
+    await service.selectProject('app')
+    await failListings(runner, service, 6)
+    expect(service.view('app').error).toBe(`Could not list sessions: ${timedOut(6).message}`)
+  })
+
+  it('leaves other messages alone when a listing works', async () => {
+    const { runner, service } = setup()
+    await service.selectProject('app')
+    vi.spyOn(runner, 'start').mockRejectedValueOnce(new Error('claude is missing'))
+    await expect(service.newChat('app')).rejects.toThrow('claude is missing')
+
+    await service.refresh()
+    expect(service.view('app').error).toBe('The chat could not start: claude is missing')
+  })
+})
