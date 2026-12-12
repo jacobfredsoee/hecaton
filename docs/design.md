@@ -438,6 +438,13 @@ or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same
 repo. A blocker is open until its issue is closed. The `blocked` label is not
 read: the app works it out from the issues themselves.
 
+Each blocker shows as its own line, "Blocked by #12" and its state word, in
+every group and in the issue view. On a closed blocker's line, "Blocked by #12"
+is struck through and the green state word "closed" is not (#104), so the open
+ones stand out and a screen reader still hears the state. The number stays a
+link. Open blockers, and those that cannot be read ("unreadable, counted as
+open"), are not struck through.
+
 **Filtering by label** (#76). A **Filter** control next to **Refresh** narrows
 the list. It lists every label on the project's listed open issues, by name,
 with how many issues carry it. Each label is off, **Only** or **Hide**.

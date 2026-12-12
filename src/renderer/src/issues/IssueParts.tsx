@@ -165,17 +165,24 @@ export function StartError({
   return null
 }
 
-/** The issue's "Blocked by" issues, each a link with its state. */
+/**
+ * The issue's "Blocked by" issues, each a link with its state. A closed
+ * blocker's "Blocked by #N" is struck through (#104); its state word is not.
+ */
 export function IssueBlockers({ row }: { row: IssueRow }): JSX.Element | null {
   if (row.blockers.length === 0) return null
   return (
     <ul className="issue-blockers" aria-label={`Blockers of #${row.number}`}>
       {row.blockers.map((blocker) => (
         <li key={blocker.key} data-state={blocker.state}>
-          Blocked by{' '}
-          <a href={blocker.url} target="_blank" rel="noreferrer">
-            {blocker.key.startsWith(`${row.repo}#`) ? `#${blocker.key.split('#')[1]}` : blocker.key}
-          </a>{' '}
+          <span className="blocker-ref">
+            Blocked by{' '}
+            <a href={blocker.url} target="_blank" rel="noreferrer">
+              {blocker.key.startsWith(`${row.repo}#`)
+                ? `#${blocker.key.split('#')[1]}`
+                : blocker.key}
+            </a>
+          </span>{' '}
           <span className="blocker-state">
             {blocker.unreadable ? 'unreadable, counted as open' : blocker.state}
           </span>
