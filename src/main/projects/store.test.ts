@@ -46,7 +46,9 @@ describe('ProjectStore', () => {
       id: 'memini',
       name: 'memini',
       baseFolder: '/code/memini',
-      ...discovery('o', 'memini')
+      ...discovery('o', 'memini'),
+      // A new project starts on Default and Default in the agent bar (#113).
+      agentChoices: { general: { model: null, effort: null } }
     })
     expect(projects.state().selectedProjectId).toBe('memini')
     expect(projects.project('memini').settings).toEqual({
@@ -173,6 +175,66 @@ describe('ProjectStore', () => {
     await expect(second.setLabelFilter('nope', { only: [], hide: [] })).rejects.toThrow(
       UnknownProjectError
     )
+  })
+
+  it("keeps the agent bar's choices per project and agent type across a restart (#113)", async () => {
+    const { projects: first, onChange } = store()
+    await first.add('/code/one')
+    await first.add('/code/two')
+    onChange.mockClear()
+    await first.setAgentChoice('one', 'general', { model: 'opus', effort: 'high' })
+    await first.setAgentChoice('two', 'general', { model: null, effort: 'low' })
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenLastCalledWith(first.state())
+
+    const second = store().projects
+    await second.load()
+    expect(second.state().projects.map((project) => project.agentChoices)).toEqual([
+      { general: { model: 'opus', effort: 'high' } },
+      { general: { model: null, effort: 'low' } }
+    ])
+    await expect(
+      second.setAgentChoice('nope', 'general', { model: null, effort: null })
+    ).rejects.toThrow(UnknownProjectError)
+  })
+
+  it('reads a stored agent bar choice it does not know as Default, and keeps the file (#113)', async () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [
+          { id: 'old', name: 'old', baseFolder: '/code/old' },
+          {
+            id: 'odd',
+            name: 'odd',
+            baseFolder: '/code/odd',
+            agentChoices: {
+              general: { model: 'Opus 5', effort: 'huge' },
+              worker: { effort: 'max' }
+            }
+          },
+          { id: 'bad', name: 'bad', baseFolder: '/code/bad', agentChoices: 'opus' }
+        ]
+      })
+    )
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.state().projects.map((project) => project.agentChoices)).toEqual([
+      { general: { model: null, effort: null } },
+      { general: { model: null, effort: null } },
+      { general: { model: null, effort: null } }
+    ])
+
+    // A type this version does not know is kept for the version that does.
+    await projects.setAgentChoice('odd', 'general', { model: 'sonnet', effort: null })
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved.projects[1].agentChoices).toEqual({
+      general: { model: 'sonnet' },
+      worker: { effort: 'max' }
+    })
   })
 
   it('keeps the stored settings of an existing project when a default changes', async () => {

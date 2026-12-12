@@ -9,6 +9,7 @@ interface EffortSelectProps {
   defaultLabel: string
   onChange(value: Effort | null): void
   label?: string
+  disabled?: boolean
 }
 
 /** An effort choice (#103): the default, or one of the five levels of `claude --effort`. */
@@ -17,13 +18,15 @@ export function EffortSelect({
   value,
   defaultLabel,
   onChange,
-  label
+  label,
+  disabled
 }: EffortSelectProps): JSX.Element {
   return (
     <select
       id={id}
       value={value ?? ''}
       aria-label={label}
+      disabled={disabled}
       onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}
     >
       <option value="">{defaultLabel}</option>

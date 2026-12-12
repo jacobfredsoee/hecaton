@@ -24,6 +24,11 @@ export interface ProjectView {
   baseFolder: string
   repos: Repo[]
   unusable: UnusableRepo[]
+  /**
+   * The model and effort chosen under each icon of the agent bar, by agent
+   * type (#113). Null is Default: your Claude Code default.
+   */
+  agentChoices: Record<AgentTypeId, ModelAndEffort>
 }
 
 export interface ProjectsState {
@@ -32,7 +37,9 @@ export interface ProjectsState {
   selectedProjectId: string | null
 }
 
+import type { AgentTypeId } from './agent-types'
 import type { Effort } from './effort'
+import type { ModelAndEffort } from './models'
 
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
