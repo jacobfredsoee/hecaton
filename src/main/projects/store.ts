@@ -4,11 +4,14 @@
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
+import type { AgentTypeId } from '../../shared/agent-types'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { LabelFilter } from '../../shared/issues'
+import type { ModelAndEffort } from '../../shared/models'
 import type { ProjectSettings, ProjectsState, ProjectView } from '../../shared/projects'
 import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
+import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
 
 export const settingsSchema = z.object({
@@ -49,7 +52,13 @@ const projectSchema = z.object({
   repos: z.array(repoSchema).default([]),
   unusable: z.array(unusableSchema).default([]),
   settings: settingsSchema.prefault({}),
-  labelFilter: labelFilterSchema.prefault({})
+  labelFilter: labelFilterSchema.prefault({}),
+  /**
+   * The model and effort chosen under each icon of the agent bar (#113). Not
+   * a setting: the bar sets them, one agent type at a time. Read through
+   * `agentChoice`, so a value it does not know is Default, never a broken file.
+   */
+  agentChoices: z.record(z.string(), z.unknown()).catch({})
 })
 
 const registrySchema = z.object({
@@ -143,7 +152,8 @@ export class ProjectStore {
       baseFolder: folder,
       ...discovery,
       settings: settingsSchema.parse({}),
-      labelFilter: { only: [], hide: [] }
+      labelFilter: { only: [], hide: [] },
+      agentChoices: {}
     }
     this.registry.projects.push(project)
     this.registry.selectedProjectId = project.id
@@ -174,6 +184,14 @@ export class ProjectStore {
     const project = this.registry.projects.find((candidate) => candidate.id === id)
     if (!project) throw new UnknownProjectError(id)
     project.labelFilter = labelFilterSchema.parse(filter)
+    await this.save()
+  }
+
+  /** Keeps the model and effort chosen under an agent type's icon in the agent bar (#113). */
+  async setAgentChoice(id: string, type: AgentTypeId, choice: ModelAndEffort): Promise<void> {
+    const project = this.registry.projects.find((candidate) => candidate.id === id)
+    if (!project) throw new UnknownProjectError(id)
+    project.agentChoices = withAgentChoice(project.agentChoices, type, choice)
     await this.save()
   }
 
@@ -229,6 +247,7 @@ function toView(project: Project): ProjectView {
     name: project.name,
     baseFolder: project.baseFolder,
     repos: structuredClone(project.repos),
-    unusable: structuredClone(project.unusable)
+    unusable: structuredClone(project.unusable),
+    agentChoices: agentChoices(project.agentChoices)
   }
 }

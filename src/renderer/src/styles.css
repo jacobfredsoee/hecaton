@@ -63,7 +63,7 @@ body,
 
 .app {
   display: grid;
-  grid-template-rows: 36px 1fr 24px;
+  grid-template-rows: 36px auto 1fr 24px;
   height: 100%;
 }
 
@@ -162,6 +162,121 @@ body,
   border: 1px solid var(--border);
   border-radius: 4px;
   margin-right: 6px;
+}
+
+/*
+ * The agent bar under the project tabs (#113): an icon per agent type at the
+ * left, each with its model and effort under it in one small column. The
+ * right end is kept free for toggles.
+ */
+.agent-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 4px 8px;
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-types {
+  display: flex;
+  gap: 16px;
+}
+
+.agent-type {
+  display: grid;
+  grid-template-columns: auto 88px;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 11px;
+}
+
+.agent-type label {
+  color: var(--text-muted);
+}
+
+.agent-type input,
+.agent-type select {
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.agent-type input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.agent-type input:disabled,
+.agent-type select:disabled {
+  color: var(--text-muted);
+}
+
+.agent-type-icon {
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.agent-type-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.agent-type-icon:hover:not(:disabled) {
+  background: var(--bg-selected);
+  border-color: var(--accent);
+}
+
+.agent-type-icon:disabled {
+  border-color: var(--border-quiet);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* Starting: the icon dims under a turning ring, and a second click does nothing. */
+.agent-type-icon[aria-busy='true'] {
+  cursor: progress;
+}
+
+.agent-type-icon[aria-busy='true'] svg {
+  opacity: 0.4;
+}
+
+.agent-type-icon[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: activity-turn 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-type-icon[aria-busy='true']::after {
+    animation: none;
+  }
 }
 
 .project-box {

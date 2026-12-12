@@ -3,6 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { AgentTypeId } from './agent-types'
 import type { Effort } from './effort'
 import type { UsageView } from './usage'
 import type { PaneWidths } from './layout'
@@ -76,6 +77,14 @@ export interface Requests {
   'projects.updateSettings': {
     arg: { id: string; settings: ProjectSettings }
     result: SettingsResult
+  }
+  /**
+   * Keeps the model and effort chosen under an agent type's icon in the agent
+   * bar (#113). Null is Default. It starts nothing.
+   */
+  'projects.setAgentChoice': {
+    arg: { id: string; agentType: AgentTypeId; model: string | null; effort: Effort | null }
+    result: ProjectsState
   }
   /** The project's issue list as last fetched. Starts a fetch if there was none. */
   'issues.list': { arg: { projectId: string }; result: IssueListView }

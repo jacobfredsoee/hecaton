@@ -1,0 +1,210 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
+import { tempFolder } from '../test/helpers/git'
+import { launchApp } from './launch'
+import { addProject } from './pair-setup'
+
+// #113: the agent bar under the project tabs, and its general-purpose icon.
+
+function agentBar(page: Page) {
+  return page.getByRole('region', { name: 'Agent bar' })
+}
+
+function agentsPane(page: Page) {
+  return page.getByRole('region', { name: 'Agents' })
+}
+
+function visibleTerminal(page: Page) {
+  return page.locator('[data-terminal-id]:visible .xterm-rows')
+}
+
+/** The `claude --bg` calls that started a session, in order. */
+function starts(scenario: FakeScenario): string[][] {
+  return scenario
+    .calls()
+    .filter((call) => call.program === 'claude' && call.args[0] === '--bg')
+    .map((call) => call.args)
+}
+
+function option(args: string[] | undefined, name: string): string[] {
+  const at = args?.indexOf(name) ?? -1
+  return at === -1 ? [] : (args?.slice(at, at + 2) ?? [])
+}
+
+/** The agent bar's choices as kept in projects.json. */
+function storedChoices(userDataDir: string): unknown {
+  try {
+    const registry = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
+    return registry.projects[0]?.agentChoices
+  } catch {
+    return undefined
+  }
+}
+
+test('starts a chat with one click, on the model and effort chosen under the icon, kept across a restart', async () => {
+  // Two launches and three chats: CI runners are slow at clicks.
+  test.setTimeout(90_000)
+  const base = tempFolder('hecaton-bar-')
+  const scenario = createFakeScenario()
+  // What Claude Code pipes to the status line. The fake names the model and
+  // the effort it was started with, as Claude Code does, and this otherwise.
+  writeFileSync(
+    join(scenario.dir, 'claude-statusline.json'),
+    JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
+  )
+  try {
+    const first = await launchApp({ scenario })
+    const { app, page } = first
+    const bar = agentBar(page)
+    const icon = bar.getByRole('button', { name: 'New chat' })
+    const model = bar.getByLabel('Model')
+    const effort = bar.getByLabel('Effort')
+
+    // No project: the icon and its choices are there, and disabled.
+    await expect(icon).toBeDisabled()
+    await expect(model).toBeDisabled()
+    await expect(effort).toBeDisabled()
+    await expect(icon).toHaveAttribute(
+      'title',
+      'New chat\nGeneral purpose, no role. Starts on the model and effort chosen below.'
+    )
+
+    // A new project starts on Default and Default.
+    await addProject(app, page, base.path)
+    await expect(icon).toBeEnabled()
+    await expect(model).toHaveValue('')
+    await expect(model).toHaveAttribute('placeholder', 'Default')
+    await expect(effort).toHaveValue('')
+    await expect(effort.locator('option:checked')).toHaveText('Default')
+    // The same effort levels as New agent.
+    await expect(effort.locator('option')).toHaveText([
+      'Default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ])
+
+    // One click: a chat, listed as Chat 1, selected, its terminal shown. On
+    // Default and Default it gets neither --model nor --effort.
+    const pane = agentsPane(page)
+    await icon.click()
+    const chat1 = pane.getByRole('button', { name: /^Chat 1/ })
+    await expect(chat1).toContainText('idle')
+    await expect(chat1).toHaveAttribute('data-selected', 'true')
+    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
+    expect(scenario.sessions()).toMatchObject([{ cwd: base.path, model: null, effort: null }])
+    expect(starts(scenario)).toHaveLength(1)
+    expect(starts(scenario)[0]).not.toContain('--model')
+    expect(starts(scenario)[0]).not.toContain('--effort')
+    await expect(pane.getByLabel('Model of Chat 1')).toHaveText('Sonnet 5.5', { timeout: 20_000 })
+
+    // Choosing a model and an effort starts nothing. It is kept for the project.
+    await model.fill('opus')
+    await effort.selectOption('high')
+    await expect
+      .poll(() => storedChoices(first.userDataDir))
+      .toEqual({ general: { model: 'opus', effort: 'high' } })
+    expect(starts(scenario)).toHaveLength(1)
+
+    // A double click starts one chat, on what was chosen.
+    await icon.dblclick()
+    const chat2 = pane.getByRole('button', { name: /^Chat 2/ })
+    await expect(chat2).toContainText('idle')
+    await expect(chat2).toHaveAttribute('data-selected', 'true')
+    await expect(chat1).toHaveAttribute('data-selected', 'false')
+    // Its model line shows what it runs; by then a second start would have run.
+    await expect(pane.getByLabel('Model of Chat 2')).toHaveText('Opus 5.5, high effort', {
+      timeout: 20_000
+    })
+    expect(starts(scenario)).toHaveLength(2)
+    expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
+    expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])
+    await expect(pane.getByRole('button', { name: /^Chat 3/ })).toHaveCount(0)
+    await expect(icon).not.toHaveAttribute('aria-busy', 'true')
+    await app.close()
+
+    // After a restart, the same choices are under the icon.
+    const second = await launchApp({ scenario, userDataDir: first.userDataDir })
+    const again = agentBar(second.page)
+    await expect(again.getByLabel('Model')).toHaveValue('opus')
+    await expect(again.getByLabel('Effort')).toHaveValue('high')
+    // Back on Default, and that is kept too.
+    await again.getByLabel('Model').fill('')
+    await again.getByLabel('Effort').selectOption('')
+    await expect.poll(() => storedChoices(first.userDataDir)).toEqual({})
+    expect(starts(scenario)).toHaveLength(2)
+    await second.app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('asks to trust a new folder as New agent does, then starts the chat on the choice under the icon', async () => {
+  const base = tempFolder('hecaton-bar-trust-')
+  const scenario = createFakeScenario()
+  scenario.untrust(base.path)
+  try {
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, base.path)
+    const bar = agentBar(page)
+    const pane = agentsPane(page)
+
+    await bar.getByLabel('Effort').selectOption('high')
+    await bar.getByRole('button', { name: 'New chat' }).click()
+    const trust = pane.getByRole('button', { name: /Trust this folder/ })
+    await expect(trust).toHaveAttribute('data-selected', 'true')
+    await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
+
+    await page.locator('[data-terminal-id]:visible').click()
+    await page.keyboard.type('yes')
+    await page.keyboard.press('Enter')
+    await expect(visibleTerminal(page)).toContainText('Folder trusted.')
+
+    await pane.getByRole('button', { name: 'Start chat' }).click()
+    const chat = pane.getByRole('button', { name: /^Chat 1/ })
+    await expect(chat).toHaveAttribute('data-selected', 'true')
+    await expect(trust).toHaveCount(0)
+    const started = starts(scenario).at(-1)
+    expect(option(started, '--effort')).toEqual(['--effort', 'high'])
+    expect(started).not.toContain('--model')
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('shows a failed start in the agents pane, where a failed New agent > Chat shows it', async () => {
+  const base = tempFolder('hecaton-bar-fail-')
+  const scenario = createFakeScenario({
+    claude: [{ argsPrefix: ['--bg'], stderr: 'Not logged in. Run claude login.\n', exitCode: 1 }]
+  })
+  try {
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, base.path)
+    const bar = agentBar(page)
+    const pane = agentsPane(page)
+
+    // A model that is not one is said there too, and nothing starts.
+    await bar.getByLabel('Model').fill('Opus 5')
+    await expect(bar.getByLabel('Model')).toHaveAttribute('aria-invalid', 'true')
+    await bar.getByRole('button', { name: 'New chat' }).click()
+    await expect(pane.getByRole('alert')).toContainText('"Opus 5" is not a model.')
+    expect(starts(scenario)).toEqual([])
+
+    await bar.getByLabel('Model').fill('')
+    await bar.getByRole('button', { name: 'New chat' }).click()
+    await expect(pane.getByRole('alert')).toContainText('Not logged in. Run claude login.')
+    expect(starts(scenario)).toHaveLength(1)
+    await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})

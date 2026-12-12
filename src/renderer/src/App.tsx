@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { AgentBar } from './agents/AgentBar'
 import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { PairStrip } from './agents/PairStrip'
+import { useAgentStarter } from './agents/useAgentStarter'
 import { IssuesPane } from './issues/IssuesPane'
 import { IssueView } from './issues/IssueView'
 import { PaneHandle } from './layout/PaneHandle'
@@ -49,6 +51,8 @@ export function App(): JSX.Element {
     selectIssue(null)
   }
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
+  // New agent and the agent bar start agents the same way, and show it the same way (#113).
+  const starter = useAgentStarter(projectId, select)
   const needs = useNeeds()
   const activity = useActivity()
   const panesRef = useRef<HTMLDivElement>(null)
@@ -109,6 +113,7 @@ export function App(): JSX.Element {
         needs={needsByProject}
         activity={activity}
       />
+      <AgentBar project={selectedProject} starter={starter} />
       <div
         ref={panesRef}
         className="panes"
@@ -123,6 +128,7 @@ export function App(): JSX.Element {
           selection={selection?.kind === 'dev' ? null : selection}
           onSelect={select}
           needsYou={needsYou}
+          starter={starter}
         />
         <TerminalPane
           agentTerminalIds={agentTerminalIds(agents)}

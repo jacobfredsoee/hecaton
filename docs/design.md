@@ -411,7 +411,7 @@ end-to-end tests do.
 
 | Path | Content |
 | --- | --- |
-| `projects.json` | The registry: base folder, discovered repos, settings and the issue list's label filter per project. |
+| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
@@ -477,6 +477,15 @@ The settings panel has a **Models and effort** part with a model field and an
 effort choice per loaded role. Left at Default, a role runs on the model and
 effort its role file names, or on your Claude Code default when it names none.
 Only the five levels are accepted.
+
+**The agent bar's choices (#113)** are not settings: the bar sets them, one
+agent type at a time, and choosing starts nothing. They are kept per project in
+`projects.json`, next to its settings, as `agentChoices`: by agent type, a
+`model` and an `effort`, each left out for Default. A new project starts on
+Default and Default. A stored model that is not a model name, or an effort
+that is not one of the five levels, reads as Default, so a hand edit never
+sets the file aside. A type the app does not know is kept as it is. The pure
+`agentChoice` reads them and `withAgentChoice` changes one.
 
 A new project hides no label (#77). Before, `hiddenLabels` defaulted to
 `["needs:jacob"]`, and a project saved then keeps that value: the app never
@@ -693,8 +702,9 @@ plain text.
 
 **Models (#39).** A session starts with `--model <model>` when one is chosen,
 and with no `--model` for your Claude Code default. The model comes from, the
-strongest first: the choice made for this one agent (in New agent, or when it
-was restarted on another model), the project's setting for its role
+strongest first: the choice made for this one agent (in New agent, under an
+icon of the agent bar (#113), or when it was restarted on another model), the
+project's setting for its role
 ([section 6](#6-data-on-disk)), the role file's `model`
 ([section 13](#13-roles)), and else your default. The app keeps no list of
 model names: it offers Claude Code's aliases and takes a full name as text. A
@@ -1139,7 +1149,12 @@ for the agent about to start (Default: the role's own, or your Claude Code
 default), then lists Chat (a
 session with no role), each of your valid roles with its title and
 description, each invalid role file greyed out with its reason, and **Open
-roles folder**. Starting a role fills in its
+roles folder**. The general-purpose icon in the agent bar
+([section 16](#16-the-window), #113) starts the same Chat with one click, on
+the model and effort chosen under it; New agent stays the way to start one of
+your own roles. Both start a chat through the same code: the new chat is
+listed and selected, a folder not trusted yet is asked about, and a failed
+start is said in the agents pane. Starting a role fills in its
 brief, starts a session that waits for you like a chat, and lists it under the
 role's title, with Stop and Remove as for chats. The menu follows the folder: a
 role file added, changed or removed shows within a few seconds. Opening the
@@ -1309,6 +1324,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
+-------------------------------------------------------------------------------
+    [chat]
+ Model  opus
+ Effort high
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
            | +--------------------------------+ | | ~/code/memini   [Rescan] |
@@ -1329,7 +1348,21 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
-  and an icon when something runs in it (#82).
+  and an icon when something runs in it (#82). Under them, across the window,
+  the **agent bar** (#113): an icon per agent type at its left, each with a
+  small **Model** and **Effort** choice under it, the same choices as New
+  agent, where Default is your Claude Code default. One click on an icon
+  starts a fresh agent of that type in the selected project, on what is chosen
+  under it. Choosing starts nothing; it is kept per project and agent type
+  ([section 6](#6-data-on-disk)). The bar draws from a list of types, each with
+  its icon, name and what it starts, so a new type is one more entry. For now
+  there is one: general purpose, a speech bubble with a plus drawn as an inline
+  SVG, named "New chat" for its tooltip and screen readers. It starts a chat,
+  as New agent > Chat does, listed as "Chat N" and selected. While it starts
+  the icon is busy and a second click does nothing; with no project it and its
+  choices are disabled. The bar's right end is kept for toggles, the first
+  being keep-awake (#114). The worker, the reviewer and other types follow the
+  roles round.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats and agents started with your roles
