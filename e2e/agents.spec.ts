@@ -134,9 +134,9 @@ test('stops asking when you decline to trust the folder', async () => {
     await page.locator('[data-terminal-id]:visible').click()
     await page.keyboard.press('Enter')
 
-    // It says how to be asked again: with New chat in the agent bar (#139).
+    // It says how to be asked again: with Generalist in the agent bar (#139, #154).
     await expect(pane.getByRole('alert')).toHaveText(
-      /^Claude Code still does not trust \S+\. Choose New chat in the agent bar, to be asked again\.$/
+      /^Claude Code still does not trust \S+\. Choose Generalist in the agent bar, to be asked again\.$/
     )
     await expect(pane.getByRole('button', { name: /Trust this folder/ })).toHaveCount(0)
     await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)

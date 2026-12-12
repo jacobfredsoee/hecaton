@@ -5,8 +5,8 @@
 import {
   EMBLEM_LINE_WIDTH,
   EMBLEM_VIEW_BOX,
-  FANNED_ARMS,
   type Emblem,
+  type EmblemPaint,
   type EmblemShape
 } from './agent-types'
 
@@ -33,63 +33,57 @@ export function keepAwakeTooltip(view: KeepAwakeView): string {
 /** The toggle's name, written under its emblem, and what screen readers call it. The same on and off. */
 export const KEEP_AWAKE_NAME = 'Keep awake'
 
-const GOLD_RIM = { paint: 'gold', width: EMBLEM_LINE_WIDTH } as const
+/**
+ * The colour of the cup (#154): grey when off, the gold of the app icon's
+ * lintel when on. Off is grey but not dimmed: the toggle can always be clicked,
+ * so it must not look like a disabled button.
+ */
+export const KEEP_AWAKE_CUP_PAINT = { off: 'grey', on: 'gold' } as const satisfies Readonly<
+  Record<'on' | 'off', EmblemPaint>
+>
 
 /**
- * The cup: cream with a gold rim, like the chat's speech bubble. It is the
- * emblem's main colour, and covers where the arms start on the left.
+ * The line between the cup's parts, in the purple of the tile, so each part is
+ * drawn flat, as in the app icon, and still stands apart from the one behind it.
  */
-export const CUP: EmblemShape = {
-  d: 'M35 13h26v5a11 11 0 0 1-11 11h-4a11 11 0 0 1-11-11z',
-  fill: 'cream',
-  line: GOLD_RIM
-}
+const SEAM = { paint: 'ink', width: EMBLEM_LINE_WIDTH } as const
 
-/** The saucer the cup stands on. */
-const SAUCER: EmblemShape = {
-  d: 'M33 31a15 2.4 0 1 0 30 0a15 2.4 0 1 0-30 0z',
-  fill: 'cream',
-  line: GOLD_RIM
-}
-
-/** The handle, on the right, where it covers where the arms start on that side. */
-const HANDLE: EmblemShape = {
-  d: 'M58 15.5h4.5a5 5 0 0 1 0 10H58z',
-  fill: 'cream',
-  line: GOLD_RIM
-}
-
-/** The hole in the handle, in the purple of the tile. */
-const HANDLE_HOLE: EmblemShape = { d: 'M60 18h2.5a2.5 2.5 0 0 1 0 5H60z', fill: 'ink' }
-
-/** The cup's mouth, seen from a little above: empty, it shows the cream inside. */
-const MOUTH: EmblemShape = {
-  d: 'M35 13a13 2.6 0 1 0 26 0a13 2.6 0 1 0-26 0z',
-  fill: 'cream',
-  line: GOLD_RIM
+/**
+ * The cup on its saucer, from the back: the saucer, the handle and the hole in
+ * it, the cup, and its mouth seen from a little above. Empty, the mouth shows
+ * the inside of the cup, in the cup's colour. It sits low in the drawing, so
+ * the steam has room above it (#154).
+ */
+function cup(paint: EmblemPaint): EmblemShape[] {
+  return [
+    { d: 'M7 40a15 2.4 0 1 0 30 0a15 2.4 0 1 0-30 0z', fill: paint, line: SEAM },
+    { d: 'M32 24.5h4.5a5 5 0 0 1 0 10H32z', fill: paint, line: SEAM },
+    // The hole in the handle, in the purple of the tile.
+    { d: 'M34 27h2.5a2.5 2.5 0 0 1 0 5H34z', fill: 'ink' },
+    { d: 'M9 22h26v5a11 11 0 0 1-11 11h-4a11 11 0 0 1-11-11z', fill: paint, line: SEAM },
+    { d: 'M9 22a13 2.6 0 1 0 26 0a13 2.6 0 1 0-26 0z', fill: paint, line: SEAM }
+  ]
 }
 
 /** The coffee, filling the cup to its mouth. */
 const COFFEE: EmblemShape = {
-  d: 'M37.6 13.3a10.4 1.5 0 1 0 20.8 0a10.4 1.5 0 1 0-20.8 0z',
+  d: 'M11 22.3a11 1.8 0 1 0 22 0a11 1.8 0 1 0-22 0z',
   fill: 'ink'
 }
 
-/** Three wisps of steam rising from the coffee. */
-const STEAM: EmblemShape = {
-  d: 'M42 9.4c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3M48 9.4c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3M54 9.4c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3',
+/** Three wavy lines of steam rising from the coffee, with room above them. */
+export const STEAM: EmblemShape = {
+  d: 'M16 17c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3s-1.4-2.1 0-3.3M22 17c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3s-1.4-2.1 0-3.3M28 17c-1.4-1.2-1.4-2.1 0-3.3s1.4-2.1 0-3.3s-1.4-2.1 0-3.3',
   line: { paint: 'cream', width: EMBLEM_LINE_WIDTH }
 }
 
-const EMPTY_CUP: readonly EmblemShape[] = [SAUCER, HANDLE, HANDLE_HOLE, CUP, MOUTH]
-
 /**
- * The toggle's emblem (#141), on and off: a coffee cup held up by the app
- * icon's arms, as the chat's bubble is. On and off differ in shape, not only
- * in colour: on, the cup is full and steams; off, it is empty, with no steam.
- * Both are in full colour, since the toggle can always be clicked.
+ * The toggle's emblem (#141, #154), on and off: a coffee cup on a saucer,
+ * square like Generalist's, with no arms. On and off differ in shape, not only
+ * in colour (#114): off, the cup is grey and empty, with no steam; on, it is
+ * gold and full, with wavy lines of steam above it.
  */
 export const KEEP_AWAKE_EMBLEMS: Readonly<Record<'on' | 'off', Emblem>> = {
-  on: { viewBox: EMBLEM_VIEW_BOX, arms: FANNED_ARMS, charge: [...EMPTY_CUP, COFFEE, STEAM] },
-  off: { viewBox: EMBLEM_VIEW_BOX, arms: FANNED_ARMS, charge: EMPTY_CUP }
+  on: { viewBox: EMBLEM_VIEW_BOX, charge: [...cup(KEEP_AWAKE_CUP_PAINT.on), COFFEE, STEAM] },
+  off: { viewBox: EMBLEM_VIEW_BOX, charge: cup(KEEP_AWAKE_CUP_PAINT.off) }
 }

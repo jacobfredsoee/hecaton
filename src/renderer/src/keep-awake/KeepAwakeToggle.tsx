@@ -8,8 +8,8 @@ import { useKeepAwake } from './useKeepAwake'
  * Mac from going to sleep while it is idle. For the whole app, so it works with
  * or without a project. It shows whether caffeinate really runs, and is hidden
  * where the computer cannot be kept awake. It is drawn like an agent type's
- * icon (#141): a cup held up by the app icon's arms, full and steaming when on,
- * empty when off, with its name under it.
+ * icon (#141, #154): a square with a cup on a saucer, gold, full and steaming
+ * when on, grey and empty when off, with its name under it.
  */
 export function KeepAwakeToggle(): JSX.Element | null {
   const { view, busy, set } = useKeepAwake()

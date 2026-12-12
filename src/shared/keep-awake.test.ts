@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_TYPES, EMBLEM_LINE_WIDTH, EMBLEM_VIEW_BOX, FANNED_ARMS } from './agent-types'
-import { CUP, KEEP_AWAKE_EMBLEMS, KEEP_AWAKE_NAME, keepAwakeTooltip } from './keep-awake'
+import { AGENT_TYPES, EMBLEM_VIEW_BOX, type Emblem } from './agent-types'
+import {
+  KEEP_AWAKE_CUP_PAINT,
+  KEEP_AWAKE_EMBLEMS,
+  KEEP_AWAKE_NAME,
+  STEAM,
+  keepAwakeTooltip
+} from './keep-awake'
 
 describe('keepAwakeTooltip', () => {
   it('says whether it is on, and that closing the lid still sleeps', () => {
@@ -21,8 +27,14 @@ describe('keepAwakeTooltip', () => {
   })
 })
 
-describe("the keep-awake toggle's emblem (#141)", () => {
+describe("the keep-awake toggle's emblem (#141, #154)", () => {
   const { on, off } = KEEP_AWAKE_EMBLEMS
+
+  /** The paints the cup's parts are filled with, leaving out the purple drawn on them. */
+  const cupPaints = (emblem: Emblem): Set<string> =>
+    new Set(
+      emblem.charge.flatMap((shape) => (shape.fill && shape.fill !== 'ink' ? [shape.fill] : []))
+    )
 
   it('is named Keep awake, on and off', () => {
     expect(KEEP_AWAKE_NAME).toBe('Keep awake')
@@ -31,35 +43,39 @@ describe("the keep-awake toggle's emblem (#141)", () => {
   it.each([
     ['on', on],
     ['off', off]
-  ])("is drawn %s as the chat's emblem is: the same shape, arms and line widths", (_, emblem) => {
-    const chat = AGENT_TYPES[0].icon
-    expect(emblem.viewBox).toBe(EMBLEM_VIEW_BOX)
-    expect(emblem.arms).toBe(FANNED_ARMS)
-    expect(emblem.arms).toEqual(chat.arms)
-    const widths = new Set(chat.charge.map((shape) => shape.line?.width))
-    for (const shape of emblem.charge) {
-      expect(shape.d).toMatch(/^M[\d.\s,A-Za-z-]+$/)
-      expect(shape.fill ?? shape.line).toBeDefined()
-      if (shape.line) expect(widths).toContain(shape.line.width)
+  ])(
+    "is drawn %s as Generalist's emblem is: one picture in the same square, with no arms, and the same line widths",
+    (_, emblem) => {
+      const generalist = AGENT_TYPES[0].icon
+      expect(emblem.viewBox).toBe(EMBLEM_VIEW_BOX)
+      expect(emblem.viewBox).toBe(generalist.viewBox)
+      expect(Object.keys(emblem).sort()).toEqual(['charge', 'viewBox'])
+      const widths = new Set(generalist.charge.map((shape) => shape.line?.width))
+      for (const shape of emblem.charge) {
+        expect(shape.d).toMatch(/^M[\d.\s,A-Za-z-]+$/)
+        expect(shape.fill ?? shape.line).toBeDefined()
+        if (shape.line) expect(widths).toContain(shape.line.width)
+      }
     }
-  })
+  )
 
-  it("is a cup, cream with a gold rim like the chat's bubble, on and off", () => {
-    expect(CUP).toMatchObject({ fill: 'cream', line: { paint: 'gold', width: EMBLEM_LINE_WIDTH } })
-    expect(on.charge).toContain(CUP)
-    expect(off.charge).toContain(CUP)
+  it('is a grey cup when off and a gold one when on', () => {
+    expect(KEEP_AWAKE_CUP_PAINT).toEqual({ off: 'grey', on: 'gold' })
+    expect(cupPaints(off)).toEqual(new Set(['grey']))
+    expect(cupPaints(on)).toEqual(new Set(['gold']))
   })
 
   it('differs on and off in shape, not only in colour: on adds the coffee and the steam', () => {
-    // Off is the empty cup; on is the same cup with more drawn in it.
-    expect(on.charge.slice(0, off.charge.length)).toEqual(off.charge)
+    // On is the same cup, in gold, with more drawn in it.
+    expect(on.charge.slice(0, off.charge.length).map((shape) => shape.d)).toEqual(
+      off.charge.map((shape) => shape.d)
+    )
     const added = on.charge.slice(off.charge.length)
     // The coffee fills the cup's mouth, and the steam is lines, with no fill.
-    expect(added).toEqual([
-      expect.objectContaining({ fill: 'ink' }),
-      expect.objectContaining({ line: expect.objectContaining({ paint: 'cream' }) })
-    ])
-    expect(added[1]?.fill).toBeUndefined()
+    expect(added).toEqual([expect.objectContaining({ fill: 'ink' }), STEAM])
+    expect(STEAM).toMatchObject({ line: { paint: 'cream' } })
+    expect(STEAM.fill).toBeUndefined()
+    expect(off.charge).not.toContain(STEAM)
   })
 
   it('is plain data, as the agent types are', () => {
