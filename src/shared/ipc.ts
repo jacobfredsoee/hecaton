@@ -8,7 +8,7 @@ import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
-import type { IssueListView, LabelState } from './issues'
+import type { IssueDetail, IssueListView, LabelState } from './issues'
 import type { MergeResult, PairsView, RestartResult, StartResult } from './pairs'
 import type {
   ProjectSettings,
@@ -73,6 +73,11 @@ export interface Requests {
   }
   /** The project's issue list as last fetched. Starts a fetch if there was none. */
   'issues.list': { arg: { projectId: string }; result: IssueListView }
+  /**
+   * One issue of the list with its description, for the issue view (#85), as
+   * last fetched. The window asks again when `issues.changed` arrives.
+   */
+  'issues.get': { arg: { projectId: string; issueKey: string }; result: IssueDetail }
   /** Fetches the project's issues again. The list arrives as `issues.changed`. */
   'issues.refresh': { arg: { projectId: string }; result: null }
   /**

@@ -415,22 +415,40 @@ body,
 }
 
 .issue {
-  padding: 6px 0;
+  /* The row is selected by a click anywhere on it (#85). */
+  padding: 6px 4px;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.issue[data-selected] {
+  background: #252a35;
+  box-shadow: inset 2px 0 0 #8ab4f8;
 }
 
 .issue-line {
   display: flex;
+  align-items: flex-start;
   gap: 6px;
+  min-width: 0;
 }
 
 .issue-number {
+  flex-shrink: 0;
   color: var(--text-muted);
 }
 
+/* A long unbroken word wraps, so it never pushes "Start" out of the pane. */
 .issue-title {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--text);
-  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .issue-title:hover {
@@ -448,6 +466,8 @@ body,
 .issue-repo,
 .issue-label,
 .issue-pr {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -564,6 +584,7 @@ body,
 }
 
 .issue-blockers {
+  overflow-wrap: anywhere;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
@@ -1191,4 +1212,214 @@ body,
   margin: 4px 0 0;
   color: var(--text-muted);
   font-size: 11px;
+}
+
+/* The selected issue in the middle (#85) */
+
+.issue-view {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 4px 4px 24px;
+  cursor: auto;
+}
+
+.issue-view-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+
+.issue-view-title {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.issue-view-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.issue-view-action,
+.issue-view .issue-start {
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.issue-view .issue-running {
+  margin: 0;
+}
+
+.issue-view .issue-meta {
+  margin-top: 8px;
+}
+
+.issue-view-group {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #2b3445;
+  color: var(--text);
+}
+
+.issue-view-notice {
+  margin: 12px 0 0;
+  padding: 6px 8px;
+  border: 1px solid #6b4a2b;
+  border-radius: 4px;
+  color: #e8b37a;
+}
+
+.issue-view-body {
+  max-width: 860px;
+  margin-top: 16px;
+}
+
+.markdown {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown blockquote,
+.markdown pre,
+.markdown .md-table {
+  margin: 0 0 12px;
+}
+
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 20px 0 8px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.markdown .md-h1 {
+  font-size: 20px;
+}
+
+.markdown .md-h2 {
+  font-size: 17px;
+}
+
+.markdown .md-h3 {
+  font-size: 15px;
+}
+
+.markdown .md-h4,
+.markdown .md-h5,
+.markdown .md-h6 {
+  font-size: 13px;
+}
+
+.markdown a {
+  color: #8ab4f8;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 22px;
+}
+
+.markdown li + li {
+  margin-top: 2px;
+}
+
+.markdown li > ul,
+.markdown li > ol {
+  margin: 2px 0 0;
+}
+
+.markdown .md-task-list {
+  padding-left: 4px;
+  list-style: none;
+}
+
+.markdown .md-task input {
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+
+.markdown .md-task > p:first-of-type {
+  display: inline;
+}
+
+.markdown code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-pane);
+  font-family: Menlo, 'SF Mono', ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.markdown pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-pane);
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  padding: 0 0 0 12px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+.markdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.markdown .md-table {
+  overflow-x: auto;
+}
+
+.markdown table {
+  border-collapse: collapse;
+}
+
+.markdown th,
+.markdown td {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+}
+
+/* Raw HTML from GitHub is shown as the text it is. */
+.markdown .md-html {
+  color: var(--text-muted);
+  font-family: Menlo, 'SF Mono', ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.markdown .md-footnote {
+  font-size: 12px;
+  color: var(--text-muted);
 }
