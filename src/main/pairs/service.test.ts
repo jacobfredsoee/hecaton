@@ -13,6 +13,7 @@ import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
+import { PairStore } from './record'
 import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
@@ -153,8 +154,8 @@ describe('PairService.start', () => {
       autoMerge: false
     })
     expect(record?.agents.map(({ id, role, sessionName }) => ({ id, role, sessionName }))).toEqual([
-      { id: 'worker-1', role: 'worker', sessionName: 'hecaton-p-app-3-worker' },
-      { id: 'reviewer-1', role: 'reviewer', sessionName: 'hecaton-p-app-3-reviewer' }
+      { id: 'worker-1', role: 'worker', sessionName: 'hecaton-p-3-worker' },
+      { id: 'reviewer-1', role: 'reviewer', sessionName: 'hecaton-p-3-reviewer' }
     ])
     // Fresh tokens for every agent; the reviewer starts later, on a pull request.
     expect(record?.agents.every((agent) => /^[0-9a-f]{32}$/.test(agent.token))).toBe(true)
@@ -172,7 +173,7 @@ describe('PairService.start', () => {
 
     const started = runner.started[0]
     expect(started).toMatchObject({
-      name: 'hecaton-p-app-3-worker',
+      name: 'hecaton-p-3-worker',
       cwd: repo.path,
       kickoff: 'Start on issue o/app#3. Your brief has the steps.',
       allowedTools: [`Bash(node ${SCRIPT} *)`]
@@ -182,6 +183,29 @@ describe('PairService.start', () => {
     expect(brief).toContain(`--agent worker-1 --role worker --token ${record?.agents[0]?.token}`)
     expect(brief).toContain(`\`${record?.slot?.path}\``)
     expect(changes.length).toBeGreaterThan(0)
+  })
+
+  it("names the sessions with the repo, less the project's name, when the project has several (#140)", async () => {
+    // The project "p" has the repos "p-app" and "web": a pair on p-app is named "app".
+    const own = { ...repo, name: 'p-app' }
+    const several = followed(
+      new PairService({
+        ...serviceOptions,
+        project: () => ({
+          baseFolder: repo.path,
+          repos: [own, { ...repo, name: 'web', folder: 'web', path: join(base.path, 'web') }],
+          settings
+        }),
+        issues: () => new Map([['o/p-app#3', { ...issue(3), key: 'o/p-app#3', repo: 'o/p-app' }]])
+      }),
+      eventCache
+    )
+    expect(await several.start('p', 'o/p-app#3')).toEqual({ started: true, pairId: 'pair-1' })
+    expect((await several.records('p'))[0]?.agents.map((agent) => agent.sessionName)).toEqual([
+      'hecaton-p-app-3-worker',
+      'hecaton-p-app-3-reviewer'
+    ])
+    expect(runner.started.map((start) => start.name)).toEqual(['hecaton-p-app-3-worker'])
   })
 
   it('refuses the main checkout with uncommitted changes, and leaves nothing half-made', async () => {
@@ -288,7 +312,7 @@ describe('PairService: the queue (#100)', () => {
     })
     expect(started?.agents.map((agent) => agent.id)).toEqual(['worker-1', 'reviewer-1'])
     expect(runner.started[1]).toMatchObject({
-      name: 'hecaton-p-app-2-worker',
+      name: 'hecaton-p-2-worker',
       kickoff: 'Start on issue o/app#2. Your brief has the steps.'
     })
     expect(service.view('p').pairs.find((pair) => pair.id === 'pair-2')?.place).toBeNull()
@@ -325,8 +349,8 @@ describe('PairService: the queue (#100)', () => {
     })
     expect(records.find((pair) => pair.id === 'pair-3')).toMatchObject({ status: 'running' })
     expect(runner.started.map((start) => start.name)).toEqual([
-      'hecaton-p-app-1-worker',
-      'hecaton-p-app-3-worker'
+      'hecaton-p-1-worker',
+      'hecaton-p-3-worker'
     ])
   })
 
@@ -472,8 +496,8 @@ describe('PairService: Start when unblocked (#117)', () => {
       ['pair-3', 'queued', null, ['o/app#2']]
     ])
     expect(runner.started.map((start) => start.name)).toEqual([
-      'hecaton-p-app-1-worker',
-      'hecaton-p-app-2-worker'
+      'hecaton-p-1-worker',
+      'hecaton-p-2-worker'
     ])
   })
 
@@ -631,9 +655,9 @@ describe('PairService.stop', () => {
     )
     await service.reconcile('p')
     expect(runner.started.map((started) => started.name)).toEqual([
-      'hecaton-p-app-3-worker',
-      'hecaton-p-app-3-worker',
-      'hecaton-p-app-3-reviewer'
+      'hecaton-p-3-worker',
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
     ])
   })
 })
@@ -695,7 +719,7 @@ describe('PairService: the review', () => {
     expect(record?.attention).toBeNull()
     expect(forge.calls.filter((call) => call.startsWith('findPullRequest'))).toHaveLength(2)
     expect(runner.started[1]).toMatchObject({
-      name: 'hecaton-p-app-3-reviewer',
+      name: 'hecaton-p-3-reviewer',
       kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.',
       allowedTools: [`Bash(node ${SCRIPT} *)`]
     })
@@ -806,8 +830,8 @@ describe('PairService: the review', () => {
     expect(lookups()).toBe(4)
     expect((await service.records('p'))[0]?.attention).toBeNull()
     expect(runner.started.map((started) => started.name)).toEqual([
-      'hecaton-p-app-3-worker',
-      'hecaton-p-app-3-reviewer'
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
     ])
   })
 
@@ -1383,6 +1407,83 @@ describe('PairService: after the app restarts', () => {
   })
 })
 
+describe('PairService: a pair started before #140', () => {
+  const OLD = ['hecaton-p-app-3-worker', 'hecaton-p-app-3-reviewer']
+
+  /**
+   * A running pair whose record names its sessions in the form from before
+   * #140, `hecaton-<project>-<repo>-<number>-<role>`, read by a new app run.
+   */
+  async function startedBefore(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    const store = new PairStore(paths.pairsFile('p'))
+    await store.load()
+    const record = store.get('pair-1')
+    if (!record) throw new Error('No pair-1')
+    const agents = record.agents.map((agent, i) => ({ ...agent, sessionName: OLD[i] ?? '' }))
+    await store.put({ ...record, agents })
+    for (const agent of agents) {
+      if (agent.sessionId) runner.update(agent.sessionId, { name: agent.sessionName })
+    }
+    eventCache.clear()
+    service = followed(new PairService(serviceOptions), eventCache)
+  }
+
+  it('keeps its session names: the reviewer and a restart start with them', async () => {
+    await startedBefore()
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(runner.sessions.map((session) => session.name)).toEqual(OLD)
+
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    await runner.remove(reviewer?.sessionId ?? '')
+    expect(await service.restart('p', 'pair-1', 'reviewer-1')).toMatchObject({ how: 'started' })
+    await runner.stop(worker?.sessionId ?? '')
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toMatchObject({ how: 'resumed' })
+    expect(resumed).toEqual([worker?.sessionId])
+    expect(runner.sessions.map((session) => session.name)).toEqual(OLD)
+    expect((await service.records('p'))[0]?.agents.map((agent) => agent.sessionName)).toEqual(OLD)
+  })
+
+  it('stops its sessions when it is cleaned up after its merge', async () => {
+    await startedBefore()
+    const record = (await service.records('p'))[0]
+    const checkout = record?.slot?.path ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work')
+    const head = git(checkout, 'rev-parse', 'HEAD')
+    forge.pullRequestInfo.set('o/app', [
+      {
+        number: 12,
+        state: 'open',
+        headBranch: record?.branch ?? '',
+        headSha: head,
+        draft: false,
+        conflicts: 'none',
+        url: 'https://github.com/o/app/pull/12'
+      }
+    ])
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: head })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: head })
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    await service.reconcile('p')
+
+    expect(runner.sessions.map(({ name, status }) => ({ name, status }))).toEqual(
+      OLD.map((name) => ({ name, status: null }))
+    )
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done', attention: null })
+  })
+})
+
 describe('PairService.restart', () => {
   async function inReview(): Promise<{ worker: string; reviewer: string }> {
     await service.start('p', 'o/app#3')
@@ -1413,7 +1514,7 @@ describe('PairService.restart', () => {
       how: 'started'
     })
     expect(runner.started[2]).toMatchObject({
-      name: 'hecaton-p-app-3-reviewer',
+      name: 'hecaton-p-3-reviewer',
       kickoff:
         'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.',
       allowedTools: [`Bash(node ${SCRIPT} *)`]
@@ -1516,10 +1617,10 @@ describe('PairService: models (#39) and efforts (#103)', () => {
       model: 'sonnet',
       effort: null
     })
-    const restarted = runner.sessions.find((session) => session.name === 'hecaton-p-app-3-worker')
+    const restarted = runner.sessions.find((session) => session.name === 'hecaton-p-3-worker')
     expect(result).toEqual({ result: 'restarted', sessionId: restarted?.id })
     expect(runner.started.at(-1)).toEqual({
-      name: 'hecaton-p-app-3-worker',
+      name: 'hecaton-p-3-worker',
       cwd: runner.started[0]?.cwd,
       resume: `${worker}-uuid`,
       briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),

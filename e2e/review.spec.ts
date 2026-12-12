@@ -65,7 +65,7 @@ test('starts the reviewer on the reported pull request and hands off between the
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     const reviewerStart = scenario
       .calls()
-      .find((call) => call.args.includes('hecaton-' + projectId + '-app-3-reviewer'))
+      .find((call) => call.args.includes('hecaton-' + projectId + '-3-reviewer'))
     expect(reviewerStart?.args).toContain(
       'Review pull request #12 for issue fredsoe-io/app#3. Your brief has the steps.'
     )

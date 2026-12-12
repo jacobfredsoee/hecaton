@@ -25,8 +25,9 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     const worker = pair.getByRole('button', { name: /^Worker/ })
     await expect(worker).toContainText('working')
     await worker.click()
+    // The project "work" has one repo, so the name leaves the repo out (#140).
     await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      /Attached to hecaton-.*-app-3-worker/
+      'Attached to hecaton-work-3-worker'
     )
 
     // The worker was started in the base folder with its brief and the report command allowed.
@@ -34,6 +35,8 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     expect(start?.cwd).toBe(work)
     expect(start?.args).toEqual(
       expect.arrayContaining([
+        '--name',
+        'hecaton-work-3-worker',
         '--append-system-prompt-file',
         'Start on issue fredsoe-io/app#3. Your brief has the steps.',
         '--allowed-tools'
@@ -71,9 +74,9 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     ])
     expect(git(work, 'branch', '--list', 'hecaton/*')).toContain('hecaton/6-check-in')
     const [first, second] = scenario.sessions()
-    expect(first).toMatchObject({ name: expect.stringMatching(/-app-3-worker$/), state: 'done' })
+    expect(first).toMatchObject({ name: 'hecaton-work-3-worker', state: 'done' })
     expect(first?.status).toBeUndefined()
-    expect(second).toMatchObject({ name: expect.stringMatching(/-app-6-worker$/) })
+    expect(second).toMatchObject({ name: 'hecaton-work-6-worker' })
     expect(second?.status).toBeDefined()
     await app.close()
   } finally {

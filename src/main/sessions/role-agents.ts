@@ -45,7 +45,7 @@ const chatSchema = z.object({
 /** A talk about an issue (#123): one per issue. */
 const talkSchema = z.object({
   sessionId: z.string(),
-  /** `hecaton-<project>-<repo>-<number>-talk`. */
+  /** `hecaton-<project>-<number>-talk`, with `<repo>-` before the number in a project with several repos. */
   name: z.string(),
   /** `owner/repo#number`. */
   issueKey: z.string(),

@@ -118,8 +118,8 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
       '#4 is still open, but no pair works on it.'
     )
     expect(scenario.sessions().map((session) => session.name)).toEqual([
-      expect.stringMatching(/-app-3-worker$/),
-      expect.stringMatching(/-app-4-worker$/)
+      'hecaton-work-3-worker',
+      'hecaton-work-4-worker'
     ])
     await app.close()
   } finally {

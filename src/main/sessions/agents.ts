@@ -15,6 +15,7 @@ import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
+import { repoPart } from '../pairs/naming'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel } from '../roles/model'
@@ -590,7 +591,12 @@ export class AgentService {
     // A second click while the first one starts gets the same talk.
     const running = this.talkStarts.get(id)
     if (running) return running
-    const work = this.startTalk(projectId, project, repo.name, parsed.number, issue, promptForTrust)
+    const part = repoPart(
+      projectId,
+      repo.name,
+      (project.repos ?? []).map((candidate) => candidate.name)
+    )
+    const work = this.startTalk(projectId, project, part, parsed.number, issue, promptForTrust)
     this.talkStarts.set(id, work)
     try {
       return await work
@@ -602,7 +608,7 @@ export class AgentService {
   private async startTalk(
     projectId: string,
     project: AgentProject,
-    repo: string,
+    repo: string | null,
     issueNumber: number,
     issue: IssueKey,
     promptForTrust: boolean

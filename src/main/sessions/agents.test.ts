@@ -1407,7 +1407,7 @@ describe('AgentService: talks about an issue (#123)', () => {
       const first = await service.talk('app', KEY)
       expect(first.sessionId).not.toBeNull()
       expect(runner.started).toEqual([
-        { name: 'hecaton-app-web-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
+        { name: 'hecaton-app-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
       ])
       expect(service.view('app').agents).toMatchObject([
         {
@@ -1421,7 +1421,7 @@ describe('AgentService: talks about an issue (#123)', () => {
         }
       ])
       expect(store.talks('app')).toMatchObject([
-        { sessionId: first.sessionId, name: 'hecaton-app-web-12-talk', issueKey: KEY }
+        { sessionId: first.sessionId, name: 'hecaton-app-12-talk', issueKey: KEY }
       ])
 
       // Open talk: the same session, and nothing new is started.
@@ -1456,10 +1456,11 @@ describe('AgentService: talks about an issue (#123)', () => {
   })
 
   it('names the repo when the project has several', async () => {
-    const { service, folder } = talkSetup({ repos: 2 })
+    const { runner, service, folder } = talkSetup({ repos: 2 })
     try {
       await service.talk('app', 'o/lib#7')
       expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Talk lib#7'])
+      expect(runner.started.map((start) => start.name)).toEqual(['hecaton-app-lib-7-talk'])
       service.stop()
     } finally {
       folder.cleanup()
@@ -1489,7 +1490,7 @@ describe('AgentService: talks about an issue (#123)', () => {
       const second = runner.sessions[0]?.id ?? ''
       expect(second).not.toBe(id)
       expect(runner.started.at(-1)).toEqual({
-        name: 'hecaton-app-web-12-talk',
+        name: 'hecaton-app-12-talk',
         cwd: '/code/app',
         resume: `${id}-uuid`,
         model: 'sonnet'
@@ -1524,6 +1525,33 @@ describe('AgentService: talks about an issue (#123)', () => {
       expect((await again.talk('app', KEY)).sessionId).toBe(sessionId)
       expect(runner.started).toHaveLength(1)
       again.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('still knows a talk started before #140, named with the repo in a one-repo project', async () => {
+    const { runner, service, store, folder } = talkSetup()
+    try {
+      runner.add({ id: 'eeeeeee1', name: 'hecaton-app-web-12-talk', status: 'idle' })
+      await store.addTalk('app', {
+        sessionId: 'eeeeeee1',
+        name: 'hecaton-app-web-12-talk',
+        issueKey: KEY,
+        startedAt: 1,
+        model: null,
+        effort: null
+      })
+      await service.refresh()
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: 'eeeeeee1', label: 'Talk #12', talkAbout: KEY }
+      ])
+      // Talk about it opens it, and starts nothing.
+      expect((await service.talk('app', KEY)).sessionId).toBe('eeeeeee1')
+      expect(runner.started).toEqual([])
+      await service.stopSession('app', 'eeeeeee1')
+      expect(runner.sessions[0]?.status).toBeNull()
+      service.stop()
     } finally {
       folder.cleanup()
     }
@@ -1570,12 +1598,13 @@ describe('AgentService: talks about an issue (#123)', () => {
       expect(sessionId).not.toBe('eeeeeee2')
       expect(sessionId).not.toBeNull()
       expect(runner.started).toEqual([
-        { name: 'hecaton-app-web-13-talk', cwd: '/code/app', kickoff: talkPrompt('o/web#13') }
+        { name: 'hecaton-app-13-talk', cwd: '/code/app', kickoff: talkPrompt('o/web#13') }
       ])
       expect(store.talks('app')).toMatchObject([{ sessionId, issueKey: 'o/web#13' }])
       // Only the talk record went: the chat keeps its own.
       expect(store.chatName('app', 'eeeeeee2')).toBe('Mine')
-      expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Mine', 'Talk #13'])
+      // Sorted by session: hecaton-app-13-talk comes before hecaton-app-chat-1.
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Talk #13', 'Mine'])
       service.stop()
     } finally {
       folder.cleanup()
@@ -1620,7 +1649,7 @@ describe('AgentService: talks about an issue (#123)', () => {
         expect(service.view('app').agents).toMatchObject([{ label: 'Talk #12' }])
       )
       expect(runner.started).toEqual([
-        { name: 'hecaton-app-web-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
+        { name: 'hecaton-app-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
       ])
       expect(service.view('app').trust).toBeNull()
       service.stop()

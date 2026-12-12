@@ -12,19 +12,27 @@ import { pairSessionName } from '../pairs/naming'
 export const TALK_WORD = 'talk'
 
 /**
- * A talk's session name: `hecaton-<project>-<repo>-<number>-talk`, as a pair
- * agent's whose role is `talk`. It ends in a word, so it is never a chat's
- * (`hecaton-<project>-chat-<n>`) or an own-role agent's
- * (`hecaton-<project>-<role>-<n>`), which end in a number.
+ * A talk's session name: `hecaton-<project>-<number>-talk`, or
+ * `hecaton-<project>-<repo>-<number>-talk` in a project with several repos,
+ * as a pair agent's whose role is `talk`. `repo` is the part `repoPart` gives.
+ * It ends in a word, so it is never a chat's (`hecaton-<project>-chat-<n>`) or
+ * an own-role agent's (`hecaton-<project>-<role>-<n>`), which end in a number.
  */
-export function talkSessionName(projectId: string, repo: string, issueNumber: number): string {
+export function talkSessionName(
+  projectId: string,
+  repo: string | null,
+  issueNumber: number
+): string {
   return pairSessionName(projectId, repo, issueNumber, TALK_WORD)
 }
 
-/** Whether a session name is a talk's of this project. */
+/**
+ * Whether a session name is a talk's of this project. The repo part is
+ * optional, so a talk started before #140, which always has one, is still one.
+ */
 export function isTalkSessionName(projectId: string, name: string): boolean {
   return new RegExp(
-    `^hecaton-${escape(projectId)}-[a-z0-9]+(?:-[a-z0-9]+)*-\\d+-${TALK_WORD}$`
+    `^hecaton-${escape(projectId)}-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?\\d+-${TALK_WORD}$`
   ).test(name)
 }
 

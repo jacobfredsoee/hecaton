@@ -79,7 +79,8 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     expect(started).not.toContain('--effort')
     const sessions = scenario.sessions()
     expect(sessions).toMatchObject([
-      { name: expect.stringMatching(/-app-3-talk$/), cwd: base.path }
+      // One repo, so no repo part (#140): hecaton-<project>-3-talk.
+      { name: expect.stringMatching(/^hecaton-hecaton-pair-[a-z0-9]+-3-talk$/), cwd: base.path }
     ])
     const sessionId = sessions[0]?.id
 

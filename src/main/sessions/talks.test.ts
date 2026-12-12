@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pairSessionName } from '../pairs/naming'
+import { pairSessionName, repoPart } from '../pairs/naming'
 import { RESERVED_NAMES } from '../roles/loader'
 import { chatNumber, roleAgentNumber } from './agents'
 import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName, TALK_WORD } from './talks'
@@ -43,26 +43,40 @@ describe('talkPrompt (#123)', () => {
   })
 })
 
-describe('talkSessionName (#123)', () => {
+describe('talkSessionName (#123, #140)', () => {
   const projects = ['app', 'my-app', 'a1']
-  const repos = ['web', 'web-12', 'Lib.JS', 'chat']
-  const ownRoles = ['planner', 'talk-web', 'web', 'web-12', 'x']
+  // Repo parts as `repoPart` gives them: none for a project with one repo.
+  const parts = [null, 'web', 'web-12', 'lib-js', 'chat', '12']
+  const ownRoles = ['planner', 'talk-web', 'web', 'web-12', 'x', '12', '12-talk']
   const builtIn = ['worker', 'reviewer']
 
-  it('names a talk after its project, repo and issue, like a pair agent of role "talk"', () => {
+  it('names a talk after its project, repo part and issue, like a pair agent of role "talk"', () => {
+    expect(talkSessionName('app', null, 12)).toBe('hecaton-app-12-talk')
     expect(talkSessionName('app', 'web', 12)).toBe('hecaton-app-web-12-talk')
-    expect(talkSessionName('app', 'Lib.JS', 3)).toBe('hecaton-app-lib-js-3-talk')
+    expect(talkSessionName('app', repoPart('app', 'Lib.JS', ['Lib.JS', 'web']), 3)).toBe(
+      'hecaton-app-lib-js-3-talk'
+    )
+    expect(talkSessionName('memini', repoPart('memini', 'memini', ['memini']), 12)).toBe(
+      'hecaton-memini-12-talk'
+    )
+  })
+
+  it('takes a new talk name and one in the form from before #140 for a talk', () => {
+    expect(isTalkSessionName('app', 'hecaton-app-12-talk')).toBe(true)
     expect(isTalkSessionName('app', 'hecaton-app-web-12-talk')).toBe(true)
     expect(isTalkSessionName('app', 'hecaton-app-lib-js-3-talk')).toBe(true)
+    // Before #140 a one-repo project's talk repeated the project.
+    expect(isTalkSessionName('memini', 'hecaton-memini-memini-12-talk')).toBe(true)
+    expect(isTalkSessionName('memini', 'hecaton-memini-12-talk')).toBe(true)
   })
 
   it('is never taken for a chat, an agent started with your own role, or a pair agent', () => {
     for (const project of projects) {
-      for (const repo of repos) {
-        const name = talkSessionName(project, repo, 12)
+      for (const part of parts) {
+        const name = talkSessionName(project, part, 12)
         expect(chatNumber(project, name)).toBeNull()
         for (const role of ownRoles) expect(roleAgentNumber(project, role, name)).toBeNull()
-        for (const role of builtIn) expect(pairSessionName(project, repo, 12, role)).not.toBe(name)
+        for (const role of builtIn) expect(pairSessionName(project, part, 12, role)).not.toBe(name)
       }
     }
     // Only a pair agent of role "talk" would have its name, and no role can be named so.
@@ -76,9 +90,9 @@ describe('talkSessionName (#123)', () => {
       for (const role of ownRoles) {
         expect(isTalkSessionName(project, `hecaton-${project}-${role}-1`)).toBe(false)
       }
-      for (const repo of repos) {
+      for (const part of parts) {
         for (const role of builtIn) {
-          expect(isTalkSessionName(project, pairSessionName(project, repo, 12, role))).toBe(false)
+          expect(isTalkSessionName(project, pairSessionName(project, part, 12, role))).toBe(false)
         }
       }
     }
@@ -86,10 +100,15 @@ describe('talkSessionName (#123)', () => {
 
   it("never takes another project's talk, or a name that only looks like one, for this project's", () => {
     expect(isTalkSessionName('web', talkSessionName('app', 'web', 12))).toBe(false)
+    expect(isTalkSessionName('web', talkSessionName('app', null, 12))).toBe(false)
     expect(isTalkSessionName('app', 'hecaton-app-web-talk')).toBe(false)
+    expect(isTalkSessionName('app', 'hecaton-app-talk')).toBe(false)
     expect(isTalkSessionName('app', 'hecaton-app-web-12-talk-2')).toBe(false)
-    expect(isTalkSessionName('app', 'hecaton-app-12-talk')).toBe(false)
+    expect(isTalkSessionName('app', 'hecaton-app-12-talk-2')).toBe(false)
+    expect(isTalkSessionName('app', 'hecaton-app--12-talk')).toBe(false)
+    expect(isTalkSessionName('app', 'hecaton-app-12-talks')).toBe(false)
     expect(isTalkSessionName('a.p', 'hecaton-axp-web-12-talk')).toBe(false)
+    expect(isTalkSessionName('a.p', 'hecaton-axp-12-talk')).toBe(false)
   })
 })
 

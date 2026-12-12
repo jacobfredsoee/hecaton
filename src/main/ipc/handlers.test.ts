@@ -633,7 +633,7 @@ describe('agent requests', () => {
       value: { sessionId: expect.stringMatching(/^[0-9a-f]{8}$/), trustTerminalId: null }
     })
     expect(runner.started).toMatchObject([
-      { name: 'hecaton-app-app-1-talk', kickoff: expect.stringMatching(/^Read issue o\/app#1 /) }
+      { name: 'hecaton-app-1-talk', kickoff: expect.stringMatching(/^Read issue o\/app#1 /) }
     ])
     // The issue's title is never in the prompt: the agent reads the issue itself.
     expect(runner.started[0]?.kickoff).not.toContain('First')
