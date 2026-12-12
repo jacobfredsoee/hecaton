@@ -40,6 +40,8 @@ function NeedsMark(): JSX.Element {
 /**
  * The left pane: the selected project's agents with a state badge each. Chats
  * start from the agent bar (#113, #139), and a start that fails is said here.
+ * What runs and Done each scroll in their own area, so nothing is drawn
+ * outside the pane (#150).
  */
 export function AgentsPane({
   projectId,
@@ -72,57 +74,59 @@ export function AgentsPane({
         </p>
       ) : null}
       {view ? <MainFailures pairs={view.pairs} /> : null}
-      {view?.trust ? (
-        <div className="agent-item">
-          <button
-            type="button"
-            className="agent"
-            data-selected={selection?.kind === 'trust'}
-            onClick={() => onSelect({ kind: 'trust' })}
-          >
-            <span className="agent-label">Trust this folder</span>
-            <span className="agent-badge" data-badge="needs you">
-              needs you
-            </span>
-          </button>
-          <TrustActions trust={view.trust} starter={starter} />
-        </div>
-      ) : null}
       {view &&
       view.agents.length === 0 &&
-      view.stoppedAgents.length === 0 &&
+      view.done.length === 0 &&
       view.pairs.length === 0 &&
       view.queued.length === 0 &&
       !view.trust ? (
         <p className="placeholder">No agents yet.</p>
       ) : null}
-      <ul className="agent-list" aria-label="Agents">
-        {view?.agents.map((agent) => (
-          <AgentRow
-            key={agent.sessionId}
-            agent={agent}
-            projectId={view.projectId}
-            selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
-            onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
-            needsYou={needsYou.has(agent.sessionId)}
-          />
-        ))}
-      </ul>
-      {view?.pairs
-        .filter((pair) => pair.status !== 'done')
-        .map((pair) => (
-          <PairGroup
-            key={pair.pairId}
-            pair={pair}
-            projectId={view.projectId}
-            selection={selection}
-            onSelect={onSelect}
-            needsYou={needsYou}
-          />
-        ))}
-      {view && view.queued.length > 0 ? (
-        <QueuedPairs projectId={view.projectId} queued={view.queued} />
-      ) : null}
+      <div className="agents-running">
+        {view?.trust ? (
+          <div className="agent-item">
+            <button
+              type="button"
+              className="agent"
+              data-selected={selection?.kind === 'trust'}
+              onClick={() => onSelect({ kind: 'trust' })}
+            >
+              <span className="agent-label">Trust this folder</span>
+              <span className="agent-badge" data-badge="needs you">
+                needs you
+              </span>
+            </button>
+            <TrustActions trust={view.trust} starter={starter} />
+          </div>
+        ) : null}
+        <ul className="agent-list" aria-label="Agents">
+          {view?.agents.map((agent) => (
+            <AgentRow
+              key={agent.sessionId}
+              agent={agent}
+              projectId={view.projectId}
+              selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
+              onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+              needsYou={needsYou.has(agent.sessionId)}
+            />
+          ))}
+        </ul>
+        {view?.pairs
+          .filter((pair) => pair.status !== 'done')
+          .map((pair) => (
+            <PairGroup
+              key={pair.pairId}
+              pair={pair}
+              projectId={view.projectId}
+              selection={selection}
+              onSelect={onSelect}
+              needsYou={needsYou}
+            />
+          ))}
+        {view && view.queued.length > 0 ? (
+          <QueuedPairs projectId={view.projectId} queued={view.queued} />
+        ) : null}
+      </div>
       {view ? (
         <DoneGroup view={view} selection={selection} onSelect={onSelect} needsYou={needsYou} />
       ) : null}
@@ -158,8 +162,11 @@ function TrustActions({
 }
 
 /**
- * Stopped chats and role agents, then done pairs, in one collapsed group
- * (#102). A stopped agent is restarted from here and moves back to the top.
+ * Stopped chats, talks and role agents, and done pairs, in one collapsed
+ * group (#102): one list, the one that finished first at the top, in the
+ * order the main process sends (#150). Opened, it scrolls on its own under
+ * its "Done (N)" line. A stopped agent is restarted from here and moves back
+ * to the top.
  */
 function DoneGroup({
   view,
@@ -172,36 +179,41 @@ function DoneGroup({
   onSelect(selection: AgentSelection): void
   needsYou: ReadonlySet<string>
 }): JSX.Element | null {
-  const pairs = view.pairs.filter((pair) => pair.status === 'done')
-  const count = view.stoppedAgents.length + pairs.length
-  if (count === 0) return null
+  if (view.done.length === 0) return null
+  const agents = new Map(view.stoppedAgents.map((agent) => [agent.sessionId, agent]))
+  const pairs = new Map(view.pairs.map((pair) => [pair.pairId, pair]))
   return (
     <details className="agents-done">
-      <summary>Done ({count})</summary>
-      {view.stoppedAgents.length > 0 ? (
-        <ul className="agent-list" aria-label="Stopped agents">
-          {view.stoppedAgents.map((agent) => (
-            <AgentRow
-              key={agent.sessionId}
-              agent={agent}
-              projectId={view.projectId}
-              selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
-              onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
-              needsYou={needsYou.has(agent.sessionId)}
-            />
-          ))}
-        </ul>
-      ) : null}
-      {pairs.map((pair) => (
-        <PairGroup
-          key={pair.pairId}
-          pair={pair}
-          projectId={view.projectId}
-          selection={selection}
-          onSelect={onSelect}
-          needsYou={needsYou}
-        />
-      ))}
+      <summary>Done ({view.done.length})</summary>
+      <ul className="agent-list" aria-label="Done">
+        {view.done.map((entry) => {
+          if (entry.kind === 'agent') {
+            const agent = agents.get(entry.sessionId)
+            return agent ? (
+              <AgentRow
+                key={`agent ${agent.sessionId}`}
+                agent={agent}
+                projectId={view.projectId}
+                selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
+                onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+                needsYou={needsYou.has(agent.sessionId)}
+              />
+            ) : null
+          }
+          const pair = pairs.get(entry.pairId)
+          return pair ? (
+            <li key={`pair ${pair.pairId}`} className="done-pair">
+              <PairGroup
+                pair={pair}
+                projectId={view.projectId}
+                selection={selection}
+                onSelect={onSelect}
+                needsYou={needsYou}
+              />
+            </li>
+          ) : null
+        })}
+      </ul>
     </details>
   )
 }
@@ -596,7 +608,7 @@ function AgentRow({
  * A chat's name as a text field, in place of the name (#115), with the
  * current name selected. Enter saves; Escape cancels, and so does clicking
  * away without a change. Clicking away after a change saves it. Saved empty,
- * the chat is "Chat N" again.
+ * the chat shows the name it gave itself again (#144), or "Chat N".
  */
 function NameField({
   agent,

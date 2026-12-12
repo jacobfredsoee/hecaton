@@ -12,11 +12,19 @@ describe('appPaths', () => {
     expect(paths.pairsFile('memini')).toBe('/data/pairs/memini.json')
     expect(paths.eventsDir('memini')).toBe('/data/events/memini')
     expect(paths.eventLog('memini', 'pair-3')).toBe('/data/events/memini/pair-3.jsonl')
+    expect(paths.agentBriefFile('memini', 'hecaton-memini-chat-2')).toBe(
+      '/data/briefs/memini/hecaton-memini-chat-2.md'
+    )
+    expect(paths.chatNamesDir).toBe('/data/chat-names')
+    expect(paths.chatNameFile('0123456789abcdef0123456789abcdef')).toBe(
+      '/data/chat-names/0123456789abcdef0123456789abcdef.json'
+    )
   })
 
   it('refuses ids that would leave the folder', () => {
     expect(() => paths.pairsFile('../outside')).toThrow('Invalid project id')
     expect(() => paths.eventLog('memini', '../../x')).toThrow('Invalid pair id')
+    expect(() => paths.chatNameFile('../x')).toThrow('Invalid chat key')
   })
 })
 

@@ -40,7 +40,10 @@ export interface AgentView {
   sessionId: string
   /** The session name, for example `hecaton-memini-chat-2`. */
   name: string
-  /** What the app shows, for example `Chat 2`, or the name you gave a chat (#115). */
+  /**
+   * What the app shows, for example `Chat 2`. For a chat: the name you gave
+   * it (#115), else the name it gave itself (#144), else `Chat N`.
+   */
   label: string
   /** Whether you can give it a name of your own: chats only, for now (#115). */
   canRename: boolean
@@ -92,6 +95,9 @@ export interface PairAgentsView {
   autoMerge: boolean
 }
 
+/** A row under Done (#150): a stopped agent, by its session, or a done pair. */
+export type DoneEntry = { kind: 'agent'; sessionId: string } | { kind: 'pair'; pairId: string }
+
 /**
  * A pair waiting its turn (#100) or for its blockers (#117), or one that left
  * the queue without starting, with why.
@@ -120,11 +126,15 @@ export interface AgentsView {
   agents: AgentView[]
   /**
    * Chats, talks and agents started with your own roles whose session is
-   * stopped (#102). The window lists them under Done, before the done pairs,
-   * with Restart.
+   * stopped (#102). The window lists them under Done, with Restart.
    */
   stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
+  /**
+   * What Done lists, in its order (#150): every stopped agent and every done
+   * pair, mixed, the one that finished first at the top.
+   */
+  done: DoneEntry[]
   /**
    * Pairs waiting their turn, in line (#100), then those waiting for their
    * blockers (#117), then those that left the queue. Listed below the pairs.

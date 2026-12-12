@@ -57,6 +57,27 @@ export function statusLineCommandLine(runtime: ReportRuntime, dir: string): stri
 }
 
 /**
+ * The command a chat names itself with (#144): the chat-name script next to
+ * the report script, run the same way, writing to the chat's own name file.
+ * The chat adds the name at the end, in quotes.
+ */
+export function chatNameCommandLine(runtime: ReportRuntime, file: string): string {
+  return [chatNameProgram(runtime), '--file', quote(file)].join(' ')
+}
+
+/**
+ * The tool rule that lets a chat run the chat-name command without a
+ * permission prompt, whatever its permission mode (design section 4).
+ */
+export function chatNameAllowRule(runtime: ReportRuntime): string {
+  return `Bash(${chatNameProgram(runtime)} *)`
+}
+
+function chatNameProgram(runtime: ReportRuntime): string {
+  return cliProgram(runtime, join(dirname(runtime.script), 'chat-name.cjs'))
+}
+
+/**
  * The tool rule that lets a session run the report command without a
  * permission prompt, whatever its permission mode (design section 4).
  */

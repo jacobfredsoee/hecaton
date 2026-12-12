@@ -86,7 +86,7 @@ export const AGENT_TYPES = [
   {
     // The key of its remembered choices, kept from before it was named Generalist (#154).
     id: 'general',
-    // The chat it starts is still listed as "Chat 1", or the name you give it.
+    // The chat it starts is listed as "Chat N" until it names itself (#144) or you name it.
     name: 'Generalist',
     description: 'Starts a chat with no role.',
     icon: GENERALIST_ICON,

@@ -27,8 +27,12 @@ export interface AppPaths {
   usageDir: string
   /** The agents started with your own roles, per project. */
   agentsDir: string
-  /** The filled-in brief of an agent started with one of your own roles. */
+  /** The filled-in brief of an agent started with one of your own roles, or of a chat (#144). */
   agentBriefFile(projectId: string, sessionName: string): string
+  /** The folder of the name files chats name themselves in (#144). */
+  chatNamesDir: string
+  /** The name file of one chat, by its key. */
+  chatNameFile(key: string): string
 }
 
 export function appPaths(root: string): AppPaths {
@@ -40,6 +44,8 @@ export function appPaths(root: string): AppPaths {
     logsDir: join(root, 'logs'),
     usageDir: join(root, 'usage'),
     agentsDir: join(root, 'agents'),
+    chatNamesDir: join(root, 'chat-names'),
+    chatNameFile: (key) => join(root, 'chat-names', `${safeId(key, 'chat key')}.json`),
     agentBriefFile: (projectId, sessionName) =>
       join(
         root,

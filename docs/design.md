@@ -359,6 +359,28 @@ removed afterwards (#147):
   nothing is saved. Escape then closes it as usual, with "Kept model as Opus
   5.5".
 
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with
+throwaway `hecaton-probe-144-*` sessions started as the app starts a chat (no
+prompt, `--append-system-prompt-file` with the chat's brief and
+`--allowed-tools "Bash(node <chat-name script> *)"` last, the session markers
+removed), each first request typed through `claude attach` in a
+pseudo-terminal as the app types, and stopped and removed afterwards (#144):
+
+- Asked "What is the difference between a mutex and a semaphore? Answer in two
+  sentences.", a chat in your default mode (`auto`) ran
+  `node <chat-name script> --file <its name file> "Mutex vs semaphore"` before
+  it answered, with no permission prompt, and the name file held
+  `{"name":"Mutex vs semaphore"}`. Its answer did not mention the name.
+- A second chat started with `--permission-mode manual` did the same with no
+  prompt: the allow rule covers the command.
+- A third in `manual` mode without `--allowed-tools` stopped on a permission
+  prompt (`waiting`, `waitingFor: "permission prompt"`), titled "Set this
+  chat's name in the app", and wrote nothing. So the rule is what lets it run.
+- A follow-up on the same subject ("Which of the two would you use to limit a
+  pool of 5 database connections?") left the name as it was. A clearly
+  different one ("Different topic: how do I keep scrambled eggs soft?") renamed
+  the `manual` chat to "Soft scrambled eggs", again with no prompt.
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -443,9 +465,10 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). And the talks about issues (#123): session, session name, issue key, when it started, model and effort. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, the name you gave it (#115), and, for a chat started since #144, the key of its name file and the name it gave itself, kept apart from yours. And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
+| `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
-| `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
+| `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started with one of your roles, and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
@@ -706,7 +729,8 @@ run with the project's base folder as working directory.
   retries.
 - **Report command:** a pair's sessions start with `--allowed-tools` set to
   the report command, so reporting never stops on a permission prompt (see
-  section 4). The prompt goes before that flag.
+  section 4). The prompt goes before that flag. A chat starts the same way
+  with the chat-name command (#144).
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
   `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
@@ -735,13 +759,23 @@ in any other way, is listed under **Done** in the agents pane
   same agents are under Done.
 - A pure `agentGroup` decides: the session, and whether it is being restarted,
   in; the top list, Done or nowhere out.
+- **When it stopped (#150).** Claude Code's listing has no stop time, so the
+  app keeps one: the first listing that shows a session stopped that the
+  listing before showed running gives it the time of that listing. It is kept
+  by session id in `agents/<project>.json`, for every project, so it survives
+  a restart of the app. It is forgotten on Remove and on a **Model and
+  effort** change (a new session), cleared on Restart, and dropped once the
+  session runs again or is no longer listed. A session that stopped while the
+  app was closed, or before #150, has none. The pure `stopTimes` decides,
+  from the times kept, the listing before and this one.
 - A stopped pair still leaves the agents pane. Its agents are restarted from
   the pair ([section 11](#11-pair-lifecycle)).
 
 **Names you give chats (#115).** A chat is "Chat N", from the number in its
-session's name, until you give it a name of your own with **Rename**
-([section 16](#16-the-window)). The name is one line, trimmed, at most 60
-characters. Saved empty, the chat is "Chat N" again. The app keeps it in
+session's name, until it names itself (#144, below) or you give it a name of
+your own with **Rename** ([section 16](#16-the-window)). The name is one line,
+trimmed, at most 60 characters. Saved empty, the chat shows the name it gave
+itself again, or "Chat N" if it has none. The app keeps it in
 `agents/<project>.json` by session id and shows it wherever the chat's name
 shows: the agents pane, the title above the terminal, "... is stopped. Its
 conversation is kept." and what needs you. The name stays inside the app. It is
@@ -752,8 +786,47 @@ and a **Model and effort** change, which starts a new session and carries the
 name over.
 Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
 `/rename`: that changes the session's own name (section 4), and the chat would
-drop out of the app. Agents started with your roles and pair agents keep the
-names the app gives them, for now.
+drop out of the app. Agents started with your roles, talks and pair agents
+keep the names the app gives them, for now.
+
+**Chats name themselves (#144).** The app cannot take a name from Claude Code,
+whose session list has no title (section 4), nor from what you type, which it
+passes to the terminal key by key; and reading Claude Code's own conversation
+files would tie it to an internal format. The chat knows what it is about, so
+it names itself, the way pair agents report: by running a command.
+
+- Every new chat, however it is started, gets a random key and a short brief,
+  written to `briefs/<project>/<session-name>.md` and passed with
+  `--append-system-prompt-file`, so it is not part of the conversation. The
+  brief gives it the chat-name command with its own name file,
+  `chat-names/<key>.json` ([section 12](#12-event-log-and-the-report-command)),
+  and says: as soon as you know what this conversation is about, usually from
+  the first request, name it in a few words by running the command; run it
+  again only when the conversation moves to a clearly different subject; do
+  not mention the name or the command unless asked. The chat starts with
+  `--allowed-tools` set to that command, so naming never stops on a
+  permission prompt (section 4). The key goes in `agents/<project>.json`
+  with the chat.
+- The app watches `chat-names/`, and reads it every 10 seconds in case the
+  file system gives no notice. A name it reads follows the rules for a name
+  from **Rename**: one line, trimmed, at most 60 characters. An empty one is
+  ignored and the name the chat had stays. It is kept in
+  `agents/<project>.json` by session, next to yours but apart from it.
+- **A name you give with Rename always wins.** The chat's own name never
+  overwrites yours. Save yours empty and the chat's own name shows again, or
+  "Chat N" if it has none. The order is: yours, then its own, then
+  "Chat N".
+- It shows wherever a renamed chat's name shows, and is kept and forgotten
+  like one: across a restart of the app, a restart from Done (the same
+  session, which keeps its brief) and a **Model and effort** change, which
+  passes the brief again, with the same key, and carries the name and key
+  over. **Remove** forgets both and deletes the name file.
+- A chat started before #144 has no key: it gets no brief on a model change,
+  and stays "Chat N" until you rename it. Talks, agents of your own roles and
+  pair agents get no chat brief.
+- The name is text from an agent. The app shows it as text; it never reaches
+  a shell or `claude`, and the session keeps its own name, by which the app
+  finds the chat.
 
 **Talks (#123).** **Talk about it** on the issue view
 ([section 16](#16-the-window)) starts a talk: a chat, a session with no role in
@@ -1192,6 +1265,26 @@ role whose approval counts may report a `verdict`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
+**The chat-name command (#144).** A chat names itself with a command of its
+own, built like the report command to one file, `out/cli/chat-name.cjs`, and
+run the same way (`node` in development, the app's binary in Node mode when
+packaged):
+
+```
+hecaton-chat-name --file <its name file> "<a name of a few words>"
+```
+
+Its brief gives the command line with `--file` filled in, and the chat starts
+with `--allowed-tools "Bash(<program> *)"` for it. It checks that `--file` is
+an absolute path to a file named `<32 hex characters>.json` in a folder that
+exists, and that the name, made one line, trimmed and cut at 60 characters, is
+not empty. Then it writes `{ "name": "..." }` to a temporary file, readable by
+you only, renames it over the name file, prints `Named this chat: <name>` and
+exits. On a mistake it says what to fix, exits non-zero and writes nothing.
+It never creates folders. There is no token: the key in the file's name
+already ties it to one chat, and like the report token it guards only against
+mistakes.
+
 ## 13. Roles
 
 Every agent has a role: the job it does. A role is one Markdown file with a few
@@ -1457,10 +1550,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   there is one type: general purpose, named "Generalist" (#154). Its tooltip
   says "Generalist", then "Starts a chat with no role.", then "Starts on the
   model and effort chosen below." It is the way to start a chat (#139): the
-  chat is listed as "Chat N" (or the name you give it) and selected, a folder
-  not trusted yet is asked about, with "Choose Generalist in the agent bar" to
-  be asked again, and a failed start is said in the agents pane. Its key in
-  the kept choices is still `general`.
+  chat is listed and selected, as "Chat N" until it names itself (#144) or
+  you give it a name, a folder not trusted yet is asked about, with "Choose
+  Generalist in the agent bar" to be asked again, and a failed start is said
+  in the agents pane. Its key in the kept choices is still `general`.
   While it starts the icon is busy and a second click does nothing; with no
   project it and its choices are disabled. The bar's right end holds toggles
   for the whole app, the first being **Keep awake** (#114, below). The worker,
@@ -1511,9 +1604,15 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   place in line ("1st in line") and **Remove**, then those waiting for their
   blockers, with "waits for #111, #103" instead of a place and **Remove**
   (#117), then any that left the queue without starting, with why (#100). A
-  collapsed **Done** group at the bottom holds the stopped agents first, then
-  the done pairs, and counts them together: "Done (3)". Each stopped agent
-  there has **Restart** (#102). A selected agent has **Model and effort**,
+  collapsed **Done** group at the bottom holds the stopped agents and the done
+  pairs, and counts them together: "Done (3)". Each stopped agent there has
+  **Restart** (#102). Done is one list sorted by when each one finished, the
+  oldest at the top, with chats, talks, agents of your own roles and pairs
+  mixed (#150). A pair finished at its record's `endedAt`; a chat, talk or
+  role agent when the app saw its session stop ([section 9](#9-sessions)),
+  or, with no stop time, at its `startedAt` from the listing. Ties go by
+  session name. The pure `doneOrder` decides in the main process, and the
+  view sends the order as `done`. A selected agent has **Model and effort**,
   which restarts it on another model or effort, and a chat, talk or role agent
   has **Stop**, or **Remove** once stopped. A selected chat also has
   **Rename**, and a double click on a chat's name does the same: the name turns
@@ -1523,6 +1622,16 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   default branch whose failed run holds pairs back is said at the top, once per
   failed run, with the pull requests it holds and a link to the run (#88).
   The pane's header is its title only: chats start from the agent bar (#139).
+- **The agents pane scrolls in its own areas (#150).** Nothing in it is ever
+  drawn outside it: the status bar and the terminal pane are never covered.
+  What runs (chats, pairs and queued pairs) takes the height it needs, and
+  scrolls in its own area when it needs more than the pane has. Closed, Done
+  is one line under it. Opened, Done fills the room left below what runs and
+  scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
+  the top of that area, so it closes again without scrolling back. An open
+  Done keeps room for that line and about four rows however much runs. The
+  scroll positions are kept while the list updates. Messages about missing
+  tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
@@ -1929,6 +2038,9 @@ The window contains terminals that run as you, so:
   each is a link named by its alt text. Only `http` and `https` links are
   links; any other is shown as its text. Links open in the system browser.
 - Tokens are never written to the app's data or logs.
+- A chat's own name (#144) is text from an agent, written by the chat-name
+  command. The app reads it as data, keeps it by the rules for a name from
+  **Rename**, and shows it as text. It never reaches a shell or `claude`.
 
 ## 19. Testing
 
@@ -1960,7 +2072,11 @@ The window contains terminals that run as you, so:
   answer is on its way, and checks that each line shows once (#118).
   `e2e/shift-enter.spec.ts` types a line, Shift+Enter, a second line and
   Enter into a chat, and checks that the fake `claude` gets the new line, not
-  a carriage return (#147).
+  a carriage return (#147). In a script a chat has the role `chat`, and a
+  step can have it name itself with the real chat-name command from its
+  brief: `e2e/chat-name.spec.ts` types a first request into a new chat and
+  sees its name in the agents pane and above the terminal, then that a name
+  from **Rename** wins over it (#144).
   `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
   `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
   real one with `-w`, ends when the app does (#114). Since CI runs on Linux,

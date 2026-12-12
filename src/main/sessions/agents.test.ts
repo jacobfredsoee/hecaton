@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AgentsView } from '../../shared/agents'
 import { tempFolder } from '../../../test/helpers/git'
@@ -1358,6 +1358,219 @@ You plan.
   })
 })
 
+describe('AgentService: the name a chat gives itself (#144)', () => {
+  const KEYS = ['0123456789abcdef0123456789abcdef', 'fedcba9876543210fedcba9876543210']
+
+  function ownNameSetup() {
+    const runner = new FakeSessionRunner()
+    const folder = tempFolder('hecaton-chat-own-names-')
+    const agentsDir = join(folder.path, 'agents')
+    const namesDir = join(folder.path, 'chat-names')
+    const store = new RoleAgentStore(agentsDir)
+    const views: AgentsView[] = []
+    const keys = [...KEYS]
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      onChange: (view) => views.push(view),
+      checkEnvironment: async () => [],
+      roleAgents: {
+        store,
+        roles: () => ({ roles: [], invalid: [] }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      },
+      chatNaming: {
+        file: (key) => join(namesDir, `${key}.json`),
+        commandLine: (file) => `node /app/out/cli/chat-name.cjs --file ${file}`,
+        allowRule: 'Bash(node /app/out/cli/chat-name.cjs *)',
+        newKey: () => keys.shift() ?? 'ffffffffffffffffffffffffffffffff'
+      }
+    })
+    const briefOf = (name: string): string =>
+      readFileSync(join(folder.path, 'briefs', 'app', `${name}.md`), 'utf8')
+    const labels = (): string[] => service.view('app').agents.map((agent) => agent.label)
+    return { runner, service, store, folder, namesDir, views, briefOf, labels }
+  }
+
+  it('starts a new chat with a brief that gives it the command, allowed with no permission prompt', async () => {
+    const { runner, service, store, folder, namesDir, briefOf } = ownNameSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app', { model: 'sonnet' })
+      expect(runner.started).toEqual([
+        {
+          name: 'hecaton-app-chat-1',
+          cwd: '/code/app',
+          briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-chat-1.md'),
+          allowedTools: ['Bash(node /app/out/cli/chat-name.cjs *)'],
+          model: 'sonnet'
+        }
+      ])
+      // No prompt: the chat waits for you, as before.
+      expect(runner.started[0]?.kickoff).toBeUndefined()
+      expect(briefOf('hecaton-app-chat-1')).toContain(
+        `node /app/out/cli/chat-name.cjs --file ${join(namesDir, `${KEYS[0]}.json`)} "<name>"`
+      )
+      expect(store.chatKey('app', sessionId ?? '')).toBe(KEYS[0])
+      expect(store.chatChoice('app', sessionId ?? '')).toEqual({ model: 'sonnet', effort: null })
+      // The command never makes folders, so the app does.
+      expect(existsSync(namesDir)).toBe(true)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('shows the name it gave itself until then Chat N, and a name from Rename always wins', async () => {
+    const { service, store, folder, views, labels } = ownNameSetup()
+    try {
+      await service.selectProject('app')
+      await service.newChat('app')
+      const { sessionId } = await service.newChat('app')
+      const id = sessionId ?? ''
+      expect(labels()).toEqual(['Chat 1', 'Chat 2'])
+
+      await service.chatNamesRead(new Map([[KEYS[1] ?? '', '  Queue\nrelease test  ']]))
+      expect(labels()).toEqual(['Chat 1', 'Queue release test'])
+      expect(views.at(-1)?.agents.map((agent) => agent.label)).toEqual([
+        'Chat 1',
+        'Queue release test'
+      ])
+      expect(store.chatOwnName('app', id)).toBe('Queue release test')
+      // Read again unchanged: nothing is sent again.
+      const sent = views.length
+      await service.chatNamesRead(new Map([[KEYS[1] ?? '', 'Queue release test']]))
+      expect(views).toHaveLength(sent)
+
+      // Yours wins, and the chat never overwrites it.
+      await service.renameChat('app', id, 'Mine')
+      await service.chatNamesRead(new Map([[KEYS[1] ?? '', 'Something else']]))
+      expect(labels()).toEqual(['Chat 1', 'Mine'])
+      expect(store.chatName('app', id)).toBe('Mine')
+      expect(store.chatOwnName('app', id)).toBe('Something else')
+
+      // Yours saved empty: the chat's own name shows again.
+      await service.renameChat('app', id, '')
+      expect(labels()).toEqual(['Chat 1', 'Something else'])
+
+      // An empty name, or a key no chat has, changes nothing.
+      await service.chatNamesRead(
+        new Map([
+          [KEYS[1] ?? '', '   '],
+          ['00000000000000000000000000000000', 'Nobody']
+        ])
+      )
+      expect(labels()).toEqual(['Chat 1', 'Something else'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('keeps its own name across a model change, giving the brief again, and a restart from Done, and forgets it on remove', async () => {
+    const { runner, service, store, folder, namesDir, briefOf, labels } = ownNameSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: first } = await service.newChat('app')
+      const brief = briefOf('hecaton-app-chat-1')
+      mkdirSync(namesDir, { recursive: true })
+      const nameFile = join(namesDir, `${KEYS[0]}.json`)
+      writeFileSync(nameFile, '{"name":"Queue release test"}\n')
+      await service.chatNamesRead(new Map([[KEYS[0] ?? '', 'Queue release test']]))
+
+      await service.changeModel('app', first ?? '', { model: 'opus', effort: null })
+      const second = runner.sessions[0]?.id ?? ''
+      expect(second).not.toBe(first)
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        resume: `${first}-uuid`,
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-chat-1.md'),
+        allowedTools: ['Bash(node /app/out/cli/chat-name.cjs *)'],
+        model: 'opus'
+      })
+      // The same name file: it goes on naming itself there.
+      expect(briefOf('hecaton-app-chat-1')).toBe(brief)
+      expect(labels()).toEqual(['Queue release test'])
+      await service.chatNamesRead(new Map([[KEYS[0] ?? '', 'Queue the release']]))
+      expect(labels()).toEqual(['Queue the release'])
+
+      // Stopped and restarted from Done: the same session, the same name.
+      await service.stopSession('app', second)
+      expect(service.view('app').stoppedAgents).toMatchObject([
+        { sessionId: second, label: 'Queue the release' }
+      ])
+      await service.resumeSession('app', second)
+      expect(labels()).toEqual(['Queue the release'])
+
+      await service.stopSession('app', second)
+      await service.removeSession('app', second)
+      expect(store.chatOwnName('app', second)).toBeNull()
+      expect(store.chatKey('app', second)).toBeNull()
+      expect(existsSync(nameFile)).toBe(false)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('leaves a chat started before alone: Chat N, and no brief on a model change', async () => {
+    const { runner, service, folder, labels } = ownNameSetup()
+    try {
+      runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'idle' })
+      await service.refresh()
+      await service.selectProject('app')
+      expect(labels()).toEqual(['Chat 1'])
+      await service.changeModel('app', 'aaaaaaa1', { model: 'opus', effort: null })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        resume: 'aaaaaaa1-uuid',
+        model: 'opus'
+      })
+      expect(labels()).toEqual(['Chat 1'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('gives a talk no brief: it keeps the name the app gives it', async () => {
+    const { runner, service, folder } = ownNameSetup()
+    try {
+      const talks = new AgentService({
+        runner,
+        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+        project: () => ({
+          id: 'app',
+          baseFolder: '/code/app',
+          repos: [{ owner: 'o', name: 'app', path: '/code/app' }]
+        }),
+        onChange: () => {},
+        checkEnvironment: async () => [],
+        roleAgents: {
+          store: new RoleAgentStore(join(folder.path, 'agents')),
+          roles: () => ({ roles: [], invalid: [] }),
+          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+        },
+        chatNaming: {
+          file: (key) => join(folder.path, 'chat-names', `${key}.json`),
+          commandLine: (file) => `name-me --file ${file}`,
+          allowRule: 'Bash(name-me *)'
+        }
+      })
+      await talks.talk('app', 'o/app#12')
+      expect(runner.started.at(-1)).not.toHaveProperty('briefFile')
+      expect(runner.started.at(-1)).not.toHaveProperty('allowedTools')
+      talks.stop()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
 describe('AgentService: talks about an issue (#123)', () => {
   const KEY = 'o/web#12'
 
@@ -1752,5 +1965,140 @@ describe('AgentService, when listing sessions fails (#110)', () => {
 
     await service.refresh()
     expect(service.view('app').error).toBe('The chat could not start: claude is missing')
+  })
+})
+
+describe('Done (#150)', () => {
+  function doneSetup(folder: string, runner = new FakeSessionRunner()) {
+    const clock = { now: 1_000 }
+    const store = new RoleAgentStore(join(folder, 'agents'))
+    const pair = (pairId: string, issueNumber: number, endedAt: number): PairAgentsSource => ({
+      pairId,
+      issueKey: `o/app#${issueNumber}`,
+      repo: 'o/app',
+      issueNumber,
+      title: 'X',
+      branch: null,
+      status: 'done',
+      agents: [],
+      createdAt: 1,
+      endedAt,
+      events: [],
+      maxRounds: 3,
+      attention: null,
+      merge: null,
+      autoMerge: false
+    })
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      projectIds: () => ['app'],
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      now: () => clock.now,
+      pairAgents: () => [pair('pair-1', 3, 2_500), pair('pair-2', 4, 500)],
+      roleAgents: { store, roles: () => ({ roles: [], invalid: [] }), briefFile: () => '' }
+    })
+    return { runner, service, store, clock }
+  }
+
+  it('lists stopped chats and done pairs in one list, by when each finished', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const { runner, service, store, clock } = doneSetup(folder.path)
+      await store.load('app')
+      await service.selectProject('app')
+      const one = (await service.newChat('app')).sessionId ?? ''
+      const two = (await service.newChat('app')).sessionId ?? ''
+      // Stopped while the app was closed: no stop time, so its start orders it.
+      runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-9', status: null, startedAt: 800 })
+      await service.refresh()
+
+      clock.now = 3_000
+      await service.stopSession('app', two)
+      clock.now = 2_000
+      await service.stopSession('app', one)
+
+      expect(service.view('app').done).toEqual([
+        { kind: 'pair', pairId: 'pair-2' },
+        { kind: 'agent', sessionId: 'aaaaaaa1' },
+        { kind: 'agent', sessionId: one },
+        { kind: 'pair', pairId: 'pair-1' },
+        { kind: 'agent', sessionId: two }
+      ])
+      expect(Object.fromEntries(store.stopTimes('app'))).toEqual({ [one]: 2_000, [two]: 3_000 })
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('keeps a stop time across a restart of the app, clears it on Restart and forgets it on Remove', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const first = doneSetup(folder.path)
+      await first.store.load('app')
+      await first.service.selectProject('app')
+      const one = (await first.service.newChat('app')).sessionId ?? ''
+      const two = (await first.service.newChat('app')).sessionId ?? ''
+      first.clock.now = 5_000
+      await first.service.stopSession('app', one)
+      await first.service.stopSession('app', two)
+      // Written to agents/app.json.
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).stopped
+        ).toEqual([
+          { sessionId: one, at: 5_000 },
+          { sessionId: two, at: 5_000 }
+        ])
+      )
+
+      // The app restarts: the same sessions, a new service and store.
+      const again = doneSetup(folder.path, first.runner)
+      await again.store.load('app')
+      again.clock.now = 9_000
+      await again.service.selectProject('app')
+      await again.service.refresh()
+      expect([...again.store.stopTimes('app')]).toEqual([
+        [one, 5_000],
+        [two, 5_000]
+      ])
+
+      // Restart: running again, so no longer done.
+      await again.service.resumeSession('app', one)
+      expect(again.store.stopTimes('app').has(one)).toBe(false)
+      first.runner.update(one, { status: 'idle' })
+      await again.service.refresh()
+      expect(again.store.stopTimes('app').has(one)).toBe(false)
+      // Stopped again: a new time.
+      await again.service.stopSession('app', one)
+      expect(again.store.stopTimes('app').get(one)).toBe(9_000)
+
+      await again.service.removeSession('app', two)
+      expect([...again.store.stopTimes('app')]).toEqual([[one, 9_000]])
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).stopped
+        ).toEqual([{ sessionId: one, at: 9_000 }])
+      )
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('reads the record of a project not loaded yet before it keeps a stop time', async () => {
+    const folder = tempFolder('hecaton-done-')
+    try {
+      const { runner, service, store, clock } = doneSetup(folder.path)
+      runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'idle' })
+      await service.refresh()
+      runner.update('aaaaaaa1', { status: null })
+      clock.now = 4_000
+      await service.refresh()
+      await vi.waitFor(() => expect(store.stopTimes('app').get('aaaaaaa1')).toBe(4_000))
+    } finally {
+      folder.cleanup()
+    }
   })
 })

@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 
 // The commands agents and sessions run, each built to one CommonJS file with
-// no dependencies: the report command (src/cli/report.ts, out/cli/report.cjs)
-// and the status line command (src/cli/statusline.ts, out/cli/statusline.cjs).
+// no dependencies: the report command (src/cli/report.ts, out/cli/report.cjs),
+// the status line command (src/cli/statusline.ts, out/cli/statusline.cjs) and
+// the command a chat names itself with (src/cli/chat-name.ts,
+// out/cli/chat-name.cjs, #144).
 // They run under plain node in development and under the Electron binary in
 // Node mode in a packaged app.
 export default defineConfig({
@@ -13,7 +15,11 @@ export default defineConfig({
     target: 'node22',
     minify: false,
     rollupOptions: {
-      input: { report: 'src/cli/report.ts', statusline: 'src/cli/statusline.ts' },
+      input: {
+        report: 'src/cli/report.ts',
+        statusline: 'src/cli/statusline.ts',
+        'chat-name': 'src/cli/chat-name.ts'
+      },
       output: { format: 'cjs', entryFileNames: '[name].cjs' }
     }
   },
