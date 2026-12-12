@@ -1,6 +1,6 @@
 // Test helpers around the fake programs in test/fakes/.
 
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
@@ -63,6 +63,17 @@ export interface FakeScenario {
   cleanup(): void
 }
 
+/**
+ * Writes a file the fake programs read in one step: to a temporary file, then
+ * renamed over the old one, so a fake running at the same moment never reads
+ * it half written.
+ */
+function writeAtomic(file: string, text: string): void {
+  const temporary = `${file}.${process.pid}.tmp`
+  writeFileSync(temporary, text)
+  renameSync(temporary, file)
+}
+
 /** Creates a scenario folder with rules for the fake `claude` and `gh`. */
 export function createFakeScenario(
   rules: Partial<Record<'claude' | 'gh', FakeRule[]>> = {}
@@ -72,15 +83,17 @@ export function createFakeScenario(
     writeFileSync(join(dir, `${program}.json`), JSON.stringify(programRules))
   }
   const sessionsFile = join(dir, 'claude-sessions.json')
+  // No file yet is no sessions. Anything else must parse: the fake writes it
+  // in one step, and reading a broken store as empty would lose every session.
   const readSessions = (): { next: number; sessions: FakeSession[] } => {
+    let text: string
     try {
-      return JSON.parse(readFileSync(sessionsFile, 'utf8')) as {
-        next: number
-        sessions: FakeSession[]
-      }
-    } catch {
-      return { next: 1, sessions: [] }
+      text = readFileSync(sessionsFile, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { next: 1, sessions: [] }
+      throw error
     }
+    return JSON.parse(text) as { next: number; sessions: FakeSession[] }
   }
   return {
     dir,
@@ -90,18 +103,18 @@ export function createFakeScenario(
       const session = store.sessions.find((candidate) => candidate.id === id)
       if (!session) throw new Error(`No fake session ${id}`)
       Object.assign(session, change)
-      writeFileSync(sessionsFile, JSON.stringify(store))
+      writeAtomic(sessionsFile, JSON.stringify(store))
     },
     removeSession: (id) => {
       const store = readSessions()
       store.sessions = store.sessions.filter((session) => session.id !== id)
-      writeFileSync(sessionsFile, JSON.stringify(store))
+      writeAtomic(sessionsFile, JSON.stringify(store))
     },
     untrust: (...folders) => {
-      writeFileSync(join(dir, 'claude-untrusted.json'), JSON.stringify(folders))
+      writeAtomic(join(dir, 'claude-untrusted.json'), JSON.stringify(folders))
     },
     setRules: (program, programRules) => {
-      writeFileSync(join(dir, `${program}.json`), JSON.stringify(programRules))
+      writeAtomic(join(dir, `${program}.json`), JSON.stringify(programRules))
     },
     env: {
       PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),

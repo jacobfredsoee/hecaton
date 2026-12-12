@@ -1,12 +1,23 @@
 // The terminals that are open, by id. Each runs a command in a pseudo-terminal
-// and streams its output to the window. Sessions will use these to show
-// `claude attach`; until then the development opener does.
+// and streams its output to the window. Each keeps its latest output too, so a
+// window that reloads can draw it again (#118).
 
+import type { TerminalReplay } from '../../shared/ipc'
 import type { Pty, PtyOptions, PtySpawner } from '../platform/pty'
+import { OutputHistory } from './history'
 
 export interface TerminalEvents {
-  data(id: string, data: string): void
+  /** `offset` is where `data` starts in everything the terminal printed. */
+  data(id: string, data: string, offset: number): void
   exit(id: string, exitCode: number, signal: number | null): void
+}
+
+interface OpenTerminal {
+  pty: Pty
+  history: OutputHistory
+  /** The size the program was last given. */
+  cols: number
+  rows: number
 }
 
 /** How long output is gathered before it is sent to the window, in ms. */
@@ -20,8 +31,9 @@ export class UnknownTerminalError extends Error {
 }
 
 export class TerminalManager {
-  private readonly terminals = new Map<string, Pty>()
-  private readonly pending = new Map<string, string>()
+  private readonly terminals = new Map<string, OpenTerminal>()
+  /** Output gathered for the window, with the history it goes into. */
+  private readonly pending = new Map<string, { history: OutputHistory; data: string }>()
   private readonly watchers = new Map<string, Set<(data: string) => void>>()
   private flushTimer: ReturnType<typeof setTimeout> | undefined
   private nextId = 1
@@ -42,9 +54,10 @@ export class TerminalManager {
       throw new Error('The app is quitting, so no terminal is opened.')
     }
     const id = `terminal-${this.nextId++}`
-    this.terminals.set(id, pty)
+    const history = new OutputHistory()
+    this.terminals.set(id, { pty, history, cols: options.cols, rows: options.rows })
     pty.onData((data) => {
-      this.queue(id, data)
+      this.queue(id, history, data)
       for (const watcher of this.watchers.get(id) ?? []) watcher(data)
     })
     pty.onExit(({ exitCode, signal }) => {
@@ -66,45 +79,61 @@ export class TerminalManager {
   }
 
   write(id: string, data: string): void {
-    this.get(id).write(data)
+    this.get(id).pty.write(data)
   }
 
   resize(id: string, cols: number, rows: number): void {
-    this.get(id).resize(cols, rows)
+    const terminal = this.get(id)
+    terminal.pty.resize(cols, rows)
+    terminal.cols = cols
+    terminal.rows = rows
+  }
+
+  /**
+   * The terminal's latest output as sent to the window so far, with its size,
+   * for a new xterm (#118). Output still gathered comes as `data` after it.
+   */
+  replay(id: string): TerminalReplay {
+    const { history, cols, rows } = this.get(id)
+    return { ...history.replay(), cols, rows }
   }
 
   /** Kills the terminal's command. Its exit event follows. */
   close(id: string): void {
-    this.get(id).kill()
+    this.get(id).pty.kill()
   }
 
   /** Kills every terminal, when the app quits. No terminal is opened after this. */
   closeAll(): void {
     this.closed = true
-    for (const pty of this.terminals.values()) pty.kill()
+    for (const { pty } of this.terminals.values()) pty.kill()
   }
 
   get openIds(): string[] {
     return [...this.terminals.keys()]
   }
 
-  private get(id: string): Pty {
-    const pty = this.terminals.get(id)
-    if (!pty) throw new UnknownTerminalError(id)
-    return pty
+  private get(id: string): OpenTerminal {
+    const terminal = this.terminals.get(id)
+    if (!terminal) throw new UnknownTerminalError(id)
+    return terminal
   }
 
   // Programs such as Claude Code redraw in many small writes. Gathering them
   // for a few milliseconds sends one message instead of hundreds.
-  private queue(id: string, data: string): void {
-    this.pending.set(id, (this.pending.get(id) ?? '') + data)
+  private queue(id: string, history: OutputHistory, data: string): void {
+    this.pending.set(id, { history, data: (this.pending.get(id)?.data ?? '') + data })
     this.flushTimer ??= setTimeout(() => this.flush(), FLUSH_DELAY_MS)
   }
 
+  // The history takes output as it goes to the window, so a replay and the
+  // output sent after it meet at the replay's end.
   private flush(): void {
     clearTimeout(this.flushTimer)
     this.flushTimer = undefined
-    for (const [id, data] of this.pending) this.events.data(id, data)
+    for (const [id, { history, data }] of this.pending) {
+      this.events.data(id, data, history.append(data))
+    }
     this.pending.clear()
   }
 }

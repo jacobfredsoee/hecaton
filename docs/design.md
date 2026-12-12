@@ -77,7 +77,7 @@ built after that point and will be refined in a second design talk.
 | Session | One Claude Code background session, started and owned by the app. |
 | Team | The agents working on one issue, plus their checkout and event log. |
 | Pair | A team of one worker and one reviewer. The only kind of team in the beta. |
-| Assignment | What a team is made of: which roles take part, on which model each, and which kind of checkout. |
+| Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
 | Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted), or the app asks the worker to fix a head that cannot merge (failed checks, a conflict). |
@@ -110,7 +110,7 @@ built after that point and will be refined in a second design talk.
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
 | 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
-| 23 | A team's make-up is an assignment: the roles, a model for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
+| 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
 | 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
 
 **Note on decision 19.** The interview first settled on worker and reviewer
@@ -299,6 +299,33 @@ Checked by hand against Claude Code 2.1.332 on 2026-12-12, with throwaway
 - `claude rm <id>` of the old session leaves its transcript in place, and the
   restarted session keeps working after it.
 
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with
+throwaway `hecaton-probe-effort-*` sessions in a trusted folder that is not a
+git repository, started with the session markers removed as the app does, and
+stopped and removed afterwards (#103):
+
+- `--effort <level>` works together with `--bg`. The status line JSON holds the
+  effort as `effort.level`, for example `{"effort": {"level": "high"}}`, from
+  the first run of the status line, before any answer, as the model is.
+- Started with no `--effort`, a session runs at your own setting
+  (`effortLevel` in your Claude Code settings), and the status line says so:
+  `xhigh` on this computer.
+- `--effort` works together with `--resume`. A stopped session started again
+  with `--resume <sessionId> --effort low` ran at low and remembered its
+  conversation. With flags, Claude Code first prints "note: background session
+  <id> keeps its own saved options, so the flags you passed started a copy as
+  <new id>", then the usual `backgrounded · <new id> · <name>` line: a new
+  session, as for the model.
+- Such a copy started with no `--effort` runs at your own setting, not at the
+  effort of the session it continues. So a restart passes the effort again,
+  and a restart to "Default" really goes back to your setting.
+- `CLAUDE_EFFORT` does not reach the session, as #99 found too. Its process is
+  started by Claude Code's background service, not by the `claude --bg`
+  command. Started from a shell with `CLAUDE_EFFORT=low` and no `--effort`, a
+  session ran at `xhigh`, your own setting; with `CLAUDE_EFFORT=low` and
+  `--effort max` it ran at `max`. So `--effort` always wins, the app leaves
+  `CLAUDE_EFFORT` alone, and "default" means your own setting.
+
 Checked by hand against Claude Code 2.1.332 on 2026-12-12, with a throwaway
 `hecaton-probe-rename` session started with no prompt, stopped and removed
 afterwards (#115):
@@ -386,11 +413,11 @@ end-to-end tests do.
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings and the issue list's label filter per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
-| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
+| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number and model. And per chat, by session: the model it was started on, when one was chosen, and the name you gave it (#115). |
-| `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model it runs. Deleted after eight days. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). |
+| `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
@@ -417,6 +444,21 @@ that for the 20 most recently ended terminals that have no xterm yet (#97). So
 a program that prints once and never draws again still shows what it printed
 when the window loaded after it.
 
+**After a reload of the window** (View > Reload) the window's xterms are gone,
+but the terminals and their programs are not, and a program is not told to
+draw again: the terminal keeps its size. So the main process keeps each
+terminal's latest output, at least half a MiB of characters, and the window
+asks for it whenever it makes a terminal's xterm and writes it first (#118).
+What is kept starts a line or an escape sequence, never inside one. Before it
+go the modes the program set in output no longer kept, such as bracketed
+paste, the alternate screen and mouse reports, so keys and pastes still reach
+the program as it expects. Each `terminal.data` event carries where its output
+starts in everything the terminal printed, so output that is in the replay and
+also comes as an event, such as output held while the page loaded, is written
+once. A terminal that is not on screen takes the size its program was last
+given, so the replay draws as the program drew it. A reload keeps no
+development terminal tab: those live in the window only.
+
 **Per-project settings**
 
 | Setting | Default |
@@ -429,10 +471,12 @@ when the window loaded after it.
 | `hiddenLabels`: issues with one of these labels are left out of the list | `[]`: none (#77) |
 | `maxRounds` | `3` |
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
+| `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
 
-The settings panel has a **Models** part with one field per loaded role. Left
-empty, a role runs on the model its role file names, or on your Claude Code
-default when it names none.
+The settings panel has a **Models and effort** part with a model field and an
+effort choice per loaded role. Left at Default, a role runs on the model and
+effort its role file names, or on your Claude Code default when it names none.
+Only the five levels are accepted.
 
 A new project hides no label (#77). Before, `hiddenLabels` defaulted to
 `["needs:jacob"]`, and a project saved then keeps that value: the app never
@@ -626,7 +670,8 @@ conversation is kept." and what needs you. The name stays inside the app. It is
 never passed to `claude`, and the session keeps its own name, by which the app
 finds the chat; so the list stays sorted by session, and a renamed chat keeps
 its place. The name is kept across a restart of the app, a restart from Done
-and a **Model** change, which starts a new session and carries the name over.
+and a **Model and effort** change, which starts a new session and carries the
+name over.
 Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
 `/rename`: that changes the session's own name (section 4), and the chat would
 drop out of the app. Agents started with your roles and pair agents keep the
@@ -657,24 +702,46 @@ pair's agents get theirs in the team's assignment, which keeps one model per
 role, and each agent in the team record keeps the model it runs on, so a
 taskmaster can set it later through the same field.
 
-Each agent shows the model it really runs, from its status line
-(`model.display_name`). Until that arrives it shows the one asked for, "not
-confirmed yet". If they differ it shows both: "Sonnet 5.5 (asked for opus)".
+**Effort (#103).** The same holds for the effort, Claude Code's `--effort`
+with its five levels `low`, `medium`, `high`, `xhigh` and `max`. A session
+starts with `--effort <level>` when one is chosen, and with no `--effort` for
+your Claude Code default. The effort comes from the same sources in the same
+order as the model: the choice for this one agent, the project's setting for
+its role (`roleEfforts`), the role file's `effort`, and else your default. A
+pair's assignment keeps one effort per role next to its model, and each agent
+in the team record keeps the effort it runs at. Unlike models, the levels are
+a fixed list, so the app offers exactly these and accepts nothing else.
+`CLAUDE_EFFORT` in the app's environment does not reach a session
+(section 4), so the app leaves it alone and "default" means your own setting.
+The pure `chooseModel` and `chooseEffort` decide the order, and `startArgs` the
+command line.
 
-**Restarting on another model.** Typing `/model` into a session asks a
-question on screen (section 4), so the app never changes a running session's
-model that way. **Model** on a selected agent restarts it instead: the app
-stops the session, starts it again under the same name on the same
-conversation with `--resume <sessionId>` and the new `--model` (and a role's
-brief again), and removes the old session so the agent is listed once. Its
-conversation is kept. It does this only when the session is `idle` or stopped,
-by a fresh `claude agents` right before. While it is `busy` or `waiting` the
-change shows as pending on the agent ("Restarts on sonnet when idle") and is
-made when the agent is next idle; nothing is typed and nothing is stopped
-meanwhile. A pending change lasts while the app runs. A pair's agent is
-restarted in the pair's own reconciler run, which records the new session and
-model on the agent and writes a `model-changed` event. The window keeps showing
-the agent across the restart, although its session id is new.
+Each agent shows the model and effort it really runs on its model line, from
+its status line (`model.display_name` and `effort.level`): "Opus 5.5, high
+effort". Until that arrives it shows the ones asked for, "not confirmed yet".
+If they differ it shows both: "Sonnet 5.5 (asked for opus)", "Opus 5.5, low
+effort (asked for high)". A status line that names no effort shows the effort
+asked for, or none for your default. The pure `modelLine` decides.
+
+**Restarting on another model or effort.** Typing `/model` into a session asks
+a question on screen (section 4), so the app never changes a running session's
+model that way. **Model and effort** on a selected agent restarts it instead,
+starting from the model and effort it runs on, so changing one keeps the
+other. The app stops the session, starts it again under the same name on the
+same conversation with `--resume <sessionId>` and the new `--model` and
+`--effort` (and a role's brief again), and removes the old session so the
+agent is listed once. Its conversation is kept. A restart passes the effort
+again, since one without `--effort` runs at your default (section 4). It does
+this only when the session is `idle` or stopped, by a fresh `claude agents`
+right before. While it is `busy` or `waiting` the change shows as pending on
+the agent, naming what changes ("Restarts on sonnet when idle", "Restarts on
+high effort when idle"), and is made when the agent is next idle; nothing is
+typed and nothing is stopped meanwhile. A pending change lasts while the app
+runs. The pure `whenToRestart` decides now, pending or gone, and `pendingLine`
+says it. A pair's agent is restarted in the pair's own reconciler run, which
+records the new session, model and effort on the agent and writes a
+`model-changed` event with both. The window keeps showing the agent across the
+restart, although its session id is new.
 
 **Known gap:** `claude agents` cannot see text you have typed into a session's
 terminal but not sent. A hand-off typed into that terminal is added to your
@@ -992,7 +1059,8 @@ whole lines.
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `handoff-delivered` (also for a fix the app asks for, #88), `merged`,
-`cleaned`, `stopped`, `restarted`, `model-changed`.
+`cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
+session, model and effort, #103).
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
@@ -1029,12 +1097,13 @@ You are the reviewer for {{issue}} ...
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
 | `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. |
 | `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
+| `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
 The controller reads these facts and never a role's name, so that a later
 version can put other roles in an issue's path.
 
-Every fact but `skills` and `model` is required; `skills` defaults to an empty
-list. An
+Every fact but `skills`, `model` and `effort` is required; `skills` defaults
+to an empty list. An
 unknown fact is an error, so a typo is caught. Placeholders in the brief are
 written `{{name}}`. When a brief is filled in, every placeholder needs a value,
 and each value goes in as one line of plain text, so text from GitHub cannot
@@ -1051,8 +1120,9 @@ cannot reuse a built-in name or the reserved name `chat`, which would give the
 same session names as chat sessions. A file that breaks a rule is shown as
 invalid, with the reason.
 
-**New agent** in the left pane has a **Model** field for the agent about to
-start (empty: the role's own model, or your default), then lists Chat (a
+**New agent** in the left pane has a **Model** field and an **Effort** choice
+for the agent about to start (Default: the role's own, or your Claude Code
+default), then lists Chat (a
 session with no role), each of your valid roles with its title and
 description, each invalid role file greyed out with its reason, and **Open
 roles folder**. Starting a role fills in its
@@ -1247,24 +1317,25 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 
 - **Top:** project tabs, each with a badge when something in it needs you,
   and an icon when something runs in it (#82).
-- **Left:** agents grouped by issue, with a state badge each and the model
-  each runs under it ([section 9](#9-sessions)). Chats and agents started with
-  your roles are listed above the pairs while they run. Below the running
-  pairs, a **Queued** group lists the pairs waiting their turn, each with its
-  place in line ("1st in line") and **Remove**, then those waiting for their
-  blockers, with "waits for #111, #103" instead of a place and **Remove**
-  (#117), then any that left the queue without starting, with why (#100). A collapsed **Done** group at the bottom
-  holds the stopped agents first, then the done pairs, and counts them
-  together: "Done (3)". Each stopped agent there has **Restart** (#102). A
-  selected agent has **Model**, which restarts it on another model, and a chat
-  or role agent has **Stop**, or **Remove** once stopped. A selected chat also
-  has **Rename**, and a double click on a chat's name does the same: the name
-  turns into a text field with the name selected. Enter saves, and so does
-  clicking away after a change. Escape, or clicking away without a change,
-  cancels (#115, [section 9](#9-sessions)). A stuck pair's heading says
-  "stuck". A default branch whose failed run holds pairs back is said at the
-  top, once per failed run, with the pull requests it holds and a link to the
-  run (#88).
+- **Left:** agents grouped by issue, with a state badge each and a model
+  line under it: the model and effort each runs, "Opus 5.5, high effort"
+  ([section 9](#9-sessions), #103). Chats and agents started with your roles
+  are listed above the pairs while they run. Below the running pairs, a
+  **Queued** group lists the pairs waiting their turn, each with its place in
+  line ("1st in line") and **Remove**, then those waiting for their blockers,
+  with "waits for #111, #103" instead of a place and **Remove** (#117), then
+  any that left the queue without starting, with why (#100). A collapsed
+  **Done** group at the bottom holds the stopped agents first, then the done
+  pairs, and counts them together: "Done (3)". Each stopped agent there has **Restart** (#102). A selected agent has
+  **Model and effort**, which restarts it on another model or effort, and a
+  chat or role agent has **Stop**, or **Remove** once stopped. A selected chat
+  also has **Rename**, and a double click on a chat's name does the same: the
+  name turns into a text field with the name selected. Enter saves, and so
+  does clicking away after a change. Escape, or clicking away without a
+  change, cancels (#115, [section 9](#9-sessions)). A stuck pair's heading
+  says "stuck". A default branch whose failed run holds pairs back is said at
+  the top, once per failed run, with the pull requests it holds and a link to
+  the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
@@ -1563,7 +1634,8 @@ The window contains terminals that run as you, so:
   `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise
   `HECATON_E2E_LOAD_DELAY_MS` holds the window's page back, so
   `e2e/early-output.spec.ts` can have a terminal print before the window
-  listens (#97).
+  listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
+  answer is on its way, and checks that each line shows once (#118).
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

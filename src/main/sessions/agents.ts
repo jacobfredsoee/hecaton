@@ -10,12 +10,13 @@ import type {
   PairAgentsView,
   QueuedPairView
 } from '../../shared/agents'
-import { MODEL_NAME, modelLabel } from '../../shared/models'
+import { isEffort, type Effort } from '../../shared/effort'
+import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
-import { chooseModel } from '../roles/model'
+import { chooseEffort, chooseModel } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
@@ -59,6 +60,18 @@ export function agentGroup(
   return session.status === null && !restarting ? 'done' : 'top'
 }
 
+/**
+ * When a change of model or effort is made (#39, #103): now when the session
+ * is idle or stopped, so no work is cut off; pending while it is busy or waits
+ * for an answer, until it is next idle; never when its session is gone.
+ */
+export function whenToRestart(
+  session: Pick<SessionInfo, 'status'> | undefined
+): 'now' | 'pending' | 'gone' {
+  if (!session) return 'gone'
+  return session.status === 'idle' || session.status === null ? 'now' : 'pending'
+}
+
 /** The chat number of a session of this project, or null if it is not one of its chats. */
 export function chatNumber(projectId: string, name: string): number | null {
   const match = new RegExp(`^hecaton-${escape(projectId)}-chat-(\\d+)$`).exec(name)
@@ -73,8 +86,11 @@ export interface AgentProject {
   /** For the briefs of your own roles. */
   name?: string
   repos?: { owner: string; name: string; path: string }[]
-  /** The project's model per role (#39). */
-  settings?: { roleModels?: Readonly<Record<string, string>> }
+  /** The project's model and effort per role (#39, #103). */
+  settings?: {
+    roleModels?: Readonly<Record<string, string>>
+    roleEfforts?: Readonly<Record<string, Effort>>
+  }
 }
 
 /** Your own roles and the agents started with them (#34). */
@@ -103,6 +119,8 @@ export interface PairAgentsSource {
     approvalCounts: boolean
     /** The model it was started on; null for your default (#39). */
     model: string | null
+    /** The effort it was started at; null for your default (#103). */
+    effort: Effort | null
   }[]
   createdAt: number
   events: TeamEvent[]
@@ -132,16 +150,18 @@ export interface AgentServiceOptions {
   roleAgents?: RoleAgentsOptions
   /** The model a session is really running, by its full session id, from its status line (#39). */
   runningModel?(conversationId: string): { id: string; displayName: string } | null
-  /** Restarts a pair's agent on another model, in the pair's own run (#39). */
+  /** The effort a session is really running at, by its full session id, from its status line (#103). */
+  runningEffort?(conversationId: string): string | null
+  /** Restarts a pair's agent on another model or effort, in the pair's own run (#39, #103). */
   restartPairAgentOnModel?(
     projectId: string,
     pairId: string,
     agentId: string,
-    model: string | null
+    choice: ModelAndEffort
   ): Promise<ModelRestart>
 }
 
-/** What became of restarting a pair's agent on another model. */
+/** What became of restarting a pair's agent on another model or effort. */
 export type ModelRestart =
   | { result: 'restarted'; sessionId: string }
   | { result: 'not-idle' }
@@ -174,8 +194,8 @@ export class AgentService {
   /** Sessions whose attach terminal is being opened, so two syncs never open two. */
   private readonly attaching = new Set<string>()
   private trust: { projectId: string; folder: string; terminalId: string } | null = null
-  /** The model chosen for the chat that is waiting for the folder to be trusted. */
-  private trustModel: string | null = null
+  /** The model and effort chosen for the chat that is waiting for the folder to be trusted. */
+  private trustChoice: ModelAndEffort = { model: null, effort: null }
   private readonly problems = new Map<string, string[]>()
   /**
    * The message shown in each project's agents pane. One from a failed listing
@@ -187,9 +207,12 @@ export class AgentService {
   private readonly poller: SessionPoller
   /** Per project: a view to send again when a missing session's grace ends. */
   private readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>()
-  /** Model changes waiting for their agent to be idle, by session id (#39). Kept while the app runs. */
-  private readonly modelChanges = new Map<string, { projectId: string; model: string | null }>()
-  /** Sessions restarted on another model: the new session's id to the ones it replaced. */
+  /**
+   * Changes of model or effort waiting for their agent to be idle, by session
+   * id (#39, #103). Kept while the app runs.
+   */
+  private readonly modelChanges = new Map<string, { projectId: string; choice: ModelAndEffort }>()
+  /** Sessions restarted on another model or effort: the new session's id to the ones it replaced. */
   private readonly replaced = new Map<string, string[]>()
   /** Model changes are applied one at a time. */
   private modelQueue: Promise<unknown> = Promise.resolve()
@@ -202,7 +225,7 @@ export class AgentService {
         this.sessionsLoaded = true
         void this.sync()
         options.onSessions?.()
-        // An agent that went idle may have a model change waiting.
+        // An agent that went idle may have a change of model or effort waiting.
         void this.applyModelChanges()
       },
       onListed: () => this.listed(),
@@ -327,19 +350,19 @@ export class AgentService {
         label:
           store?.chatName(projectId, session.id) ??
           `Chat ${chatNumber(projectId, session.name) ?? 0}`,
-        model: store?.chatModel(projectId, session.id) ?? null,
+        asked: store?.chatChoice(projectId, session.id) ?? { model: null, effort: null },
         canRename: true
       })),
       ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
         session,
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
-        model: record.model,
+        asked: { model: record.model, effort: record.effort },
         canRename: false
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
     const agents: AgentView[] = []
     const stoppedAgents: AgentView[] = []
-    for (const { session, label, model, canRename } of listed) {
+    for (const { session, label, asked, canRename } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -354,7 +377,7 @@ export class AgentService {
         badge: stopped && restarting ? 'starting' : badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
         stopped: stopped && !restarting,
-        ...this.modelView(session, model),
+        ...this.modelView(session, asked),
         canChangeModel: true
       })
     }
@@ -387,7 +410,7 @@ export class AgentService {
   async newRoleAgent(
     projectId: string,
     roleName: string,
-    { model: chosen = null }: { model?: string | null } = {}
+    { model: chosen = null, effort: chosenEffort = null }: Partial<ModelAndEffort> = {}
   ): Promise<{ sessionId: string }> {
     const project = this.requireProject(projectId)
     const library = this.options.roleAgents
@@ -416,17 +439,23 @@ export class AgentService {
       })
       const briefFile = library.briefFile(projectId, name)
       await writeBrief(briefFile, brief)
-      // This agent's choice, then the project's setting for the role, then the role file (#39).
+      // This agent's choice, then the project's setting for the role, then the role file (#39, #103).
       const model = chooseModel({
         agent: chosen,
         project: project.settings?.roleModels?.[roleName],
         roleFile: role.model
       })
+      const effort = chooseEffort({
+        agent: chosenEffort,
+        project: project.settings?.roleEfforts?.[roleName],
+        roleFile: role.effort
+      })
       const sessionId = await this.options.runner.start({
         name,
         cwd: project.baseFolder,
         briefFile,
-        ...(model ? { model } : {})
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {})
       })
       await library.store.add(projectId, {
         sessionId,
@@ -435,7 +464,8 @@ export class AgentService {
         title: role.title,
         n,
         startedAt: this.now(),
-        model
+        model,
+        effort
       })
       await this.poller.poll()
       return { sessionId }
@@ -457,8 +487,9 @@ export class AgentService {
     projectId: string,
     {
       promptForTrust = true,
-      model = null
-    }: { promptForTrust?: boolean; model?: string | null } = {}
+      model = null,
+      effort = null
+    }: { promptForTrust?: boolean } & Partial<ModelAndEffort> = {}
   ): Promise<{ sessionId: string | null; trustTerminalId: string | null }> {
     const project = this.requireProject(projectId)
     const openTrust = this.trust?.projectId === projectId ? this.trust : null
@@ -471,9 +502,12 @@ export class AgentService {
       const sessionId = await this.options.runner.start({
         name,
         cwd: project.baseFolder,
-        ...(model ? { model } : {})
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {})
       })
-      if (model) await this.options.roleAgents?.store.setChatModel(projectId, sessionId, model)
+      if (model || effort) {
+        await this.options.roleAgents?.store.setChatChoice(projectId, sessionId, { model, effort })
+      }
       if (openTrust) {
         // Trusted now. The interactive claude that asked is not needed any more.
         this.trust = null
@@ -492,7 +526,7 @@ export class AgentService {
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
       if (error instanceof WorkspaceNotTrustedError) {
-        this.trustModel = model
+        this.trustChoice = { model, effort }
         const terminalId = await this.options.terminals.open({
           command: 'claude',
           args: [],
@@ -556,28 +590,31 @@ export class AgentService {
   }
 
   /**
-   * Restarts an agent on another model (#39): stops its session and starts it
-   * again on the same conversation with the new --model. Typing /model into a
-   * session asks a question on screen first (design section 4), so the app
-   * restarts instead. Only an agent that is idle or stopped is restarted, by a
-   * fresh look at the session list, so no work is cut off and nothing that
-   * waits for you is touched. Otherwise the change is pending and is applied
-   * when the agent is next idle. Null is your Claude Code default.
+   * Restarts an agent on another model or effort (#39, #103): stops its
+   * session and starts it again on the same conversation with the new --model
+   * and --effort. Typing /model into a session asks a question on screen first
+   * (design section 4), so the app restarts instead. Only an agent that is
+   * idle or stopped is restarted, by a fresh look at the session list, so no
+   * work is cut off and nothing that waits for you is touched. Otherwise the
+   * change is pending and is applied when the agent is next idle. Null is your
+   * Claude Code default.
    */
   async changeModel(
     projectId: string,
     sessionId: string,
-    model: string | null
+    choice: ModelAndEffort
   ): Promise<{ status: 'restarted' | 'pending' }> {
     this.requireProject(projectId)
+    const { model, effort } = choice
     if (model !== null && !MODEL_NAME.test(model)) throw new Error(`Not a model: ${model}`)
+    if (effort !== null && !isEffort(effort)) throw new Error(`Not an effort level: ${effort}`)
     const known =
       this.chats(projectId).some((session) => session.id === sessionId) ||
       this.roleAgentSessions(projectId).some(({ session }) => session.id === sessionId) ||
       this.pairAgentOf(projectId, sessionId) !== null
     if (!known) throw new UnknownAgentError(`No agent ${sessionId} in project ${projectId}`)
     return this.serially(async () => {
-      this.modelChanges.set(sessionId, { projectId, model })
+      this.modelChanges.set(sessionId, { projectId, choice: { model, effort } })
       try {
         return { status: await this.applyModelChange(sessionId, await this.options.runner.list()) }
       } finally {
@@ -586,7 +623,7 @@ export class AgentService {
     })
   }
 
-  /** Applies the model changes whose agents are idle or stopped now. */
+  /** Applies the changes of model or effort whose agents are idle or stopped now. */
   private applyModelChanges(): Promise<void> {
     if (this.modelChanges.size === 0 || this.stopped) return Promise.resolve()
     return this.serially(async () => {
@@ -606,19 +643,20 @@ export class AgentService {
   ): Promise<'restarted' | 'pending'> {
     const change = this.modelChanges.get(sessionId)
     if (!change) return 'restarted'
-    const { projectId, model } = change
+    const { projectId, choice } = change
     const session = sessions.find((candidate) => candidate.id === sessionId)
-    const what = model ?? 'your default model'
-    if (!session) {
+    const what = describeChoice(choice)
+    const when = whenToRestart(session)
+    if (when === 'gone' || !session) {
       this.modelChanges.delete(sessionId)
       this.fail(projectId, `Could not restart on ${what}: its session is gone.`)
       throw new Error('Its session is gone.')
     }
     // Never while it works, and never while it waits for an answer.
-    if (session.status !== 'idle' && session.status !== null) return 'pending'
+    if (when === 'pending') return 'pending'
     this.modelChanges.delete(sessionId)
     try {
-      const restarted = await this.restartOnModel(projectId, session, model)
+      const restarted = await this.restartOnModel(projectId, session, choice)
       if (restarted === null) {
         this.modelChanges.set(sessionId, change)
         return 'pending'
@@ -638,13 +676,13 @@ export class AgentService {
   private async restartOnModel(
     projectId: string,
     session: SessionInfo,
-    model: string | null
+    choice: ModelAndEffort
   ): Promise<string | null> {
     const pairAgent = this.pairAgentOf(projectId, session.id)
     if (pairAgent) {
       const restart = this.options.restartPairAgentOnModel
       if (!restart) throw new Error('Changing the model of a pair agent is not available.')
-      const result = await restart(projectId, pairAgent.pairId, pairAgent.agentId, model)
+      const result = await restart(projectId, pairAgent.pairId, pairAgent.agentId, choice)
       if (result.result === 'not-idle') return null
       if (result.result === 'refused') throw new Error(result.reason)
       return result.sessionId
@@ -662,13 +700,15 @@ export class AgentService {
       cwd: project.baseFolder,
       resume: session.sessionId,
       ...(briefFile ? { briefFile } : {}),
-      ...(model ? { model } : {})
+      ...(choice.model ? { model: choice.model } : {}),
+      // Without --effort a restarted session runs at your default, not at its old effort (section 4).
+      ...(choice.effort ? { effort: choice.effort } : {})
     })
     if (record) {
-      await library?.store.replace(projectId, session.id, restarted, model)
+      await library?.store.replace(projectId, session.id, restarted, choice)
     } else {
       // A chat keeps the name you gave it (#115).
-      await library?.store.replaceChat(projectId, session.id, restarted, model)
+      await library?.store.replaceChat(projectId, session.id, restarted, choice)
     }
     // The old session would list under the same name. Its conversation is kept by Claude Code.
     await this.options.runner.remove(session.id).catch(() => {})
@@ -681,19 +721,27 @@ export class AgentService {
     return next
   }
 
-  /** What an agent shows about its model: asked for, really running, and any change waiting. */
+  /**
+   * What an agent shows about its model and effort: asked for, really
+   * running, and any change waiting.
+   */
   private modelView(
     session: Pick<SessionInfo, 'id' | 'sessionId'>,
-    asked: string | null
-  ): Pick<AgentView, 'model' | 'pendingModel' | 'replaces'> {
-    const running = session.sessionId
-      ? (this.options.runningModel?.(session.sessionId) ?? null)
+    asked: ModelAndEffort
+  ): Pick<AgentView, 'modelLine' | 'asked' | 'pendingChange' | 'replaces'> {
+    const conversation = session.sessionId
+    const running = conversation
+      ? {
+          model: this.options.runningModel?.(conversation) ?? null,
+          effort: this.options.runningEffort?.(conversation) ?? null
+        }
       : null
     const change = this.modelChanges.get(session.id)
     const replaces = this.replaced.get(session.id)
     return {
-      model: modelLabel(asked, running),
-      pendingModel: change ? { model: change.model } : null,
+      modelLine: modelLine(asked, running),
+      asked,
+      pendingChange: change ? change.choice : null,
       ...(replaces ? { replaces } : {})
     }
   }
@@ -720,9 +768,7 @@ export class AgentService {
       this.emit(projectId)
       // The prompt was answered or closed. Try the chat once; if the folder is
       // still not trusted (No is the default answer), say so and stop there.
-      void this.newChat(projectId, { promptForTrust: false, model: this.trustModel }).catch(
-        () => {}
-      )
+      void this.newChat(projectId, { promptForTrust: false, ...this.trustChoice }).catch(() => {})
       return
     }
     if (this.selected) this.emit(this.selected)
@@ -867,7 +913,10 @@ export class AgentService {
             badge: described?.label ?? 'starting',
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped: session?.status === null,
-            ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, agent.model),
+            ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, {
+              model: agent.model,
+              effort: agent.effort
+            }),
             canChangeModel: pair.status === 'running' && session !== undefined
           }
         ]
@@ -986,6 +1035,11 @@ export class UnknownAgentError extends Error {
     super(message)
     this.name = 'UnknownAgentError'
   }
+}
+
+/** A model and effort as an error message names them: "opus, high effort". */
+function describeChoice({ model, effort }: ModelAndEffort): string {
+  return `${model ?? 'your default model'}, ${effort ? `${effort} effort` : 'your default effort'}`
 }
 
 function escape(text: string): string {

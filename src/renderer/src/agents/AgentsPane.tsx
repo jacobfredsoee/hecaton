@@ -8,7 +8,10 @@ import {
   type PairAgentsView,
   type QueuedPairView
 } from '../../../shared/agents'
+import type { Effort } from '../../../shared/effort'
+import { pendingLine } from '../../../shared/models'
 import { placeInLine, waitsForText } from '../../../shared/pairs'
+import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
@@ -44,13 +47,18 @@ export function AgentsPane({
   const [menuOpen, setMenuOpen] = useState(false)
   /** The model for the next new agent; empty for the role's own, or your default (#39). */
   const [newModel, setNewModel] = useState('')
-  const chosenModel = (): { model?: string } | null => {
+  /** The effort for the next new agent; null for the role's own, or your default (#103). */
+  const [newEffort, setNewEffort] = useState<Effort | null>(null)
+  const chosenModel = (): { model?: string; effort?: Effort } | null => {
     const problem = modelProblem(newModel)
     if (problem) {
       setError(problem)
       return null
     }
-    return newModel.trim() ? { model: newModel.trim() } : {}
+    return {
+      ...(newModel.trim() ? { model: newModel.trim() } : {}),
+      ...(newEffort ? { effort: newEffort } : {})
+    }
   }
 
   const newRoleAgent = async (role: string): Promise<void> => {
@@ -120,6 +128,15 @@ export function AgentsPane({
               value={newModel}
               placeholder="Default"
               onChange={setNewModel}
+            />
+          </div>
+          <div className="agents-menu-model">
+            <label htmlFor="new-agent-effort">Effort</label>
+            <EffortSelect
+              id="new-agent-effort"
+              value={newEffort}
+              defaultLabel="Default"
+              onChange={setNewEffort}
             />
           </div>
           <div className="agents-menu-items" role="menu" aria-label="New agent">
@@ -450,7 +467,7 @@ function PairGroup({
             changing !== agent.sessionId ? (
               <div className="agent-actions">
                 <button type="button" onClick={() => setChanging(agent.sessionId)}>
-                  Model
+                  Model and effort
                 </button>
               </div>
             ) : null}
@@ -640,7 +657,7 @@ function AgentRow({
           ) : null}
           {selected && agent.canChangeModel ? (
             <button type="button" onClick={() => setChanging(true)}>
-              Model
+              Model and effort
             </button>
           ) : null}
           {selected && agent.canRename && !renaming ? (
@@ -741,22 +758,25 @@ function NameField({
   )
 }
 
-/** The model an agent runs, and a change waiting for it to be idle (#39). */
+/**
+ * The model and effort an agent runs, "Opus 5.5, high effort", and a change
+ * waiting for it to be idle (#39, #103).
+ */
 function ModelLine({ agent }: { agent: AgentView }): JSX.Element | null {
-  if (!agent.model && !agent.pendingModel) return null
-  const pending = agent.pendingModel
-    ? `Restarts on ${agent.pendingModel.model ?? 'your default model'} when idle`
-    : null
+  if (!agent.modelLine && !agent.pendingChange) return null
+  const pending = agent.pendingChange ? pendingLine(agent.asked, agent.pendingChange) : null
   return (
     <p className="agent-model" aria-label={`Model of ${agent.label}`}>
-      {[agent.model, pending].filter(Boolean).join('. ')}
+      {[agent.modelLine, pending].filter(Boolean).join('. ')}
     </p>
   )
 }
 
 /**
- * Restarts an agent on another model, on the same conversation (#39). The
- * main process does it now if the agent is idle, and otherwise once it is.
+ * Restarts an agent on another model or effort, on the same conversation
+ * (#39, #103). It starts from what the agent was asked to run on, so changing
+ * one keeps the other. The main process does it now if the agent is idle, and
+ * otherwise once it is.
  */
 function ModelChanger({
   agent,
@@ -767,7 +787,8 @@ function ModelChanger({
   projectId: string
   onDone(): void
 }): JSX.Element {
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(agent.asked.model ?? '')
+  const [effort, setEffort] = useState<Effort | null>(agent.asked.effort)
   const [problem, setProblem] = useState<string | null>(null)
   const id = `model-${agent.sessionId}`
   const change = async (): Promise<void> => {
@@ -779,7 +800,8 @@ function ModelChanger({
     const result = await window.hecaton.request('agents.changeModel', {
       projectId,
       sessionId: agent.sessionId,
-      model: value.trim() || null
+      model: value.trim() || null,
+      effort
     })
     if (!result.ok) {
       setProblem(result.error.message)
@@ -788,20 +810,31 @@ function ModelChanger({
     onDone()
   }
   return (
-    <div className="confirm-inline" role="dialog" aria-label={`Model for ${agent.label}`}>
+    <div
+      className="confirm-inline"
+      role="dialog"
+      aria-label={`Model and effort for ${agent.label}`}
+    >
       <p>
-        Restart {agent.label} on another model? It keeps its conversation. If it is working or
-        waiting for you, it restarts once it is idle.
+        Restart {agent.label} on another model or effort? It keeps its conversation. If it is
+        working or waiting for you, it restarts once it is idle.
       </p>
       <label htmlFor={id}>Model</label>
       <ModelInput id={id} value={value} placeholder="Default" onChange={setValue} />
+      <label htmlFor={`effort-${agent.sessionId}`}>Effort</label>
+      <EffortSelect
+        id={`effort-${agent.sessionId}`}
+        value={effort}
+        defaultLabel="Default"
+        onChange={setEffort}
+      />
       {problem ? (
         <p className="agents-error" role="alert">
           {problem}
         </p>
       ) : null}
       <button type="button" onClick={() => void change()}>
-        Restart on this model
+        Restart
       </button>
       <button type="button" onClick={onDone}>
         Cancel

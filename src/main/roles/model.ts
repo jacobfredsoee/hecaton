@@ -1,4 +1,6 @@
-// Which model an agent runs on (#39). Pure.
+// Which model an agent runs on (#39), and at which effort (#103). Pure.
+
+import type { Effort } from '../../shared/effort'
 
 export interface ModelSources {
   /** Chosen for this one agent, in New agent or when restarting it. */
@@ -20,4 +22,22 @@ export function chooseModel(sources: ModelSources): string | null {
     if (model) return model
   }
   return null
+}
+
+export interface EffortSources {
+  /** Chosen for this one agent, in New agent or when restarting it. */
+  agent?: Effort | null
+  /** The project's setting for the agent's role. */
+  project?: Effort | null
+  /** The role file's `effort` fact. */
+  roleFile?: Effort | null
+}
+
+/**
+ * The effort to start an agent at, in the same order as the model: the choice
+ * for this agent, the project's setting for its role, the role file. Null
+ * means your Claude Code default: no --effort is passed.
+ */
+export function chooseEffort(sources: EffortSources): Effort | null {
+  return sources.agent ?? sources.project ?? sources.roleFile ?? null
 }

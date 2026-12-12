@@ -1,8 +1,9 @@
-// A team's make-up: which roles take part, on which model each, and which kind
+// A team's make-up: which roles take part, on which model and effort each, and which kind
 // of checkout (decision 23). In the beta the app writes this default one;
 // later a taskmaster writes it per issue, and carrying it out stays the same.
 
-import { chooseModel } from '../roles/model'
+import type { Effort } from '../../shared/effort'
+import { chooseEffort, chooseModel } from '../roles/model'
 import type { RoleFacts } from '../roles/format'
 import type { Assignment } from './record'
 
@@ -14,12 +15,14 @@ export interface AssignmentInput {
   mainCheckoutInUse: boolean
   /** The project's model per role (#39). */
   roleModels?: Readonly<Record<string, string>>
+  /** The project's effort per role (#103). */
+  roleEfforts?: Readonly<Record<string, Effort>>
 }
 
 /**
  * The default assignment: every built-in role that belongs to an issue and is
  * started by the app, those that do the work before those whose approval
- * counts, on the default model. The main checkout when the project allows it
+ * counts, on the model and effort the project or role file gives, else the default. The main checkout when the project allows it
  * and no other team has it; otherwise a worktree.
  */
 export function defaultAssignment(input: AssignmentInput): Assignment {
@@ -33,7 +36,8 @@ export function defaultAssignment(input: AssignmentInput): Assignment {
     // The project's setting for the role, then the role file; null for the default.
     .map((role) => ({
       role: role.name,
-      model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model })
+      model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model }),
+      effort: chooseEffort({ project: input.roleEfforts?.[role.name], roleFile: role.effort })
     }))
   return {
     roles,

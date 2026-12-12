@@ -9,7 +9,8 @@
 // move on, or leave the queue, as those blockers close or lose their pair
 // (#117).
 
-import type { ModelRestart } from '../sessions/agents'
+import type { ModelAndEffort } from '../../shared/models'
+import { whenToRestart, type ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
@@ -172,7 +173,7 @@ type Pending =
       kind: 'model'
       pairId: string
       agentId: string
-      model: string | null
+      choice: ModelAndEffort
       done(result: ModelRestart): void
     }
 
@@ -647,6 +648,7 @@ export class PairService {
       roles: this.options.roles(),
       firstPairUsesMainCheckout: project.settings.firstPairUsesMainCheckout,
       roleModels: project.settings.roleModels,
+      roleEfforts: project.settings.roleEfforts,
       mainCheckoutInUse: store
         .all()
         .some(
@@ -699,10 +701,11 @@ export class PairService {
       assignment,
       slot: null,
       branch: null,
-      agents: assignment.roles.map(({ role: name, model }) => ({
+      agents: assignment.roles.map(({ role: name, model, effort }) => ({
         id: agentId(name, 1),
         role: name,
         model,
+        effort,
         sessionName: pairSessionName(projectId, repo.name, issue.number, name),
         sessionId: null,
         startedAt: null,
@@ -784,7 +787,8 @@ export class PairService {
           kickoff: continued ? continueKickoff(issue.key, branch) : workerKickoff(issue.key),
           briefFile,
           allowedTools: [reportAllowRule(this.options.reportRuntime)],
-          ...(agent.model ? { model: agent.model } : {})
+          ...(agent.model ? { model: agent.model } : {}),
+          ...(agent.effort ? { effort: agent.effort } : {})
         })
         agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
@@ -1087,7 +1091,8 @@ export class PairService {
       kickoff: restartKickoff(record.issueKey, pr),
       briefFile,
       allowedTools: [reportAllowRule(this.options.reportRuntime)],
-      ...(agent.model ? { model: agent.model } : {})
+      ...(agent.model ? { model: agent.model } : {}),
+      ...(agent.effort ? { effort: agent.effort } : {})
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -1102,28 +1107,29 @@ export class PairService {
   }
 
   /**
-   * Restarts a running pair's agent on another model (#39), in the pair's own
-   * run: its session is stopped and started again on the same conversation,
-   * with the same brief and the new --model. Only when the session is idle or
-   * stopped by a fresh look; otherwise the answer is `not-idle`. Null is your
-   * Claude Code default. The model is kept on the agent in the team's record,
-   * so a later restart uses it too.
+   * Restarts a running pair's agent on another model or effort (#39, #103),
+   * in the pair's own run: its session is stopped and started again on the
+   * same conversation, with the same brief and the new --model and --effort.
+   * Only when the session is idle or stopped by a fresh look; otherwise the
+   * answer is `not-idle`. Null is your Claude Code default. The model and
+   * effort are kept on the agent in the team's record, so a later restart
+   * uses them too.
    */
   restartOnModel(
     projectId: string,
     pairId: string,
     agentId: string,
-    model: string | null
+    choice: ModelAndEffort
   ): Promise<ModelRestart> {
     return new Promise((done) =>
-      this.enqueue(projectId, { kind: 'model', pairId, agentId, model, done })
+      this.enqueue(projectId, { kind: 'model', pairId, agentId, choice, done })
     )
   }
 
   private async restartAgentOnModel(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    request: { pairId: string; agentId: string; model: string | null },
+    request: { pairId: string; agentId: string; choice: ModelAndEffort },
     store: PairStore
   ): Promise<ModelRestart> {
     const refuse = (reason: string): ModelRestart => ({ result: 'refused', reason })
@@ -1135,8 +1141,9 @@ export class PairService {
     const session = (await this.options.runner.list()).find(
       (candidate) => candidate.id === agent.sessionId
     )
-    if (!session) return refuse('Its session is gone. Restart it first.')
-    if (session.status !== 'idle' && session.status !== null) return { result: 'not-idle' }
+    const when = whenToRestart(session)
+    if (when === 'gone' || !session) return refuse('Its session is gone. Restart it first.')
+    if (when === 'pending') return { result: 'not-idle' }
     if (!session.sessionId) return refuse('Claude Code did not say which conversation it holds.')
     // The brief is not part of the conversation, so it is given again.
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
@@ -1150,7 +1157,8 @@ export class PairService {
       resume: session.sessionId,
       briefFile,
       allowedTools: [reportAllowRule(this.options.reportRuntime)],
-      ...(request.model ? { model: request.model } : {})
+      ...(request.choice.model ? { model: request.choice.model } : {}),
+      ...(request.choice.effort ? { effort: request.choice.effort } : {})
     })
     const now = (this.options.now ?? Date.now)()
     const latest = store.get(record.id) ?? record
@@ -1158,7 +1166,13 @@ export class PairService {
       ...latest,
       agents: latest.agents.map((candidate) =>
         candidate.id === agent.id
-          ? { ...candidate, sessionId, model: request.model, startedAt: now }
+          ? {
+              ...candidate,
+              sessionId,
+              model: request.choice.model,
+              effort: request.choice.effort,
+              startedAt: now
+            }
           : candidate
       )
     })
@@ -1167,7 +1181,8 @@ export class PairService {
     await appendAppEvent(this.options.paths.eventLog(projectId, record.id), 'model-changed', {
       agent: agent.id,
       sessionId,
-      model: request.model
+      model: request.choice.model,
+      effort: request.choice.effort
     }).catch(() => {})
     this.options.onChange(projectId)
     return { result: 'restarted', sessionId }
@@ -1604,7 +1619,8 @@ export class PairService {
         kickoff: reviewerKickoff(start.pr, record.issueKey),
         briefFile,
         allowedTools: [reportAllowRule(this.options.reportRuntime)],
-        ...(agent.model ? { model: agent.model } : {})
+        ...(agent.model ? { model: agent.model } : {}),
+        ...(agent.effort ? { effort: agent.effort } : {})
       })
       const latest = store.get(record.id) ?? current
       await store.put({

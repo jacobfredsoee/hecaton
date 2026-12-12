@@ -121,10 +121,10 @@ test('keeps the name across a model change, a restart from Done and of the app, 
     await expect(chat).toContainText('idle')
 
     // Restarted on another model: a new session, the same name.
-    await pane.getByRole('button', { name: 'Model', exact: true }).click()
-    const dialog = pane.getByRole('dialog', { name: 'Model for Mirror figure' })
+    await pane.getByRole('button', { name: 'Model and effort', exact: true }).click()
+    const dialog = pane.getByRole('dialog', { name: 'Model and effort for Mirror figure' })
     await dialog.getByLabel('Model').fill('sonnet')
-    await dialog.getByRole('button', { name: 'Restart on this model' }).click()
+    await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
     // The old session is removed once the new one runs.
     await expect
       .poll(() => scenario.sessions().map(({ name, model }) => ({ name, model })))

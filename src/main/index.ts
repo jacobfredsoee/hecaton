@@ -75,7 +75,7 @@ void startResolvingEnvironment().then((resolved) => {
 let agents: AgentService | undefined
 
 const terminals = new TerminalManager(spawnPty, {
-  data: (id, data) => emitEvent('terminal.data', { id, data }),
+  data: (id, data, offset) => emitEvent('terminal.data', { id, data, offset }),
   exit: (id, exitCode, signal) => {
     emitEvent('terminal.exit', { id, exitCode, signal })
     agents?.terminalExited(id)
@@ -163,7 +163,7 @@ void app.whenReady().then(async () => {
   const usage = new UsageService({
     dir: paths.usageDir,
     onChange: (view) => emitEvent('usage.changed', view),
-    // The model each agent really runs shows on the agent (#39).
+    // The model and effort each agent really runs show on the agent (#39, #103).
     onModels: () => {
       const selected = registry.projects?.state().selectedProjectId
       if (selected) onRolesChanged.agents?.notify(selected)
@@ -296,9 +296,10 @@ void app.whenReady().then(async () => {
     },
     project: findProject,
     runningModel: (conversationId) => usage.runningModel(conversationId),
-    restartPairAgentOnModel: (projectId, pairId, agentId, model): Promise<ModelRestart> =>
+    runningEffort: (conversationId) => usage.runningEffort(conversationId),
+    restartPairAgentOnModel: (projectId, pairId, agentId, choice): Promise<ModelRestart> =>
       services.pairs
-        ? services.pairs.restartOnModel(projectId, pairId, agentId, model)
+        ? services.pairs.restartOnModel(projectId, pairId, agentId, choice)
         : Promise.resolve({ result: 'refused', reason: 'Pairs are not ready yet.' }),
     onChange: (view) => {
       emitEvent('agents.changed', view)
@@ -485,7 +486,12 @@ void app.whenReady().then(async () => {
       usage,
       layout,
       roleList: () =>
-        roleLibrary.roles.roles.map(({ name, title, model }) => ({ name, title, model })),
+        roleLibrary.roles.roles.map(({ name, title, model, effort }) => ({
+          name,
+          title,
+          model,
+          effort
+        })),
       openRolesFolder: async () => {
         const dir = join(paths.root, 'roles')
         await ensureExample(dir)

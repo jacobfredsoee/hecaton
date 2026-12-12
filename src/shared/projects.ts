@@ -32,6 +32,8 @@ export interface ProjectsState {
   selectedProjectId: string | null
 }
 
+import type { Effort } from './effort'
+
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
 /** A project's settings: design section 6. */
@@ -52,6 +54,12 @@ export interface ProjectSettings {
    * role file's model, or your Claude Code default (#39).
    */
   roleModels: Record<string, string>
+  /**
+   * The effort each role runs at in this project, by role name (#103). It
+   * overrides the role file; a role left out uses the role file's effort, or
+   * your Claude Code default.
+   */
+  roleEfforts: Record<string, Effort>
 }
 
 export type SettingsField = keyof ProjectSettings

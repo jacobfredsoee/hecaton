@@ -19,7 +19,16 @@ const paths = {
 } as AppPaths
 
 function agent(id: string, role: string, token: string): PairRecord['agents'][number] {
-  return { id, role, model: null, sessionName: `s-${id}`, sessionId: null, startedAt: null, token }
+  return {
+    id,
+    role,
+    model: null,
+    effort: null,
+    sessionName: `s-${id}`,
+    sessionId: null,
+    startedAt: null,
+    token
+  }
 }
 
 function record(

@@ -4,6 +4,7 @@
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
+import { EFFORT_LEVELS } from '../../shared/effort'
 import type { LabelFilter } from '../../shared/issues'
 import type { ProjectSettings, ProjectsState, ProjectView } from '../../shared/projects'
 import { slugify } from '../../shared/slug'
@@ -19,7 +20,8 @@ export const settingsSchema = z.object({
   reviewTokenFile: z.string().optional(),
   hiddenLabels: z.array(z.string()).default([]),
   maxRounds: z.number().int().min(1).max(20).default(3),
-  roleModels: z.record(z.string(), z.string()).default({})
+  roleModels: z.record(z.string(), z.string()).default({}),
+  roleEfforts: z.record(z.string(), z.enum(EFFORT_LEVELS)).default({})
 })
 
 export type { ProjectSettings }

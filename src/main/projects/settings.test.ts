@@ -12,7 +12,8 @@ const DEFAULTS: ProjectSettings = {
   firstPairUsesMainCheckout: false,
   hiddenLabels: [],
   maxRounds: 3,
-  roleModels: {}
+  roleModels: {},
+  roleEfforts: {}
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -185,6 +186,41 @@ describe('checkTokenFile', () => {
         ok: false,
         errors: { roleModels: '"Not A Role" is not a role name.' }
       })
+    })
+  })
+
+  describe('the effort per role (#103)', () => {
+    const files = privateFile
+
+    it('keeps an effort per role and leaves out a role left at Default', () => {
+      const check = checkSettings(
+        { ...DEFAULTS, roleEfforts: { reviewer: 'high', worker: ' low ', planner: '' } },
+        files
+      )
+      expect(check).toMatchObject({
+        ok: true,
+        settings: { roleEfforts: { reviewer: 'high', worker: 'low' } }
+      })
+    })
+
+    it.each(['huge', 'High', 'auto'])(
+      'refuses %s, as only the five levels are accepted',
+      (effort) => {
+        expect(
+          checkSettings({ ...DEFAULTS, roleEfforts: { worker: effort } }, files)
+        ).toMatchObject({
+          ok: false,
+          errors: {
+            roleEfforts: `"${effort}" is not an effort level. Use low, medium, high, xhigh or max.`
+          }
+        })
+      }
+    )
+
+    it('refuses a role name that is not one', () => {
+      expect(
+        checkSettings({ ...DEFAULTS, roleEfforts: { 'Not A Role': 'high' } }, files)
+      ).toMatchObject({ ok: false, errors: { roleEfforts: '"Not A Role" is not a role name.' } })
     })
   })
 })
