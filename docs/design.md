@@ -1137,21 +1137,24 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ## 16. The window
 
 ```
-[ memini ] [ finansberegner ] [ + ]                        settings
------------+------------------------------------+------------------
- AGENTS    | #556 Mirror figure - worker        | ISSUES
-           | +--------------------------------+ |
- Chat 1    | |                                | | RUNNING
-           | |                                | |  #556 Mirror figure
- #556      | |   live Claude Code terminal    | |
- * worker  | |                                | | READY
-   NEEDS U | |                                | |  #564 Detailed map
-   reviewer| |                                | |      [Start]
-   waiting | +--------------------------------+ |  #543 Check-in
-           | "Include archived rows?"           |      [Start]
-           | PR #571  CI ok  round 1            | BLOCKED
-           | started > PR opened > review > ... |  #547 (by #540)
-           | [Stop]  [Merge] auto [ ]           |
+[ memini ] [ finansberegner ] [ + ]                                    settings
+-----------+------------------------------------+------------------------------
+ AGENTS    | #556 Mirror figure - worker        | +--------------------------+
+           | +--------------------------------+ | | ~/code/memini   [Rescan] |
+ Chat 1    | |                                | | | (fredsoe-io/memini main) |
+           | |                                | | +--------------------------+
+ #556      | |   live Claude Code terminal    | | ISSUES
+ * worker  | |                                | |
+   NEEDS U | |                                | | RUNNING
+   reviewer| |                                | |  #556 Mirror figure
+   waiting | +--------------------------------+ |
+           | "Include archived rows?"           | READY
+           | PR #571  CI ok  round 1            |  #564 Detailed map
+           | started > PR opened > review > ... |      [Start]
+           | [Stop]  [Merge] auto [ ]           |  #543 Check-in
+           |                                    |      [Start]
+           |                                    | BLOCKED
+           |                                    |  #547 (by #540)
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
@@ -1175,8 +1178,17 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   name. Under it, a strip with the pair's question if any, whether it is stuck
   and on which gate, pull request state, round, timeline, gates and actions.
   Or the selected issue, in its place (#85).
-- **Right:** the issue list in the groups from section 8, with its label
-  filter next to **Refresh**. A queued issue is under **Queued** with its place
+- **Right:** on top, a box with the project's base folder, **Rescan**, and
+  its repos, each with its default branch, then the folders that cannot be
+  used, with why (#111). It stays in place while the list scrolls under it.
+  When the pane is narrow, a long path is cut at the start, so the project's
+  own folder stays in sight (the full path is on hover), and the repos wrap
+  onto more lines. The box takes at most 40% of the pane's height and scrolls
+  on its own past that, so a project with many repos leaves room for the
+  list. With no project added, it says how to add one. Under it, the issue
+  list in the groups from section 8, with its label filter next to
+  **Refresh**. Nothing in the pane scrolls sideways: long words, such as a URL
+  in an error from `gh`, wrap. A queued issue is under **Queued** with its place
   in line. When Start queues an issue, its result says so and gives the place
   instead of an error (#100).
 

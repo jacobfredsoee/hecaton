@@ -63,7 +63,7 @@ body,
 
 .app {
   display: grid;
-  grid-template-rows: 36px auto 1fr 24px;
+  grid-template-rows: 36px 1fr 24px;
   height: 100%;
 }
 
@@ -164,36 +164,55 @@ body,
   margin-right: 6px;
 }
 
-.project-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  min-height: 30px;
-  padding: 4px 12px;
-  background: var(--bg-pane);
-  border-bottom: 1px solid var(--border);
+.project-box {
+  flex-shrink: 0;
+  /* A project with many repos does not push the issue list out of the pane. */
+  max-height: 40%;
+  margin-bottom: 12px;
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   font-size: 12px;
 }
 
+.project-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
+ * A long path is cut at the start, so its end (the project's own folder) stays
+ * in sight: this element is right-to-left, so it overflows on the left, and the path
+ * inside it stays left-to-right (#111).
+ */
 .project-folder {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
   color: var(--text-muted);
 }
 
 .repo-list {
   display: flex;
-  flex-basis: 100%;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .repo {
+  max-width: 100%;
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
+  overflow-wrap: anywhere;
 }
 
 .repo-branch {
@@ -206,7 +225,7 @@ body,
 }
 
 .rescan {
-  margin-left: auto;
+  flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 2px 8px;
@@ -452,6 +471,8 @@ body,
   border-radius: 4px;
   color: var(--warning);
   font-size: 12px;
+  /* A URL in an error from gh is one long word: wrap it, so the list never scrolls sideways. */
+  overflow-wrap: anywhere;
 }
 
 .issue-group + .issue-group {
