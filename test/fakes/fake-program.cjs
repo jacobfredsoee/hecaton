@@ -1,7 +1,7 @@
 'use strict'
-// A fake command-line program for tests. `test/fakes/bin/claude` and
-// `test/fakes/bin/gh` run this. It reads the scenario folder named by
-// HECATON_FAKE_DIR:
+// A fake command-line program for tests. `test/fakes/bin/claude`,
+// `test/fakes/bin/gh` and `test/fakes/bin/caffeinate` run this. It reads the
+// scenario folder named by HECATON_FAKE_DIR:
 //
 //   <dir>/<program>.json  a list of rules. The first rule that matches the
 //                         arguments decides the output:
@@ -46,6 +46,10 @@
 // report is run with the real report command from the session's brief, the
 // way an agent would, and the session then finishes its turn (idle). Steps
 // that ran are kept in <dir>/claude-script-done.json.
+//
+// The fake `caffeinate` (#114) keeps nothing awake. Like `caffeinate -i -w
+// <pid>`, it runs until the process <pid> ends or it is stopped. While it runs
+// it is listed in <dir>/caffeinate/<its own pid>.json with its arguments.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -69,6 +73,7 @@ function main(program) {
 
   const rule = loadRules(dir, program).find((candidate) => matches(candidate, args))
   if (!rule && program === 'claude' && fakeSessions(dir, args)) return
+  if (!rule && program === 'caffeinate' && fakeCaffeinate(dir, args)) return
   if (!rule && fakeDefaults(dir, program, args)) return
   if (!rule) {
     fs.writeSync(2, `fake ${program}: no rule for arguments ${JSON.stringify(args)}\n`)
@@ -379,6 +384,41 @@ function reportCommand(briefFile) {
   if (any) words.push(word)
   const end = words.indexOf('--token') + 2
   return words.slice(1, end)
+}
+
+// Runs like `caffeinate -w <pid>`: until the process <pid> ends, or until a
+// signal stops it. It is listed in <dir>/caffeinate/ while it runs.
+function fakeCaffeinate(dir, args) {
+  const at = args.indexOf('-w')
+  const watched = at === -1 ? null : Number(args[at + 1])
+  const runningDir = path.join(dir, 'caffeinate')
+  fs.mkdirSync(runningDir, { recursive: true })
+  const file = path.join(runningDir, `${process.pid}.json`)
+  writeAtomic(file, JSON.stringify({ pid: process.pid, args }))
+  const unlist = () => fs.rmSync(file, { force: true })
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+    process.once(signal, () => {
+      unlist()
+      // Ends by the signal, as the real one does.
+      process.kill(process.pid, signal)
+    })
+  }
+  setInterval(() => {
+    if (watched !== null && !isRunning(watched)) {
+      unlist()
+      process.exit(0)
+    }
+  }, 100)
+  return true
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
 }
 
 function readStdin() {

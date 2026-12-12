@@ -1,6 +1,14 @@
 // Test helpers around the fake programs in test/fakes/.
 
-import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
@@ -60,6 +68,8 @@ export interface FakeScenario {
   briefs(): Record<string, string>
   /** Every line typed into a fake session through `claude attach`, in order. */
   typed(): { id: string; name: string; line: string }[]
+  /** The fake `caffeinate` processes that run now (#114). */
+  caffeinates(): { pid: number; args: string[] }[]
   cleanup(): void
 }
 
@@ -154,7 +164,36 @@ export function createFakeScenario(
         .filter(Boolean)
         .map((line) => JSON.parse(line) as { id: string; name: string; line: string })
     },
+    caffeinates: () => {
+      const running = join(dir, 'caffeinate')
+      let names: string[]
+      try {
+        names = readdirSync(running)
+      } catch {
+        return []
+      }
+      const entries: { pid: number; args: string[] }[] = []
+      for (const name of names.filter((candidate) => candidate.endsWith('.json'))) {
+        try {
+          entries.push(JSON.parse(readFileSync(join(running, name), 'utf8')))
+        } catch {
+          // It ended meanwhile.
+        }
+      }
+      // One that was killed outright could not take itself off the list.
+      return entries.filter((entry) => isRunning(entry.pid))
+    },
     cleanup: () => rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Whether a process with this id runs. */
+export function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
 
