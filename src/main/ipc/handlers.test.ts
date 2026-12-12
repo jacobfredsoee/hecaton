@@ -11,6 +11,7 @@ import { AgentService } from '../sessions/agents'
 import { SlotManager } from '../checkouts/slots'
 import { PairService } from '../pairs/service'
 import { appPaths } from '../platform/paths'
+import { LayoutStore } from '../layout/store'
 import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
@@ -116,7 +117,8 @@ function setup(
       onChange: () => {},
       onOpen: () => {}
     }),
-    usage: new UsageService({ dir: join(dataDir, 'usage'), onChange: () => {} })
+    usage: new UsageService({ dir: join(dataDir, 'usage'), onChange: () => {} }),
+    layout: new LayoutStore(join(dataDir, 'layout.json'))
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
@@ -206,6 +208,32 @@ describe('terminal requests', () => {
       ok: false,
       error: { code: 'invalid-argument' }
     })
+  })
+})
+
+describe('layout requests', () => {
+  it('starts with the default widths and keeps new ones', async () => {
+    const { request } = setup()
+    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 240, issues: 320 } })
+    expect(await request('layout.setPaneWidths', { agents: 300, issues: 480 })).toEqual({
+      ok: true,
+      value: { agents: 300, issues: 480 }
+    })
+    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 300, issues: 480 } })
+  })
+
+  it.each([
+    ['a width below the minimum', { agents: 20, issues: 320 }],
+    ['a fractional width', { agents: 240.5, issues: 320 }],
+    ['a missing pane', { agents: 240 }],
+    ['an unknown pane', { agents: 240, issues: 320, terminal: 500 }]
+  ])('rejects %s', async (_name, arg) => {
+    const { request } = setup()
+    expect(await request('layout.setPaneWidths', arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 240, issues: 320 } })
   })
 })
 

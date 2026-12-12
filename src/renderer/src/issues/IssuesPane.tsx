@@ -12,7 +12,7 @@ export function IssuesPane({ projectId }: IssuesPaneProps): JSX.Element {
   const loading = view?.repos.some((repo) => repo.loading) ?? false
 
   return (
-    <section className="pane pane-issues" aria-labelledby="issues-heading">
+    <section id="pane-issues" className="pane pane-issues" aria-labelledby="issues-heading">
       <div className="pane-header">
         <h2 id="issues-heading" className="pane-title">
           Issues

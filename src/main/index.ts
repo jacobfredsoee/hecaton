@@ -20,6 +20,7 @@ import { IssueListService } from './forge/issue-list'
 import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
+import { LayoutStore } from './layout/store'
 import { createHandlers } from './ipc/handlers'
 import {
   ensurePrivateDir,
@@ -402,6 +403,10 @@ void app.whenReady().then(async () => {
     store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
   )
 
+  // The side pane widths, read before the window asks for them (#75).
+  const layout = new LayoutStore(paths.layoutFile)
+  await layout.load().catch((error: unknown) => console.error('Loading the layout failed:', error))
+
   const page = appPage()
   registerIpc(
     createHandlers({
@@ -416,6 +421,7 @@ void app.whenReady().then(async () => {
       pairs: pairService,
       needs,
       usage,
+      layout,
       roleList: () =>
         roleLibrary.roles.roles.map(({ name, title, model }) => ({ name, title, model })),
       openRolesFolder: async () => {
