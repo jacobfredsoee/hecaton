@@ -1419,7 +1419,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
-    [ (chat) ]                                                    [  (cup)   ]
+    [  (chat)  ]                                                  [  (cup)   ]
     [Generalist]                                                  [Keep awake]
  Model  opus
  Effort high
@@ -1485,7 +1485,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   same square, name included (`--bar-icon-size`, 68 px): about as tall as the
   button was before, so the bar does not grow, and just big enough that
   "Generalist" and "Keep awake" fit on one line at 11 px on macOS. The
-  square drawing (48 by 48) takes the button's width less the border, and
+  square drawing (48 by 48) takes the height the name leaves, centred, and
   the name is under it (#141). A type's square sits centred above its Model
   and Effort, which keep the column's width (`--agent-column-width`), so the
   three form one column. The colours are variables in `styles.css`, and each
