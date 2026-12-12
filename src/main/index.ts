@@ -13,6 +13,7 @@ import { isActive } from './pairs/record'
 import { RoleLibrary } from './roles/loader'
 import { emitEvent, registerIpc } from './ipc'
 import { IssueListService } from './forge/issue-list'
+import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { createHandlers } from './ipc/handlers'
@@ -138,23 +139,40 @@ void app.whenReady().then(async () => {
       void services.pairs?.reconcile(projectId)
     }
   })
-  // Every project's pairs move on, not only the selected one's. A project in
-  // the background with a running pair has its issue list fetched once a
-  // minute too, so its Blockers gate, and auto-merge, do not wait for you.
+  // Every project's pairs move on, not only the selected one's. Issue lists
+  // are fetched as issueRefreshDue says: the selected project's every minute
+  // while the window is focused, and any project with a running pair once a
+  // minute, so its Blockers gate, and auto-merge, do not wait for you.
   const issuesFetchedAt = new Map<string, number>()
+  const refreshIssuesIfDue = (
+    projectId: string,
+    trigger: 'tick' | 'focus',
+    runningPair: boolean
+  ): void => {
+    const now = Date.now()
+    const due = issueRefreshDue({
+      trigger,
+      focused: BrowserWindow.getFocusedWindow() !== null,
+      selected: projectId === (registry.projects?.state().selectedProjectId ?? null),
+      runningPair,
+      lastFetchAt: issuesFetchedAt.get(projectId) ?? null,
+      now
+    })
+    if (!due) return
+    issuesFetchedAt.set(projectId, now)
+    void services.issues?.refresh(projectId)
+  }
   const reconcileAll = (): void => {
     const pairService = services.pairs
     if (!pairService) return
-    const selected = registry.projects?.state().selectedProjectId ?? null
     for (const project of registry.projects?.state().projects ?? []) {
       void pairService.records(project.id).then((records) => {
         follower.sync(project.id, records)
-        const running = records.some((record) => record.status === 'running')
-        const fetchedAt = issuesFetchedAt.get(project.id) ?? 0
-        if (running && project.id !== selected && Date.now() - fetchedAt >= 60_000) {
-          issuesFetchedAt.set(project.id, Date.now())
-          void services.issues?.refresh(project.id)
-        }
+        refreshIssuesIfDue(
+          project.id,
+          'tick',
+          records.some((record) => record.status === 'running')
+        )
         return pairService.reconcile(project.id)
       })
     }
@@ -299,7 +317,10 @@ void app.whenReady().then(async () => {
       const selected = state.projects.find((project) => project.id === state.selectedProjectId)
       const hidden = selected ? findProject(selected.id)?.settings.hiddenLabels : undefined
       const key = selected ? JSON.stringify([selected.id, selected.repos, hidden]) : ''
-      if (selected && key !== listedFor) void issues.refresh(selected.id)
+      if (selected && key !== listedFor) {
+        issuesFetchedAt.set(selected.id, Date.now())
+        void issues.refresh(selected.id)
+      }
       listedFor = key
       // Load the project's pair records before its agents and issues are shown.
       if (selected) {
@@ -334,22 +355,16 @@ void app.whenReady().then(async () => {
   const window = createMainWindow()
   shown.window = window
 
-  // The selected project's issues are fetched every minute and whenever the
-  // window comes back into focus, but not more than every 15 seconds.
-  let lastRefresh = 0
-  const refreshSelected = (minimumGapMs: number): void => {
-    const id = store.state().selectedProjectId
-    if (!id || Date.now() - lastRefresh < minimumGapMs) return
-    lastRefresh = Date.now()
-    void issues.refresh(id)
-  }
-  setInterval(() => refreshSelected(0), 60_000)
-
   // The reconciler also runs on a timer, not only when you press a button.
   const reconcileTimer = setInterval(reconcileAll, 10_000)
   app.on('will-quit', () => clearInterval(reconcileTimer))
   reconcileAll()
-  window.on('focus', () => refreshSelected(15_000))
+  // Coming back into focus fetches the selected project's issues, at least
+  // 15 seconds after the last fetch.
+  window.on('focus', () => {
+    const id = store.state().selectedProjectId
+    if (id) refreshIssuesIfDue(id, 'focus', false)
+  })
 
   // Sessions are watched from the start, so the app finds the ones from its last run.
   agentService.start()
