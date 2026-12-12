@@ -1,7 +1,8 @@
 // The agent types of the agent bar under the project tabs (#113). The bar
 // draws one icon per entry, with a model and an effort choice under it, so a
 // new type is one more entry here. The roles round adds the worker, the
-// reviewer and the others; for now there is general purpose, a chat.
+// reviewer, your own roles and the others; for now there is general purpose,
+// a chat, the one way to start a chat from the window (#139).
 
 /** A point in an emblem's drawing: x and y in its viewBox. */
 export type EmblemPoint = readonly [x: number, y: number]
@@ -88,8 +89,8 @@ const NEW_CHAT_ICON: AgentIcon = {
 }
 
 /**
- * What a click on a type's icon starts. A chat is a session with no role, the
- * same as New agent > Chat. A type with a role will add its own kind here.
+ * What a click on a type's icon starts. A chat is a session with no role. A
+ * type with a role will add its own kind here.
  */
 export type AgentStart = { kind: 'chat' }
 

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, newChat } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 /** A device attributes query (DA1), as Claude Code sends when it starts. */
@@ -34,9 +34,7 @@ test('a reload of the window shows what a terminal printed, once (#118)', async 
   const { app, page } = await launchApp({ scenario })
   try {
     await addProject(app, page, base.path)
-    const pane = page.getByRole('region', { name: 'Agents' })
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     await expect(visibleTerminal(page)).toContainText('Attached to hecaton-', SLOW)
     const [session] = scenario.sessions()
     if (!session) throw new Error('The chat has no session.')
@@ -93,9 +91,7 @@ test("a reload's new xterm does not answer the queries the old one answered (#12
   const { app, page } = await launchApp({ scenario })
   try {
     await addProject(app, page, base.path)
-    const pane = page.getByRole('region', { name: 'Agents' })
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     await expect(visibleTerminal(page)).toContainText('Attached to hecaton-', SLOW)
     const typed = (): string[] => scenario.typed().map(({ line }) => line)
 

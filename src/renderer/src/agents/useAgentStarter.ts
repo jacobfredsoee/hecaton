@@ -10,9 +10,9 @@ export interface StartChoice {
 }
 
 /**
- * Starting an agent, shared by New agent in the agents pane, the agent bar
- * (#113) and Talk about it in the issue view (#123), so all start a chat the
- * same way: the same checks, the new agent selected, the untrusted-folder
+ * Starting an agent, shared by the agent bar (#113), the trust row in the
+ * agents pane and Talk about it in the issue view (#123), so all start a chat
+ * the same way: the same checks, the new agent selected, the untrusted-folder
  * case, and a failure said in the agents pane.
  */
 export interface AgentStarter {
@@ -22,7 +22,6 @@ export interface AgentStarter {
   startingTalk: string | null
   /** Why the last start failed, for the agents pane to show. */
   error: string | null
-  setError(error: string | null): void
   /**
    * Starts a chat: a session with no role in the project's base folder. False
    * when it does not start: no project, a start already running, or a model
@@ -31,8 +30,6 @@ export interface AgentStarter {
   startChat(choice: StartChoice): boolean
   /** Starts the chat that waited for its folder to be trusted, on what it was asked to run on. */
   startTrustedChat(): boolean
-  /** Starts an agent with one of your own roles. False when it does not start, as for a chat. */
-  startRole(role: string, choice: StartChoice): boolean
   /**
    * Talk about it (#123): starts a talk about the issue, or opens the one it
    * has; the main process decides which. False when it does not start, as for a chat.
@@ -103,17 +100,6 @@ export function useAgentStarter(
     return started
   }
 
-  const startRole = (role: string, choice: StartChoice): boolean =>
-    start(choice, async (id, args) => {
-      const result = await window.hecaton.request('agents.newRole', {
-        projectId: id,
-        role,
-        ...args
-      })
-      if (!result.ok) return { error: result.error.message }
-      return { kind: 'agent', sessionId: result.value.sessionId }
-    })
-
   // A talk runs on your default model and effort; Model changes it afterwards.
   const startTalk = (issueKey: string): boolean =>
     start(
@@ -131,10 +117,8 @@ export function useAgentStarter(
     starting,
     startingTalk,
     error,
-    setError,
     startChat,
     startTrustedChat: () => startChat(lastChat.current),
-    startRole,
     startTalk
   }
 }

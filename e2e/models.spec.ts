@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp } from './launch'
-import { addProject, setup } from './pair-setup'
+import { addProject, agentBar, newChat, setup } from './pair-setup'
 
 // #39: the model an agent runs, and restarting it on another one.
 test('shows the model an agent runs, and restarts it on another once it is no longer busy', async () => {
@@ -18,10 +18,9 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     await addProject(app, page, work)
     const pane = page.getByRole('region', { name: 'Agents' })
 
-    // A chat on a model chosen in New agent.
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByLabel('Model').fill('opus')
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    // A chat on a model chosen under the agent bar's New chat icon (#139).
+    await agentBar(page).getByLabel('Model').fill('opus')
+    await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     const model = pane.getByLabel('Model of Chat 1')
