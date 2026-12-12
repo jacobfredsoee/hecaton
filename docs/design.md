@@ -443,7 +443,7 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). And the talks about issues (#123): session, session name, issue key, when it started, model and effort. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
@@ -735,6 +735,15 @@ in any other way, is listed under **Done** in the agents pane
   same agents are under Done.
 - A pure `agentGroup` decides: the session, and whether it is being restarted,
   in; the top list, Done or nowhere out.
+- **When it stopped (#150).** Claude Code's listing has no stop time, so the
+  app keeps one: the first listing that shows a session stopped that the
+  listing before showed running gives it the time of that listing. It is kept
+  by session id in `agents/<project>.json`, for every project, so it survives
+  a restart of the app. It is forgotten on Remove and on a **Model and
+  effort** change (a new session), cleared on Restart, and dropped once the
+  session runs again or is no longer listed. A session that stopped while the
+  app was closed, or before #150, has none. The pure `stopTimes` decides,
+  from the times kept, the listing before and this one.
 - A stopped pair still leaves the agents pane. Its agents are restarted from
   the pair ([section 11](#11-pair-lifecycle)).
 
@@ -1506,9 +1515,15 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   place in line ("1st in line") and **Remove**, then those waiting for their
   blockers, with "waits for #111, #103" instead of a place and **Remove**
   (#117), then any that left the queue without starting, with why (#100). A
-  collapsed **Done** group at the bottom holds the stopped agents first, then
-  the done pairs, and counts them together: "Done (3)". Each stopped agent
-  there has **Restart** (#102). A selected agent has **Model and effort**,
+  collapsed **Done** group at the bottom holds the stopped agents and the done
+  pairs, and counts them together: "Done (3)". Each stopped agent there has
+  **Restart** (#102). Done is one list sorted by when each one finished, the
+  oldest at the top, with chats, talks, agents of your own roles and pairs
+  mixed (#150). A pair finished at its record's `endedAt`; a chat, talk or
+  role agent when the app saw its session stop ([section 9](#9-sessions)),
+  or, with no stop time, at its `startedAt` from the listing. Ties go by
+  session name. The pure `doneOrder` decides in the main process, and the
+  view sends the order as `done`. A selected agent has **Model and effort**,
   which restarts it on another model or effort, and a chat, talk or role agent
   has **Stop**, or **Remove** once stopped. A selected chat also has
   **Rename**, and a double click on a chat's name does the same: the name turns
@@ -1518,6 +1533,16 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   default branch whose failed run holds pairs back is said at the top, once per
   failed run, with the pull requests it holds and a link to the run (#88).
   The pane's header is its title only: chats start from the agent bar (#139).
+- **The agents pane scrolls in its own areas (#150).** Nothing in it is ever
+  drawn outside it: the status bar and the terminal pane are never covered.
+  What runs (chats, pairs and queued pairs) takes the height it needs, and
+  scrolls in its own area when it needs more than the pane has. Closed, Done
+  is one line under it. Opened, Done fills the room left below what runs and
+  scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
+  the top of that area, so it closes again without scrolling back. An open
+  Done keeps room for that line and about four rows however much runs. The
+  scroll positions are kept while the list updates. Messages about missing
+  tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one

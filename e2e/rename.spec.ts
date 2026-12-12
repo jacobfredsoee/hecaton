@@ -143,7 +143,7 @@ test('keeps the name across a model change, a restart from Done and of the app, 
     ).toBeVisible()
     await pane.locator('details.agents-done summary').click()
     await pane
-      .getByRole('list', { name: 'Stopped agents' })
+      .getByRole('list', { name: 'Done' })
       .getByRole('button', { name: 'Restart Mirror figure' })
       .click()
     await expect(
@@ -173,7 +173,7 @@ test('keeps the name across a model change, a restart from Done and of the app, 
       .click()
     await pane.locator('details.agents-done summary').click()
     await pane
-      .getByRole('list', { name: 'Stopped agents' })
+      .getByRole('list', { name: 'Done' })
       .getByRole('button', { name: 'Remove', exact: true })
       .click()
     await pane
