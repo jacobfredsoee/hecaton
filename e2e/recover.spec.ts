@@ -76,6 +76,10 @@ async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: str
 }
 
 test('after a relaunch on the same data, the pair is where it was, with no second hand-off', async () => {
+  // Two launches, a quit and a pair taken into review, then a 12 second wait on
+  // purpose: 21 to 27 seconds on CI, and one quit that took 9 seconds went past
+  // the default 30 (#92).
+  test.setTimeout(60_000)
   const { base, work, scenario } = setup()
   try {
     const first = await launchApp({ scenario })

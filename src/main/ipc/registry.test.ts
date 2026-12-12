@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   createEventEmitter,
+  createEventOutbox,
   createRequestDispatcher,
   IpcFailure,
   type DispatcherOptions,
@@ -159,5 +160,37 @@ describe('createEventEmitter', () => {
     const emit = createEventEmitter<{ 'pair.changed': { id: string } }>(send)
     emit('pair.changed', { id: 'p1' })
     expect(send).toHaveBeenCalledWith({ name: 'pair.changed', payload: { id: 'p1' } })
+  })
+})
+
+describe('createEventOutbox', () => {
+  const event = (n: number) => ({ name: 'terminal.data', payload: { id: 't1', data: `${n}` } })
+
+  it('holds events until the page has loaded, then sends them in order (#92)', () => {
+    const deliver = vi.fn()
+    const outbox = createEventOutbox(deliver)
+    outbox.send(event(1))
+    outbox.send(event(2))
+    expect(deliver).not.toHaveBeenCalled()
+
+    outbox.release()
+    outbox.send(event(3))
+    expect(deliver.mock.calls.map(([message]) => message)).toEqual([event(1), event(2), event(3)])
+  })
+
+  it('holds again while the page loads again, and sends nothing twice', () => {
+    const deliver = vi.fn()
+    const outbox = createEventOutbox(deliver)
+    outbox.release()
+    outbox.send(event(1))
+    outbox.hold()
+    outbox.send(event(2))
+    outbox.hold()
+    outbox.send(event(3))
+    expect(deliver.mock.calls.map(([message]) => message)).toEqual([event(1)])
+
+    outbox.release()
+    outbox.release()
+    expect(deliver.mock.calls.map(([message]) => message)).toEqual([event(1), event(2), event(3)])
   })
 })
