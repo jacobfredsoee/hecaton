@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp } from './launch'
-import { addProject, setup } from './pair-setup'
+import { addProject, newChat, setup } from './pair-setup'
 
 function clock(ms: number): string {
   const date = new Date(ms)
@@ -30,8 +30,7 @@ test('shows the session and weekly limits from the status line, once a session h
     await expect(usage).toContainText('Usage shows once a session has answered.')
 
     await addProject(app, page, work)
-    await page.getByRole('button', { name: 'New agent' }).click()
-    await page.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     const weekday = new Date(weekReset * 1000).toLocaleDateString('en-US', { weekday: 'long' })
     await expect(usage.getByRole('meter', { name: /^Current session/ })).toHaveAccessibleName(
       `Current session: 70% used, resets at ${clock(fiveHourReset * 1000)}`,

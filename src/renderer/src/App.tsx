@@ -51,7 +51,7 @@ export function App(): JSX.Element {
     selectIssue(null)
   }
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
-  // New agent and the agent bar start agents the same way, and show it the same way (#113).
+  // The agent bar, the trust row and Talk about it start agents the same way (#113, #123).
   const starter = useAgentStarter(projectId, select)
   const needs = useNeeds()
   const activity = useActivity()

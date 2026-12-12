@@ -694,7 +694,7 @@ export class AgentService {
             : `Claude Code still does not trust ${error.folder}. ${
                 waiting.kind === 'talk'
                   ? 'Choose Talk about it on the issue'
-                  : 'Choose New agent, then Chat'
+                  : 'Choose New chat in the agent bar'
               }, to be asked again.`
         )
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }

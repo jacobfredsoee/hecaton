@@ -37,7 +37,10 @@ function NeedsMark(): JSX.Element {
   )
 }
 
-/** The left pane: the selected project's agents with a state badge each, and New agent. */
+/**
+ * The left pane: the selected project's agents with a state badge each. Chats
+ * start from the agent bar (#113, #139), and a start that fails is said here.
+ */
 export function AgentsPane({
   projectId,
   view,
@@ -46,26 +49,7 @@ export function AgentsPane({
   needsYou,
   starter
 }: AgentsPaneProps): JSX.Element {
-  const { starting, error, setError } = starter
-  const [menuOpen, setMenuOpen] = useState(false)
-  /** The model for the next new agent; empty for the role's own, or your default (#39). */
-  const [newModel, setNewModel] = useState('')
-  /** The effort for the next new agent; null for the role's own, or your default (#103). */
-  const [newEffort, setNewEffort] = useState<Effort | null>(null)
-
-  const newRoleAgent = (role: string): void => {
-    if (starter.startRole(role, { model: newModel, effort: newEffort })) setMenuOpen(false)
-  }
-
-  const openRolesFolder = async (): Promise<void> => {
-    setMenuOpen(false)
-    const result = await window.hecaton.request('agents.openRolesFolder')
-    setError(result.ok ? null : result.error.message)
-  }
-
-  const newChat = (): void => {
-    if (starter.startChat({ model: newModel, effort: newEffort })) setMenuOpen(false)
-  }
+  const { error } = starter
 
   return (
     <section id="pane-agents" className="pane pane-agents" aria-labelledby="agents-heading">
@@ -73,78 +57,7 @@ export function AgentsPane({
         <h2 id="agents-heading" className="pane-title">
           Agents
         </h2>
-        {projectId ? (
-          <button
-            type="button"
-            className="pane-action"
-            disabled={starting}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {starting ? 'Starting' : 'New agent'}
-          </button>
-        ) : null}
       </div>
-      {menuOpen && projectId ? (
-        <div className="agents-menu">
-          <div className="agents-menu-model">
-            <label htmlFor="new-agent-model">Model</label>
-            <ModelInput
-              id="new-agent-model"
-              value={newModel}
-              placeholder="Default"
-              onChange={setNewModel}
-            />
-          </div>
-          <div className="agents-menu-model">
-            <label htmlFor="new-agent-effort">Effort</label>
-            <EffortSelect
-              id="new-agent-effort"
-              value={newEffort}
-              defaultLabel="Default"
-              onChange={setNewEffort}
-            />
-          </div>
-          <div className="agents-menu-items" role="menu" aria-label="New agent">
-            <button type="button" role="menuitem" className="agents-menu-item" onClick={newChat}>
-              <span className="agents-menu-title">Chat</span>
-              <span className="agents-menu-detail">A session with no role.</span>
-            </button>
-            {view?.roleChoices.roles.map((role) => (
-              <button
-                key={role.name}
-                type="button"
-                role="menuitem"
-                className="agents-menu-item"
-                onClick={() => newRoleAgent(role.name)}
-              >
-                <span className="agents-menu-title">{role.title}</span>
-                <span className="agents-menu-detail">{role.description}</span>
-              </button>
-            ))}
-            {view?.roleChoices.invalid.map((role) => (
-              <div
-                key={role.file}
-                role="menuitem"
-                aria-disabled="true"
-                className="agents-menu-item agents-menu-invalid"
-              >
-                <span className="agents-menu-title">{role.file}</span>
-                <span className="agents-menu-detail">{role.reason}</span>
-              </div>
-            ))}
-            <button
-              type="button"
-              role="menuitem"
-              className="agents-menu-item agents-menu-folder"
-              onClick={() => void openRolesFolder()}
-            >
-              Open roles folder
-            </button>
-          </div>
-        </div>
-      ) : null}
       {!projectId ? <p className="placeholder">No project selected.</p> : null}
       {view?.problems?.length ? (
         <div className="agents-problems" role="alert" aria-label="Missing tools">

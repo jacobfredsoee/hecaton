@@ -108,7 +108,7 @@ built after that point and will be refined in a second design talk.
 | 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. | One place for rules such as "check both simulators when reviewing". |
 | 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
-| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
+| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. Until the roles round puts them in the agent bar, the window does not start them (#139). | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
 | 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
 | 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
@@ -787,9 +787,9 @@ plain text.
 
 **Models (#39).** A session starts with `--model <model>` when one is chosen,
 and with no `--model` for your Claude Code default. The model comes from, the
-strongest first: the choice made for this one agent (in New agent, under an
-icon of the agent bar (#113), or when it was restarted on another model), the
-project's setting for its role
+strongest first: the choice made for this one agent (under an icon of the
+agent bar (#113), or when it was restarted on another model), the project's
+setting for its role
 ([section 6](#6-data-on-disk)), the role file's `model`
 ([section 13](#13-roles)), and else your default. The app keeps no list of
 model names: it offers Claude Code's aliases and takes a full name as text. A
@@ -1222,31 +1222,23 @@ add placeholders or start a heading, a list or a code block of its own.
 replace the `duo` skill. In the beta an issue's path is fixed: worker, then
 reviewer, then merge.
 
-**Your own roles** are files in `roles/` in the app's data folder. They appear
-under "New agent", and you start them and talk to them. In the beta they must
-be project roles that you start yourself, their approval never counts, and they
-cannot reuse a built-in name or the reserved names `chat`, which would give the
-same session names as chat sessions, and `talk`, which as a pair's role would
-give the same session names as talks, such as `hecaton-memini-12-talk` (#123,
-#140, [section 9](#9-sessions)). A file
-that breaks a rule is shown as invalid, with the reason.
+**Your own roles** are files in `roles/` in the app's data folder. In the beta
+they must be project roles that you start yourself, their approval never
+counts, and they cannot reuse a built-in name or the reserved names `chat`,
+which would give the same session names as chat sessions, and `talk`, which as
+a pair's role would give the same session names as talks, such as
+`hecaton-memini-12-talk` (#123, #140, [section 9](#9-sessions)). A file that
+breaks a rule is listed as invalid, with the reason.
 
-**New agent** in the left pane has a **Model** field and an **Effort** choice
-for the agent about to start (Default: the role's own, or your Claude Code
-default), then lists Chat (a
-session with no role), each of your valid roles with its title and
-description, each invalid role file greyed out with its reason, and **Open
-roles folder**. The general-purpose icon in the agent bar
-([section 16](#16-the-window), #113) starts the same Chat with one click, on
-the model and effort chosen under it; New agent stays the way to start one of
-your own roles. Both start a chat through the same code: the new chat is
-listed and selected, a folder not trusted yet is asked about, and a failed
-start is said in the agents pane. Starting a role fills in its
-brief, starts a session that waits for you like a chat, and lists it under the
-role's title, with Stop and Remove as for chats. The menu follows the folder: a
-role file added, changed or removed shows within a few seconds. Opening the
-folder the first time puts `example.md.txt` in it, which shows the format and
-is not loaded, since only `.md` files are roles.
+Your own roles are loaded but not started from the window until the roles
+round puts them in the agent bar ([section 16](#16-the-window), #139). The
+main process keeps them current: a role file added, changed or removed is
+picked up within a few seconds. It still starts them: starting a role fills
+in its brief, starts a session that waits for you like a chat, and lists it
+under the role's title. Agents started from your roles stay listed, with Stop,
+Remove and Restart as for chats. Opening the folder through the app, which the
+window does not offer until then, puts `example.md.txt` in it, which shows the
+format and is not loaded, since only `.md` files are roles.
 
 **Briefs.** A brief is filled in per session. Project conventions are not in
 it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
@@ -1437,16 +1429,17 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Top:** project tabs, each with a badge when something in it needs you,
   and an icon when something runs in it (#82). Under them, across the window,
   the **agent bar** (#113): an icon per agent type at its left, each with a
-  small **Model** and **Effort** choice under it, the same choices as New
-  agent, where Default is your Claude Code default. One click on an icon
-  starts a fresh agent of that type in the selected project, on what is chosen
-  under it. Choosing starts nothing; it is kept per project and agent type
-  ([section 6](#6-data-on-disk)). The bar draws from a list of types, each with
-  its icon, name and what it starts, so a new type is one more entry. For now
-  there is one: general purpose, named "New chat" for its tooltip and screen
-  readers. It starts a chat, as New agent > Chat does, listed as "Chat N" and
-  selected. While it starts the icon is busy and a second click does nothing;
-  with no project it and its choices are disabled. The bar's right end holds
+  small **Model** and **Effort** choice under it, where Default is your Claude
+  Code default. One click on an icon starts a fresh agent of that type in the
+  selected project, on what is chosen under it. Choosing starts nothing; it is
+  kept per project and agent type ([section 6](#6-data-on-disk)). The bar draws
+  from a list of types, each with its icon, name and what it starts, so a new
+  type is one more entry. For now there is one: general purpose, named "New
+  chat" for its tooltip and screen readers. It is the way to start a chat
+  (#139): the chat is listed as "Chat N" and selected, a folder not trusted yet
+  is asked about, and a failed start is said in the agents pane. While it
+  starts the icon is busy and a second click does nothing; with no project it
+  and its choices are disabled. The bar's right end holds
   toggles for the whole app, the first being **Keep awake** (#114, below).
   The worker, the reviewer and other types follow the roles round.
 - **The type icons (#131)** are drawn in the app icon's style and colours
@@ -1487,6 +1480,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   (#115, [section 9](#9-sessions)). A stuck pair's heading says "stuck". A
   default branch whose failed run holds pairs back is said at the top, once per
   failed run, with the pull requests it holds and a link to the run (#88).
+  The pane's header is its title only: chats start from the agent bar (#139).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
@@ -1637,8 +1631,9 @@ stays one link away on GitHub.
   it through with you, to refine it, split it, find out what is needed from
   you on a `needs:jacob` issue, or just discuss it. It starts in the project's
   base folder and is selected, so its terminal shows in place of the issue, as
-  after New agent. While it starts the button is busy and a second click does
-  nothing; a failed start is said in the agents pane, as for New agent > Chat.
+  after a start from the agent bar. While it starts the button is busy and a
+  second click does nothing; a failed start is said in the agents pane, as for
+  the agent bar.
   Once the issue has a talk that is not removed, the button reads **Open
   talk** and selects that talk instead, also once the issue is closed or no
   longer listed; a stopped one then shows its **Restart**, as stopped chats
