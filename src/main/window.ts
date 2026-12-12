@@ -13,6 +13,26 @@ export function appPage(): AppPage {
   }
 }
 
+/**
+ * Whether an end-to-end test launched the app: `HECATON_E2E=1`, which only
+ * e2e/launch.ts sets, and never in the packaged app. Its window is then never
+ * shown or brought forward, so it does not take the keyboard from the app you
+ * are using, and no key you press can reach it (#66).
+ */
+export function launchedByTest(): boolean {
+  return !app.isPackaged && process.env['HECATON_E2E'] === '1'
+}
+
+/** Brings the window to the front, taking focus from the app in front. Not when a test launched the app. */
+export function bringForward(window: BrowserWindow): void {
+  if (window.isDestroyed() || launchedByTest()) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+  // On macOS the app must also take focus from whatever app is in front.
+  app.focus({ steal: true })
+}
+
 /** Creates the app's single window with the security settings from design section 18. */
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -30,11 +50,13 @@ export function createMainWindow(): BrowserWindow {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      navigateOnDragDrop: false
+      navigateOnDragDrop: false,
+      // A window a test never shows still draws and keeps its timers.
+      backgroundThrottling: !launchedByTest()
     }
   })
 
-  window.once('ready-to-show', () => window.show())
+  if (!launchedByTest()) window.once('ready-to-show', () => window.show())
 
   const page = appPage()
   if (page.devServerUrl) {

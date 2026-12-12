@@ -76,6 +76,10 @@ created by the scaffold issue; keep this section exact when they change.
   `test/fakes/bin/` or the in-memory fakes of the interfaces. Tests must pass
   with no login and no network.
 - Git behaviour is tested against temporary repositories created in the test.
+- End-to-end tests launch the app through `e2e/launch.ts`, which sets
+  `HECATON_E2E=1`: the window is never shown, so test runs don't take the
+  keyboard and your typing can't reach the app under test. Don't call
+  `show()` or `focus()` on it in a test.
 - `e2e/flow.spec.ts` is the safety net for the whole pair flow, from adding a
   project to a cleaned-up merge. Run it alone with
   `npm run build && npx playwright test e2e/flow.spec.ts`.

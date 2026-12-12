@@ -892,6 +892,13 @@ The window contains terminals that run as you, so:
   checkout code against **fake `claude` and `gh` programs** on the `PATH`
   (`test/fakes/bin/`) and temporary git repositories.
 - **End-to-end tests** launch the real app with Playwright and the same fakes.
+  They set `HECATON_E2E=1`, and then the app never shows its window or brings
+  it forward, not even for a notification click. So a test run never takes the
+  keyboard from the app you are using, and no key you press can land in the
+  app under test (#66). The page still draws, and Playwright drives it without
+  focus. The packaged app ignores the variable. A test that needs the window
+  focused sets that state itself; logic that depends on focus, such as when
+  the issue list is fetched, is unit-tested as a pure function.
   The fake `claude` can play the agents: a script in the scenario folder says,
   per role, what a session reports when it starts or when a line containing
   some text is typed into it. It runs the real report command from the
