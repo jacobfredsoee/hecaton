@@ -1,8 +1,10 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { PairStrip } from './agents/PairStrip'
 import { IssuesPane } from './issues/IssuesPane'
+import { PaneHandle } from './layout/PaneHandle'
+import { usePaneWidths } from './layout/usePaneWidths'
 import { ProjectBar } from './projects/ProjectBar'
 import { ProjectTabs } from './projects/ProjectTabs'
 import { SettingsDialog } from './projects/SettingsDialog'
@@ -22,6 +24,8 @@ export function App(): JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
   const needs = useNeeds()
+  const panesRef = useRef<HTMLDivElement>(null)
+  const layout = usePaneWidths(panesRef)
   const needsByProject = new Map<string, number>()
   for (const item of needs) {
     needsByProject.set(item.projectId, (needsByProject.get(item.projectId) ?? 0) + 1)
@@ -77,7 +81,14 @@ export function App(): JSX.Element {
         needs={needsByProject}
       />
       <ProjectBar state={projects} />
-      <div className="panes">
+      <div
+        ref={panesRef}
+        className="panes"
+        data-resizing={layout.resizing || undefined}
+        style={{
+          gridTemplateColumns: `${layout.shown.agents}px minmax(0, 1fr) ${layout.shown.issues}px`
+        }}
+      >
         <AgentsPane
           projectId={projectId}
           view={agents}
@@ -110,6 +121,8 @@ export function App(): JSX.Element {
           }
         />
         <IssuesPane projectId={projectId} />
+        <PaneHandle pane="agents" layout={layout} controls="pane-agents" />
+        <PaneHandle pane="issues" layout={layout} controls="pane-issues" />
       </div>
       <StatusBar />
       {settingsOpen && selectedProject ? (
