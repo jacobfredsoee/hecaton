@@ -80,22 +80,34 @@ export class SessionStartError extends Error {
 }
 
 /**
- * Variables that mark a process as running inside a Claude Code session. An
- * app launched from inside one (an agent running `npm run dev`) inherits them,
+ * Whether a variable marks a process as running inside a Claude Code session:
+ * `CLAUDECODE`, `CLAUDE_PID`, `AI_AGENT` and every `CLAUDE_CODE_*`. Matched by
+ * name, because Claude Code adds new ones (#84). See design section 4.
+ */
+export function isSessionMarker(name: string): boolean {
+  return (
+    name === 'CLAUDECODE' ||
+    name === 'CLAUDE_PID' ||
+    name === 'AI_AGENT' ||
+    name.startsWith('CLAUDE_CODE_')
+  )
+}
+
+/**
+ * The environment changes for every `claude` the app runs: each marker variable
+ * in the app's own environment is removed (`undefined`). An app launched from
+ * inside a Claude Code session (an agent running `npm run dev`) inherits them,
  * and a session started with them believes it is a child session: it shows
  * "Transcript saving is off", and could reach the parent's messaging socket.
- * See design section 4. `undefined` removes a variable.
+ *
+ * Only inherited variables are removed. A setting such as
+ * `CLAUDE_CODE_USE_BEDROCK` that your shell profile sets still reaches the
+ * sessions of an app started from the Dock. See design section 9.
  */
-export const SESSION_ENV: Record<string, undefined> = {
-  CLAUDECODE: undefined,
-  CLAUDE_CODE_CHILD_SESSION: undefined,
-  CLAUDE_CODE_SESSION_ID: undefined,
-  CLAUDE_CODE_SESSION_ATTENDED: undefined,
-  CLAUDE_CODE_ENTRYPOINT: undefined,
-  CLAUDE_CODE_EXECPATH: undefined,
-  CLAUDE_CODE_MESSAGING_SOCKET: undefined,
-  CLAUDE_CODE_MESSAGING_TOKEN: undefined,
-  CLAUDE_CODE_CHILD_NOTES_DIR: undefined,
-  CLAUDE_PID: undefined,
-  AI_AGENT: undefined
+export function sessionEnv(inherited: NodeJS.ProcessEnv = process.env): Record<string, undefined> {
+  const changes: Record<string, undefined> = {}
+  for (const name of Object.keys(inherited)) {
+    if (isSessionMarker(name)) changes[name] = undefined
+  }
+  return changes
 }

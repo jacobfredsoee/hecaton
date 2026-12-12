@@ -15,7 +15,7 @@ import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
 import {
-  SESSION_ENV,
+  sessionEnv,
   WorkspaceNotTrustedError,
   type SessionInfo,
   type SessionRunner
@@ -454,7 +454,7 @@ export class AgentService {
           command: 'claude',
           args: [],
           cwd: error.folder,
-          env: SESSION_ENV,
+          env: sessionEnv(),
           cols: 80,
           rows: 24
         })

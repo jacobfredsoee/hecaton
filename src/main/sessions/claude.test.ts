@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
 import { run, type RunOptions } from '../platform/exec'
 import { ClaudeBackgroundRunner } from './claude'
-import { SESSION_ENV, SessionStartError, WorkspaceNotTrustedError } from './runner'
+import { SessionStartError, WorkspaceNotTrustedError, isSessionMarker, sessionEnv } from './runner'
 
 let scenario: FakeScenario | undefined
 afterEach(() => scenario?.cleanup())
@@ -183,6 +183,11 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
       CLAUDECODE: '1',
       CLAUDE_CODE_CHILD_SESSION: '1',
       CLAUDE_CODE_MESSAGING_TOKEN: 'secret',
+      // Set by current Claude Code, and not on the list the app used to have (#84).
+      CLAUDE_CODE_HOST_SHORT_TEMP_DIRS: '1',
+      // One Claude Code may add later.
+      CLAUDE_CODE_NOT_KNOWN_YET: '1',
+      CLAUDE_PID: '123',
       AI_AGENT: 'claude-code'
     })
     try {
@@ -209,10 +214,61 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
 
   it('gives the attach command without the session markers', () => {
     const { runner } = setup()
-    expect(runner.attachCommand('1bc2dc82')).toEqual({
-      command: 'claude',
-      args: ['attach', '1bc2dc82'],
-      env: SESSION_ENV
+    const saved = { ...process.env }
+    Object.assign(process.env, { CLAUDECODE: '1', CLAUDE_CODE_NOT_KNOWN_YET: '1' })
+    try {
+      const attach = runner.attachCommand('1bc2dc82')
+      expect(attach).toMatchObject({ command: 'claude', args: ['attach', '1bc2dc82'] })
+      // toEqual would ignore keys whose value is undefined: check the removals by name.
+      expect(Object.keys(attach.env)).toEqual(
+        expect.arrayContaining(['CLAUDECODE', 'CLAUDE_CODE_NOT_KNOWN_YET'])
+      )
+      expect(Object.values(attach.env).every((value) => value === undefined)).toBe(true)
+    } finally {
+      process.env = saved
+    }
+  })
+})
+
+describe('session markers', () => {
+  it('removes every marker variable the app inherited, and nothing else', () => {
+    const changes = sessionEnv({
+      PATH: '/usr/bin',
+      HOME: '/Users/me',
+      CLAUDECODE: '1',
+      CLAUDE_PID: '123',
+      AI_AGENT: 'claude-code',
+      CLAUDE_CODE_CHILD_SESSION: '1',
+      CLAUDE_CODE_HOST_SHORT_TEMP_DIRS: '1',
+      CLAUDE_CODE_NOT_KNOWN_YET: '1',
+      CLAUDE_CONFIG_DIR: '/Users/me/.claude',
+      ANTHROPIC_API_KEY: 'key'
     })
+    expect(Object.keys(changes).sort()).toEqual([
+      'AI_AGENT',
+      'CLAUDECODE',
+      'CLAUDE_CODE_CHILD_SESSION',
+      'CLAUDE_CODE_HOST_SHORT_TEMP_DIRS',
+      'CLAUDE_CODE_NOT_KNOWN_YET',
+      'CLAUDE_PID'
+    ])
+    expect(Object.values(changes).every((value) => value === undefined)).toBe(true)
+  })
+
+  it('removes nothing from an app started outside Claude Code', () => {
+    expect(sessionEnv({ PATH: '/usr/bin', HOME: '/Users/me' })).toEqual({})
+  })
+
+  it.each([
+    ['CLAUDECODE', true],
+    ['CLAUDE_PID', true],
+    ['AI_AGENT', true],
+    ['CLAUDE_CODE_HOST_SHORT_TEMP_DIRS', true],
+    ['CLAUDE_CONFIG_DIR', false],
+    ['CLAUDE_CODE', false],
+    ['AI_AGENT_NAME', false],
+    ['MY_CLAUDE_CODE_X', false]
+  ])('tells whether %s is a marker', (name, marker) => {
+    expect(isSessionMarker(name)).toBe(marker)
   })
 })

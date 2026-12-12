@@ -5,7 +5,7 @@ import { MODEL_NAME } from '../../shared/models'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
 import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
 import {
-  SESSION_ENV,
+  sessionEnv,
   SESSION_PREFIX,
   SessionStartError,
   WorkspaceNotTrustedError,
@@ -104,11 +104,11 @@ export class ClaudeBackgroundRunner implements SessionRunner {
   }
 
   attachCommand(id: string): AttachCommand {
-    return { command: 'claude', args: ['attach', checkId(id)], env: { ...SESSION_ENV } }
+    return { command: 'claude', args: ['attach', checkId(id)], env: sessionEnv() }
   }
 
   private claude(args: string[], options: RunOptions): Promise<RunResult> {
-    return this.runCommand('claude', args, { ...options, env: { ...SESSION_ENV, ...options.env } })
+    return this.runCommand('claude', args, { ...options, env: { ...sessionEnv(), ...options.env } })
   }
 }
 
