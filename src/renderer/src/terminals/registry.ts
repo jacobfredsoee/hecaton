@@ -4,6 +4,7 @@
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
+import { EarlyOutput, exitLine } from './early'
 
 export interface TerminalInstance {
   id: string
@@ -15,19 +16,21 @@ export interface TerminalInstance {
 }
 
 const instances = new Map<string, TerminalInstance>()
-// Output for a terminal whose instance does not exist yet.
-const early = new Map<string, string[]>()
+// Output for a terminal whose instance does not exist yet, with its exit line
+// if it has ended (#97).
+const early = new EarlyOutput()
 const exitListeners = new Set<(id: string, exitCode: number) => void>()
 
 window.hecaton.subscribe('terminal.data', ({ id, data }) => {
   const instance = instances.get(id)
   if (instance) instance.terminal.write(data)
-  else early.set(id, [...(early.get(id) ?? []), data])
+  else early.data(id, data)
 })
 
 window.hecaton.subscribe('terminal.exit', ({ id, exitCode }) => {
-  instances.get(id)?.terminal.write(`\r\n[Process exited with code ${exitCode}]\r\n`)
-  early.delete(id)
+  const instance = instances.get(id)
+  if (instance) instance.terminal.write(exitLine(exitCode))
+  else early.exit(id, exitCode)
   for (const listener of exitListeners) listener(id, exitCode)
 })
 
@@ -62,8 +65,7 @@ export function createTerminalInstance(id: string): TerminalInstance {
   const instance: TerminalInstance = { id, terminal, fit, element, opened: false }
   instances.set(id, instance)
 
-  for (const data of early.get(id) ?? []) terminal.write(data)
-  early.delete(id)
+  for (const data of early.take(id)) terminal.write(data)
   return instance
 }
 
@@ -74,7 +76,7 @@ export function getTerminalInstance(id: string): TerminalInstance | undefined {
 export function disposeTerminalInstance(id: string): void {
   instances.get(id)?.terminal.dispose()
   instances.delete(id)
-  early.delete(id)
+  early.drop(id)
 }
 
 /** Calls `listener` when a terminal's command ends. Returns a function that stops it. */
