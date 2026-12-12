@@ -812,6 +812,15 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8.
 
+**When the issue list is fetched.** The selected project's list is fetched when
+it is selected, every 60 seconds **while the window is focused**, and when the
+window comes back into focus (at least 15 seconds after the last fetch). While
+the window is not focused, the selected project is treated like any project in
+the background: its list is fetched once a minute only if it has a running
+pair, so its Blockers gate and auto-merge do not stall; otherwise not until the
+window is focused again. A pure `issueRefreshDue` decides. Decided by Jacob on
+2026-12-12 (#63).
+
 All text in the app is English.
 
 ## 17. Notifications
