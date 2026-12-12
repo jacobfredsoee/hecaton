@@ -160,9 +160,59 @@ body,
 }
 
 .panes {
+  position: relative;
   display: grid;
-  grid-template-columns: 240px 1fr 320px;
+  /* The widths are set by the window from the chosen pane widths (#75). */
+  grid-template-columns: 240px minmax(0, 1fr) 320px;
   min-height: 0;
+}
+
+/* While a handle is dragged, nothing is selected and the cursor stays the same everywhere. */
+.panes[data-resizing],
+.panes[data-resizing] * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* The handle on a side pane's inner edge, centred on the border. */
+.pane-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pane-handle[data-pane='agents'] {
+  transform: translateX(-50%);
+}
+
+.pane-handle[data-pane='issues'] {
+  transform: translateX(50%);
+}
+
+.pane-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background 120ms;
+}
+
+.pane-handle:hover::after,
+.pane-handle:focus-visible::after,
+.pane-handle[data-dragging='true']::after {
+  background: #8ab4f8;
+}
+
+.pane-handle:focus-visible {
+  outline: none;
 }
 
 .pane {
@@ -292,6 +342,8 @@ body,
   position: relative;
   flex: 1;
   min-height: 0;
+  /* A terminal is fitted once a drag ends; until then it is clipped, not drawn over the panes. */
+  overflow: hidden;
 }
 
 .terminal-view {

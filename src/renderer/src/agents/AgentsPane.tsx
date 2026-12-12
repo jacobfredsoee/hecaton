@@ -84,7 +84,7 @@ export function AgentsPane({
   }
 
   return (
-    <section className="pane pane-agents" aria-labelledby="agents-heading">
+    <section id="pane-agents" className="pane pane-agents" aria-labelledby="agents-heading">
       <div className="pane-header">
         <h2 id="agents-heading" className="pane-title">
           Agents

@@ -338,6 +338,7 @@ end-to-end tests do.
 | Path | Content |
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings and the issue list's label filter per project. |
+| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
@@ -965,6 +966,32 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8, with its label
   filter next to **Refresh**.
+
+**Pane widths.** The agents pane and the issue list are made wider or narrower
+by dragging their inner edge (#75). The terminal takes what is left.
+
+- Each side pane has a minimum width (agents 180 px, issues 220 px), and the
+  terminal keeps at least 320 px. The defaults (240 px and 320 px) fit next to
+  it at the window's smallest width.
+- When the window is too narrow for the chosen widths, both side panes give up
+  width in proportion to how far each is above its minimum, for as long as that
+  lasts. The chosen widths come back when there is room. A pure
+  `shownPaneWidths` decides: chosen widths and window width in, shown widths
+  out.
+- A drag chooses what you see: the dragged pane follows the pointer, within its
+  limits, and the other pane keeps the width it is shown at. Only in a window
+  too narrow for the chosen widths does that differ from its chosen width.
+- Double-clicking a handle sets that pane back to its default width. The other
+  pane keeps its width.
+- The handles are separators that take keyboard focus. The arrow keys move
+  them 16 px at a time, 64 px with Shift; Home and End give the pane its
+  smallest and its largest width.
+- The widths are one layout for the whole app, not one per project. The main
+  process keeps them in `layout.json`; the window does not keep them in its own
+  storage.
+- The terminal refits when a pane's width changes, as it does when the window
+  is resized, but not on every pointer move: it waits until the drag ends, or
+  the key is released, so the program in it gets one resize per drag.
 
 **Usage bar.** Next to the settings button, two bars show how much of the
 subscription's limits is used, like claude.ai's usage page: **Session** (the

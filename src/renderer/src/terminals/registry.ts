@@ -84,3 +84,33 @@ export function onTerminalExit(listener: (id: string, exitCode: number) => void)
     exitListeners.delete(listener)
   }
 }
+
+// While a side pane is dragged, terminals do not follow their pane's size
+// (#75). Each would tell its program about every pointer move. They fit once
+// when the last hold is released, so the program gets one resize per drag.
+let fitHolds = 0
+const releaseListeners = new Set<() => void>()
+
+/** Holds terminal fits until the returned function is called. Calling it again does nothing. */
+export function holdTerminalFits(): () => void {
+  fitHolds += 1
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    fitHolds -= 1
+    if (fitHolds === 0) for (const listener of [...releaseListeners]) listener()
+  }
+}
+
+export function terminalFitsHeld(): boolean {
+  return fitHolds > 0
+}
+
+/** Calls `listener` when the last hold is released. Returns a function that stops it. */
+export function onTerminalFitsReleased(listener: () => void): () => void {
+  releaseListeners.add(listener)
+  return () => {
+    releaseListeners.delete(listener)
+  }
+}

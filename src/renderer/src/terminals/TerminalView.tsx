@@ -1,5 +1,10 @@
 import { useEffect, useRef, type JSX } from 'react'
-import { createTerminalInstance, getTerminalInstance } from './registry'
+import {
+  createTerminalInstance,
+  getTerminalInstance,
+  onTerminalFitsReleased,
+  terminalFitsHeld
+} from './registry'
 
 interface TerminalViewProps {
   id: string
@@ -19,13 +24,18 @@ export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
       instance.terminal.open(instance.element)
       instance.opened = true
     }
-    // Follow the pane's size. A hidden view has no size and is left alone.
-    const observer = new ResizeObserver(() => {
+    // Follow the pane's size. A hidden view has no size and is left alone,
+    // and while a side pane is dragged the fit waits for the drag to end.
+    const fit = (): void => {
+      if (terminalFitsHeld()) return
       if (container.offsetWidth > 0 && container.offsetHeight > 0) instance.fit.fit()
-    })
+    }
+    const observer = new ResizeObserver(fit)
     observer.observe(container)
+    const stopFollowingHolds = onTerminalFitsReleased(fit)
     return () => {
       observer.disconnect()
+      stopFollowingHolds()
       instance.element.remove()
     }
   }, [id])

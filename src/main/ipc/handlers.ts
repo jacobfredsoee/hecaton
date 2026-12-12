@@ -2,6 +2,8 @@
 // its argument with a zod schema before `handle` runs.
 
 import { MODEL_NAME } from '../../shared/models'
+import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
+import type { LayoutStore } from '../layout/store'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
 import { z } from 'zod'
@@ -34,6 +36,8 @@ export interface HandlerContext {
   pairs: PairService
   needs: NeedsService
   usage: UsageService
+  /** The chosen widths of the side panes (#75). */
+  layout: LayoutStore
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
   /** The loaded roles, for choosing a model per role. */
@@ -45,6 +49,10 @@ const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
 /** An alias or a full model name (#39). */
 const modelArg = z.string().regex(MODEL_NAME)
+const paneWidthsArg = z.strictObject({
+  agents: z.number().int().min(MIN_PANE_WIDTHS.agents).max(MAX_PANE_WIDTH),
+  issues: z.number().int().min(MIN_PANE_WIDTHS.issues).max(MAX_PANE_WIDTH)
+})
 
 const settingsArg = z.strictObject({
   pairsAtOnce: z.number(),
@@ -59,7 +67,7 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs, usage } = context
+  const { terminals, projects, issues, agents, pairs, needs, usage, layout } = context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -265,6 +273,14 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'usage.get': {
       arg: z.undefined(),
       handle: () => usage.view()
+    },
+    'layout.get': {
+      arg: z.undefined(),
+      handle: () => layout.paneWidths()
+    },
+    'layout.setPaneWidths': {
+      arg: paneWidthsArg,
+      handle: (widths) => layout.setPaneWidths(widths)
     },
     'pairs.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),

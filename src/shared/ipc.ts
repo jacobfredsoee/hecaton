@@ -4,6 +4,7 @@
 // TypeScript reports a missing handler.
 
 import type { UsageView } from './usage'
+import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
 import type { AgentsView } from './agents'
 import type { IssueListView, LabelState } from './issues'
@@ -139,6 +140,10 @@ export interface Requests {
     arg: { projectId: string; pairId: string; on: boolean }
     result: { changed: boolean }
   }
+  /** The chosen widths of the agents pane and the issue list (#75). One layout for the whole app. */
+  'layout.get': { arg: undefined; result: PaneWidths }
+  /** Keeps new chosen widths for the side panes. Returns what was kept. */
+  'layout.setPaneWidths': { arg: PaneWidths; result: PaneWidths }
 }
 
 export interface OpenTerminalArg {
