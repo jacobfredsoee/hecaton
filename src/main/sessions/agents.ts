@@ -2,7 +2,8 @@
 // process owns the list and the terminal attached to each running session, so
 // the window can rebuild everything after a reload.
 
-import { access } from 'node:fs/promises'
+import { access, rm } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import type {
   AgentBadge,
   AgentsView,
@@ -14,12 +15,15 @@ import { isEffort, type Effort } from '../../shared/effort'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
+import { newToken } from '../events/tokens'
+import { ensurePrivateDir } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel } from '../roles/model'
 import { renderBrief } from '../roles/render'
+import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
@@ -124,6 +128,21 @@ export interface RoleAgentsOptions {
   briefFile(projectId: string, sessionName: string): string
 }
 
+/**
+ * How a new chat names itself (#144): its brief gives it the chat-name
+ * command, which writes the name to the chat's own name file.
+ */
+export interface ChatNamingOptions {
+  /** The name file of the chat with this key. */
+  file(key: string): string
+  /** The chat-name command line for a chat's brief, without the name. */
+  commandLine(file: string): string
+  /** The tool rule that lets a chat run it with no permission prompt (design section 4). */
+  allowRule: string
+  /** A new random key, 32 hex characters. */
+  newKey?(): string
+}
+
 /** A pair as the agents pane needs it, from the pair records and its event log. */
 export interface PairAgentsSource {
   pairId: string
@@ -175,6 +194,11 @@ export interface AgentServiceOptions {
   /** Waits used when typing a hand-off, shorter in tests. */
   typing?: Partial<TypingTimes>
   roleAgents?: RoleAgentsOptions
+  /**
+   * How new chats name themselves (#144). Needs `roleAgents`, whose store
+   * keeps the names. Without it, chats start with no brief.
+   */
+  chatNaming?: ChatNamingOptions
   /** The model a session is really running, by its full session id, from its status line (#39). */
   runningModel?(conversationId: string): { id: string; displayName: string } | null
   /** The effort a session is really running at, by its full session id, from its status line (#103). */
@@ -384,9 +408,11 @@ export class AgentService {
     }[] = [
       ...this.chats(projectId).map((session) => ({
         session,
-        // The name you gave it (#115), else the number in its session's name.
+        // The name you gave it (#115), else the name it gave itself (#144),
+        // else the number in its session's name.
         label:
           store?.chatName(projectId, session.id) ??
+          store?.chatOwnName(projectId, session.id) ??
           `Chat ${chatNumber(projectId, session.name) ?? 0}`,
         asked: store?.chatChoice(projectId, session.id) ?? { model: null, effort: null },
         canRename: true
@@ -549,7 +575,8 @@ export class AgentService {
   }
 
   /**
-   * Starts a plain session in the project's base folder. If Claude Code does
+   * Starts a plain session in the project's base folder, with a brief that
+   * lets it name itself from what it is about (#144). If Claude Code does
    * not trust the folder yet, opens an interactive `claude` there instead
    * (design section 9). While that terminal is open, calling this again tries
    * the start once more and closes the terminal when it works. When the
@@ -574,12 +601,16 @@ export class AgentService {
       { kind: 'chat', choice: { model, effort } },
       promptForTrust,
       async () => {
+        const key = (this.options.chatNaming?.newKey ?? newToken)()
+        const brief = await this.writeChatBrief(projectId, name, key)
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
+          ...(brief ?? {}),
           ...(model ? { model } : {}),
           ...(effort ? { effort } : {})
         })
+        if (brief) await this.options.roleAgents?.store.setChatKey(projectId, sessionId, key)
         if (model || effort) {
           await this.options.roleAgents?.store.setChatChoice(projectId, sessionId, {
             model,
@@ -589,6 +620,27 @@ export class AgentService {
         return sessionId
       }
     )
+  }
+
+  /**
+   * Writes a chat's brief (#144): the command that names the chat, in its own
+   * name file, whose folder it makes, since the command never does. Returns
+   * what to start the chat with, or null when chats do not name themselves.
+   */
+  private async writeChatBrief(
+    projectId: string,
+    sessionName: string,
+    key: string
+  ): Promise<{ briefFile: string; allowedTools: string[] } | null> {
+    const naming = this.options.chatNaming
+    const library = this.options.roleAgents
+    if (!naming || !library) return null
+    const file = naming.file(key)
+    await ensurePrivateDir(dirname(file))
+    const briefFile = library.briefFile(projectId, sessionName)
+    await writeBrief(briefFile, chatBrief(naming.commandLine(file)))
+    // Naming never stops on a permission prompt (design section 4).
+    return { briefFile, allowedTools: [naming.allowRule] }
   }
 
   /**
@@ -759,14 +811,42 @@ export class AgentService {
   async removeSession(projectId: string, sessionId: string): Promise<void> {
     this.requireChat(projectId, sessionId)
     await this.options.runner.remove(sessionId)
-    await this.options.roleAgents?.store.remove(projectId, sessionId)
+    const store = this.options.roleAgents?.store
+    const key = store?.chatKey(projectId, sessionId) ?? null
+    await store?.remove(projectId, sessionId)
+    // The name a chat gave itself is forgotten with it (#144). A file left
+    // behind names no chat, since no record has its key any more.
+    if (key && this.options.chatNaming) {
+      await rm(this.options.chatNaming.file(key), { force: true }).catch(() => {})
+    }
     await this.poller.poll()
   }
 
   /**
+   * The names chats gave themselves (#144), by the key of each chat's name
+   * file, as last read. A chat whose name is new keeps it, and its project's
+   * agents are sent again. An empty name is ignored, and a name you gave a
+   * chat is never changed: it is kept apart, and wins.
+   */
+  async chatNamesRead(names: ReadonlyMap<string, string>): Promise<void> {
+    const store = this.options.roleAgents?.store
+    if (!store) return
+    const changed = new Set<string>()
+    for (const [key, name] of names) {
+      const chat = store.chatWithKey(key)
+      if (!chat) continue
+      const before = store.chatOwnName(chat.projectId, chat.sessionId)
+      const kept = await store.setChatOwnName(chat.projectId, chat.sessionId, name)
+      if (kept !== before) changed.add(chat.projectId)
+    }
+    for (const projectId of changed) this.emit(projectId)
+  }
+
+  /**
    * Gives a chat a name of your own (#115), or with an empty one takes it back
-   * to "Chat N". The name stays in the app: it is never passed to `claude`,
-   * and the session keeps its own name, by which the app finds the chat.
+   * to the name it gave itself (#144), or "Chat N" if it has none. The name
+   * stays in the app: it is never passed to `claude`, and the session keeps
+   * its own name, by which the app finds the chat.
    */
   async renameChat(projectId: string, sessionId: string, name: string): Promise<void> {
     this.requireProject(projectId)
@@ -898,29 +978,38 @@ export class AgentService {
     if (!session.sessionId) throw new Error('Claude Code did not say which conversation it holds.')
     const library = this.options.roleAgents
     const record = library?.store.list(projectId).find((agent) => agent.sessionId === session.id)
-    // A role agent's brief is not part of its conversation, so it is given again.
-    const briefFile = record && library ? library.briefFile(projectId, session.name) : undefined
-    if (briefFile) await access(briefFile)
+    const talk = this.talkSessions(projectId).some(
+      (candidate) => candidate.session.id === session.id
+    )
+    // A brief is not part of the conversation, so it is given again: a role
+    // agent's, and a chat's, which lets it go on naming itself (#144). A chat
+    // started before that has no key and gets none.
+    const chatKey =
+      !record && !talk ? (library?.store.chatKey(projectId, session.id) ?? null) : null
+    let brief: { briefFile: string; allowedTools?: string[] } | null = null
+    if (record && library) {
+      brief = { briefFile: library.briefFile(projectId, session.name) }
+      await access(brief.briefFile)
+    } else if (chatKey) {
+      brief = await this.writeChatBrief(projectId, session.name, chatKey)
+    }
     if (session.status !== null) await this.options.runner.stop(session.id)
     const restarted = await this.options.runner.start({
       name: session.name,
       cwd: project.baseFolder,
       resume: session.sessionId,
-      ...(briefFile ? { briefFile } : {}),
+      ...(brief ?? {}),
       ...(choice.model ? { model: choice.model } : {}),
       // Without --effort a restarted session runs at your default, not at its old effort (section 4).
       ...(choice.effort ? { effort: choice.effort } : {})
     })
-    const talk = this.talkSessions(projectId).some(
-      (candidate) => candidate.session.id === session.id
-    )
     if (record) {
       await library?.store.replace(projectId, session.id, restarted, choice)
     } else if (talk) {
       // Still the issue's talk, on the same conversation (#123).
       await library?.store.replaceTalk(projectId, session.id, restarted, choice)
     } else {
-      // A chat keeps the name you gave it (#115).
+      // A chat keeps the name you gave it (#115), and the one it gave itself (#144).
       await library?.store.replaceChat(projectId, session.id, restarted, choice)
     }
     // The old session would list under the same name. Its conversation is kept by Claude Code.

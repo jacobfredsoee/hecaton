@@ -43,11 +43,14 @@
 //
 // Scripted agents: <dir>/claude-script.json is a list of steps, each
 //   { "role": "worker", "on": "start" | "<text in a typed line>",
-//     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...] }
+//     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...],
+//     "chatName": "<a name>" }
 // When a session whose name ends in -<role> starts, or a line containing the
 // text is typed into it, the first step not yet run that matches runs: each
 // report is run with the real report command from the session's brief, the
-// way an agent would, and the session then finishes its turn (idle). Steps
+// way an agent would, and the session then finishes its turn (idle). A chat,
+// a session named `...-chat-<n>`, has the role `chat`; with `chatName` it
+// names itself with the real chat-name command from its brief (#144). Steps
 // that ran are kept in <dir>/claude-script-done.json.
 //
 // The fake `caffeinate` (#114) keeps nothing awake. Like `caffeinate -i -w
@@ -340,7 +343,7 @@ function runScript(dir, sessionId, trigger) {
   const read = () => JSON.parse(fs.readFileSync(sessionsFile, 'utf8'))
   const session = read().sessions.find((candidate) => candidate.id === sessionId)
   if (!session) return
-  const role = session.name.split('-').pop()
+  const role = /-chat-\d+$/.test(session.name) ? 'chat' : session.name.split('-').pop()
   const index = steps.findIndex(
     (step, i) =>
       !done.includes(i) &&
@@ -350,11 +353,25 @@ function runScript(dir, sessionId, trigger) {
   if (index === -1) return
   done.push(index)
   writeAtomic(doneFile, JSON.stringify(done))
-  const command = reportCommand(session.brief)
-  for (const args of steps[index].reports) {
-    require('node:child_process').execFileSync(process.execPath, [...command, ...args], {
+  const step = steps[index]
+  if (step.chatName !== undefined) {
+    // As a chat names itself: the command from its brief, the name last (#144).
+    const command = commandFromBrief(
+      session.brief,
+      /^\s*node .*chat-name\.cjs --file \S+/,
+      '--file'
+    )
+    require('node:child_process').execFileSync(process.execPath, [...command, step.chatName], {
       stdio: 'ignore'
     })
+  }
+  if (step.reports?.length) {
+    const command = commandFromBrief(session.brief, /^\s*node .*--token \S+/, '--token')
+    for (const args of step.reports) {
+      require('node:child_process').execFileSync(process.execPath, [...command, ...args], {
+        stdio: 'ignore'
+      })
+    }
   }
   // The turn is over.
   const store = read()
@@ -366,12 +383,14 @@ function runScript(dir, sessionId, trigger) {
   }
 }
 
-// The report command from a brief, as words: `node <script> --log … --token …`,
-// without the program. The brief gives it as a shell line with single quotes.
-function reportCommand(briefFile) {
+// A command from a brief, as words up to the value of its last flag, without
+// the program: the report command `node <script> --log … --token …`, or the
+// chat-name command `node <script> --file …`. The brief gives it as a shell
+// line with single quotes.
+function commandFromBrief(briefFile, pattern, lastFlag) {
   const text = fs.readFileSync(briefFile, 'utf8')
-  const line = text.split('\n').find((candidate) => /^\s*node .*--token \S+/.test(candidate))
-  if (!line) throw new Error(`No report command in ${briefFile}`)
+  const line = text.split('\n').find((candidate) => pattern.test(candidate))
+  if (!line) throw new Error(`No command like ${pattern} in ${briefFile}`)
   const words = []
   let word = ''
   let quoted = false
@@ -390,7 +409,7 @@ function reportCommand(briefFile) {
     }
   }
   if (any) words.push(word)
-  const end = words.indexOf('--token') + 2
+  const end = words.indexOf(lastFlag) + 2
   return words.slice(1, end)
 }
 

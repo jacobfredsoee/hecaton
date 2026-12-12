@@ -40,7 +40,10 @@ export interface AgentView {
   sessionId: string
   /** The session name, for example `hecaton-memini-chat-2`. */
   name: string
-  /** What the app shows, for example `Chat 2`, or the name you gave a chat (#115). */
+  /**
+   * What the app shows, for example `Chat 2`. For a chat: the name you gave
+   * it (#115), else the name it gave itself (#144), else `Chat N`.
+   */
   label: string
   /** Whether you can give it a name of your own: chats only, for now (#115). */
   canRename: boolean

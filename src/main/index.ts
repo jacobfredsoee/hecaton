@@ -3,10 +3,16 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { IssueRow } from '../shared/issues'
 import { SlotManager } from './checkouts/slots'
-import { statusLineCommandLine, type ReportRuntime } from './events/command'
+import {
+  chatNameAllowRule,
+  chatNameCommandLine,
+  statusLineCommandLine,
+  type ReportRuntime
+} from './events/command'
 import { UsageService } from './usage/service'
 import { ensureExample } from './roles/example'
 import { RoleAgentStore } from './sessions/role-agents'
+import { ChatNameWatcher } from './sessions/chat-names'
 import { showFolder } from './platform/folders'
 import { listNeeds } from './notifications/needs'
 import { NeedsService } from './notifications/service'
@@ -296,6 +302,12 @@ void app.whenReady().then(async () => {
       roles: yourRoles,
       briefFile: (projectId, name) => paths.agentBriefFile(projectId, name)
     },
+    // A new chat names itself with a command of its own (#144).
+    chatNaming: {
+      file: (key) => paths.chatNameFile(key),
+      commandLine: (file) => chatNameCommandLine(reportRuntime, file),
+      allowRule: chatNameAllowRule(reportRuntime)
+    },
     project: findProject,
     projectIds: () => registry.projects?.state().projects.map((project) => project.id) ?? [],
     runningModel: (conversationId) => usage.runningModel(conversationId),
@@ -468,6 +480,15 @@ void app.whenReady().then(async () => {
   await Promise.all(
     store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
   )
+  // The names chats give themselves (#144), read once the chats are known.
+  const chatNames = new ChatNameWatcher({
+    dir: paths.chatNamesDir,
+    onNames: (names) => agentService.chatNamesRead(names)
+  })
+  void chatNames
+    .start()
+    .catch((error: unknown) => console.error('Reading chat names failed:', error))
+  app.on('will-quit', () => chatNames.stop())
 
   // The side pane widths, read before the window asks for them (#75).
   const layout = new LayoutStore(paths.layoutFile)
