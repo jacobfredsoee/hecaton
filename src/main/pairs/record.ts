@@ -30,6 +30,7 @@ const attentionSchema = z.object({
     'review-token-missing',
     'pull-request-mismatch',
     'round-limit',
+    'checks-limit',
     'session-stopped',
     'start-failed',
     'cleanup-failed'

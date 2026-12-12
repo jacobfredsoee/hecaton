@@ -34,9 +34,14 @@ export interface GatesInput {
   /** The default branch's latest pipeline. Null when it could not be read. */
   pipeline: Pipeline | null
   defaultBranch: string
+  /** The issues a running pair of the project works on, by key: a blocker among them is in hand (#88). */
+  activeIssues?: ReadonlySet<string>
 }
 
 const NO_PULL_REQUEST = 'No pull request yet.'
+
+/** A page on GitHub, the only kind of link a gate offers. */
+const GITHUB_URL = /^https:\/\/github\.com\/[^\s]*$/
 
 /** How long a head commit with no checks at all waits for CI to register. */
 export const NO_CHECKS_WAIT_MS = 5 * 60_000
@@ -62,12 +67,17 @@ function gate(name: Gate['name'], label: string, open: boolean, reason: string):
   return { name, label, open, reason }
 }
 
+/** A closed gate that something already under way will settle (#88). */
+function inProgress(closed: Gate): Gate {
+  return { ...closed, inProgress: true }
+}
+
 function short(sha: string): string {
   return sha.slice(0, 7)
 }
 
 /** Whether a reported commit is the head commit: the same, or a prefix of at least 7 characters. */
-function sameCommit(reported: string | undefined, head: string): boolean {
+export function sameCommit(reported: string | undefined, head: string): boolean {
   if (!reported) return false
   const a = reported.toLowerCase()
   const b = head.toLowerCase()
@@ -150,22 +160,28 @@ function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): 
       .filter((check) => buckets.includes(check.bucket))
       .map((check) => check.name)
       .join(', ')
-  if (summary.summary === 'failed') return closed(`Failed: ${names(['fail', 'cancel'])}.`)
-  if (summary.summary === 'running') return closed(`Still running: ${names(['pending'])}.`)
+  if (summary.summary === 'failed') {
+    const failed = closed(`Failed: ${names(['fail', 'cancel'])}.`)
+    // Some may still be running; once they finish, the worker is told.
+    return summary.checks.some((check) => check.bucket === 'pending') ? inProgress(failed) : failed
+  }
+  if (summary.summary === 'running') {
+    return inProgress(closed(`Still running: ${names(['pending'])}.`))
+  }
   // Right after a push GitHub may not have registered the runs yet, so no
   // checks at all counts as running for five minutes from when the app first
   // saw the head commit, not from the commit's own date; then as passed.
   if (summary.summary === 'none') {
     const until = (headSeenAt ?? now) + NO_CHECKS_WAIT_MS
     if (now < until) {
-      return closed(
-        `No checks have reported on the head commit yet. Waiting until ${clockTime(until)}.`
+      return inProgress(
+        closed(`No checks have reported on the head commit yet. Waiting until ${clockTime(until)}.`)
       )
     }
   }
   if (pullRequest.conflicts === 'conflicting') return closed('The pull request has conflicts.')
   if (pullRequest.conflicts === 'unknown') {
-    return closed('GitHub is still working out whether the pull request has conflicts.')
+    return inProgress(closed('GitHub is still working out whether the pull request has conflicts.'))
   }
   if (summary.summary === 'none') {
     return gate(
@@ -184,7 +200,7 @@ function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): 
   )
 }
 
-function blockers({ blockers: list }: GatesInput): Gate {
+function blockers({ blockers: list, activeIssues }: GatesInput): Gate {
   if (list === null) {
     return gate(
       'blockers',
@@ -198,7 +214,10 @@ function blockers({ blockers: list }: GatesInput): Gate {
     const named = open
       .map((blocker) => `${blocker.key}${blocker.unreadable ? ' (cannot be read)' : ' (open)'}`)
       .join(', ')
-    return gate('blockers', 'Blockers', false, `Blocked by ${named}.`)
+    const closed = gate('blockers', 'Blockers', false, `Blocked by ${named}.`)
+    // A running pair works on every one of them: someone is acting on it.
+    const inHand = open.every((blocker) => !blocker.unreadable && activeIssues?.has(blocker.key))
+    return inHand ? inProgress(closed) : closed
   }
   return gate(
     'blockers',
@@ -210,6 +229,8 @@ function blockers({ blockers: list }: GatesInput): Gate {
 
 function mainHealthy({ pipeline, defaultBranch }: GatesInput): Gate {
   const label = 'Main healthy'
+  // The run's page on GitHub, and nothing else, is offered as a link.
+  const link = pipeline?.url && GITHUB_URL.test(pipeline.url) ? { link: pipeline.url } : {}
   if (pipeline === null)
     return gate(
       'main-healthy',
@@ -219,14 +240,17 @@ function mainHealthy({ pipeline, defaultBranch }: GatesInput): Gate {
     )
   switch (pipeline.status) {
     case 'failed':
-      return gate('main-healthy', label, false, `The latest run on ${defaultBranch} failed.`)
+      return {
+        ...gate('main-healthy', label, false, `The latest run on ${defaultBranch} failed.`),
+        ...link
+      }
     case 'running':
-      return gate(
-        'main-healthy',
-        label,
-        false,
-        `The latest run on ${defaultBranch} is still running.`
-      )
+      return {
+        ...inProgress(
+          gate('main-healthy', label, false, `The latest run on ${defaultBranch} is still running.`)
+        ),
+        ...link
+      }
     case 'passed':
       return gate('main-healthy', label, true, `The latest run on ${defaultBranch} passed.`)
     case 'none':

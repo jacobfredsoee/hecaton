@@ -338,6 +338,10 @@ void app.whenReady().then(async () => {
     events: (projectId, pairId) => follower.events(projectId, pairId),
     sessions: () => agentService.knownSessions(),
     typer: agentService,
+    // An end-to-end test shortens how long a pair waits before it counts as stuck (#88).
+    ...(launchedByTest() && Number(process.env['HECATON_E2E_STUCK_MS']) > 0
+      ? { stuckAfterMs: Number(process.env['HECATON_E2E_STUCK_MS']) }
+      : {}),
     onGates: (projectId) => agentService.notify(projectId),
     resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),
     // A cleaned-up pair's issue should be closed now, and a red repo shows on its issues.

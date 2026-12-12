@@ -853,6 +853,13 @@ body,
   color: #81c995;
 }
 
+.pair-stuck {
+  padding: 0 6px;
+  border: 1px solid #6b4a2b;
+  border-radius: 4px;
+  color: #f6c177;
+}
+
 .issue-main-failed {
   margin-left: 6px;
   padding: 0 6px;

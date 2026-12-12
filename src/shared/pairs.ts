@@ -34,6 +34,7 @@ export interface PairAttention {
     | 'review-token-missing'
     | 'pull-request-mismatch'
     | 'round-limit'
+    | 'checks-limit'
     | 'session-stopped'
     | 'start-failed'
     | 'cleanup-failed'
@@ -123,6 +124,28 @@ export interface Gate {
   open: boolean
   /** One line saying why it is open or closed. */
   reason: string
+  /**
+   * Set when it is closed only until something already under way settles it:
+   * checks or the default branch's run still running, GitHub still working out
+   * conflicts, or every open blocker being worked on by a running pair (#88).
+   */
+  inProgress?: true
+  /** The default branch's latest run on GitHub, for the Main healthy gate. */
+  link?: string
+}
+
+/**
+ * A pair whose pull request cannot merge while every agent is idle and nobody
+ * acts on it (#88): the gate that holds it, with its reason.
+ */
+export interface PairStuck {
+  gate: GateName
+  label: string
+  reason: string
+  /** Since when nobody has acted on it, in milliseconds. */
+  since: number
+  /** For the Main healthy gate: the failed run on the default branch, when known. */
+  link?: string
 }
 
 /** A pair's pull request as the strip shows it, with the merge gates. */
@@ -137,4 +160,6 @@ export interface MergeView {
   gates: Gate[]
   /** Why the last automatic merge did not go through, when GitHub refused it. */
   autoMergeProblem?: string
+  /** Set while the pair is stuck (#88). */
+  stuck?: PairStuck
 }

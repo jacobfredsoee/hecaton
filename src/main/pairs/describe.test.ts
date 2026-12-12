@@ -14,7 +14,7 @@ function agents(change: Partial<Record<string, Partial<DescribeAgent>>> = {}): D
       role: 'worker',
       approvalCounts: false,
       startedAt: STARTED,
-      session: busy,
+      session: idle,
       ...change['worker-1']
     },
     {
@@ -48,8 +48,8 @@ function report(
   }
 }
 
-function app(type: string): TeamEvent {
-  return { kind: 'app', line: { time: at(), by: 'app', type } as never }
+function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
+  return { kind: 'app', line: { time: at(), by: 'app', type, ...fields } as never }
 }
 
 describe('describePair', () => {
@@ -167,6 +167,63 @@ describe('describePair', () => {
     })
     expect(d.phase).toBe('failed')
     expect(d.agents.map((agent) => agent.label)).toEqual(['failed', 'stopped'])
+  })
+
+  it('shows a busy session as working, whatever it last reported (#88)', () => {
+    const events = [
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting')
+    ]
+    const label = (session: DescribeAgent['session']): string | undefined =>
+      describePair({ now: NOW, agents: agents({ 'worker-1': { session } }), events, maxRounds: 3 })
+        .agents[0]?.label
+    expect(label(idle)).toBe('waiting for reviewer')
+    expect(label(busy)).toBe('working')
+    // Until the session list has loaded, the reports decide.
+    expect(label('unknown')).toBe('waiting for reviewer')
+  })
+
+  it('stops saying an agent waits for the other once it was handed something (#88)', () => {
+    const events = [
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting'),
+      report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }),
+      report('reviewer-1', 'waiting'),
+      app('handoff-delivered', { source: 'reviewer-1 verdict x', to: 'worker-1' })
+    ]
+    const labels = (worker: DescribeAgent['session']): (string | undefined)[] =>
+      describePair({
+        now: NOW,
+        agents: agents({ 'worker-1': { session: worker } }),
+        events,
+        maxRounds: 3
+      }).agents.map((agent) => agent.label)
+    // The worker read the approval and stopped, as its role says.
+    expect(labels(idle)).toEqual(['idle', 'waiting for worker'])
+    expect(labels(busy)).toEqual(['working', 'waiting for worker'])
+
+    // A fix asked for by the app, too, and its next report counts again.
+    events.push(
+      app('handoff-delivered', { source: 'app checks-failed 12 aaa1111', to: 'worker-1' })
+    )
+    expect(labels(idle)[0]).toBe('idle')
+    events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }))
+    expect(labels(idle)[0]).toBe('waiting for reviewer')
+  })
+
+  it('keeps a question the pair as a whole needs you for while the session finishes its turn', () => {
+    const d = describePair({
+      now: NOW,
+      agents: agents({ 'worker-1': { session: busy } }),
+      events: [report('worker-1', 'needs-you', { question: 'Squash or not?' })],
+      maxRounds: 3
+    })
+    // Its badge is honest, and nothing merges meanwhile.
+    expect(d.agents[0]?.label).toBe('working')
+    expect(d).toMatchObject({
+      phase: 'needs you',
+      question: { agent: 'worker-1', text: 'Squash or not?' }
+    })
   })
 
   it('words waiting from the roles waited for, for a team of any size', () => {

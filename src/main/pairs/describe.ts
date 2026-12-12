@@ -38,6 +38,8 @@ export interface DescribeInput {
 
 const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing'])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
+/** Reports after which an agent waits for another. */
+const WAITS = new Set(['waiting', ...HANDOFF])
 
 export function describePair({ agents, events, maxRounds, now }: DescribeInput): PairDescription {
   // Reports can arrive out of order; the time each was made decides.
@@ -61,13 +63,18 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
   let lastVerdict: 'approve' | 'request-changes' | null = null
   let reviewedSinceUpdate = false
   const lastByAgent = new Map<string, TeamEvent & { kind: 'agent' }>()
+  /** Agents handed something by the app since their last report. */
+  const handedOff = new Set<string>()
   const timeline: TimelineEntry[] = []
 
   for (const event of accepted) {
     if (event.kind === 'app') {
+      const { to } = event.line
+      if (event.line.type === 'handoff-delivered' && typeof to === 'string') handedOff.add(to)
       timeline.push({ time: event.line.time, agent: null, text: appText(event.line.type) })
       continue
     }
+    handedOff.delete(event.line.agent)
     const { line } = event
     lastByAgent.set(line.agent, event)
     if ((line.type === 'pr-opened' || line.type === 'pr-updated') && line.pr !== undefined) {
@@ -83,19 +90,27 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
   }
 
   const described = agents.map((agent) => {
+    const last = lastByAgent.get(agent.id)
+    // A hand-off since it reported that it waits is what it waited for (#88).
+    const answered = handedOff.has(agent.id) && last !== undefined && WAITS.has(last.line.type)
     const state = agentState(
       agent,
-      lastByAgent.get(agent.id),
+      answered ? undefined : last,
       rolesWhere(!agent.approvalCounts),
       now
     )
-    return { id: agent.id, role: agent.role, state, label: stateLabel(state) }
+    // A question or a failure it reported stands for the pair while its
+    // session finishes its turn, so nothing merges meanwhile. Its badge says
+    // working all the same.
+    const standing =
+      state.kind === 'working' && last ? reportedState(last, []) : (state as AgentState | null)
+    return { id: agent.id, role: agent.role, state, label: stateLabel(state), standing }
   })
 
-  const asking = described.find((agent) => agent.state.kind === 'needs-you')
+  const asking = described.find((agent) => agent.standing?.kind === 'needs-you')
   const question =
-    asking && asking.state.kind === 'needs-you'
-      ? { agent: asking.id, text: asking.state.question }
+    asking?.standing?.kind === 'needs-you'
+      ? { agent: asking.id, text: asking.standing.question }
       : null
 
   let phase: PairPhase
@@ -103,7 +118,7 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
     phase = 'permission prompt'
   else if (question) phase = 'needs you'
   else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
-  else if (described.some((agent) => agent.state.kind === 'failed')) phase = 'failed'
+  else if (described.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (requestedChanges >= maxRounds && lastVerdict === 'request-changes') phase = 'round limit'
   else if (pullRequest === null) phase = 'implementing'
   else if (!reviewedSinceUpdate) phase = 'in review'
@@ -111,7 +126,7 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
 
   return {
     phase,
-    agents: described,
+    agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
     question,
     pullRequest,
     round: { current: Math.min(requestedChanges + 1, Math.max(maxRounds, 1)), max: maxRounds },
@@ -143,7 +158,9 @@ function agentState(
     return { kind: 'permission-prompt' }
   }
   if (agent.session.status === null) return { kind: 'stopped' }
-  if (!last) return agent.session.status === 'busy' ? { kind: 'working' } : { kind: 'idle' }
+  // A busy session is working, whatever it last reported (#88).
+  if (agent.session.status === 'busy') return { kind: 'working' }
+  if (!last) return { kind: 'idle' }
   return reportedState(last, waitsFor) ?? { kind: 'idle' }
 }
 

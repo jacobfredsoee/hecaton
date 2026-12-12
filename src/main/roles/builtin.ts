@@ -104,6 +104,21 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
     : `The ${fromRole} posted a verdict on PR #${pr}. Read it and continue.`
 }
 
+/**
+ * The fixed line typed to the agent that reported the pull request when its
+ * head cannot merge (#88): its checks failed, or it conflicts with the
+ * default branch. Nothing in it comes from GitHub or from another agent.
+ */
+export function fixLine(
+  kind: 'checks-failed' | 'conflict',
+  pr: number,
+  defaultBranch: string
+): string {
+  return kind === 'checks-failed'
+    ? `Checks failed on PR #${pr}. Read them and fix.`
+    : `PR #${pr} conflicts with ${defaultBranch}. Update your branch and push.`
+}
+
 /** Writes a filled-in brief for `--append-system-prompt-file`. Readable by you only. */
 export async function writeBrief(path: string, brief: string): Promise<void> {
   await writePrivateFile(path, `${brief}\n`)

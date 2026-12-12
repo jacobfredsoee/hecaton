@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { PairAgentsView } from '../../../shared/agents'
-import type { MergeView } from '../../../shared/pairs'
+import type { MergeView, PairStuck } from '../../../shared/pairs'
 
 interface PairStripProps {
   projectId: string
@@ -20,11 +20,34 @@ function roleOf(pair: PairAgentsView, agentId: string | null): string {
   return role.charAt(0).toUpperCase() + role.slice(1)
 }
 
+/** A stuck pair (#88): the gate that holds it, and since when nobody has acted on it. */
+function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
+  const since = new Date(stuck.since)
+  return (
+    <p className="pair-question pair-stuck-line" role="alert">
+      Stuck: nobody has acted on it since{' '}
+      {since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. {stuck.label}:{' '}
+      {stuck.reason}
+      {stuck.gate === 'main-healthy' ? ' No agent in the pair can fix it.' : null}
+      {stuck.link ? (
+        <>
+          {' '}
+          <a href={stuck.link} target="_blank" rel="noreferrer">
+            Open the run
+          </a>
+        </>
+      ) : null}
+    </p>
+  )
+}
+
 /** Under the terminal: where the selected pair stands (design section 16). */
 export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   const { description } = pair
+  const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
   return (
     <section className="pair-strip" aria-label="Pair status">
+      {stuck ? <StuckLine stuck={stuck} /> : null}
       {pair.attention ? (
         <p className="pair-question" role="alert">
           {pair.attention.message}
@@ -40,6 +63,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         <span className="pair-phase">
           #{pair.issueNumber}: {pair.status === 'done' ? 'done' : description.phase}
         </span>
+        {stuck ? <span className="pair-stuck">stuck</span> : null}
         {description.pullRequest !== null ? (
           <a
             href={`https://github.com/${pair.repo}/pull/${description.pullRequest}`}
@@ -170,6 +194,14 @@ function MergeGates({
           <li key={gate.name} data-open={gate.open}>
             <span className="gate-state">{gate.open ? 'open' : 'closed'}</span>{' '}
             <span className="gate-label">{gate.label}:</span> {gate.reason}
+            {gate.link ? (
+              <>
+                {' '}
+                <a href={gate.link} target="_blank" rel="noreferrer">
+                  Open the run
+                </a>
+              </>
+            ) : null}
           </li>
         ))}
       </ul>

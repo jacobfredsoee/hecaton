@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentsView, PairAgentsView } from '../../shared/agents'
-import type { AgentState, PairDescription } from '../../shared/pairs'
+import type { AgentState, MergeView, PairDescription, PairStuck } from '../../shared/pairs'
 import { listNeeds, newNeeds } from './needs'
 
 function pair(
@@ -292,5 +292,94 @@ describe('newNeeds', () => {
     expect(newNeeds([...question, ...prompt], prompt)).toEqual([])
     expect(newNeeds(prompt, [])).toEqual([])
     expect(newNeeds([], question)).toEqual(question)
+  })
+})
+
+describe('listNeeds: a pair that is stuck (#88)', () => {
+  const merge = (stuck: PairStuck, pr = 12): MergeView => ({
+    pullRequest: {
+      number: pr,
+      url: `https://github.com/o/app/pull/${pr}`,
+      checks: 'passed',
+      conflicts: 'none'
+    },
+    gates: [],
+    stuck
+  })
+  const idle: AgentState = { kind: 'idle' }
+
+  it('lists a stuck pair once, with the gate that holds it', () => {
+    const stuck: PairStuck = {
+      gate: 'approved',
+      label: 'Approved',
+      reason: 'The reviewer requested changes.',
+      since: 0
+    }
+    const items = listNeeds(
+      project(view([pair({ 'worker-1': idle, 'reviewer-1': idle }, { merge: merge(stuck) })]))
+    )
+    expect(items).toEqual([
+      {
+        key: 'app pair-1 stuck approved',
+        projectId: 'app',
+        kind: 'stuck',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: stuck',
+        body: 'Nobody is acting on it. Approved: The reviewer requested changes.'
+      }
+    ])
+    // Not for a pair that is no longer running.
+    expect(listNeeds(project(view([pair({}, { status: 'merged', merge: merge(stuck) })])))).toEqual(
+      []
+    )
+  })
+
+  it('lists a failing default branch once per failed run, for the project, not once per pair', () => {
+    const link = 'https://github.com/o/app/actions/runs/42'
+    const stuck: PairStuck = {
+      gate: 'main-healthy',
+      label: 'Main healthy',
+      reason: 'The latest run on main failed.',
+      since: 0,
+      link
+    }
+    const first = pair({ 'worker-1': idle, 'reviewer-1': idle }, { merge: merge(stuck) })
+    const second = pair(
+      { 'worker-1': idle, 'reviewer-1': idle },
+      { pairId: 'pair-2', issueNumber: 4, merge: merge(stuck, 13) }
+    )
+    const items = listNeeds(project(view([first, second])))
+    expect(items).toEqual([
+      {
+        key: `app main-failed o/app ${link}`,
+        projectId: 'app',
+        kind: 'main-failed',
+        sessionId: null,
+        title: 'App: o/app cannot merge',
+        body: 'The latest run on main failed. It holds back PR #12, PR #13, and no agent in a pair can fix it.'
+      }
+    ])
+    // Another failed run is a new occurrence.
+    const next = { ...stuck, link: 'https://github.com/o/app/actions/runs/43' }
+    const later = listNeeds(project(view([pair({}, { merge: merge(next) })])))
+    expect(newNeeds(items, later).map((item) => item.key)).toEqual([
+      'app main-failed o/app https://github.com/o/app/actions/runs/43'
+    ])
+  })
+
+  it('lists checks that keep failing after three hand-offs', () => {
+    const message = 'Checks failed on PR #12 again, after 3 hand-offs to fix them.'
+    expect(
+      listNeeds(project(view([pair({}, { attention: { kind: 'checks-limit', message } })])))
+    ).toEqual([
+      {
+        key: 'app pair-1 checks-limit',
+        projectId: 'app',
+        kind: 'checks-limit',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: checks keep failing',
+        body: message
+      }
+    ])
   })
 })
