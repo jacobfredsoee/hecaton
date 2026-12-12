@@ -49,6 +49,11 @@ export interface Requests {
   'terminal.resize': { arg: { id: string; cols: number; rows: number }; result: null }
   /** Kills the terminal's command. A `terminal.exit` event follows. */
   'terminal.close': { arg: { id: string }; result: null }
+  /**
+   * The terminal's latest output, for a new xterm, so a reload of the window
+   * shows what the program drew (#118). `terminal.data` from `end` on is new.
+   */
+  'terminal.replay': { arg: { id: string }; result: TerminalReplay }
   'projects.list': { arg: undefined; result: ProjectsState }
   /** Asks for a folder with the system folder picker. `added` is null when cancelled. */
   'projects.add': { arg: undefined; result: { added: ProjectView | null; state: ProjectsState } }
@@ -178,10 +183,25 @@ export interface OpenTerminalArg {
   rows: number
 }
 
+/** A terminal's latest output, kept by the main process (#118). */
+export interface TerminalReplay {
+  /** The output, starting a line or an escape sequence, after any modes the program set before it. */
+  data: string
+  /** Where `data` ends in everything the terminal printed. */
+  end: number
+  /** The size the program was last given, which it drew the output for. */
+  cols: number
+  rows: number
+}
+
 /** Events the main process sends to the window, by name, with their payload. */
 export interface Events {
-  /** Output from a terminal's command. */
-  'terminal.data': { id: string; data: string }
+  /**
+   * Output from a terminal's command. `offset` is where `data` starts in
+   * everything the terminal printed, so a window that wrote a replay writes
+   * nothing twice (#118).
+   */
+  'terminal.data': { id: string; data: string; offset: number }
   /** A terminal's command ended. The terminal is gone. */
   'terminal.exit': { id: string; exitCode: number; signal: number | null }
   /** The projects, after any change. */

@@ -5,6 +5,8 @@
 // terminal whose command ended meanwhile keeps its output and gets its exit
 // line, so nothing it printed is lost (#97). Pure, so it is unit tested.
 
+import type { Output } from './writer'
+
 /** The line a terminal shows when its command has ended. */
 export function exitLine(exitCode: number): string {
   return `\r\n[Process exited with code ${exitCode}]\r\n`
@@ -14,14 +16,14 @@ export function exitLine(exitCode: number): string {
 export const MAX_ENDED = 20
 
 export class EarlyOutput {
-  private readonly output = new Map<string, string[]>()
+  private readonly output = new Map<string, Output[]>()
   /** Terminals that ended before they had an xterm, oldest first. */
   private readonly ended: string[] = []
 
   constructor(private readonly maxEnded = MAX_ENDED) {}
 
-  data(id: string, data: string): void {
-    this.output.set(id, [...(this.output.get(id) ?? []), data])
+  data(id: string, output: Output): void {
+    this.output.set(id, [...(this.output.get(id) ?? []), output])
   }
 
   /**
@@ -30,7 +32,7 @@ export class EarlyOutput {
    * leaves the agents pane when it ends) is dropped once more have ended.
    */
   exit(id: string, exitCode: number): void {
-    this.data(id, exitLine(exitCode))
+    this.data(id, { data: exitLine(exitCode), offset: null })
     this.ended.push(id)
     while (this.ended.length > this.maxEnded) {
       const oldest = this.ended.shift()
@@ -39,7 +41,7 @@ export class EarlyOutput {
   }
 
   /** Everything the terminal printed so far, in order. It is no longer kept here. */
-  take(id: string): string[] {
+  take(id: string): Output[] {
     const chunks = this.output.get(id) ?? []
     this.drop(id)
     return chunks

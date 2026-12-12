@@ -206,6 +206,20 @@ describe('terminal requests', () => {
       ok: false,
       error: { code: 'not-found', message: 'No open terminal terminal-7' }
     })
+    expect(await setup().request('terminal.replay', { id: 'terminal-7' })).toEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'No open terminal terminal-7' }
+    })
+  })
+
+  it("replays a terminal's latest output with its size (#118)", async () => {
+    const { request } = setup()
+    await request('terminal.openDev', open)
+    await request('terminal.resize', { id: 'terminal-1', cols: 100, rows: 30 })
+    expect(await request('terminal.replay', { id: 'terminal-1' })).toEqual({
+      ok: true,
+      value: { data: '', end: 0, cols: 100, rows: 30 }
+    })
   })
 
   it.each([

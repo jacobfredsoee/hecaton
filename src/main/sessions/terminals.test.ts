@@ -46,8 +46,8 @@ describe('TerminalManager', () => {
       expect(events.data).not.toHaveBeenCalled()
       vi.advanceTimersByTime(10)
       expect(events.data.mock.calls).toEqual([
-        [a, 'hello'],
-        [b, 'other']
+        [a, 'hello', 0],
+        [b, 'other', 0]
       ])
     } finally {
       vi.useRealTimers()
@@ -59,7 +59,7 @@ describe('TerminalManager', () => {
     const id = await manager.open(OPTIONS)
     started[0]?.print('last words')
     started[0]?.exit({ exitCode: 2, signal: null })
-    expect(events.data).toHaveBeenCalledWith(id, 'last words')
+    expect(events.data).toHaveBeenCalledWith(id, 'last words', 0)
     expect(events.exit).toHaveBeenCalledWith(id, 2, null)
     expect(events.data.mock.invocationCallOrder[0]).toBeLessThan(
       events.exit.mock.invocationCallOrder[0] ?? 0
@@ -68,11 +68,54 @@ describe('TerminalManager', () => {
     expect(() => manager.write(id, 'x')).toThrow(UnknownTerminalError)
   })
 
+  it('sends each piece with where it starts in everything the terminal printed (#118)', async () => {
+    vi.useFakeTimers()
+    try {
+      const { manager, started, events } = setup()
+      const id = await manager.open(OPTIONS)
+      started[0]?.print('Attached to chat\r\n')
+      vi.advanceTimersByTime(10)
+      started[0]?.print('> ')
+      vi.advanceTimersByTime(10)
+      expect(events.data.mock.calls).toEqual([
+        [id, 'Attached to chat\r\n', 0],
+        [id, '> ', 18]
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('replays what it sent so far, with the size the program was last given (#118)', async () => {
+    vi.useFakeTimers()
+    try {
+      const { manager, started, events } = setup()
+      const id = await manager.open(OPTIONS)
+      expect(manager.replay(id)).toEqual({ data: '', end: 0, cols: 80, rows: 24 })
+      started[0]?.print('Attached to chat\r\n')
+      vi.advanceTimersByTime(10)
+      manager.resize(id, 132, 40)
+      // Not sent yet: it comes after the replay, as output from its end on.
+      started[0]?.print('> ')
+      expect(manager.replay(id)).toEqual({
+        data: 'Attached to chat\r\n',
+        end: 18,
+        cols: 132,
+        rows: 40
+      })
+      vi.advanceTimersByTime(10)
+      expect(events.data).toHaveBeenLastCalledWith(id, '> ', 18)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('refuses an unknown id', () => {
     const { manager } = setup()
     expect(() => manager.write('terminal-9', 'x')).toThrow('No open terminal terminal-9')
     expect(() => manager.resize('terminal-9', 1, 1)).toThrow(UnknownTerminalError)
     expect(() => manager.close('terminal-9')).toThrow(UnknownTerminalError)
+    expect(() => manager.replay('terminal-9')).toThrow(UnknownTerminalError)
   })
 
   it('kills every terminal on closeAll', async () => {

@@ -444,6 +444,21 @@ that for the 20 most recently ended terminals that have no xterm yet (#97). So
 a program that prints once and never draws again still shows what it printed
 when the window loaded after it.
 
+**After a reload of the window** (View > Reload) the window's xterms are gone,
+but the terminals and their programs are not, and a program is not told to
+draw again: the terminal keeps its size. So the main process keeps each
+terminal's latest output, at least half a MiB of characters, and the window
+asks for it whenever it makes a terminal's xterm and writes it first (#118).
+What is kept starts a line or an escape sequence, never inside one. Before it
+go the modes the program set in output no longer kept, such as bracketed
+paste, the alternate screen and mouse reports, so keys and pastes still reach
+the program as it expects. Each `terminal.data` event carries where its output
+starts in everything the terminal printed, so output that is in the replay and
+also comes as an event, such as output held while the page loaded, is written
+once. A terminal that is not on screen takes the size its program was last
+given, so the replay draws as the program drew it. A reload keeps no
+development terminal tab: those live in the window only.
+
 **Per-project settings**
 
 | Setting | Default |
@@ -1558,7 +1573,8 @@ The window contains terminals that run as you, so:
   `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise
   `HECATON_E2E_LOAD_DELAY_MS` holds the window's page back, so
   `e2e/early-output.spec.ts` can have a terminal print before the window
-  listens (#97).
+  listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
+  answer is on its way, and checks that each line shows once (#118).
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

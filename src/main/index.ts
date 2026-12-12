@@ -75,7 +75,7 @@ void startResolvingEnvironment().then((resolved) => {
 let agents: AgentService | undefined
 
 const terminals = new TerminalManager(spawnPty, {
-  data: (id, data) => emitEvent('terminal.data', { id, data }),
+  data: (id, data, offset) => emitEvent('terminal.data', { id, data, offset }),
   exit: (id, exitCode, signal) => {
     emitEvent('terminal.exit', { id, exitCode, signal })
     agents?.terminalExited(id)

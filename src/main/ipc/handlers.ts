@@ -131,6 +131,10 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({ id: terminalId }),
       handle: ({ id }) => withTerminal(() => terminals.close(id))
     },
+    'terminal.replay': {
+      arg: z.strictObject({ id: terminalId }),
+      handle: ({ id }) => openTerminal(() => terminals.replay(id))
+    },
     'projects.list': {
       arg: z.undefined(),
       handle: () => projects.state()
@@ -413,9 +417,14 @@ async function withProject(action: () => Promise<void>, projects: ProjectStore) 
 }
 
 function withTerminal(action: () => void): null {
+  openTerminal(action)
+  return null
+}
+
+/** Runs `action` on an open terminal: an unknown one is not-found. */
+function openTerminal<T>(action: () => T): T {
   try {
-    action()
-    return null
+    return action()
   } catch (error) {
     if (error instanceof UnknownTerminalError) throw new IpcFailure('not-found', error.message)
     throw error

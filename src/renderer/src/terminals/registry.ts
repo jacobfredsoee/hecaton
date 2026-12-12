@@ -1,10 +1,13 @@
 // One xterm.js terminal per open terminal, kept outside React. A terminal keeps
 // receiving output while it is hidden or not yet on screen, so showing it again
-// shows its current screen.
+// shows its current screen. A new xterm starts with the main process's replay
+// of the terminal's latest output, so after a reload of the window it shows
+// what the program drew, not a blank screen (#118).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { EarlyOutput, exitLine } from './early'
+import { OutputWriter } from './writer'
 
 export interface TerminalInstance {
   id: string
@@ -13,6 +16,8 @@ export interface TerminalInstance {
   /** The element the terminal draws into. Moved into whichever view shows it. */
   element: HTMLDivElement
   opened: boolean
+  /** Writes the replay and then live output into the terminal, nothing twice. */
+  writer: OutputWriter
 }
 
 const instances = new Map<string, TerminalInstance>()
@@ -21,15 +26,15 @@ const instances = new Map<string, TerminalInstance>()
 const early = new EarlyOutput()
 const exitListeners = new Set<(id: string, exitCode: number) => void>()
 
-window.hecaton.subscribe('terminal.data', ({ id, data }) => {
+window.hecaton.subscribe('terminal.data', ({ id, data, offset }) => {
   const instance = instances.get(id)
-  if (instance) instance.terminal.write(data)
-  else early.data(id, data)
+  if (instance) instance.writer.add({ data, offset })
+  else early.data(id, { data, offset })
 })
 
 window.hecaton.subscribe('terminal.exit', ({ id, exitCode }) => {
   const instance = instances.get(id)
-  if (instance) instance.terminal.write(exitLine(exitCode))
+  if (instance) instance.writer.add({ data: exitLine(exitCode), offset: null })
   else early.exit(id, exitCode)
   for (const listener of exitListeners) listener(id, exitCode)
 })
@@ -62,10 +67,24 @@ export function createTerminalInstance(id: string): TerminalInstance {
 
   const element = document.createElement('div')
   element.className = 'terminal-surface'
-  const instance: TerminalInstance = { id, terminal, fit, element, opened: false }
+  const writer = new OutputWriter((data) => terminal.write(data))
+  const instance: TerminalInstance = { id, terminal, fit, element, opened: false, writer }
   instances.set(id, instance)
 
-  for (const data of early.take(id)) terminal.write(data)
+  for (const output of early.take(id)) writer.add(output)
+  void window.hecaton.request('terminal.replay', { id }).then((result) => {
+    if (instances.get(id) !== instance) return
+    if (!result.ok) {
+      // No replay, as for a terminal that has ended: what came as events is all there is.
+      writer.replay(null)
+      return
+    }
+    // A terminal on screen has its pane's size already. One that is not
+    // takes its program's size, so the replay draws as the program drew it.
+    const { cols, rows } = result.value
+    if (element.offsetWidth === 0) terminal.resize(cols, rows)
+    writer.replay(result.value)
+  })
   return instance
 }
 
