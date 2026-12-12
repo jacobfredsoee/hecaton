@@ -56,6 +56,8 @@ const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,6
 const modelArg = z.string().regex(MODEL_NAME)
 /** One of the effort levels (#103). */
 const effortArg = z.enum(EFFORT_LEVELS)
+/** `owner/repo#number`, and nothing else. A GitHub owner starts with a letter or digit. */
+const issueKeyArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/)
 const paneWidthsArg = z.strictObject({
   agents: z.number().int().min(MIN_PANE_WIDTHS.agents).max(MAX_PANE_WIDTH),
   issues: z.number().int().min(MIN_PANE_WIDTHS.issues).max(MAX_PANE_WIDTH)
@@ -263,6 +265,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       handle: ({ projectId, model, effort }) =>
         withAgent(() => agents.newChat(projectId, { model: model ?? null, effort: effort ?? null }))
     },
+    'agents.talk': {
+      // Only the key: the prompt never takes the issue's title or description.
+      arg: z.strictObject({ projectId: projectArg.shape.id, issueKey: issueKeyArg }),
+      handle: ({ projectId, issueKey }) => withAgent(() => agents.talk(projectId, issueKey))
+    },
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
@@ -344,8 +351,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'pairs.start': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
-        // owner/repo#number. A GitHub owner starts with a letter or digit.
-        issueKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/),
+        issueKey: issueKeyArg,
         force: z.boolean().optional()
       }),
       handle: ({ projectId, issueKey, force }) => {

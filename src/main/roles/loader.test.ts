@@ -72,7 +72,8 @@ describe('loadRoles', () => {
       'In the beta your own roles must have "approval-counts: false".'
     ],
     [{ name: 'worker' }, '"worker" is the name of a built-in role. Choose another name.'],
-    [{ name: 'chat' }, '"chat" is reserved. Choose another name.']
+    [{ name: 'chat' }, '"chat" is reserved. Choose another name.'],
+    [{ name: 'talk' }, '"talk" is reserved. Choose another name.']
   ])('lists your role with %j as invalid, with the reason', async (facts, reason) => {
     writeFileSync(join(builtIn, 'worker.md'), worker)
     writeFileSync(join(yours, 'mine.md'), role(facts))

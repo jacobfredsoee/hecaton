@@ -28,9 +28,11 @@ export interface LoadedRoles {
 
 /**
  * Names your own roles may not take, besides the built-in ones. `chat` would
- * give the same session names as chat sessions (`hecaton-<project>-chat-<n>`).
+ * give the same session names as chat sessions (`hecaton-<project>-chat-<n>`),
+ * and `talk`, as a pair's role, the same as talks
+ * (`hecaton-<project>-<repo>-<number>-talk`, #123).
  */
-export const RESERVED_NAMES: readonly string[] = ['chat']
+export const RESERVED_NAMES: readonly string[] = ['chat', 'talk']
 
 /** The beta rules for your own roles (decision 21). Null when the role keeps them. */
 export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>): string | null {

@@ -19,6 +19,7 @@ import {
   type PairAgentsSource
 } from './agents'
 import { sessionEnv } from './runner'
+import { talkPrompt } from './talks'
 import { TerminalManager } from './terminals'
 
 describe('badgeFor', () => {
@@ -229,7 +230,8 @@ describe('AgentService', () => {
     expect(result.trustTerminalId).not.toBeNull()
     expect(service.view('app').trust).toEqual({
       folder: '/code/app',
-      terminalId: result.trustTerminalId
+      terminalId: result.trustTerminalId,
+      talk: null
     })
     expect(pty.started[0]?.options).toMatchObject({
       command: 'claude',
@@ -1349,6 +1351,284 @@ You plan.
       await expect(service.renameChat('other', planner, 'Mine')).rejects.toThrow('No project')
       expect(store.chatName('app', planner)).toBeNull()
       expect(store.chatName('app', 'cccccccc')).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
+describe('AgentService: talks about an issue (#123)', () => {
+  const KEY = 'o/web#12'
+
+  function talkSetup({ repos = 1 }: { repos?: number } = {}) {
+    const runner = new FakeSessionRunner()
+    const pty = fakePtySpawner()
+    const folder = tempFolder('hecaton-talks-')
+    const agentsDir = join(folder.path, 'agents')
+    const holder: { service?: AgentService } = {}
+    const terminals = new TerminalManager(pty.spawn, {
+      data: () => {},
+      exit: (id) => holder.service?.terminalExited(id)
+    })
+    const make = (store: RoleAgentStore) =>
+      new AgentService({
+        runner,
+        terminals,
+        project: (id) =>
+          id === 'app'
+            ? {
+                id: 'app',
+                baseFolder: '/code/app',
+                repos: [
+                  { owner: 'o', name: 'web', path: '/code/app/web' },
+                  { owner: 'o', name: 'lib', path: '/code/app/lib' }
+                ].slice(0, repos)
+              }
+            : null,
+        onChange: () => {},
+        checkEnvironment: async () => [],
+        roleAgents: {
+          store,
+          roles: () => ({ roles: [], invalid: [] }),
+          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+        }
+      })
+    const store = new RoleAgentStore(agentsDir)
+    const service = make(store)
+    holder.service = service
+    return { runner, pty, folder, agentsDir, store, service, make }
+  }
+
+  it('starts a talk with the prompt, on your default model, and opens the same one on the next click', async () => {
+    const { runner, service, store, folder } = talkSetup()
+    try {
+      await service.selectProject('app')
+      const first = await service.talk('app', KEY)
+      expect(first.sessionId).not.toBeNull()
+      expect(runner.started).toEqual([
+        { name: 'hecaton-app-web-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
+      ])
+      expect(service.view('app').agents).toMatchObject([
+        {
+          sessionId: first.sessionId,
+          label: 'Talk #12',
+          talkAbout: KEY,
+          canRename: false,
+          canChangeModel: true,
+          asked: { model: null, effort: null },
+          badge: 'working'
+        }
+      ])
+      expect(store.talks('app')).toMatchObject([
+        { sessionId: first.sessionId, name: 'hecaton-app-web-12-talk', issueKey: KEY }
+      ])
+
+      // Open talk: the same session, and nothing new is started.
+      expect(await service.talk('app', KEY)).toEqual({
+        sessionId: first.sessionId,
+        trustTerminalId: null
+      })
+      expect(runner.started).toHaveLength(1)
+
+      // Another issue has a talk of its own.
+      await service.talk('app', 'o/web#13')
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual([
+        'Talk #12',
+        'Talk #13'
+      ])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts one talk for two clicks at once', async () => {
+    const { runner, service, folder } = talkSetup()
+    try {
+      const [one, two] = await Promise.all([service.talk('app', KEY), service.talk('app', KEY)])
+      expect(one.sessionId).toBe(two.sessionId)
+      expect(runner.started).toHaveLength(1)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('names the repo when the project has several', async () => {
+    const { service, folder } = talkSetup({ repos: 2 })
+    try {
+      await service.talk('app', 'o/lib#7')
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Talk lib#7'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('stops, restarts, changes model and removes like a chat, and the issue can then have a new talk', async () => {
+    const { runner, service, store, folder } = talkSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: first } = await service.talk('app', KEY)
+      const id = first ?? ''
+
+      await service.stopSession('app', id)
+      expect(service.view('app').agents).toEqual([])
+      expect(service.view('app').stoppedAgents).toMatchObject([
+        { sessionId: id, label: 'Talk #12', stopped: true, talkAbout: KEY }
+      ])
+      // A stopped talk is still the issue's talk.
+      expect((await service.talk('app', KEY)).sessionId).toBe(id)
+      await service.resumeSession('app', id)
+      expect(service.view('app').agents).toMatchObject([{ sessionId: id, label: 'Talk #12' }])
+
+      // A model change gives it a new session on the same conversation; it is still the talk.
+      runner.update(id, { status: 'idle' })
+      await service.changeModel('app', id, { model: 'sonnet', effort: null })
+      const second = runner.sessions[0]?.id ?? ''
+      expect(second).not.toBe(id)
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-web-12-talk',
+        cwd: '/code/app',
+        resume: `${id}-uuid`,
+        model: 'sonnet'
+      })
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: second, label: 'Talk #12', asked: { model: 'sonnet', effort: null } }
+      ])
+      expect((await service.talk('app', KEY)).sessionId).toBe(second)
+
+      await service.removeSession('app', second)
+      expect(store.talks('app')).toEqual([])
+      const third = await service.talk('app', KEY)
+      expect(third.sessionId).not.toBe(second)
+      expect(runner.started.at(-1)?.kickoff).toBe(talkPrompt(KEY))
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('lists the talk again after the app restarts, and opens it from there', async () => {
+    const { runner, service, agentsDir, folder, make } = talkSetup()
+    try {
+      const { sessionId } = await service.talk('app', KEY)
+      service.stop()
+
+      const store = new RoleAgentStore(agentsDir)
+      await store.load('app')
+      const again = make(store)
+      await again.refresh()
+      expect(again.view('app').agents).toMatchObject([{ sessionId, label: 'Talk #12' }])
+      expect((await again.talk('app', KEY)).sessionId).toBe(sessionId)
+      expect(runner.started).toHaveLength(1)
+      again.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts a new talk when its session was removed outside the app', async () => {
+    const { runner, service, store, folder } = talkSetup()
+    try {
+      const { sessionId: first } = await service.talk('app', KEY)
+      await runner.remove(first ?? '')
+      const { sessionId: second } = await service.talk('app', KEY)
+      expect(second).not.toBe(first)
+      expect(runner.started).toHaveLength(2)
+      expect(store.talks('app').map((talk) => talk.sessionId)).toEqual([second])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('never lists or acts on a session the record does not name, nor a chat a record names', async () => {
+    const { runner, service, store, folder } = talkSetup()
+    try {
+      runner.add({ id: 'eeeeeee1', name: 'hecaton-app-web-12-talk', status: 'idle' })
+      runner.add({ id: 'eeeeeee2', name: 'hecaton-app-chat-1', status: 'idle' })
+      await store.addTalk('app', {
+        sessionId: 'eeeeeee2',
+        name: 'hecaton-app-chat-1',
+        issueKey: 'o/web#13',
+        startedAt: 1,
+        model: null,
+        effort: null
+      })
+      await service.refresh()
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: 'eeeeeee2', label: 'Chat 1', canRename: true }
+      ])
+      expect(service.view('app').agents[0]?.talkAbout).toBeUndefined()
+      await expect(service.stopSession('app', 'eeeeeee1')).rejects.toThrow('No chat eeeeeee1')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('refuses an issue that is not in one of the project repos', async () => {
+    const { runner, service, folder } = talkSetup()
+    try {
+      await expect(service.talk('app', 'o/other#12')).rejects.toThrow('No issue o/other#12')
+      await expect(service.talk('app', 'Mirror figure')).rejects.toThrow('No issue')
+      await expect(service.talk('web', KEY)).rejects.toThrow('No project web')
+      expect(runner.started).toEqual([])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('asks to trust the folder as for a chat, and starts the talk when that ends', async () => {
+    const { runner, pty, service, folder } = talkSetup()
+    try {
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      const result = await service.talk('app', KEY)
+      expect(result.sessionId).toBeNull()
+      expect(service.view('app').trust).toEqual({
+        folder: '/code/app',
+        terminalId: result.trustTerminalId,
+        talk: KEY
+      })
+
+      // Start talk before trusting: the prompt stays.
+      await service.talk('app', KEY)
+      expect(service.view('app').error).toBe(
+        'Claude Code does not trust /code/app yet. Choose Yes in the terminal, then press Start talk.'
+      )
+
+      runner.untrusted.delete('/code/app')
+      pty.started[0]?.exit({ exitCode: 0, signal: null })
+      await vi.waitFor(() =>
+        expect(service.view('app').agents).toMatchObject([{ label: 'Talk #12' }])
+      )
+      expect(runner.started).toEqual([
+        { name: 'hecaton-app-web-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
+      ])
+      expect(service.view('app').trust).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('says how to be asked again when the trust prompt ends without trusting', async () => {
+    const { runner, pty, service, folder } = talkSetup()
+    try {
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      await service.talk('app', KEY)
+      pty.started[0]?.exit({ exitCode: 1, signal: null })
+      await vi.waitFor(() =>
+        expect(service.view('app').error).toBe(
+          'Claude Code still does not trust /code/app. Choose Talk about it on the issue, to be asked again.'
+        )
+      )
+      expect(runner.started).toEqual([])
       service.stop()
     } finally {
       folder.cleanup()

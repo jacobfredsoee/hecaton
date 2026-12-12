@@ -11,6 +11,7 @@ import type {
   QueuedPairView
 } from '../../shared/agents'
 import { isEffort, type Effort } from '../../shared/effort'
+import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
@@ -21,6 +22,7 @@ import { renderBrief } from '../roles/render'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
+import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName } from './talks'
 import {
   sessionEnv,
   WorkspaceNotTrustedError,
@@ -76,6 +78,25 @@ export function whenToRestart(
 export function chatNumber(projectId: string, name: string): number | null {
   const match = new RegExp(`^hecaton-${escape(projectId)}-chat-(\\d+)$`).exec(name)
   return match ? Number(match[1]) : null
+}
+
+/**
+ * The number in the session name of an agent of this project started with
+ * one of your roles (`hecaton-<project>-<role>-<n>`), or null if the name is
+ * not one. Only numbers new agents: the record decides which session is one.
+ */
+export function roleAgentNumber(projectId: string, role: string, name: string): number | null {
+  const match = new RegExp(`^hecaton-${escape(projectId)}-${escape(role)}-(\\d+)$`).exec(name)
+  return match ? Number(match[1]) : null
+}
+
+/** What waits for a folder to be trusted: a chat, on its model and effort, or a talk (#123). */
+type TrustWaiting = { kind: 'chat'; choice: ModelAndEffort } | { kind: 'talk'; issueKey: IssueKey }
+
+/** What a start in the project's base folder came to: a session, or a terminal asking to trust the folder. */
+export interface ChatStart {
+  sessionId: string | null
+  trustTerminalId: string | null
 }
 
 const RESUME_GRACE_MS = 30_000
@@ -194,8 +215,10 @@ export class AgentService {
   /** Sessions whose attach terminal is being opened, so two syncs never open two. */
   private readonly attaching = new Set<string>()
   private trust: { projectId: string; folder: string; terminalId: string } | null = null
-  /** The model and effort chosen for the chat that is waiting for the folder to be trusted. */
-  private trustChoice: ModelAndEffort = { model: null, effort: null }
+  /** The chat, or the talk, that is waiting for the folder to be trusted. */
+  private trustWaiting: TrustWaiting = { kind: 'chat', choice: { model: null, effort: null } }
+  /** Talks being started, by project and issue, so two clicks start one (#123). */
+  private readonly talkStarts = new Map<string, Promise<ChatStart>>()
   private readonly problems = new Map<string, string[]>()
   /**
    * The message shown in each project's agents pane. One from a failed listing
@@ -342,8 +365,15 @@ export class AgentService {
 
   view(projectId: string): AgentsView {
     const store = this.options.roleAgents?.store
+    const severalRepos = (this.options.project(projectId)?.repos?.length ?? 0) > 1
     // Sorted by session, never by the name you gave a chat, so a renamed chat keeps its place.
-    const listed = [
+    const listed: {
+      session: SessionInfo
+      label: string
+      asked: ModelAndEffort
+      canRename: boolean
+      talkAbout?: IssueKey
+    }[] = [
       ...this.chats(projectId).map((session) => ({
         session,
         // The name you gave it (#115), else the number in its session's name.
@@ -358,11 +388,18 @@ export class AgentService {
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
         asked: { model: record.model, effort: record.effort },
         canRename: false
+      })),
+      ...this.talkSessions(projectId).map(({ record, session }) => ({
+        session,
+        label: talkLabel(record.issueKey, severalRepos),
+        asked: { model: record.model, effort: record.effort },
+        canRename: false,
+        talkAbout: record.issueKey
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
     const agents: AgentView[] = []
     const stoppedAgents: AgentView[] = []
-    for (const { session, label, asked, canRename } of listed) {
+    for (const { session, label, asked, canRename, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -378,13 +415,18 @@ export class AgentService {
         terminalId: this.attached.get(session.id) ?? null,
         stopped: stopped && !restarting,
         ...this.modelView(session, asked),
-        canChangeModel: true
+        canChangeModel: true,
+        ...(talkAbout ? { talkAbout } : {})
       })
     }
     const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
     const trust =
       this.trust?.projectId === projectId
-        ? { folder: this.trust.folder, terminalId: this.trust.terminalId }
+        ? {
+            folder: this.trust.folder,
+            terminalId: this.trust.terminalId,
+            talk: this.trustWaiting.kind === 'talk' ? this.trustWaiting.issueKey : null
+          }
         : null
     return {
       projectId,
@@ -422,8 +464,8 @@ export class AgentService {
         0,
         ...known.filter((agent) => agent.role === roleName).map((agent) => agent.n),
         ...this.sessions.flatMap((session) => {
-          const match = new RegExp(`^hecaton-${projectId}-${roleName}-(\\d+)$`).exec(session.name)
-          return match ? [Number(match[1])] : []
+          const number = roleAgentNumber(projectId, roleName, session.name)
+          return number === null ? [] : [number]
         })
       ) + 1
     const name = `hecaton-${projectId}-${roleName}-${n}`
@@ -490,24 +532,142 @@ export class AgentService {
       model = null,
       effort = null
     }: { promptForTrust?: boolean } & Partial<ModelAndEffort> = {}
-  ): Promise<{ sessionId: string | null; trustTerminalId: string | null }> {
+  ): Promise<ChatStart> {
     const project = this.requireProject(projectId)
-    const openTrust = this.trust?.projectId === projectId ? this.trust : null
     const numbers = this.sessions
       .map((session) => chatNumber(projectId, session.name))
       .filter((number) => number !== null)
     const name = `hecaton-${projectId}-chat-${Math.max(0, ...numbers) + 1}`
+    return this.startInBaseFolder(
+      projectId,
+      { kind: 'chat', choice: { model, effort } },
+      promptForTrust,
+      async () => {
+        const sessionId = await this.options.runner.start({
+          name,
+          cwd: project.baseFolder,
+          ...(model ? { model } : {}),
+          ...(effort ? { effort } : {})
+        })
+        if (model || effort) {
+          await this.options.roleAgents?.store.setChatChoice(projectId, sessionId, {
+            model,
+            effort
+          })
+        }
+        return sessionId
+      }
+    )
+  }
+
+  /**
+   * Talk about it (#123): starts a chat about one issue, with a first prompt
+   * that points it at the issue by its key, or finds the talk the issue has.
+   * One talk per issue: while its session is listed, stopped or not, this
+   * returns that session and starts nothing. A talk removed outside the app is
+   * forgotten and a new one starts. It runs on your Claude Code default model
+   * and effort, in the project's base folder, and a folder not trusted yet is
+   * asked about as for a chat. Its record in `agents/<project>.json` is what
+   * makes it a talk (design section 9).
+   */
+  async talk(
+    projectId: string,
+    key: IssueKey,
+    { promptForTrust = true }: { promptForTrust?: boolean } = {}
+  ): Promise<ChatStart> {
+    const project = this.requireProject(projectId)
+    const parsed = parseIssueKey(key)
+    const repo = parsed
+      ? (project.repos ?? []).find(
+          (candidate) =>
+            candidate.owner.toLowerCase() === parsed.owner.toLowerCase() &&
+            candidate.name.toLowerCase() === parsed.repo.toLowerCase()
+        )
+      : undefined
+    if (!parsed || !repo) throw new UnknownAgentError(`No issue ${key} in project ${projectId}`)
+    const issue = issueKey(repo.owner, repo.name, parsed.number)
+    const id = `${projectId} ${issue}`
+    // A second click while the first one starts gets the same talk.
+    const running = this.talkStarts.get(id)
+    if (running) return running
+    const work = this.startTalk(projectId, project, repo.name, parsed.number, issue, promptForTrust)
+    this.talkStarts.set(id, work)
+    try {
+      return await work
+    } finally {
+      this.talkStarts.delete(id)
+    }
+  }
+
+  private async startTalk(
+    projectId: string,
+    project: AgentProject,
+    repo: string,
+    issueNumber: number,
+    issue: IssueKey,
+    promptForTrust: boolean
+  ): Promise<ChatStart> {
+    const store = this.options.roleAgents?.store
+    if (!store) throw new Error('Talks are not available.')
+    await store.load(projectId)
+    const known = store.talks(projectId).find((talk) => talk.issueKey === issue)
+    if (known) {
+      // A fresh look: the last poll may not have the talk's session yet.
+      let sessions: SessionInfo[]
+      try {
+        sessions = await this.options.runner.list()
+      } catch (error) {
+        this.fail(projectId, `The talk could not start: ${message(error)}`)
+        throw error
+      }
+      if (sessions.some((session) => session.id === known.sessionId)) {
+        // Opened: an earlier failure no longer stands, as after a start.
+        if (this.errors.delete(projectId)) this.emit(projectId)
+        return { sessionId: known.sessionId, trustTerminalId: null }
+      }
+      // Removed outside the app: forgotten, and a new talk starts.
+      await store.remove(projectId, known.sessionId)
+    }
+    const name = talkSessionName(projectId, repo, issueNumber)
+    return this.startInBaseFolder(
+      projectId,
+      { kind: 'talk', issueKey: issue },
+      promptForTrust,
+      async () => {
+        const sessionId = await this.options.runner.start({
+          name,
+          cwd: project.baseFolder,
+          kickoff: talkPrompt(issue)
+        })
+        await store.addTalk(projectId, {
+          sessionId,
+          name,
+          issueKey: issue,
+          startedAt: this.now(),
+          model: null,
+          effort: null
+        })
+        return sessionId
+      }
+    )
+  }
+
+  /**
+   * Starts a chat or a talk in the project's base folder, with the
+   * untrusted-folder case of design section 9: an interactive `claude` asks
+   * to trust it, and the start is tried again from there.
+   */
+  private async startInBaseFolder(
+    projectId: string,
+    waiting: TrustWaiting,
+    promptForTrust: boolean,
+    start: () => Promise<string>
+  ): Promise<ChatStart> {
+    const openTrust = this.trust?.projectId === projectId ? this.trust : null
+    const what = waiting.kind === 'talk' ? 'talk' : 'chat'
     this.errors.delete(projectId)
     try {
-      const sessionId = await this.options.runner.start({
-        name,
-        cwd: project.baseFolder,
-        ...(model ? { model } : {}),
-        ...(effort ? { effort } : {})
-      })
-      if (model || effort) {
-        await this.options.roleAgents?.store.setChatChoice(projectId, sessionId, { model, effort })
-      }
+      const sessionId = await start()
       if (openTrust) {
         // Trusted now. The interactive claude that asked is not needed any more.
         this.trust = null
@@ -520,13 +680,17 @@ export class AgentService {
         this.fail(
           projectId,
           openTrust
-            ? `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start chat.`
-            : `Claude Code still does not trust ${error.folder}. Choose New agent, then Chat, to be asked again.`
+            ? `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start ${what}.`
+            : `Claude Code still does not trust ${error.folder}. ${
+                waiting.kind === 'talk'
+                  ? 'Choose Talk about it on the issue'
+                  : 'Choose New agent, then Chat'
+              }, to be asked again.`
         )
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
       if (error instanceof WorkspaceNotTrustedError) {
-        this.trustChoice = { model, effort }
+        this.trustWaiting = waiting
         const terminalId = await this.options.terminals.open({
           command: 'claude',
           args: [],
@@ -539,7 +703,7 @@ export class AgentService {
         this.emit(projectId)
         return { sessionId: null, trustTerminalId: terminalId }
       }
-      this.fail(projectId, `The chat could not start: ${message(error)}`)
+      this.fail(projectId, `The ${what} could not start: ${message(error)}`)
       throw error
     }
   }
@@ -611,6 +775,7 @@ export class AgentService {
     const known =
       this.chats(projectId).some((session) => session.id === sessionId) ||
       this.roleAgentSessions(projectId).some(({ session }) => session.id === sessionId) ||
+      this.talkSessions(projectId).some(({ session }) => session.id === sessionId) ||
       this.pairAgentOf(projectId, sessionId) !== null
     if (!known) throw new UnknownAgentError(`No agent ${sessionId} in project ${projectId}`)
     return this.serially(async () => {
@@ -704,8 +869,14 @@ export class AgentService {
       // Without --effort a restarted session runs at your default, not at its old effort (section 4).
       ...(choice.effort ? { effort: choice.effort } : {})
     })
+    const talk = this.talkSessions(projectId).some(
+      (candidate) => candidate.session.id === session.id
+    )
     if (record) {
       await library?.store.replace(projectId, session.id, restarted, choice)
+    } else if (talk) {
+      // Still the issue's talk, on the same conversation (#123).
+      await library?.store.replaceTalk(projectId, session.id, restarted, choice)
     } else {
       // A chat keeps the name you gave it (#115).
       await library?.store.replaceChat(projectId, session.id, restarted, choice)
@@ -766,9 +937,14 @@ export class AgentService {
       const { projectId } = this.trust
       this.trust = null
       this.emit(projectId)
-      // The prompt was answered or closed. Try the chat once; if the folder is
-      // still not trusted (No is the default answer), say so and stop there.
-      void this.newChat(projectId, { promptForTrust: false, ...this.trustChoice }).catch(() => {})
+      // The prompt was answered or closed. Try the chat or talk once; if the
+      // folder is still not trusted (No is the default answer), say so and stop there.
+      const waiting = this.trustWaiting
+      const retry =
+        waiting.kind === 'talk'
+          ? this.talk(projectId, waiting.issueKey, { promptForTrust: false })
+          : this.newChat(projectId, { promptForTrust: false, ...waiting.choice })
+      void retry.catch(() => {})
       return
     }
     if (this.selected) this.emit(this.selected)
@@ -779,12 +955,7 @@ export class AgentService {
     const project = this.selected ? this.options.project(this.selected) : null
     const keep = new Set<string>()
     if (project) {
-      const roleAgents = this.roleAgentSessions(project.id).map((agent) => agent.session)
-      for (const session of [
-        ...this.chats(project.id),
-        ...roleAgents,
-        ...this.pairSessions(project.id)
-      ]) {
+      for (const session of [...this.ownSessions(project.id), ...this.pairSessions(project.id)]) {
         if (session.status === null) continue
         keep.add(session.id)
         if (!this.attached.has(session.id)) await this.attach(session, project).catch(() => {})
@@ -797,13 +968,7 @@ export class AgentService {
       const resumed = this.resumedAt.get(sessionId)
       const stillResuming =
         resumed !== undefined && Date.now() - resumed < RESUME_GRACE_MS && project !== null
-      if (
-        stillResuming &&
-        [
-          ...this.chats(project.id),
-          ...this.roleAgentSessions(project.id).map((agent) => agent.session)
-        ].some((session) => session.id === sessionId)
-      )
+      if (stillResuming && this.ownSessions(project.id).some((session) => session.id === sessionId))
         continue
       this.resumedAt.delete(sessionId)
       this.attached.delete(sessionId)
@@ -955,6 +1120,26 @@ export class AgentService {
     })
   }
 
+  /**
+   * The listed sessions of talks (#123), by the record. A session the record
+   * names is a talk only if its name is a talk's, so a chat is never one.
+   */
+  private talkSessions(projectId: string) {
+    return (this.options.roleAgents?.store.talks(projectId) ?? []).flatMap((record) => {
+      const session = this.sessions.find((candidate) => candidate.id === record.sessionId)
+      return session && isTalkSessionName(projectId, session.name) ? [{ record, session }] : []
+    })
+  }
+
+  /** The sessions of the project's chats, role agents and talks: the ones you start yourself. */
+  private ownSessions(projectId: string): SessionInfo[] {
+    return [
+      ...this.chats(projectId),
+      ...this.roleAgentSessions(projectId).map((agent) => agent.session),
+      ...this.talkSessions(projectId).map((talk) => talk.session)
+    ]
+  }
+
   private isChat(projectId: string, session: SessionInfo): boolean {
     return chatNumber(projectId, session.name) !== null
   }
@@ -965,16 +1150,11 @@ export class AgentService {
     return project
   }
 
-  // Only the app's own chats and role agents of this project are ever stopped,
-  // removed or resumed.
+  // Only the app's own chats, role agents and talks of this project are ever
+  // stopped, removed or resumed.
   private requireChat(projectId: string, sessionId: string): SessionInfo {
-    const session = this.sessions.find((candidate) => candidate.id === sessionId)
-    const roleAgent = this.roleAgentSessions(projectId).some(
-      (agent) => agent.session.id === sessionId
-    )
-    if (!session || !(this.isChat(projectId, session) || roleAgent)) {
-      throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)
-    }
+    const session = this.ownSessions(projectId).find((candidate) => candidate.id === sessionId)
+    if (!session) throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)
     return session
   }
 

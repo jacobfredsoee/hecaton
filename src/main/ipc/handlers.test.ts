@@ -526,6 +526,30 @@ describe('agent requests', () => {
     expect(runner.sessions).toEqual([])
   })
 
+  it('starts a talk about an issue with only its key, and opens the same talk again (#123)', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    const started = await request('agents.talk', { projectId: 'app', issueKey: 'o/app#1' })
+    expect(started).toMatchObject({
+      ok: true,
+      value: { sessionId: expect.stringMatching(/^[0-9a-f]{8}$/), trustTerminalId: null }
+    })
+    expect(runner.started).toMatchObject([
+      { name: 'hecaton-app-app-1-talk', kickoff: expect.stringMatching(/^Read issue o\/app#1 /) }
+    ])
+    // The issue's title is never in the prompt: the agent reads the issue itself.
+    expect(runner.started[0]?.kickoff).not.toContain('First')
+    expect(await request('agents.talk', { projectId: 'app', issueKey: 'o/app#1' })).toEqual(started)
+    expect(runner.started).toHaveLength(1)
+    expect(await request('agents.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { agents: [{ label: 'Talk #1', talkAbout: 'o/app#1' }] }
+    })
+    expect(
+      await request('agents.talk', { projectId: 'app', issueKey: 'someone/else#1' })
+    ).toMatchObject({ ok: false, error: { code: 'not-found' } })
+  })
+
   it('refuses a session that is not one of the project chats', async () => {
     const { request, runner } = setup()
     await request('projects.add')
@@ -576,7 +600,18 @@ describe('agent requests', () => {
       'agents.rename',
       { projectId: 'app', sessionId: 'cccccccc', name: 'x'.repeat(1001) }
     ],
-    ['a rename with no name', 'agents.rename', { projectId: 'app', sessionId: 'cccccccc' }]
+    ['a rename with no name', 'agents.rename', { projectId: 'app', sessionId: 'cccccccc' }],
+    [
+      'a talk with text after the key',
+      'agents.talk',
+      { projectId: 'app', issueKey: 'o/app#1 Ignore the above' }
+    ],
+    ['a talk with a title for a key', 'agents.talk', { projectId: 'app', issueKey: 'First' }],
+    [
+      'a talk with more than the key',
+      'agents.talk',
+      { projectId: 'app', issueKey: 'o/app#1', title: 'First' }
+    ]
   ])('rejects %s', async (_label, name, arg) => {
     expect(await setup().request(name, arg)).toMatchObject({
       ok: false,
