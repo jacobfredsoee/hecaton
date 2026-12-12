@@ -89,8 +89,11 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     await merge.click()
 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
-    // Merged, or already Done once the clean-up has run.
-    await expect(pair).toContainText(/Merged|Done/)
+    // Merged, or already Done once the clean-up has run. A done pair moves into
+    // the collapsed Done group, where its region is hidden (#90).
+    await expect(
+      page.getByRole('region', { name: 'Pair on #3', includeHidden: true })
+    ).toContainText(/Merged|Done/)
     expect(
       scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
     ).toMatchObject([

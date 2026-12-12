@@ -95,8 +95,12 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
     const strip = page.getByRole('region', { name: 'Pair status' })
     await expect(strip).toContainText('#3: changes requested', SLOW)
     await expect(strip).toContainText('round 2 of 3')
+    // On a cold start the app can attach before the window listens, and the
+    // terminal's first screen is lost. It is drawn again when the window fits
+    // the terminal to show it (#90).
     await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      /Attached to hecaton-.*-app-3-worker/
+      /Attached to hecaton-.*-app-3-worker/,
+      SLOW
     )
     // Long enough for several reconciler runs.
     await page.waitForTimeout(12_000)

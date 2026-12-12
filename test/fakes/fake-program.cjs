@@ -19,8 +19,9 @@
 // <dir>/claude-sessions.json. Folders listed in <dir>/claude-untrusted.json are
 // refused as Claude Code refuses a folder you have not trusted.
 //
-// Without a rule, `claude attach <id>` prints `Attached to <name> (<id>)` and
-// answers every line it reads with `<name> heard: <line>`. Each line is also
+// Without a rule, `claude attach <id>` prints `Attached to <name> (<id>)`, and
+// again whenever its terminal is resized, as a full-screen program redraws its
+// screen. It answers every line it reads with `<name> heard: <line>`. Each line is also
 // appended to <dir>/claude-typed.jsonl as { "id", "name", "line" }, and the
 // session turns busy, as a real one does when it gets a prompt. Plain `claude` in an
 // untrusted folder asks the trust question: Enter means "No, exit", as in the
@@ -155,7 +156,13 @@ function fakeSessions(dir, args) {
       session.state = 'done'
       save()
     }
-    fs.writeSync(1, `Attached to ${session.name} (${session.id})\n`)
+    // Its screen. Like a full-screen program it draws the screen again when its
+    // terminal is resized. The app can attach at startup before the window
+    // listens, and the first draw is then lost; the window resizes the terminal
+    // when it shows it, and the screen comes back (#90).
+    const draw = () => fs.writeSync(1, `Attached to ${session.name} (${session.id})\n`)
+    process.stdout.on('resize', draw)
+    draw()
     require('node:readline')
       .createInterface({ input: process.stdin })
       .on('line', (line) => {
