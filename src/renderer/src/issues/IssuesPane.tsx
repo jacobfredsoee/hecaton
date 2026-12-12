@@ -91,6 +91,7 @@ function IssuesBody({
   const redRepos = new Set(view.repos.filter((repo) => repo.mainFailed).map((repo) => repo.repo))
   const empty =
     view.running.length === 0 &&
+    view.queued.length === 0 &&
     view.ready.length === 0 &&
     view.blocked.length === 0 &&
     view.hasOpenPr.length === 0
@@ -132,7 +133,13 @@ function IssuesBody({
   )
 }
 
-const GROUP_ORDER: readonly IssueGroupName[] = ['running', 'ready', 'blocked', 'hasOpenPr']
+const GROUP_ORDER: readonly IssueGroupName[] = [
+  'running',
+  'queued',
+  'ready',
+  'blocked',
+  'hasOpenPr'
+]
 
 function IssueGroup({
   group,

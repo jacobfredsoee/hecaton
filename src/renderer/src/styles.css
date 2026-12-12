@@ -720,6 +720,19 @@ body,
   flex-shrink: 0;
 }
 
+.issue-queued {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.issue-note {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .issue-error {
   margin: 4px 0 0;
   color: #f28b82;
@@ -762,6 +775,28 @@ body,
 
 .pair-group .agent {
   padding-left: 18px;
+}
+
+.queued-pairs {
+  margin-top: 12px;
+}
+
+.queued-pairs-title {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.queued-place {
+  flex-shrink: 0;
+}
+
+.queued-pair .agents-error {
+  margin: 0 8px 8px;
 }
 
 .pair-strip {

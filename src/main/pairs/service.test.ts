@@ -182,15 +182,6 @@ describe('PairService.start', () => {
     expect(changes.length).toBeGreaterThan(0)
   })
 
-  it('refuses a second pair at the cap, with the reason', async () => {
-    await service.start('p', 'o/app#1')
-    expect(await service.start('p', 'o/app#2')).toEqual({
-      started: false,
-      reason: 'All 1 pair is busy. Stop one, or raise "Pairs at once" in Settings.'
-    })
-    expect(runner.started).toHaveLength(1)
-  })
-
   it('refuses the main checkout with uncommitted changes, and leaves nothing half-made', async () => {
     settings.firstPairUsesMainCheckout = true
     writeFileSync(join(repo.path, 'README.md'), 'my unsaved work')
@@ -234,6 +225,163 @@ describe('PairService.start', () => {
     } finally {
       issues.set('o/app#3', issue(3))
     }
+  })
+})
+
+describe('PairService: the queue (#100)', () => {
+  it('queues a start at the cap, with no slot, branch or session until it starts', async () => {
+    await service.start('p', 'o/app#1')
+    clock += 1000
+    expect(await service.start('p', 'o/app#2')).toEqual({
+      started: false,
+      queued: true,
+      pairId: 'pair-2',
+      place: 1
+    })
+    expect(runner.started).toHaveLength(1)
+    const queued = (await service.records('p')).find((pair) => pair.id === 'pair-2')
+    expect(queued).toMatchObject({
+      issueKey: 'o/app#2',
+      status: 'queued',
+      slot: null,
+      branch: null,
+      agents: [],
+      queuedAt: clock,
+      startAnyway: false
+    })
+    expect(existsSync(paths.eventLog('p', 'pair-2'))).toBe(false)
+    expect(service.view('p').pairs.map(({ id, status, place }) => ({ id, status, place }))).toEqual(
+      [
+        { id: 'pair-1', status: 'running', place: null },
+        { id: 'pair-2', status: 'queued', place: 1 }
+      ]
+    )
+    expect(await service.start('p', 'o/app#3')).toMatchObject({ queued: true, place: 2 })
+  })
+
+  it('refuses an issue that is already queued', async () => {
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#2')
+    expect(await service.start('p', 'o/app#2')).toEqual({
+      started: false,
+      reason: '#2 is already queued.'
+    })
+  })
+
+  it('starts the queued pair, under its own id, as soon as the running one stops', async () => {
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#2')
+    clock += 5000
+    expect(await service.stop('p', 'pair-1')).toEqual({ stopped: true })
+    // The stop is answered first; the queued pair starts in the same run.
+    await service.reconcile('p')
+
+    const started = (await service.records('p')).find((pair) => pair.id === 'pair-2')
+    expect(started).toMatchObject({
+      status: 'running',
+      branch: 'hecaton/2-issue-number-2',
+      slot: { id: 'hecaton-1' },
+      createdAt: clock,
+      queuedAt: clock - 5000
+    })
+    expect(started?.agents.map((agent) => agent.id)).toEqual(['worker-1', 'reviewer-1'])
+    expect(runner.started[1]).toMatchObject({
+      name: 'hecaton-p-app-2-worker',
+      kickoff: 'Start on issue o/app#2. Your brief has the steps.'
+    })
+    expect(service.view('p').pairs.find((pair) => pair.id === 'pair-2')?.place).toBeNull()
+  })
+
+  it('starts as many as now fit when "Pairs at once" is raised, oldest first', async () => {
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#2')
+    await service.start('p', 'o/app#3')
+    settings.pairsAtOnce = 2
+    await service.reconcile('p')
+    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'running'],
+      ['pair-2', 'running'],
+      ['pair-3', 'queued']
+    ])
+    expect(service.view('p').pairs.find((pair) => pair.id === 'pair-3')?.place).toBe(1)
+  })
+
+  it('sends away a queued issue that gained an open pull request, and starts the next one', async () => {
+    const list = new Map(issues)
+    const local = followed(new PairService({ ...serviceOptions, issues: () => list }), eventCache)
+    await local.start('p', 'o/app#1')
+    await local.start('p', 'o/app#2')
+    await local.start('p', 'o/app#3')
+    list.set('o/app#2', issue(2, { hasOpenPullRequest: true }))
+    await local.stop('p', 'pair-1')
+    await local.reconcile('p')
+
+    const records = await local.records('p')
+    expect(records.find((pair) => pair.id === 'pair-2')).toMatchObject({
+      status: 'failed',
+      error: 'An open pull request already closes o/app#2.'
+    })
+    expect(records.find((pair) => pair.id === 'pair-3')).toMatchObject({ status: 'running' })
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-app-1-worker',
+      'hecaton-p-app-3-worker'
+    ])
+  })
+
+  it('starts the next one when a queued pair fails to start', async () => {
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#2')
+    await service.start('p', 'o/app#3')
+    // The worker of #2 cannot start.
+    const start = runner.start.bind(runner)
+    runner.start = async (options) => {
+      if (options.name.endsWith('-2-worker')) throw new Error('No room for #2.')
+      return start(options)
+    }
+    await service.stop('p', 'pair-1')
+    await service.reconcile('p')
+
+    const records = await service.records('p')
+    expect(records.find((pair) => pair.id === 'pair-2')).toMatchObject({
+      status: 'failed',
+      error: 'No room for #2.'
+    })
+    expect(records.find((pair) => pair.id === 'pair-3')).toMatchObject({ status: 'running' })
+    // Its slot went to the next one.
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: 'pair-3' }])
+  })
+
+  it('waits while the issue list is not loaded, and goes on once it is', async () => {
+    let known = true
+    const local = followed(
+      new PairService({ ...serviceOptions, issuesKnown: () => known }),
+      eventCache
+    )
+    await local.start('p', 'o/app#1')
+    await local.start('p', 'o/app#2')
+    known = false
+    await local.stop('p', 'pair-1')
+    await local.reconcile('p')
+    expect((await local.records('p')).map((pair) => pair.status)).toEqual(['stopped', 'queued'])
+    known = true
+    await local.reconcile('p')
+    expect((await local.records('p')).map((pair) => pair.status)).toEqual(['stopped', 'running'])
+  })
+
+  it('removes a queued pair with nothing to undo, and refuses a running one', async () => {
+    await service.start('p', 'o/app#1')
+    await service.start('p', 'o/app#2')
+    await service.start('p', 'o/app#3')
+    expect(await service.remove('p', 'pair-2')).toEqual({ removed: true })
+    expect(await service.remove('p', 'pair-1')).toEqual({
+      removed: false,
+      reason: 'This pair is not queued.'
+    })
+    expect((await service.records('p')).map((pair) => pair.id)).toEqual(['pair-1', 'pair-3'])
+    expect(service.view('p').pairs.find((pair) => pair.id === 'pair-3')?.place).toBe(1)
+    expect(runner.started).toHaveLength(1)
+    // The issue can be started, or queued, again.
+    expect(await service.start('p', 'o/app#2')).toMatchObject({ queued: true, place: 2 })
   })
 })
 
@@ -745,6 +893,23 @@ describe('PairService: after a merge', () => {
   }
 
   const sessionStatuses = () => runner.sessions.map((session) => session.status)
+
+  it('starts a queued pair once the merged pair is cleaned up, in the checkout it released (#100)', async () => {
+    const { branch } = await mergedPair()
+    // Merged but not cleaned up yet: it keeps its place, so #1 waits.
+    expect(await service.start('p', 'o/app#1')).toMatchObject({ queued: true, place: 1 })
+    await service.reconcile('p')
+
+    // The merged pair was cleaned up first, then #1 started in its checkout.
+    const records = await service.records('p')
+    expect(records.map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'done'],
+      ['pair-2', 'running']
+    ])
+    expect(git(repo.path, 'branch', '--list', branch)).toBe('')
+    expect(records[1]).toMatchObject({ slot: { id: 'hecaton-1' } })
+    expect(await slots.slots(repo)).toMatchObject([{ id: 'hecaton-1', heldBy: 'pair-2' }])
+  })
 
   it('stops the sessions, frees the slot, deletes the merged branch and marks the pair done', async () => {
     const { branch } = await mergedPair()

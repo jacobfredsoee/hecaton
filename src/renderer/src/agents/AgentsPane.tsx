@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
-import type { AgentsView, AgentView, PairAgentsView } from '../../../shared/agents'
+import type { AgentsView, AgentView, PairAgentsView, QueuedPairView } from '../../../shared/agents'
+import { placeInLine } from '../../../shared/pairs'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
@@ -199,6 +200,7 @@ export function AgentsPane({
       view.agents.length === 0 &&
       view.stoppedAgents.length === 0 &&
       view.pairs.length === 0 &&
+      view.queued.length === 0 &&
       !view.trust ? (
         <p className="placeholder">No agents yet.</p>
       ) : null}
@@ -226,6 +228,9 @@ export function AgentsPane({
             needsYou={needsYou}
           />
         ))}
+      {view && view.queued.length > 0 ? (
+        <QueuedPairs projectId={view.projectId} queued={view.queued} />
+      ) : null}
       {view ? (
         <DoneGroup view={view} selection={selection} onSelect={onSelect} needsYou={needsYou} />
       ) : null}
@@ -448,6 +453,69 @@ function PairGroup({
         ))}
       </ul>
     </section>
+  )
+}
+
+/**
+ * The pairs waiting their turn (#100), in line, below the running pairs, and
+ * those that left the queue without starting, with why. Nothing of them runs,
+ * so Remove takes one away with no confirmation.
+ */
+function QueuedPairs({
+  projectId,
+  queued
+}: {
+  projectId: string
+  queued: QueuedPairView[]
+}): JSX.Element {
+  return (
+    <section className="queued-pairs" aria-labelledby="queued-pairs-heading">
+      <h3 id="queued-pairs-heading" className="queued-pairs-title">
+        Queued
+      </h3>
+      <ul className="agent-list" aria-label="Queued pairs">
+        {queued.map((pair) => (
+          <QueuedPair key={pair.pairId} projectId={projectId} pair={pair} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function QueuedPair({ projectId, pair }: { projectId: string; pair: QueuedPairView }): JSX.Element {
+  const [problem, setProblem] = useState<string | null>(null)
+  const remove = async (): Promise<void> => {
+    const result = await window.hecaton.request('pairs.remove', {
+      projectId,
+      pairId: pair.pairId
+    })
+    if (!result.ok) setProblem(result.error.message)
+    else setProblem(result.value.removed ? null : result.value.reason)
+  }
+  return (
+    <li className="queued-pair">
+      <div className="pair-heading">
+        <span className="pair-title">
+          #{pair.issueNumber} {pair.title}
+        </span>
+        <span className="queued-place">
+          {pair.place !== null ? placeInLine(pair.place) : 'not started'}
+        </span>
+        <button type="button" onClick={() => void remove()}>
+          Remove
+        </button>
+      </div>
+      {pair.error ? (
+        <p className="agents-error" role="alert">
+          Could not start from the queue: {pair.error}
+        </p>
+      ) : null}
+      {problem ? (
+        <p className="agents-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </li>
   )
 }
 

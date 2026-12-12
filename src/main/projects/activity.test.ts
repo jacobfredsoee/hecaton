@@ -60,6 +60,7 @@ function view(pairs: PairAgentsView[], agents: AgentView[] = []): AgentsView {
     agents,
     stoppedAgents: [],
     pairs,
+    queued: [],
     trust: null,
     problems: [],
     error: null,

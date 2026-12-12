@@ -45,6 +45,8 @@ export interface PairOfIssue {
   error: string | null
   /** When it merged, or null. */
   mergedAt: number | null
+  /** Its place in line while it is queued (#100), or null. */
+  place: number | null
 }
 
 /** How long after a merge an issue that is still open gets flagged. */
@@ -61,7 +63,7 @@ export interface BlockerState {
  * left out. An issue with an open blocker is "Blocked" (decision 5: blockers
  * lock the merge, so this wins over an open pull request). Otherwise an issue
  * that an open pull request closes is in "Has open PR", and every other one is
- * "Ready". (Running comes with pairs.)
+ * "Ready". (Running comes with pairs, and so does Queued, in line, #100.)
  *
  * A blocker in one of the project's repos whose list is complete is open when
  * it is in that list. Any other blocker comes from `external`, including one in
@@ -74,7 +76,7 @@ export function groupIssues(
   external: ReadonlyMap<IssueKey, BlockerState> = new Map(),
   pairs: readonly PairOfIssue[] = [],
   now: number = Date.now()
-): Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'> {
+): Pick<IssueListView, IssueGroupName> {
   const hidden = new Set(hiddenLabels)
   const completeRepos = completeRepoNames(repos)
   const open = new Set<IssueKey>()
@@ -110,7 +112,8 @@ export function groupIssues(
         error: pair.error,
         // The pull request closes it, so an issue still listed long after the merge is flagged.
         stillOpenAfterMerge:
-          pair.mergedAt !== null && now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS
+          pair.mergedAt !== null && now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS,
+        place: pair.status === 'queued' ? pair.place : null
       }
     ])
   )
@@ -136,10 +139,12 @@ export function groupIssues(
   rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
   const isRunning = (row: IssueRow): boolean =>
     row.pair !== null && (row.pair.status === 'starting' || row.pair.status === 'running')
+  const isQueued = (row: IssueRow): boolean => row.pair?.status === 'queued'
   const isBlocked = (row: IssueRow): boolean => row.blockers.some((b) => b.state === 'open')
-  const waiting = rows.filter((row) => !isRunning(row))
+  const waiting = rows.filter((row) => !isRunning(row) && !isQueued(row))
   return {
     running: rows.filter(isRunning),
+    queued: rows.filter(isQueued).sort((a, b) => (a.pair?.place ?? 0) - (b.pair?.place ?? 0)),
     ready: waiting.filter((row) => !isBlocked(row) && row.pullRequest === null),
     blocked: waiting.filter(isBlocked),
     hasOpenPr: waiting.filter((row) => !isBlocked(row) && row.pullRequest !== null)
@@ -194,7 +199,13 @@ export interface IssueListProject {
 /** The groups of a project's issue list, before the label filter. */
 export type IssueGroups = Pick<IssueListView, IssueGroupName>
 
-const ISSUE_GROUPS: readonly IssueGroupName[] = ['running', 'ready', 'blocked', 'hasOpenPr']
+const ISSUE_GROUPS: readonly IssueGroupName[] = [
+  'running',
+  'queued',
+  'ready',
+  'blocked',
+  'hasOpenPr'
+]
 
 export interface IssueListOptions {
   forge: Forge
@@ -214,6 +225,10 @@ const BLOCKER_LOOKUPS_AT_ONCE = 4
 export class IssueListService {
   private readonly repos = new Map<string, RepoState>()
   private readonly blockers = new Map<IssueKey, BlockerState>()
+  /** Projects whose every repo was fetched, and blockers looked up, in this run of the app. */
+  private readonly loaded = new Set<string>()
+  /** Per project: how many refreshes are under way. */
+  private readonly refreshing = new Map<string, number>()
 
   constructor(private readonly options: IssueListOptions) {}
 
@@ -297,13 +312,31 @@ export class IssueListService {
   async refresh(projectId: string): Promise<void> {
     const project = this.options.project(projectId)
     if (!project) return
-    const fetches = project.repos.map((repo) => this.fetchRepo(projectId, repo))
-    this.emit(projectId)
-    await Promise.all(fetches)
-    await this.resolveBlockers(project)
+    this.refreshing.set(projectId, (this.refreshing.get(projectId) ?? 0) + 1)
+    try {
+      const fetches = project.repos.map((repo) => this.fetchRepo(projectId, repo))
+      this.emit(projectId)
+      await Promise.all(fetches)
+      await this.resolveBlockers(project)
+      if (project.repos.every((repo) => this.state(repo).lastFetchOk)) this.loaded.add(projectId)
+    } finally {
+      const left = (this.refreshing.get(projectId) ?? 1) - 1
+      if (left > 0) this.refreshing.set(projectId, left)
+      else this.refreshing.delete(projectId)
+    }
     // Also covers a repo another project was already fetching, which emitted
     // only to that project.
     this.emit(projectId)
+  }
+
+  /**
+   * Whether the project's list is loaded and settled: every repo fetched and
+   * the blockers looked up at least once in this run of the app, and no
+   * refresh under way. A queued pair is checked against the list when its turn
+   * comes (#100), and before the list is loaded every issue would seem gone.
+   */
+  settled(projectId: string): boolean {
+    return this.loaded.has(projectId) && !this.refreshing.has(projectId)
   }
 
   // Blockers in other repos are looked up again on every refresh. One that

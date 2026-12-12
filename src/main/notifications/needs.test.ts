@@ -70,6 +70,7 @@ function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): Agent
     agents,
     stoppedAgents: [],
     pairs,
+    queued: [],
     trust: null,
     problems: [],
     error: null,
@@ -209,6 +210,39 @@ describe('listNeeds', () => {
       }
     )
     expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
+  })
+
+  it('lists a queued pair that could not start when its turn came, and not one still waiting (#100)', () => {
+    const queued: AgentsView['queued'] = [
+      {
+        pairId: 'pair-2',
+        issueKey: 'o/app#4',
+        repo: 'o/app',
+        issueNumber: 4,
+        title: 'Check-in',
+        place: 1,
+        error: null
+      },
+      {
+        pairId: 'pair-3',
+        issueKey: 'o/app#5',
+        repo: 'o/app',
+        issueNumber: 5,
+        title: 'Detailed map',
+        place: null,
+        error: 'An open pull request already closes o/app#5.'
+      }
+    ]
+    expect(listNeeds(project({ ...view([]), queued }))).toEqual([
+      {
+        key: 'app pair-3 left-queue',
+        projectId: 'app',
+        kind: 'failed',
+        sessionId: null,
+        title: '#5 Detailed map: could not start from the queue',
+        body: 'An open pull request already closes o/app#5.'
+      }
+    ])
   })
 
   it('lists a clean-up after a merge that failed', () => {

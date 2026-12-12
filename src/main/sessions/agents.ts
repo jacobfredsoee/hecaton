@@ -3,7 +3,13 @@
 // the window can rebuild everything after a reload.
 
 import { access } from 'node:fs/promises'
-import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
+import type {
+  AgentBadge,
+  AgentsView,
+  AgentView,
+  PairAgentsView,
+  QueuedPairView
+} from '../../shared/agents'
 import { MODEL_NAME, modelLabel } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
@@ -115,6 +121,8 @@ export interface AgentServiceOptions {
   checkEnvironment(): Promise<string[]>
   /** The project's running pairs, whose agents are listed under their issue. */
   pairAgents?(projectId: string): PairAgentsSource[]
+  /** The project's queued pairs, in line, and those that left the queue (#100). */
+  queuedPairs?(projectId: string): QueuedPairView[]
   pollIntervalMs?: number
   now?(): number
   /** Called after each change in the session list, for example to deliver hand-offs. */
@@ -346,6 +354,7 @@ export class AgentService {
       agents,
       stoppedAgents,
       pairs: this.pairs(projectId).map((pair) => this.pairView(pair)),
+      queued: this.options.queuedPairs?.(projectId) ?? [],
       trust,
       problems: this.problems.get(projectId) ?? null,
       error: this.errors.get(projectId) ?? null,

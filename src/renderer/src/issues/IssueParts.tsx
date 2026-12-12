@@ -3,9 +3,11 @@
 
 import { useState, type JSX } from 'react'
 import type { IssueGroupName, IssueRow } from '../../../shared/issues'
+import { placeInLine } from '../../../shared/pairs'
 
 export const GROUP_TITLES: Record<IssueGroupName, string> = {
   running: 'Running',
+  queued: 'Queued',
   ready: 'Ready',
   blocked: 'Blocked',
   hasOpenPr: 'Has open PR'
@@ -17,6 +19,8 @@ export interface IssueStart {
   confirming: boolean
   /** Why the last start was refused. */
   refusal: string | null
+  /** Every place was taken, so the last start queued it (#100): its place in line. */
+  queuedPlace: number | null
   start(force: boolean): void
   setConfirming(confirming: boolean): void
 }
@@ -25,19 +29,27 @@ export function useIssueStart(projectId: string, issueKey: string): IssueStart {
   const [confirming, setConfirming] = useState(false)
   const [starting, setStarting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [queuedPlace, setQueuedPlace] = useState<number | null>(null)
   const start = (force: boolean): void => {
     setConfirming(false)
     setStarting(true)
     void window.hecaton.request('pairs.start', { projectId, issueKey, force }).then((result) => {
       setStarting(false)
+      setRefusal(null)
+      setQueuedPlace(null)
       if (!result.ok) setRefusal(result.error.message)
-      else setRefusal(result.value.started ? null : result.value.reason)
+      else if (result.value.started) return
+      else if (result.value.queued) setQueuedPlace(result.value.place)
+      else setRefusal(result.value.reason)
     })
   }
-  return { starting, confirming, refusal, start, setConfirming }
+  return { starting, confirming, refusal, queuedPlace, start, setConfirming }
 }
 
-/** "Start" on a ready issue, "Start anyway" on a blocked one, and whether a pair runs it. */
+/**
+ * "Start" on a ready issue, "Start anyway" on a blocked one, whether a pair
+ * runs it, and its place in line while it is queued (#100).
+ */
 export function StartAction({
   group,
   row,
@@ -78,6 +90,13 @@ export function StartAction({
       </span>
     )
   }
+  if (group === 'queued') {
+    return (
+      <span className="issue-queued">
+        {row.pair?.place ? placeInLine(row.pair.place) : 'Queued'}
+      </span>
+    )
+  }
   return null
 }
 
@@ -110,7 +129,10 @@ export function StartConfirm({
   )
 }
 
-/** Why a start was refused, or why the pair on it failed to start. */
+/**
+ * Why a start was refused, or why the pair on it failed to start. A start
+ * that queued the issue says so, with its place in line (#100).
+ */
 export function StartError({
   row,
   start
@@ -119,6 +141,13 @@ export function StartError({
   start: IssueStart
 }): JSX.Element | null {
   const failed = row.pair?.status === 'failed' ? row.pair.error : null
+  if (start.queuedPlace !== null && row.pair?.status === 'queued') {
+    return (
+      <p className="issue-note" role="status">
+        Queued, {placeInLine(start.queuedPlace)}. It starts when a pair is free.
+      </p>
+    )
+  }
   if (start.refusal) {
     return (
       <p className="issue-error" role="alert">

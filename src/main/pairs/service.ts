@@ -1,10 +1,11 @@
 // Carrying out the reconciler's decisions for pairs (design section 11).
-// Start requests and stop requests are queued per project and handled one run
-// at a time: decide() says what to do, this does it. If a start fails at any
+// Start, stop and remove requests are held per project and handled one run at
+// a time: decide() says what to do, this does it. If a start fails at any
 // step, nothing is left half-made: the slot is freed and the record is marked
 // failed with the reason. Each run then moves every running team on, as
 // decideTeam() says: starting the agents whose approval counts once the pull
-// request is confirmed, and delivering hand-offs.
+// request is confirmed, and delivering hand-offs. Last, queued pairs start
+// while there are free places (#100).
 
 import type { ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
@@ -17,6 +18,7 @@ import type {
   PairAttention,
   PairDescription,
   PairsView,
+  RemoveResult,
   RestartResult,
   StartResult
 } from '../../shared/pairs'
@@ -41,7 +43,14 @@ import type { LoadedRole } from '../roles/loader'
 import { renderBrief } from '../roles/render'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import { defaultAssignment, startingRoles } from './assignment'
-import { decide, type IssueFacts } from './decide'
+import {
+  decide,
+  queueOrder,
+  queuePlaces,
+  type Action,
+  type IssueFacts,
+  type ReconcileState
+} from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
 import { decideAutoMerge, needsYouPhase } from './automerge'
@@ -80,6 +89,11 @@ export interface PairServiceOptions {
   ): { baseFolder: string; repos: Repo[]; settings: ProjectSettings } | null
   /** The issues the project's issue list knows, by key. */
   issues(projectId: string): Map<string, PairIssue>
+  /**
+   * Whether the project's issue list is loaded and settled, so a queued pair
+   * can be checked against it when its turn comes (#100). Left out: always.
+   */
+  issuesKnown?(projectId: string): boolean
   reportRuntime: ReportRuntime
   onChange(projectId: string): void
   now?: () => number
@@ -131,6 +145,7 @@ const WATCH_AFTER_MERGE_MS = 60 * 60_000
 type Pending =
   | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
+  | { kind: 'remove'; pairId: string; done(result: RemoveResult): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
   | { kind: 'auto-merge'; pairId: string; on: boolean; done(result: { changed: boolean }): void }
   | { kind: 'restart'; pairId: string; agentId: string; done(result: RestartResult): void }
@@ -192,12 +207,25 @@ export class PairService {
 
   /** The project's pairs as the window shows them. Synchronous once the store is loaded. */
   view(projectId: string): PairsView {
-    return { projectId, pairs: (this.stores.get(projectId)?.all() ?? []).map(toPairView) }
+    const records = this.stores.get(projectId)?.all() ?? []
+    const places = queuePlaces(records)
+    return {
+      projectId,
+      pairs: records.map((record) => toPairView(record, places.get(record.id) ?? null))
+    }
   }
 
-  /** Asks for a pair on an issue. `force` is "Start anyway" for a blocked issue. */
+  /**
+   * Asks for a pair on an issue. `force` is "Start anyway" for a blocked
+   * issue. When every place is taken, the issue is queued instead (#100).
+   */
   start(projectId: string, issueKey: string, force = false): Promise<StartResult> {
     return new Promise((done) => this.enqueue(projectId, { kind: 'start', issueKey, force, done }))
+  }
+
+  /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
+  remove(projectId: string, pairId: string): Promise<RemoveResult> {
+    return new Promise((done) => this.enqueue(projectId, { kind: 'remove', pairId, done }))
   }
 
   /**
@@ -316,6 +344,10 @@ export class PairService {
         })
       }
     }
+    // A merge, a clean-up or a start that failed in this run may have freed a place.
+    await this.advanceQueue(projectId, project, store).catch((error: unknown) => {
+      console.error(`Starting the next queued pair of ${projectId} failed:`, error)
+    })
     await this.watchDefaultBranches(projectId, store.all())
   }
 
@@ -325,65 +357,226 @@ export class PairService {
     store: PairStore,
     pending: Pending[]
   ): Promise<void> {
-    const issues = this.options.issues(projectId)
-    const requests = new Map(pending.map((request, index) => [String(index), request]))
+    // A project that is gone starts and queues nothing.
+    if (!project) {
+      for (const request of pending) {
+        if (request.kind === 'start') request.done({ started: false, reason: 'No such project.' })
+      }
+    }
+    const requests = new Map(
+      pending
+        .filter((request) => project || request.kind !== 'start')
+        .map((request, index) => [String(index), request])
+    )
+    const of = <K extends Pending['kind']>(kind: K) =>
+      [...requests].flatMap(([requestId, request]) =>
+        request.kind === kind
+          ? [{ requestId, request: request as Extract<Pending, { kind: K }> }]
+          : []
+      )
+    const { state, issues } = this.queueState(projectId, project, store)
     const actions = decide({
-      cap: project?.settings.pairsAtOnce ?? 0,
-      pairs: store.all().map(({ id, issueKey, status }) => ({ id, issueKey, status })),
-      issues: new Map([...issues].map(([key, issue]) => [key, issue.facts])),
-      starts: [...requests]
-        .filter(([, request]) => request.kind === 'start')
-        .map(([requestId, request]) => ({
-          requestId,
-          issueKey: (request as { issueKey: string }).issueKey,
-          force: (request as { force: boolean }).force
-        })),
-      stops: [...requests]
-        .filter(([, request]) => request.kind === 'stop')
-        .map(([requestId, request]) => ({
-          requestId,
-          pairId: (request as { pairId: string }).pairId
-        }))
+      ...state,
+      starts: of('start').map(({ requestId, request }) => ({
+        requestId,
+        issueKey: request.issueKey,
+        force: request.force
+      })),
+      stops: of('stop').map(({ requestId, request }) => ({ requestId, pairId: request.pairId })),
+      removes: of('remove').map(({ requestId, request }) => ({ requestId, pairId: request.pairId }))
     })
+    await this.carryOut(projectId, project, store, issues, actions, requests)
+  }
 
-    for (const action of actions) {
-      const request = requests.get(action.requestId)
-      if (!request) continue
-      if (action.type === 'refuse-start' && request.kind === 'start') {
-        request.done({ started: false, reason: action.reason })
-      } else if (action.type === 'refuse-stop' && request.kind === 'stop') {
-        request.done({ stopped: false, reason: action.reason })
-      } else if (action.type === 'start-pair' && request.kind === 'start') {
-        const issue = issues.get(action.issueKey)
-        request.done(
-          project && issue
-            ? await this.startPair(projectId, project, issue, store)
-            : { started: false, reason: `${action.issueKey} is not in the issue list.` }
-        )
-      } else if (action.type === 'stop-pair' && request.kind === 'stop') {
-        request.done(await this.stopPair(projectId, action.pairId, store))
+  /** What decide() needs about the project's pairs, cap and issues, besides the requests. */
+  private queueState(
+    projectId: string,
+    project: ReturnType<PairServiceOptions['project']>,
+    store: PairStore
+  ): {
+    state: Omit<ReconcileState, 'starts' | 'stops' | 'removes'>
+    issues: Map<string, PairIssue>
+  } {
+    const issues = this.options.issues(projectId)
+    return {
+      issues,
+      state: {
+        cap: project?.settings.pairsAtOnce ?? 0,
+        pairs: store.all().map(({ id, issueKey, status, queuedAt, startAnyway }) => ({
+          id,
+          issueKey,
+          status,
+          queuedAt,
+          startAnyway
+        })),
+        issues: new Map([...issues].map(([key, issue]) => [key, issue.facts])),
+        issuesKnown: project !== null && (this.options.issuesKnown?.(projectId) ?? true)
       }
     }
   }
 
-  private async startPair(
+  /** Carries out decide()'s actions in order, answering the requests they are for. */
+  private async carryOut(
+    projectId: string,
+    project: ReturnType<PairServiceOptions['project']>,
+    store: PairStore,
+    issues: Map<string, PairIssue>,
+    actions: Action[],
+    requests: ReadonlyMap<string, Pending>
+  ): Promise<void> {
+    const notListed = (key: string): StartResult => ({
+      started: false,
+      reason: `${key} is not in the issue list.`
+    })
+    for (const action of actions) {
+      const request = 'requestId' in action ? requests.get(action.requestId) : undefined
+      if (action.type === 'refuse-start' && request?.kind === 'start') {
+        request.done({ started: false, reason: action.reason })
+      } else if (action.type === 'refuse-stop' && request?.kind === 'stop') {
+        request.done({ stopped: false, reason: action.reason })
+      } else if (action.type === 'refuse-remove' && request?.kind === 'remove') {
+        request.done({ removed: false, reason: action.reason })
+      } else if (action.type === 'start-pair' && request?.kind === 'start') {
+        const issue = issues.get(action.issueKey)
+        request.done(
+          project && issue
+            ? await this.startPair(projectId, project, issue, store)
+            : notListed(action.issueKey)
+        )
+      } else if (action.type === 'queue-pair' && request?.kind === 'start') {
+        const issue = issues.get(action.issueKey)
+        request.done(
+          project && issue
+            ? await this.queuePair(projectId, project, issue, action.force, action.place, store)
+            : notListed(action.issueKey)
+        )
+      } else if (action.type === 'stop-pair' && request?.kind === 'stop') {
+        request.done(await this.stopPair(projectId, action.pairId, store))
+      } else if (action.type === 'remove-pair' && request?.kind === 'remove') {
+        await store.remove(action.pairId)
+        this.options.onChange(projectId)
+        request.done({ removed: true })
+      } else if (action.type === 'start-queued') {
+        const record = store.get(action.pairId)
+        const issue = issues.get(action.issueKey)
+        if (project && issue && record?.status === 'queued') {
+          await this.startQueued(projectId, project, issue, record, store)
+        }
+      } else if (action.type === 'leave-queue') {
+        await this.leaveQueue(projectId, action.pairId, action.reason, store)
+      }
+    }
+  }
+
+  /**
+   * Starts queued pairs while places are free (#100): after a stop, a merge,
+   * a start that failed, or a raised cap. Each pass takes every pair it acts
+   * on out of the queue, so it ends.
+   */
+  private async advanceQueue(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    store: PairStore
+  ): Promise<void> {
+    for (let pass = queueOrder(store.all()).length; pass > 0; pass--) {
+      const { state, issues } = this.queueState(projectId, project, store)
+      const actions = decide({ ...state, starts: [], stops: [], removes: [] })
+      if (actions.length === 0) return
+      await this.carryOut(projectId, project, store, issues, actions, new Map())
+    }
+  }
+
+  /**
+   * Every place is taken: the issue waits its turn (#100). The record has no
+   * slot, branch or agents until it starts; those are made then.
+   */
+  private async queuePair(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
+    force: boolean,
+    place: number,
     store: PairStore
   ): Promise<StartResult> {
-    const now = this.options.now ?? Date.now
-    const repo = project.repos.find(
-      (candidate) => `${candidate.owner}/${candidate.name}` === issue.repo
-    )
-    if (!repo)
+    const repo = repoOf(project, issue)
+    if (!repo) {
       return { started: false, reason: `${issue.repo} is not one of this project's repos.` }
+    }
+    const now = (this.options.now ?? Date.now)()
+    const pairId = store.nextId()
+    await store.put({
+      id: pairId,
+      issueKey: issue.key,
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      issueUrl: issue.url,
+      repo: {
+        owner: repo.owner,
+        name: repo.name,
+        path: repo.path,
+        defaultBranch: repo.defaultBranch
+      },
+      // Worked out again when it starts, from what is running then.
+      assignment: this.assignment(project, repo, store),
+      slot: null,
+      branch: null,
+      agents: [],
+      autoMerge: project.settings.autoMerge,
+      status: 'queued',
+      error: null,
+      attention: null,
+      mergedHead: null,
+      createdAt: now,
+      endedAt: null,
+      queuedAt: now,
+      startAnyway: force
+    })
+    this.options.onChange(projectId)
+    return {
+      started: false,
+      queued: true,
+      pairId,
+      place: queuePlaces(store.all()).get(pairId) ?? place
+    }
+  }
 
-    const roles = this.options.roles()
-    const role = (name: string): LoadedRole | undefined =>
-      roles.find((candidate) => candidate.name === name)
-    const assignment = defaultAssignment({
-      roles,
+  /** A queued pair's turn (#100). One that cannot start leaves the queue, with why. */
+  private async startQueued(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    issue: PairIssue,
+    queued: PairRecord,
+    store: PairStore
+  ): Promise<void> {
+    const result = await this.startPair(projectId, project, issue, store, queued)
+    // Refused before anything was made, it is still queued: it leaves the queue all the same.
+    if (!result.started && store.get(queued.id)?.status === 'queued') {
+      await this.leaveQueue(projectId, queued.id, result.reason, store)
+    }
+  }
+
+  /** A queued pair that cannot start leaves the queue: failed, with the reason, and it needs you. */
+  private async leaveQueue(
+    projectId: string,
+    pairId: string,
+    reason: string,
+    store: PairStore
+  ): Promise<void> {
+    const record = store.get(pairId)
+    if (record?.status !== 'queued') return
+    const now = (this.options.now ?? Date.now)()
+    await store.put({ ...record, status: 'failed', error: reason, endedAt: now })
+    this.options.onChange(projectId)
+  }
+
+  /** The team's make-up for an issue in this repo, from the project's settings and what runs. */
+  private assignment(
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    repo: Repo,
+    store: PairStore
+  ): PairRecord['assignment'] {
+    return defaultAssignment({
+      roles: this.options.roles(),
       firstPairUsesMainCheckout: project.settings.firstPairUsesMainCheckout,
       roleModels: project.settings.roleModels,
       mainCheckoutInUse: store
@@ -392,6 +585,28 @@ export class PairService {
           (pair) => isActive(pair) && pair.slot?.kind === 'main' && pair.repo.path === repo.path
         )
     })
+  }
+
+  /**
+   * Step 1: makes the pair and starts its worker. A queued pair (#100) keeps
+   * its id; everything else is made now, as for a pair started at once.
+   */
+  private async startPair(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    issue: PairIssue,
+    store: PairStore,
+    queued?: PairRecord
+  ): Promise<{ started: true; pairId: string } | { started: false; reason: string }> {
+    const now = this.options.now ?? Date.now
+    const repo = repoOf(project, issue)
+    if (!repo)
+      return { started: false, reason: `${issue.repo} is not one of this project's repos.` }
+
+    const roles = this.options.roles()
+    const role = (name: string): LoadedRole | undefined =>
+      roles.find((candidate) => candidate.name === name)
+    const assignment = this.assignment(project, repo, store)
     const starting = startingRoles(assignment, role)
     if (starting.length === 0) {
       return {
@@ -400,7 +615,7 @@ export class PairService {
       }
     }
 
-    const pairId = store.nextId()
+    const pairId = queued?.id ?? store.nextId()
     let record: PairRecord = {
       id: pairId,
       issueKey: issue.key,
@@ -431,7 +646,9 @@ export class PairService {
       attention: null,
       mergedHead: null,
       createdAt: now(),
-      endedAt: null
+      endedAt: null,
+      queuedAt: queued?.queuedAt ?? null,
+      startAnyway: queued?.startAnyway ?? false
     }
     const save = async (change: Partial<PairRecord>): Promise<void> => {
       record = { ...record, ...change }
@@ -1377,6 +1594,14 @@ export class PairService {
     await store.load()
     return store
   }
+}
+
+/** The project's repo an issue belongs to. */
+function repoOf(
+  project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+  issue: PairIssue
+): Repo | undefined {
+  return project.repos.find((candidate) => `${candidate.owner}/${candidate.name}` === issue.repo)
 }
 
 function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {
