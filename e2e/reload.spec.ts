@@ -5,6 +5,10 @@ import { launchApp } from './launch'
 import { addProject } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
+/** A device attributes query (DA1), as Claude Code sends when it starts. */
+const DA1 = '\x1b[c'
+/** xterm's answer to it. */
+const DA1_ANSWER = '\x1b[?1;2c'
 
 function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
@@ -74,6 +78,47 @@ test('a reload of the window shows what a terminal printed, once (#118)', async 
     await typeLine(page, 'after the reload')
     await expect(visibleTerminal(page)).toContainText('heard: after the reload')
     expect(await timesShown(page, 'heard: around the reload')).toBe(1)
+  } finally {
+    await app.close()
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test("a reload's new xterm does not answer the queries the old one answered (#127)", async () => {
+  test.setTimeout(60_000)
+  const base = tempFolder('hecaton-reload-')
+  const scenario = createFakeScenario()
+  scenario.attachPrints(DA1)
+  const { app, page } = await launchApp({ scenario })
+  try {
+    await addProject(app, page, base.path)
+    const pane = page.getByRole('region', { name: 'Agents' })
+    await pane.getByRole('button', { name: 'New agent' }).click()
+    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-', SLOW)
+    const typed = (): string[] => scenario.typed().map(({ line }) => line)
+
+    // The fake `claude attach` reads whole lines, so the xterm's answer to
+    // its query reaches it at the start of the next line typed.
+    await typeLine(page, 'before the reload')
+    await expect.poll(typed).toEqual([`${DA1_ANSWER}before the reload`])
+    await expect(visibleTerminal(page)).toContainText('heard: before the reload')
+
+    await Promise.all([
+      page.waitForEvent('load'),
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.reload())
+    ])
+    await page
+      .getByRole('region', { name: 'Agents' })
+      .getByRole('button', { name: /^Chat 1/ })
+      .click(SLOW)
+    // The replay, query and all, is written into the new xterm.
+    await expect(visibleTerminal(page)).toContainText('heard: before the reload', SLOW)
+
+    // The old xterm answered the query: the new one does not answer it again.
+    await typeLine(page, 'after the reload')
+    await expect.poll(typed).toEqual([`${DA1_ANSWER}before the reload`, 'after the reload'])
   } finally {
     await app.close()
     base.cleanup()

@@ -6,11 +6,11 @@ describe('OutputHistory', () => {
     const history = new OutputHistory()
     expect(history.append('Attached to ')).toBe(0)
     expect(history.append('chat\r\n')).toBe(12)
-    expect(history.replay()).toEqual({ data: 'Attached to chat\r\n', end: 18 })
+    expect(history.replay()).toEqual({ data: 'Attached to chat\r\n', end: 18, answered: 0 })
   })
 
   it('replays nothing for a terminal that printed nothing', () => {
-    expect(new OutputHistory().replay()).toEqual({ data: '', end: 0 })
+    expect(new OutputHistory().replay()).toEqual({ data: '', end: 0, answered: 0 })
   })
 
   it('keeps at least the latest output it may keep, at most twice that, from the start of a line', () => {
@@ -49,6 +49,39 @@ describe('OutputHistory', () => {
     history.append('\x1b[?2004l\n')
     history.append('y'.repeat(30))
     expect(history.replay().data).toBe(`\x1b[?2004l${'y'.repeat(10)}`)
+  })
+
+  it('counts output as answered from the replay an xterm asked for, until its page goes (#127)', () => {
+    const history = new OutputHistory()
+    // Printed before the window loaded: no xterm answered the query yet.
+    history.append('Attached\r\n\x1b[c')
+    expect(history.replayIntoXterm()).toEqual({
+      data: 'Attached\r\n\x1b[c',
+      end: 13,
+      answered: 0
+    })
+    // That xterm wrote the replay and gets everything after it.
+    history.append('heard: hi\r\n')
+    expect(history.replay()).toMatchObject({ end: 24, answered: 24 })
+
+    // A reload: what comes while the next page loads goes into no xterm yet.
+    history.xtermGone()
+    history.append('\x1b[c')
+    expect(history.replay()).toMatchObject({ end: 27, answered: 24 })
+    expect(history.replayIntoXterm()).toMatchObject({ end: 27, answered: 24 })
+    expect(history.replay()).toMatchObject({ end: 27, answered: 27 })
+  })
+
+  it('counts what an earlier xterm had once it is no longer kept, too (#127)', () => {
+    const history = new OutputHistory(10)
+    history.replayIntoXterm()
+    history.append('x'.repeat(30))
+    history.xtermGone()
+    history.append('\n')
+    const { data, end, answered } = history.replay()
+    expect(end).toBe(31)
+    expect(answered).toBe(30)
+    expect(data.length).toBeLessThan(end)
   })
 
   it('keeps half a MiB of characters by default', () => {

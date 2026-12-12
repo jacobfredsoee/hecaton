@@ -504,6 +504,8 @@ void app.whenReady().then(async () => {
   )
   const window = createMainWindow()
   sendEventsOnceLoaded(window.webContents)
+  // A reload's new xterms must not answer what the old ones answered (#127).
+  window.webContents.on('did-start-loading', () => terminals.pageLoading())
   shown.window = window
   app.on('second-instance', () => bringForward(window))
 

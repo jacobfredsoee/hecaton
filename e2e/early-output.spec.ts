@@ -8,9 +8,20 @@ import { addProject } from './pair-setup'
 // terminal is attached at start and prints well before that (#97).
 const LOAD_DELAY_MS = 8_000
 const SLOW = { timeout: 20_000 }
+/** A device attributes query (DA1), as Claude Code sends when it starts. */
+const DA1 = '\x1b[c'
+/** xterm's answer to it. */
+const DA1_ANSWER = '\x1b[?1;2c'
 
 function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
+}
+
+/** Types a line into the visible terminal. */
+async function typeLine(page: Page, line: string): Promise<void> {
+  await page.locator('[data-terminal-id]:visible').click()
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
 }
 
 test('a terminal attached at start shows what it printed before the window loaded', async () => {
@@ -18,6 +29,9 @@ test('a terminal attached at start shows what it printed before the window loade
   test.setTimeout(60_000)
   const base = tempFolder('hecaton-early-')
   const scenario = createFakeScenario()
+  // The fake `claude attach` asks the terminal for its device attributes, and
+  // waits for the answer, as Claude Code does when it starts (#127).
+  scenario.attachPrints(DA1)
   try {
     const first = await launchApp({ scenario })
     await addProject(first.app, first.page, base.path)
@@ -62,6 +76,13 @@ test('a terminal attached at start shows what it printed before the window loade
     await expect(visibleTerminal(page)).toContainText(`Attached to ${session.name}`, SLOW)
     // No later attach printed it again: this is the line from before the page loaded.
     expect(attaches()).toBe(2)
+
+    // No xterm had the query yet, so the first one answers it, once. The fake
+    // reads whole lines: the answer comes at the start of the next line typed.
+    await typeLine(page, 'after the load')
+    await expect
+      .poll(() => scenario.typed().map(({ line }) => line))
+      .toEqual([`${DA1_ANSWER}after the load`])
     await app.close()
   } finally {
     base.cleanup()

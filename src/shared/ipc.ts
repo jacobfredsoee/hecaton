@@ -53,6 +53,8 @@ export interface Requests {
   /**
    * The terminal's latest output, for a new xterm, so a reload of the window
    * shows what the program drew (#118). `terminal.data` from `end` on is new.
+   * Asking for it says an xterm has the terminal's output from here on, until
+   * the page loads again, so a later replay counts that output as answered (#127).
    */
   'terminal.replay': { arg: { id: string }; result: TerminalReplay }
   'projects.list': { arg: undefined; result: ProjectsState }
@@ -205,6 +207,12 @@ export interface TerminalReplay {
   data: string
   /** Where `data` ends in everything the terminal printed. */
   end: number
+  /**
+   * Where the output that already went into an xterm ends, at most `end`. That
+   * xterm answered the queries in it, so the new one drops its replies to the
+   * replay up to here (#127).
+   */
+  answered: number
   /** The size the program was last given, which it drew the output for. */
   cols: number
   rows: number

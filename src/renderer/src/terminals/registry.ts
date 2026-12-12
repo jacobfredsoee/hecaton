@@ -2,7 +2,11 @@
 // receiving output while it is hidden or not yet on screen, so showing it again
 // shows its current screen. A new xterm starts with the main process's replay
 // of the terminal's latest output, so after a reload of the window it shows
-// what the program drew, not a blank screen (#118).
+// what the program drew, not a blank screen (#118). xterm answers queries in
+// what it writes, such as a program's device attributes query, and an earlier
+// xterm already answered those in the replay up to where it had the output:
+// those replies are dropped, so the program does not read stale replies as
+// keys (#127).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
@@ -56,7 +60,10 @@ export function createTerminalInstance(id: string): TerminalInstance {
   const fit = new FitAddon()
   terminal.loadAddon(fit)
 
+  // True while xterm parses output an earlier xterm already answered.
+  let dropReplies = false
   const send = (data: string): void => {
+    if (dropReplies) return
     void window.hecaton.request('terminal.write', { id, data })
   }
   terminal.onData(send)
@@ -67,7 +74,22 @@ export function createTerminalInstance(id: string): TerminalInstance {
 
   const element = document.createElement('div')
   element.className = 'terminal-surface'
-  const writer = new OutputWriter((data) => terminal.write(data))
+  const writer = new OutputWriter((data, answered) => {
+    if (!answered) {
+      terminal.write(data)
+      return
+    }
+    // xterm parses its writes in order, each one whole, and calls a write's
+    // callback right after parsing it. Its replies come during the parse, so
+    // these callbacks drop exactly the replies to `data`, and keys typed just
+    // before or after still reach the program.
+    terminal.write('', () => {
+      dropReplies = true
+    })
+    terminal.write(data, () => {
+      dropReplies = false
+    })
+  })
   const instance: TerminalInstance = { id, terminal, fit, element, opened: false, writer }
   instances.set(id, instance)
 
