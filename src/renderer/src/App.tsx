@@ -6,7 +6,7 @@ import { IssuesPane } from './issues/IssuesPane'
 import { IssueView } from './issues/IssueView'
 import { PaneHandle } from './layout/PaneHandle'
 import { usePaneWidths } from './layout/usePaneWidths'
-import { ProjectBar } from './projects/ProjectBar'
+import { ProjectBox } from './projects/ProjectBox'
 import { ProjectTabs } from './projects/ProjectTabs'
 import { SettingsDialog } from './projects/SettingsDialog'
 import { useActivity } from './projects/useActivity'
@@ -109,7 +109,6 @@ export function App(): JSX.Element {
         needs={needsByProject}
         activity={activity}
       />
-      <ProjectBar state={projects} />
       <div
         ref={panesRef}
         className="panes"
@@ -161,6 +160,7 @@ export function App(): JSX.Element {
         />
         <IssuesPane
           projectId={projectId}
+          projectBox={<ProjectBox state={projects} />}
           selectedIssueKey={selectedIssueKey}
           onSelectIssue={selectIssue}
         />

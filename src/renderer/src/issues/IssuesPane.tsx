@@ -1,4 +1,4 @@
-import { useState, type JSX, type MouseEvent } from 'react'
+import { useState, type JSX, type MouseEvent, type ReactNode } from 'react'
 import type { IssueGroupName, IssueListView, IssueRow } from '../../../shared/issues'
 import {
   GROUP_TITLES,
@@ -13,6 +13,8 @@ import { useIssues } from './useIssues'
 
 interface IssuesPaneProps {
   projectId: string | null
+  /** The project's folder, repos and Rescan, on top of the list (#111). */
+  projectBox: ReactNode
   /** The issue shown in the middle (#85), marked in the list. */
   selectedIssueKey: string | null
   onSelectIssue(issueKey: string): void
@@ -21,6 +23,7 @@ interface IssuesPaneProps {
 /** The right pane: the selected project's open issues, in groups. */
 export function IssuesPane({
   projectId,
+  projectBox,
   selectedIssueKey,
   onSelectIssue
 }: IssuesPaneProps): JSX.Element {
@@ -30,6 +33,7 @@ export function IssuesPane({
 
   return (
     <section id="pane-issues" className="pane pane-issues" aria-labelledby="issues-heading">
+      {projectBox}
       <div className="pane-header">
         <h2 id="issues-heading" className="pane-title">
           Issues

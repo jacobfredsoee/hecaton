@@ -1,8 +1,37 @@
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+
+/** The issues pane on the right, which holds the project's folder, repos and Rescan (#111). */
+function issuesPane(page: Page): Locator {
+  return page.getByRole('region', { name: 'Issues', exact: true })
+}
+
+interface Rect {
+  left: number
+  right: number
+}
+
+/** The little of the page's DOM the tests use, since they are typed without it. */
+interface PageGlobals {
+  document: {
+    createRange(): {
+      setStart(node: unknown, offset: number): void
+      setEnd(node: unknown, offset: number): void
+      getBoundingClientRect(): Rect
+    }
+  }
+}
+
+async function boxOf(
+  locator: Locator
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Not on screen')
+  return box
+}
 
 /** Makes the system folder picker answer with `folder`, or be cancelled with null. */
 async function pickFolderWith(app: ElectronApplication, folder: string | null): Promise<void> {
@@ -30,7 +59,10 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
 
     const first = await launchApp()
     const tabs = first.page.getByRole('tablist', { name: 'Projects' })
-    await expect(first.page.getByText('Add a project folder with + to get started.')).toBeVisible()
+    // The hint sits on top of the issue list, where the repos will be (#111).
+    await expect(
+      issuesPane(first.page).getByText('Add a project folder with + to get started.')
+    ).toBeVisible()
 
     // A cancelled picker adds nothing.
     await pickFolderWith(first.app, null)
@@ -40,7 +72,7 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     await pickFolderWith(first.app, base.path)
     await first.page.getByRole('button', { name: 'Add project' }).click()
     await expect(tabs.getByRole('tab', { name, selected: true })).toBeVisible()
-    const repos = first.page.getByRole('region', { name: 'Repos' })
+    const repos = issuesPane(first.page).getByRole('region', { name: 'Repos' })
     await expect(repos).toContainText('fredsoe-io/finans-api main')
     await expect(repos).toContainText('fredsoe-io/finans-web develop')
     await expect(repos).toContainText('scratch: It has no origin remote')
@@ -67,6 +99,105 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     expect(existsSync(join(base.path, 'api', '.git'))).toBe(true)
     await second.app.close()
   } finally {
+    base.cleanup()
+  }
+})
+
+test('the folder, repos and Rescan sit on top of the issue list and follow its width (#111)', async () => {
+  const base = tempFolder('hecaton-project-')
+  const { app, page } = await launchApp()
+  try {
+    createRepo(join(base.path, 'api'), {
+      origin: 'git@github.com:fredsoe-io/finans-api.git',
+      originHead: 'main'
+    })
+    createRepo(join(base.path, 'web'), {
+      origin: 'https://github.com/fredsoe-io/finans-web.git',
+      originHead: 'develop'
+    })
+    createRepo(join(base.path, 'scratch'))
+    await pickFolderWith(app, base.path)
+    await page.getByRole('button', { name: 'Add project' }).click()
+
+    const pane = issuesPane(page)
+    const repos = pane.getByRole('region', { name: 'Repos' })
+    await expect(repos).toContainText('fredsoe-io/finans-api main')
+
+    // No bar under the tabs: the three panes start right under them.
+    const tabBar = await boxOf(page.getByRole('navigation', { name: 'Projects' }))
+    const top = Math.round(tabBar.y + tabBar.height)
+    const panes = {
+      agents: page.locator('#pane-agents'),
+      terminal: page.getByRole('region', { name: 'Terminal' }),
+      issues: pane
+    }
+    for (const [name, locator] of Object.entries(panes)) {
+      expect(Math.round((await boxOf(locator)).y), name).toBe(top)
+    }
+    // The box is above the Issues heading.
+    const heading = pane.getByRole('heading', { name: 'Issues', exact: true })
+    const reposBox = await boxOf(repos)
+    expect(reposBox.y + reposBox.height).toBeLessThanOrEqual((await boxOf(heading)).y)
+
+    // Rescan from the box finds a repo added since.
+    createRepo(join(base.path, 'docs'), {
+      origin: 'https://github.com/fredsoe-io/finans-docs.git',
+      originHead: 'main'
+    })
+    await expect(repos).not.toContainText('finans-docs')
+    await repos.getByRole('button', { name: 'Rescan' }).click()
+    await expect(repos).toContainText('fredsoe-io/finans-docs main')
+
+    // At the issue list's narrowest width ...
+    const handle = page.getByRole('separator', { name: 'Resize the issue list' })
+    await handle.focus()
+    await page.keyboard.press('Home')
+    await expect(handle).toHaveAttribute('aria-valuenow', '220')
+    await expect.poll(async () => Math.round((await boxOf(pane)).width)).toBe(220)
+
+    // ... the path is cut at the start, so its end stays in sight,
+    const path = await repos.getByTitle(base.path, { exact: true }).evaluate((folder) => {
+      const text = folder.querySelector('span')?.firstChild
+      if (!text?.textContent) throw new Error('No path text')
+      const length: number = text.textContent.length
+      // Where one character of the path is drawn, whether or not it is cut off.
+      const { document } = globalThis as unknown as PageGlobals
+      const charAt = (index: number): Rect => {
+        const range = document.createRange()
+        range.setStart(text, index)
+        range.setEnd(text, index + 1)
+        return range.getBoundingClientRect()
+      }
+      const shown = folder.getBoundingClientRect()
+      const first = charAt(0)
+      const last = charAt(length - 1)
+      return {
+        cut: folder.scrollWidth > folder.clientWidth,
+        startShown: first.left >= shown.left - 0.5,
+        endShown: last.left >= shown.left - 0.5 && last.right <= shown.right + 0.5
+      }
+    })
+    expect(path).toEqual({ cut: true, startShown: false, endShown: true })
+
+    // ... the repo chips wrap onto more lines, inside the box,
+    const chips = repos.getByRole('listitem')
+    await expect(chips).toHaveCount(4)
+    const chipBoxes = await Promise.all((await chips.all()).map((chip) => boxOf(chip)))
+    const reposNarrow = await boxOf(repos)
+    expect(new Set(chipBoxes.map((chip) => Math.round(chip.y))).size).toBeGreaterThan(1)
+    for (const chip of chipBoxes) {
+      expect(chip.x + chip.width).toBeLessThanOrEqual(reposNarrow.x + reposNarrow.width)
+    }
+
+    // ... and nothing scrolls sideways.
+    for (const locator of [pane, repos]) {
+      const sideways = await locator.evaluate(
+        (element) => element.scrollWidth > element.clientWidth
+      )
+      expect(sideways).toBe(false)
+    }
+  } finally {
+    await app.close()
     base.cleanup()
   }
 })
