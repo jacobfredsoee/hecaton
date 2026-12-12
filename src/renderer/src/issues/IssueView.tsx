@@ -10,6 +10,7 @@ import {
   WhenUnblockedNote,
   type IssueStart
 } from './IssueParts'
+import { LabelPill } from './LabelPill'
 import { Markdown } from './markdown'
 
 /** Talk about it (#123): the issue's talk, if it has one, and starting or opening it. */
@@ -124,9 +125,7 @@ function OpenIssue({
         <span className="issue-view-group">{GROUP_TITLES[detail.group]}</span>
         {detail.showRepo ? <span className="issue-repo">{row.repo}</span> : null}
         {row.labels.map((label) => (
-          <span key={label} className="issue-label">
-            {label}
-          </span>
+          <LabelPill key={label} name={label} />
         ))}
         {row.pullRequest ? (
           <a className="issue-pr" href={row.pullRequest.url} target="_blank" rel="noreferrer">

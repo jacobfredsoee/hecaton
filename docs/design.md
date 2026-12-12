@@ -537,7 +537,9 @@ with its repo when the project has more than one. Issues with a hidden label are
 left out. No label is hidden by default ([section 6](#6-data-on-disk)), so an
 issue labelled `needs:jacob` is listed in the group its state puts it in, with
 its labels shown like any other. So you see it, and can ask an agent (with "New
-agent") to work out what it needs from you. The app reads no meaning into labels.
+agent") to work out what it needs from you. The app reads no meaning into
+labels; only the colour of a label's pill depends on its name
+([section 16](#16-the-window), #125).
 
 **Groups**
 
@@ -1650,7 +1652,8 @@ and what is selected can be picked out at a glance. Asked for by Jacob during
 the beta check, when four project tabs made the selected one hard to find.
 
 - Every colour in the stylesheet is a variable in its `:root` rule, and the
-  rules only use the variables. The terminal draws its own colours, which
+  rules only use the variables. The label colours (#125, below) are not in the
+  stylesheet but in `theme/labels.ts`. The terminal draws its own colours, which
   belong to the program running in it; the terminal pane's background (`--bg`)
   is the terminal's own background, so there is no seam around it.
 - Text, including muted text, labels, badges and placeholder text, reaches at
@@ -1676,6 +1679,48 @@ the beta check, when four project tabs made the selected one hard to find.
   `src/renderer/src/theme/`. A unit test reads `styles.css` itself, checks every
   pair against its limit, finds any colour written outside a variable, and fails
   if `--border` or `--text-muted` is set back to its value from before #83.
+
+**Label colours (#125).** Each label is a pill filled in its colour, so an
+issue's labels can be told apart at a glance: in the issue list, the issue view,
+and the label filter, both its list of labels and the chips of the active
+filter. Labels with a meaning get a fixed colour, every other label one from a
+palette. The colours are from ColorBrewer's 12-class Paired.
+
+Labels are matched on their name, ignoring case. The first row that matches
+wins.
+
+| Meaning | Labels | Colour |
+| --- | --- | --- |
+| Bug | `bug`, or `bug` after `type:`, `kind:`, `type/` or `kind/` (`type:bug`) | red `#e31a1c` |
+| Blocked | `blocked`, or `blocked` after any `something:` or `something/` (`status:blocked`) | orange `#ff7f00` |
+| Waiting on a person | starts with `needs:`, `needs/` or `needs-` (`needs:jacob`) | yellow `#ffff99` |
+| High priority | `p0`, `p1`, or `priority` or `prio`, then `:`, `/`, `-` or `: `, then `critical`, `urgent`, `highest`, `high` or `must` | light red `#fb9a99` |
+| Medium priority | `p2`, or that prefix then `medium`, `normal` or `should` | light orange `#fdbf6f` |
+| Low priority | `p3`, or that prefix then `low`, `lowest`, `nice` or `could` | the grey outlined pill |
+
+- Every other label gets one of the Paired colours the table does not use:
+  `#a6cee3`, `#1f78b4`, `#b2df8a`, `#33a02c`, `#cab2d6`, `#6a3d9a`, `#b15928`.
+  The warm colours are kept for the table, so a red pill always means a bug and
+  an orange one always means blocked.
+- Which one comes from a hash (32-bit FNV-1a) of the name in lower case, so a
+  label has the same colour in the list, the issue view and the filter, in
+  every project and after a restart, whatever other labels there are. Two
+  labels can share a colour.
+- The text is black or white, whichever reads better on the fill. Every colour
+  reaches at least 4.5:1 with its text.
+- The pill keeps the shape, size and padding it had; only the colours change. A
+  chip of the active filter keeps its outline and its "only" or "hide", and
+  holds the label's pill, so a hidden label's chip still shows that it hides.
+  The repo name and the pull request link next to the labels are not labels and
+  stay as they were.
+- GitHub's own label colours are not used. They are set per repo, most are
+  GitHub's defaults, and many do not read on the window's dark background.
+  Choosing your own colours is left out.
+- The pure `labelColour` decides: a label name in, a fill and a text colour
+  out, or none for the grey pill. The table and the palette are plain data in
+  `src/renderer/src/theme/labels.ts`, so a colour is changed in one line, and
+  the pill gets its colours from there. `labels.test.ts` checks every colour
+  against its text with `contrastRatio`.
 
 All text in the app is English.
 

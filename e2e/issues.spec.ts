@@ -31,7 +31,13 @@ test('lists the open issues of every repo in the project, with repo names and la
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/finans-api'],
         stdout: JSON.stringify([
-          issue('fredsoe-io/finans-api', 12, 'Export to CSV', ['area:api'], '2026-12-11T10:00:00Z'),
+          issue(
+            'fredsoe-io/finans-api',
+            12,
+            'Export to CSV',
+            ['area:api', 'bug'],
+            '2026-12-11T10:00:00Z'
+          ),
           issue(
             'fredsoe-io/finans-api',
             13,
@@ -44,7 +50,13 @@ test('lists the open issues of every repo in the project, with repo names and la
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/finans-web'],
         stdout: JSON.stringify([
-          issue('fredsoe-io/finans-web', 4, 'Dark mode', ['area:ui'], '2026-12-11T12:00:00Z'),
+          issue(
+            'fredsoe-io/finans-web',
+            4,
+            'Dark mode',
+            ['area:ui', 'blocked'],
+            '2026-12-11T12:00:00Z'
+          ),
           issue('fredsoe-io/finans-web', 5, 'Fix the chart', [], '2026-12-10T09:00:00Z')
         ])
       },
@@ -91,13 +103,26 @@ test('lists the open issues of every repo in the project, with repo names and la
     await expect(ready.getByRole('listitem').nth(1)).toContainText('needs:jacob')
     await expect(ready.getByRole('listitem').nth(2)).toContainText('#12Export to CSV')
     await expect(ready.getByRole('listitem').nth(2)).toContainText('finans-api')
+    // Labels are drawn in their colours (#125): a bug red with white text, and
+    // blocked orange with black, so the two never look alike.
+    const bug = ready.getByRole('listitem').nth(2).getByText('bug', { exact: true })
+    const blocked = ready.getByRole('listitem').nth(0).getByText('blocked', { exact: true })
+    await expect(bug).toHaveCSS('background-color', 'rgb(227, 26, 28)')
+    await expect(bug).toHaveCSS('color', 'rgb(255, 255, 255)')
+    await expect(blocked).toHaveCSS('background-color', 'rgb(255, 127, 0)')
+    await expect(blocked).toHaveCSS('color', 'rgb(0, 0, 0)')
     // The title shows the issue in the middle (#85), where "Open on GitHub" links to it.
     await ready.getByRole('button', { name: 'Export to CSV' }).click()
-    await expect(
-      page
-        .getByRole('region', { name: 'Issue', exact: true })
-        .getByRole('link', { name: 'Open on GitHub' })
-    ).toHaveAttribute('href', 'https://github.com/fredsoe-io/finans-api/issues/12')
+    const shown = page.getByRole('region', { name: 'Issue', exact: true })
+    await expect(shown.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/fredsoe-io/finans-api/issues/12'
+    )
+    // The issue view draws its labels in the same colours.
+    await expect(shown.getByText('bug', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(227, 26, 28)'
+    )
 
     await expect(hasOpenPr.getByRole('listitem')).toHaveCount(1)
     await expect(hasOpenPr).toContainText('Fix the chart')

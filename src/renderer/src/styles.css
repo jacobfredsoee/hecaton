@@ -1,7 +1,8 @@
 /*
  * Every colour in the window is one of these variables (#83). The contrast each
  * must reach is in `theme/palette.ts`, and `theme/palette.test.ts` checks them.
- * The terminal draws its own colours; --bg is its background too.
+ * The terminal draws its own colours; --bg is its background too. The label
+ * pills' colours (#125) are data in `theme/labels.ts`, with their own test.
  */
 :root {
   color-scheme: dark;
@@ -722,6 +723,11 @@ body,
   font-size: 11px;
 }
 
+/*
+ * The repo, the labels and the pull request as pills. A label in colour (#125)
+ * gets its fill, outline and text from `theme/labels.ts`, set on the pill
+ * itself; a low priority label keeps this grey outline.
+ */
 .issue-repo,
 .issue-label,
 .issue-pr {
@@ -1508,8 +1514,10 @@ body,
   font-size: 12px;
 }
 
+/* The pill is as wide as its name; the count and the buttons stay on the right. */
 .label-filter-name {
-  flex: 1;
+  flex: 0 1 auto;
+  margin-right: auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1548,10 +1556,11 @@ body,
   font-size: 11px;
 }
 
+/* "only" or "hide", the label's pill, and the button that removes it. */
 .filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   padding: 0 2px 0 6px;
   border: 1px solid var(--accent);
   border-radius: 8px;

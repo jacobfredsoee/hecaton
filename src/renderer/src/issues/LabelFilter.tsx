@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import type { IpcResult } from '../../../shared/ipc'
 import type { IssueListView, LabelState } from '../../../shared/issues'
+import { LabelPill } from './LabelPill'
 
 // The issue list's label filter (#76). The main process keeps the filter and
 // applies it; these only show it and send what you click. Label names come
@@ -51,7 +52,7 @@ export function LabelFilterPanel({
           {view.labels.map((label) => (
             <li key={label.name}>
               <div className="label-filter-row" role="group" aria-label={label.name}>
-                <span className="label-filter-name">{label.name}</span>
+                <LabelPill name={label.name} className="label-filter-name" />
                 <span className="label-filter-count">{label.count}</span>
                 <button
                   type="button"
@@ -113,7 +114,7 @@ export function ActiveLabelFilter({
       <div className="filter-chips">
         {chips.map(({ label, state }) => (
           <span key={`${state} ${label}`} className="filter-chip" data-state={state}>
-            {state} {label}
+            {state} <LabelPill name={label} />
             <button
               type="button"
               aria-label={`Remove ${state} ${label}`}
