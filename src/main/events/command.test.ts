@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { quote, reportCommandLine, statusLineCommandLine } from './command'
+import {
+  chatNameAllowRule,
+  chatNameCommandLine,
+  quote,
+  reportCommandLine,
+  statusLineCommandLine
+} from './command'
 
 const identity = {
   log: '/Users/me/Library/Application Support/Hecaton/events/app/pair-1.jsonl',
@@ -54,6 +60,33 @@ describe('statusLineCommandLine', () => {
       )
     ).toBe(
       'ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/statusline.cjs --dir /data/usage'
+    )
+  })
+})
+
+describe('chatNameCommandLine and chatNameAllowRule (#144)', () => {
+  const node = { kind: 'node', script: '/code/hecaton/out/cli/report.cjs' } as const
+  const packaged = {
+    kind: 'electron',
+    executable: '/Applications/Hecaton.app/Contents/MacOS/Hecaton',
+    script: '/Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/report.cjs'
+  } as const
+  const file =
+    '/Users/me/Library/Application Support/Hecaton/chat-names/0123456789abcdef0123456789abcdef.json'
+
+  it('runs the chat-name script next to the report script, the same way, with the chat file', () => {
+    expect(chatNameCommandLine(node, file)).toBe(
+      `node /code/hecaton/out/cli/chat-name.cjs --file '${file}'`
+    )
+    expect(chatNameCommandLine(packaged, '/data/chat-names/k.json')).toBe(
+      'ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/chat-name.cjs --file /data/chat-names/k.json'
+    )
+  })
+
+  it('allows that program with any arguments, and nothing else', () => {
+    expect(chatNameAllowRule(node)).toBe('Bash(node /code/hecaton/out/cli/chat-name.cjs *)')
+    expect(chatNameAllowRule(packaged)).toBe(
+      'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/chat-name.cjs *)'
     )
   })
 })

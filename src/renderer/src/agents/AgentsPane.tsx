@@ -596,7 +596,7 @@ function AgentRow({
  * A chat's name as a text field, in place of the name (#115), with the
  * current name selected. Enter saves; Escape cancels, and so does clicking
  * away without a change. Clicking away after a change saves it. Saved empty,
- * the chat is "Chat N" again.
+ * the chat shows the name it gave itself again (#144), or "Chat N".
  */
 function NameField({
   agent,

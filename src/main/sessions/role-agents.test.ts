@@ -144,6 +144,20 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     expect(again.chatName('app', 'c2')).toBe('Other')
   })
 
+  it('reads a file from before chats named themselves (#144): no key and no name of their own', async () => {
+    const agents = join(dir.path, 'agents')
+    mkdirSync(agents)
+    writeFileSync(
+      join(agents, 'app.json'),
+      JSON.stringify({ version: 1, agents: [], chats: [{ sessionId: 'c1', name: 'Mine' }] })
+    )
+    const store = new RoleAgentStore(agents)
+    await store.load('app')
+    expect(store.chatName('app', 'c1')).toBe('Mine')
+    expect(store.chatKey('app', 'c1')).toBeNull()
+    expect(store.chatOwnName('app', 'c1')).toBeNull()
+  })
+
   it('reads a file from before chat names and efforts, with the model of each chat', async () => {
     const agents = join(dir.path, 'agents')
     mkdirSync(agents)
@@ -155,5 +169,79 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     await store.load('app')
     expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
     expect(store.chatName('app', 'c1')).toBeNull()
+  })
+})
+
+describe('RoleAgentStore: the name a chat gives itself (#144)', () => {
+  const KEY = '0123456789abcdef0123456789abcdef'
+
+  it('stores it trimmed, on one line, cut at 60 characters, and ignores an empty one', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.load('app')
+    await store.setChatKey('app', 'c1', KEY)
+    expect(store.chatOwnName('app', 'c1')).toBeNull()
+
+    expect(await store.setChatOwnName('app', 'c1', '  Queue\nrelease test  ')).toBe(
+      'Queue release test'
+    )
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.chatOwnName('app', 'c1')).toBe('Queue release test')
+    expect(again.chatKey('app', 'c1')).toBe(KEY)
+
+    expect(await store.setChatOwnName('app', 'c1', `${'b'.repeat(59)}cd`)).toBe(
+      `${'b'.repeat(59)}c`
+    )
+    // An empty name is ignored: the one it had stays.
+    expect(await store.setChatOwnName('app', 'c1', ' \n ')).toBe(`${'b'.repeat(59)}c`)
+    expect(store.chatOwnName('app', 'c1')).toBe(`${'b'.repeat(59)}c`)
+  })
+
+  it('keeps it apart from the name you give: neither changes the other', async () => {
+    const store = new RoleAgentStore(join(dir.path, 'agents'))
+    await store.setChatKey('app', 'c1', KEY)
+    await store.setChatName('app', 'c1', 'Mine')
+    await store.setChatOwnName('app', 'c1', 'Its own')
+    expect(store.chatName('app', 'c1')).toBe('Mine')
+    expect(store.chatOwnName('app', 'c1')).toBe('Its own')
+    // Saved empty, yours is gone and its own is still there.
+    await store.setChatName('app', 'c1', '')
+    expect(store.chatName('app', 'c1')).toBeNull()
+    expect(store.chatOwnName('app', 'c1')).toBe('Its own')
+  })
+
+  it('finds a chat by the key of its name file, in any loaded project', async () => {
+    const store = new RoleAgentStore(join(dir.path, 'agents'))
+    await store.setChatKey('app', 'c1', KEY)
+    await store.setChatKey('web', 'w1', 'fedcba9876543210fedcba9876543210')
+    expect(store.chatWithKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c1' })
+    expect(store.chatWithKey('fedcba9876543210fedcba9876543210')).toEqual({
+      projectId: 'web',
+      sessionId: 'w1'
+    })
+    expect(store.chatWithKey('00000000000000000000000000000000')).toBeNull()
+    await expect(store.setChatKey('app', 'c2', '../x')).rejects.toThrow('Not a chat key')
+  })
+
+  it('keeps it and the key across a model change, and forgets both on remove', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.setChatKey('app', 'c1', KEY)
+    await store.setChatOwnName('app', 'c1', 'Queue release test')
+    await store.replaceChat('app', 'c1', 'c2', { model: 'sonnet', effort: null })
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.chatOwnName('app', 'c2')).toBe('Queue release test')
+    expect(again.chatKey('app', 'c2')).toBe(KEY)
+    expect(again.chatWithKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c2' })
+    expect(again.chatOwnName('app', 'c1')).toBeNull()
+
+    await again.remove('app', 'c2')
+    const removed = new RoleAgentStore(agents)
+    await removed.load('app')
+    expect(removed.chatOwnName('app', 'c2')).toBeNull()
+    expect(removed.chatKey('app', 'c2')).toBeNull()
+    expect(removed.chatWithKey(KEY)).toBeNull()
   })
 })
