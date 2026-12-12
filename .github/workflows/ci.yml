@@ -12,6 +12,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The end-to-end tests take most of the time, so they are split over parallel
+# jobs. The static checks and the unit tests run next to them in a job of
+# their own. Every job must pass.
 jobs:
   checks:
     name: Checks
@@ -36,18 +39,40 @@ jobs:
 
       - run: npm run test
 
+  e2e:
+    name: End-to-end (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      # Let every part finish, so one run shows everything that fails.
+      fail-fast: false
+      matrix:
+        # Playwright splits the test files over the parts. To change how many
+        # jobs there are, change only this list.
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+
+      - run: npm ci
+
       # Ubuntu blocks the unprivileged user namespaces that Chromium's sandbox
       # uses. Allow them so the app runs with its sandbox on, as it does for users.
       - name: Allow the Electron sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: End-to-end tests
-        run: xvfb-run --auto-servernum npm run e2e
+        run: xvfb-run --auto-servernum npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
