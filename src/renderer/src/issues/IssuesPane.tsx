@@ -10,6 +10,7 @@ import {
   WhenUnblockedNote
 } from './IssueParts'
 import { ActiveLabelFilter, LabelFilterPanel } from './LabelFilter'
+import { LabelPill } from './LabelPill'
 import { useIssues } from './useIssues'
 
 interface IssuesPaneProps {
@@ -236,9 +237,7 @@ function IssueItem({
       <div className="issue-meta">
         {showRepo ? <span className="issue-repo">{row.repo.split('/')[1]}</span> : null}
         {row.labels.map((label) => (
-          <span key={label} className="issue-label">
-            {label}
-          </span>
+          <LabelPill key={label} name={label} />
         ))}
         {row.pullRequest ? (
           <a className="issue-pr" href={row.pullRequest.url} target="_blank" rel="noreferrer">

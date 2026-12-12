@@ -71,6 +71,11 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
       'blocked1OnlyHide',
       'priority:must2OnlyHide'
     ])
+    // Each label in its colour (#125), as in the list: blocked is orange.
+    await expect(label(page, 'blocked').getByText('blocked', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(255, 127, 0)'
+    )
 
     // "Hide" removes the label's issues, and its group goes with them.
     await label(page, 'blocked').getByRole('button', { name: 'Hide' }).click()
@@ -81,6 +86,11 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(group(page, 'Blocked')).toHaveCount(0)
     await expect(activeFilter(page)).toContainText('hide blocked')
     await expect(activeFilter(page)).toContainText('The filter leaves out 1 issue.')
+    // The chip shows the label in its colour, and still says that it hides.
+    await expect(activeFilter(page).getByText('blocked', { exact: true })).toHaveCSS(
+      'background-color',
+      'rgb(255, 127, 0)'
+    )
 
     // "Only" narrows the list. The headings count what is shown.
     await label(page, 'priority:must').getByRole('button', { name: 'Only' }).click()
