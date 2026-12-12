@@ -2,6 +2,7 @@
 // rule, setting one label, and narrowing the grouped list.
 
 import type {
+  IssueGroupName,
   IssueListView,
   IssueRow,
   LabelChoice,
@@ -14,7 +15,7 @@ export const EMPTY_LABEL_FILTER: LabelFilter = { only: [], hide: [] }
 /** At most this many labels in one project's filter. */
 export const MAX_FILTER_LABELS = 100
 
-type Groups = Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'>
+type Groups = Pick<IssueListView, IssueGroupName>
 
 /** The rule: an issue is shown when it carries every "only" label and none of the "hide" labels. */
 export function passesLabelFilter(labels: readonly string[], filter: LabelFilter): boolean {
@@ -47,8 +48,9 @@ export function setLabelState(filter: LabelFilter, label: string, state: LabelSt
 }
 
 /**
- * Narrows the grouped list. Running is never filtered: the issue of a running
- * pair stays listed whatever the filter says. The labels are counted on every
+ * Narrows the grouped list. Running and Queued are never filtered: the issue
+ * of a pair, running or waiting its turn, stays listed whatever the filter
+ * says. The labels are counted on every
  * listed issue before the filter, one per issue; a label in the filter that no
  * issue carries is listed with 0, so it can still be turned off.
  */
@@ -57,7 +59,13 @@ export function filterIssues(
   filter: LabelFilter
 ): Groups & Pick<IssueListView, 'filter' | 'labels' | 'filteredOut'> {
   const counts = new Map<string, number>()
-  for (const row of [...groups.running, ...groups.ready, ...groups.blocked, ...groups.hasOpenPr]) {
+  for (const row of [
+    ...groups.running,
+    ...groups.queued,
+    ...groups.ready,
+    ...groups.blocked,
+    ...groups.hasOpenPr
+  ]) {
     for (const label of new Set(row.labels)) counts.set(label, (counts.get(label) ?? 0) + 1)
   }
   for (const label of [...filter.only, ...filter.hide]) {
@@ -76,6 +84,7 @@ export function filterIssues(
     })
   return {
     running: groups.running,
+    queued: groups.queued,
     ready: shown(groups.ready),
     blocked: shown(groups.blocked),
     hasOpenPr: shown(groups.hasOpenPr),

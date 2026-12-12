@@ -20,7 +20,7 @@ function row(number: number, labels: string[], running = false): IssueRow {
     pullRequest: null,
     blockers: [],
     pair: running
-      ? { id: 'pair-1', status: 'running', error: null, stillOpenAfterMerge: false }
+      ? { id: 'pair-1', status: 'running', error: null, stillOpenAfterMerge: false, place: null }
       : null
   }
 }
@@ -105,6 +105,18 @@ describe('setLabelState', () => {
 describe('filterIssues', () => {
   const groups = {
     running: [row(1, ['blocked'], true)],
+    queued: [
+      {
+        ...row(7, []),
+        pair: {
+          id: 'pair-2',
+          status: 'queued' as const,
+          error: null,
+          stillOpenAfterMerge: false,
+          place: 1
+        }
+      }
+    ],
     ready: [row(2, ['priority:must']), row(3, ['area:ui']), row(4, [])],
     blocked: [row(5, ['blocked', 'priority:must'])],
     hasOpenPr: [row(6, ['area:ui', 'priority:must'])]
@@ -119,9 +131,10 @@ describe('filterIssues', () => {
     expect(view.filteredOut).toBe(0)
   })
 
-  it('narrows every group but Running, and counts what it leaves out', () => {
+  it('narrows every group but Running and Queued, and counts what it leaves out', () => {
     const view = filterIssues(groups, filter(['priority:must'], ['blocked']))
     expect(keys(view.running)).toEqual([1])
+    expect(keys(view.queued)).toEqual([7])
     expect(keys(view.ready)).toEqual([2])
     expect(keys(view.blocked)).toEqual([])
     expect(keys(view.hasOpenPr)).toEqual([6])
@@ -146,7 +159,7 @@ describe('filterIssues', () => {
 
   it('counts a label once per issue', () => {
     const view = filterIssues(
-      { running: [], ready: [row(1, ['a', 'a'])], blocked: [], hasOpenPr: [] },
+      { running: [], queued: [], ready: [row(1, ['a', 'a'])], blocked: [], hasOpenPr: [] },
       EMPTY_LABEL_FILTER
     )
     expect(view.labels).toEqual([{ name: 'a', count: 1, state: 'off' }])

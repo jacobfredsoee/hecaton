@@ -15,6 +15,7 @@ import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
+import { removable } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
 import { IssueListService } from './forge/issue-list'
@@ -233,10 +234,11 @@ void app.whenReady().then(async () => {
     for (const project of registry.projects?.state().projects ?? []) {
       void pairService.records(project.id).then((records) => {
         follower.sync(project.id, records)
+        // A queued pair is checked against the list when its turn comes (#100).
         refreshIssuesIfDue(
           project.id,
           'tick',
-          records.some((record) => record.status === 'running')
+          records.some((record) => record.status === 'running' || record.status === 'queued')
         )
         return pairService.reconcile(project.id)
       })
@@ -264,7 +266,8 @@ void app.whenReady().then(async () => {
         issueKey: pair.issueKey,
         status: pair.status,
         error: pair.error,
-        mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null
+        mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null,
+        place: pair.place
       })),
     redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
     onChange: (view) => {
@@ -317,6 +320,23 @@ void app.whenReady().then(async () => {
           merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
           autoMerge: pair.autoMerge
         })),
+    // Those waiting their turn, in line, then those that left the queue without starting (#100).
+    queuedPairs: (projectId) =>
+      pairsOf(projectId)
+        .filter(removable)
+        .sort(
+          (a, b) =>
+            (a.place ?? Infinity) - (b.place ?? Infinity) || (a.endedAt ?? 0) - (b.endedAt ?? 0)
+        )
+        .map((pair) => ({
+          pairId: pair.id,
+          issueKey: pair.issueKey,
+          repo: pair.repo,
+          issueNumber: pair.issueNumber,
+          title: pair.title,
+          place: pair.place,
+          error: pair.status === 'failed' ? pair.error : null
+        })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {
       reconcileAll()
@@ -340,6 +360,7 @@ void app.whenReady().then(async () => {
     },
     // Every issue, not only what the window's label filter shows (#76).
     issues: (projectId) => issuesForPairs(issues.groups(projectId)),
+    issuesKnown: (projectId) => issues.settled(projectId),
     reportRuntime,
     forge,
     events: (projectId, pairId) => follower.events(projectId, pairId),
@@ -397,9 +418,17 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => clearInterval(badgesTimer))
 
   let listedFor = ''
+  /** Each project's "Pairs at once", so a raised cap starts queued pairs at once (#100). */
+  const caps = new Map<string, number>()
   const store = new ProjectStore(userDataPaths().projectsFile, {
     onChange: (state) => {
       emitEvent('projects.changed', state)
+      for (const { id } of state.projects) {
+        const cap = findProject(id)?.settings.pairsAtOnce
+        if (cap === undefined || caps.get(id) === cap) continue
+        caps.set(id, cap)
+        void pairService.reconcile(id)
+      }
       // A newly selected project, a rescan that changed its repos, or new hidden
       // labels, gets a fresh list.
       const selected = state.projects.find((project) => project.id === state.selectedProjectId)
@@ -487,12 +516,19 @@ void app.whenReady().then(async () => {
 /** The issues a pair can be started on, from the issue list, with what decide() needs. */
 function issuesForPairs(view: {
   running: IssueRow[]
+  queued: IssueRow[]
   ready: IssueRow[]
   blocked: IssueRow[]
   hasOpenPr: IssueRow[]
 }): Map<string, PairIssue> {
   const issues = new Map<string, PairIssue>()
-  for (const row of [...view.running, ...view.ready, ...view.blocked, ...view.hasOpenPr]) {
+  for (const row of [
+    ...view.running,
+    ...view.queued,
+    ...view.ready,
+    ...view.blocked,
+    ...view.hasOpenPr
+  ]) {
     issues.set(row.key, {
       key: row.key,
       number: row.number,

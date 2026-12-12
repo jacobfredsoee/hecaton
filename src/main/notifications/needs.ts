@@ -175,6 +175,20 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
     }
 
+    // A queued pair that could not start when its turn came (#100). Remove, or
+    // starting the issue again, resolves it.
+    for (const pair of view.queued) {
+      if (pair.error === null) continue
+      items.push({
+        key: `${projectId} ${pair.pairId} left-queue`,
+        projectId,
+        kind: 'failed',
+        sessionId: null,
+        title: `#${pair.issueNumber} ${pair.title}: could not start from the queue`,
+        body: pair.error
+      })
+    }
+
     for (const [key, { repo, reason, held }] of mainFailures) {
       items.push({
         key,
