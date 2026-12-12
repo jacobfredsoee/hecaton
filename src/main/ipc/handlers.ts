@@ -346,11 +346,12 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         projectId: projectArg.shape.id,
         // owner/repo#number. A GitHub owner starts with a letter or digit.
         issueKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/),
-        force: z.boolean().optional()
+        force: z.boolean().optional(),
+        whenUnblocked: z.boolean().optional()
       }),
-      handle: ({ projectId, issueKey, force }) => {
+      handle: ({ projectId, issueKey, force, whenUnblocked }) => {
         requireProject(projects, projectId)
-        return pairs.start(projectId, issueKey, force ?? false)
+        return pairs.start(projectId, issueKey, force ?? false, whenUnblocked ?? false)
       }
     },
     'pairs.stop': {

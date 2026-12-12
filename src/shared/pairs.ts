@@ -3,10 +3,12 @@
 // a list of agents, not a worker and a reviewer.
 
 import type { Effort } from './effort'
+import { issueRef } from './issues'
 
 /**
- * queued: waits for a place under "Pairs at once" (#100). starting: being set
- * up. running: working. failed: could not start. stopped: stopped by you.
+ * queued: waits for a place under "Pairs at once" (#100), or for its blockers
+ * to close (#117). starting: being set up. running: working. failed: could not
+ * start. stopped: stopped by you.
  */
 export type PairStatus =
   'queued' | 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
@@ -72,6 +74,11 @@ export interface PairView {
   queuedAt: number | null
   /** Its place in line while it is queued, 1 being next; otherwise null. */
   place: number | null
+  /**
+   * While it waits for its blockers (#117), with no place in line: its open
+   * blockers, as issue keys. Otherwise null.
+   */
+  waitsFor: string[] | null
 }
 
 export interface PairsView {
@@ -79,10 +86,15 @@ export interface PairsView {
   pairs: PairView[]
 }
 
-/** What pressing Start gave: started, queued with its place in line (#100), or why it was refused. */
+/**
+ * What pressing Start gave: started, queued with its place in line (#100),
+ * queued to wait for its open blockers with "Start when unblocked" (#117), or
+ * why it was refused.
+ */
 export type StartResult =
   | { started: true; pairId: string }
-  | { started: false; queued: true; pairId: string; place: number }
+  | { started: false; queued: true; pairId: string; place: number; waitsFor?: undefined }
+  | { started: false; queued: true; pairId: string; place: null; waitsFor: string[] }
   | { started: false; queued?: false; reason: string }
 
 /** A place in line as the window says it (#100): `1st in line`, `2nd in line`, `11th in line`. */
@@ -91,6 +103,31 @@ export function placeInLine(place: number): string {
   const suffix =
     lastTwo >= 11 && lastTwo <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th')
   return `${place}${suffix} in line`
+}
+
+/** Names in a sentence: `#1`, `#1 and #2`, `#1, #2 and #3`. */
+export function joinAnd(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
+}
+
+/**
+ * What "Start when unblocked" says it did (#117), with the issue's open
+ * blockers: `#113 starts after #111 and #103 are closed.`
+ */
+export function startsAfter(issueKey: string, waitsFor: readonly string[]): string {
+  const refs = waitsFor.map((key) => issueRef(key, issueKey))
+  return `${issueRef(issueKey, issueKey)} starts after ${joinAnd(refs)} ${
+    refs.length === 1 ? 'is' : 'are'
+  } closed.`
+}
+
+/**
+ * What a pair waiting for its blockers shows instead of a place in line
+ * (#117): `waits for #111, #103`.
+ */
+export function waitsForText(issueKey: string, waitsFor: readonly string[]): string {
+  return `waits for ${waitsFor.map((key) => issueRef(key, issueKey)).join(', ')}`
 }
 
 /** What pressing Remove on a queued pair gave (#100). */
