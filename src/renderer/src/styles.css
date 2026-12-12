@@ -815,3 +815,52 @@ body,
   color: var(--text-muted);
   padding: 6px 0;
 }
+
+.usage {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.usage-meter {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.usage-track {
+  position: relative;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.usage-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #8ab4f8;
+}
+
+.usage-tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.usage-value {
+  min-width: 30px;
+  color: var(--text);
+}
+
+.usage + .tab-bar-settings {
+  margin-left: 0;
+}

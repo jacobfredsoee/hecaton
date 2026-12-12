@@ -1,3 +1,4 @@
+import { UsageService } from '../usage/service'
 import { NeedsService } from '../notifications/service'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -114,7 +115,8 @@ function setup(
       notifier: { show: () => {}, setBadgeCount: () => {} },
       onChange: () => {},
       onOpen: () => {}
-    })
+    }),
+    usage: new UsageService({ dir: join(dataDir, 'usage'), onChange: () => {} })
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })

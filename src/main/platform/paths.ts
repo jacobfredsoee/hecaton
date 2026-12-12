@@ -19,6 +19,8 @@ export interface AppPaths {
   slotsFile(projectId: string): string
   /** The filled-in brief of one agent in one pair. */
   briefFile(projectId: string, pairId: string, agentId: string): string
+  /** The rate limit snapshots the status line command writes, one file per session. */
+  usageDir: string
 }
 
 export function appPaths(root: string): AppPaths {
@@ -26,6 +28,7 @@ export function appPaths(root: string): AppPaths {
     root,
     projectsFile: join(root, 'projects.json'),
     logsDir: join(root, 'logs'),
+    usageDir: join(root, 'usage'),
     pairsFile: (projectId) => join(root, 'pairs', `${safeId(projectId, 'project id')}.json`),
     eventsDir: (projectId) => join(root, 'events', safeId(projectId, 'project id')),
     slotsFile: (projectId) => join(root, 'slots', `${safeId(projectId, 'project id')}.json`),

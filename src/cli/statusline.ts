@@ -1,0 +1,65 @@
+// hecaton-statusline: Claude Code runs it as each session's status line
+// command and pipes the session's state to it as JSON (design section 4). It
+// keeps only the subscription's rate limits for the app: they are written,
+// with the time they were seen, to <dir>/<session id>.json, atomically and
+// readable by you only. Nothing else from the JSON is kept. It prints one
+// short line and always exits 0, so a status line never disturbs a session.
+
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+interface Window {
+  used_percentage?: unknown
+  resets_at?: unknown
+}
+
+function windowOf(value: unknown): { usedPercentage: number; resetsAt: number } | undefined {
+  const window = value as Window | undefined
+  if (typeof window?.used_percentage !== 'number' || typeof window.resets_at !== 'number') {
+    return undefined
+  }
+  return { usedPercentage: window.used_percentage, resetsAt: window.resets_at }
+}
+
+function main(argv: string[]): string {
+  const at = argv.indexOf('--dir')
+  const dir = at === -1 ? undefined : argv[at + 1]
+  let input: { session_id?: unknown; rate_limits?: { five_hour?: unknown; seven_day?: unknown } }
+  try {
+    input = JSON.parse(readFileSync(0, 'utf8'))
+  } catch {
+    return 'Hecaton'
+  }
+  const fiveHour = windowOf(input.rate_limits?.five_hour)
+  const sevenDay = windowOf(input.rate_limits?.seven_day)
+  const sessionId = typeof input.session_id === 'string' ? input.session_id : ''
+  if (dir && existsSync(dir) && /^[A-Za-z0-9-]{1,100}$/.test(sessionId) && input.rate_limits) {
+    const file = join(dir, `${sessionId}.json`)
+    const temporary = `${file}.${process.pid}.tmp`
+    const snapshot = {
+      capturedAt: Date.now(),
+      fiveHour: fiveHour ?? null,
+      sevenDay: sevenDay ?? null
+    }
+    try {
+      writeFileSync(temporary, `${JSON.stringify(snapshot)}\n`, { mode: 0o600 })
+      renameSync(temporary, file)
+    } catch {
+      // The status line is shown either way.
+    }
+  }
+  const parts = [
+    fiveHour ? `session ${Math.round(fiveHour.usedPercentage)}%` : null,
+    sevenDay ? `week ${Math.round(sevenDay.usedPercentage)}%` : null
+  ].filter(Boolean)
+  return parts.length > 0 ? `Hecaton · ${parts.join(' · ')}` : 'Hecaton'
+}
+
+let line = 'Hecaton'
+try {
+  line = main(process.argv.slice(2))
+} catch {
+  // Never fail a session's status line.
+}
+process.stdout.write(`${line}\n`)
+process.exitCode = 0

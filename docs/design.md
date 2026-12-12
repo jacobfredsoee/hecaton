@@ -224,6 +224,26 @@ a git repository:
   applies was not observed. Reopened, the app listed the chat as idle and its
   terminal attached with the conversation.
 
+Checked by hand against Claude Code 2.1.332 on a Max plan on 2026-12-11 (#28):
+
+- A status line command given with
+  `--settings '{"statusLine":{"type":"command","command":"<path>"}}'` works
+  together with `--bg`, and runs for a background session that has no terminal
+  attached.
+- Claude Code pipes JSON to that command. After the session's first API
+  response it holds `rate_limits.five_hour` and `rate_limits.seven_day`, each
+  with `used_percentage` (0 to 100) and `resets_at` (Unix time in seconds). The
+  numbers matched the claude.ai usage page at the time.
+- Before the first API response `rate_limits` is absent. Each window can be
+  absent, and a window is dropped once its reset time passes.
+- There is no per-model limit and no separate "Claude Code" figure in the data,
+  and no other documented source for them.
+- Checked again with the app on 2026-12-12: a probe chat started by the app
+  answered, its status line wrote the snapshot, and the bars read "33%, resets
+  at 10:00" and "49%, resets Monday 12:00". Claude Code's own `/usage` in the
+  same session, moments later, showed 34% (resets 9:59) and 49% (resets
+  Monday at 11:59).
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -295,6 +315,7 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
+| `usage/<session-id>.json` | The newest rate limits a session's status line saw: time, five-hour and seven-day windows. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
@@ -829,6 +850,26 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   it, a strip with the pair's question if any, pull request state, round,
   timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8.
+
+**Usage bar.** Next to the settings button, two bars show how much of the
+subscription's limits is used, like claude.ai's usage page: **Session** (the
+five-hour window) and **Week**, each with its percent, its reset time
+("resets at 19:00", "resets Monday 12:00") and a tick for how far through the
+window the clock is, so it is plain whether use runs ahead of it.
+
+- Every session the app starts gets the status line command
+  (`out/cli/statusline.cjs`) through `--settings` on the command line; your own
+  settings files are not touched. Claude Code pipes the session's state to it,
+  and it keeps only the `rate_limits` in `usage/<session-id>.json`, atomically,
+  and prints one short line.
+- The limits belong to the account, so the newest snapshot from any session
+  wins. A pure `usageView` turns it into the bars: no data yet ("Usage shows
+  once a session has answered."), figures more than five minutes old ("as of
+  14:32"), a window whose reset time has passed (shown as reset, not its old
+  figure), and a window missing from the data.
+- No token or credential is read or stored, and the usage endpoint behind
+  Claude Code's `/usage` is not called: the status line JSON is the only source.
+  There is no per-model or "Claude Code" bar, since that data is not available.
 
 **When the issue list is fetched.** The selected project's list is fetched when
 it is selected, every 60 seconds **while the window is focused**, and when the

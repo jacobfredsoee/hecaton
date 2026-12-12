@@ -1,4 +1,5 @@
 import { useState, type JSX } from 'react'
+import { UsageBar } from '../usage/UsageBar'
 import type { ProjectsState, ProjectView } from '../../../shared/projects'
 
 interface ProjectTabsProps {
@@ -66,6 +67,7 @@ export function ProjectTabs({ state, onOpenSettings, needs }: ProjectTabsProps):
       >
         +
       </button>
+      <UsageBar />
       {state?.selectedProjectId ? (
         <button type="button" className="tab-bar-settings" onClick={onOpenSettings}>
           Settings

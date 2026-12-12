@@ -30,6 +30,10 @@
 // Each call also records which Claude Code session markers (CLAUDECODE,
 // CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT) were in its environment, as `markers`.
 //
+// With --settings naming a status line command and canned JSON in
+// <dir>/claude-statusline.json, a new background session runs that command
+// through /bin/sh with the JSON on stdin, as Claude Code does.
+//
 // Scripted agents: <dir>/claude-script.json is a list of steps, each
 //   { "role": "worker", "on": "start" | "<text in a typed line>",
 //     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...] }
@@ -192,7 +196,8 @@ function fakeSessions(dir, args) {
     const optionsWithValues = new Set([
       '--name',
       '--append-system-prompt-file',
-      '--permission-mode'
+      '--permission-mode',
+      '--settings'
     ])
     const allowedAt = args.indexOf('--allowed-tools')
     const positional = allowedAt === -1 ? args : args.slice(0, allowedAt)
@@ -214,6 +219,7 @@ function fakeSessions(dir, args) {
       state: prompt ? 'working' : 'blocked'
     })
     save()
+    runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`)
     if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
@@ -247,6 +253,20 @@ function fakeSessions(dir, args) {
   }
 
   return false
+}
+
+// Runs the session's status line command, as Claude Code does after an
+// answer, with the canned JSON in <dir>/claude-statusline.json, if there is one.
+function runStatusLine(dir, settings, sessionId) {
+  const cannedFile = path.join(dir, 'claude-statusline.json')
+  if (!settings || !fs.existsSync(cannedFile)) return
+  const command = JSON.parse(settings).statusLine?.command
+  if (!command) return
+  const canned = JSON.parse(fs.readFileSync(cannedFile, 'utf8'))
+  require('node:child_process').execFileSync('/bin/sh', ['-c', command], {
+    input: JSON.stringify({ ...canned, session_id: sessionId }),
+    stdio: ['pipe', 'ignore', 'ignore']
+  })
 }
 
 // Runs the first scripted step for this session and trigger, if there is one.

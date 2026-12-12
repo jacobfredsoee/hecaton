@@ -3,6 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { UsageView } from './usage'
 import type { NeedsView } from './notifications'
 import type { AgentsView } from './agents'
 import type { IssueListView } from './issues'
@@ -83,6 +84,8 @@ export interface Requests {
   'pairs.list': { arg: { projectId: string }; result: PairsView }
   /** Everything that needs you, across all projects (design section 17). */
   'needs.list': { arg: undefined; result: NeedsView }
+  /** The subscription's usage limits, for the top bar (design section 16). */
+  'usage.get': { arg: undefined; result: UsageView }
   /** Starts a pair on an issue. `force` is "Start anyway" for a blocked issue. */
   'pairs.start': {
     arg: { projectId: string; issueKey: string; force?: boolean | undefined }
@@ -132,6 +135,8 @@ export interface Events {
   'pairs.changed': PairsView
   /** What needs you, whenever it changes. */
   'needs.changed': NeedsView
+  /** The usage limits, whenever they change. */
+  'usage.changed': UsageView
   /** A notification was clicked: show this agent's terminal. Its project is selected already. */
   'needs.open': { projectId: string; sessionId: string | null }
 }
