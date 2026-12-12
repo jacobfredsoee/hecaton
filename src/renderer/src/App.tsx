@@ -18,7 +18,7 @@ export function App(): JSX.Element {
   const projects = useProjects()
   const projectId = projects?.selectedProjectId ?? null
   const agents = useAgents(projectId)
-  const [selection, setSelection] = useState<Selection | null>(null)
+  const [chosenSelection, setSelection] = useState<Selection | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
   const needs = useNeeds()
@@ -36,6 +36,21 @@ export function App(): JSX.Element {
       }),
     []
   )
+
+  // An agent restarted on another model is a new session: keep showing it.
+  const allAgents = [
+    ...(agents?.agents ?? []),
+    ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])
+  ]
+  const chosen = chosenSelection
+  const successor =
+    chosen?.kind === 'agent' &&
+    !allAgents.some((candidate) => candidate.sessionId === chosen.sessionId)
+      ? allAgents.find((candidate) => candidate.replaces?.includes(chosen.sessionId))
+      : undefined
+  const selection: Selection | null = successor
+    ? { kind: 'agent', sessionId: successor.sessionId }
+    : chosen
 
   const agent =
     selection?.kind === 'agent'

@@ -15,6 +15,18 @@ export interface AgentView {
   stopped: boolean
   /** For an agent of a pair: its id in the pair, for example `worker-1`. */
   agentId?: string
+  /**
+   * The model it runs (#39): the one its status line reports, or until then
+   * the one asked for, marked as not confirmed; both when they differ. Null
+   * when nothing is known yet.
+   */
+  model: string | null
+  /** A model to restart it on once it is idle: an alias or a full name, or null for your default. */
+  pendingModel: { model: string | null } | null
+  /** Whether it can be restarted on another model. */
+  canChangeModel: boolean
+  /** The sessions this one replaced when it was restarted on another model, for the window to follow. */
+  replaces?: string[]
 }
 
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'

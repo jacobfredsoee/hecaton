@@ -23,7 +23,8 @@ export const APP_EVENT_TYPES = [
   'merged',
   'cleaned',
   'stopped',
-  'restarted'
+  'restarted',
+  'model-changed'
 ] as const
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number]

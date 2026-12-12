@@ -905,3 +905,55 @@ body,
 .agents-menu-folder {
   color: var(--text-muted);
 }
+
+/* Models (#39) */
+.agent-model {
+  margin: -2px 8px 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.agents-menu-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.agents-menu-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.agents-menu-model input,
+.confirm-inline input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.confirm-inline label {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.confirm-inline input {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  box-sizing: border-box;
+}
+
+.settings-models {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

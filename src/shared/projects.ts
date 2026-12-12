@@ -46,6 +46,12 @@ export interface ProjectSettings {
   reviewTokenFile?: string | undefined
   hiddenLabels: string[]
   maxRounds: number
+  /**
+   * The model each role runs on in this project, by role name: an alias or a
+   * full model name. It overrides the role file; a role left out uses the
+   * role file's model, or your Claude Code default (#39).
+   */
+  roleModels: Record<string, string>
 }
 
 export type SettingsField = keyof ProjectSettings

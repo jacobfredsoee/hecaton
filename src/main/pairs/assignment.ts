@@ -2,6 +2,7 @@
 // of checkout (decision 23). In the beta the app writes this default one;
 // later a taskmaster writes it per issue, and carrying it out stays the same.
 
+import { chooseModel } from '../roles/model'
 import type { RoleFacts } from '../roles/format'
 import type { Assignment } from './record'
 
@@ -11,6 +12,8 @@ export interface AssignmentInput {
   firstPairUsesMainCheckout: boolean
   /** Whether another running team in this repo already uses the main checkout. */
   mainCheckoutInUse: boolean
+  /** The project's model per role (#39). */
+  roleModels?: Readonly<Record<string, string>>
 }
 
 /**
@@ -27,7 +30,11 @@ export function defaultAssignment(input: AssignmentInput): Assignment {
     .sort(
       (a, b) => Number(a.approvalCounts) - Number(b.approvalCounts) || a.name.localeCompare(b.name)
     )
-    .map((role) => ({ role: role.name, model: null }))
+    // The project's setting for the role, then the role file; null for the default.
+    .map((role) => ({
+      role: role.name,
+      model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model })
+    }))
   return {
     roles,
     checkout: input.firstPairUsesMainCheckout && !input.mainCheckoutInUse ? 'main' : 'worktree'

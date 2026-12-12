@@ -15,6 +15,8 @@ const KEEP_MS = 8 * 24 * 60 * 60_000
 export interface UsageServiceOptions {
   dir: string
   onChange(view: UsageView): void
+  /** The model some session runs changed (#39). */
+  onModels?(): void
   /** How often to look again, for stale and reset times too. */
   pollMs?: number
   now?: () => number
@@ -22,6 +24,8 @@ export interface UsageServiceOptions {
 
 export class UsageService {
   private current: UsageView = usageView(null, 0)
+  /** The model each session is running, by its session id (a UUID), from its newest snapshot. */
+  private models = new Map<string, RunningModel>()
   private timer: ReturnType<typeof setInterval> | undefined
   private watcher: FSWatcher | undefined
   private pending: ReturnType<typeof setTimeout> | undefined
@@ -30,6 +34,11 @@ export class UsageService {
 
   view(): UsageView {
     return this.current
+  }
+
+  /** The model a session is really running, by its session id, or null before its first answer. */
+  runningModel(sessionId: string): RunningModel | null {
+    return this.models.get(sessionId) ?? null
   }
 
   async start(): Promise<void> {
@@ -56,6 +65,7 @@ export class UsageService {
   async refresh(): Promise<void> {
     const now = (this.options.now ?? Date.now)()
     const snapshots: UsageSnapshot[] = []
+    const models = new Map<string, RunningModel>()
     const names = await readdir(this.options.dir).catch(() => [] as string[])
     for (const name of names) {
       if (!name.endsWith('.json')) continue
@@ -65,17 +75,36 @@ export class UsageService {
           await rm(file, { force: true })
           continue
         }
-        const snapshot = parseSnapshot(JSON.parse(await readFile(file, 'utf8')))
+        const data: unknown = JSON.parse(await readFile(file, 'utf8'))
+        const snapshot = parseSnapshot(data)
         if (snapshot) snapshots.push(snapshot)
+        const model = parseModel(data)
+        if (model) models.set(name.slice(0, -'.json'.length), model)
       } catch {
         // A file being replaced, or not one of ours: skip it.
       }
     }
+    const modelsChanged = JSON.stringify([...models]) !== JSON.stringify([...this.models])
+    this.models = models
+    if (modelsChanged) this.options.onModels?.()
     const next = usageView(newestSnapshot(snapshots), now)
     if (JSON.stringify(next) === JSON.stringify(this.current)) return
     this.current = next
     this.options.onChange(next)
   }
+}
+
+/** The model a session runs, as its status line reported it. */
+export interface RunningModel {
+  id: string
+  displayName: string
+}
+
+function parseModel(value: unknown): RunningModel | null {
+  const model = (value as { model?: { id?: unknown; displayName?: unknown } } | null)?.model
+  return typeof model?.id === 'string' && typeof model.displayName === 'string'
+    ? { id: model.id, displayName: model.displayName }
+    : null
 }
 
 function parseSnapshot(value: unknown): UsageSnapshot | null {

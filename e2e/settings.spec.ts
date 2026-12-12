@@ -67,6 +67,14 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await dialog.getByLabel('Merge method').selectOption('rebase')
     await dialog.getByLabel('Auto-merge by default').check()
     await dialog.getByLabel('Hidden labels (comma-separated)').fill('needs:jacob, later')
+    // A model per role (#39): empty is the role file's model, or your default.
+    await expect(dialog.getByLabel('Model for Worker')).toHaveAttribute('placeholder', 'Default')
+    await dialog.getByLabel('Model for Reviewer').fill('Opus 5')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(
+      '"Opus 5" is not a model. Use an alias such as opus, or a full model name such as claude-opus-5-5.'
+    )
+    await dialog.getByLabel('Model for Reviewer').fill('opus')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)
 
@@ -85,6 +93,8 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await expect(again.getByLabel('Hidden labels (comma-separated)')).toHaveValue(
       'needs:jacob, later'
     )
+    await expect(again.getByLabel('Model for Reviewer')).toHaveValue('opus')
+    await expect(again.getByLabel('Model for Worker')).toHaveValue('')
     await again.getByRole('button', { name: 'Close' }).click()
     await expect(second.page.getByRole('region', { name: 'Ready' })).not.toContainText(
       'Do it later'

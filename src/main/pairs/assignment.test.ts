@@ -15,6 +15,7 @@ function role(
     startedBy: 'app' as const,
     editsFiles: false,
     approvalCounts: false,
+    model: null,
     skills: [],
     source,
     ...facts
@@ -60,5 +61,33 @@ describe('defaultAssignment', () => {
     expect(
       startingRoles(assignment, (name) => roles.find((candidate) => candidate.name === name))
     ).toEqual(['worker'])
+  })
+
+  it("puts each role on the project's model for it, else the role file's, else the default (#39)", () => {
+    const withFile = [
+      role('reviewer', { approvalCounts: true, model: 'sonnet' }),
+      role('worker', { editsFiles: true })
+    ]
+    expect(
+      defaultAssignment({
+        roles: withFile,
+        firstPairUsesMainCheckout: false,
+        mainCheckoutInUse: false
+      }).roles
+    ).toEqual([
+      { role: 'worker', model: null },
+      { role: 'reviewer', model: 'sonnet' }
+    ])
+    expect(
+      defaultAssignment({
+        roles: withFile,
+        firstPairUsesMainCheckout: false,
+        mainCheckoutInUse: false,
+        roleModels: { reviewer: 'opus', worker: 'haiku' }
+      }).roles
+    ).toEqual([
+      { role: 'worker', model: 'haiku' },
+      { role: 'reviewer', model: 'opus' }
+    ])
   })
 })

@@ -6,6 +6,7 @@
 // decideTeam() says: starting the agents whose approval counts once the pull
 // request is confirmed, and delivering hand-offs.
 
+import type { ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
@@ -122,6 +123,13 @@ type Pending =
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
   | { kind: 'auto-merge'; pairId: string; on: boolean; done(result: { changed: boolean }): void }
   | { kind: 'restart'; pairId: string; agentId: string; done(result: RestartResult): void }
+  | {
+      kind: 'model'
+      pairId: string
+      agentId: string
+      model: string | null
+      done(result: ModelRestart): void
+    }
 
 export class PairService {
   private readonly stores = new Map<string, PairStore>()
@@ -241,10 +249,26 @@ export class PairService {
           : { restarted: false, reason: 'No such project.' }
       )
     }
+    for (const request of pending) {
+      if (request.kind !== 'model') continue
+      request.done(
+        project
+          ? await this.restartAgentOnModel(projectId, project, request, store).catch(
+              (error: unknown) => ({
+                result: 'refused' as const,
+                reason: error instanceof Error ? error.message : String(error)
+              })
+            )
+          : { result: 'refused', reason: 'No such project.' }
+      )
+    }
     const merges = pending.filter((request) => request.kind === 'merge')
     const others = pending.filter(
       (request) =>
-        request.kind !== 'merge' && request.kind !== 'auto-merge' && request.kind !== 'restart'
+        request.kind !== 'merge' &&
+        request.kind !== 'auto-merge' &&
+        request.kind !== 'restart' &&
+        request.kind !== 'model'
     )
     if (others.length > 0) await this.handleRequests(projectId, project, store, others)
     for (const request of merges) {
@@ -340,6 +364,7 @@ export class PairService {
     const assignment = defaultAssignment({
       roles,
       firstPairUsesMainCheckout: project.settings.firstPairUsesMainCheckout,
+      roleModels: project.settings.roleModels,
       mainCheckoutInUse: store
         .all()
         .some(
@@ -451,7 +476,8 @@ export class PairService {
           // An existing branch is continued, and the worker is told so (#64).
           kickoff: continued ? continueKickoff(issue.key, branch) : workerKickoff(issue.key),
           briefFile,
-          allowedTools: [reportAllowRule(this.options.reportRuntime)]
+          allowedTools: [reportAllowRule(this.options.reportRuntime)],
+          ...(agent.model ? { model: agent.model } : {})
         })
         agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
@@ -690,7 +716,8 @@ export class PairService {
       cwd: project.baseFolder,
       kickoff: restartKickoff(record.issueKey, pr),
       briefFile,
-      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      allowedTools: [reportAllowRule(this.options.reportRuntime)],
+      ...(agent.model ? { model: agent.model } : {})
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -702,6 +729,78 @@ export class PairService {
     await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
     this.options.onChange(projectId)
     return { restarted: true, how: 'started' }
+  }
+
+  /**
+   * Restarts a running pair's agent on another model (#39), in the pair's own
+   * run: its session is stopped and started again on the same conversation,
+   * with the same brief and the new --model. Only when the session is idle or
+   * stopped by a fresh look; otherwise the answer is `not-idle`. Null is your
+   * Claude Code default. The model is kept on the agent in the team's record,
+   * so a later restart uses it too.
+   */
+  restartOnModel(
+    projectId: string,
+    pairId: string,
+    agentId: string,
+    model: string | null
+  ): Promise<ModelRestart> {
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'model', pairId, agentId, model, done })
+    )
+  }
+
+  private async restartAgentOnModel(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    request: { pairId: string; agentId: string; model: string | null },
+    store: PairStore
+  ): Promise<ModelRestart> {
+    const refuse = (reason: string): ModelRestart => ({ result: 'refused', reason })
+    const record = store.get(request.pairId)
+    if (!record || record.status !== 'running') return refuse('This pair is not running.')
+    const agent = record.agents.find((candidate) => candidate.id === request.agentId)
+    if (!agent?.sessionId) return refuse('This agent has not been started yet.')
+    // A fresh look: never while it works, and never while it waits for an answer.
+    const session = (await this.options.runner.list()).find(
+      (candidate) => candidate.id === agent.sessionId
+    )
+    if (!session) return refuse('Its session is gone. Restart it first.')
+    if (session.status !== 'idle' && session.status !== null) return { result: 'not-idle' }
+    if (!session.sessionId) return refuse('Claude Code did not say which conversation it holds.')
+    // The brief is not part of the conversation, so it is given again.
+    const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
+    if (!(await (this.options.fileExists ?? defaultFileExists)(briefFile))) {
+      return refuse('Its brief is missing.')
+    }
+    if (session.status !== null) await this.options.runner.stop(session.id)
+    const sessionId = await this.options.runner.start({
+      name: agent.sessionName,
+      cwd: project.baseFolder,
+      resume: session.sessionId,
+      briefFile,
+      allowedTools: [reportAllowRule(this.options.reportRuntime)],
+      ...(request.model ? { model: request.model } : {})
+    })
+    const now = (this.options.now ?? Date.now)()
+    const latest = store.get(record.id) ?? record
+    await store.put({
+      ...latest,
+      agents: latest.agents.map((candidate) =>
+        candidate.id === agent.id
+          ? { ...candidate, sessionId, model: request.model, startedAt: now }
+          : candidate
+      )
+    })
+    // The old session would list under the same name. Its conversation is kept by Claude Code.
+    await this.options.runner.remove(session.id).catch(() => {})
+    await appendAppEvent(this.options.paths.eventLog(projectId, record.id), 'model-changed', {
+      agent: agent.id,
+      sessionId,
+      model: request.model
+    }).catch(() => {})
+    this.options.onChange(projectId)
+    return { result: 'restarted', sessionId }
   }
 
   /** Turns a pair's auto-merge on or off. On, with every gate open, it merges on the next run. */
@@ -1091,7 +1190,8 @@ export class PairService {
         cwd: project.baseFolder,
         kickoff: reviewerKickoff(start.pr, record.issueKey),
         briefFile,
-        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+        allowedTools: [reportAllowRule(this.options.reportRuntime)],
+        ...(agent.model ? { model: agent.model } : {})
       })
       const latest = store.get(record.id) ?? current
       await store.put({

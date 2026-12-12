@@ -16,7 +16,8 @@ const record = {
   role: 'planner',
   title: 'Planner',
   n: 1,
-  startedAt: 1
+  startedAt: 1,
+  model: null
 }
 
 describe('RoleAgentStore', () => {
@@ -39,5 +40,27 @@ describe('RoleAgentStore', () => {
     ).toEqual([])
     expect(reports).toEqual([expect.stringMatching(/^app\.json could not be read/)])
     expect(readdirSync(agents).some((name) => name.includes('.broken-'))).toBe(true)
+  })
+
+  it('reads a file from before models as agents on your default (#39)', async () => {
+    const agents = join(dir.path, 'agents')
+    mkdirSync(agents)
+    const old = { ...record } as Partial<typeof record>
+    delete old.model
+    writeFileSync(join(agents, 'app.json'), JSON.stringify({ version: 1, agents: [old] }))
+    expect(await new RoleAgentStore(agents).load('app')).toEqual([record])
+  })
+
+  it('remembers the model of a chat and of a role agent restarted on another model', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.add('app', record)
+    await store.setChatModel('app', 'c1', 'opus')
+    await store.replace('app', 'a1', 'a2', 'sonnet')
+    const again = new RoleAgentStore(agents)
+    expect(await again.load('app')).toEqual([{ ...record, sessionId: 'a2', model: 'sonnet' }])
+    expect(again.chatModel('app', 'c1')).toBe('opus')
+    await again.setChatModel('app', 'c1', null)
+    expect(again.chatModel('app', 'c1')).toBeNull()
   })
 })

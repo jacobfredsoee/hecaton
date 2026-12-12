@@ -60,6 +60,52 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     expect(fake.sessions()[0]?.status).toBe('busy')
   })
 
+  it('passes the model as --model, and leaves it out for the default (#39)', async () => {
+    const { runner, scenario, cwd } = setup()
+    await runner.start({ name: 'hecaton-app-chat-1', cwd, model: 'opus' })
+    expect(scenario.calls().at(-1)?.args).toEqual([
+      '--bg',
+      '--name',
+      'hecaton-app-chat-1',
+      '--model',
+      'opus'
+    ])
+    await runner.start({ name: 'hecaton-app-chat-2', cwd, model: 'claude-sonnet-5-5[1m]' })
+    expect(scenario.calls().at(-1)?.args).toContain('claude-sonnet-5-5[1m]')
+    await runner.start({ name: 'hecaton-app-chat-3', cwd })
+    expect(scenario.calls().at(-1)?.args).toEqual(['--bg', '--name', 'hecaton-app-chat-3'])
+    expect(scenario.sessions().map((session) => session.model)).toEqual([
+      'opus',
+      'claude-sonnet-5-5[1m]',
+      null
+    ])
+  })
+
+  it('continues a conversation with --resume, on another model', async () => {
+    const { runner, scenario, cwd } = setup()
+    const conversation = 'a0000001-0000-4000-8000-000000000000'
+    await runner.start({ name: 'hecaton-app-chat-1', cwd, model: 'opus', resume: conversation })
+    expect(scenario.calls().at(-1)?.args).toEqual([
+      '--bg',
+      '--name',
+      'hecaton-app-chat-1',
+      '--model',
+      'opus',
+      '--resume',
+      conversation
+    ])
+  })
+
+  it('refuses a model or a conversation that is not one', async () => {
+    const { runner, cwd } = setup()
+    await expect(
+      runner.start({ name: 'hecaton-app-chat-1', cwd, model: '--dangerous' })
+    ).rejects.toThrow('Not a model: --dangerous')
+    await expect(runner.start({ name: 'hecaton-app-chat-1', cwd, resume: '../x' })).rejects.toThrow(
+      'Not a session id to resume: ../x'
+    )
+  })
+
   it('lists only the app sessions, with their state as Claude Code reports it', async () => {
     const { runner, scenario, cwd } = setup()
     const worker = await runner.start({ name: 'hecaton-app-app-3-worker', cwd, kickoff: 'Go.' })

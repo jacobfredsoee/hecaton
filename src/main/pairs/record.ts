@@ -94,12 +94,13 @@ export function toPairView(pair: PairRecord): PairView {
     autoMerge: pair.autoMerge,
     endedAt: pair.endedAt,
     branch: pair.branch,
-    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt }) => ({
+    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model }) => ({
       id,
       role,
       sessionName,
       sessionId,
-      startedAt
+      startedAt,
+      model
     })),
     createdAt: pair.createdAt
   }

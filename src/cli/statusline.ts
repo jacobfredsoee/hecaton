@@ -1,9 +1,10 @@
 // hecaton-statusline: Claude Code runs it as each session's status line
 // command and pipes the session's state to it as JSON (design section 4). It
-// keeps only the subscription's rate limits for the app: they are written,
-// with the time they were seen, to <dir>/<session id>.json, atomically and
-// readable by you only. Nothing else from the JSON is kept. It prints one
-// short line and always exits 0, so a status line never disturbs a session.
+// keeps only the subscription's rate limits and the model the session runs
+// (#39) for the app: they are written, with the time they were seen, to
+// <dir>/<session id>.json, atomically and readable by you only. Nothing else
+// from the JSON is kept. It prints one short line and always exits 0, so a
+// status line never disturbs a session.
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,7 +25,11 @@ function windowOf(value: unknown): { usedPercentage: number; resetsAt: number } 
 function main(argv: string[]): string {
   const at = argv.indexOf('--dir')
   const dir = at === -1 ? undefined : argv[at + 1]
-  let input: { session_id?: unknown; rate_limits?: { five_hour?: unknown; seven_day?: unknown } }
+  let input: {
+    session_id?: unknown
+    rate_limits?: { five_hour?: unknown; seven_day?: unknown }
+    model?: { id?: unknown; display_name?: unknown }
+  }
   try {
     input = JSON.parse(readFileSync(0, 'utf8'))
   } catch {
@@ -33,13 +38,24 @@ function main(argv: string[]): string {
   const fiveHour = windowOf(input.rate_limits?.five_hour)
   const sevenDay = windowOf(input.rate_limits?.seven_day)
   const sessionId = typeof input.session_id === 'string' ? input.session_id : ''
-  if (dir && existsSync(dir) && /^[A-Za-z0-9-]{1,100}$/.test(sessionId) && input.rate_limits) {
+  // The model the session is really running, as Claude Code names it.
+  const model =
+    typeof input.model?.id === 'string' && typeof input.model.display_name === 'string'
+      ? { id: input.model.id.slice(0, 100), displayName: input.model.display_name.slice(0, 100) }
+      : null
+  if (
+    dir &&
+    existsSync(dir) &&
+    /^[A-Za-z0-9-]{1,100}$/.test(sessionId) &&
+    (input.rate_limits || model)
+  ) {
     const file = join(dir, `${sessionId}.json`)
     const temporary = `${file}.${process.pid}.tmp`
     const snapshot = {
       capturedAt: Date.now(),
       fiveHour: fiveHour ?? null,
-      sevenDay: sevenDay ?? null
+      sevenDay: sevenDay ?? null,
+      model
     }
     try {
       writeFileSync(temporary, `${JSON.stringify(snapshot)}\n`, { mode: 0o600 })

@@ -15,6 +15,7 @@ belongs-to: project
 started-by: you
 edits-files: false
 approval-counts: false
+# model: opus
 ---
 
 This is an example of a role file. It is not loaded, because its name does not
@@ -25,6 +26,12 @@ The part above, between the --- lines, are the role's facts. Your own roles
 must keep belongs-to: project, started-by: you and approval-counts: false.
 A name may use lower-case letters, digits and dashes, and may not be "chat"
 or the name of a built-in role (worker, reviewer).
+
+A line that starts with # is a note and is skipped. Remove the # before
+model: opus to run the role on Opus. The model can be an alias (opus, sonnet,
+haiku, fable) or a full model name such as claude-opus-5-5. Without it, the
+role runs on your Claude Code default, unless the project's settings choose a
+model for it.
 
 Everything below the facts is the brief the agent starts with. It can use
 these placeholders, filled in when the agent starts:

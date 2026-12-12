@@ -32,7 +32,7 @@ import { sourceRunDataFolder } from './platform/paths'
 import { spawnPty } from './platform/pty'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
-import { AgentService } from './sessions/agents'
+import { AgentService, type ModelRestart } from './sessions/agents'
 import { environmentProblems } from './sessions/checks'
 import { ClaudeBackgroundRunner } from './sessions/claude'
 import { TerminalManager } from './sessions/terminals'
@@ -159,7 +159,12 @@ void app.whenReady().then(async () => {
   })
   const usage = new UsageService({
     dir: paths.usageDir,
-    onChange: (view) => emitEvent('usage.changed', view)
+    onChange: (view) => emitEvent('usage.changed', view),
+    // The model each agent really runs shows on the agent (#39).
+    onModels: () => {
+      const selected = registry.projects?.state().selectedProjectId
+      if (selected) onRolesChanged.agents?.notify(selected)
+    }
   })
   void usage.start().catch((error: unknown) => console.error('Reading usage failed:', error))
   app.on('will-quit', () => usage.stop())
@@ -265,6 +270,11 @@ void app.whenReady().then(async () => {
       briefFile: (projectId, name) => paths.agentBriefFile(projectId, name)
     },
     project: findProject,
+    runningModel: (conversationId) => usage.runningModel(conversationId),
+    restartPairAgentOnModel: (projectId, pairId, agentId, model): Promise<ModelRestart> =>
+      services.pairs
+        ? services.pairs.restartOnModel(projectId, pairId, agentId, model)
+        : Promise.resolve({ result: 'refused', reason: 'Pairs are not ready yet.' }),
     onChange: (view) => {
       emitEvent('agents.changed', view)
       services.needs?.update()
@@ -406,6 +416,8 @@ void app.whenReady().then(async () => {
       pairs: pairService,
       needs,
       usage,
+      roleList: () =>
+        roleLibrary.roles.roles.map(({ name, title, model }) => ({ name, title, model })),
       openRolesFolder: async () => {
         const dir = join(paths.root, 'roles')
         await ensureExample(dir)

@@ -57,7 +57,12 @@ export interface Requests {
   /** A project's settings, with any warning about them, such as a token file others can read. */
   'projects.getSettings': {
     arg: { id: string }
-    result: { settings: ProjectSettings; warnings: Partial<Record<SettingsField, string>> }
+    result: {
+      settings: ProjectSettings
+      warnings: Partial<Record<SettingsField, string>>
+      /** The roles a model can be chosen for, with the model their role file gives (#39). */
+      roles: { name: string; title: string; model: string | null }[]
+    }
   }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
   'projects.updateSettings': {
@@ -74,11 +79,23 @@ export interface Requests {
    * not trust the folder, `trustTerminalId` is a terminal asking to trust it.
    */
   'agents.newChat': {
-    arg: { projectId: string }
+    /** `model`: an alias or a full name for this chat; left out for your default (#39). */
+    arg: { projectId: string; model?: string }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
-  /** Starts an agent with one of your own roles (#34). */
-  'agents.newRole': { arg: { projectId: string; role: string }; result: { sessionId: string } }
+  /** Starts an agent with one of your own roles (#34), on the model chosen for it, if any (#39). */
+  'agents.newRole': {
+    arg: { projectId: string; role: string; model?: string }
+    result: { sessionId: string }
+  }
+  /**
+   * Restarts an agent on another model, on the same conversation (#39): now
+   * if it is idle or stopped, otherwise once it is idle. Null is your default.
+   */
+  'agents.changeModel': {
+    arg: { projectId: string; sessionId: string; model: string | null }
+    result: { status: 'restarted' | 'pending' }
+  }
   /** Shows your roles folder, with the example in it. */
   'agents.openRolesFolder': { arg: undefined; result: null }
   'agents.stop': { arg: { projectId: string; sessionId: string }; result: null }
