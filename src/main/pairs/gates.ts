@@ -24,12 +24,28 @@ export interface GatesInput {
   review: { kind: 'comment' } | { kind: 'review-account'; account: string }
   /** The issue's "Blocked by" issues. Null when the issue is not in the issue list. */
   blockers: BlockerView[] | null
+  /**
+   * When the app first saw the pull request's current head commit, in
+   * milliseconds, and the time now. With no checks at all, the Checks gate
+   * waits five minutes from then for CI to register (decided on #20).
+   */
+  headSeenAt: number | null
+  now: number
   /** The default branch's latest pipeline. Null when it could not be read. */
   pipeline: Pipeline | null
   defaultBranch: string
 }
 
 const NO_PULL_REQUEST = 'No pull request yet.'
+
+/** How long a head commit with no checks at all waits for CI to register. */
+export const NO_CHECKS_WAIT_MS = 5 * 60_000
+
+/** A time of day as the reasons show it, for example 18:42. */
+export function clockTime(ms: number): string {
+  const date = new Date(ms)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
 
 /** Why a gate that needs the pull request is closed when it is not there to read, or null. */
 function missing(pullRequest: GatesInput['pullRequest']): string | null {
@@ -116,7 +132,7 @@ function approved({ pullRequest, reviews, events, agents, review }: GatesInput):
   return gate('approved', 'Approved', true, `Approved by the ${roles} on the head commit.`)
 }
 
-function checks({ pullRequest, checks: summary }: GatesInput): Gate {
+function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): Gate {
   const closed = (reason: string): Gate => gate('checks', 'Checks', false, reason)
   const absent = missing(pullRequest)
   if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
@@ -137,11 +153,27 @@ function checks({ pullRequest, checks: summary }: GatesInput): Gate {
   if (summary.summary === 'failed') return closed(`Failed: ${names(['fail', 'cancel'])}.`)
   if (summary.summary === 'running') return closed(`Still running: ${names(['pending'])}.`)
   // Right after a push GitHub may not have registered the runs yet, so no
-  // checks at all does not count as passed. Open question for Jacob (#20).
-  if (summary.summary === 'none') return closed('No checks have reported on the head commit yet.')
+  // checks at all counts as running for five minutes from when the app first
+  // saw the head commit, not from the commit's own date; then as passed.
+  if (summary.summary === 'none') {
+    const until = (headSeenAt ?? now) + NO_CHECKS_WAIT_MS
+    if (now < until) {
+      return closed(
+        `No checks have reported on the head commit yet. Waiting until ${clockTime(until)}.`
+      )
+    }
+  }
   if (pullRequest.conflicts === 'conflicting') return closed('The pull request has conflicts.')
   if (pullRequest.conflicts === 'unknown') {
     return closed('GitHub is still working out whether the pull request has conflicts.')
+  }
+  if (summary.summary === 'none') {
+    return gate(
+      'checks',
+      'Checks',
+      true,
+      'No checks ran on the head commit, so there is nothing to wait for.'
+    )
   }
   const count = summary.checks.length
   return gate(

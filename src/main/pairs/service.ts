@@ -134,6 +134,8 @@ export class PairService {
   private readonly typed = new Set<string>()
   /** Per pair: its merge gates, when they were last gathered, and from which events. */
   private readonly merges = new Map<string, { at: number; inputs: string; view: MergeView }>()
+  /** Per pair: its pull request's head commit, and when the app first saw it. */
+  private readonly headsSeen = new Map<string, { sha: string; at: number }>()
   /** Per pair: when auto-merge last tried and GitHub refused. */
   private readonly autoMergeFailedAt = new Map<string, number>()
   /** Per repo: its default branch pipeline, and when it was read. */
@@ -761,6 +763,13 @@ export class PairService {
         ? await this.options.forge.listReviews(repo, reported).catch(() => null)
         : null
     const pipeline = await this.pipeline(record.repo, now, fresh)
+    const seenKey = `${projectId} ${record.id}`
+    if (pullRequest) {
+      const seen = this.headsSeen.get(seenKey)
+      if (!seen || seen.sha !== pullRequest.headSha) {
+        this.headsSeen.set(seenKey, { sha: pullRequest.headSha, at: now })
+      }
+    }
     const issue = this.options.issues(projectId).get(record.issueKey)
     const gates = computeGates({
       pullRequest: readable,
@@ -774,6 +783,8 @@ export class PairService {
           : { kind: 'comment' },
       blockers: issue ? issue.blockers : null,
       pipeline,
+      headSeenAt: this.headsSeen.get(seenKey)?.at ?? null,
+      now,
       defaultBranch: record.repo.defaultBranch
     })
     const view: MergeView = {

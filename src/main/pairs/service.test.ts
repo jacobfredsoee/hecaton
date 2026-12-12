@@ -11,6 +11,7 @@ import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
+import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
@@ -1001,5 +1002,32 @@ describe('PairService.restart', () => {
       reason: 'This pair is not running.'
     })
     expect(runner.started).toHaveLength(2)
+  })
+})
+
+describe('PairService: a pull request with no checks at all (decided on #20)', () => {
+  it('merges it only five minutes after its head was first seen, by the button or automatically', async () => {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    // No checks entry: the fake forge reports none at all.
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const seen = clock
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await service.reconcile('p')
+
+    const waiting = `The Checks gate is closed: No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: false, reason: waiting })
+
+    // Auto-merge on: still nothing within the five minutes.
+    expect(await service.setAutoMerge('p', 'pair-1', true)).toEqual({ changed: true })
+    clock = seen + NO_CHECKS_WAIT_MS - 30_000
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([])
+
+    clock = seen + NO_CHECKS_WAIT_MS + 1_000
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'squash', headSha: 'aaa1111' }])
   })
 })
