@@ -32,7 +32,7 @@ export function usePaneWidths(area: RefObject<HTMLElement | null>): PaneLayout {
   useEffect(() => {
     let current = true
     void window.hecaton.request('layout.get').then((result) => {
-      if (current && result.ok && !changed.current) setChosen(result.value)
+      if (current && result.ok && !changed.current) setChosen(result.value.paneWidths)
     })
     return () => {
       current = false

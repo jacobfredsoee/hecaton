@@ -423,7 +423,7 @@ end-to-end tests do.
 | Path | Content |
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
-| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
+| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
@@ -1355,21 +1355,21 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
  Effort high
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
-           | +--------------------------------+ | | ~/code/memini   [Rescan] |
- Chat 1    | |                                | | | (fredsoe-io/memini main) |
-           | |                                | | +--------------------------+
- #556      | |   live Claude Code terminal    | | ISSUES
- * worker  | |                                | |
-   NEEDS U | |                                | | RUNNING
-   reviewer| |                                | |  #556 Mirror figure
-   waiting | +--------------------------------+ |
-           | "Include archived rows?"           | READY
-           | PR #571  CI ok  round 1            |  #564 Detailed map
-           | started > PR opened > review > ... |      [Start]
-           | [Stop]  [Merge] auto [ ]           |  #543 Check-in
-           |                                    |      [Start]
+           | +--------------------------------+ | | > ~/code/memini [Rescan] |
+ Chat 1    | |                                | | +--------------------------+
+           | |                                | | ISSUES
+ #556      | |   live Claude Code terminal    | |
+ * worker  | |                                | | RUNNING
+   NEEDS U | |                                | |  #556 Mirror figure
+   reviewer| |                                | |
+   waiting | +--------------------------------+ | READY
+           | "Include archived rows?"           |  #564 Detailed map
+           | PR #571  CI ok  round 1            |      [Start]
+           | started > PR opened > review > ... |  #543 Check-in
+           | [Stop]  [Merge] auto [ ]           |      [Start]
            |                                    | BLOCKED
            |                                    |  #547 (by #540)
+           |                                    |
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
@@ -1415,7 +1415,18 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   Or the selected issue, in its place (#85).
 - **Right:** on top, a box with the project's base folder, **Rescan**, and its
   repos, each with its default branch, then the folders that cannot be used,
-  with why (#111). It stays in place while the list scrolls under it. When the
+  with why (#111). It starts collapsed to one line: a disclosure arrow, the
+  folder and **Rescan** (#126). A click on the arrow, or on the folder, opens
+  it and shows the repos; another closes it. **Rescan** works while it is
+  collapsed and leaves it collapsed. A problem is not hidden: collapsed, the
+  line also says "1 folder cannot be used", "2 folders cannot be used" or "No
+  git repositories found" in the warning colour, and opening the box shows
+  the details. The arrow is a button named "Show repos" or "Hide repos", with
+  `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
+  Open or collapsed is one choice for the whole app, not one per project, like
+  the pane widths: the main process keeps it in `layout.json`
+  ([section 6](#6-data-on-disk)), and with nothing saved the box is collapsed.
+  It stays in place while the list scrolls under it. When the
   pane is narrow, a long path is cut at the start, so the project's own folder
   stays in sight (the full path is on hover), and the repos wrap onto more
   lines. The box takes at most 40% of the pane's height and scrolls on its own

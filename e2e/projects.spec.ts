@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
@@ -11,6 +11,15 @@ const GH_URL =
 /** The issues pane on the right, which holds the project's folder, repos and Rescan (#111). */
 function issuesPane(page: Page): Locator {
   return page.getByRole('region', { name: 'Issues', exact: true })
+}
+
+/** Whether layout.json keeps the project box open (#126), or null without a file. */
+function storedBoxOpen(userDataDir: string): unknown {
+  try {
+    return JSON.parse(readFileSync(join(userDataDir, 'layout.json'), 'utf8')).projectBoxOpen
+  } catch {
+    return null
+  }
 }
 
 interface Rect {
@@ -77,17 +86,49 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     await first.page.getByRole('button', { name: 'Add project' }).click()
     await expect(tabs.getByRole('tab', { name, selected: true })).toBeVisible()
     const repos = issuesPane(first.page).getByRole('region', { name: 'Repos' })
+
+    // On a first start the box is collapsed to the arrow, the folder and
+    // Rescan, with a note for the folder that cannot be used (#126).
+    const show = repos.getByRole('button', { name: 'Show repos' })
+    const folder = repos.getByTitle(base.path, { exact: true })
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(show).toHaveAttribute('title', 'Show 2 repos')
+    await expect(folder).toBeVisible()
+    await expect(repos.getByRole('button', { name: 'Rescan' })).toBeVisible()
+    await expect(repos).toContainText('1 folder cannot be used')
+    await expect(repos.getByRole('listitem')).toHaveCount(0)
+    await expect(repos).not.toContainText('fredsoe-io/finans-api')
+    expect(storedBoxOpen(first.userDataDir)).toBeNull()
+
+    // The arrow opens it, with the details instead of the note.
+    await show.click()
+    const hide = repos.getByRole('button', { name: 'Hide repos' })
+    await expect(hide).toHaveAttribute('aria-expanded', 'true')
+    await expect(hide).toHaveAttribute('title', 'Hide repos')
     await expect(repos).toContainText('fredsoe-io/finans-api main')
     await expect(repos).toContainText('fredsoe-io/finans-web develop')
     await expect(repos).toContainText('scratch: It has no origin remote')
+    await expect(repos).not.toContainText('1 folder cannot be used')
+
+    // A click on the folder closes it and opens it again.
+    await folder.click()
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(repos.getByRole('listitem')).toHaveCount(0)
+    await folder.click()
+    await expect(hide).toHaveAttribute('aria-expanded', 'true')
+    await expect(repos).toContainText('fredsoe-io/finans-api main')
+    await expect.poll(() => storedBoxOpen(first.userDataDir)).toBe(true)
     await first.app.close()
 
-    // A restart shows the same project, still selected.
+    // A restart shows the same project, still selected, with the box still open.
     const second = await launchApp({ userDataDir: first.userDataDir })
     const tabsAgain = second.page.getByRole('tablist', { name: 'Projects' })
     await expect(tabsAgain.getByRole('tab', { name, selected: true })).toBeVisible()
-    await expect(second.page.getByRole('region', { name: 'Repos' })).toContainText(
-      'fredsoe-io/finans-api main'
+    const reposAgain = second.page.getByRole('region', { name: 'Repos' })
+    await expect(reposAgain).toContainText('fredsoe-io/finans-api main')
+    await expect(reposAgain.getByRole('button', { name: 'Hide repos' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
     )
 
     // Removing asks first, then only forgets the project.
@@ -138,6 +179,8 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
 
     const pane = issuesPane(page)
     const repos = pane.getByRole('region', { name: 'Repos' })
+    // The box starts collapsed (#126); this test looks at the repos.
+    await repos.getByRole('button', { name: 'Show repos' }).click()
     await expect(repos).toContainText('fredsoe-io/finans-api main')
     await expect(pane.getByRole('alert')).toContainText(GH_URL)
 
@@ -217,9 +260,65 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
       )
       expect(sideways).toBe(false)
     }
+
+    // Collapsed at that width, the note fits too (#126).
+    await repos.getByRole('button', { name: 'Hide repos' }).click()
+    await expect(repos).toContainText('1 folder cannot be used')
+    for (const locator of [pane, repos]) {
+      const sideways = await locator.evaluate(
+        (element) => element.scrollWidth > element.clientWidth
+      )
+      expect(sideways).toBe(false)
+    }
   } finally {
     await app.close()
     base.cleanup()
     scenario.cleanup()
+  }
+})
+
+test('Rescan works while the box is collapsed, and the collapsed line says what is wrong (#126)', async () => {
+  const base = tempFolder('hecaton-project-')
+  const { app, page } = await launchApp()
+  try {
+    await pickFolderWith(app, base.path)
+    await page.getByRole('button', { name: 'Add project' }).click()
+    const repos = issuesPane(page).getByRole('region', { name: 'Repos' })
+    const show = repos.getByRole('button', { name: 'Show repos' })
+    const rescan = repos.getByRole('button', { name: 'Rescan' })
+
+    // A folder with no repositories says so on the collapsed line.
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(repos).toContainText('No git repositories found')
+    await expect(show).toHaveAttribute('title', 'Show 0 repos')
+
+    // Rescan finds a repo added since, and leaves the box collapsed.
+    createRepo(join(base.path, 'api'), {
+      origin: 'git@github.com:fredsoe-io/finans-api.git',
+      originHead: 'main'
+    })
+    await rescan.click()
+    await expect(show).toHaveAttribute('title', 'Show 1 repo')
+    await expect(repos).not.toContainText('No git repositories found')
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(repos.getByRole('listitem')).toHaveCount(0)
+
+    // Folders that cannot be used are counted on the collapsed line.
+    createRepo(join(base.path, 'notes'))
+    createRepo(join(base.path, 'scratch'))
+    await rescan.click()
+    await expect(repos).toContainText('2 folders cannot be used')
+    await expect(show).toHaveAttribute('aria-expanded', 'false')
+    await expect(repos.getByRole('listitem')).toHaveCount(0)
+
+    // Opening the box shows the details as before.
+    await show.click()
+    await expect(repos.getByRole('listitem')).toHaveCount(3)
+    await expect(repos).toContainText('fredsoe-io/finans-api main')
+    await expect(repos).toContainText('scratch: It has no origin remote')
+    await expect(repos).not.toContainText('2 folders cannot be used')
+  } finally {
+    await app.close()
+    base.cleanup()
   }
 })

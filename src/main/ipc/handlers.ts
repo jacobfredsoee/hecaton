@@ -331,11 +331,15 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'layout.get': {
       arg: z.undefined(),
-      handle: () => layout.paneWidths()
+      handle: () => layout.layout()
     },
     'layout.setPaneWidths': {
       arg: paneWidthsArg,
       handle: (widths) => layout.setPaneWidths(widths)
+    },
+    'layout.setProjectBoxOpen': {
+      arg: z.strictObject({ open: z.boolean() }),
+      handle: ({ open }) => layout.setProjectBoxOpen(open)
     },
     'keepAwake.get': {
       arg: z.undefined(),
