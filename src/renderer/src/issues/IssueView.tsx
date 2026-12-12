@@ -12,9 +12,22 @@ import {
 } from './IssueParts'
 import { Markdown } from './markdown'
 
+/** Talk about it (#123): the issue's talk, if it has one, and starting or opening it. */
+export interface IssueTalk {
+  /** Whether the issue has a talk that is not removed, running or stopped. */
+  exists: boolean
+  /** While this issue's talk is being started or opened. */
+  starting: boolean
+  /** While any agent starts: a click then does nothing. */
+  busy: boolean
+  /** Starts the talk, or opens the one the issue has; the main process decides. */
+  open(): void
+}
+
 interface IssueViewProps {
   projectId: string
   issueKey: string
+  talk: IssueTalk
   /** Goes back to the terminal shown before. */
   onClose(): void
 }
@@ -23,7 +36,7 @@ interface IssueViewProps {
  * The selected issue, in the middle of the window (#85): for reading. The
  * description is text from GitHub, drawn by `Markdown` (design section 18).
  */
-export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX.Element {
+export function IssueView({ projectId, issueKey, talk, onClose }: IssueViewProps): JSX.Element {
   const { detail, shown } = useIssueDetail(projectId, issueKey)
   const start = useIssueStart(projectId, issueKey)
   const whyId = useId()
@@ -43,6 +56,7 @@ export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX
           {detail?.state === 'open' ? (
             <StartAction group={detail.group} row={detail.row} start={start} whyId={whyId} />
           ) : null}
+          {detail?.state === 'open' || talk.exists ? <TalkAction talk={talk} /> : null}
           {url ? (
             // Opened in the system browser, like every other link (design section 18).
             <a className="issue-view-action" href={url} target="_blank" rel="noreferrer">
@@ -67,6 +81,30 @@ export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX
       ) : null}
       {detail?.state === 'open' ? <OpenIssue detail={detail} start={start} whyId={whyId} /> : null}
     </article>
+  )
+}
+
+/**
+ * Talk about it (#123), or Open talk once the issue has one. Its failures show
+ * in the agents pane, as a failed New agent > Chat does.
+ */
+function TalkAction({ talk }: { talk: IssueTalk }): JSX.Element {
+  const label = talk.exists ? 'Open talk' : 'Talk about it'
+  return (
+    <button
+      type="button"
+      className="issue-view-action"
+      title={
+        talk.exists
+          ? 'Shows the talk about this issue.'
+          : 'Starts an agent that reads this issue and talks it through with you.'
+      }
+      disabled={talk.busy}
+      aria-busy={talk.starting || undefined}
+      onClick={talk.open}
+    >
+      {talk.starting ? (talk.exists ? 'Opening talk' : 'Starting talk') : label}
+    </button>
   )
 }
 

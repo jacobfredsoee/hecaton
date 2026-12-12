@@ -119,6 +119,16 @@ export interface Requests {
     arg: { projectId: string; model?: string; effort?: Effort }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
+  /**
+   * Talk about it (#123): starts a talk about the issue, a chat whose first
+   * prompt points it at the issue by its key, or returns the talk the issue
+   * already has. The main process decides which. When Claude Code does not
+   * trust the folder, `trustTerminalId` is a terminal asking to trust it.
+   */
+  'agents.talk': {
+    arg: { projectId: string; issueKey: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
+  }
   /** Starts an agent with one of your own roles (#34), on the model and effort chosen for it, if any (#39, #103). */
   'agents.newRole': {
     arg: { projectId: string; role: string; model?: string; effort?: Effort }

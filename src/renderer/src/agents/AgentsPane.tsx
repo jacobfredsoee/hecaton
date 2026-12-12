@@ -172,15 +172,7 @@ export function AgentsPane({
               needs you
             </span>
           </button>
-          <div className="agent-actions">
-            <p className="agent-hint">
-              Choose Yes in the terminal to trust {view.trust.folder}, then press Start chat.
-              Choosing No closes it.
-            </p>
-            <button type="button" disabled={starting} onClick={() => starter.startTrustedChat()}>
-              Start chat
-            </button>
-          </div>
+          <TrustActions trust={view.trust} starter={starter} />
         </div>
       ) : null}
       {view &&
@@ -222,6 +214,33 @@ export function AgentsPane({
         <DoneGroup view={view} selection={selection} onSelect={onSelect} needsYou={needsYou} />
       ) : null}
     </section>
+  )
+}
+
+/** What to do about a folder Claude Code does not trust yet: the chat or the talk (#123) waits for it. */
+function TrustActions({
+  trust,
+  starter
+}: {
+  trust: NonNullable<AgentsView['trust']>
+  starter: AgentStarter
+}): JSX.Element {
+  const { talk } = trust
+  const action = talk ? 'Start talk' : 'Start chat'
+  return (
+    <div className="agent-actions">
+      <p className="agent-hint">
+        Choose Yes in the terminal to trust {trust.folder}, then press {action}. Choosing No closes
+        it.
+      </p>
+      <button
+        type="button"
+        disabled={starter.starting}
+        onClick={() => (talk ? starter.startTalk(talk) : starter.startTrustedChat())}
+      >
+        {action}
+      </button>
+    </div>
   )
 }
 

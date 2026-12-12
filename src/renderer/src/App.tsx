@@ -104,6 +104,12 @@ export function App(): JSX.Element {
     selection?.kind === 'trust' ? (agents?.trust?.terminalId ?? null) : (agent?.terminalId ?? null)
   const title =
     selection?.kind === 'trust' && agents?.trust ? 'Trust this folder' : (agent?.label ?? null)
+  // The selected issue's talk, running or stopped (#123). The main process decides on a click.
+  const issueTalk = selectedIssueKey
+    ? [...(agents?.agents ?? []), ...(agents?.stoppedAgents ?? [])].find(
+        (candidate) => candidate.talkAbout === selectedIssueKey
+      )
+    : undefined
 
   return (
     <div className="app">
@@ -159,6 +165,12 @@ export function App(): JSX.Element {
                 key={`${projectId} ${selectedIssueKey}`}
                 projectId={projectId}
                 issueKey={selectedIssueKey}
+                talk={{
+                  exists: issueTalk !== undefined,
+                  starting: starter.startingTalk === selectedIssueKey,
+                  busy: starter.starting,
+                  open: () => starter.startTalk(selectedIssueKey)
+                }}
                 onClose={() => selectIssue(null)}
               />
             ) : null
