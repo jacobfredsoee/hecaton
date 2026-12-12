@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import appIcon from '../../../../build/icon.svg?raw'
+import { AGENT_TYPES } from '../../../shared/agent-types'
 import styles from '../styles.css?raw'
+import { contrastRatio } from './contrast'
 import {
   CONTRAST_RULES,
+  EMBLEM_MAIN,
+  EMBLEM_TILE,
+  LINE_MINIMUM,
   coloursOutsideVariables,
   contrastFailures,
   rootVariables,
@@ -51,6 +57,45 @@ describe("the window's colours (#83)", () => {
   })
 })
 
+describe("the agent types' emblems (#131)", () => {
+  const colour = (name: string): string => {
+    const value = variables.get(name)
+    if (value === undefined) throw new Error(`${name} is not set`)
+    return value
+  }
+
+  it.each(EMBLEM_TILE)(
+    "draw their main colour, the charge's cream, at 3:1 or more on the button's background, %s",
+    (tile) => {
+      expect(contrastRatio(colour(EMBLEM_MAIN), colour(tile))).toBeGreaterThanOrEqual(LINE_MINIMUM)
+    }
+  )
+
+  it("are drawn in the app icon's colours", () => {
+    const emblemColours = [...variables]
+      .filter(([name]) => name.startsWith('--emblem-') && name !== '--emblem-glow')
+      .map(([, value]) => value.toLowerCase())
+    expect(emblemColours.length).toBeGreaterThanOrEqual(8)
+    for (const value of emblemColours) expect(appIcon.toLowerCase()).toContain(`"${value}"`)
+  })
+
+  it('have a colour in the stylesheet for every part the window draws', () => {
+    const paints = AGENT_TYPES.flatMap((type) =>
+      type.icon.charge.flatMap((shape) => [shape.fill, shape.line?.paint])
+    ).filter((paint) => paint !== undefined)
+    // The arms, the hands and the tile are drawn the same for every type.
+    const used = [
+      ...EMBLEM_TILE,
+      '--emblem-arm-from',
+      '--emblem-arm-to',
+      '--emblem-hand',
+      '--emblem-glow',
+      ...paints.map((paint) => `--emblem-${paint}`)
+    ]
+    for (const name of used) expect(variables.has(name), name).toBe(true)
+  })
+})
+
 describe('contrastFailures', () => {
   const rules = [{ foreground: '--fg', background: '--bg', minimum: 4.5 }]
 
@@ -92,6 +137,8 @@ describe('reading the stylesheet', () => {
     .c { box-shadow: 0 8px 24px rgb(0 0 0 / 40%); }
     .d { border-color: white; }
     .e { background: none; border: none; fill: none; stroke: currentColor; }
+    .g { background: linear-gradient(var(--bg), var(--line)); }
+    .h { background: linear-gradient(#ffffff, var(--bg)); }
     @media (prefers-reduced-motion: reduce) {
       .f { color: red; }
     }
@@ -109,6 +156,7 @@ describe('reading the stylesheet', () => {
       '.b { background: #202020 }',
       '.c { box-shadow: 0 8px 24px rgb(0 0 0 / 40%) }',
       '.d { border-color: white }',
+      '.h { background: linear-gradient(#ffffff, var(--bg)) }',
       '.f { color: red }'
     ])
   })

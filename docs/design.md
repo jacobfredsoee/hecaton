@@ -1395,7 +1395,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
-    [chat]                                                                [cup]
+ [   chat   ]                                                           [cup]
  Model  opus
  Effort high
 -----------+------------------------------------+------------------------------
@@ -1426,13 +1426,31 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   under it. Choosing starts nothing; it is kept per project and agent type
   ([section 6](#6-data-on-disk)). The bar draws from a list of types, each with
   its icon, name and what it starts, so a new type is one more entry. For now
-  there is one: general purpose, a speech bubble with a plus drawn as an inline
-  SVG, named "New chat" for its tooltip and screen readers. It starts a chat,
-  as New agent > Chat does, listed as "Chat N" and selected. While it starts
-  the icon is busy and a second click does nothing; with no project it and its
-  choices are disabled. The bar's right end holds toggles for the whole
-  app, the first being **Keep awake** (#114, below). The worker, the reviewer
-  and other types follow the roles round.
+  there is one: general purpose, named "New chat" for its tooltip and screen
+  readers. It starts a chat, as New agent > Chat does, listed as "Chat N" and
+  selected. While it starts the icon is busy and a second click does nothing;
+  with no project it and its choices are disabled. The bar's right end holds
+  toggles for the whole app, the first being **Keep awake** (#114, below).
+  The worker, the reviewer and other types follow the roles round.
+- **The type icons (#131)** are drawn in the app icon's style and colours
+  (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
+  tile, which is the button's background: the app icon's arms, coral to gold
+  with pale gold hands, fanned out to both sides from behind the middle, and
+  in front of them the type's own picture, its charge, in the cream of the
+  columns and the gold of the lintel. The tile, the arms, the hands, their
+  line weight and the colours are the same for every type, so the types the
+  roles round adds look like one family and differ in the charge. General
+  purpose is a cream speech bubble with a gold rim and a purple plus in it: a
+  new chat, held up by the hundred hands. Each icon's button is as wide as
+  the Model and Effort under it, so the three form one column, and 46 px tall,
+  taller than the two choices (38 px); the emblem fills it. The bar is taller
+  for it, and the panes start right under it. The colours are variables in
+  `styles.css`, and each part of an emblem reaches 3:1 on the tile (WCAG
+  1.4.11). On hover the button gets a gold rim and a glow. With no project it
+  is grey and dim, so no colour says it can be clicked. While a start runs the
+  emblem dims under the turning ring, which stands still with reduced motion.
+  The emblems are inline SVG drawn from data in `shared/agent-types.ts`,
+  never loaded from the network.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started

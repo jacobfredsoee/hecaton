@@ -3,13 +3,88 @@
 // new type is one more entry here. The roles round adds the worker, the
 // reviewer and the others; for now there is general purpose, a chat.
 
+/** A point in an emblem's drawing: x and y in its viewBox. */
+export type EmblemPoint = readonly [x: number, y: number]
+
 /**
- * An icon drawn for the app as an inline SVG, in the colour of the text around
- * it: each path is stroked, not filled, so it reads at the bar's size.
+ * One of the app icon's arms (#131): a line from behind the charge out to its
+ * hand. Every arm of every emblem is drawn alike, so the set looks like one
+ * family: `EMBLEM_ARM_WIDTH` wide, coral where it starts and gold at the hand,
+ * and the hand a circle of `EMBLEM_HAND_RADIUS`, as in `build/icon.svg`.
+ */
+export interface EmblemArm {
+  from: EmblemPoint
+  hand: EmblemPoint
+}
+
+/**
+ * The colours of the app icon a charge is drawn in. Each is a variable in
+ * `styles.css`, `--emblem-<paint>`, with its contrast in `theme/palette.ts`.
+ */
+export type EmblemPaint = 'cream' | 'gold' | 'ink'
+
+/** A shape of a charge: a path filled with a paint, a line along it in a paint, or both. */
+export interface EmblemShape {
+  d: string
+  fill?: EmblemPaint
+  line?: { paint: EmblemPaint; width: number }
+}
+
+/**
+ * An agent type's icon (#131): an emblem in the app icon's style and colours,
+ * drawn by the window as an inline SVG on the app icon's purple tile, which is
+ * the button's background. Every emblem has the same parts, so the worker, the
+ * reviewer and the others the roles round adds look like one set: the app
+ * icon's arms, fanned out from behind the middle, and in front of them the
+ * type's own picture, its charge, in cream and gold.
  */
 export interface AgentIcon {
+  /** `0 0 <width> <height>`: wider than tall, like the button it fills. */
   viewBox: string
-  paths: readonly string[]
+  /** Drawn first, so the charge covers where they start. */
+  arms: readonly EmblemArm[]
+  charge: readonly EmblemShape[]
+}
+
+/** The width of every emblem's arms, in its viewBox. */
+export const EMBLEM_ARM_WIDTH = 2.6
+/** The radius of every emblem's hands, in its viewBox. */
+export const EMBLEM_HAND_RADIUS = 3.8
+/** The drawing every emblem is made in: the shape of the button, a little over 2.5 to 1. */
+export const EMBLEM_VIEW_BOX = '0 0 100 38'
+
+/**
+ * Eight of the app icon's arms, four to each side, fanned out from behind the
+ * middle of the drawing, with long and short ones in turn as in the app icon.
+ * The emblems share them; a charge covers the middle, from x 34 to 66.
+ */
+export const FANNED_ARMS: readonly EmblemArm[] = [
+  { from: [40.8, 16.1], hand: [19.4, 7.1] },
+  { from: [59.2, 16.1], hand: [80.6, 7.1] },
+  { from: [40, 18.6], hand: [16.7, 15.4] },
+  { from: [60, 18.6], hand: [83.3, 15.4] },
+  { from: [36.9, 20.5], hand: [6.2, 21.8] },
+  { from: [63.1, 20.5], hand: [93.8, 21.8] },
+  { from: [40.5, 22.7], hand: [18.5, 28.9] },
+  { from: [59.5, 22.7], hand: [81.5, 28.9] }
+]
+
+/**
+ * General purpose: a speech bubble with a plus in it, a new chat, held up by
+ * the app icon's hands. Cream with a gold rim, like the columns and the lintel
+ * of the app icon, and the plus in its purple.
+ */
+const NEW_CHAT_ICON: AgentIcon = {
+  viewBox: EMBLEM_VIEW_BOX,
+  arms: FANNED_ARMS,
+  charge: [
+    {
+      d: 'M40 7h20a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-5.5L50 34l-4.5-6H40a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z',
+      fill: 'cream',
+      line: { paint: 'gold', width: 1.6 }
+    },
+    { d: 'M50 11.5v12M44 17.5h12', line: { paint: 'ink', width: 3.2 } }
+  ]
 }
 
 /**
@@ -27,15 +102,6 @@ export interface AgentType {
   description: string
   icon: AgentIcon
   starts: AgentStart
-}
-
-/** A speech bubble with a plus in it: a new chat. */
-const NEW_CHAT_ICON: AgentIcon = {
-  viewBox: '0 0 24 24',
-  paths: [
-    'M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4z',
-    'M12 7.5v5M9.5 10h5'
-  ]
 }
 
 /** The types the bar shows, in order from the left. */
