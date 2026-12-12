@@ -40,6 +40,10 @@ test('shows where a pair stands as its agents report, with the real report comma
     const strip = page.getByRole('region', { name: 'Pair status' })
     await expect(strip).toContainText('#3: implementing')
     await expect(strip).toContainText('round 1 of 3')
+    // A busy session is shown as working, whatever it reported (#88). This
+    // worker reports by hand, so its turn is over, as an agent's is after a report.
+    await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
+    scenario.updateSession(record.agents[0].sessionId as string, { status: 'idle', state: 'done' })
 
     report('needs-you', '--question', 'Include archived rows?')
     await expect(strip.getByRole('alert')).toHaveText('Worker asks: Include archived rows?')

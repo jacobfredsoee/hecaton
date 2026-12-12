@@ -11,6 +11,7 @@ import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
 import type {
+  GateName,
   MergeResult,
   MergeView,
   PairAttention,
@@ -43,11 +44,19 @@ import { defaultAssignment, startingRoles } from './assignment'
 import { decide, type IssueFacts } from './decide'
 import { agentId, pairSessionName } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
-import { decideAutoMerge } from './automerge'
+import { decideAutoMerge, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
-import { decideTeam, type PullRequestFact, type ReviewIdentity, type TeamState } from './team'
+import { decideStuck } from './stuck'
+import {
+  checksFailedOnHead,
+  decideTeam,
+  type PullRequestFact,
+  type PullRequestHead,
+  type ReviewIdentity,
+  type TeamState
+} from './team'
 
 export interface PairIssue {
   key: string
@@ -102,6 +111,8 @@ export interface PairServiceOptions {
     ): Promise<'typed' | 'not-idle' | 'gone'>
   }
   fileExists?(path: string): Promise<boolean>
+  /** How long a closed gate may go with nobody acting before the pair is stuck. Tests shorten it. */
+  stuckAfterMs?: number
 }
 
 /** How long to wait before asking GitHub again about the same pair's pull request. */
@@ -141,8 +152,18 @@ export class PairService {
   private readonly startFailedAt = new Map<string, number>()
   /** Hand-offs typed in this run of the app, in case writing their event failed. */
   private readonly typed = new Set<string>()
-  /** Per pair: its merge gates, when they were last gathered, and from which events. */
-  private readonly merges = new Map<string, { at: number; inputs: string; view: MergeView }>()
+  /**
+   * Per pair: its merge gates, when they were last gathered, and from which
+   * events, with the pull request's head as they read it.
+   */
+  private readonly merges = new Map<
+    string,
+    { at: number; inputs: string; view: MergeView; head: PullRequestHead | null }
+  >()
+  /** Per pair: since when each closed gate has been seen closed (#88). */
+  private readonly closedSince = new Map<string, Map<GateName, number>>()
+  /** Per pair: when one of its agents was last seen at work, or handed something (#88). */
+  private readonly activeAt = new Map<string, number>()
   /** Per pair: its pull request's head commit, and when the app first saw it. */
   private readonly headsSeen = new Map<string, { sha: string; at: number }>()
   /** Per pair: when auto-merge last tried and GitHub refused. */
@@ -502,7 +523,7 @@ export class PairService {
     if (!record.branch || !record.slot) return
     const now = (this.options.now ?? Date.now)()
     const cached = this.pullRequests.get(record.id)
-    const state = await this.teamState(projectId, project, record, record.branch, now)
+    let state = await this.teamState(projectId, project, record, record.branch, now)
     let decision = decideTeam(state)
     if (decision.lookUpPullRequest && (!cached || now - cached.at >= PULL_REQUEST_RECHECK_MS)) {
       const answer: PullRequestFact = await this.options.forge
@@ -514,7 +535,17 @@ export class PairService {
       // A failed look keeps the last answer, so its alert does not come and go.
       const fact = answer === 'unavailable' && cached ? cached.fact : answer
       this.pullRequests.set(record.id, { at: now, fact })
-      decision = decideTeam({ ...state, pullRequest: fact })
+      state = { ...state, pullRequest: fact }
+      decision = decideTeam(state)
+    }
+
+    // Step 5 comes first: a hand-off to fix the head (#88) reads the pull
+    // request as GitHub shows it after the team's latest report.
+    await this.updateGates(projectId, record, decision.reported, state, now)
+    const head = this.merges.get(`${projectId} ${record.id}`)?.head ?? null
+    if (head !== state.head) {
+      state = { ...state, head }
+      decision = decideTeam(state)
     }
 
     let attention = decision.attention
@@ -548,6 +579,7 @@ export class PairService {
       )
       if (result !== 'typed') continue
       this.typed.add(key)
+      this.activeAt.set(`${projectId} ${record.id}`, now)
       await appendAppEvent(log, 'handoff-delivered', {
         source: handoff.source,
         to: handoff.to,
@@ -561,8 +593,60 @@ export class PairService {
       this.options.onChange(projectId)
     }
 
-    await this.updateGates(projectId, record, decision.reported, state, now)
+    this.updateStuck(projectId, store.get(record.id) ?? record, state, now)
     await this.autoMerge(projectId, project, record.id, store, state, now)
+  }
+
+  /**
+   * Whether the pair is stuck (#88): every agent idle, the pull request open,
+   * and a gate closed with nobody acting on it for a few minutes. Kept with
+   * the merge view, which the window and what needs you both read.
+   */
+  private updateStuck(projectId: string, record: PairRecord, state: TeamState, now: number): void {
+    const key = `${projectId} ${record.id}`
+    const atWork = state.agents.some(
+      (agent) =>
+        agent.session !== null &&
+        agent.session !== 'unlisted' &&
+        agent.session.status !== null &&
+        agent.session.status !== 'idle'
+    )
+    if (atWork) this.activeAt.set(key, now)
+    const entry = this.merges.get(key)
+    if (!entry) return
+    const allIdle =
+      state.sessionsKnown &&
+      state.agents.every(
+        (agent) =>
+          agent.session !== null && agent.session !== 'unlisted' && agent.session.status === 'idle'
+      )
+    const lastEvent = Math.max(
+      ...state.events
+        .filter((event) => event.kind === 'app' || event.rejected === null)
+        .map((event) => Date.parse(event.line.time))
+        .filter((time) => !Number.isNaN(time))
+    )
+    const closed = this.closedSince.get(key)
+    const stuck = decideStuck({
+      allIdle,
+      needsYou: record.attention !== null || needsYouPhase(this.describe(state, now).phase),
+      pullRequestOpen: entry.head?.open ?? false,
+      gates: entry.view.gates.map((gate) => ({
+        gate,
+        closedSince: closed?.get(gate.name) ?? null
+      })),
+      lastActivityAt: Math.max(record.createdAt, lastEvent, this.activeAt.get(key) ?? 0),
+      now,
+      ...(this.options.stuckAfterMs !== undefined
+        ? { stuckAfterMs: this.options.stuckAfterMs }
+        : {})
+    })
+    if (JSON.stringify(stuck ?? undefined) === JSON.stringify(entry.view.stuck)) return
+    const view: MergeView = { ...entry.view }
+    if (stuck) view.stuck = stuck
+    else delete view.stuck
+    entry.view = view
+    this.options.onGates?.(projectId)
   }
 
   /** Step 6: merges a pair with auto-merge on once every gate is open (design section 15). */
@@ -831,8 +915,10 @@ export class PairService {
     }
     const inputs = this.gateInputs(projectId, record, state)
     if (cached && cached.inputs === inputs && now - cached.at < GATES_RECHECK_MS) return
-    const { view } = await this.gatherGates(projectId, record, reported, state, now, false)
-    this.merges.set(key, { at: now, inputs, view })
+    const gathered = await this.gatherGates(projectId, record, reported, state, now, false)
+    // Whether it is stuck is worked out again right after, from these gates.
+    const view = cached?.view.stuck ? { ...gathered.view, stuck: cached.view.stuck } : gathered.view
+    this.merges.set(key, { at: now, inputs, view, head: gathered.head })
     if (JSON.stringify(cached?.view) !== JSON.stringify(view)) this.options.onGates?.(projectId)
   }
 
@@ -855,7 +941,11 @@ export class PairService {
     state: TeamState,
     now: number,
     fresh: boolean
-  ): Promise<{ view: MergeView; pullRequest: PullRequestInfo | null }> {
+  ): Promise<{
+    view: MergeView
+    pullRequest: PullRequestInfo | null
+    head: PullRequestHead | null
+  }> {
     const repo = { owner: record.repo.owner, name: record.repo.name }
     const pullRequest = await this.options.forge.getPullRequest(repo, reported).catch(() => null)
     const readable = pullRequest ?? { number: reported, unreadable: true as const }
@@ -875,6 +965,11 @@ export class PairService {
       }
     }
     const issue = this.options.issues(projectId).get(record.issueKey)
+    const activeIssues = new Set(
+      (this.stores.get(projectId)?.all() ?? [])
+        .filter((pair) => isActive(pair) && pair.id !== record.id)
+        .map((pair) => pair.issueKey)
+    )
     const gates = computeGates({
       pullRequest: readable,
       checks,
@@ -889,8 +984,16 @@ export class PairService {
       pipeline,
       headSeenAt: this.headsSeen.get(seenKey)?.at ?? null,
       now,
-      defaultBranch: record.repo.defaultBranch
+      defaultBranch: record.repo.defaultBranch,
+      activeIssues
     })
+    // Since when each closed gate has been closed, for the stuck rule (#88).
+    const closedSince = this.closedSince.get(seenKey) ?? new Map<GateName, number>()
+    for (const gate of gates) {
+      if (gate.open) closedSince.delete(gate.name)
+      else if (!closedSince.has(gate.name)) closedSince.set(gate.name, now)
+    }
+    this.closedSince.set(seenKey, closedSince)
     const view: MergeView = {
       pullRequest: {
         number: reported,
@@ -900,7 +1003,16 @@ export class PairService {
       },
       gates
     }
-    return { view, pullRequest }
+    const head: PullRequestHead | null = pullRequest
+      ? {
+          number: pullRequest.number,
+          open: pullRequest.state === 'open',
+          sha: pullRequest.headSha,
+          checksFailed: checksFailedOnHead(checks),
+          conflicting: pullRequest.conflicts === 'conflicting'
+        }
+      : null
+    return { view, pullRequest, head }
   }
 
   /** The default branch's latest pipeline, read at most every 30 seconds per repo. */
@@ -954,7 +1066,9 @@ export class PairService {
       // The last answer stands, with its alert, until the next look replaces it.
       pullRequest: cached ? cached.fact : 'unavailable',
       sessionsKnown: sessions !== null,
-      now
+      now,
+      defaultBranch: record.repo.defaultBranch,
+      head: this.merges.get(`${projectId} ${record.id}`)?.head ?? null
     }
   }
 
@@ -977,7 +1091,7 @@ export class PairService {
     if (reported === null) return refuse('No pull request has been reported yet.')
 
     // From fresh reads, never from what was gathered before.
-    const { view, pullRequest } = await this.gatherGates(
+    const { view, pullRequest, head } = await this.gatherGates(
       projectId,
       record,
       reported,
@@ -988,7 +1102,8 @@ export class PairService {
     this.merges.set(`${projectId} ${record.id}`, {
       at: now,
       inputs: this.gateInputs(projectId, record, state),
-      view
+      view,
+      head
     })
     this.options.onGates?.(projectId)
     const closed = view.gates.filter((candidate) => !candidate.open)

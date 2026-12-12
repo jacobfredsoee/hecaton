@@ -64,6 +64,8 @@ test('notifies once when an agent needs you, shows the three badges, and clears 
         record.agents[0].token
       ])
 
+    // An agent that asks stops: a busy session is shown as working (#88).
+    scenario.updateSession(record.agents[0].sessionId as string, { status: 'idle', state: 'done' })
     report('needs-you', '--question', 'Include archived rows?')
     const tab = page.getByRole('tab', { selected: true })
     await expect(worker.getByRole('img', { name: 'Needs you' })).toBeVisible()

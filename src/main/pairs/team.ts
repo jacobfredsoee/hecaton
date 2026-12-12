@@ -5,12 +5,18 @@
 // Stated by role facts and events, never by the names worker and reviewer:
 // the agents started when a pull request is reported are those whose
 // approval counts; a pull request hand-off goes to each of them; a verdict
-// hand-off goes to the agent that reported the pull request.
+// hand-off, and a hand-off to fix failed checks or a conflict (#88), goes to
+// the agent that reported the pull request.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
-import { handoffLine } from '../roles/builtin'
+import type { ChecksSummary } from '../forge/forge'
+import { fixLine, handoffLine } from '../roles/builtin'
 import { UNLISTED_GRACE_MS } from './describe'
+import { sameCommit } from './gates'
+
+/** How many hand-offs to fix failed checks one pull request gets before the pair asks for you. */
+export const CHECK_FIX_LIMIT = 3
 
 export interface TeamAgentFacts {
   id: string
@@ -35,6 +41,24 @@ export type ReviewIdentity =
  */
 export type PullRequestFact = { number: number; open: boolean } | null | 'unavailable'
 
+/** The pull request's head as GitHub last showed it, for the hand-offs that ask for a fix (#88). */
+export interface PullRequestHead {
+  number: number
+  open: boolean
+  sha: string
+  /** Every check that counts on the head has finished, and at least one failed or was cancelled. */
+  checksFailed: boolean
+  /** GitHub says it conflicts with the default branch. */
+  conflicting: boolean
+}
+
+/** Whether every check that counts has finished and at least one failed or was cancelled. */
+export function checksFailedOnHead(checks: ChecksSummary | null): boolean {
+  if (!checks) return false
+  const failed = checks.checks.some((check) => check.bucket === 'fail' || check.bucket === 'cancel')
+  return failed && !checks.checks.some((check) => check.bucket === 'pending')
+}
+
 export interface TeamState {
   branch: string
   agents: TeamAgentFacts[]
@@ -45,10 +69,18 @@ export interface TeamState {
   /** False until the session list has loaded once: until then no session counts as stopped. */
   sessionsKnown: boolean
   now: number
+  /** The repo's default branch, named in the conflict hand-off. */
+  defaultBranch: string
+  /** The pull request's head as the merge gates last read it, or null before they have. */
+  head: PullRequestHead | null
 }
 
 export interface Handoff {
-  /** The report it passes on, as `<agent> <type> <time>`. With `to`, it makes the hand-off unique. */
+  /**
+   * The report it passes on, as `<agent> <type> <time>`, or for a fix the app
+   * asks for, `app checks-failed <pr> <sha>` or `app conflict <pr> <sha>`.
+   * With `to`, it makes the hand-off unique.
+   */
   source: string
   to: string
   sessionId: string
@@ -91,6 +123,10 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Walk the reports in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
   let pr: number | undefined
+  /** The head commit the latest pr-opened or pr-updated report named. */
+  let pushed: string | undefined
+  /** Each agent's latest verdict, by the commit it names. */
+  const verdicts = new Map<string, string | undefined>()
   let changesRequested = 0
   let roundLimit = false
   const handoffs: Omit<Handoff, 'sessionId'>[] = []
@@ -100,8 +136,10 @@ export function decideTeam(state: TeamState): TeamDecision {
     if (line.type === 'pr-opened') {
       opened ??= event
       pr = line.pr
+      pushed = line.sha
     } else if (line.type === 'pr-updated' && line.pr !== undefined) {
       pr = line.pr
+      pushed = line.sha
       if (roundLimit) continue
       // An agent started after this report reviews the new head anyway.
       const at = Date.parse(line.time)
@@ -115,6 +153,7 @@ export function decideTeam(state: TeamState): TeamDecision {
         }
       }
     } else if (line.type === 'verdict') {
+      verdicts.set(line.agent, line.sha)
       if (roundLimit) continue
       if (line.verdict === 'request-changes') {
         changesRequested++
@@ -130,6 +169,44 @@ export function decideTeam(state: TeamState): TeamDecision {
           line: handoffLine('verdict', pr, line.role)
         })
       }
+    }
+  }
+
+  // Fixes (#88): the head cannot merge, because its checks failed or it
+  // conflicts with the default branch. Each is due once per head commit, to the
+  // agent that reported the pull request. Only once every agent whose approval
+  // counts has given its verdict on the head last handed over and none of them
+  // is at work: the team shares one checkout, in turns. After the round limit,
+  // nothing more is handed off.
+  let checksLimit = false
+  const head = state.head
+  const settled = approvers.every(
+    (agent) =>
+      pushed !== undefined &&
+      sameCommit(verdicts.get(agent.id), pushed) &&
+      (agent.session === null ||
+        agent.session === 'unlisted' ||
+        agent.session.status === null ||
+        agent.session.status === 'idle')
+  )
+  if (opened && pr !== undefined && head?.open && head.number === pr && !roundLimit && settled) {
+    const to = opened.line.agent
+    if (head.conflicting) {
+      handoffs.push({
+        source: `app conflict ${pr} ${head.sha}`,
+        to,
+        line: fixLine('conflict', pr, state.defaultBranch)
+      })
+    }
+    if (head.checksFailed) {
+      const source = `app checks-failed ${pr} ${head.sha}`
+      const earlier = new Set(
+        [...delivered]
+          .map((key) => key.slice(0, key.lastIndexOf('>')))
+          .filter((candidate) => candidate.startsWith(`app checks-failed ${pr} `))
+      )
+      if (!earlier.has(source) && earlier.size >= CHECK_FIX_LIMIT) checksLimit = true
+      else handoffs.push({ source, to, line: fixLine('checks-failed', pr, state.defaultBranch) })
     }
   }
 
@@ -191,6 +268,12 @@ export function decideTeam(state: TeamState): TeamDecision {
     attention = {
       kind: 'round-limit',
       message: `Changes were requested ${changesRequested} times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.`
+    }
+  }
+  if (!attention && checksLimit) {
+    attention = {
+      kind: 'checks-limit',
+      message: `Checks failed on PR #${pr} again, after ${CHECK_FIX_LIMIT} hand-offs to fix them. No more are delivered for them. Read the checks and decide how to go on.`
     }
   }
   const roles = (agents: TeamAgentFacts[]): string =>

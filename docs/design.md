@@ -80,7 +80,7 @@ built after that point and will be refined in a second design talk.
 | Assignment | What a team is made of: which roles take part, on which model each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
-| Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted). |
+| Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted), or the app asks the worker to fix a head that cannot merge (failed checks, a conflict). |
 | Gate | A condition that must hold before a merge. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
 
@@ -603,7 +603,8 @@ start -> implementing -> in review -> approved -> merged -> cleaned up
 ```
 
 Side states, each of which needs you: `needs you` (a reported question),
-`permission prompt` (from the session list), `round limit`, `failed`, `stopped`.
+`permission prompt` (from the session list), `round limit`, `checks limit`,
+`stuck`, `failed`, `stopped`.
 
 **What the reconciler does, in order, for each pair**
 
@@ -618,6 +619,13 @@ Side states, each of which needs you: `needs you` (a reported question),
      `The worker pushed new commits to PR #<n>. Review the new head.`
    - reviewer reported `verdict`: tell the worker
      `The reviewer posted a verdict on PR #<n>. Read it and continue.`
+
+   And when the pull request's head cannot merge (#88), tell the agent that
+   reported the pull request, once per head commit:
+   - every check that counts has finished and one failed or was cancelled:
+     `Checks failed on PR #<n>. Read them and fix.`
+   - GitHub reports a conflict with the default branch:
+     `PR #<n> conflicts with <default branch>. Update your branch and push.`
 4. **Round limit.** When the number of `request-changes` verdicts reaches
    `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
 5. **Gates.** Compute the merge gates ([section 15](#15-merging)).
@@ -641,29 +649,71 @@ request is reported are the roles whose approval counts. A pull request
 hand-off goes to every agent whose role's approval counts, and a verdict
 hand-off goes to the agent that reported the pull request.
 
-**How steps 2 to 4 run.** A pure `decideTeam` reads the team's log and session
-states, and the executor does what it says. It runs for every project's running
-pairs: when a report arrives, when the session list changes, and every 10
-seconds.
+**How steps 2 to 4 run.** A pure `decideTeam` reads the team's log, session
+states and the pull request's head as the merge gates last read it, and the
+executor does what it says. It runs for every project's running pairs: when a
+report arrives, when the session list changes, and every 10 seconds. The gates
+(step 5) are gathered first in each run, so a fix hand-off reads the pull
+request as GitHub shows it after the team's latest report.
 
 - Only accepted reports count. Rounds are the valid `request-changes`
   verdicts of the whole team. The verdict that reaches `maxRounds` is not
   handed off.
 - Each delivery writes `handoff-delivered` with the report it passes on
-  (`<agent> <type> <time>`) and the agent it went to. A hand-off with that
+  (`<agent> <type> <time>`), or for a fix `app checks-failed <pr> <sha>` or
+  `app conflict <pr> <sha>`, and the agent it went to. A hand-off with that
   record is never delivered again.
 - A pull request hand-off goes only to agents started before the push; one
   started after it reviews the new head anyway. Each session gets at most one
   hand-off per run, oldest first.
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
+
+**Fixes the app asks for (#88).** A pull request that is approved can still
+fail its checks or conflict with the default branch, and an approved worker
+stops, as its role says. So the app brings it back:
+
+- A fix hand-off is due once every agent whose approval counts has given its
+  verdict on the head last reported with `pr-opened` or `pr-updated`, and none
+  of them is at work. The team shares one checkout, in turns (decision 12), so
+  a worker is never sent to change files while a reviewer reviews them. Failed
+  checks found during a review wait for its verdict.
+- A verdict and a fix on the same head are both delivered, the verdict first.
+  A conflict comes before failed checks on the same head, since updating the
+  branch may fix them.
+- A fix is not a review round. The worker pushes and reports `pr-updated`, the
+  reviewer is handed the new head as usual, and an approval of the old head no
+  longer counts.
+- After three hand-offs for failed checks on one pull request, a fourth is not
+  delivered: the pair shows `checks limit` and needs you. Conflicts have no
+  limit. Nothing is handed off after the round limit.
+- The default branch failing is never handed to the pair: no one in it can fix
+  it. See "Stuck" below.
+
+**Stuck (#88).** A running pair is stuck when its pull request is open, every
+agent's session is idle, nothing else about it needs you, and the first closed
+merge gate has been closed for five minutes with nobody acting on it: no report,
+no hand-off, and no agent seen at work in that time. The strip says so, with the
+gate's reason, the pair's heading in the agents pane says "stuck", and it needs
+you ([section 17](#17-notifications)). A pure `decideStuck` decides; the
+executor keeps, per pair, when each gate was first seen closed and when an
+agent was last seen at work, in memory.
+
+- A gate that something under way will settle (checks or the default branch's
+  run still running, GitHub still working out conflicts, no checks registered
+  yet, every open blocker being worked on by a running pair of the project)
+  counts only after 30 minutes, so CI that never finishes is still noticed.
+- When **Main healthy** holds a pair back because the default branch's latest
+  run failed, it is said once for the project per failed run, with a link to
+  the run on GitHub, not once per waiting pair. No hand-off goes to the pair.
 - Until the session list has loaded once, no session counts as stopped or
   gone.
 
 A running pair that needs you keeps its place and shows why, under the
 terminal: the review token file is missing, the reported pull request is not
-the open one from the pair's branch, the round limit is reached, a hand-off
-waits for a stopped or gone session, or the reviewer could not be started.
+the open one from the pair's branch, the round limit or the checks limit is
+reached, a hand-off waits for a stopped or gone session, the reviewer could not
+be started, or the pair is stuck.
 
 A stopped or vanished session is shown as such with a "Restart" action. For a
 stopped session it attaches, which resumes the session with its conversation.
@@ -716,8 +766,8 @@ whole lines.
 | `failed` (`--reason`) | both | Cannot continue. |
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
-`handoff-delivered`, `merged`, `cleaned`, `stopped`, `restarted`,
-`model-changed`.
+`handoff-delivered` (also for a fix the app asks for, #88), `merged`,
+`cleaned`, `stopped`, `restarted`, `model-changed`.
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
@@ -816,8 +866,14 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 5. Report `pr-opened`, then `waiting`, and stop.
 6. After a verdict hand-off: if changes were requested, report
    `addressing-feedback`, fix, push, reply on the pull request, report
-   `pr-updated`, then `waiting`. If approved, stop.
-7. If something is needed from another repo: file an issue there, add a
+   `pr-updated`, then `waiting`. If approved, stop: the app brings the worker
+   back if the pull request still cannot merge.
+7. After "Checks failed on PR #<n>": read the failing checks and their logs,
+   fix them, run the pre-PR checks, push, report `pr-updated`, then `waiting`.
+8. After "PR #<n> conflicts with <branch>": merge the default branch into the
+   branch (no rebase, no force-push), run the pre-PR checks, push, report
+   `pr-updated`, then `waiting`.
+9. If something is needed from another repo: file an issue there, add a
    "Blocked by" line to this issue, report `needs-you`, and stop.
 
 **Reviewer**
@@ -866,7 +922,10 @@ exact `gh` command.
 When a repo has no required checks (no branch protection), every check on the
 head commit counts instead, so its CI still has to pass.
 
-A closed gate disables the button and names itself.
+A closed gate disables the button and names itself. A gate that something
+already under way will settle is marked so, for the stuck rule
+([section 11](#11-pair-lifecycle)), and Main healthy links the default branch's
+latest run when its address is a page on `https://github.com/`.
 
 A pure `computeGates` works them out, and the reconciler (step 5) gathers its
 inputs. It asks GitHub again when the team reports something, and otherwise
@@ -960,10 +1019,23 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Left:** agents grouped by issue, with a state badge each and the model
   each runs under it ([section 9](#9-sessions)). Plain chat sessions are listed
   above the pairs. A selected agent has **Model**, which restarts it on another
-  model.
+  model. A stuck pair's heading says "stuck". A default branch whose failed run
+  holds pairs back is said at the top, once per failed run, with the pull
+  requests it holds and a link to the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. Under
-  it, a strip with the pair's question if any, pull request state, round,
-  timeline, gates and actions.
+  it, a strip with the pair's question if any, whether it is stuck and on
+  which gate, pull request state, round, timeline, gates and actions.
+
+**Badges tell the truth (#88).** A pair agent's badge comes from its session
+first and its last report second, by the pure `describePair`:
+
+- A permission prompt wins. A stopped or gone session says so.
+- A session that is busy is "working", whatever it last reported. A question or
+  failure it reported still holds the pair (its phase, and auto-merge) while
+  the session finishes its turn.
+- After the app has delivered a hand-off to an agent, it no longer says it is
+  "waiting for" the other until it reports again: an approved worker that read
+  the verdict and stopped is "idle".
 - **Right:** the issue list in the groups from section 8, with its label
   filter next to **Refresh**.
 
@@ -1031,7 +1103,10 @@ agent are raised when:
 
 - an agent reports `needs-you` (the notification shows the question)
 - a session is waiting on a permission prompt
-- a pair hits the round limit, fails, or its session vanishes
+- a pair hits the round limit or the checks limit, fails, or its session
+  vanishes
+- a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
+  failed run holds pairs back (once per failed run, for the project)
 
 Clicking a notification focuses the app on that agent's terminal.
 
@@ -1043,8 +1118,12 @@ reports change:
   or whose session is gone (only once the session list has loaded, see
   [section 11](#11-pair-lifecycle))
 - one of your chats on a permission prompt
-- a pair at the round limit, whose review token file is missing, whose
-  reviewer could not be started, or whose hand-off waits for a stopped session
+- a pair at the round limit or the checks limit, whose review token file is
+  missing, whose reviewer could not be started, or whose hand-off waits for a
+  stopped session
+- a stuck pair, on its worker
+- a failed run on a repo's default branch that holds a stuck pair back: one
+  item for the project per failed run, on no agent, however many pairs it holds
 
 A pull request that GitHub has not confirmed yet is not listed: the app checks
 it again by itself.
@@ -1096,6 +1175,9 @@ The window contains terminals that run as you, so:
   session's own brief, then finishes its turn. `e2e/flow.spec.ts` uses this
   for the whole flow: the button path through a round of changes, the auto
   path held back by a blocker in another repo, and a question that needs you.
+  `e2e/fixes.spec.ts` and `e2e/stuck.spec.ts` cover failed checks after an
+  approval and a stuck pair; an end-to-end run can shorten the stuck wait with
+  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and
@@ -1190,8 +1272,11 @@ them.
 - **A librarian** that keeps a project wiki the agents report to and ask
   (issue #31).
 - **Reports for project roles**, and a roles folder per project.
-- **Stall badge and nudge buttons:** flag a pair that has reported nothing for a
-  while and offer "nudge worker" and "nudge reviewer".
+- **Stall badge and nudge buttons:** partly built by #88: a pair with an open
+  pull request that cannot merge, whose agents are all idle and that nobody
+  acts on, is shown as stuck and needs you. Left: a pair stalled before its
+  pull request exists, a session busy for a long time with no report, and the
+  "nudge worker" and "nudge reviewer" buttons.
 - **A guard** that blocks a session from editing files outside its checkout.
 - **"Start a fix"** for a red default branch, and **"rebuild from scratch"** for
   a slot.

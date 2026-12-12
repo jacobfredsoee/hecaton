@@ -24,6 +24,11 @@ const HOLDING: Partial<Record<PairDescription['phase'], string>> = {
   'round limit': 'The round limit is reached.'
 }
 
+/** Whether a pair's phase is one that needs you, and holds auto-merge back. */
+export function needsYouPhase(phase: PairDescription['phase']): boolean {
+  return HOLDING[phase] !== undefined
+}
+
 export function decideAutoMerge(state: AutoMergeState): AutoMergeDecision {
   const hold = (reason: string): AutoMergeDecision => ({ merge: false, reason })
   if (!state.autoMerge) return hold('Auto-merge is off.')

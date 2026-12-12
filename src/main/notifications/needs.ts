@@ -15,6 +15,9 @@ const PERMISSION_BODY = 'Open its terminal to answer it.'
 export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
   const items: NeedItem[] = []
   for (const { projectId, projectName, view } of projects) {
+    // A failing default branch is one item per failed run, for the whole
+    // project, however many pairs it holds back (#88).
+    const mainFailures = new Map<string, { repo: string; reason: string; held: string[] }>()
     // Your own chats: only a permission prompt needs you.
     for (const agent of view.agents) {
       if (agent.badge !== 'permission prompt') continue
@@ -130,6 +133,45 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           body: pair.attention.message
         })
       }
+      if (pair.attention?.kind === 'checks-limit') {
+        add({
+          key: `${projectId} ${pair.pairId} checks-limit`,
+          kind: 'checks-limit',
+          sessionId: firstSession,
+          title: `${heading}: checks keep failing`,
+          body: pair.attention.message
+        })
+      }
+
+      // Stuck: a gate holds it back and nobody acts on it (#88).
+      const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+      if (stuck?.gate === 'main-healthy') {
+        const key = `${projectId} main-failed ${pair.repo} ${stuck.link ?? ''}`
+        const failure = mainFailures.get(key) ?? { repo: pair.repo, reason: stuck.reason, held: [] }
+        failure.held.push(
+          pair.merge?.pullRequest ? `PR #${pair.merge.pullRequest.number}` : `#${pair.issueNumber}`
+        )
+        mainFailures.set(key, failure)
+      } else if (stuck) {
+        add({
+          key: `${projectId} ${pair.pairId} stuck ${stuck.gate}`,
+          kind: 'stuck',
+          sessionId: firstSession,
+          title: `${heading}: stuck`,
+          body: `Nobody is acting on it. ${stuck.label}: ${stuck.reason}`
+        })
+      }
+    }
+
+    for (const [key, { repo, reason, held }] of mainFailures) {
+      items.push({
+        key,
+        projectId,
+        kind: 'main-failed',
+        sessionId: null,
+        title: `${projectName}: ${repo} cannot merge`,
+        body: `${reason} It holds back ${held.join(', ')}, and no agent in a pair can fix it.`
+      })
     }
   }
   return items

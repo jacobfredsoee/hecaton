@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { TeamEvent } from '../events/log'
-import { decideTeam, type TeamAgentFacts, type TeamState } from './team'
+import {
+  CHECK_FIX_LIMIT,
+  checksFailedOnHead,
+  decideTeam,
+  type PullRequestHead,
+  type TeamAgentFacts,
+  type TeamState
+} from './team'
 
 const T0 = Date.UTC(2026, 11, 11, 18, 0, 0)
 let clock = 0
@@ -68,6 +75,8 @@ function state(change: Partial<TeamState>): TeamState {
     pullRequest: 'unavailable',
     sessionsKnown: true,
     now: T0 + 60_000,
+    defaultBranch: 'main',
+    head: null,
     ...change
   }
 }
@@ -355,5 +364,204 @@ describe('decideTeam: the round limit', () => {
     )
     expect(d.attention?.kind).toBe('round-limit')
     expect(d.deliver.map((handoff) => handoff.source.split(' ')[0])).toEqual(['reviewer-1'])
+  })
+})
+
+describe('decideTeam: fixes the app asks for (#88)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
+    number: 12,
+    open: true,
+    sha: SHA1,
+    checksFailed: false,
+    conflicting: false,
+    ...change
+  })
+  const both = [worker({ session: idle }), started({ session: idle })]
+  /** The pull request on SHA1, approved by the reviewer, and that hand-off delivered. */
+  function approved(): TeamEvent[] {
+    clock = 0
+    const events = [
+      report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('reviewer-1', 'verdict', { verdict: 'approve', sha: SHA1.slice(0, 7) })
+    ]
+    events.push(
+      app('handoff-delivered', {
+        source: `reviewer-1 verdict ${events[1]?.line.time}`,
+        to: 'worker-1'
+      })
+    )
+    return events
+  }
+  const delivered = (source: string | undefined) =>
+    app('handoff-delivered', { source, to: 'worker-1' })
+  /** The worker pushes a new head, and the reviewer approves it: both hand-offs delivered. */
+  function pushAndApprove(events: TeamEvent[], sha: string): void {
+    events.push(report('worker-1', 'pr-updated', { pr: 12, sha }))
+    events.push(
+      app('handoff-delivered', {
+        source: `worker-1 pr-updated ${events.at(-1)?.line.time}`,
+        to: 'reviewer-1'
+      })
+    )
+    events.push(report('reviewer-1', 'verdict', { verdict: 'approve', sha }))
+    events.push(delivered(`reviewer-1 verdict ${events.at(-1)?.line.time}`))
+  }
+  /** Only the fixes the app asks for. */
+  const fixes = (d: { deliver: { source: string }[] }) =>
+    d.deliver.map(({ source }) => source).filter((source) => source.startsWith('app '))
+
+  it('tells the worker once per head commit that its checks failed', () => {
+    const events = approved()
+    const d = decideTeam(state({ events, agents: both, head: head({ checksFailed: true }) }))
+    expect(d.deliver).toEqual([
+      {
+        source: `app checks-failed 12 ${SHA1}`,
+        to: 'worker-1',
+        sessionId: 'w1',
+        line: 'Checks failed on PR #12. Read them and fix.'
+      }
+    ])
+    events.push(delivered(d.deliver[0]?.source))
+    expect(
+      decideTeam(state({ events, agents: both, head: head({ checksFailed: true }) })).deliver
+    ).toEqual([])
+  })
+
+  it('tells the worker once per head commit that the pull request conflicts', () => {
+    const events = approved()
+    const d = decideTeam(
+      state({ events, agents: both, head: head({ conflicting: true }), defaultBranch: 'trunk' })
+    )
+    expect(d.deliver.map(({ source, line }) => [source, line])).toEqual([
+      [`app conflict 12 ${SHA1}`, 'PR #12 conflicts with trunk. Update your branch and push.']
+    ])
+    events.push(delivered(d.deliver[0]?.source))
+    expect(
+      decideTeam(state({ events, agents: both, head: head({ conflicting: true }) })).deliver
+    ).toEqual([])
+    // A new head that conflicts again is a new hand-off.
+    pushAndApprove(events, SHA2)
+    expect(
+      decideTeam(
+        state({ events, agents: both, head: head({ sha: SHA2, conflicting: true }) })
+      ).deliver.map(({ source }) => source)
+    ).toEqual([`app conflict 12 ${SHA2}`])
+  })
+
+  it('delivers both a verdict and failed checks on the same head, the verdict first', () => {
+    const events = approved().slice(0, 2)
+    const run = () =>
+      decideTeam(state({ events, agents: both, head: head({ checksFailed: true }) })).deliver
+    const first = run()
+    expect(first.map(({ line }) => line)).toEqual([
+      'The reviewer posted a verdict on PR #12. Read it and continue.'
+    ])
+    events.push(delivered(first[0]?.source))
+    expect(run().map(({ line }) => line)).toEqual(['Checks failed on PR #12. Read them and fix.'])
+  })
+
+  it('waits while the head handed over is not reviewed, or a reviewer is at work', () => {
+    clock = 0
+    const failed = head({ checksFailed: true })
+    const opened = [report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+    // No verdict yet: the reviewer may be using the checkout.
+    expect(decideTeam(state({ events: opened, agents: both, head: failed })).deliver).toEqual([])
+    // A verdict on an older commit does not count.
+    const events = approved()
+    events.push(report('worker-1', 'pr-updated', { pr: 12, sha: SHA2 }))
+    const later = head({ sha: SHA2, checksFailed: true })
+    const d = decideTeam(state({ events, agents: both, head: later }))
+    expect(d.deliver.map(({ to, line }) => [to, line])).toEqual([
+      ['reviewer-1', 'The worker pushed new commits to PR #12. Review the new head.']
+    ])
+    // Reviewed, but the reviewer is busy again.
+    events.push(report('reviewer-1', 'verdict', { verdict: 'approve', sha: SHA2 }))
+    const reviewing = [worker({ session: idle }), started({ session: busy })]
+    expect(fixes(decideTeam(state({ events, agents: reviewing, head: later })))).toEqual([])
+    // Once the reviewer rests, the verdict goes first and the fix next.
+    const verdictFirst = decideTeam(state({ events, agents: both, head: later })).deliver.filter(
+      ({ to }) => to === 'worker-1'
+    )
+    expect(verdictFirst.map(({ source }) => source.split(' ')[1])).toEqual(['verdict'])
+    events.push(delivered(verdictFirst[0]?.source))
+    expect(fixes(decideTeam(state({ events, agents: both, head: later })))).toEqual([
+      `app checks-failed 12 ${SHA2}`
+    ])
+  })
+
+  it('asks for no fix while checks still run, or for a closed or other pull request', () => {
+    const events = approved()
+    for (const change of [
+      { checksFailed: false },
+      { checksFailed: true, open: false },
+      { checksFailed: true, number: 13 }
+    ]) {
+      expect(decideTeam(state({ events, agents: both, head: head(change) })).deliver).toEqual([])
+    }
+    expect(decideTeam(state({ events, agents: both, head: null })).deliver).toEqual([])
+  })
+
+  it('needs you instead of a fourth hand-off for failed checks on one pull request', () => {
+    const events = approved()
+    const shas = ['c1', 'c2', 'c3', 'c4'].map((prefix) => prefix.padEnd(40, '0'))
+    for (const [index, sha] of shas.entries()) {
+      if (index > 0) pushAndApprove(events, sha)
+      const d = decideTeam(state({ events, agents: both, head: head({ sha, checksFailed: true }) }))
+      if (index < CHECK_FIX_LIMIT) {
+        expect(d.deliver.map(({ source }) => source)).toEqual([`app checks-failed 12 ${sha}`])
+        expect(d.attention).toBeNull()
+        events.push(delivered(d.deliver[0]?.source))
+      } else {
+        expect(d.deliver).toEqual([])
+        expect(d.attention).toEqual({
+          kind: 'checks-limit',
+          message:
+            'Checks failed on PR #12 again, after 3 hand-offs to fix them. No more are delivered for them. Read the checks and decide how to go on.'
+        })
+      }
+    }
+    // A conflict is still handed off, and is no review round.
+    const d = decideTeam(
+      state({ events, agents: both, head: head({ sha: shas[3], conflicting: true }) })
+    )
+    expect(d.deliver.map(({ source }) => source)).toEqual([`app conflict 12 ${shas[3]}`])
+    expect(d.attention).toBeNull()
+  })
+
+  it('hands off no fix once the round limit is reached', () => {
+    clock = 0
+    const events = [opened()]
+    for (let round = 0; round < 3; round++) {
+      events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }))
+    }
+    const d = decideTeam(
+      state({ events, agents: both, head: head({ sha: 'aaa1111', checksFailed: true }) })
+    )
+    expect(fixes(d)).toEqual([])
+    expect(d.attention?.kind).toBe('round-limit')
+  })
+})
+
+describe('checksFailedOnHead', () => {
+  const run = (bucket: 'pass' | 'fail' | 'pending' | 'cancel' | 'skipping') => ({
+    name: bucket,
+    bucket,
+    state: '',
+    workflow: 'CI',
+    url: ''
+  })
+  it('is true only once every check finished and one failed or was cancelled', () => {
+    const summary = (...buckets: Parameters<typeof run>[0][]) => ({
+      summary: 'failed' as const,
+      requiredOnly: false,
+      checks: buckets.map(run)
+    })
+    expect(checksFailedOnHead(summary('pass', 'fail'))).toBe(true)
+    expect(checksFailedOnHead(summary('cancel', 'skipping'))).toBe(true)
+    expect(checksFailedOnHead(summary('fail', 'pending'))).toBe(false)
+    expect(checksFailedOnHead(summary('pass', 'skipping'))).toBe(false)
+    expect(checksFailedOnHead(null)).toBe(false)
   })
 })

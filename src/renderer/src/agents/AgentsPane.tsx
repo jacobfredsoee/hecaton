@@ -170,6 +170,7 @@ export function AgentsPane({
           {error ?? view?.error}
         </p>
       ) : null}
+      {view ? <MainFailures pairs={view.pairs} /> : null}
       {view?.trust ? (
         <div className="agent-item">
           <button
@@ -242,6 +243,51 @@ export function AgentsPane({
   )
 }
 
+/**
+ * A failing default branch that holds pairs back (#88), said once for the
+ * project per failed run: no agent in a pair can fix it.
+ */
+function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | null {
+  const failures = new Map<
+    string,
+    { repo: string; reason: string; link?: string; held: string[] }
+  >()
+  for (const pair of pairs) {
+    const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+    if (stuck?.gate !== 'main-healthy') continue
+    const key = `${pair.repo} ${stuck.link ?? ''}`
+    const failure = failures.get(key) ?? {
+      repo: pair.repo,
+      reason: stuck.reason,
+      ...(stuck.link ? { link: stuck.link } : {}),
+      held: []
+    }
+    failure.held.push(
+      pair.merge?.pullRequest ? `PR #${pair.merge.pullRequest.number}` : `#${pair.issueNumber}`
+    )
+    failures.set(key, failure)
+  }
+  if (failures.size === 0) return null
+  return (
+    <>
+      {[...failures].map(([key, failure]) => (
+        <p key={key} className="agents-error" role="alert">
+          {failure.repo}: {failure.reason} It holds back {failure.held.join(', ')}, and no agent in
+          a pair can fix it.
+          {failure.link ? (
+            <>
+              {' '}
+              <a href={failure.link} target="_blank" rel="noreferrer">
+                Open the run
+              </a>
+            </>
+          ) : null}
+        </p>
+      ))}
+    </>
+  )
+}
+
 /** A pair's agents, under its issue, with Stop for the whole pair. */
 function PairGroup({
   pair,
@@ -282,6 +328,9 @@ function PairGroup({
           #{pair.issueNumber} {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
+        {pair.status === 'running' && pair.merge?.stuck ? (
+          <span className="pair-stuck">stuck</span>
+        ) : null}
         {pair.status === 'merged' || pair.status === 'done' ? (
           <span className="pair-merged">{pair.status === 'done' ? 'Done' : 'Merged'}</span>
         ) : (

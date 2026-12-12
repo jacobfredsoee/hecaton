@@ -410,4 +410,70 @@ describe('computeGates', () => {
       expect(gateOf('main-healthy', { pipeline, defaultBranch: 'trunk' })).toEqual({ open, reason })
     })
   })
+
+  describe('what is still in progress, and the run to open (#88)', () => {
+    const closed = (change: Partial<GatesInput>) =>
+      computeGates(input(change))
+        .filter((gate) => !gate.open)
+        .map(({ name, inProgress, link }) => ({ name, inProgress, link }))
+
+    it('marks a gate in progress while something under way will settle it', () => {
+      const running: ChecksSummary = {
+        ...passed,
+        summary: 'running',
+        checks: [run('CI', 'pending')]
+      }
+      expect(closed({ checks: running })).toEqual([
+        { name: 'checks', inProgress: true, link: undefined }
+      ])
+      const failedRunning: ChecksSummary = {
+        ...passed,
+        summary: 'failed',
+        checks: [run('Lint', 'fail'), run('CI', 'pending')]
+      }
+      expect(closed({ checks: failedRunning })[0]?.inProgress).toBe(true)
+      expect(closed({ pullRequest: { ...pr, conflicts: 'unknown' } })[0]?.inProgress).toBe(true)
+      const none: ChecksSummary = { summary: 'none', requiredOnly: false, checks: [] }
+      expect(closed({ checks: none, headSeenAt: NOW })[0]?.inProgress).toBe(true)
+    })
+
+    it('leaves a gate nobody is settling plain: failed checks, a conflict, a review', () => {
+      const failed: ChecksSummary = { ...passed, summary: 'failed', checks: [run('Lint', 'fail')] }
+      expect(closed({ checks: failed })).toEqual([
+        { name: 'checks', inProgress: undefined, link: undefined }
+      ])
+      expect(closed({ pullRequest: { ...pr, conflicts: 'conflicting' } })[0]?.inProgress).toBe(
+        undefined
+      )
+      expect(closed({ events: [] })[0]).toMatchObject({ name: 'approved', inProgress: undefined })
+    })
+
+    it('counts a blocker as in hand only while a running pair works on every open one', () => {
+      const blockers: BlockerView[] = [
+        { key: 'o/app#5', url: '', state: 'open', unreadable: false },
+        { key: 'o/lib#2', url: '', state: 'open', unreadable: false }
+      ]
+      expect(closed({ blockers, activeIssues: new Set(['o/app#5']) })[0]?.inProgress).toBe(
+        undefined
+      )
+      expect(
+        closed({ blockers, activeIssues: new Set(['o/app#5', 'o/lib#2']) })[0]?.inProgress
+      ).toBe(true)
+    })
+
+    it('links the default branch run on GitHub, and nothing else', () => {
+      const url = 'https://github.com/o/app/actions/runs/42'
+      expect(closed({ pipeline: { status: 'failed', headSha: 'a', url } })).toEqual([
+        { name: 'main-healthy', inProgress: undefined, link: url }
+      ])
+      expect(closed({ pipeline: { status: 'running', headSha: 'a', url } })).toEqual([
+        { name: 'main-healthy', inProgress: true, link: url }
+      ])
+      for (const other of ['javascript:alert(1)', 'https://evil.example/runs/1', 'u']) {
+        expect(
+          closed({ pipeline: { status: 'failed', headSha: 'a', url: other } })[0]?.link
+        ).toBeUndefined()
+      }
+    })
+  })
 })

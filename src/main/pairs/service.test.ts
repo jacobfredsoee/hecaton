@@ -1134,3 +1134,99 @@ describe('PairService: a pull request with no checks at all (decided on #20)', (
     expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'squash', headSha: 'aaa1111' }])
   })
 })
+
+describe('PairService: when the pull request cannot merge (#88)', () => {
+  /** A pair whose pull request on aaa1111 is approved, with the hand-off read by the worker. */
+  async function approved(): Promise<{ worker: string; reviewer: string }> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    forge.checks.set('o/app#12', {
+      summary: 'running',
+      requiredOnly: true,
+      checks: [{ name: 'e2e', bucket: 'pending', state: 'IN_PROGRESS', workflow: 'CI', url: '' }]
+    })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('worker-1', 'waiting')
+    await service.reconcile('p')
+    const [record] = await service.records('p')
+    const worker = record?.agents[0]?.sessionId ?? ''
+    const reviewer = record?.agents[1]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await report('reviewer-1', 'waiting')
+    runner.update(worker, { status: 'idle' })
+    runner.update(reviewer, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed.map(({ line }) => line)).toEqual([
+      'The reviewer posted a verdict on PR #12. Read it and continue.'
+    ])
+    // The worker reads the approval and stops, as its role says.
+    runner.update(worker, { status: 'idle' })
+    return { worker, reviewer }
+  }
+
+  it('tells the worker once when the checks on the approved head fail', async () => {
+    const { worker } = await approved()
+    clock += 30_000
+    await service.reconcile('p')
+    expect(typed).toHaveLength(1)
+
+    forge.checks.set('o/app#12', {
+      summary: 'failed',
+      requiredOnly: true,
+      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
+    })
+    clock += 30_000
+    await service.reconcile('p')
+    expect(typed.at(-1)).toEqual({
+      sessionId: worker,
+      line: 'Checks failed on PR #12. Read them and fix.'
+    })
+    expect((await events('pair-1')).at(-1)?.line).toMatchObject({
+      type: 'handoff-delivered',
+      source: 'app checks-failed 12 aaa1111',
+      to: 'worker-1'
+    })
+
+    // Once per head commit.
+    runner.update(worker, { status: 'idle' })
+    clock += 30_000
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(typed).toHaveLength(2)
+  })
+
+  it('shows a pair as stuck once a gate has been closed for a few minutes with nobody acting', async () => {
+    serviceOptions.stuckAfterMs = 60_000
+    service = followed(new PairService(serviceOptions), eventCache)
+    // The app stamps its own events with the real time: this test's clock starts there.
+    clock = Date.now()
+    await approved()
+    const url = 'https://github.com/o/app/actions/runs/42'
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'e2e', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url })
+    clock += 30_000
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()
+
+    clock += 61_000
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.stuck).toMatchObject({
+      gate: 'main-healthy',
+      reason: 'The latest run on main failed.',
+      link: url
+    })
+    // No hand-off for it: nobody in the pair can fix the default branch.
+    expect(typed).toHaveLength(1)
+
+    // An agent at work is someone acting on it.
+    const [record] = await service.records('p')
+    runner.update(record?.agents[0]?.sessionId ?? '', { status: 'busy' })
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()
+  })
+})

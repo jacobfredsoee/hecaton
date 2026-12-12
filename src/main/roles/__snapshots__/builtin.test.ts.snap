@@ -299,12 +299,40 @@ If it fails, it says what to fix. Fix it and run it again.
      node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef waiting
      \`\`\`
 
-   - **Approved:** stop. The app merges.
+   - **Approved:** stop. The app merges. If the pull request still cannot
+     merge, the app brings you back with one of the lines in steps 7 and 8.
 
    After 3 rounds of requested changes the app sends no more
    hand-offs and asks the human.
 
-7. If the work needs a change in another repository, file an issue there, add
+7. When the checks on your pull request's head commit have failed, the app
+   types this line to you: "Checks failed on PR #<number>. Read them and fix."
+   Read the failing checks and their logs, with
+   \`gh pr checks <number> --repo fredsoe-io/memini\` and then
+   \`gh run view <run id> --repo fredsoe-io/memini --log-failed\`. Fix the cause, run the
+   pre-PR checks and push. Report as you go, with the new head, then wait and
+   stop:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef implementing
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef checks
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef pr-updated --pr <number> --sha <new head commit>
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef waiting
+   \`\`\`
+
+   After three of these lines for one pull request, the app asks the human
+   instead.
+
+8. When your pull request conflicts with \`main\`, the app types:
+   "PR #<number> conflicts with main. Update your branch and push."
+   Merge \`origin/main\` into your branch (fetch first, and do not
+   rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
+   report the new head, then wait and stop, as in step 7.
+
+   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   head as usual.
+
+9. If the work needs a change in another repository, file an issue there, add
    a line \`Blocked by <owner>/<repo>#<number>\` to this issue's body, report it,
    and stop:
 

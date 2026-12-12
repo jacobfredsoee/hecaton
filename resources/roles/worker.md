@@ -92,12 +92,40 @@ If it fails, it says what to fix. Fix it and run it again.
      {{report}} waiting
      ```
 
-   - **Approved:** stop. The app merges.
+   - **Approved:** stop. The app merges. If the pull request still cannot
+     merge, the app brings you back with one of the lines in steps 7 and 8.
 
    After {{maxRounds}} rounds of requested changes the app sends no more
    hand-offs and asks the human.
 
-7. If the work needs a change in another repository, file an issue there, add
+7. When the checks on your pull request's head commit have failed, the app
+   types this line to you: "Checks failed on PR #<number>. Read them and fix."
+   Read the failing checks and their logs, with
+   `gh pr checks <number> --repo {{repo}}` and then
+   `gh run view <run id> --repo {{repo}} --log-failed`. Fix the cause, run the
+   pre-PR checks and push. Report as you go, with the new head, then wait and
+   stop:
+
+   ```sh
+   {{report}} implementing
+   {{report}} checks
+   {{report}} pr-updated --pr <number> --sha <new head commit>
+   {{report}} waiting
+   ```
+
+   After three of these lines for one pull request, the app asks the human
+   instead.
+
+8. When your pull request conflicts with `{{defaultBranch}}`, the app types:
+   "PR #<number> conflicts with {{defaultBranch}}. Update your branch and push."
+   Merge `origin/{{defaultBranch}}` into your branch (fetch first, and do not
+   rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
+   report the new head, then wait and stop, as in step 7.
+
+   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   head as usual.
+
+9. If the work needs a change in another repository, file an issue there, add
    a line `Blocked by <owner>/<repo>#<number>` to this issue's body, report it,
    and stop:
 
