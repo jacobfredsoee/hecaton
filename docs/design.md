@@ -374,7 +374,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 
 | Module | Responsibility |
 | --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment. |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment, keeping the Mac awake. |
 | `projects` | The project registry, repo discovery, per-project settings. |
 | `forge` | Interface `Forge` for issues, pull requests, checks, reviews, merging. One implementation: `GhCliForge`. |
 | `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
@@ -382,6 +382,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 | `events` | The event log: the report command, reading, following. |
 | `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
 | `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
+| `keep-awake` | The keep-awake toggle (#114): whether its process runs, and what is kept in `keep-awake.json`. |
 | `ipc` | The typed contract between main process and window. |
 
 **Rules**
@@ -393,6 +394,16 @@ Electron has two sides. The **main process** does all the work. The **window**
   session list and GitHub, and takes the next step. Running it twice does
   nothing extra. That is what makes restart recovery work.
 - The window holds no truth. It renders what the main process sends.
+
+**Keep awake (#114).** With the toggle on ([section 16](#16-the-window)),
+`platform` starts `caffeinate -i -w <the app's process id>`, found on the
+command PATH, with an argument array, and nothing else starts or stops it. `-i` stops the Mac from
+going to sleep when it is idle; the display can still turn off and lock. `-w`
+makes it end by itself when the app's process ends, so a crash or a forced
+quit never leaves the Mac kept awake. Off, or on a normal quit, the app stops
+it. `KeepAwakeService` in `keep-awake` holds the state: it reports on only
+once the process runs, and when the process ends without being stopped, the
+toggle turns off. The window sends on or off and draws what comes back.
 
 ## 6. Data on disk
 
@@ -413,6 +424,7 @@ end-to-end tests do.
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
+| `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
@@ -458,6 +470,13 @@ also comes as an event, such as output held while the page loaded, is written
 once. A terminal that is not on screen takes the size its program was last
 given, so the replay draws as the program drew it. A reload keeps no
 development terminal tab: those live in the window only.
+
+**Keep awake across a restart (#114).** `keep-awake.json` says what the
+toggle shows, and changes when you turn it on or off, when `caffeinate` ends
+by itself, and when it cannot start. A quit is the exception: it ends the
+process and leaves the file as it is, so a toggle that was on when the app
+quit is turned on again when it starts. The pure `startsOnLaunch` decides,
+from the file and whether the computer can be kept awake.
 
 **Per-project settings**
 
@@ -1331,7 +1350,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
-    [chat]
+    [chat]                                                                [cup]
  Model  opus
  Effort high
 -----------+------------------------------------+------------------------------
@@ -1366,9 +1385,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   SVG, named "New chat" for its tooltip and screen readers. It starts a chat,
   as New agent > Chat does, listed as "Chat N" and selected. While it starts
   the icon is busy and a second click does nothing; with no project it and its
-  choices are disabled. The bar's right end is kept for toggles, the first
-  being keep-awake (#114). The worker, the reviewer and other types follow the
-  roles round.
+  choices are disabled. The bar's right end holds toggles for the whole
+  app, the first being **Keep awake** (#114, below). The worker, the reviewer
+  and other types follow the roles round.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats and agents started with your roles
@@ -1410,6 +1429,33 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   when it starts: "#113 starts after #111 and #103 are closed." A blocked
   issue's two starts are under its blockers, so its title keeps the row's
   width.
+
+**Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
+the Mac awake, so agents keep working while you are away and the Mac does not
+doze off in the middle of a pair.
+
+- It is a toggle button named "Keep awake". On and off differ in shape, not
+  only in colour: on, a filled cup with steam, on the selection's background
+  with an accent outline; off, an outline cup with no steam.
+- Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
+  then "Closing the lid still puts it to sleep.", and why it turned off or
+  could not start, if it did.
+- On, the app runs `caffeinate -i -w <its process id>`; off, it stops it
+  ([section 5](#5-architecture)). The cup shows whether `caffeinate` really
+  runs: if it ends by itself, the cup turns off.
+- It works for the whole app, not one project, and is enabled whether or not a
+  project is selected. Off by default, and kept across restarts in
+  `keep-awake.json` ([section 6](#6-data-on-disk)).
+- `caffeinate` exists only on macOS. Elsewhere the toggle is hidden. Windows
+  support can come later through the same platform code.
+- What it cannot do: a MacBook still sleeps when you close the lid, unless it
+  is on power with an external display connected. That is how macOS works,
+  and `caffeinate -i` does not change it, so the tooltip says so.
+- Checked by hand on macOS 26.6 on 2026-12-12, on the built app: turned on,
+  `pmset -g assertions` lists `pid <n>(caffeinate): PreventUserIdleSystemSleep
+  named: "caffeinate command-line tool"`, "caffeinate asserting on behalf of
+  Process ID <the app's>". Turned off, after a normal quit, and after
+  `kill -9` of the app, the process and the assertion are gone.
 
 **What runs where (#82).** A project's tab shows a small ring when something
 runs in it, so you see which projects have work in progress without opening
@@ -1689,6 +1735,11 @@ The window contains terminals that run as you, so:
   `e2e/early-output.spec.ts` can have a terminal print before the window
   listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
   answer is on its way, and checks that each line shows once (#118).
+  `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
+  `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
+  real one with `-w`, ends when the app does (#114). Since CI runs on Linux,
+  where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
+  with `HECATON_E2E=1`) says whether it is available.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

@@ -14,6 +14,7 @@ import { SlotManager } from '../checkouts/slots'
 import { PairService } from '../pairs/service'
 import { appPaths } from '../platform/paths'
 import { LayoutStore } from '../layout/store'
+import { KeepAwakeService } from '../keep-awake/service'
 import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
@@ -31,7 +32,12 @@ const discovery = {
 }
 
 function setup(
-  options: { development?: boolean; spawn?: PtySpawner; picked?: string | null } = {}
+  options: {
+    development?: boolean
+    spawn?: PtySpawner
+    picked?: string | null
+    keepAwakeSupported?: boolean
+  } = {}
 ) {
   const fake = fakePtySpawner()
   const terminals = new TerminalManager(options.spawn ?? fake.spawn, {
@@ -91,6 +97,7 @@ function setup(
     }
   })
   const dataDir = mkdtempSync(join(tmpdir(), 'hecaton-pairs-h-'))
+  const awake = { started: 0, stopped: 0 }
   const pairs = new PairService({
     paths: appPaths(dataDir),
     runner,
@@ -130,11 +137,26 @@ function setup(
     }),
     activity: new ActivityService({ collect: () => [], onChange: () => {} }),
     usage: new UsageService({ dir: join(dataDir, 'usage'), onChange: () => {} }),
-    layout: new LayoutStore(join(dataDir, 'layout.json'))
+    layout: new LayoutStore(join(dataDir, 'layout.json')),
+    keepAwake: new KeepAwakeService({
+      file: join(dataDir, 'keep-awake.json'),
+      supported: options.keepAwakeSupported ?? true,
+      // Stands in for caffeinate: it runs until it is stopped.
+      start: async () => {
+        awake.started += 1
+        return {
+          pid: 1234,
+          command: 'caffeinate',
+          stop: () => (awake.stopped += 1),
+          onExit: () => {}
+        }
+      },
+      onChange: () => {}
+    })
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started, forge, issues, runner, agents, projects, pairs }
+  return { request, started: fake.started, forge, issues, runner, agents, projects, pairs, awake }
 }
 
 describe('app.getInfo', () => {
@@ -234,6 +256,47 @@ describe('terminal requests', () => {
       ok: false,
       error: { code: 'invalid-argument' }
     })
+  })
+})
+
+describe('keep awake requests', () => {
+  it('starts off, and turns on and off', async () => {
+    const { request, awake } = setup()
+    const off = { supported: true, on: false, problem: null }
+    expect(await request('keepAwake.get')).toEqual({ ok: true, value: off })
+    expect(await request('keepAwake.set', { on: true })).toEqual({
+      ok: true,
+      value: { ...off, on: true }
+    })
+    expect(awake).toEqual({ started: 1, stopped: 0 })
+    expect(await request('keepAwake.set', { on: false })).toEqual({ ok: true, value: off })
+    expect(awake).toEqual({ started: 1, stopped: 1 })
+  })
+
+  it('is not available where it is not supported', async () => {
+    const { request, awake } = setup({ keepAwakeSupported: false })
+    expect(await request('keepAwake.get')).toEqual({
+      ok: true,
+      value: { supported: false, on: false, problem: null }
+    })
+    expect(await request('keepAwake.set', { on: true })).toMatchObject({
+      ok: false,
+      error: { code: 'not-available' }
+    })
+    expect(awake.started).toBe(0)
+  })
+
+  it.each([
+    ['no argument', undefined],
+    ['a string', { on: 'true' }],
+    ['an extra field', { on: true, forever: true }]
+  ])('rejects %s', async (_name, arg) => {
+    const { request, awake } = setup()
+    expect(await request('keepAwake.set', arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+    expect(awake.started).toBe(0)
   })
 })
 

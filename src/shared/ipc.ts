@@ -5,6 +5,7 @@
 
 import type { AgentTypeId } from './agent-types'
 import type { Effort } from './effort'
+import type { KeepAwakeView } from './keep-awake'
 import type { UsageView } from './usage'
 import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
@@ -188,6 +189,13 @@ export interface Requests {
   'layout.get': { arg: undefined; result: PaneWidths }
   /** Keeps new chosen widths for the side panes. Returns what was kept. */
   'layout.setPaneWidths': { arg: PaneWidths; result: PaneWidths }
+  /** Whether the Mac is kept awake, and whether it can be (#114). One toggle for the whole app. */
+  'keepAwake.get': { arg: undefined; result: KeepAwakeView }
+  /**
+   * Turns keep awake on or off, and keeps that across a restart. Resolves once
+   * the process runs, or has stopped. Fails where it is not supported.
+   */
+  'keepAwake.set': { arg: { on: boolean }; result: KeepAwakeView }
 }
 
 export interface OpenTerminalArg {
@@ -234,6 +242,8 @@ export interface Events {
   'activity.changed': ActivityView
   /** The usage limits, whenever they change. */
   'usage.changed': UsageView
+  /** Keep awake, whenever it turns on or off, also when its process ends by itself (#114). */
+  'keepAwake.changed': KeepAwakeView
   /** A notification was clicked: show this agent's terminal. Its project is selected already. */
   'needs.open': { projectId: string; sessionId: string | null }
 }

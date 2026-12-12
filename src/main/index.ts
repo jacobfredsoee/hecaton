@@ -23,6 +23,8 @@ import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { LayoutStore } from './layout/store'
+import { KeepAwakeService } from './keep-awake/service'
+import { caffeinateStarter, keepAwakeSupported } from './platform/keep-awake'
 import { createHandlers } from './ipc/handlers'
 import {
   ensurePrivateDir,
@@ -469,6 +471,20 @@ void app.whenReady().then(async () => {
   const layout = new LayoutStore(paths.layoutFile)
   await layout.load().catch((error: unknown) => console.error('Loading the layout failed:', error))
 
+  // Keep awake (#114): on again if it was on when the app quit. Not waited
+  // for: the toggle turns on in the window once caffeinate runs.
+  const keepAwake = new KeepAwakeService({
+    file: paths.keepAwakeFile,
+    supported: keepAwakeAvailable(),
+    start: caffeinateStarter(),
+    onChange: (view) => emitEvent('keepAwake.changed', view)
+  })
+  void keepAwake
+    .load()
+    .catch((error: unknown) => console.error('Loading keep awake failed:', error))
+  // A normal quit ends caffeinate too; `-w` ends it when the app is killed.
+  app.on('will-quit', () => keepAwake.quit())
+
   const page = appPage()
   registerIpc(
     createHandlers({
@@ -485,6 +501,7 @@ void app.whenReady().then(async () => {
       activity,
       usage,
       layout,
+      keepAwake,
       roleList: () =>
         roleLibrary.roles.roles.map(({ name, title, model, effort }) => ({
           name,
@@ -525,6 +542,18 @@ void app.whenReady().then(async () => {
   // Repos may have been added, removed or moved since the last run.
   void store.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
 })
+
+/**
+ * Whether the keep-awake toggle is shown: on macOS. An end-to-end run can say
+ * so itself with `HECATON_E2E_KEEP_AWAKE` (1 or 0), so CI on Linux turns it on
+ * and off against the fake caffeinate (#114).
+ */
+function keepAwakeAvailable(): boolean {
+  const forTest = launchedByTest() ? process.env['HECATON_E2E_KEEP_AWAKE'] : undefined
+  if (forTest === '1') return true
+  if (forTest === '0') return false
+  return keepAwakeSupported()
+}
 
 /** The issues a pair can be started on, from the issue list, with what decide() needs. */
 function issuesForPairs(view: {

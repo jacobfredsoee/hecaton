@@ -9,6 +9,8 @@ export interface AppPaths {
   projectsFile: string
   /** The window's layout: the widths of the side panes. */
   layoutFile: string
+  /** Whether the keep-awake toggle is on (#114). App-wide, not per project. */
+  keepAwakeFile: string
   /** The app's own log folder. */
   logsDir: string
   /** The pair records of one project. */
@@ -34,6 +36,7 @@ export function appPaths(root: string): AppPaths {
     root,
     projectsFile: join(root, 'projects.json'),
     layoutFile: join(root, 'layout.json'),
+    keepAwakeFile: join(root, 'keep-awake.json'),
     logsDir: join(root, 'logs'),
     usageDir: join(root, 'usage'),
     agentsDir: join(root, 'agents'),

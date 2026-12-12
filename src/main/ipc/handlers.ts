@@ -6,6 +6,7 @@ import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
+import type { KeepAwakeService } from '../keep-awake/service'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
 import type { ActivityService } from '../projects/activity'
@@ -43,6 +44,8 @@ export interface HandlerContext {
   usage: UsageService
   /** The chosen widths of the side panes (#75). */
   layout: LayoutStore
+  /** The keep-awake toggle (#114). */
+  keepAwake: KeepAwakeService
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
   /** The loaded roles, for choosing a model and effort per role. */
@@ -76,7 +79,8 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout } = context
+  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout, keepAwake } =
+    context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -332,6 +336,19 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'layout.setPaneWidths': {
       arg: paneWidthsArg,
       handle: (widths) => layout.setPaneWidths(widths)
+    },
+    'keepAwake.get': {
+      arg: z.undefined(),
+      handle: () => keepAwake.view()
+    },
+    'keepAwake.set': {
+      arg: z.strictObject({ on: z.boolean() }),
+      handle: ({ on }) => {
+        if (!keepAwake.view().supported) {
+          throw new IpcFailure('not-available', 'Keeping the computer awake needs macOS.')
+        }
+        return keepAwake.set(on)
+      }
     },
     'pairs.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),
