@@ -608,7 +608,7 @@ export class AgentService {
   private async startTalk(
     projectId: string,
     project: AgentProject,
-    repo: string | null,
+    part: string | null,
     issueNumber: number,
     issue: IssueKey,
     promptForTrust: boolean
@@ -637,7 +637,7 @@ export class AgentService {
       // forgotten, never a chat's or a role agent's, and a new talk starts.
       await store.forgetTalk(projectId, issue)
     }
-    const name = talkSessionName(projectId, repo, issueNumber)
+    const name = talkSessionName(projectId, part, issueNumber)
     return this.startInBaseFolder(
       projectId,
       { kind: 'talk', issueKey: issue },

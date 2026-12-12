@@ -14,16 +14,16 @@ export const TALK_WORD = 'talk'
 /**
  * A talk's session name: `hecaton-<project>-<number>-talk`, or
  * `hecaton-<project>-<repo>-<number>-talk` in a project with several repos,
- * as a pair agent's whose role is `talk`. `repo` is the part `repoPart` gives.
+ * as a pair agent's whose role is `talk`. `part` is what `repoPart` gives.
  * It ends in a word, so it is never a chat's (`hecaton-<project>-chat-<n>`) or
  * an own-role agent's (`hecaton-<project>-<role>-<n>`), which end in a number.
  */
 export function talkSessionName(
   projectId: string,
-  repo: string | null,
+  part: string | null,
   issueNumber: number
 ): string {
-  return pairSessionName(projectId, repo, issueNumber, TALK_WORD)
+  return pairSessionName(projectId, part, issueNumber, TALK_WORD)
 }
 
 /**

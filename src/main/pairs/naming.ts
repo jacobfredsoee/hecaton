@@ -26,15 +26,15 @@ export function repoPart(projectId: string, repo: string, repos: readonly string
 
 /**
  * `hecaton-<project>-<number>-<role>`, or `hecaton-<project>-<repo>-<number>-<role>`
- * with the repo part from `repoPart`. Lower case.
+ * with a repo part. `part` is what `repoPart` gives, already a slug. Lower case.
  */
 export function pairSessionName(
   projectId: string,
-  repo: string | null,
+  part: string | null,
   issueNumber: number,
   role: string
 ): string {
-  return `hecaton-${projectId}-${repo === null ? '' : `${repo}-`}${issueNumber}-${role}`
+  return `hecaton-${projectId}-${part === null ? '' : `${part}-`}${issueNumber}-${role}`
 }
 
 /** The agent id within its team, such as `worker-1`. */
