@@ -85,6 +85,39 @@ export function createEventEmitter<E>(send: (message: IpcEventMessage) => void) 
   }
 }
 
+/**
+ * Events on their way to the window's page. While the page loads nothing in it
+ * listens yet, and an event sent then is lost: a terminal attached at startup
+ * printed its first output into an empty window (#92). So events wait until the
+ * page has loaded, and then go out in the order they were sent.
+ */
+export interface EventOutbox {
+  send(message: IpcEventMessage): void
+  /** The page started loading: hold every event from now on. */
+  hold(): void
+  /** The page has loaded: send what was held, and then each event as it comes. */
+  release(): void
+}
+
+/** An outbox that delivers through `deliver`. It holds events until the first `release`. */
+export function createEventOutbox(deliver: (message: IpcEventMessage) => void): EventOutbox {
+  let held: IpcEventMessage[] | null = []
+  return {
+    send: (message) => {
+      if (held) held.push(message)
+      else deliver(message)
+    },
+    hold: () => {
+      held ??= []
+    },
+    release: () => {
+      const messages = held ?? []
+      held = null
+      for (const message of messages) deliver(message)
+    }
+  }
+}
+
 function failure(code: IpcErrorCode, message: string): { ok: false; error: IpcError } {
   return { ok: false, error: { code, message } }
 }

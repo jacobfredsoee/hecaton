@@ -15,7 +15,7 @@ import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
 import { RoleLibrary } from './roles/loader'
-import { emitEvent, registerIpc } from './ipc'
+import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
 import { IssueListService } from './forge/issue-list'
 import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
@@ -446,6 +446,7 @@ void app.whenReady().then(async () => {
     (url) => isAppPage(url, page)
   )
   const window = createMainWindow()
+  sendEventsOnceLoaded(window.webContents)
   shown.window = window
   app.on('second-instance', () => bringForward(window))
 

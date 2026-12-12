@@ -360,7 +360,10 @@ then starts with an empty one.
 start the app loads the projects and pair records, lists the sessions, reads
 each pair's event log from the start, and the reconciler goes on: a hand-off
 with a `handoff-delivered` event is not delivered again. Terminals attach again
-when an agent's project is selected.
+when an agent's project is selected. That can happen before the window has
+loaded, so the main process holds its events for the window until the page has
+loaded and then sends them in order: a terminal attached at start keeps its
+first output (#92).
 
 **Per-project settings**
 
