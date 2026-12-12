@@ -54,6 +54,8 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await first.page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = first.page.getByRole('dialog', { name: 'Project settings' })
     await expect(dialog.getByLabel('Maximum review rounds')).toHaveValue('3')
+    // No label is hidden by default (#77).
+    await expect(dialog.getByLabel('Hidden labels (comma-separated)')).toHaveValue('')
 
     // A wrong value is refused next to its field, and nothing is saved.
     await dialog.getByLabel('Pairs at once').fill('12')

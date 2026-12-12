@@ -54,7 +54,7 @@ describe('ProjectStore', () => {
       autoMerge: false,
       mergeMethod: 'squash',
       firstPairUsesMainCheckout: false,
-      hiddenLabels: ['needs:jacob'],
+      hiddenLabels: [],
       maxRounds: 3,
       roleModels: {}
     })
@@ -172,6 +172,38 @@ describe('ProjectStore', () => {
     await expect(second.setLabelFilter('nope', { only: [], hide: [] })).rejects.toThrow(
       UnknownProjectError
     )
+  })
+
+  it('keeps the stored settings of an existing project when a default changes', async () => {
+    // Saved while needs:jacob was hidden by default (#77). The app does not change it on its own.
+    const stored = {
+      pairsAtOnce: 1,
+      autoMerge: false,
+      mergeMethod: 'squash',
+      firstPairUsesMainCheckout: false,
+      hiddenLabels: ['needs:jacob'],
+      maxRounds: 3,
+      roleModels: {}
+    }
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: stored }]
+      })
+    )
+    const { projects } = store()
+    await projects.load()
+    expect(projects.project('old').settings).toEqual(stored)
+
+    // Other changes write the file again, with the stored settings as they were.
+    await projects.add('/code/new')
+    await projects.rescan('old')
+    await projects.select('old')
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved.projects[0].settings).toEqual(stored)
+    expect(saved.projects[1].settings.hiddenLabels).toEqual([])
   })
 
   it.each([

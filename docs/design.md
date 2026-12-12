@@ -370,13 +370,18 @@ when an agent's project is selected.
 | `mergeMethod` | `squash` |
 | `firstPairUsesMainCheckout` | `false` |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (path) | unset |
-| `hiddenLabels` | `["needs:jacob"]` |
+| `hiddenLabels`: issues with one of these labels are left out of the list | `[]`: none (#77) |
 | `maxRounds` | `3` |
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 
 The settings panel has a **Models** part with one field per loaded role. Left
 empty, a role runs on the model its role file names, or on your Claude Code
 default when it names none.
+
+A new project hides no label (#77). Before, `hiddenLabels` defaulted to
+`["needs:jacob"]`, and a project saved then keeps that value: the app never
+changes a stored setting on its own. Clear the field in Settings to see those
+issues.
 
 ## 7. Projects and repos
 
@@ -401,7 +406,10 @@ pairs and settings.
 
 The issue list shows the open issues of every repo in the project, each tagged
 with its repo when the project has more than one. Issues with a hidden label are
-left out.
+left out. No label is hidden by default ([section 6](#6-data-on-disk)), so an
+issue labelled `needs:jacob` is listed in the group its state puts it in, with
+its labels shown like any other. So you see it, and can ask an agent (with "New
+agent") to work out what it needs from you. The app reads no meaning into labels.
 
 **Groups**
 
