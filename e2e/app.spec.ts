@@ -1,13 +1,17 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
 import { launchApp, PROJECT_ROOT } from './launch'
 
-const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
-  version: string
-}
+// The version is worked out from git when the app is built (#142), by the same
+// script: 1.0.<n> on main, with -dev for a build off main or a shallow checkout,
+// as in CI. A branch shows main's version, so its major.minor can differ from
+// the one in its own package.json until it is merged.
+const builtVersion = execFileSync(process.execPath, [join(PROJECT_ROOT, 'scripts/version.mjs')], {
+  encoding: 'utf8'
+}).trim()
 
 // `window.hecaton` typed loosely, so a test can also send requests the contract
 // does not declare. Only a type: evaluate callbacks run inside the window.
@@ -100,7 +104,15 @@ test('runs the window with the security settings on', async () => {
 })
 
 test('shows the app version, fetched from the main process over IPC', async () => {
-  await expect(page.getByRole('contentinfo')).toHaveText(`Hecaton ${version}`)
+  await expect(page.getByRole('contentinfo')).toHaveText(/^Hecaton \d+\.\d+\.\d+(-dev)?$/)
+  await expect(page.getByRole('contentinfo')).toHaveText(`Hecaton ${builtVersion}`)
+  const info = await page.evaluate(() =>
+    (globalThis as unknown as LooseWindow).hecaton.request('app.getInfo')
+  )
+  expect(info).toEqual({
+    ok: true,
+    value: { name: 'Hecaton', version: builtVersion, development: true }
+  })
 })
 
 test('exposes only request and subscribe to the window', async () => {

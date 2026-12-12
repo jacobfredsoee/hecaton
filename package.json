@@ -1,7 +1,7 @@
 {
   "name": "hecaton",
   "productName": "Hecaton",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A desktop app that runs Claude Code sessions on your issues.",
   "main": "./out/main/index.js",
@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
-    "package": "npm run build && electron-builder --mac"
+    "package": "npm run build && electron-builder --mac -c.extraMetadata.version=$(node scripts/version.mjs)"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
