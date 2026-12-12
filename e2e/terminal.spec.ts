@@ -45,7 +45,10 @@ test('runs a program in a terminal, sends what you type, and reports resizes', a
   await expect(view.locator('.xterm-rows')).toContainText('A:size=')
 
   // The terminal fits its pane, so the program sees the fitted size.
-  await expect.poll(async () => (await reportedSizes(0, 'A')).at(-1)?.[0]).not.toBe(80)
+  // A slow CI run once took longer than the default 5 seconds to fit (#66).
+  await expect
+    .poll(async () => (await reportedSizes(0, 'A')).at(-1)?.[0], { timeout: 15_000 })
+    .not.toBe(80)
   const before = (await reportedSizes(0, 'A')).at(-1)
 
   await view.click()
@@ -59,12 +62,15 @@ test('runs a program in a terminal, sends what you type, and reports resizes', a
     window?.setSize(width + 300, height + 150)
   })
   await expect
-    .poll(async () => {
-      const last = (await reportedSizes(0, 'A')).at(-1)
-      return (
-        last !== undefined && before !== undefined && last[0] > before[0] && last[1] > before[1]
-      )
-    })
+    .poll(
+      async () => {
+        const last = (await reportedSizes(0, 'A')).at(-1)
+        return (
+          last !== undefined && before !== undefined && last[0] > before[0] && last[1] > before[1]
+        )
+      },
+      { timeout: 15_000 }
+    )
     .toBe(true)
 
   expect(cspViolations).toEqual([])

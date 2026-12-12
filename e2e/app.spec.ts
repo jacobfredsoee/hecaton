@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
@@ -32,6 +33,28 @@ test.afterAll(async () => {
 
 test('opens a window titled Hecaton', async () => {
   await expect(page).toHaveTitle('Hecaton')
+})
+
+test('never shows its window or takes the keyboard when a test launches it (#66)', async () => {
+  // Once the page has drawn, a normal window would have been shown by now.
+  await expect(page.getByRole('button', { name: 'Add project' })).toBeVisible()
+  await page.waitForTimeout(500)
+  const state = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    return {
+      visible: window?.isVisible(),
+      focused: window?.isFocused(),
+      anyFocused: BrowserWindow.getFocusedWindow() !== null
+    }
+  })
+  expect(state).toEqual({ visible: false, focused: false, anyFocused: false })
+  // So a key you press goes to the app in front, never to the app under test.
+  if (process.platform === 'darwin') {
+    const front = execFileSync('lsappinfo', ['front']).toString().trim()
+    expect(execFileSync('lsappinfo', ['info', '-only', 'name', front]).toString()).not.toContain(
+      'Electron'
+    )
+  }
 })
 
 test('shows the Agents, Terminal and Issues panes under a tab bar', async () => {

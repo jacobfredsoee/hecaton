@@ -31,7 +31,7 @@ import { AgentService } from './sessions/agents'
 import { environmentProblems } from './sessions/checks'
 import { ClaudeBackgroundRunner } from './sessions/claude'
 import { TerminalManager } from './sessions/terminals'
-import { appPage, createMainWindow, hardenWebContents } from './window'
+import { appPage, bringForward, createMainWindow, hardenWebContents } from './window'
 
 // Sandbox every renderer, whatever its own settings say.
 app.enableSandbox()
@@ -298,13 +298,7 @@ void app.whenReady().then(async () => {
     notifier: electronNotifier,
     onChange: (view) => emitEvent('needs.changed', view),
     onOpen: (item) => {
-      const target = shown.window
-      if (target && !target.isDestroyed()) {
-        if (target.isMinimized()) target.restore()
-        target.show()
-        target.focus()
-      }
-      app.focus({ steal: true })
+      if (shown.window) bringForward(shown.window)
       void registry.projects
         ?.select(item.projectId)
         .then(() =>
@@ -363,14 +357,7 @@ void app.whenReady().then(async () => {
   )
   const window = createMainWindow()
   shown.window = window
-  app.on('second-instance', () => {
-    if (window.isDestroyed()) return
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
-    // On macOS the app must also take focus from whatever app is in front.
-    app.focus({ steal: true })
-  })
+  app.on('second-instance', () => bringForward(window))
 
   // The reconciler also runs on a timer, not only when you press a button.
   const reconcileTimer = setInterval(reconcileAll, 10_000)

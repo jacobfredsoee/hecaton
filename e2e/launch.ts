@@ -45,7 +45,10 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       ...(process.env as Record<string, string>),
       ...options.env,
       ...scenario.env,
-      SHELL: FAKE_LOGIN_SHELL
+      SHELL: FAKE_LOGIN_SHELL,
+      // The window is never shown, so it does not take the keyboard from you,
+      // and keys you press cannot reach the app under test (#66).
+      HECATON_E2E: '1'
     }
   })
   const page = await app.firstWindow()
