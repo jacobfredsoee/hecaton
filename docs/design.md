@@ -162,6 +162,13 @@ interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
   `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE`, and shows "Transcript saving is
   off". An app started from the Dock does not have them. The app removes them
   before it runs `claude` (section 9).
+- **The markers change between versions.** Checked on 2026-12-12 with Claude
+  Code 2.1.332: the environment inside a session held `CLAUDECODE`,
+  `CLAUDE_PID`, `AI_AGENT` and nine `CLAUDE_CODE_*` variables, among them
+  `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`, which the app's fixed list did not have
+  (#84). So the app matches the markers by name, not by a list. A background
+  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. The app leaves those
+  two alone, and whether they change a session it starts is not verified.
 
 Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, with
 throwaway `hecaton-probe-*` background sessions in a trusted folder that is not
@@ -481,9 +488,14 @@ run with the project's base folder as working directory.
   the report command, so reporting never stops on a permission prompt (see
   section 4). The prompt goes before that flag.
 - **Environment:** sessions start without the variables that mark a process as
-  running inside another Claude Code session (`CLAUDECODE`,
-  `CLAUDE_CODE_CHILD_SESSION`, the messaging socket and token, and the like;
-  see section 4). The same applies to `claude attach`.
+  running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
+  `AI_AGENT` and every `CLAUDE_CODE_*`, such as `CLAUDE_CODE_CHILD_SESSION` and
+  the messaging socket and token. They are matched by name, because Claude Code
+  adds new ones (section 4). Only the ones in the app's own environment are
+  removed, which it inherits when it is launched from inside a session. A
+  setting your shell profile adds, such as `CLAUDE_CODE_USE_BEDROCK`, still
+  reaches the sessions of an app started from the Dock. The same applies to
+  `claude attach` and to the `claude` that asks you to trust a folder.
 
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line

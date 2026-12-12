@@ -14,7 +14,7 @@ import {
   type ModelRestart,
   type PairAgentsSource
 } from './agents'
-import { SESSION_ENV } from './runner'
+import { sessionEnv } from './runner'
 import { TerminalManager } from './terminals'
 
 describe('badgeFor', () => {
@@ -94,13 +94,13 @@ describe('AgentService', () => {
         command: 'claude',
         args: ['attach', runner.sessions[0]?.id],
         cwd: '/code/app',
-        env: SESSION_ENV
+        env: sessionEnv()
       },
       {
         command: 'claude',
         args: ['attach', runner.sessions[1]?.id],
         cwd: '/code/app',
-        env: SESSION_ENV
+        env: sessionEnv()
       }
     ])
   })
@@ -163,7 +163,7 @@ describe('AgentService', () => {
       command: 'claude',
       args: [],
       cwd: '/code/app',
-      env: SESSION_ENV
+      env: sessionEnv()
     })
 
     // You accept the trust prompt and the interactive claude ends.

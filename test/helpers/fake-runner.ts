@@ -1,7 +1,7 @@
 // An in-memory SessionRunner for unit tests.
 
 import {
-  SESSION_ENV,
+  sessionEnv,
   WorkspaceNotTrustedError,
   type AttachCommand,
   type SessionInfo,
@@ -47,7 +47,7 @@ export class FakeSessionRunner implements SessionRunner {
   }
 
   attachCommand(id: string): AttachCommand {
-    return { command: 'claude', args: ['attach', id], env: SESSION_ENV }
+    return { command: 'claude', args: ['attach', id], env: sessionEnv() }
   }
 
   update(id: string, change: Partial<SessionInfo>): void {
