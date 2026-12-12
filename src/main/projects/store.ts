@@ -4,6 +4,7 @@
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
+import type { LabelFilter } from '../../shared/issues'
 import type { ProjectSettings, ProjectsState, ProjectView } from '../../shared/projects'
 import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
@@ -33,13 +34,20 @@ const repoSchema = z.object({
 
 const unusableSchema = z.object({ path: z.string(), folder: z.string(), reason: z.string() })
 
+/** The issue list's label filter (#76). Not a setting: the issues pane sets it, one label at a time. */
+const labelFilterSchema = z.object({
+  only: z.array(z.string()).default([]),
+  hide: z.array(z.string()).default([])
+})
+
 const projectSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   name: z.string(),
   baseFolder: z.string(),
   repos: z.array(repoSchema).default([]),
   unusable: z.array(unusableSchema).default([]),
-  settings: settingsSchema.prefault({})
+  settings: settingsSchema.prefault({}),
+  labelFilter: labelFilterSchema.prefault({})
 })
 
 const registrySchema = z.object({
@@ -132,7 +140,8 @@ export class ProjectStore {
       name,
       baseFolder: folder,
       ...discovery,
-      settings: settingsSchema.parse({})
+      settings: settingsSchema.parse({}),
+      labelFilter: { only: [], hide: [] }
     }
     this.registry.projects.push(project)
     this.registry.selectedProjectId = project.id
@@ -155,6 +164,14 @@ export class ProjectStore {
     const project = this.registry.projects.find((candidate) => candidate.id === id)
     if (!project) throw new UnknownProjectError(id)
     project.settings = settingsSchema.parse(settings)
+    await this.save()
+  }
+
+  /** Replaces the project's label filter on its issue list (#76). */
+  async setLabelFilter(id: string, filter: LabelFilter): Promise<void> {
+    const project = this.registry.projects.find((candidate) => candidate.id === id)
+    if (!project) throw new UnknownProjectError(id)
+    project.labelFilter = labelFilterSchema.parse(filter)
     await this.save()
   }
 

@@ -7,7 +7,7 @@ import type { UsageView } from './usage'
 import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
 import type { AgentsView } from './agents'
-import type { IssueListView } from './issues'
+import type { IssueListView, LabelState } from './issues'
 import type { MergeResult, PairsView, RestartResult, StartResult } from './pairs'
 import type {
   ProjectSettings,
@@ -74,6 +74,16 @@ export interface Requests {
   'issues.list': { arg: { projectId: string }; result: IssueListView }
   /** Fetches the project's issues again. The list arrives as `issues.changed`. */
   'issues.refresh': { arg: { projectId: string }; result: null }
+  /**
+   * Sets one label of the project's label filter to off, only or hide (#76).
+   * The narrowed list arrives as `issues.changed`.
+   */
+  'issues.setLabel': {
+    arg: { projectId: string; label: string; state: LabelState }
+    result: null
+  }
+  /** Removes every label from the project's label filter. */
+  'issues.clearFilter': { arg: { projectId: string }; result: null }
   'agents.list': { arg: { projectId: string }; result: AgentsView }
   /**
    * Starts a plain session in the project's base folder. When Claude Code does

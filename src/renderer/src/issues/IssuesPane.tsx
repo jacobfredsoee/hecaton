@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { IssueListView, IssueRow } from '../../../shared/issues'
+import { ActiveLabelFilter, LabelFilterPanel } from './LabelFilter'
 import { useIssues } from './useIssues'
 
 interface IssuesPaneProps {
@@ -10,6 +11,7 @@ interface IssuesPaneProps {
 export function IssuesPane({ projectId }: IssuesPaneProps): JSX.Element {
   const view = useIssues(projectId)
   const loading = view?.repos.some((repo) => repo.loading) ?? false
+  const [filterOpen, setFilterOpen] = useState(false)
 
   return (
     <section id="pane-issues" className="pane pane-issues" aria-labelledby="issues-heading">
@@ -18,16 +20,31 @@ export function IssuesPane({ projectId }: IssuesPaneProps): JSX.Element {
           Issues
         </h2>
         {projectId ? (
-          <button
-            type="button"
-            className="pane-action"
-            disabled={loading}
-            onClick={() => void window.hecaton.request('issues.refresh', { projectId })}
-          >
-            {loading ? 'Refreshing' : 'Refresh'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="pane-action"
+              aria-expanded={filterOpen}
+              aria-controls="label-filter-panel"
+              onClick={() => setFilterOpen((open) => !open)}
+            >
+              Filter
+            </button>
+            <button
+              type="button"
+              className="pane-action"
+              disabled={loading}
+              onClick={() => void window.hecaton.request('issues.refresh', { projectId })}
+            >
+              {loading ? 'Refreshing' : 'Refresh'}
+            </button>
+          </>
         ) : null}
       </div>
+      {projectId && view && filterOpen ? (
+        <LabelFilterPanel projectId={projectId} view={view} />
+      ) : null}
+      {projectId && view ? <ActiveLabelFilter projectId={projectId} view={view} /> : null}
       <IssuesBody projectId={projectId} view={view} />
     </section>
   )
@@ -68,7 +85,11 @@ function IssuesBody({
       ))}
       {empty ? (
         <p className="placeholder">
-          {view.refreshedAt === null ? 'Loading issues.' : 'No open issues.'}
+          {view.refreshedAt === null
+            ? 'Loading issues.'
+            : view.filteredOut > 0
+              ? 'No issue matches the filter.'
+              : 'No open issues.'}
         </p>
       ) : null}
       <IssueGroup

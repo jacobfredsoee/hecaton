@@ -9,6 +9,7 @@ import type { NeedsService } from '../notifications/service'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { IssueListService } from '../forge/issue-list'
+import { EMPTY_LABEL_FILTER, MAX_FILTER_LABELS, setLabelState } from '../forge/label-filter'
 import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
@@ -183,6 +184,36 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       handle: ({ projectId }) => {
         requireProject(projects, projectId)
         void issues.refresh(projectId)
+        return null
+      }
+    },
+    'issues.setLabel': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        // Text from GitHub: stored and shown as text, never passed to a command.
+        label: z.string().min(1).max(200),
+        state: z.enum(['off', 'only', 'hide'])
+      }),
+      handle: async ({ projectId, label, state }) => {
+        requireProject(projects, projectId)
+        const filter = setLabelState(projects.project(projectId).labelFilter, label, state)
+        if (filter.only.length + filter.hide.length > MAX_FILTER_LABELS) {
+          throw new IpcFailure(
+            'invalid-argument',
+            `The filter can hold at most ${MAX_FILTER_LABELS} labels.`
+          )
+        }
+        await projects.setLabelFilter(projectId, filter)
+        issues.notify(projectId)
+        return null
+      }
+    },
+    'issues.clearFilter': {
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: async ({ projectId }) => {
+        requireProject(projects, projectId)
+        await projects.setLabelFilter(projectId, EMPTY_LABEL_FILTER)
+        issues.notify(projectId)
         return null
       }
     },

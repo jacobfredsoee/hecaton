@@ -178,6 +178,41 @@ describe('IssueListService', () => {
     expect(onChange).toHaveBeenLastCalledWith(view)
   })
 
+  it('narrows the view by the label filter, but gives pairs every issue (#76)', async () => {
+    const forge = new FakeForge()
+    const service = new IssueListService({
+      forge,
+      project: () => ({
+        repos: [repo('app')],
+        hiddenLabels: ['needs:jacob'],
+        labelFilter: { only: [], hide: ['blocked'] }
+      }),
+      pairs: () => [
+        { id: 'pair-1', issueKey: 'o/app#1', status: 'running', error: null, mergedAt: null }
+      ],
+      onChange: vi.fn(),
+      now: () => 1000
+    })
+    forge.issues.set('o/app', [
+      issue(1, '2026-12-01T00:00:00Z', ['blocked']),
+      issue(2, '2026-12-02T00:00:00Z', ['blocked']),
+      issue(3, '2026-12-03T00:00:00Z'),
+      issue(4, '2026-12-04T00:00:00Z', ['blocked', 'needs:jacob'])
+    ])
+    await service.refresh('p')
+
+    const view = service.view('p')
+    // The running pair's issue stays, whatever the filter says.
+    expect(view.running.map((row) => row.key)).toEqual(['o/app#1'])
+    expect(view.ready.map((row) => row.key)).toEqual(['o/app#3'])
+    expect(view.filteredOut).toBe(1)
+    // An issue with a hidden label never reaches the list, so its labels are not counted.
+    expect(view.labels).toEqual([{ name: 'blocked', count: 2, state: 'hide' }])
+
+    const groups = service.groups('p')
+    expect(groups.ready.map((row) => row.key)).toEqual(['o/app#3', 'o/app#2'])
+  })
+
   it('shows one failing repo with its reason and still lists the others', async () => {
     const { forge, service } = setup()
     forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])

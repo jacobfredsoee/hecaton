@@ -61,6 +61,27 @@ export interface RepoIssuesStatus {
 
 import type { PairStatus } from './pairs'
 
+/**
+ * A project's label filter on its issue list (#76). An issue is shown when it
+ * carries every "only" label and none of the "hide" labels. Each list keeps
+ * the order the labels were added in.
+ */
+export interface LabelFilter {
+  only: string[]
+  hide: string[]
+}
+
+/** Where a label stands in the filter. */
+export type LabelState = 'off' | 'only' | 'hide'
+
+/** A label the filter can be set on: one on the listed issues, or one already in the filter. */
+export interface LabelChoice {
+  name: string
+  /** How many listed open issues carry it, before the label filter. */
+  count: number
+  state: LabelState
+}
+
 export interface IssueListView {
   projectId: string
   /** True when the project has more than one repo, so rows show their repo. */
@@ -72,6 +93,12 @@ export interface IssueListView {
   /** At least one blocker is open. */
   blocked: IssueRow[]
   hasOpenPr: IssueRow[]
+  /** The project's label filter. The groups above hold only what it shows; Running is never filtered. */
+  filter: LabelFilter
+  /** Every label on the listed open issues and every label in the filter, by name. */
+  labels: LabelChoice[]
+  /** How many issues the label filter leaves out. */
+  filteredOut: number
   /** When the list was last fetched, in ms since the epoch. Null before the first fetch. */
   refreshedAt: number | null
 }

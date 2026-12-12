@@ -243,7 +243,13 @@ void app.whenReady().then(async () => {
     forge,
     project: (projectId) => {
       const project = findProject(projectId)
-      return project ? { repos: project.repos, hiddenLabels: project.settings.hiddenLabels } : null
+      return project
+        ? {
+            repos: project.repos,
+            hiddenLabels: project.settings.hiddenLabels,
+            labelFilter: project.labelFilter
+          }
+        : null
     },
     pairs: (projectId) =>
       pairsOf(projectId).map((pair) => ({
@@ -325,7 +331,8 @@ void app.whenReady().then(async () => {
         ? { baseFolder: project.baseFolder, repos: project.repos, settings: project.settings }
         : null
     },
-    issues: (projectId) => issuesForPairs(issues.view(projectId)),
+    // Every issue, not only what the window's label filter shows (#76).
+    issues: (projectId) => issuesForPairs(issues.groups(projectId)),
     reportRuntime,
     forge,
     events: (projectId, pairId) => follower.events(projectId, pairId),
