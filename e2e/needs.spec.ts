@@ -87,7 +87,7 @@ test('notifies once when an agent needs you, shows the three badges, and clears 
     })
     await expect(worker).toHaveAttribute('data-selected', 'true')
     await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      /Attached to hecaton-.*-app-3-worker/
+      'Attached to hecaton-work-3-worker'
     )
 
     // Answered: the badges clear.

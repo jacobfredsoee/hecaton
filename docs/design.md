@@ -657,19 +657,35 @@ claude --bg --name <name> --append-system-prompt-file <brief> "<kickoff>"
 
 run with the project's base folder as working directory.
 
-- **Name:** `hecaton-<project>-<repo>-<number>-<role>`, lower case. Plain
-  sessions you start yourself: `hecaton-<project>-chat-<n>`. An agent started
-  with one of your own roles: `hecaton-<project>-<role>-<n>`. Such agents are
-  also recorded in `agents/<project>.json`, and the app lists, stops, removes
-  or resumes one only when that record names its session, so a session that
-  merely has a matching name is never touched. A talk about an issue (#123):
-  `hecaton-<project>-<repo>-<number>-talk`, named as a pair agent whose role is
-  `talk`, which is why no role may be named so ([section 13](#13-roles)). It
-  ends in a word, so it is never a chat's or an own-role agent's name, which
-  end in a number. Talks are recorded in `agents/<project>.json` too, and the
-  app touches a talk only when that record names its session and the
-  session's name is a talk's, as for your own roles. The pure
-  `talkSessionName` and `isTalkSessionName` decide.
+- **Name:** `hecaton-<project>-<number>-<role>` for a pair agent in a project
+  with one repo, and `hecaton-<project>-<repo>-<number>-<role>` in a project
+  with several, lower case. `hecaton-` marks the app's sessions and
+  `<project>` is the project id, so in the Hecaton project a name still reads
+  `hecaton-hecaton-131-worker`. The repo part (#140), from the pure `repoPart`:
+  none when the project has one repo, since it would only repeat the project;
+  with several, the repo's slug with `<project>-` taken off its front when it
+  starts with that (`finansberegner-backend` in the project `finansberegner`
+  is `backend`). The full slug is kept when what is left would be empty or the
+  same as another repo's part, shortened or not, so two repos never get the
+  same part. Plain sessions you start yourself: `hecaton-<project>-chat-<n>`.
+  An agent started with one of your own roles: `hecaton-<project>-<role>-<n>`.
+  Such agents are also recorded in `agents/<project>.json`, and the app lists,
+  stops, removes or resumes one only when that record names its session, so a
+  session that merely has a matching name is never touched. A talk about an
+  issue (#123): `hecaton-<project>-<number>-talk`, or
+  `hecaton-<project>-<repo>-<number>-talk` with several repos, named as a pair
+  agent whose role is `talk`, which is why no role may be named so
+  ([section 13](#13-roles)). It ends in a word, so it is never a chat's or an
+  own-role agent's name, which end in a number. Talks are recorded in
+  `agents/<project>.json` too, and the app touches a talk only when that
+  record names its session and the session's name is a talk's, as for your own
+  roles. The pure `talkSessionName` and `isTalkSessionName` decide.
+- **Names from before #140 stay.** Until #140 every pair agent and talk had
+  the repo part, also in a project with one repo
+  (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
+  started with: a pair keeps its agents' session names in its record and
+  starts and restarts them with those, and `isTalkSessionName` takes a talk
+  name with or without the repo part, so a talk started before is still one.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
 - **State** comes from `claude agents --json --all`, polled every few seconds.
@@ -1225,9 +1241,9 @@ reviewer, then merge.
 they must be project roles that you start yourself, their approval never
 counts, and they cannot reuse a built-in name or the reserved names `chat`,
 which would give the same session names as chat sessions, and `talk`, which as
-a pair's role would give the same session names as talks (#123,
-[section 9](#9-sessions)). A file that breaks a rule is listed as invalid, with
-the reason.
+a pair's role would give the same session names as talks, such as
+`hecaton-memini-12-talk` (#123, #140, [section 9](#9-sessions)). A file that
+breaks a rule is listed as invalid, with the reason.
 
 Your own roles are loaded but not started from the window until the roles
 round puts them in the agent bar ([section 16](#16-the-window), #139). The

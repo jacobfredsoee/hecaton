@@ -30,7 +30,7 @@ export interface LoadedRoles {
  * Names your own roles may not take, besides the built-in ones. `chat` would
  * give the same session names as chat sessions (`hecaton-<project>-chat-<n>`),
  * and `talk`, as a pair's role, the same as talks
- * (`hecaton-<project>-<repo>-<number>-talk`, #123).
+ * (`hecaton-<project>-<number>-talk`, #123, #140).
  */
 export const RESERVED_NAMES: readonly string[] = ['chat', 'talk']
 

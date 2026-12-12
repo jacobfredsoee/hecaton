@@ -55,7 +55,7 @@ import {
   type IssueFacts,
   type ReconcileState
 } from './decide'
-import { agentId, pairSessionName } from './naming'
+import { agentId, pairSessionName, repoPart } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
 import { decideAutoMerge, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
@@ -686,6 +686,11 @@ export class PairService {
     }
 
     const pairId = queued?.id ?? store.nextId()
+    const part = repoPart(
+      projectId,
+      repo.name,
+      project.repos.map((candidate) => candidate.name)
+    )
     let record: PairRecord = {
       id: pairId,
       issueKey: issue.key,
@@ -706,7 +711,7 @@ export class PairService {
         role: name,
         model,
         effort,
-        sessionName: pairSessionName(projectId, repo.name, issue.number, name),
+        sessionName: pairSessionName(projectId, part, issue.number, name),
         sessionId: null,
         startedAt: null,
         token: newToken()

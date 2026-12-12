@@ -100,7 +100,7 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
     await expect(strip).toContainText('#3: changes requested', SLOW)
     await expect(strip).toContainText('round 2 of 3')
     await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      /Attached to hecaton-.*-app-3-worker/
+      'Attached to hecaton-work-3-worker'
     )
     // Long enough for several reconciler runs.
     await page.waitForTimeout(12_000)
