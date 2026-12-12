@@ -83,9 +83,12 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     )
     const long = `${'a'.repeat(59)}bc`
     expect(await store.setChatName('app', 'c1', long)).toBe(`${'a'.repeat(59)}b`)
-    // Characters, not UTF-16 units: an emoji is never cut in half.
+    // Characters as you see them: an emoji, even one joined from several, is never cut in half.
     expect(await store.setChatName('app', 'c1', `${'a'.repeat(59)}😀😀`)).toBe(
       `${'a'.repeat(59)}😀`
+    )
+    expect(await store.setChatName('app', 'c1', `${'a'.repeat(59)}👨‍👩‍👧😀`)).toBe(
+      `${'a'.repeat(59)}👨‍👩‍👧`
     )
 
     expect(await store.setChatName('app', 'c1', '   ')).toBeNull()

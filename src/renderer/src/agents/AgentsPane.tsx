@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import {
   CHAT_NAME_MAX,
   chatName,
+  firstCharacters,
   type AgentsView,
   type AgentView,
   type PairAgentsView,
@@ -718,9 +719,9 @@ function NameField({
       className="agent-name-field"
       aria-label={`Name of ${agent.label}`}
       value={value}
-      maxLength={CHAT_NAME_MAX}
       spellCheck={false}
-      onChange={(event) => setValue(event.target.value)}
+      // At most 60 characters as the main process counts them, not as maxLength does (#115).
+      onChange={(event) => setValue(firstCharacters(event.target.value, CHAT_NAME_MAX))}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault()

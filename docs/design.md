@@ -1172,12 +1172,12 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   selected agent has **Model**, which restarts it on another model, and a chat
   or role agent has **Stop**, or **Remove** once stopped. A selected chat also
   has **Rename**, and a double click on a chat's name does the same: the name
-  turns into a text field with the name selected, Enter saves, and Escape or
-  clicking away without a change cancels (#115, [section 9](#9-sessions)). A
-  stuck pair's
-  heading says "stuck". A default branch whose failed run holds pairs back is
-  said at the top, once per failed run, with the pull requests it holds and a
-  link to the run (#88).
+  turns into a text field with the name selected. Enter saves, and so does
+  clicking away after a change. Escape, or clicking away without a change,
+  cancels (#115, [section 9](#9-sessions)). A stuck pair's heading says
+  "stuck". A default branch whose failed run holds pairs back is said at the
+  top, once per failed run, with the pull requests it holds and a link to the
+  run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one

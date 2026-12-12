@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createFakeScenario } from '../test/helpers/fakes'
-import { tempFolder } from '../test/helpers/git'
-import { launchApp } from './launch'
+import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
+import { launchApp, type LaunchedApp } from './launch'
 import { addProject } from './pair-setup'
+import { tempFolder } from '../test/helpers/git'
+
+// #115: a name of your own for a chat, kept by the app next to the session.
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
@@ -25,18 +27,34 @@ async function allSelected(page: Page, label: string): Promise<boolean> {
     })
 }
 
-// #115: a name of your own for a chat, kept by the app next to the session.
-test('renames a chat, and keeps the name across a model change, a restart from Done and of the app, until it is removed', async () => {
+/** Launches the app on a new project and starts Chat 1 in it, selected. */
+async function withChat(folder: string, scenario: FakeScenario): Promise<LaunchedApp> {
+  const launched = await launchApp({ scenario })
+  await addProject(launched.app, launched.page, folder)
+  const pane = agentsPane(launched.page)
+  await pane.getByRole('button', { name: 'New agent' }).click()
+  await pane.getByRole('menuitem', { name: /^Chat/ }).click()
+  await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+  return launched
+}
+
+/** Gives the selected chat a name with Rename and Enter. */
+async function rename(page: Page, from: string, to: string): Promise<void> {
+  const pane = agentsPane(page)
+  await pane.getByRole('button', { name: 'Rename', exact: true }).click()
+  const field = pane.getByRole('textbox', { name: `Name of ${from}` })
+  await field.fill(to)
+  await field.press('Enter')
+}
+
+test('renames a chat with Rename or a double click, cancels with Escape, and goes back to Chat 1 when empty', async () => {
+  // Many steps, each a click: CI runners are slow at clicks.
+  test.setTimeout(90_000)
   const base = tempFolder('hecaton-rename-')
   const scenario = createFakeScenario()
   try {
-    const first = await launchApp({ scenario })
-    await addProject(first.app, first.page, base.path)
-    let page = first.page
-    let pane = agentsPane(page)
-    await pane.getByRole('button', { name: 'New agent' }).click()
-    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
-    await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+    const { app, page } = await withChat(base.path, scenario)
+    const pane = agentsPane(page)
     const [started] = scenario.sessions()
 
     // Rename: the current name, selected, in a text field. Enter saves.
@@ -46,7 +64,7 @@ test('renames a chat, and keeps the name across a model change, a restart from D
     expect(await allSelected(page, 'Name of Chat 1')).toBe(true)
     await field.fill('  Mirror figure  ')
     await field.press('Enter')
-    let chat = pane.getByRole('button', { name: /^Mirror figure/ })
+    const chat = pane.getByRole('button', { name: /^Mirror figure/ })
     await expect(chat).toContainText('idle')
     await expect(page.locator('.terminal-title')).toHaveText('Mirror figure')
     // The name stays in the app: the session keeps its own, and claude never hears of it.
@@ -56,23 +74,53 @@ test('renames a chat, and keeps the name across a model change, a restart from D
     ).toBe(false)
 
     // A double click on the name does the same. Escape cancels.
-    await pane.getByText('Mirror figure', { exact: true }).dblclick()
+    const name = pane.getByText('Mirror figure', { exact: true })
     const again = pane.getByRole('textbox', { name: 'Name of Mirror figure' })
+    await name.dblclick()
     await expect(again).toHaveValue('Mirror figure')
     await again.fill('Something else')
     await again.press('Escape')
     await expect(again).toHaveCount(0)
     await expect(chat).toBeVisible()
 
-    // Clicking away without a change cancels too.
-    await pane.getByText('Mirror figure', { exact: true }).dblclick()
+    // Clicking away without a change cancels too; after a change, it saves.
+    const away = pane.getByRole('heading', { name: 'Agents' })
+    await name.dblclick()
     await expect(again).toBeVisible()
-    await pane.getByRole('heading', { name: 'Agents' }).click()
+    await away.click()
     await expect(again).toHaveCount(0)
     await expect(chat).toBeVisible()
+    await name.dblclick()
+    await again.fill('Mirror figure, take two')
+    await away.click()
+    await expect(pane.getByRole('button', { name: /^Mirror figure, take two/ })).toBeVisible()
+
+    // Saved empty, it is Chat 1 again.
+    await rename(page, 'Mirror figure, take two', '')
+    await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+    await expect(page.locator('.terminal-title')).toHaveText('Chat 1')
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('keeps the name across a model change, a restart from Done and of the app, and forgets it on Remove', async () => {
+  // Two launches, a model change, a stop and a restart: CI runners are slow at clicks.
+  test.setTimeout(90_000)
+  const base = tempFolder('hecaton-rename-kept-')
+  const scenario = createFakeScenario()
+  try {
+    const first = await withChat(base.path, scenario)
+    let page = first.page
+    let pane = agentsPane(page)
+    const [started] = scenario.sessions()
+    await rename(page, 'Chat 1', 'Mirror figure')
+    const chat = pane.getByRole('button', { name: /^Mirror figure/ })
+    await expect(chat).toContainText('idle')
 
     // Restarted on another model: a new session, the same name.
-    await chat.click()
     await pane.getByRole('button', { name: 'Model', exact: true }).click()
     const dialog = pane.getByRole('dialog', { name: 'Model for Mirror figure' })
     await dialog.getByLabel('Model').fill('sonnet')
@@ -109,33 +157,18 @@ test('renames a chat, and keeps the name across a model change, a restart from D
     const second = await launchApp({ scenario, userDataDir: first.userDataDir })
     page = second.page
     pane = agentsPane(page)
-    chat = pane.getByRole('button', { name: /^Mirror figure/ })
-    await expect(chat).toContainText('idle')
-
-    // Saved empty, it is Chat 1 again.
-    await chat.click()
-    await pane.getByRole('button', { name: 'Rename', exact: true }).click()
-    const emptied = pane.getByRole('textbox', { name: 'Name of Mirror figure' })
-    await emptied.fill('')
-    await emptied.press('Enter')
-    await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
-
-    // Named again, then removed: the name is forgotten with it.
-    await pane
-      .getByRole('list', { name: 'Agents', exact: true })
-      .getByText('Chat 1', { exact: true })
-      .dblclick()
-    const named = pane.getByRole('textbox', { name: 'Name of Chat 1' })
-    await named.fill('Short lived')
-    await named.press('Enter')
-    await expect(pane.getByRole('button', { name: /^Short lived/ })).toBeVisible()
+    const kept = pane.getByRole('button', { name: /^Mirror figure/ })
+    await expect(kept).toContainText('idle')
     const projectId = JSON.parse(readFileSync(join(first.userDataDir, 'projects.json'), 'utf8'))
       .selectedProjectId as string
     const agentsFile = join(first.userDataDir, 'agents', `${projectId}.json`)
-    expect(readFileSync(agentsFile, 'utf8')).toContain('Short lived')
+    expect(readFileSync(agentsFile, 'utf8')).toContain('Mirror figure')
+
+    // Removed: the name is forgotten with it.
+    await kept.click()
     await pane.getByRole('button', { name: 'Stop', exact: true }).click()
     await pane
-      .getByRole('dialog', { name: 'Stop Short lived' })
+      .getByRole('dialog', { name: 'Stop Mirror figure' })
       .getByRole('button', { name: 'Stop' })
       .click()
     await pane.locator('details.agents-done summary').click()
@@ -144,11 +177,11 @@ test('renames a chat, and keeps the name across a model change, a restart from D
       .getByRole('button', { name: 'Remove', exact: true })
       .click()
     await pane
-      .getByRole('dialog', { name: 'Remove Short lived' })
+      .getByRole('dialog', { name: 'Remove Mirror figure' })
       .getByRole('button', { name: 'Remove' })
       .click()
     await expect(pane.getByText('No agents yet.')).toBeVisible()
-    expect(readFileSync(agentsFile, 'utf8')).not.toContain('Short lived')
+    expect(readFileSync(agentsFile, 'utf8')).not.toContain('Mirror figure')
     await second.app.close()
   } finally {
     base.cleanup()
