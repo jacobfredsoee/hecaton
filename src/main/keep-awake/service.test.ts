@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -220,6 +221,21 @@ describe('KeepAwakeService', () => {
     expect((await turningOn).on).toBe(false)
     expect(started[0]?.stopped).toBe(true)
     expect(saved()).toBe('no file')
+  })
+
+  it('tells the window what runs even when the file cannot be saved', async () => {
+    // A folder where the file should be: every save fails.
+    const file = tempFile()
+    mkdirSync(file)
+    const { service, running, views } = setup({ file })
+
+    await expect(service.set(true)).rejects.toThrow()
+    expect(running()).toHaveLength(1)
+    expect(views.at(-1)).toEqual({ supported: true, on: true, problem: null })
+
+    await expect(service.set(false)).rejects.toThrow()
+    expect(running()).toEqual([])
+    expect(views.at(-1)).toEqual({ supported: true, on: false, problem: null })
   })
 
   it('sets an unreadable file aside, says so, and starts off', async () => {

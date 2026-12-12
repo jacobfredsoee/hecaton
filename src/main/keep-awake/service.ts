@@ -107,8 +107,7 @@ export class KeepAwakeService {
       if (this.quitting) return
       const reason = error instanceof Error ? error.message : String(error)
       this.problem = `Could not keep this Mac awake: ${reason}`
-      await this.save(false)
-      this.emit()
+      await this.saveAndEmit(false)
       return
     }
     if (this.quitting) {
@@ -120,8 +119,7 @@ export class KeepAwakeService {
     started.onExit((exit) => this.ended(started, exit))
     // It may have ended at once, before this listened: then it is off already.
     if (this.process !== started) return
-    await this.save(true)
-    this.emit()
+    await this.saveAndEmit(true)
   }
 
   private async turnOff(): Promise<void> {
@@ -130,8 +128,7 @@ export class KeepAwakeService {
     this.problem = null
     // Stopped here, so its exit is not taken for it ending by itself.
     running?.stop()
-    await this.save(false)
-    this.emit()
+    await this.saveAndEmit(false)
   }
 
   /** The process ended. If nobody stopped it, it ended by itself: the toggle turns off. */
@@ -144,6 +141,19 @@ export class KeepAwakeService {
       console.error('Saving keep-awake.json failed:', error)
     )
     this.emit()
+  }
+
+  /**
+   * Saves the toggle, then tells the window. The window hears even when the
+   * save fails, such as on a full disk: the toggle shows whether the process
+   * runs, whatever the file says. The failure still fails the change.
+   */
+  private async saveAndEmit(on: boolean): Promise<void> {
+    try {
+      await this.save(on)
+    } finally {
+      this.emit()
+    }
   }
 
   private save(on: boolean): Promise<void> {
