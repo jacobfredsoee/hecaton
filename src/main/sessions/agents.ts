@@ -177,7 +177,11 @@ export class AgentService {
   /** The model chosen for the chat that is waiting for the folder to be trusted. */
   private trustModel: string | null = null
   private readonly problems = new Map<string, string[]>()
-  private readonly errors = new Map<string, string>()
+  /**
+   * The message shown in each project's agents pane. One from a failed listing
+   * goes as soon as a listing works (#110); the others stay until you act.
+   */
+  private readonly errors = new Map<string, { text: string; listing: boolean }>()
   /** When a stopped session was resumed. It shows as stopped until Claude Code catches up. */
   private readonly resumedAt = new Map<string, number>()
   private readonly poller: SessionPoller
@@ -201,7 +205,9 @@ export class AgentService {
         // An agent that went idle may have a model change waiting.
         void this.applyModelChanges()
       },
-      onError: (error) => this.fail(this.selected, `Could not list sessions: ${message(error)}`)
+      onListed: () => this.listed(),
+      onError: (error) =>
+        this.fail(this.selected, `Could not list sessions: ${message(error)}`, { listing: true })
     })
   }
 
@@ -357,7 +363,7 @@ export class AgentService {
       queued: this.options.queuedPairs?.(projectId) ?? [],
       trust,
       problems: this.problems.get(projectId) ?? null,
-      error: this.errors.get(projectId) ?? null,
+      error: this.errors.get(projectId)?.text ?? null,
       roleChoices: {
         roles: yours.roles.map(({ name, title, description }) => ({ name, title, description })),
         invalid: yours.invalid.map(({ file, reason }) => ({ file, reason }))
@@ -897,10 +903,19 @@ export class AgentService {
     return session
   }
 
-  private fail(projectId: string | null, text: string): void {
+  private fail(projectId: string | null, text: string, { listing = false } = {}): void {
     if (!projectId) return
-    this.errors.set(projectId, text)
+    this.errors.set(projectId, { text, listing })
     this.emit(projectId)
+  }
+
+  /** A listing worked: a message from a failed listing goes, wherever it shows (#110). */
+  private listed(): void {
+    const cleared = [...this.errors].filter(([, error]) => error.listing).map(([id]) => id)
+    for (const projectId of cleared) {
+      this.errors.delete(projectId)
+      this.emit(projectId)
+    }
   }
 
   private emit(projectId: string): void {
