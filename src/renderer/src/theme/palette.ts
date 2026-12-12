@@ -1,0 +1,177 @@
+// The contrast limits of the window's colours (#83), and the reading of those
+// colours from the stylesheet. The colours themselves live in one place: the
+// variables of the `:root` rule in `styles.css`. `palette.test.ts` reads that
+// file and checks it against the limits here.
+
+import { contrastRatio } from './contrast'
+
+/** Text, including muted text, labels, badges and placeholder text (WCAG 1.4.3). */
+export const TEXT_MINIMUM = 4.5
+/** Lines that separate panes or outline a control, and the focus ring (WCAG 1.4.11). */
+export const LINE_MINIMUM = 3
+/**
+ * The selected item's background against the backgrounds around it. Before
+ * #83 the selection differed by 1.1:1 to 1.25:1, which was too little to see.
+ */
+export const SELECTED_MINIMUM = 1.3
+
+/** The backgrounds that text and lines are drawn on. */
+export const SURFACES = ['--bg', '--bg-pane', '--bg-bar', '--bg-selected'] as const
+
+/**
+ * The colours text is drawn in. Each reaches 4.5:1 on every surface. A badge or
+ * notice in colour is outlined in its own text colour, so its outline is
+ * covered too.
+ */
+export const TEXT_COLOURS = [
+  '--text',
+  '--text-muted',
+  '--accent',
+  '--danger',
+  '--warning',
+  '--success'
+] as const
+
+/**
+ * Lines that must be seen: borders between panes, outlines of buttons, inputs
+ * and chips, and the accent that marks the selection and the keyboard focus.
+ * Each reaches 3:1 on every surface. Lines that only space rows apart inside a
+ * list (`--border-quiet`) are not among them.
+ */
+export const LINE_COLOURS = ['--border', '--accent'] as const
+
+/** Text drawn on a filled shape of its own, such as the count of what needs you. */
+export const TEXT_ON_FILLS = [
+  ['--on-danger', '--danger-fill'],
+  ['--text', '--bg-chip']
+] as const
+
+export interface ContrastRule {
+  foreground: string
+  background: string
+  minimum: number
+}
+
+/** Every pair of variables with the contrast it must reach. */
+export const CONTRAST_RULES: readonly ContrastRule[] = [
+  ...TEXT_COLOURS.flatMap((foreground) =>
+    SURFACES.map((background) => ({ foreground, background, minimum: TEXT_MINIMUM }))
+  ),
+  ...LINE_COLOURS.flatMap((foreground) =>
+    SURFACES.map((background) => ({ foreground, background, minimum: LINE_MINIMUM }))
+  ),
+  ...TEXT_ON_FILLS.map(([foreground, background]) => ({
+    foreground,
+    background,
+    minimum: TEXT_MINIMUM
+  })),
+  ...SURFACES.filter((surface) => surface !== '--bg-selected').map((background) => ({
+    foreground: '--bg-selected',
+    background,
+    minimum: SELECTED_MINIMUM
+  }))
+]
+
+/**
+ * The rules the given colours break, each as one readable line. Empty when
+ * every pair reaches its limit.
+ */
+export function contrastFailures(
+  variables: ReadonlyMap<string, string>,
+  rules: readonly ContrastRule[] = CONTRAST_RULES
+): string[] {
+  const failures: string[] = []
+  for (const { foreground, background, minimum } of rules) {
+    const front = variables.get(foreground)
+    const back = variables.get(background)
+    if (front === undefined || back === undefined) {
+      failures.push(`${front === undefined ? foreground : background} is not set`)
+      continue
+    }
+    const ratio = contrastRatio(front, back)
+    if (ratio < minimum) {
+      failures.push(
+        `${foreground} (${front}) on ${background} (${back}) is ${ratio.toFixed(2)}:1, needs ${minimum}:1`
+      )
+    }
+  }
+  return failures
+}
+
+/** The text of the stylesheet with its comments taken out. */
+function withoutComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '')
+}
+
+const ROOT_RULE = /(^|})\s*:root\s*{([^}]*)}/
+
+/** The custom properties declared in the stylesheet's `:root` rule, by name (`--bg`). */
+export function rootVariables(css: string): Map<string, string> {
+  const body = ROOT_RULE.exec(withoutComments(css))?.[2] ?? ''
+  const variables = new Map<string, string>()
+  for (const match of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    variables.set(match[1] ?? '', (match[2] ?? '').trim())
+  }
+  return variables
+}
+
+// A colour written as a value: a hex colour, or a colour function.
+const COLOUR_VALUE = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+
+// Properties that take a colour, where only a variable may give it.
+const COLOUR_PROPERTY =
+  /^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|box-shadow|text-shadow|fill|stroke|caret-color|accent-color|text-decoration-color|column-rule(?:-color)?)$/
+
+// Words a colour property may hold besides variables and numbers.
+const NOT_A_COLOUR = new Set([
+  'none',
+  'transparent',
+  'currentcolor',
+  'inherit',
+  'initial',
+  'unset',
+  'solid',
+  'dashed',
+  'dotted',
+  'double',
+  'inset',
+  'auto'
+])
+
+/**
+ * Declarations outside the `:root` rule that write a colour instead of taking
+ * it from a variable, as `selector { property: value }`. Empty when every
+ * colour comes from a variable.
+ */
+export function coloursOutsideVariables(css: string): string[] {
+  const text = withoutComments(css).replace(ROOT_RULE, '$1')
+  const found: string[] = []
+  for (const rule of text.matchAll(/([^{}]+){([^{}]*)}/g)) {
+    const selector = (rule[1] ?? '').trim()
+    for (const declaration of (rule[2] ?? '').split(';')) {
+      const colon = declaration.indexOf(':')
+      if (colon < 0) continue
+      const property = declaration.slice(0, colon).trim().toLowerCase()
+      const value = declaration.slice(colon + 1).trim()
+      const words = value
+        .replace(/var\(--[\w-]+\)/g, ' ')
+        .split(/[\s,/()]+/)
+        .filter((word) => word !== '' && !/^-?[\d.]+[a-z%]*$/i.test(word))
+      const writesColour =
+        COLOUR_VALUE.test(value) ||
+        (COLOUR_PROPERTY.test(property) &&
+          words.some((word) => !NOT_A_COLOUR.has(word.toLowerCase())))
+      if (writesColour) found.push(`${selector} { ${property}: ${value} }`)
+    }
+  }
+  return found
+}
+
+/** Variables the stylesheet uses with `var()` but does not declare in `:root`. */
+export function undeclaredVariables(css: string): string[] {
+  const declared = rootVariables(css)
+  const used = new Set(
+    [...withoutComments(css).matchAll(/var\((--[\w-]+)/g)].map((match) => match[1] ?? '')
+  )
+  return [...used].filter((name) => !declared.has(name))
+}
