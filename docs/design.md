@@ -337,7 +337,7 @@ end-to-end tests do.
 
 | Path | Content |
 | --- | --- |
-| `projects.json` | The registry: base folder, discovered repos, settings per project. |
+| `projects.json` | The registry: base folder, discovered repos, settings and the issue list's label filter per project. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
@@ -417,6 +417,30 @@ left out.
 or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same
 repo. A blocker is open until its issue is closed. The `blocked` label is not
 read: the app works it out from the issues themselves.
+
+**Filtering by label** (#76). A **Filter** control next to **Refresh** narrows
+the list. It lists every label on the project's listed open issues, by name,
+with how many issues carry it. Each label is off, **Only** or **Hide**.
+
+- The rule: an issue is shown when it carries every "only" label and none of
+  the "hide" labels. Names match exactly. A pure `passesLabelFilter` decides.
+- The Running group is never filtered: the issue of a running pair stays in
+  view whatever the filter says.
+- Group headings count what is shown. One line says how many issues the filter
+  leaves out.
+- The active filter is always in view, also with the control closed: a chip per
+  label ("only priority:must", "hide blocked"), each removable, and **Clear**.
+  A label in the filter that no open issue carries any more stays among the
+  chips, and in the control with 0, so it can be removed.
+- The filter is per project. The main process stores it with the project in
+  `projects.json`, so it is remembered across restarts, and applies it before
+  the list reaches the window. The window sends one label at a time.
+- It only narrows what the window shows. Pairs, their gates and auto-merge
+  always see every issue.
+- The `hiddenLabels` setting comes first: issues it hides never reach the list,
+  and their labels are not counted or offered.
+- Label names are text from GitHub. They are shown as text and never reach a
+  command.
 
 ## 9. Sessions
 
@@ -931,7 +955,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Middle:** the selected agent's terminal, taking most of the window. Under
   it, a strip with the pair's question if any, pull request state, round,
   timeline, gates and actions.
-- **Right:** the issue list in the groups from section 8.
+- **Right:** the issue list in the groups from section 8, with its label
+  filter next to **Refresh**.
 
 **Usage bar.** Next to the settings button, two bars show how much of the
 subscription's limits is used, like claude.ai's usage page: **Session** (the

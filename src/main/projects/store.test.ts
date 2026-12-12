@@ -152,6 +152,26 @@ describe('ProjectStore', () => {
     const { projects } = store()
     await projects.load()
     expect(projects.project('old').settings).toMatchObject({ autoMerge: true, maxRounds: 3 })
+    expect(projects.project('old').labelFilter).toEqual({ only: [], hide: [] })
+  })
+
+  it("keeps a project's label filter across a restart (#76)", async () => {
+    const { projects: first, onChange } = store()
+    await first.add('/code/one')
+    expect(first.project('one').labelFilter).toEqual({ only: [], hide: [] })
+    onChange.mockClear()
+    await first.setLabelFilter('one', { only: ['priority:must'], hide: ['blocked'] })
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    const second = store().projects
+    await second.load()
+    expect(second.project('one').labelFilter).toEqual({
+      only: ['priority:must'],
+      hide: ['blocked']
+    })
+    await expect(second.setLabelFilter('nope', { only: [], hide: [] })).rejects.toThrow(
+      UnknownProjectError
+    )
   })
 
   it.each([

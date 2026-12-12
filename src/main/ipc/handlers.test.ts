@@ -57,7 +57,11 @@ function setup(
     project: (id) => {
       try {
         const project = projects.project(id)
-        return { repos: project.repos, hiddenLabels: project.settings.hiddenLabels }
+        return {
+          repos: project.repos,
+          hiddenLabels: project.settings.hiddenLabels,
+          labelFilter: project.labelFilter
+        }
       } catch {
         return null
       }
@@ -120,7 +124,7 @@ function setup(
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started, forge, issues, runner, agents }
+  return { request, started: fake.started, forge, issues, runner, agents, projects }
 }
 
 describe('app.getInfo', () => {
@@ -287,6 +291,90 @@ describe('issue requests', () => {
       ok: false,
       error: { code: 'not-found' }
     })
+  })
+
+  it('sets the label filter one label at a time, stores it, and clears it (#76)', async () => {
+    const { request, issues, forge, projects } = setup()
+    await request('projects.add')
+    forge.issues.set('o/app', [
+      {
+        number: 1,
+        title: 'First',
+        body: '',
+        labels: ['blocked'],
+        url: 'https://github.com/o/app/issues/1',
+        updatedAt: '2026-12-01T00:00:00Z'
+      },
+      {
+        number: 2,
+        title: 'Second',
+        body: '',
+        labels: ['priority:must'],
+        url: 'https://github.com/o/app/issues/2',
+        updatedAt: '2026-12-02T00:00:00Z'
+      }
+    ])
+    await issues.refresh('app')
+
+    expect(
+      await request('issues.setLabel', { projectId: 'app', label: 'blocked', state: 'hide' })
+    ).toEqual({ ok: true, value: null })
+    expect(projects.project('app').labelFilter).toEqual({ only: [], hide: ['blocked'] })
+    expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: {
+        ready: [{ key: 'o/app#2' }],
+        filteredOut: 1,
+        filter: { only: [], hide: ['blocked'] },
+        labels: [
+          { name: 'blocked', count: 1, state: 'hide' },
+          { name: 'priority:must', count: 1, state: 'off' }
+        ]
+      }
+    })
+
+    await request('issues.setLabel', { projectId: 'app', label: 'blocked', state: 'off' })
+    await request('issues.setLabel', { projectId: 'app', label: 'priority:must', state: 'only' })
+    expect(projects.project('app').labelFilter).toEqual({ only: ['priority:must'], hide: [] })
+
+    expect(await request('issues.clearFilter', { projectId: 'app' })).toEqual({
+      ok: true,
+      value: null
+    })
+    expect(projects.project('app').labelFilter).toEqual({ only: [], hide: [] })
+    expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { ready: [{ number: 2 }, { number: 1 }], filteredOut: 0 }
+    })
+  })
+
+  it.each([
+    ['an empty label', { projectId: 'app', label: '', state: 'hide' }],
+    ['an unknown state', { projectId: 'app', label: 'blocked', state: 'any' }],
+    ['a label that is too long', { projectId: 'app', label: 'x'.repeat(201), state: 'only' }]
+  ])('refuses %s in the label filter', async (_label, arg) => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('issues.setLabel', arg as never)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+  })
+
+  it('refuses a label filter that grows past its limit', async () => {
+    const { request, projects } = setup()
+    await request('projects.add')
+    await projects.setLabelFilter('app', {
+      only: Array.from({ length: 100 }, (_, n) => `label-${n}`),
+      hide: []
+    })
+    expect(
+      await request('issues.setLabel', { projectId: 'app', label: 'one-more', state: 'hide' })
+    ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+    // Turning one off still works.
+    expect(
+      await request('issues.setLabel', { projectId: 'app', label: 'label-0', state: 'off' })
+    ).toEqual({ ok: true, value: null })
   })
 })
 

@@ -7,12 +7,14 @@ import {
   type BlockerView,
   type IssueKey,
   type IssueListView,
-  type IssueRow
+  type IssueRow,
+  type LabelFilter
 } from '../../shared/issues'
 import type { PairStatus } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { mapLimit } from '../projects/discovery'
 import { parseBlockers } from './blocked-by'
+import { EMPTY_LABEL_FILTER, filterIssues } from './label-filter'
 import {
   ForgeError,
   OPEN_ISSUE_LIMIT,
@@ -183,7 +185,12 @@ interface RepoState {
 export interface IssueListProject {
   repos: Repo[]
   hiddenLabels: string[]
+  /** The window's label filter (#76). Pairs always see every issue. */
+  labelFilter?: LabelFilter
 }
+
+/** The groups of a project's issue list, before the label filter. */
+export type IssueGroups = Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'>
 
 export interface IssueListOptions {
   forge: Forge
@@ -206,17 +213,29 @@ export class IssueListService {
 
   constructor(private readonly options: IssueListOptions) {}
 
-  /** The project's list as last fetched. */
-  view(projectId: string): IssueListView {
+  /**
+   * The project's list as last fetched, every issue in it, before the label
+   * filter. Pairs and their gates read this, never the filtered view.
+   */
+  groups(projectId: string): IssueGroups {
     const project = this.options.project(projectId)
-    const repos = project?.repos ?? []
-    const states = repos.map((repo) => ({ repo, state: this.state(repo) }))
-    const grouped = groupIssues(
-      this.repoIssues(repos),
+    return groupIssues(
+      this.repoIssues(project?.repos ?? []),
       project?.hiddenLabels ?? [],
       this.blockers,
       this.options.pairs?.(projectId) ?? [],
       (this.options.now ?? Date.now)()
+    )
+  }
+
+  /** The project's list as last fetched, narrowed by its label filter, for the window. */
+  view(projectId: string): IssueListView {
+    const project = this.options.project(projectId)
+    const repos = project?.repos ?? []
+    const states = repos.map((repo) => ({ repo, state: this.state(repo) }))
+    const filtered = filterIssues(
+      this.groups(projectId),
+      project?.labelFilter ?? EMPTY_LABEL_FILTER
     )
     const red = new Set(this.options.redRepos?.(projectId) ?? [])
     const fetched = states.map(({ state }) => state.fetchedAt).filter((time) => time !== null)
@@ -229,7 +248,7 @@ export class IssueListService {
         error: state.error,
         mainFailed: red.has(`${repo.owner}/${repo.name}`)
       })),
-      ...grouped,
+      ...filtered,
       refreshedAt: fetched.length > 0 ? Math.max(...fetched) : null
     }
   }
