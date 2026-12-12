@@ -56,6 +56,8 @@ export interface FakeScenario {
   env: Record<string, string>
   /** Every call the fakes received, in order. */
   calls(): FakeCall[]
+  /** The brief each fake session started with, by session name. */
+  briefs(): Record<string, string>
   /** Every line typed into a fake session through `claude attach`, in order. */
   typed(): { id: string; name: string; line: string }[]
   cleanup(): void
@@ -116,6 +118,16 @@ export function createFakeScenario(
         .split('\n')
         .filter(Boolean)
         .map((line) => JSON.parse(line) as FakeCall)
+    },
+    briefs: () => {
+      try {
+        return JSON.parse(readFileSync(join(dir, 'claude-briefs.json'), 'utf8')) as Record<
+          string,
+          string
+        >
+      } catch {
+        return {}
+      }
     },
     typed: () => {
       let text: string

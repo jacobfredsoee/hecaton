@@ -864,3 +864,44 @@ body,
 .usage + .tab-bar-settings {
   margin-left: 0;
 }
+
+.agents-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.agents-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agents-menu-item:last-child {
+  border-bottom: none;
+}
+
+.agents-menu-detail {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.agents-menu-invalid {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.agents-menu-folder {
+  color: var(--text-muted);
+}

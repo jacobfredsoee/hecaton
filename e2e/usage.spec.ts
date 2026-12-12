@@ -30,7 +30,8 @@ test('shows the session and weekly limits from the status line, once a session h
     await expect(usage).toContainText('Usage shows once a session has answered.')
 
     await addProject(app, page, work)
-    await page.getByRole('button', { name: 'New chat' }).click()
+    await page.getByRole('button', { name: 'New agent' }).click()
+    await page.getByRole('menuitem', { name: /^Chat/ }).click()
     const weekday = new Date(weekReset * 1000).toLocaleDateString('en-US', { weekday: 'long' })
     await expect(usage.getByRole('meter', { name: /^Current session/ })).toHaveAccessibleName(
       `Current session: 70% used, resets at ${clock(fiveHourReset * 1000)}`,

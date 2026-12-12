@@ -58,7 +58,15 @@ function pair(
 }
 
 function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): AgentsView {
-  return { projectId: 'app', agents, pairs, trust: null, problems: [], error: null }
+  return {
+    projectId: 'app',
+    agents,
+    pairs,
+    trust: null,
+    problems: [],
+    error: null,
+    roleChoices: { roles: [], invalid: [] }
+  }
 }
 
 const project = (v: AgentsView) => [{ projectId: 'app', projectName: 'App', view: v }]

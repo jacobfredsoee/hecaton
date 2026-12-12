@@ -21,7 +21,7 @@ function NeedsMark(): JSX.Element {
   )
 }
 
-/** The left pane: the selected project's agents with a state badge each, and New chat. */
+/** The left pane: the selected project's agents with a state badge each, and New agent. */
 export function AgentsPane({
   projectId,
   view,
@@ -31,9 +31,31 @@ export function AgentsPane({
 }: AgentsPaneProps): JSX.Element {
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const newRoleAgent = async (role: string): Promise<void> => {
+    if (!projectId) return
+    setMenuOpen(false)
+    setStarting(true)
+    const result = await window.hecaton.request('agents.newRole', { projectId, role })
+    setStarting(false)
+    if (!result.ok) {
+      setError(result.error.message)
+      return
+    }
+    setError(null)
+    onSelect({ kind: 'agent', sessionId: result.value.sessionId })
+  }
+
+  const openRolesFolder = async (): Promise<void> => {
+    setMenuOpen(false)
+    const result = await window.hecaton.request('agents.openRolesFolder')
+    setError(result.ok ? null : result.error.message)
+  }
 
   const newChat = async (): Promise<void> => {
     if (!projectId) return
+    setMenuOpen(false)
     setStarting(true)
     const result = await window.hecaton.request('agents.newChat', { projectId })
     setStarting(false)
@@ -57,12 +79,58 @@ export function AgentsPane({
             type="button"
             className="pane-action"
             disabled={starting}
-            onClick={() => void newChat()}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            {starting ? 'Starting' : 'New chat'}
+            {starting ? 'Starting' : 'New agent'}
           </button>
         ) : null}
       </div>
+      {menuOpen && projectId ? (
+        <div className="agents-menu" role="menu" aria-label="New agent">
+          <button
+            type="button"
+            role="menuitem"
+            className="agents-menu-item"
+            onClick={() => void newChat()}
+          >
+            <span className="agents-menu-title">Chat</span>
+            <span className="agents-menu-detail">A session with no role.</span>
+          </button>
+          {view?.roleChoices.roles.map((role) => (
+            <button
+              key={role.name}
+              type="button"
+              role="menuitem"
+              className="agents-menu-item"
+              onClick={() => void newRoleAgent(role.name)}
+            >
+              <span className="agents-menu-title">{role.title}</span>
+              <span className="agents-menu-detail">{role.description}</span>
+            </button>
+          ))}
+          {view?.roleChoices.invalid.map((role) => (
+            <div
+              key={role.file}
+              role="menuitem"
+              aria-disabled="true"
+              className="agents-menu-item agents-menu-invalid"
+            >
+              <span className="agents-menu-title">{role.file}</span>
+              <span className="agents-menu-detail">{role.reason}</span>
+            </div>
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            className="agents-menu-item agents-menu-folder"
+            onClick={() => void openRolesFolder()}
+          >
+            Open roles folder
+          </button>
+        </div>
+      ) : null}
       {!projectId ? <p className="placeholder">No project selected.</p> : null}
       {view?.problems?.length ? (
         <div className="agents-problems" role="alert" aria-label="Missing tools">

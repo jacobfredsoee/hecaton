@@ -32,6 +32,8 @@ export interface HandlerContext {
   pairs: PairService
   needs: NeedsService
   usage: UsageService
+  /** Puts the example in your roles folder and shows the folder. */
+  openRolesFolder?(): Promise<void>
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -179,6 +181,21 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'agents.newChat': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),
       handle: ({ projectId }) => withAgent(() => agents.newChat(projectId))
+    },
+    'agents.newRole': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        role: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      }),
+      handle: ({ projectId, role }) => withAgent(() => agents.newRoleAgent(projectId, role))
+    },
+    'agents.openRolesFolder': {
+      arg: z.undefined(),
+      handle: async () => {
+        if (!context.openRolesFolder) throw new IpcFailure('not-available', 'No roles folder.')
+        await context.openRolesFolder()
+        return null
+      }
     },
     'agents.stop': {
       arg: sessionArg,

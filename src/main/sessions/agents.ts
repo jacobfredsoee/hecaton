@@ -5,6 +5,10 @@
 import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
+import type { InvalidRole, LoadedRole } from '../roles/loader'
+import { writeBrief } from '../roles/builtin'
+import { renderBrief } from '../roles/render'
+import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { SessionPoller } from './poller'
 import {
@@ -40,6 +44,17 @@ const RESUME_GRACE_MS = 30_000
 export interface AgentProject {
   id: string
   baseFolder: string
+  /** For the briefs of your own roles. */
+  name?: string
+  repos?: { owner: string; name: string; path: string }[]
+}
+
+/** Your own roles and the agents started with them (#34). */
+export interface RoleAgentsOptions {
+  store: RoleAgentStore
+  /** Your own roles: the valid ones, and the files that are not. */
+  roles(): { roles: LoadedRole[]; invalid: InvalidRole[] }
+  briefFile(projectId: string, sessionName: string): string
 }
 
 /** A pair as the agents pane needs it, from the pair records and its event log. */
@@ -82,6 +97,7 @@ export interface AgentServiceOptions {
   onSessions?(): void
   /** Waits used when typing a hand-off, shorter in tests. */
   typing?: Partial<TypingTimes>
+  roleAgents?: RoleAgentsOptions
 }
 
 export interface TypingTimes {
@@ -251,7 +267,18 @@ export class AgentService {
         stopped: session.status === null
       })
     }
+    for (const { record, session } of this.roleAgentSessions(projectId)) {
+      agents.push({
+        sessionId: session.id,
+        name: session.name,
+        label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
+        badge: badgeFor(session),
+        terminalId: this.attached.get(session.id) ?? null,
+        stopped: session.status === null
+      })
+    }
     agents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
     const trust =
       this.trust?.projectId === projectId
         ? { folder: this.trust.folder, terminalId: this.trust.terminalId }
@@ -262,7 +289,65 @@ export class AgentService {
       pairs: this.pairs(projectId).map((pair) => this.pairView(pair)),
       trust,
       problems: this.problems.get(projectId) ?? null,
-      error: this.errors.get(projectId) ?? null
+      error: this.errors.get(projectId) ?? null,
+      roleChoices: {
+        roles: yours.roles.map(({ name, title, description }) => ({ name, title, description })),
+        invalid: yours.invalid.map(({ file, reason }) => ({ file, reason }))
+      }
+    }
+  }
+
+  /**
+   * Starts an agent with one of your own roles (#34): its brief filled in with
+   * the project's name, base folder and repos, in a session named
+   * `hecaton-<project>-<role>-<n>` that waits for you, like a chat.
+   */
+  async newRoleAgent(projectId: string, roleName: string): Promise<{ sessionId: string }> {
+    const project = this.requireProject(projectId)
+    const library = this.options.roleAgents
+    const role = library?.roles().roles.find((candidate) => candidate.name === roleName)
+    if (!library || !role) throw new UnknownAgentError(`No role ${roleName}`)
+    const known = await library.store.load(projectId)
+    const n =
+      Math.max(
+        0,
+        ...known.filter((agent) => agent.role === roleName).map((agent) => agent.n),
+        ...this.sessions.flatMap((session) => {
+          const match = new RegExp(`^hecaton-${projectId}-${roleName}-(\\d+)$`).exec(session.name)
+          return match ? [Number(match[1])] : []
+        })
+      ) + 1
+    const name = `hecaton-${projectId}-${roleName}-${n}`
+    this.errors.delete(projectId)
+    try {
+      const repos = (project.repos ?? []).map(
+        (repo) => `${repo.owner}/${repo.name} at ${repo.path}`
+      )
+      const brief = renderBrief(role, {
+        project: project.name ?? projectId,
+        baseFolder: project.baseFolder,
+        repos: repos.length > 0 ? repos.join('; ') : 'none'
+      })
+      const briefFile = library.briefFile(projectId, name)
+      await writeBrief(briefFile, brief)
+      const sessionId = await this.options.runner.start({
+        name,
+        cwd: project.baseFolder,
+        briefFile
+      })
+      await library.store.add(projectId, {
+        sessionId,
+        name,
+        role: roleName,
+        title: role.title,
+        n,
+        startedAt: this.now()
+      })
+      await this.poller.poll()
+      return { sessionId }
+    } catch (error) {
+      this.fail(projectId, `The ${role.title} agent could not start: ${message(error)}`)
+      throw error
     }
   }
 
@@ -300,7 +385,7 @@ export class AgentService {
           projectId,
           openTrust
             ? `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start chat.`
-            : `Claude Code still does not trust ${error.folder}. Press New chat to be asked again.`
+            : `Claude Code still does not trust ${error.folder}. Choose New agent, then Chat, to be asked again.`
         )
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
@@ -331,6 +416,7 @@ export class AgentService {
   async removeSession(projectId: string, sessionId: string): Promise<void> {
     this.requireChat(projectId, sessionId)
     await this.options.runner.remove(sessionId)
+    await this.options.roleAgents?.store.remove(projectId, sessionId)
     await this.poller.poll()
   }
 
@@ -366,7 +452,12 @@ export class AgentService {
     const project = this.selected ? this.options.project(this.selected) : null
     const keep = new Set<string>()
     if (project) {
-      for (const session of [...this.chats(project.id), ...this.pairSessions(project.id)]) {
+      const roleAgents = this.roleAgentSessions(project.id).map((agent) => agent.session)
+      for (const session of [
+        ...this.chats(project.id),
+        ...roleAgents,
+        ...this.pairSessions(project.id)
+      ]) {
         if (session.status === null) continue
         keep.add(session.id)
         if (!this.attached.has(session.id)) await this.attach(session, project).catch(() => {})
@@ -379,7 +470,13 @@ export class AgentService {
       const resumed = this.resumedAt.get(sessionId)
       const stillResuming =
         resumed !== undefined && Date.now() - resumed < RESUME_GRACE_MS && project !== null
-      if (stillResuming && this.chats(project.id).some((session) => session.id === sessionId))
+      if (
+        stillResuming &&
+        [
+          ...this.chats(project.id),
+          ...this.roleAgentSessions(project.id).map((agent) => agent.session)
+        ].some((session) => session.id === sessionId)
+      )
         continue
       this.resumedAt.delete(sessionId)
       this.attached.delete(sessionId)
@@ -493,6 +590,14 @@ export class AgentService {
     return this.sessions.filter((session) => this.isChat(projectId, session))
   }
 
+  /** The listed sessions of agents started with your own roles, by the record. */
+  private roleAgentSessions(projectId: string) {
+    return (this.options.roleAgents?.store.list(projectId) ?? []).flatMap((record) => {
+      const session = this.sessions.find((candidate) => candidate.id === record.sessionId)
+      return session ? [{ record, session }] : []
+    })
+  }
+
   private isChat(projectId: string, session: SessionInfo): boolean {
     return chatNumber(projectId, session.name) !== null
   }
@@ -503,10 +608,14 @@ export class AgentService {
     return project
   }
 
-  // Only the app's own chats of this project are ever stopped, removed or resumed.
+  // Only the app's own chats and role agents of this project are ever stopped,
+  // removed or resumed.
   private requireChat(projectId: string, sessionId: string): SessionInfo {
     const session = this.sessions.find((candidate) => candidate.id === sessionId)
-    if (!session || !this.isChat(projectId, session)) {
+    const roleAgent = this.roleAgentSessions(projectId).some(
+      (agent) => agent.session.id === sessionId
+    )
+    if (!session || !(this.isChat(projectId, session) || roleAgent)) {
       throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)
     }
     return session
