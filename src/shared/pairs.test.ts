@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { placeInLine } from './pairs'
+import { issueRef } from './issues'
+import { joinAnd, placeInLine, startsAfter, waitsForText } from './pairs'
 
 describe('placeInLine (#100)', () => {
   it.each([
@@ -16,5 +17,29 @@ describe('placeInLine (#100)', () => {
     [111, '111th in line']
   ])('says %i as %s', (place, text) => {
     expect(placeInLine(place)).toBe(text)
+  })
+})
+
+describe('naming blockers (#117)', () => {
+  it('names an issue by number in the same repo, and in full in another', () => {
+    expect(issueRef('o/app#111', 'o/app#113')).toBe('#111')
+    expect(issueRef('o/lib#7', 'o/app#113')).toBe('o/lib#7')
+    expect(issueRef('o/app-two#7', 'o/app#113')).toBe('o/app-two#7')
+  })
+
+  it('joins names into a sentence', () => {
+    expect(joinAnd([])).toBe('')
+    expect(joinAnd(['#1'])).toBe('#1')
+    expect(joinAnd(['#1', '#2'])).toBe('#1 and #2')
+    expect(joinAnd(['#1', '#2', '#3'])).toBe('#1, #2 and #3')
+  })
+
+  it('says what Start when unblocked did, and what a waiting pair waits for', () => {
+    expect(startsAfter('o/app#113', ['o/app#111', 'o/app#103'])).toBe(
+      '#113 starts after #111 and #103 are closed.'
+    )
+    expect(startsAfter('o/app#114', ['o/app#113'])).toBe('#114 starts after #113 is closed.')
+    expect(waitsForText('o/app#113', ['o/app#111', 'o/app#103'])).toBe('waits for #111, #103')
+    expect(waitsForText('o/app#113', ['o/lib#7'])).toBe('waits for o/lib#7')
   })
 })

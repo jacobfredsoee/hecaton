@@ -4,6 +4,7 @@
 import {
   issueKey,
   parseIssueKey,
+  STILL_OPEN_AFTER_MERGE_MS,
   type BlockerView,
   type IssueDetail,
   type IssueGroupName,
@@ -47,10 +48,11 @@ export interface PairOfIssue {
   mergedAt: number | null
   /** Its place in line while it is queued (#100), or null. */
   place: number | null
+  /** When it was queued, or null. */
+  queuedAt: number | null
+  /** While it waits for its blockers (#117): its open blockers. Otherwise null. */
+  waitsFor: string[] | null
 }
-
-/** How long after a merge an issue that is still open gets flagged. */
-export const STILL_OPEN_AFTER_MERGE_MS = 5 * 60_000
 
 /** What is known about a blocker outside the project's repos. */
 export interface BlockerState {
@@ -63,7 +65,8 @@ export interface BlockerState {
  * left out. An issue with an open blocker is "Blocked" (decision 5: blockers
  * lock the merge, so this wins over an open pull request). Otherwise an issue
  * that an open pull request closes is in "Has open PR", and every other one is
- * "Ready". (Running comes with pairs, and so does Queued, in line, #100.)
+ * "Ready". (Running comes with pairs, and so does Queued: those in line
+ * first, #100, then those waiting for their blockers, #117.)
  *
  * A blocker in one of the project's repos whose list is complete is open when
  * it is in that list. Any other blocker comes from `external`, including one in
@@ -113,10 +116,12 @@ export function groupIssues(
         // The pull request closes it, so an issue still listed long after the merge is flagged.
         stillOpenAfterMerge:
           pair.mergedAt !== null && now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS,
-        place: pair.status === 'queued' ? pair.place : null
+        place: pair.status === 'queued' ? pair.place : null,
+        waitsFor: pair.status === 'queued' ? pair.waitsFor : null
       }
     ])
   )
+  const queuedAt = new Map(pairs.map((pair) => [pair.issueKey, pair.queuedAt ?? 0]))
   const rows: IssueRow[] = []
   for (const { repo, issues } of repos) {
     for (const issue of issues) {
@@ -132,7 +137,9 @@ export function groupIssues(
         updatedAt: issue.updatedAt,
         pullRequest: closingPr.get(key) ?? null,
         blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker),
-        pair: pairOf.get(key) ?? null
+        pair: pairOf.get(key) ?? null,
+        // Worked out with the pairs, by the issue list service (#117).
+        startWhenUnblocked: null
       })
     }
   }
@@ -144,7 +151,14 @@ export function groupIssues(
   const waiting = rows.filter((row) => !isRunning(row) && !isQueued(row))
   return {
     running: rows.filter(isRunning),
-    queued: rows.filter(isQueued).sort((a, b) => (a.pair?.place ?? 0) - (b.pair?.place ?? 0)),
+    // In line by place, then those waiting for their blockers by when each was queued.
+    queued: rows
+      .filter(isQueued)
+      .sort(
+        (a, b) =>
+          (a.pair?.place ?? Infinity) - (b.pair?.place ?? Infinity) ||
+          (queuedAt.get(a.key) ?? 0) - (queuedAt.get(b.key) ?? 0)
+      ),
     ready: waiting.filter((row) => !isBlocked(row) && row.pullRequest === null),
     blocked: waiting.filter(isBlocked),
     hasOpenPr: waiting.filter((row) => !isBlocked(row) && row.pullRequest !== null)
@@ -187,6 +201,8 @@ interface RepoState {
   inFlight: Promise<void> | null
   /** The latest fetch worked. `fetchedAt` is set on failures too. */
   lastFetchOk: boolean
+  /** When the latest fetch that worked began, or null. Its issues were read after this. */
+  okSince: number | null
 }
 
 export interface IssueListProject {
@@ -216,6 +232,11 @@ export interface IssueListOptions {
   pairs?(projectId: string): PairOfIssue[]
   /** The repos whose default branch failed after a merge, as `owner/name`. */
   redRepos?(projectId: string): string[]
+  /**
+   * Why "Start when unblocked" cannot queue a blocked issue to wait for its
+   * open blockers, or null when it can (#117).
+   */
+  whenUnblocked?(projectId: string, issueKey: IssueKey, openBlockers: IssueKey[]): string | null
   now?: () => number
 }
 
@@ -238,13 +259,27 @@ export class IssueListService {
    */
   groups(projectId: string): IssueGroups {
     const project = this.options.project(projectId)
-    return groupIssues(
+    const groups = groupIssues(
       this.repoIssues(project?.repos ?? []),
       project?.hiddenLabels ?? [],
       this.blockers,
       this.options.pairs?.(projectId) ?? [],
       (this.options.now ?? Date.now)()
     )
+    const whenUnblocked = this.options.whenUnblocked
+    if (!whenUnblocked) return groups
+    // A blocked issue can wait for its blockers when a pair works on each (#117).
+    return {
+      ...groups,
+      blocked: groups.blocked.map((row) => {
+        const open = row.blockers.filter((b) => b.state === 'open').map((b) => b.key)
+        const reason = whenUnblocked(projectId, row.key, open)
+        return {
+          ...row,
+          startWhenUnblocked: reason === null ? { allowed: true } : { allowed: false, reason }
+        }
+      })
+    }
   }
 
   /** The project's list as last fetched, narrowed by its label filter, for the window. */
@@ -339,6 +374,24 @@ export class IssueListService {
     return this.loaded.has(projectId) && !this.refreshing.has(projectId)
   }
 
+  /**
+   * When the project's list was last read in full: the start of the oldest
+   * fetch behind it, so every issue state in it was read after this. Null
+   * until the list is loaded, and while a repo's latest fetch failed. A pair
+   * waiting for a blocker whose pair merged after this keeps waiting, since
+   * the merge may have closed it (#117).
+   */
+  listedAt(projectId: string): number | null {
+    const project = this.options.project(projectId)
+    if (!project || !this.loaded.has(projectId)) return null
+    const since = project.repos.map((repo) => {
+      const state = this.state(repo)
+      return state.lastFetchOk ? state.okSince : null
+    })
+    if (since.some((time) => time === null)) return null
+    return since.length > 0 ? Math.min(...(since as number[])) : null
+  }
+
   // Blockers in other repos are looked up again on every refresh. One that
   // cannot be read counts as open and is marked as unreadable.
   private async resolveBlockers(project: IssueListProject): Promise<void> {
@@ -369,13 +422,20 @@ export class IssueListService {
     const state = this.state(repo)
     if (state.inFlight) return state.inFlight
     const ref = { owner: repo.owner, name: repo.name }
+    const began = (this.options.now ?? Date.now)()
     state.inFlight = (async () => {
       try {
         const [issues, pullRequests] = await Promise.all([
           this.options.forge.listOpenIssues(ref),
           this.options.forge.listOpenPullRequests(ref)
         ])
-        Object.assign(state, { issues, pullRequests, error: null, lastFetchOk: true })
+        Object.assign(state, {
+          issues,
+          pullRequests,
+          error: null,
+          lastFetchOk: true,
+          okSince: began
+        })
       } catch (error) {
         // One repo failing does not hide the others. Its last list stays, but no
         // longer counts as complete for reading blockers.
@@ -403,7 +463,8 @@ export class IssueListService {
         error: null,
         fetchedAt: null,
         inFlight: null,
-        lastFetchOk: false
+        lastFetchOk: false,
+        okSince: null
       }
       this.repos.set(key, state)
     }

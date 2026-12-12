@@ -50,7 +50,9 @@ describe('groupIssues', () => {
       status: 'done' as const,
       error: null,
       mergedAt,
-      place: null
+      place: null,
+      queuedAt: null,
+      waitsFor: null
     })
     const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 11, 18, 10)
@@ -72,7 +74,9 @@ describe('groupIssues', () => {
       status,
       error: status === 'failed' ? 'An open pull request already closes it.' : null,
       mergedAt: null,
-      place
+      place,
+      queuedAt: null,
+      waitsFor: null
     })
     const { queued, ready } = groupIssues(
       [
@@ -103,6 +107,49 @@ describe('groupIssues', () => {
     expect(ready.map((row) => [row.key, row.pair?.status, row.pair?.place])).toEqual([
       ['o/app#3', 'failed', null]
     ])
+  })
+
+  it('lists a pair waiting for its blockers under Queued, after those in line (#117)', () => {
+    const pair = (
+      id: string,
+      number: number,
+      place: number | null,
+      queuedAt: number,
+      waitsFor: string[] | null
+    ) => ({
+      id,
+      issueKey: `o/app#${number}`,
+      status: 'queued' as const,
+      error: null,
+      mergedAt: null,
+      place,
+      queuedAt,
+      waitsFor
+    })
+    const { queued, blocked } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [1, 2, 3, 4].map((n) => issue(n, `2026-12-0${n}T00:00:00Z`)),
+          pullRequests: []
+        }
+      ],
+      [],
+      new Map(),
+      [
+        pair('pair-1', 1, null, 30, ['o/app#9']),
+        pair('pair-2', 2, 1, 40, null),
+        pair('pair-3', 3, null, 10, ['o/app#8', 'o/app#9']),
+        pair('pair-4', 4, 2, 50, null)
+      ]
+    )
+    expect(queued.map((row) => [row.key, row.pair?.place, row.pair?.waitsFor])).toEqual([
+      ['o/app#2', 1, null],
+      ['o/app#4', 2, null],
+      ['o/app#3', null, ['o/app#8', 'o/app#9']],
+      ['o/app#1', null, ['o/app#9']]
+    ])
+    expect(blocked).toEqual([])
   })
 
   it('lists the newest first across repos', () => {
@@ -240,7 +287,9 @@ describe('IssueListService', () => {
           status: 'running',
           error: null,
           mergedAt: null,
-          place: null
+          place: null,
+          queuedAt: null,
+          waitsFor: null
         }
       ],
       onChange: vi.fn(),
@@ -315,6 +364,72 @@ describe('IssueListService', () => {
     forge.failures.set('o/app', new ForgeError('network', 'offline'))
     await service.refresh('p')
     expect(service.settled('p')).toBe(true)
+  })
+
+  it('says on each blocked issue whether Start when unblocked can queue it (#117)', async () => {
+    const forge = new FakeForge()
+    const asked: [string, string, string[]][] = []
+    const service = new IssueListService({
+      forge,
+      project: () => ({ repos: [repo('app')], hiddenLabels: [] }),
+      whenUnblocked: (projectId, issueKey, openBlockers) => {
+        asked.push([projectId, issueKey, openBlockers])
+        return issueKey === 'o/app#3' ? '#2 is not running or queued.' : null
+      },
+      onChange: () => {}
+    })
+    const withBody = (number: number, body: string): ForgeIssue => ({
+      ...issue(number, `2026-12-0${number}T00:00:00Z`),
+      body
+    })
+    forge.issues.set('o/app', [
+      withBody(1, ''),
+      withBody(2, 'Blocked by #1'),
+      withBody(3, 'Blocked by #2, #9')
+    ])
+    // #9 is closed: it is not in the list.
+    await service.refresh('p')
+    const { ready, blocked } = service.groups('p')
+    expect(ready.map((row) => [row.key, row.startWhenUnblocked])).toEqual([['o/app#1', null]])
+    expect(blocked.map((row) => [row.key, row.startWhenUnblocked])).toEqual([
+      ['o/app#3', { allowed: false, reason: '#2 is not running or queued.' }],
+      ['o/app#2', { allowed: true }]
+    ])
+    // Only open blockers are asked about.
+    expect(asked).toContainEqual(['p', 'o/app#3', ['o/app#2']])
+    expect(service.detail('p', 'o/app#3')).toMatchObject({
+      group: 'blocked',
+      row: { startWhenUnblocked: { allowed: false } }
+    })
+  })
+
+  it('knows when the list was last read in full: the oldest fetch behind it (#117)', async () => {
+    let clock = 1000
+    const forge = new FakeForge()
+    const service = new IssueListService({
+      forge,
+      project: () => ({ repos: [repo('app'), repo('lib')], hiddenLabels: [] }),
+      onChange: () => {},
+      now: () => clock++
+    })
+    expect(service.listedAt('p')).toBeNull()
+    await service.refresh('p')
+    // Both fetches began before either ended.
+    expect(service.listedAt('p')).toBe(1000)
+
+    clock = 5000
+    await service.refresh('p')
+    expect(service.listedAt('p')).toBe(5000)
+
+    // A repo whose latest fetch failed is not known to be current.
+    forge.failures.set('o/lib', new ForgeError('network', 'offline'))
+    clock = 9000
+    await service.refresh('p')
+    expect(service.listedAt('p')).toBeNull()
+    forge.failures.delete('o/lib')
+    clock = 12000
+    await service.refresh('p')
+    expect(service.listedAt('p')).toBe(12000)
   })
 
   it('shows the repo only when the project has more than one', async () => {
@@ -621,7 +736,9 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
           status: 'queued',
           error: null,
           mergedAt: null,
-          place: 1
+          place: 1,
+          queuedAt: 1,
+          waitsFor: null
         }
       ],
       onChange: () => {}

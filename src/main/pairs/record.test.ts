@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { PairStore, type PairRecord } from './record'
+import { PairStore, toPairView, type PairRecord } from './record'
 
 let dir: { path: string; cleanup(): void }
 beforeEach(() => {
@@ -31,7 +31,8 @@ function queued(id: string, issue: number, queuedAt: number): PairRecord {
     createdAt: queuedAt,
     endedAt: null,
     queuedAt,
-    startAnyway: issue === 3
+    startAnyway: issue === 3,
+    waitsFor: null
   }
 }
 
@@ -70,10 +71,33 @@ describe('PairStore', () => {
     const old: Partial<PairRecord> = { ...queued('pair-1', 2, 1), status: 'done' }
     delete old.queuedAt
     delete old.startAnyway
+    delete old.waitsFor
     writeFileSync(path, JSON.stringify({ version: 1, next: 2, pairs: [old] }))
     const store = new PairStore(path)
     await store.load()
-    expect(store.all()).toMatchObject([{ status: 'done', queuedAt: null, startAnyway: false }])
+    expect(store.all()).toMatchObject([
+      { status: 'done', queuedAt: null, startAnyway: false, waitsFor: null }
+    ])
+  })
+
+  it('keeps a pair waiting for its blockers across a reload, still waiting (#117)', async () => {
+    const path = join(dir.path, 'pairs', 'app.json')
+    const store = new PairStore(path)
+    await store.load()
+    await store.put({ ...queued(store.nextId(), 4, 100), waitsFor: ['o/app#2', 'x/lib#7'] })
+    await store.put(queued(store.nextId(), 5, 200))
+
+    const reloaded = new PairStore(path)
+    await reloaded.load()
+    expect(reloaded.all().map(({ id, status, waitsFor }) => ({ id, status, waitsFor }))).toEqual([
+      { id: 'pair-1', status: 'queued', waitsFor: ['o/app#2', 'x/lib#7'] },
+      { id: 'pair-2', status: 'queued', waitsFor: null }
+    ])
+    const [waiting] = reloaded.all()
+    expect(waiting && toPairView(waiting)).toMatchObject({
+      place: null,
+      waitsFor: ['o/app#2', 'x/lib#7']
+    })
   })
 
   it('sets an unreadable file aside and says so, rather than replacing it', async () => {

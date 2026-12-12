@@ -54,7 +54,8 @@ function record(
     createdAt: 0,
     endedAt: null,
     queuedAt: null,
-    startAnyway: false
+    startAnyway: false,
+    waitsFor: null
   }
 }
 

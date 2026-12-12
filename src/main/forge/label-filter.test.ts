@@ -20,8 +20,16 @@ function row(number: number, labels: string[], running = false): IssueRow {
     pullRequest: null,
     blockers: [],
     pair: running
-      ? { id: 'pair-1', status: 'running', error: null, stillOpenAfterMerge: false, place: null }
-      : null
+      ? {
+          id: 'pair-1',
+          status: 'running',
+          error: null,
+          stillOpenAfterMerge: false,
+          place: null,
+          waitsFor: null
+        }
+      : null,
+    startWhenUnblocked: null
   }
 }
 
@@ -113,7 +121,8 @@ describe('filterIssues', () => {
           status: 'queued' as const,
           error: null,
           stillOpenAfterMerge: false,
-          place: 1
+          place: 1,
+          waitsFor: null
         }
       }
     ],
