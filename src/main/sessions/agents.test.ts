@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { AgentsView } from '../../shared/agents'
 import { tempFolder } from '../../../test/helpers/git'
 import { parseRoleFile } from '../roles/format'
 import { RoleAgentStore } from './role-agents'
@@ -1028,6 +1029,136 @@ You plan for {{project}}.
         'Not a model'
       )
       expect(runner.sessions.find((session) => session.id === 'cccccccc')?.status).toBe('idle')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
+describe('AgentService: the name you give a chat (#115)', () => {
+  const PLANNER = `---
+name: planner
+title: Planner
+description: Plans.
+belongs-to: project
+started-by: you
+edits-files: false
+approval-counts: false
+---
+
+You plan.
+`
+
+  function nameSetup() {
+    const runner = new FakeSessionRunner()
+    const folder = tempFolder('hecaton-chat-names-')
+    const parsed = parseRoleFile(PLANNER, 'planner.md')
+    if (!parsed.ok) throw new Error(parsed.error)
+    const agentsDir = join(folder.path, 'agents')
+    const store = new RoleAgentStore(agentsDir)
+    const views: AgentsView[] = []
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      onChange: (view) => views.push(view),
+      checkEnvironment: async () => [],
+      roleAgents: {
+        store,
+        roles: () => ({
+          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
+          invalid: []
+        }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      }
+    })
+    return { runner, service, store, agentsDir, folder, views }
+  }
+
+  it('shows the name instead of Chat N, keeps the chat in its place, and goes back to Chat N when empty', async () => {
+    const { runner, service, store, folder, views } = nameSetup()
+    try {
+      await service.selectProject('app')
+      await service.newChat('app')
+      const { sessionId } = await service.newChat('app')
+      const labels = (): string[] => service.view('app').agents.map((agent) => agent.label)
+      expect(labels()).toEqual(['Chat 1', 'Chat 2'])
+      expect(service.view('app').agents.map((agent) => agent.canRename)).toEqual([true, true])
+
+      // "Aaa" sorts before "Chat 1", but the list stays sorted by session.
+      await service.renameChat('app', sessionId ?? '', '  Aaa\nwork ')
+      expect(labels()).toEqual(['Chat 1', 'Aaa work'])
+      expect(views.at(-1)?.agents.map((agent) => agent.label)).toEqual(['Chat 1', 'Aaa work'])
+      expect(store.chatName('app', sessionId ?? '')).toBe('Aaa work')
+      // The session keeps its own name, and nothing new was started.
+      expect(runner.sessions.map((session) => session.name)).toEqual([
+        'hecaton-app-chat-1',
+        'hecaton-app-chat-2'
+      ])
+      expect(runner.started).toHaveLength(2)
+
+      await service.renameChat('app', sessionId ?? '', '   ')
+      expect(labels()).toEqual(['Chat 1', 'Chat 2'])
+      expect(store.chatName('app', sessionId ?? '')).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('keeps the name across a model change, a stop and restart, and a restart of the app, and forgets it on remove', async () => {
+    const { runner, service, agentsDir, folder } = nameSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: first } = await service.newChat('app')
+      await service.renameChat('app', first ?? '', 'Mirror figure')
+
+      // A model change gives the chat a new session: the name goes with it.
+      await service.changeModel('app', first ?? '', 'opus')
+      const second = runner.sessions[0]?.id ?? ''
+      expect(second).not.toBe(first)
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: second, label: 'Mirror figure', replaces: [first] }
+      ])
+
+      await service.stopSession('app', second)
+      expect(service.view('app').stoppedAgents).toMatchObject([
+        { sessionId: second, label: 'Mirror figure' }
+      ])
+      await service.resumeSession('app', second)
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: second, label: 'Mirror figure' }
+      ])
+
+      // The app starts again: a new store reads the name from the file.
+      const restarted = new RoleAgentStore(agentsDir)
+      await restarted.load('app')
+      expect(restarted.chatName('app', second)).toBe('Mirror figure')
+
+      await service.removeSession('app', second)
+      const afterRemove = new RoleAgentStore(agentsDir)
+      await afterRemove.load('app')
+      expect(afterRemove.chatName('app', second)).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('renames only chats: not a role agent, and not a session of someone else', async () => {
+    const { runner, service, store, folder } = nameSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: planner } = await service.newRoleAgent('app', 'planner')
+      runner.add({ id: 'cccccccc', name: 'someone-else' })
+      await service.refresh()
+      expect(service.view('app').agents).toMatchObject([{ label: 'Planner', canRename: false }])
+      await expect(service.renameChat('app', planner, 'Mine')).rejects.toThrow('No chat')
+      await expect(service.renameChat('app', 'cccccccc', 'Mine')).rejects.toThrow('No chat')
+      await expect(service.renameChat('other', planner, 'Mine')).rejects.toThrow('No project')
+      expect(store.chatName('app', planner)).toBeNull()
+      expect(store.chatName('app', 'cccccccc')).toBeNull()
       service.stop()
     } finally {
       folder.cleanup()

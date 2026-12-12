@@ -318,21 +318,28 @@ export class AgentService {
   }
 
   view(projectId: string): AgentsView {
+    const store = this.options.roleAgents?.store
+    // Sorted by session, never by the name you gave a chat, so a renamed chat keeps its place.
     const listed = [
       ...this.chats(projectId).map((session) => ({
         session,
-        label: `Chat ${chatNumber(projectId, session.name) ?? 0}`,
-        model: this.options.roleAgents?.store.chatModel(projectId, session.id) ?? null
+        // The name you gave it (#115), else the number in its session's name.
+        label:
+          store?.chatName(projectId, session.id) ??
+          `Chat ${chatNumber(projectId, session.name) ?? 0}`,
+        model: store?.chatModel(projectId, session.id) ?? null,
+        canRename: true
       })),
       ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
         session,
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
-        model: record.model
+        model: record.model,
+        canRename: false
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
     const agents: AgentView[] = []
     const stoppedAgents: AgentView[] = []
-    for (const { session, label, model } of listed) {
+    for (const { session, label, model, canRename } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -342,6 +349,7 @@ export class AgentService {
         sessionId: session.id,
         name: session.name,
         label,
+        canRename,
         // Restarted, but Claude Code does not list it as running yet.
         badge: stopped && restarting ? 'starting' : badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
@@ -518,6 +526,23 @@ export class AgentService {
   }
 
   /**
+   * Gives a chat a name of your own (#115), or with an empty one takes it back
+   * to "Chat N". The name stays in the app: it is never passed to `claude`,
+   * and the session keeps its own name, by which the app finds the chat.
+   */
+  async renameChat(projectId: string, sessionId: string, name: string): Promise<void> {
+    this.requireProject(projectId)
+    const session = this.sessions.find((candidate) => candidate.id === sessionId)
+    if (!session || !this.isChat(projectId, session)) {
+      throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)
+    }
+    const store = this.options.roleAgents?.store
+    if (!store) throw new Error('Renaming a chat is not available.')
+    await store.setChatName(projectId, sessionId, name)
+    this.emit(projectId)
+  }
+
+  /**
    * Attaches to a stopped chat, role agent or pair session, which resumes it
    * on the same conversation (design section 4). The window calls it Restart.
    */
@@ -642,8 +667,8 @@ export class AgentService {
     if (record) {
       await library?.store.replace(projectId, session.id, restarted, model)
     } else {
-      await library?.store.setChatModel(projectId, session.id, null)
-      await library?.store.setChatModel(projectId, restarted, model)
+      // A chat keeps the name you gave it (#115).
+      await library?.store.replaceChat(projectId, session.id, restarted, model)
     }
     // The old session would list under the same name. Its conversation is kept by Claude Code.
     await this.options.runner.remove(session.id).catch(() => {})
@@ -838,6 +863,7 @@ export class AgentService {
             agentId: agent.id,
             name: session?.name ?? agent.id,
             label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
+            canRename: false,
             badge: described?.label ?? 'starting',
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped: session?.status === null,
