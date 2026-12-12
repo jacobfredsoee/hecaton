@@ -6,6 +6,7 @@ import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
+import type { ActivityService } from '../projects/activity'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { IssueListService } from '../forge/issue-list'
@@ -35,6 +36,8 @@ export interface HandlerContext {
   agents: AgentService
   pairs: PairService
   needs: NeedsService
+  /** What runs in every project, for the project tabs (#82). */
+  activity: ActivityService
   usage: UsageService
   /** The chosen widths of the side panes (#75). */
   layout: LayoutStore
@@ -67,7 +70,7 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs, usage, layout } = context
+  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout } = context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -269,6 +272,10 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'needs.list': {
       arg: z.undefined(),
       handle: () => needs.view()
+    },
+    'activity.list': {
+      arg: z.undefined(),
+      handle: () => activity.view()
     },
     'usage.get': {
       arg: z.undefined(),

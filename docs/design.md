@@ -1031,7 +1031,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
            | [Stop]  [Merge] auto [ ]           |
 ```
 
-- **Top:** project tabs, each with a badge when something in it needs you.
+- **Top:** project tabs, each with a badge when something in it needs you,
+  and an icon when something runs in it (#82).
 - **Left:** agents grouped by issue, with a state badge each and the model
   each runs under it ([section 9](#9-sessions)). Plain chat sessions are listed
   above the pairs. A selected agent has **Model**, which restarts it on another
@@ -1043,6 +1044,26 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   which gate, pull request state, round, timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8, with its label
   filter next to **Refresh**.
+
+**What runs where (#82).** A project's tab shows a small ring when something
+runs in it, so you see which projects have work in progress without opening
+each tab.
+
+- A project runs while it has a pair that is starting or running (not merged,
+  done, stopped or failed), or a chat or own-role agent that is working.
+- The ring turns slowly while at least one of the project's agents is working,
+  and stands still while all of them wait: for checks, for a review, for you.
+  With "reduce motion" on in the system settings it never turns.
+- Its text alternative and tooltip say what runs: "2 pairs running, 1 agent
+  working", "1 pair running, all agents waiting", "1 agent working".
+- The count of what needs you ([section 17](#17-notifications)) stays as it is,
+  next to the ring, and stays the more noticeable of the two: a filled red pill
+  with a number against a small grey ring with none, so they differ in shape,
+  not only in colour.
+- The main process works it out for every project, not only the selected one,
+  from the same agents views as what needs you, whenever those change and
+  every few seconds. A pure `projectActivity` decides: a project's agents view
+  in, the tab's state out. The window only draws it.
 
 **Badges tell the truth (#88).** A pair agent's badge comes from its session
 first and its last report second, by the pure `describePair`:

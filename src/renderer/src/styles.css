@@ -812,6 +812,50 @@ body,
   border-color: #2f5b3a;
 }
 
+/*
+ * Something runs in the project (#82): a small, muted ring with no number, so
+ * the count of what needs you, a filled red pill with a number, stays the more
+ * noticeable of the two. It turns slowly while an agent works.
+ */
+.activity-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  color: var(--text-muted);
+  vertical-align: -1px;
+}
+
+.activity-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.activity-icon .activity-track {
+  opacity: 0.35;
+}
+
+.activity-icon[data-state='working'] svg {
+  animation: activity-turn 2.4s linear infinite;
+}
+
+@keyframes activity-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-icon[data-state='working'] svg {
+    animation: none;
+  }
+}
+
 .needs-mark,
 .needs-count {
   display: inline-block;

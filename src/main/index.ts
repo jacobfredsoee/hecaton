@@ -10,6 +10,7 @@ import { RoleAgentStore } from './sessions/role-agents'
 import { showFolder } from './platform/folders'
 import { listNeeds } from './notifications/needs'
 import { NeedsService } from './notifications/service'
+import { ActivityService } from './projects/activity'
 import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
@@ -186,8 +187,14 @@ void app.whenReady().then(async () => {
     pairs?: PairService
     agents?: AgentService
     needs?: NeedsService
+    activity?: ActivityService
     issues?: IssueListService
   } = {}
+  // The badges on the tabs, the agents and the Dock: what needs you, and what runs where.
+  const updateBadges = (): void => {
+    services.needs?.update()
+    services.activity?.update()
+  }
   const follower = new PairEventFollower({
     paths,
     approvalCounts,
@@ -284,7 +291,7 @@ void app.whenReady().then(async () => {
         : Promise.resolve({ result: 'refused', reason: 'Pairs are not ready yet.' }),
     onChange: (view) => {
       emitEvent('agents.changed', view)
-      services.needs?.update()
+      updateBadges()
     },
     checkEnvironment: async () => environmentProblems(await versions(), await ghSignedIn()),
     pairAgents: (projectId) =>
@@ -313,7 +320,7 @@ void app.whenReady().then(async () => {
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {
       reconcileAll()
-      services.needs?.update()
+      updateBadges()
     }
   })
   agents = agentService
@@ -379,8 +386,15 @@ void app.whenReady().then(async () => {
     }
   })
   services.needs = needs
-  const needsTimer = setInterval(() => needs.update(), 5_000)
-  app.on('will-quit', () => clearInterval(needsTimer))
+  // What runs in every project, for the tabs that are not selected too (#82).
+  const activity = new ActivityService({
+    collect: () =>
+      (registry.projects?.state().projects ?? []).map((project) => agentService.view(project.id)),
+    onChange: (view) => emitEvent('activity.changed', view)
+  })
+  services.activity = activity
+  const badgesTimer = setInterval(updateBadges, 5_000)
+  app.on('will-quit', () => clearInterval(badgesTimer))
 
   let listedFor = ''
   const store = new ProjectStore(userDataPaths().projectsFile, {
@@ -431,6 +445,7 @@ void app.whenReady().then(async () => {
       agents: agentService,
       pairs: pairService,
       needs,
+      activity,
       usage,
       layout,
       roleList: () =>

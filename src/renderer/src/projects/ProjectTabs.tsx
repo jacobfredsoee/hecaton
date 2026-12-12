@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import { UsageBar } from '../usage/UsageBar'
+import type { ProjectActivity } from '../../../shared/activity'
 import type { ProjectsState, ProjectView } from '../../../shared/projects'
 
 interface ProjectTabsProps {
@@ -7,10 +8,40 @@ interface ProjectTabsProps {
   onOpenSettings(): void
   /** How many things need you, by project id. */
   needs: ReadonlyMap<string, number>
+  /** What runs in each project, by project id (#82). */
+  activity: ReadonlyMap<string, ProjectActivity>
+}
+
+/**
+ * A small ring on the tab of a project where something runs (#82). It turns
+ * slowly while an agent works and stands still while all of them wait. It has
+ * no number, so it is told apart from the count of what needs you by its
+ * shape, not only its colour.
+ */
+function ActivityIcon({ activity }: { activity: ProjectActivity }): JSX.Element {
+  return (
+    <span
+      className="activity-icon"
+      role="img"
+      aria-label={activity.label}
+      title={activity.label}
+      data-state={activity.state}
+    >
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <circle className="activity-track" cx="6" cy="6" r="4.5" />
+        <path className="activity-arc" d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" />
+      </svg>
+    </span>
+  )
 }
 
 /** The project tabs across the top, with `+` to add one. */
-export function ProjectTabs({ state, onOpenSettings, needs }: ProjectTabsProps): JSX.Element {
+export function ProjectTabs({
+  state,
+  onOpenSettings,
+  needs,
+  activity
+}: ProjectTabsProps): JSX.Element {
   const [removing, setRemoving] = useState<ProjectView | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,6 +61,7 @@ export function ProjectTabs({ state, onOpenSettings, needs }: ProjectTabsProps):
       <div className="project-tabs" role="tablist" aria-label="Projects">
         {state?.projects.map((project) => {
           const selected = project.id === state.selectedProjectId
+          const running = activity.get(project.id)
           return (
             <div key={project.id} className="project-tab" data-selected={selected}>
               <button
@@ -40,6 +72,7 @@ export function ProjectTabs({ state, onOpenSettings, needs }: ProjectTabsProps):
                 onClick={() => void window.hecaton.request('projects.select', { id: project.id })}
               >
                 {project.name}
+                {running && running.state !== 'none' ? <ActivityIcon activity={running} /> : null}
                 {needs.get(project.id) ? (
                   <span className="needs-count" aria-label={`${needs.get(project.id)} need you`}>
                     {needs.get(project.id)}
