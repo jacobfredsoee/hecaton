@@ -6,6 +6,7 @@
 import type { UsageView } from './usage'
 import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
+import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
 import type { IssueListView, LabelState } from './issues'
 import type { MergeResult, PairsView, RestartResult, StartResult } from './pairs'
@@ -116,6 +117,8 @@ export interface Requests {
   'pairs.list': { arg: { projectId: string }; result: PairsView }
   /** Everything that needs you, across all projects (design section 17). */
   'needs.list': { arg: undefined; result: NeedsView }
+  /** What runs in every project, for the project tabs (design section 16, #82). */
+  'activity.list': { arg: undefined; result: ActivityView }
   /** The subscription's usage limits, for the top bar (design section 16). */
   'usage.get': { arg: undefined; result: UsageView }
   /** Starts a pair on an issue. `force` is "Start anyway" for a blocked issue. */
@@ -171,6 +174,8 @@ export interface Events {
   'pairs.changed': PairsView
   /** What needs you, whenever it changes. */
   'needs.changed': NeedsView
+  /** What runs in every project, whenever it changes. */
+  'activity.changed': ActivityView
   /** The usage limits, whenever they change. */
   'usage.changed': UsageView
   /** A notification was clicked: show this agent's terminal. Its project is selected already. */

@@ -8,6 +8,7 @@ import { usePaneWidths } from './layout/usePaneWidths'
 import { ProjectBar } from './projects/ProjectBar'
 import { ProjectTabs } from './projects/ProjectTabs'
 import { SettingsDialog } from './projects/SettingsDialog'
+import { useActivity } from './projects/useActivity'
 import { useProjects } from './projects/useProjects'
 import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
@@ -24,6 +25,7 @@ export function App(): JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
   const needs = useNeeds()
+  const activity = useActivity()
   const panesRef = useRef<HTMLDivElement>(null)
   const layout = usePaneWidths(panesRef)
   const needsByProject = new Map<string, number>()
@@ -79,6 +81,7 @@ export function App(): JSX.Element {
         state={projects}
         onOpenSettings={() => setSettingsOpen(true)}
         needs={needsByProject}
+        activity={activity}
       />
       <ProjectBar state={projects} />
       <div

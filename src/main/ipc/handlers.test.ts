@@ -1,5 +1,6 @@
 import { UsageService } from '../usage/service'
 import { NeedsService } from '../notifications/service'
+import { ActivityService } from '../projects/activity'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -121,6 +122,7 @@ function setup(
       onChange: () => {},
       onOpen: () => {}
     }),
+    activity: new ActivityService({ collect: () => [], onChange: () => {} }),
     usage: new UsageService({ dir: join(dataDir, 'usage'), onChange: () => {} }),
     layout: new LayoutStore(join(dataDir, 'layout.json'))
   })
