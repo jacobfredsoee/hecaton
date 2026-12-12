@@ -352,11 +352,12 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({
         projectId: projectArg.shape.id,
         issueKey: issueKeyArg,
-        force: z.boolean().optional()
+        force: z.boolean().optional(),
+        whenUnblocked: z.boolean().optional()
       }),
-      handle: ({ projectId, issueKey, force }) => {
+      handle: ({ projectId, issueKey, force, whenUnblocked }) => {
         requireProject(projects, projectId)
-        return pairs.start(projectId, issueKey, force ?? false)
+        return pairs.start(projectId, issueKey, force ?? false, whenUnblocked ?? false)
       }
     },
     'pairs.stop': {

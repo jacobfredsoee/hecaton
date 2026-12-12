@@ -21,7 +21,8 @@ export const SURFACES = ['--bg', '--bg-pane', '--bg-bar', '--bg-selected'] as co
 /**
  * The colours text is drawn in. Each reaches 4.5:1 on every surface. A badge or
  * notice in colour is outlined in its own text colour, so its outline is
- * covered too.
+ * covered too, and so are the merge gates' check marks and stop signs, drawn in
+ * `--success` and `--danger` (#130).
  */
 export const TEXT_COLOURS = [
   '--text',

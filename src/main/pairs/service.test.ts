@@ -12,6 +12,7 @@ import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
+import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
@@ -383,6 +384,160 @@ describe('PairService: the queue (#100)', () => {
     expect(runner.started).toHaveLength(1)
     // The issue can be started, or queued, again.
     expect(await service.start('p', 'o/app#2')).toMatchObject({ queued: true, place: 2 })
+  })
+})
+
+describe('PairService: Start when unblocked (#117)', () => {
+  /** A chain: #2 is blocked by #1, and #3 by #2. */
+  function chain(): Map<string, PairIssue> {
+    return new Map([
+      ['o/app#1', issue(1)],
+      ['o/app#2', issue(2, { openBlockers: ['o/app#1'] })],
+      ['o/app#3', issue(3, { openBlockers: ['o/app#2'] })]
+    ])
+  }
+
+  it('queues a chain link by link to wait for its blockers, with no place and nothing started', async () => {
+    const list = chain()
+    const local = followed(new PairService({ ...serviceOptions, issues: () => list }), eventCache)
+    await local.start('p', 'o/app#1')
+    expect(local.whenUnblockedRefusal('p', 'o/app#3', ['o/app#2'])).toBe(
+      '#2 is not running or queued.'
+    )
+    clock += 1000
+    expect(await local.start('p', 'o/app#2', false, true)).toEqual({
+      started: false,
+      queued: true,
+      pairId: 'pair-2',
+      place: null,
+      waitsFor: ['o/app#1']
+    })
+    // #2 now waits, so #3 can wait for it.
+    expect(local.whenUnblockedRefusal('p', 'o/app#3', ['o/app#2'])).toBeNull()
+    expect(await local.start('p', 'o/app#3', false, true)).toMatchObject({
+      queued: true,
+      place: null,
+      waitsFor: ['o/app#2']
+    })
+    expect(await local.start('p', 'o/app#3', false, true)).toEqual({
+      started: false,
+      reason: '#3 is already queued.'
+    })
+
+    expect((await local.records('p')).find((pair) => pair.id === 'pair-2')).toMatchObject({
+      status: 'queued',
+      slot: null,
+      branch: null,
+      agents: [],
+      queuedAt: clock,
+      waitsFor: ['o/app#1']
+    })
+    expect(
+      local
+        .view('p')
+        .pairs.map(({ id, status, place, waitsFor }) => ({ id, status, place, waitsFor }))
+    ).toEqual([
+      { id: 'pair-1', status: 'running', place: null, waitsFor: null },
+      { id: 'pair-2', status: 'queued', place: null, waitsFor: ['o/app#1'] },
+      { id: 'pair-3', status: 'queued', place: null, waitsFor: ['o/app#2'] }
+    ])
+    expect(runner.started).toHaveLength(1)
+    expect(existsSync(paths.eventLog('p', 'pair-2'))).toBe(false)
+  })
+
+  it('moves the next link on when its blocker closes, and starts it once a place is free', async () => {
+    const list = chain()
+    const local = followed(new PairService({ ...serviceOptions, issues: () => list }), eventCache)
+    await local.start('p', 'o/app#1')
+    await local.start('p', 'o/app#2', false, true)
+    await local.start('p', 'o/app#3', false, true)
+
+    // #1 closes on GitHub, while its pair still holds the one place.
+    list.delete('o/app#1')
+    list.set('o/app#2', issue(2))
+    await local.reconcile('p')
+    const view = () =>
+      local.view('p').pairs.map(({ id, status, place, waitsFor }) => [id, status, place, waitsFor])
+    expect(view()).toEqual([
+      ['pair-1', 'running', null, null],
+      ['pair-2', 'queued', 1, null],
+      ['pair-3', 'queued', null, ['o/app#2']]
+    ])
+
+    await local.stop('p', 'pair-1')
+    await local.reconcile('p')
+    expect(view()).toEqual([
+      ['pair-1', 'stopped', null, null],
+      ['pair-2', 'running', null, null],
+      ['pair-3', 'queued', null, ['o/app#2']]
+    ])
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-app-1-worker',
+      'hecaton-p-app-2-worker'
+    ])
+  })
+
+  it('sends a chain away one after another, in one run, when its head stops', async () => {
+    const list = chain()
+    let known = true
+    const local = followed(
+      new PairService({ ...serviceOptions, issues: () => list, issuesKnown: () => known }),
+      eventCache
+    )
+    await local.start('p', 'o/app#1')
+    await local.start('p', 'o/app#2', false, true)
+    await local.start('p', 'o/app#3', false, true)
+    // Held while the list is not settled, then one run sends both links away.
+    known = false
+    await local.stop('p', 'pair-1')
+    await local.reconcile('p')
+    expect((await local.records('p')).map((pair) => pair.status)).toEqual([
+      'stopped',
+      'queued',
+      'queued'
+    ])
+    known = true
+    await local.reconcile('p')
+
+    const records = await local.records('p')
+    expect(
+      records.map(({ id, status, error, waitsFor }) => ({ id, status, error, waitsFor }))
+    ).toEqual([
+      { id: 'pair-1', status: 'stopped', error: null, waitsFor: null },
+      {
+        id: 'pair-2',
+        status: 'failed',
+        error: '#1 is still open, but no pair works on it.',
+        waitsFor: null
+      },
+      {
+        id: 'pair-3',
+        status: 'failed',
+        error: '#2 is still open, but no pair works on it.',
+        waitsFor: null
+      }
+    ])
+    expect(runner.started).toHaveLength(1)
+    // Each can be removed, or started again.
+    expect(await local.remove('p', 'pair-3')).toEqual({ removed: true })
+  })
+
+  it('survives a restart, still waiting', async () => {
+    const list = chain()
+    const options = { ...serviceOptions, issues: () => list }
+    const first = followed(new PairService(options), eventCache)
+    await first.start('p', 'o/app#1')
+    await first.start('p', 'o/app#2', false, true)
+
+    const again = followed(new PairService(options), eventCache)
+    await again.reconcile('p')
+    expect(
+      (await again.records('p')).map(({ id, status, waitsFor }) => [id, status, waitsFor])
+    ).toEqual([
+      ['pair-1', 'running', null],
+      ['pair-2', 'queued', ['o/app#1']]
+    ])
+    expect(again.view('p').pairs[1]).toMatchObject({ place: null, waitsFor: ['o/app#1'] })
   })
 })
 
@@ -800,7 +955,7 @@ describe('PairService.merge', () => {
     forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
     expect(await service.merge('p', 'pair-1')).toEqual({
       merged: false,
-      reason: 'The Main healthy gate is closed: The latest run on main failed.'
+      reason: 'Not ready to merge. Main healthy: The latest run on main failed.'
     })
     expect(forge.merged).toEqual([])
     expect((await service.records('p'))[0]?.status).toBe('running')
@@ -910,6 +1065,80 @@ describe('PairService: after a merge', () => {
     expect(git(repo.path, 'branch', '--list', branch)).toBe('')
     expect(records[1]).toMatchObject({ slot: { id: 'hecaton-1' } })
     expect(await slots.slots(repo)).toMatchObject([{ id: 'hecaton-1', heldBy: 'pair-2' }])
+  })
+
+  /** A service whose issue list is `list`, read in full at `listedAt()`, that counts the refreshes after a merge. */
+  function waitingOnMerge(listedAt: () => number | null): {
+    list: Map<string, PairIssue>
+    merged: string[]
+  } {
+    const merged: string[] = []
+    const list = new Map(issues)
+    list.set('o/app#2', issue(2, { openBlockers: ['o/app#3'] }))
+    service = followed(
+      new PairService({
+        ...serviceOptions,
+        issues: () => list,
+        issuesListedAt: listedAt,
+        onMerged: (projectId) => merged.push(projectId)
+      }),
+      eventCache
+    )
+    return { list, merged }
+  }
+
+  it('fetches the issue list again at once, and a pair waiting on the merged one waits while GitHub closes it (#117)', async () => {
+    let listedAt: number | null = null
+    const { merged } = waitingOnMerge(() => listedAt)
+    await mergedPair()
+    const mergedAt = clock
+    expect(merged).toEqual(['p'])
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'merged', endedAt: mergedAt })
+
+    // #3's pair merged, so #2 can still wait for it.
+    clock += 1000
+    expect(await service.start('p', 'o/app#2', false, true)).toMatchObject({
+      queued: true,
+      waitsFor: ['o/app#3']
+    })
+    // A list read just after the merge still has #3 open: GitHub has not closed it yet.
+    listedAt = clock
+    await service.reconcile('p')
+    expect(
+      (await service.records('p')).map(({ id, status, waitsFor }) => [id, status, waitsFor])
+    ).toEqual([
+      ['pair-1', 'done', null],
+      ['pair-2', 'queued', ['o/app#3']]
+    ])
+
+    // A list read the grace after the merge still has #3 open: it was merged
+    // without "Closes #3", and #2 leaves, as its row is flagged.
+    clock = mergedAt + MERGED_ISSUE_CLOSES_WITHIN_MS
+    listedAt = clock
+    await service.reconcile('p')
+    expect((await service.records('p')).find((pair) => pair.id === 'pair-2')).toMatchObject({
+      status: 'failed',
+      error: '#3 is still open, but no pair works on it.'
+    })
+  })
+
+  it('moves a pair waiting on the merged one on as soon as a list shows its issue closed (#117)', async () => {
+    let listedAt: number | null = null
+    const { list } = waitingOnMerge(() => listedAt)
+    await mergedPair()
+    clock += 1000
+    await service.start('p', 'o/app#2', false, true)
+
+    // GitHub closed #3 a little after the merge; the next fetch sees it.
+    clock += 20_000
+    listedAt = clock
+    list.delete('o/app#3')
+    list.set('o/app#2', issue(2))
+    await service.reconcile('p')
+    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'done'],
+      ['pair-2', 'running']
+    ])
   })
 
   it('stops the sessions, frees the slot, deletes the merged branch and marks the pair done', async () => {
@@ -1343,7 +1572,7 @@ describe('PairService: a pull request with no checks at all (decided on #20)', (
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await service.reconcile('p')
 
-    const waiting = `The Checks gate is closed: No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
+    const waiting = `Not ready to merge. Checks: No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
     expect(await service.merge('p', 'pair-1')).toEqual({ merged: false, reason: waiting })
 
     // Auto-merge on: still nothing within the five minutes.

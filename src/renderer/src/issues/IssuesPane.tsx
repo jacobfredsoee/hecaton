@@ -1,4 +1,4 @@
-import { useState, type JSX, type MouseEvent, type ReactNode } from 'react'
+import { useId, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
 import type { IssueGroupName, IssueListView, IssueRow } from '../../../shared/issues'
 import {
   GROUP_TITLES,
@@ -6,7 +6,8 @@ import {
   StartAction,
   StartConfirm,
   StartError,
-  useIssueStart
+  useIssueStart,
+  WhenUnblockedNote
 } from './IssueParts'
 import { ActiveLabelFilter, LabelFilterPanel } from './LabelFilter'
 import { useIssues } from './useIssues'
@@ -205,6 +206,7 @@ function IssueItem({
   onSelect(): void
 }): JSX.Element {
   const start = useIssueStart(projectId, row.key)
+  const whyId = useId()
   // A click anywhere on the row selects it, except on its own links and buttons.
   const clickRow = (event: MouseEvent<HTMLLIElement>): void => {
     if (!(event.target as Element).closest('a, button, input, [role="dialog"]')) onSelect()
@@ -223,7 +225,8 @@ function IssueItem({
         >
           {row.title}
         </button>
-        <StartAction group={group} row={row} start={start} />
+        {/* A blocked issue's two starts go under its blockers, so its title keeps its width. */}
+        {group === 'blocked' ? null : <StartAction group={group} row={row} start={start} />}
         {mainFailed ? (
           <span className="issue-main-failed" title="The default branch failed after a merge">
             main failed
@@ -244,6 +247,12 @@ function IssueItem({
         ) : null}
       </div>
       <IssueBlockers row={row} />
+      {group === 'blocked' ? (
+        <div className="issue-actions">
+          <StartAction group={group} row={row} start={start} whyId={whyId} />
+        </div>
+      ) : null}
+      <WhenUnblockedNote row={row} id={whyId} />
       <StartConfirm row={row} start={start} />
       {row.pair?.stillOpenAfterMerge ? (
         <p className="issue-error">Its pull request was merged, but the issue is still open.</p>

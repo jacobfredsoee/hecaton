@@ -10,7 +10,7 @@ import {
 } from '../../../shared/agents'
 import type { Effort } from '../../../shared/effort'
 import { pendingLine } from '../../../shared/models'
-import { placeInLine } from '../../../shared/pairs'
+import { placeInLine, waitsForText } from '../../../shared/pairs'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import type { AgentStarter } from './useAgentStarter'
@@ -463,9 +463,10 @@ function PairGroup({
 }
 
 /**
- * The pairs waiting their turn (#100), in line, below the running pairs, and
- * those that left the queue without starting, with why. Nothing of them runs,
- * so Remove takes one away with no confirmation.
+ * The pairs waiting their turn (#100), in line, below the running pairs; then
+ * those waiting for their blockers, with the blockers (#117); then those that
+ * left the queue without starting, with why. Nothing of them runs, so Remove
+ * takes one away with no confirmation.
  */
 function QueuedPairs({
   projectId,
@@ -505,7 +506,11 @@ function QueuedPair({ projectId, pair }: { projectId: string; pair: QueuedPairVi
           #{pair.issueNumber} {pair.title}
         </span>
         <span className="queued-place">
-          {pair.place !== null ? placeInLine(pair.place) : 'not started'}
+          {pair.place !== null
+            ? placeInLine(pair.place)
+            : pair.waitsFor
+              ? waitsForText(pair.issueKey, pair.waitsFor)
+              : 'not started'}
         </span>
         <button type="button" onClick={() => void remove()}>
           Remove

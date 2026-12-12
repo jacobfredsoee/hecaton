@@ -945,6 +945,24 @@ body,
   flex-shrink: 0;
 }
 
+.issue-start:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* A blocked issue's two starts (#117), under its blockers, right-aligned. */
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.issue-actions .issue-start {
+  margin-left: 0;
+}
+
 .issue-running {
   margin-left: auto;
   color: var(--accent);
@@ -1168,14 +1186,45 @@ body,
   list-style: none;
 }
 
-.pair-gates .gate-state {
-  display: inline-block;
-  min-width: 48px;
+/*
+ * Each gate (#130): a check mark when it passes, a stop sign when it stops the
+ * merge, in one column. A long reason wraps under the text, not the icon.
+ */
+.pair-gates li {
+  display: flex;
+  gap: 6px;
+}
+
+.pair-gates .gate-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 14px;
+  /* As tall as the first line of text, so the icon sits on it. */
+  height: 1lh;
   color: var(--danger);
 }
 
-.pair-gates li[data-open='true'] .gate-state {
+.pair-gates li[data-open='true'] .gate-icon {
   color: var(--success);
+}
+
+.pair-gates .gate-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.pair-gates .gate-check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pair-gates .gate-stop {
+  fill: currentColor;
 }
 
 .pair-gates .gate-label {

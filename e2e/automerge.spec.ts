@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, gate, item, setup } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -139,9 +139,9 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', HEAD)
-    const gates = page.getByRole('list', { name: 'Merge gates' })
-    await expect(gates).toContainText('open Approved', SLOW)
-    await expect(gates).toContainText('closed Blockers: Blocked by fredsoe-io/app#5 (open).')
+    await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes', SLOW)
+    await expect(gate(page, 'Blockers')).toHaveText('Blockers: Blocked by fredsoe-io/app#5 (open).')
+    await expect(gate(page, 'Blockers').getByRole('img')).toHaveAccessibleName('Stops the merge')
     await page.waitForTimeout(12_000)
     expect(merges(scenario)).toEqual([])
 

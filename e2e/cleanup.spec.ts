@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, gate, item, setup } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
@@ -119,9 +119,12 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     const second = page.getByRole('region', { name: 'Pair on #6' })
     await second.getByRole('button', { name: /^Worker/ }).click()
     report(1, 'worker-1', 'pr-opened', '--pr', '13', '--sha', 'abc1234')
-    await expect(page.getByRole('list', { name: 'Merge gates' })).toContainText(
-      'closed Main healthy: The latest run on main failed.',
+    await expect(gate(page, 'Main healthy')).toHaveText(
+      'Main healthy: The latest run on main failed.',
       SLOW
+    )
+    await expect(gate(page, 'Main healthy').getByRole('img')).toHaveAccessibleName(
+      'Stops the merge'
     )
     await app.close()
   } finally {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, gate, item, setup } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -93,11 +93,16 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     const gates = page.getByRole('list', { name: 'Merge gates' })
     await expect(gates).toBeVisible(SLOW)
     await expect(gates.getByRole('listitem')).toHaveText([
-      'closed Approved: No verdict from the reviewer yet.',
-      'closed Checks: Still running: Checks.',
-      'open Blockers: Not blocked by any issue.',
-      'open Main healthy: The latest run on main passed.'
+      'Approved: No verdict from the reviewer yet.',
+      'Checks: Still running: Checks.',
+      'Blockers: Not blocked by any issue.',
+      'Main healthy: The latest run on main passed.'
     ])
+    // A check mark or a stop sign in front of each gate, named for screen readers (#130).
+    await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Stops the merge')
+    await expect(gate(page, 'Checks').getByRole('img')).toHaveAccessibleName('Stops the merge')
+    await expect(gate(page, 'Blockers').getByRole('img')).toHaveAccessibleName('Passes')
+    await expect(gate(page, 'Main healthy').getByRole('img')).toHaveAccessibleName('Passes')
     await expect(page.getByRole('region', { name: 'Pair status' })).toContainText('Checks running')
     await expect(page.getByRole('region', { name: 'Pair status' })).toContainText('No conflicts')
 
@@ -106,13 +111,15 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', 'abc1234')
     await expect(gates.getByRole('listitem')).toHaveText(
       [
-        'open Approved: Approved by the reviewer on the head commit.',
-        'open Checks: The one required check passed, and there are no conflicts.',
-        'open Blockers: Not blocked by any issue.',
-        'open Main healthy: The latest run on main passed.'
+        'Approved: Approved by the reviewer on the head commit.',
+        'Checks: The one required check passed, and there are no conflicts.',
+        'Blockers: Not blocked by any issue.',
+        'Main healthy: The latest run on main passed.'
       ],
       SLOW
     )
+    await expect(gates.getByRole('img', { name: 'Passes' })).toHaveCount(4)
+    await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes')
     await app.close()
   } finally {
     base.cleanup()

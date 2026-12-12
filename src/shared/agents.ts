@@ -92,7 +92,10 @@ export interface PairAgentsView {
   autoMerge: boolean
 }
 
-/** A pair waiting its turn (#100), or one that left the queue without starting, with why. */
+/**
+ * A pair waiting its turn (#100) or for its blockers (#117), or one that left
+ * the queue without starting, with why.
+ */
 export interface QueuedPairView {
   pairId: string
   issueKey: string
@@ -100,8 +103,10 @@ export interface QueuedPairView {
   repo: string
   issueNumber: number
   title: string
-  /** Its place in line, 1 being next; null once it left the queue. */
+  /** Its place in line, 1 being next; null while it waits for its blockers, or once it left the queue. */
   place: number | null
+  /** While it waits for its blockers (#117): its open blockers, as issue keys. Otherwise null. */
+  waitsFor: string[] | null
   /** Why it could not start when its turn came; null while it waits. */
   error: string | null
 }
@@ -120,7 +125,10 @@ export interface AgentsView {
    */
   stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
-  /** Pairs waiting their turn, in line, then those that left the queue (#100). Listed below the pairs. */
+  /**
+   * Pairs waiting their turn, in line (#100), then those waiting for their
+   * blockers (#117), then those that left the queue. Listed below the pairs.
+   */
   queued: QueuedPairView[]
   /**
    * An interactive `claude` asking to trust a folder, before a chat can start

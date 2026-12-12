@@ -5,7 +5,9 @@
 // failed with the reason. Each run then moves every running team on, as
 // decideTeam() says: starting the agents whose approval counts once the pull
 // request is confirmed, and delivering hand-offs. Last, queued pairs start
-// while there are free places (#100).
+// while there are free places (#100), and pairs waiting for their blockers
+// move on, or leave the queue, as those blockers close or lose their pair
+// (#117).
 
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart } from '../sessions/agents'
@@ -46,8 +48,9 @@ import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import { defaultAssignment, startingRoles } from './assignment'
 import {
   decide,
-  queueOrder,
   queuePlaces,
+  whenUnblockedRefusal,
+  workedOn,
   type Action,
   type IssueFacts,
   type ReconcileState
@@ -95,6 +98,11 @@ export interface PairServiceOptions {
    * can be checked against it when its turn comes (#100). Left out: always.
    */
   issuesKnown?(projectId: string): boolean
+  /**
+   * When the project's issue list was last read in full, or null (#117). A
+   * blocker whose pair merged after it may have closed with the merge.
+   */
+  issuesListedAt?(projectId: string): number | null
   reportRuntime: ReportRuntime
   onChange(projectId: string): void
   now?: () => number
@@ -111,6 +119,11 @@ export interface PairServiceOptions {
   onGates?(projectId: string): void
   /** A repo's default branch went red or green again, or a merged pair was cleaned up. */
   onRepoHealth?(projectId: string): void
+  /**
+   * A pair merged: its issue, and so a blocker of a waiting pair, may have
+   * closed. The issue list is fetched again at once (#117).
+   */
+  onMerged?(projectId: string): void
   /** Attaches to a stopped session, which resumes it (design section 4). */
   resume?(projectId: string, sessionId: string): Promise<void>
   /** The events read so far from a pair's log. */
@@ -144,7 +157,13 @@ const AUTO_MERGE_RETRY_MS = 60_000
 const WATCH_AFTER_MERGE_MS = 60 * 60_000
 
 type Pending =
-  | { kind: 'start'; issueKey: string; force: boolean; done(result: StartResult): void }
+  | {
+      kind: 'start'
+      issueKey: string
+      force: boolean
+      whenUnblocked: boolean
+      done(result: StartResult): void
+    }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | { kind: 'remove'; pairId: string; done(result: RemoveResult): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
@@ -219,9 +238,28 @@ export class PairService {
   /**
    * Asks for a pair on an issue. `force` is "Start anyway" for a blocked
    * issue. When every place is taken, the issue is queued instead (#100).
+   * `whenUnblocked` is "Start when unblocked" (#117): a blocked issue is
+   * queued to wait for its open blockers, each of which a pair must work on.
    */
-  start(projectId: string, issueKey: string, force = false): Promise<StartResult> {
-    return new Promise((done) => this.enqueue(projectId, { kind: 'start', issueKey, force, done }))
+  start(
+    projectId: string,
+    issueKey: string,
+    force = false,
+    whenUnblocked = false
+  ): Promise<StartResult> {
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'start', issueKey, force, whenUnblocked, done })
+    )
+  }
+
+  /**
+   * Why "Start when unblocked" cannot queue the issue now, or null when it
+   * can (#117). Synchronous once the store is loaded.
+   */
+  whenUnblockedRefusal(projectId: string, issueKey: string, openBlockers: string[]): string | null {
+    const records = this.stores.get(projectId)?.all() ?? []
+    const listedAt = this.options.issuesListedAt?.(projectId) ?? null
+    return whenUnblockedRefusal(issueKey, openBlockers, workedOn(records, listedAt))
   }
 
   /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
@@ -381,7 +419,8 @@ export class PairService {
       starts: of('start').map(({ requestId, request }) => ({
         requestId,
         issueKey: request.issueKey,
-        force: request.force
+        force: request.force,
+        whenUnblocked: request.whenUnblocked
       })),
       stops: of('stop').map(({ requestId, request }) => ({ requestId, pairId: request.pairId })),
       removes: of('remove').map(({ requestId, request }) => ({ requestId, pairId: request.pairId }))
@@ -403,15 +442,20 @@ export class PairService {
       issues,
       state: {
         cap: project?.settings.pairsAtOnce ?? 0,
-        pairs: store.all().map(({ id, issueKey, status, queuedAt, startAnyway }) => ({
-          id,
-          issueKey,
-          status,
-          queuedAt,
-          startAnyway
-        })),
+        pairs: store
+          .all()
+          .map(({ id, issueKey, status, queuedAt, startAnyway, waitsFor, endedAt }) => ({
+            id,
+            issueKey,
+            status,
+            queuedAt,
+            startAnyway,
+            waitsFor,
+            endedAt
+          })),
         issues: new Map([...issues].map(([key, issue]) => [key, issue.facts])),
-        issuesKnown: project !== null && (this.options.issuesKnown?.(projectId) ?? true)
+        issuesKnown: project !== null && (this.options.issuesKnown?.(projectId) ?? true),
+        listedAt: this.options.issuesListedAt?.(projectId) ?? null
       }
     }
   }
@@ -448,7 +492,14 @@ export class PairService {
         const issue = issues.get(action.issueKey)
         request.done(
           project && issue
-            ? await this.queuePair(projectId, project, issue, action.force, action.place, store)
+            ? await this.queuePair(projectId, project, issue, { force: action.force }, store)
+            : notListed(action.issueKey)
+        )
+      } else if (action.type === 'wait-pair' && request?.kind === 'start') {
+        const issue = issues.get(action.issueKey)
+        request.done(
+          project && issue
+            ? await this.queuePair(projectId, project, issue, { waitsFor: action.waitsFor }, store)
             : notListed(action.issueKey)
         )
       } else if (action.type === 'stop-pair' && request?.kind === 'stop') {
@@ -465,21 +516,33 @@ export class PairService {
         }
       } else if (action.type === 'leave-queue') {
         await this.leaveQueue(projectId, action.pairId, action.reason, store)
+      } else if (action.type === 'keep-waiting' || action.type === 'move-on') {
+        // Its open blockers changed, or all closed and it joins the line (#117).
+        const record = store.get(action.pairId)
+        if (record?.status !== 'queued' || record.waitsFor === null) continue
+        await store.put({
+          ...record,
+          waitsFor: action.type === 'keep-waiting' ? action.waitsFor : null
+        })
+        this.options.onChange(projectId)
       }
     }
   }
 
   /**
    * Starts queued pairs while places are free (#100): after a stop, a merge,
-   * a start that failed, or a raised cap. Each pass takes every pair it acts
-   * on out of the queue, so it ends.
+   * a start that failed, or a raised cap. Moves waiting pairs on, or sends
+   * them away, as their blockers close or lose their pair (#117), link by link
+   * along a chain. Each pass moves every pair it acts on a step, from waiting
+   * to in line to started or gone, so it ends.
    */
   private async advanceQueue(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     store: PairStore
   ): Promise<void> {
-    for (let pass = queueOrder(store.all()).length; pass > 0; pass--) {
+    const queued = store.all().filter((record) => record.status === 'queued').length
+    for (let pass = 3 * queued; pass > 0; pass--) {
       const { state, issues } = this.queueState(projectId, project, store)
       const actions = decide({ ...state, starts: [], stops: [], removes: [] })
       if (actions.length === 0) return
@@ -488,15 +551,16 @@ export class PairService {
   }
 
   /**
-   * Every place is taken: the issue waits its turn (#100). The record has no
-   * slot, branch or agents until it starts; those are made then.
+   * Every place is taken: the issue waits its turn (#100). Or it waits for
+   * its open blockers, with no place in line, from "Start when unblocked"
+   * (#117). The record has no slot, branch or agents until it starts; those
+   * are made then.
    */
   private async queuePair(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
-    force: boolean,
-    place: number,
+    how: { force: boolean } | { waitsFor: string[] },
     store: PairStore
   ): Promise<StartResult> {
     const repo = repoOf(project, issue)
@@ -530,14 +594,18 @@ export class PairService {
       createdAt: now,
       endedAt: null,
       queuedAt: now,
-      startAnyway: force
+      startAnyway: 'force' in how && how.force,
+      waitsFor: 'waitsFor' in how ? how.waitsFor : null
     })
     this.options.onChange(projectId)
+    if ('waitsFor' in how) {
+      return { started: false, queued: true, pairId, place: null, waitsFor: how.waitsFor }
+    }
     return {
       started: false,
       queued: true,
       pairId,
-      place: queuePlaces(store.all()).get(pairId) ?? place
+      place: queuePlaces(store.all()).get(pairId) ?? 1
     }
   }
 
@@ -566,7 +634,7 @@ export class PairService {
     const record = store.get(pairId)
     if (record?.status !== 'queued') return
     const now = (this.options.now ?? Date.now)()
-    await store.put({ ...record, status: 'failed', error: reason, endedAt: now })
+    await store.put({ ...record, status: 'failed', error: reason, endedAt: now, waitsFor: null })
     this.options.onChange(projectId)
   }
 
@@ -651,7 +719,8 @@ export class PairService {
       createdAt: now(),
       endedAt: null,
       queuedAt: queued?.queuedAt ?? null,
-      startAnyway: queued?.startAnyway ?? false
+      startAnyway: queued?.startAnyway ?? false,
+      waitsFor: null
     }
     const save = async (change: Partial<PairRecord>): Promise<void> => {
       record = { ...record, ...change }
@@ -1341,7 +1410,7 @@ export class PairService {
       const first = closed[0]
       return refuse(
         first
-          ? `The ${first.label} gate is closed: ${first.reason}`
+          ? `Not ready to merge. ${first.label}: ${first.reason}`
           : 'The pull request could not be read.'
       )
     }
@@ -1381,11 +1450,15 @@ export class PairService {
       status: 'merged',
       attention: null,
       mergedHead: pullRequest.headSha,
-      endedAt: now
+      // When GitHub merged it, after the fresh reads: the time its issue has
+      // to close counts from here (#117).
+      endedAt: (this.options.now ?? Date.now)()
     })
     // Only once it is marked merged, so it is never shown as ready to merge again.
     merging(false, false)
     this.options.onChange(projectId)
+    // Its issue closed with it, maybe a blocker of a waiting pair (#117).
+    this.options.onMerged?.(projectId)
     return { merged: true }
   }
 
