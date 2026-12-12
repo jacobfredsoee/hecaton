@@ -281,6 +281,14 @@ Everything lives under Electron's user data folder
 project except worktrees and one local git exclude line
 ([section 10](#10-checkout-slots)).
 
+**Two data folders.** The installed app uses `Hecaton/`. A run from the source
+folder (`npm run dev`, or Electron started on the project folder) uses its own,
+`Hecaton Dev/`, set before anything reads it (#71). So while the installed app
+runs agents that build Hecaton itself, a run started from the source never
+sees its projects or pairs, and never takes its single-instance lock, which is
+per data folder. A folder given with `--user-data-dir` always wins, as the
+end-to-end tests do.
+
 | Path | Content |
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings per project. |

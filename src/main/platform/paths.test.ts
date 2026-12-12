@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appPaths, safeId } from './paths'
+import { appPaths, safeId, sourceRunDataFolder } from './paths'
 
 describe('appPaths', () => {
   const paths = appPaths('/data')
@@ -29,4 +29,20 @@ describe('safeId', () => {
       expect(() => safeId(id)).toThrow()
     }
   )
+})
+
+describe('sourceRunDataFolder', () => {
+  const appData = '/Users/me/Library/Application Support'
+
+  it('gives a run from the source folder its own data folder', () => {
+    expect(sourceRunDataFolder({ packaged: false, explicitFolder: false, appData })).toBe(
+      '/Users/me/Library/Application Support/Hecaton Dev'
+    )
+  })
+
+  it('leaves the packaged app, and a folder given with --user-data-dir, as they are', () => {
+    expect(sourceRunDataFolder({ packaged: true, explicitFolder: false, appData })).toBeNull()
+    expect(sourceRunDataFolder({ packaged: false, explicitFolder: true, appData })).toBeNull()
+    expect(sourceRunDataFolder({ packaged: true, explicitFolder: true, appData })).toBeNull()
+  })
 })

@@ -50,3 +50,18 @@ export function safeId(id: string, what = 'id'): string {
   }
   return id
 }
+
+/**
+ * The data folder for a run from the source folder (#71): its own, `Hecaton
+ * Dev`, next to the installed app's, so `npm run dev` never shares the
+ * installed app's projects, pairs or single-instance lock. Null for the
+ * packaged app, and when a folder is given with --user-data-dir: those keep it.
+ */
+export function sourceRunDataFolder(options: {
+  packaged: boolean
+  explicitFolder: boolean
+  appData: string
+}): string | null {
+  if (options.packaged || options.explicitFolder) return null
+  return join(options.appData, 'Hecaton Dev')
+}
