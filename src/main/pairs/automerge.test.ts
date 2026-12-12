@@ -50,7 +50,7 @@ describe('decideAutoMerge', () => {
     )
     expect(decideAutoMerge(state({ gates: blocked }))).toEqual({
       merge: false,
-      reason: 'The Blockers gate is closed: Blocked by o/app#5 (open).'
+      reason: 'Not ready to merge. Blockers: Blocked by o/app#5 (open).'
     })
     expect(decideAutoMerge(state({ gates: null }))).toEqual({
       merge: false,

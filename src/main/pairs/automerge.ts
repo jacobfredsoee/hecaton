@@ -38,6 +38,6 @@ export function decideAutoMerge(state: AutoMergeState): AutoMergeDecision {
   if (phase) return hold(phase)
   if (!state.gates) return hold('No pull request yet.')
   const closed = state.gates.find((gate) => !gate.open)
-  if (closed) return hold(`The ${closed.label} gate is closed: ${closed.reason}`)
+  if (closed) return hold(`Not ready to merge. ${closed.label}: ${closed.reason}`)
   return { merge: true }
 }

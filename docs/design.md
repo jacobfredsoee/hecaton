@@ -1255,7 +1255,11 @@ A pure `computeGates` works them out, and the reconciler (step 5) gathers its
 inputs. It asks GitHub again when the team reports something, and otherwise
 every 20 seconds; the default branch's pipeline is read at most every 30 seconds
 per repo. The strip shows the pull request's checks and conflicts, and each gate
-with its reason. Details:
+with its reason. In front of each gate is a check mark when it is open, or a
+stop sign, a red octagon, when it is closed and stops the merge, with "Passes"
+or "Stops the merge" for screen readers. The window does not call gates open or
+closed: those are the gates' own words, in the code and in this document (#130).
+Details:
 
 - **Approved** without a review account needs the latest accepted `verdict` of
   every agent whose role's approval counts to be `approve` on the head commit. A
@@ -1280,10 +1284,12 @@ with its reason. Details:
 checked.
 
 **The Merge button** in the strip is disabled while any gate is closed, with
-the closed gates named next to it, and says "Merging" while a merge from the
-button or auto-merge runs (#89). Pressing it works the gates out again from
-fresh GitHub reads, not from what was gathered before, and merges nothing if one
-is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
+the closed gates named next to it after "Not ready:" (#130), and says "Merging"
+while a merge from the button or auto-merge runs (#89). Pressing it works the
+gates out again from fresh GitHub reads, not from what was gathered before, and
+merges nothing if one is closed: the strip says "Not ready to merge.", then the
+first closed gate and its reason, and so does auto-merge when a gate holds it
+(#130). `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
 only the branch on GitHub and never switches or deletes the app's local
 branches. A merge writes a `merged` event with the pull request, the head
 commit, the method and `via: "button"`, and the pair's status becomes `merged`.
