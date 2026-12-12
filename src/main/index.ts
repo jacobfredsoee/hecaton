@@ -122,7 +122,7 @@ void app.whenReady().then(async () => {
   }
 
   const paths = userDataPaths()
-  // Filled in once the agent service exists: it shows your roles in New agent.
+  // Filled in once the agent service exists: its view carries your roles.
   const onRolesChanged: { agents?: AgentService } = {}
 
   // Roles: the built-in ones ship with the app; yours live in its data folder.

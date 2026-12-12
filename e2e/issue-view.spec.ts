@@ -2,6 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { newChat } from './pair-setup'
 
 // The issue view (#85): clicking an issue shows it in the middle of the window.
 
@@ -84,8 +85,7 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
 
     // A chat whose terminal is shown before the issue is.
     const agents = page.getByRole('region', { name: 'Agents' })
-    await agents.getByRole('button', { name: 'New agent' }).click()
-    await agents.getByRole('menuitem', { name: /^Chat/ }).click()
+    await newChat(page)
     await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
     await page.locator('[data-terminal-id]:visible').click()
     await page.keyboard.type('hello')

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { launchApp, type LaunchedApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, newChat } from './pair-setup'
 import { tempFolder } from '../test/helpers/git'
 
 // #115: a name of your own for a chat, kept by the app next to the session.
@@ -31,10 +31,10 @@ async function allSelected(page: Page, label: string): Promise<boolean> {
 async function withChat(folder: string, scenario: FakeScenario): Promise<LaunchedApp> {
   const launched = await launchApp({ scenario })
   await addProject(launched.app, launched.page, folder)
-  const pane = agentsPane(launched.page)
-  await pane.getByRole('button', { name: 'New agent' }).click()
-  await pane.getByRole('menuitem', { name: /^Chat/ }).click()
-  await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+  await newChat(launched.page)
+  await expect(agentsPane(launched.page).getByRole('button', { name: /^Chat 1/ })).toContainText(
+    'idle'
+  )
   return launched
 }
 

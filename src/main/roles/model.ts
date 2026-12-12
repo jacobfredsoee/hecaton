@@ -3,7 +3,7 @@
 import type { Effort } from '../../shared/effort'
 
 export interface ModelSources {
-  /** Chosen for this one agent, in New agent or when restarting it. */
+  /** Chosen for this one agent, under an icon of the agent bar or when restarting it. */
   agent?: string | null
   /** The project's setting for the agent's role. */
   project?: string | null
@@ -25,7 +25,7 @@ export function chooseModel(sources: ModelSources): string | null {
 }
 
 export interface EffortSources {
-  /** Chosen for this one agent, in New agent or when restarting it. */
+  /** Chosen for this one agent, under an icon of the agent bar or when restarting it. */
   agent?: Effort | null
   /** The project's setting for the agent's role. */
   project?: Effort | null

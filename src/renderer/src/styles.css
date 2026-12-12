@@ -1442,47 +1442,6 @@ body,
   margin-left: 0;
 }
 
-.agents-menu {
-  display: flex;
-  flex-direction: column;
-  margin: 0 8px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.agents-menu-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 10px;
-  border: none;
-  border-bottom: 1px solid var(--border-quiet);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.agents-menu-item:last-child {
-  border-bottom: none;
-}
-
-.agents-menu-detail {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.agents-menu-invalid {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.agents-menu-folder {
-  color: var(--text-muted);
-}
-
 /* Models (#39) */
 .agent-model {
   margin: -2px 8px 4px;
@@ -1490,22 +1449,6 @@ body,
   color: var(--text-muted);
 }
 
-.agents-menu-items {
-  display: flex;
-  flex-direction: column;
-}
-
-.agents-menu-model {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border-quiet);
-  font-size: 12px;
-}
-
-.agents-menu-model input,
-.agents-menu-model select,
 .confirm-inline input,
 .confirm-inline select {
   flex: 1;
