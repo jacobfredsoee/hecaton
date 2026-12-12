@@ -370,7 +370,12 @@ with a `handoff-delivered` event is not delivered again. Terminals attach again
 when an agent's project is selected. That can happen before the window has
 loaded, so the main process holds its events for the window until the page has
 loaded and then sends them in order: a terminal attached at start keeps its
-first output (#92).
+first output (#92). The window then keeps each terminal's output until it has
+made that terminal's xterm, and writes it there. A terminal whose command ended
+meanwhile keeps its output too, followed by its exit line; the window keeps
+that for the 20 most recently ended terminals that have no xterm yet (#97). So
+a program that prints once and never draws again still shows what it printed
+when the window loaded after it.
 
 **Per-project settings**
 
@@ -1420,7 +1425,10 @@ The window contains terminals that run as you, so:
   path held back by a blocker in another repo, and a question that needs you.
   `e2e/fixes.spec.ts` and `e2e/stuck.spec.ts` cover failed checks after an
   approval and a stuck pair; an end-to-end run can shorten the stuck wait with
-  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`.
+  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise
+  `HECATON_E2E_LOAD_DELAY_MS` holds the window's page back, so
+  `e2e/early-output.spec.ts` can have a terminal print before the window
+  listens (#97).
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and
