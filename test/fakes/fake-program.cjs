@@ -122,7 +122,7 @@ function fakeDefaults(dir, program, args) {
         process.exit(1)
       }
       trusted = true
-      fs.writeFileSync(
+      writeAtomic(
         untrustedFile,
         JSON.stringify(untrusted.filter((folder) => folder !== process.cwd()))
       )
@@ -134,13 +134,23 @@ function fakeDefaults(dir, program, args) {
   return false
 }
 
+// Writes a state file in one step: to a temporary file, then renamed over the
+// old one. Fake processes and the test read and write these files at the same
+// time; a plain write empties the file first, so a reader in between saw no
+// sessions at all, and writing that back lost every session.
+function writeAtomic(file, text) {
+  const temporary = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(temporary, text)
+  fs.renameSync(temporary, file)
+}
+
 // Background sessions. Returns false when the arguments are not a session command.
 function fakeSessions(dir, args) {
   const file = path.join(dir, 'claude-sessions.json')
   const store = fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, 'utf8'))
     : { next: 1, sessions: [] }
-  const save = () => fs.writeFileSync(file, JSON.stringify(store, null, 2))
+  const save = () => writeAtomic(file, JSON.stringify(store, null, 2))
   const fail = (message) => {
     fs.writeSync(2, `${message}\n`)
     process.exit(1)
@@ -170,7 +180,7 @@ function fakeSessions(dir, args) {
           now.status = 'busy'
           now.state = 'working'
           delete now.waitingFor
-          fs.writeFileSync(file, JSON.stringify(current, null, 2))
+          writeAtomic(file, JSON.stringify(current, null, 2))
         }
         fs.writeSync(1, `${session.name} heard: ${line}\n`)
         runScript(dir, session.id, line)
@@ -236,7 +246,7 @@ function fakeSessions(dir, args) {
         ? JSON.parse(fs.readFileSync(briefsFile, 'utf8'))
         : {}
       briefs[name] = fs.existsSync(brief) ? fs.readFileSync(brief, 'utf8') : null
-      fs.writeFileSync(briefsFile, JSON.stringify(briefs, null, 2))
+      writeAtomic(briefsFile, JSON.stringify(briefs, null, 2))
     }
     runStatusLine(
       dir,
@@ -325,7 +335,7 @@ function runScript(dir, sessionId, trigger) {
   )
   if (index === -1) return
   done.push(index)
-  fs.writeFileSync(doneFile, JSON.stringify(done))
+  writeAtomic(doneFile, JSON.stringify(done))
   const command = reportCommand(session.brief)
   for (const args of steps[index].reports) {
     require('node:child_process').execFileSync(process.execPath, [...command, ...args], {
@@ -338,7 +348,7 @@ function runScript(dir, sessionId, trigger) {
   if (now && now.status !== undefined) {
     now.status = 'idle'
     now.state = 'done'
-    fs.writeFileSync(sessionsFile, JSON.stringify(store, null, 2))
+    writeAtomic(sessionsFile, JSON.stringify(store, null, 2))
   }
 }
 
