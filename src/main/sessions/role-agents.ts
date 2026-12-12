@@ -135,6 +135,19 @@ export class RoleAgentStore {
     await this.save(projectId, agents)
   }
 
+  /**
+   * Forgets the issue's talk record only, for a talk whose session is gone or
+   * is not a talk's. Any chat or role agent record is left alone.
+   */
+  async forgetTalk(projectId: string, issueKey: string): Promise<void> {
+    const agents = await this.load(projectId)
+    this.talkRecords.set(
+      projectId,
+      this.talks(projectId).filter((talk) => talk.issueKey !== issueKey)
+    )
+    await this.save(projectId, agents)
+  }
+
   /** A talk restarted on another model or effort: a new session on the same conversation. */
   async replaceTalk(
     projectId: string,

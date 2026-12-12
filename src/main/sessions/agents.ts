@@ -620,13 +620,16 @@ export class AgentService {
         this.fail(projectId, `The talk could not start: ${message(error)}`)
         throw error
       }
-      if (sessions.some((session) => session.id === known.sessionId)) {
+      // Only a session whose name is a talk's is one (design section 9).
+      const session = sessions.find((candidate) => candidate.id === known.sessionId)
+      if (session && isTalkSessionName(projectId, session.name)) {
         // Opened: an earlier failure no longer stands, as after a start.
         if (this.errors.delete(projectId)) this.emit(projectId)
         return { sessionId: known.sessionId, trustTerminalId: null }
       }
-      // Removed outside the app: forgotten, and a new talk starts.
-      await store.remove(projectId, known.sessionId)
+      // Removed outside the app, or not a talk: the record alone is
+      // forgotten, never a chat's or a role agent's, and a new talk starts.
+      await store.forgetTalk(projectId, issue)
     }
     const name = talkSessionName(projectId, repo, issueNumber)
     return this.startInBaseFolder(
@@ -680,7 +683,8 @@ export class AgentService {
         this.fail(
           projectId,
           openTrust
-            ? `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start ${what}.`
+            ? // The button the trust box shows: for what waits there, not for this start.
+              `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start ${this.trustWaiting.kind}.`
             : `Claude Code still does not trust ${error.folder}. ${
                 waiting.kind === 'talk'
                   ? 'Choose Talk about it on the issue'

@@ -1563,6 +1563,19 @@ describe('AgentService: talks about an issue (#123)', () => {
       ])
       expect(service.view('app').agents[0]?.talkAbout).toBeUndefined()
       await expect(service.stopSession('app', 'eeeeeee1')).rejects.toThrow('No chat eeeeeee1')
+
+      // Talk about it on that issue starts a real talk, and never opens the chat.
+      await store.setChatName('app', 'eeeeeee2', 'Mine')
+      const { sessionId } = await service.talk('app', 'o/web#13')
+      expect(sessionId).not.toBe('eeeeeee2')
+      expect(sessionId).not.toBeNull()
+      expect(runner.started).toEqual([
+        { name: 'hecaton-app-web-13-talk', cwd: '/code/app', kickoff: talkPrompt('o/web#13') }
+      ])
+      expect(store.talks('app')).toMatchObject([{ sessionId, issueKey: 'o/web#13' }])
+      // Only the talk record went: the chat keeps its own.
+      expect(store.chatName('app', 'eeeeeee2')).toBe('Mine')
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Mine', 'Talk #13'])
       service.stop()
     } finally {
       folder.cleanup()
@@ -1610,6 +1623,23 @@ describe('AgentService: talks about an issue (#123)', () => {
         { name: 'hecaton-app-web-12-talk', cwd: '/code/app', kickoff: talkPrompt(KEY) }
       ])
       expect(service.view('app').trust).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('names the button the trust box shows when a chat is the one waiting', async () => {
+    const { runner, service, folder } = talkSetup()
+    try {
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      await service.newChat('app')
+      await service.talk('app', KEY)
+      expect(service.view('app').trust?.talk).toBeNull()
+      expect(service.view('app').error).toBe(
+        'Claude Code does not trust /code/app yet. Choose Yes in the terminal, then press Start chat.'
+      )
       service.stop()
     } finally {
       folder.cleanup()
