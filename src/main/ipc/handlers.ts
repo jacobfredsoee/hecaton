@@ -179,6 +179,13 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         return view
       }
     },
+    'issues.get': {
+      arg: z.strictObject({ projectId: projectArg.shape.id, issueKey: z.string().min(1).max(300) }),
+      handle: ({ projectId, issueKey }) => {
+        requireProject(projects, projectId)
+        return issues.detail(projectId, issueKey)
+      }
+    },
     'issues.refresh': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),
       handle: ({ projectId }) => {

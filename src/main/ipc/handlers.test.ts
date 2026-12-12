@@ -319,6 +319,19 @@ describe('issue requests', () => {
       ok: false,
       error: { code: 'not-found' }
     })
+    expect(
+      await setup().request('issues.get', { projectId: 'nope', issueKey: 'o/app#1' })
+    ).toMatchObject({ ok: false, error: { code: 'not-found' } })
+  })
+
+  it('sends one issue with its description for the issue view (#85)', async () => {
+    const { request, issues } = setup()
+    await request('projects.add')
+    await issues.refresh('app')
+    expect(await request('issues.get', { projectId: 'app', issueKey: 'o/app#1' })).toMatchObject({
+      ok: true,
+      value: { state: 'open', key: 'o/app#1', group: 'ready', row: { title: 'First' }, body: '' }
+    })
   })
 
   it('sets the label filter one label at a time, stores it, and clears it (#76)', async () => {

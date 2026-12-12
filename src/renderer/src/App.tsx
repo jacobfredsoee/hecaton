@@ -3,6 +3,7 @@ import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { PairStrip } from './agents/PairStrip'
 import { IssuesPane } from './issues/IssuesPane'
+import { IssueView } from './issues/IssueView'
 import { PaneHandle } from './layout/PaneHandle'
 import { usePaneWidths } from './layout/usePaneWidths'
 import { ProjectBar } from './projects/ProjectBar'
@@ -15,6 +16,20 @@ import { useNeeds } from './useNeeds'
 
 type Selection = AgentSelection | { kind: 'dev'; terminalId: string }
 
+/** The issue shown in the middle, per project (#85). Kept while the app runs, not across restarts. */
+type IssueSelections = Readonly<Record<string, string>>
+
+function withIssue(
+  current: IssueSelections,
+  projectId: string,
+  key: string | null
+): IssueSelections {
+  const next = { ...current }
+  if (key) next[projectId] = key
+  else delete next[projectId]
+  return next
+}
+
 /** The window layout from design section 16. */
 export function App(): JSX.Element {
   const projects = useProjects()
@@ -22,6 +37,16 @@ export function App(): JSX.Element {
   const agents = useAgents(projectId)
   const [chosenSelection, setSelection] = useState<Selection | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [issueSelections, setIssueSelections] = useState<IssueSelections>({})
+  const selectedIssueKey = projectId ? (issueSelections[projectId] ?? null) : null
+  const selectIssue = (key: string | null): void => {
+    if (projectId) setIssueSelections((current) => withIssue(current, projectId, key))
+  }
+  // Showing a terminal again closes the project's issue view; terminals keep running meanwhile.
+  const select = (next: Selection | null): void => {
+    setSelection(next)
+    selectIssue(null)
+  }
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
   const needs = useNeeds()
   const panesRef = useRef<HTMLDivElement>(null)
@@ -35,8 +60,10 @@ export function App(): JSX.Element {
   // A clicked notification: the main process selected its project; show its agent.
   useEffect(
     () =>
-      window.hecaton.subscribe('needs.open', ({ sessionId }) => {
-        if (sessionId) setSelection({ kind: 'agent', sessionId })
+      window.hecaton.subscribe('needs.open', ({ projectId: openedProject, sessionId }) => {
+        if (!sessionId) return
+        setSelection({ kind: 'agent', sessionId })
+        setIssueSelections((current) => withIssue(current, openedProject, null))
       }),
     []
   )
@@ -93,7 +120,7 @@ export function App(): JSX.Element {
           projectId={projectId}
           view={agents}
           selection={selection?.kind === 'dev' ? null : selection}
-          onSelect={setSelection}
+          onSelect={select}
           needsYou={needsYou}
         />
         <TerminalPane
@@ -113,14 +140,28 @@ export function App(): JSX.Element {
               : null
           }
           visibleDevTerminalId={selection?.kind === 'dev' ? selection.terminalId : null}
-          onSelectDevTerminal={(id) => setSelection(id ? { kind: 'dev', terminalId: id } : null)}
+          onSelectDevTerminal={(id) => select(id ? { kind: 'dev', terminalId: id } : null)}
           strip={
             selectedPair && projectId ? (
               <PairStrip projectId={projectId} pair={selectedPair} />
             ) : null
           }
+          issue={
+            projectId && selectedIssueKey ? (
+              <IssueView
+                key={`${projectId} ${selectedIssueKey}`}
+                projectId={projectId}
+                issueKey={selectedIssueKey}
+                onClose={() => selectIssue(null)}
+              />
+            ) : null
+          }
         />
-        <IssuesPane projectId={projectId} />
+        <IssuesPane
+          projectId={projectId}
+          selectedIssueKey={selectedIssueKey}
+          onSelectIssue={selectIssue}
+        />
         <PaneHandle pane="agents" layout={layout} controls="pane-agents" />
         <PaneHandle pane="issues" layout={layout} controls="pane-issues" />
       </div>

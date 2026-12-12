@@ -475,3 +475,77 @@ describe('blockers in project repos whose list is not complete', () => {
     expect(service.view('p').blocked.map((row) => row.key)).toEqual(['o/app#1'])
   })
 })
+
+describe('IssueListService.detail, for the issue view (#85)', () => {
+  const withBody = (number: number, body: string, labels: string[] = []): ForgeIssue => ({
+    ...issue(number, '2026-12-01T00:00:00Z', labels),
+    body
+  })
+
+  it('sends the issue with its description and group, and follows a refresh', async () => {
+    const { forge, service } = setup()
+    forge.issues.set('o/app', [withBody(1, 'First text')])
+    await service.refresh('p')
+    expect(service.detail('p', 'o/app#1')).toEqual({
+      state: 'open',
+      projectId: 'p',
+      key: 'o/app#1',
+      showRepo: true,
+      row: service.view('p').ready[0],
+      group: 'ready',
+      body: 'First text'
+    })
+
+    forge.issues.set('o/app', [withBody(1, 'Second text')])
+    await service.refresh('p')
+    expect(service.detail('p', 'o/app#1')).toMatchObject({ state: 'open', body: 'Second text' })
+
+    // Gone from a complete list: closed.
+    forge.issues.set('o/app', [])
+    await service.refresh('p')
+    expect(service.detail('p', 'o/app#1')).toEqual({
+      state: 'closed',
+      projectId: 'p',
+      key: 'o/app#1'
+    })
+  })
+
+  it('gives the group before the label filter, so a selected issue stays shown', async () => {
+    const forge = new FakeForge()
+    const service = new IssueListService({
+      forge,
+      project: () => ({
+        repos: [repo('app')],
+        hiddenLabels: [],
+        labelFilter: { only: [], hide: ['later'] }
+      }),
+      onChange: () => {}
+    })
+    forge.issues.set('o/app', [withBody(1, 'Text', ['later'])])
+    await service.refresh('p')
+    expect(service.view('p').ready).toEqual([])
+    expect(service.detail('p', 'o/app#1')).toMatchObject({
+      state: 'open',
+      group: 'ready',
+      showRepo: false,
+      body: 'Text'
+    })
+  })
+
+  it('does not call an issue closed when it is hidden, unknown, or its list may be cut off', async () => {
+    const { forge, service } = setup()
+    expect(service.detail('p', 'o/app#1').state).toBe('not-listed')
+
+    forge.issues.set('o/lib', [withBody(3, 'Hidden', ['needs:jacob'])])
+    await service.refresh('p')
+    expect(service.detail('p', 'o/lib#3').state).toBe('not-listed')
+    expect(service.detail('p', 'other/repo#1').state).toBe('not-listed')
+
+    forge.issues.set(
+      'o/app',
+      Array.from({ length: 500 }, (_, i) => issue(i + 1, '2026-12-01T00:00:00Z'))
+    )
+    await service.refresh('p')
+    expect(service.detail('p', 'o/app#999').state).toBe('not-listed')
+  })
+})

@@ -5,6 +5,8 @@ import {
   issueKey,
   parseIssueKey,
   type BlockerView,
+  type IssueDetail,
+  type IssueGroupName,
   type IssueKey,
   type IssueListView,
   type IssueRow,
@@ -190,7 +192,9 @@ export interface IssueListProject {
 }
 
 /** The groups of a project's issue list, before the label filter. */
-export type IssueGroups = Pick<IssueListView, 'running' | 'ready' | 'blocked' | 'hasOpenPr'>
+export type IssueGroups = Pick<IssueListView, IssueGroupName>
+
+const ISSUE_GROUPS: readonly IssueGroupName[] = ['running', 'ready', 'blocked', 'hasOpenPr']
 
 export interface IssueListOptions {
   forge: Forge
@@ -251,6 +255,39 @@ export class IssueListService {
       ...filtered,
       refreshedAt: fetched.length > 0 ? Math.max(...fetched) : null
     }
+  }
+
+  /**
+   * One issue of the project's list with its description, for the issue view
+   * in the middle of the window (#85). Read from the last fetch, before the
+   * label filter, so a selected issue stays shown whatever the filter says.
+   */
+  detail(projectId: string, key: IssueKey): IssueDetail {
+    const project = this.options.project(projectId)
+    const parsed = parseIssueKey(key)
+    const repo = project?.repos.find(
+      (candidate) => candidate.owner === parsed?.owner && candidate.name === parsed.repo
+    )
+    const groups = this.groups(projectId)
+    for (const group of ISSUE_GROUPS) {
+      const row = groups[group].find((candidate) => candidate.key === key)
+      if (!row || !repo) continue
+      const body = this.state(repo).issues.find((issue) => issue.number === row.number)?.body
+      return {
+        state: 'open',
+        projectId,
+        key,
+        showRepo: (project?.repos.length ?? 0) > 1,
+        row,
+        group,
+        body: body ?? ''
+      }
+    }
+    // Only a complete list means a missing issue is closed, as for blockers.
+    const [listed] = repo ? this.repoIssues([repo]) : []
+    const closed =
+      listed?.complete === true && !listed.issues.some((issue) => issue.number === parsed?.number)
+    return { state: closed ? 'closed' : 'not-listed', projectId, key }
   }
 
   /**
