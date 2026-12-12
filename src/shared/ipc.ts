@@ -113,6 +113,11 @@ export interface Requests {
     arg: { projectId: string; sessionId: string; model: string | null }
     result: { status: 'restarted' | 'pending' }
   }
+  /**
+   * Gives a chat a name of your own (#115). Empty takes it back to "Chat N".
+   * The name stays in the app; the session keeps its own name.
+   */
+  'agents.rename': { arg: { projectId: string; sessionId: string; name: string }; result: null }
   /** Shows your roles folder, with the example in it. */
   'agents.openRolesFolder': { arg: undefined; result: null }
   'agents.stop': { arg: { projectId: string; sessionId: string }; result: null }

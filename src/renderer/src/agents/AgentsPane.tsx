@@ -1,5 +1,13 @@
-import { useState, type JSX } from 'react'
-import type { AgentsView, AgentView, PairAgentsView, QueuedPairView } from '../../../shared/agents'
+import { useEffect, useRef, useState, type JSX } from 'react'
+import {
+  CHAT_NAME_MAX,
+  chatName,
+  firstCharacters,
+  type AgentsView,
+  type AgentView,
+  type PairAgentsView,
+  type QueuedPairView
+} from '../../../shared/agents'
 import { placeInLine } from '../../../shared/pairs'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 
@@ -534,7 +542,16 @@ function AgentRow({
 }): JSX.Element {
   const [confirming, setConfirming] = useState<'stop' | 'remove' | null>(null)
   const [changing, setChanging] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const row = useRef<HTMLButtonElement>(null)
+  /** Whether the row takes the focus back once the name field closes by a key. */
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (renaming || !refocus.current) return
+    refocus.current = false
+    row.current?.focus()
+  }, [renaming])
   const act = async (action: 'stop' | 'remove'): Promise<void> => {
     setConfirming(null)
     const result = await window.hecaton.request(
@@ -553,15 +570,47 @@ function AgentRow({
     if (result.ok) onSelect()
   }
 
+  const badge = (
+    <>
+      {needsYou ? <NeedsMark /> : null}
+      <span className="agent-badge" data-badge={agent.badge}>
+        {agent.badge}
+      </span>
+    </>
+  )
+
   return (
     <li className="agent-item">
-      <button type="button" className="agent" data-selected={selected} onClick={onSelect}>
-        <span className="agent-label">{agent.label}</span>
-        {needsYou ? <NeedsMark /> : null}
-        <span className="agent-badge" data-badge={agent.badge}>
-          {agent.badge}
-        </span>
-      </button>
+      {renaming ? (
+        <div className="agent" data-selected={selected}>
+          <NameField
+            agent={agent}
+            projectId={projectId}
+            onDone={({ byKey, problem: failed }) => {
+              refocus.current = byKey
+              setProblem(failed)
+              setRenaming(false)
+            }}
+          />
+          {badge}
+        </div>
+      ) : (
+        <button
+          ref={row}
+          type="button"
+          className="agent"
+          data-selected={selected}
+          onClick={onSelect}
+        >
+          <span
+            className="agent-label"
+            onDoubleClick={agent.canRename ? () => setRenaming(true) : undefined}
+          >
+            {agent.label}
+          </span>
+          {badge}
+        </button>
+      )}
       <ModelLine agent={agent} />
       {selected || agent.stopped ? (
         <div className="agent-actions">
@@ -587,6 +636,11 @@ function AgentRow({
           {selected && agent.canChangeModel ? (
             <button type="button" onClick={() => setChanging(true)}>
               Model
+            </button>
+          ) : null}
+          {selected && agent.canRename && !renaming ? (
+            <button type="button" onClick={() => setRenaming(true)}>
+              Rename
             </button>
           ) : null}
         </div>
@@ -619,6 +673,66 @@ function AgentRow({
         </div>
       ) : null}
     </li>
+  )
+}
+
+/**
+ * A chat's name as a text field, in place of the name (#115), with the
+ * current name selected. Enter saves; Escape cancels, and so does clicking
+ * away without a change. Clicking away after a change saves it. Saved empty,
+ * the chat is "Chat N" again.
+ */
+function NameField({
+  agent,
+  projectId,
+  onDone
+}: {
+  agent: AgentView
+  projectId: string
+  onDone(result: { byKey: boolean; problem: string | null }): void
+}): JSX.Element {
+  const [value, setValue] = useState(agent.label)
+  const input = useRef<HTMLInputElement>(null)
+  /** Set once Enter, Escape or a click away has decided, so it is decided once. */
+  const decided = useRef(false)
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
+  const finish = async (save: boolean, byKey: boolean): Promise<void> => {
+    if (decided.current) return
+    decided.current = true
+    if (!save || chatName(value) === chatName(agent.label)) {
+      onDone({ byKey, problem: null })
+      return
+    }
+    const result = await window.hecaton.request('agents.rename', {
+      projectId,
+      sessionId: agent.sessionId,
+      name: value
+    })
+    onDone({ byKey, problem: result.ok ? null : result.error.message })
+  }
+  return (
+    <input
+      ref={input}
+      className="agent-name-field"
+      aria-label={`Name of ${agent.label}`}
+      value={value}
+      spellCheck={false}
+      // At most 60 characters as the main process counts them, not as maxLength does (#115).
+      onChange={(event) => setValue(firstCharacters(event.target.value, CHAT_NAME_MAX))}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          void finish(true, true)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          void finish(false, true)
+        }
+      }}
+      onBlur={() => void finish(true, false)}
+    />
   )
 }
 

@@ -631,6 +631,24 @@ body,
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* A name you gave a chat can be long (#115): it wraps rather than pushing the badge out. */
+.agent-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The chat's name being changed, in place of the name (#115). */
+.agent-name-field {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
 .agent-badge {
   padding: 0 6px;
   border-radius: 8px;

@@ -1,5 +1,35 @@
 // Agents as the main process and the window both see them.
 
+/** The longest name you can give a chat, in characters (#115). */
+export const CHAT_NAME_MAX = 60
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/**
+ * The first `max` characters of a text, as you see them: an emoji, a flag or
+ * a letter with its accent is one character and is never cut in half.
+ */
+export function firstCharacters(text: string, max: number): string {
+  let kept = ''
+  let count = 0
+  for (const { segment } of graphemes.segment(text)) {
+    if (count === max) break
+    kept += segment
+    count += 1
+  }
+  return kept
+}
+
+/**
+ * A name you gave a chat, as the app keeps it (#115): one line, trimmed, at
+ * most 60 characters. Null when nothing is left, which takes the chat back to
+ * "Chat N".
+ */
+export function chatName(text: string): string | null {
+  const line = text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()
+  return firstCharacters(line, CHAT_NAME_MAX).trim() || null
+}
+
 /** A short word for an agent's state, or Claude Code's own words when they are unknown. */
 export type AgentBadge =
   'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})
@@ -8,8 +38,10 @@ export interface AgentView {
   sessionId: string
   /** The session name, for example `hecaton-memini-chat-2`. */
   name: string
-  /** What the app shows, for example `Chat 2`. */
+  /** What the app shows, for example `Chat 2`, or the name you gave a chat (#115). */
   label: string
+  /** Whether you can give it a name of your own: chats only, for now (#115). */
+  canRename: boolean
   badge: AgentBadge
   /** The terminal attached to it, or null when it is stopped. */
   terminalId: string | null
