@@ -1,18 +1,17 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
 import { launchApp, PROJECT_ROOT } from './launch'
 
-// The version is worked out from git when the app is built (#142): the base's
-// major.minor from package.json, then the merges to main since, and -dev for a
-// build off main or a shallow checkout, as in CI.
-const { version: base } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
-  version: string
-}
-const [major, minor] = base.split('.')
-const shownVersion = new RegExp(`^Hecaton ${major}\\.${minor}\\.\\d+(-dev)?$`)
+// The version is worked out from git when the app is built (#142), by the same
+// script: 1.0.<n> on main, with -dev for a build off main or a shallow checkout,
+// as in CI. A branch shows main's version, so its major.minor can differ from
+// the one in its own package.json until it is merged.
+const builtVersion = execFileSync(process.execPath, [join(PROJECT_ROOT, 'scripts/version.mjs')], {
+  encoding: 'utf8'
+}).trim()
 
 // `window.hecaton` typed loosely, so a test can also send requests the contract
 // does not declare. Only a type: evaluate callbacks run inside the window.
@@ -105,13 +104,15 @@ test('runs the window with the security settings on', async () => {
 })
 
 test('shows the app version, fetched from the main process over IPC', async () => {
-  await expect(page.getByRole('contentinfo')).toHaveText(shownVersion)
+  await expect(page.getByRole('contentinfo')).toHaveText(/^Hecaton \d+\.\d+\.\d+(-dev)?$/)
+  await expect(page.getByRole('contentinfo')).toHaveText(`Hecaton ${builtVersion}`)
   const info = await page.evaluate(() =>
     (globalThis as unknown as LooseWindow).hecaton.request('app.getInfo')
   )
-  expect(info).toMatchObject({ ok: true, value: { name: 'Hecaton', development: true } })
-  const shown = await page.getByRole('contentinfo').textContent()
-  expect(shown).toBe(`Hecaton ${(info as { value: { version: string } }).value.version}`)
+  expect(info).toEqual({
+    ok: true,
+    value: { name: 'Hecaton', version: builtVersion, development: true }
+  })
 })
 
 test('exposes only request and subscribe to the window', async () => {
