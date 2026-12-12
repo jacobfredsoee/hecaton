@@ -23,6 +23,33 @@ async function reportedSizes(page: Page, label: string): Promise<[number, number
   ])
 }
 
+/**
+ * The sizes the fake program has reported, once `done` holds for them and no
+ * new size has arrived for a while: two reads 300 ms apart find the same list.
+ * A slow first fit can then not add a size after the test has counted.
+ */
+async function settledSizes(
+  page: Page,
+  label: string,
+  done: (sizes: [number, number][]) => boolean
+): Promise<[number, number][]> {
+  let sizes: [number, number][] = []
+  let previous: string | null = null
+  await expect
+    .poll(
+      async () => {
+        sizes = await reportedSizes(page, label)
+        const current = JSON.stringify(sizes)
+        const settled = current === previous && done(sizes)
+        previous = current
+        return settled
+      },
+      { timeout: 15_000, intervals: [300] }
+    )
+    .toBe(true)
+  return sizes
+}
+
 function storedWidths(userDataDir: string): unknown {
   try {
     return JSON.parse(readFileSync(join(userDataDir, 'layout.json'), 'utf8')).paneWidths
@@ -37,13 +64,15 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
     // A program in the terminal that prints its size whenever it changes.
     await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} L`)
     await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await expect
-      .poll(async () => (await reportedSizes(page, 'L')).at(-1)?.[0], { timeout: 15_000 })
-      .not.toBe(80)
-    // Let the first fit settle before counting.
-    await page.waitForTimeout(300)
-    const before = await reportedSizes(page, 'L')
-    const [colsBefore, rowsBefore] = before.at(-1) ?? [0, 0]
+    await expect(page.locator('[data-terminal-id] .xterm-rows').first()).toContainText('L:size=', {
+      timeout: 15_000
+    })
+    // The program starts at 80x24. Count from once the terminal has fitted its pane.
+    const before = await settledSizes(page, 'L', (sizes) => {
+      const [cols, rows] = sizes.at(-1) ?? [80, 24]
+      return cols !== 80 || rows !== 24
+    })
+    const [colsBefore, rowsBefore] = before.at(-1) ?? [80, 24]
 
     const issues = page.locator('#pane-issues')
     const terminal = page.getByRole('region', { name: 'Terminal' })
@@ -66,11 +95,11 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
     await expect(handle).toHaveAttribute('aria-valuenow', String(issuesBefore + 150))
 
     // The program sees the narrower terminal, in one resize for the whole drag.
-    await expect
-      .poll(async () => (await reportedSizes(page, 'L')).at(-1)?.[0], { timeout: 15_000 })
-      .toBeLessThan(colsBefore)
-    await page.waitForTimeout(500)
-    const after = await reportedSizes(page, 'L')
+    const after = await settledSizes(
+      page,
+      'L',
+      (sizes) => (sizes.at(-1)?.[0] ?? colsBefore) < colsBefore
+    )
     expect(after).toHaveLength(before.length + 1)
     expect(after.at(-1)?.[1]).toBe(rowsBefore)
   } finally {
