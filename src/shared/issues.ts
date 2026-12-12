@@ -109,3 +109,30 @@ export interface IssueListView {
   /** When the list was last fetched, in ms since the epoch. Null before the first fetch. */
   refreshedAt: number | null
 }
+
+/** The groups of the issue list (design section 8), as `IssueListView` names them. */
+export type IssueGroupName = 'running' | 'queued' | 'ready' | 'blocked' | 'hasOpenPr'
+
+/**
+ * The issue shown in the middle of the window (#85), as the main process last
+ * fetched it. The window asks for it when an issue is selected and again each
+ * time the list changes, and keeps no copy beyond what it shows.
+ *
+ * `closed`: its repo's list is complete and it is not in it any more.
+ * `not-listed`: it is not in the list for another reason, such as a label the
+ * project hides, or a list that is cut off.
+ */
+export type IssueDetail =
+  | {
+      state: 'open'
+      projectId: string
+      key: IssueKey
+      /** True when the project has more than one repo, so the view names the repo. */
+      showRepo: boolean
+      row: IssueRow
+      /** Its group, before the label filter: a selected issue stays shown whatever the filter says. */
+      group: IssueGroupName
+      /** The description, as GitHub-flavoured Markdown. Text from GitHub, not trusted. */
+      body: string
+    }
+  | { state: 'closed' | 'not-listed'; projectId: string; key: IssueKey }

@@ -2,6 +2,7 @@
 // rule, setting one label, and narrowing the grouped list.
 
 import type {
+  IssueGroupName,
   IssueListView,
   IssueRow,
   LabelChoice,
@@ -14,7 +15,7 @@ export const EMPTY_LABEL_FILTER: LabelFilter = { only: [], hide: [] }
 /** At most this many labels in one project's filter. */
 export const MAX_FILTER_LABELS = 100
 
-type Groups = Pick<IssueListView, 'running' | 'queued' | 'ready' | 'blocked' | 'hasOpenPr'>
+type Groups = Pick<IssueListView, IssueGroupName>
 
 /** The rule: an issue is shown when it carries every "only" label and none of the "hide" labels. */
 export function passesLabelFilter(labels: readonly string[], filter: LabelFilter): boolean {

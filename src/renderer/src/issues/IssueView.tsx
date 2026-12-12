@@ -1,0 +1,147 @@
+import { useEffect, useState, type JSX } from 'react'
+import { parseIssueKey, type IssueDetail, type IssueRow } from '../../../shared/issues'
+import {
+  GROUP_TITLES,
+  IssueBlockers,
+  StartAction,
+  StartConfirm,
+  StartError,
+  useIssueStart,
+  type IssueStart
+} from './IssueParts'
+import { Markdown } from './markdown'
+
+interface IssueViewProps {
+  projectId: string
+  issueKey: string
+  /** Goes back to the terminal shown before. */
+  onClose(): void
+}
+
+/**
+ * The selected issue, in the middle of the window (#85): for reading. The
+ * description is text from GitHub, drawn by `Markdown` (design section 18).
+ */
+export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX.Element {
+  const { detail, shown } = useIssueDetail(projectId, issueKey)
+  const start = useIssueStart(projectId, issueKey)
+  const parsed = parseIssueKey(issueKey)
+  const row = detail?.state === 'open' ? detail.row : shown
+  const url =
+    row?.url ??
+    (parsed ? `https://github.com/${parsed.owner}/${parsed.repo}/issues/${parsed.number}` : null)
+
+  return (
+    <article className="issue-view" aria-labelledby="issue-view-title">
+      <header className="issue-view-header">
+        <h3 id="issue-view-title" className="issue-view-title">
+          <span className="issue-number">#{parsed?.number}</span> {row?.title ?? issueKey}
+        </h3>
+        <div className="issue-view-actions">
+          {detail?.state === 'open' ? (
+            <StartAction group={detail.group} row={detail.row} start={start} />
+          ) : null}
+          {url ? (
+            // Opened in the system browser, like every other link (design section 18).
+            <a className="issue-view-action" href={url} target="_blank" rel="noreferrer">
+              Open on GitHub
+            </a>
+          ) : null}
+          <button type="button" className="issue-view-action" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </header>
+      {detail === null ? <p className="placeholder">Loading the issue.</p> : null}
+      {detail?.state === 'closed' ? (
+        <p className="issue-view-notice" role="status">
+          This issue is no longer open.
+        </p>
+      ) : null}
+      {detail?.state === 'not-listed' ? (
+        <p className="issue-view-notice" role="status">
+          This issue is no longer in the issue list.
+        </p>
+      ) : null}
+      {detail?.state === 'open' ? <OpenIssue detail={detail} start={start} /> : null}
+    </article>
+  )
+}
+
+function OpenIssue({
+  detail,
+  start
+}: {
+  detail: Extract<IssueDetail, { state: 'open' }>
+  start: IssueStart
+}): JSX.Element {
+  const { row } = detail
+  return (
+    <>
+      <div className="issue-meta">
+        <span className="issue-view-group">{GROUP_TITLES[detail.group]}</span>
+        {detail.showRepo ? <span className="issue-repo">{row.repo}</span> : null}
+        {row.labels.map((label) => (
+          <span key={label} className="issue-label">
+            {label}
+          </span>
+        ))}
+        {row.pullRequest ? (
+          <a className="issue-pr" href={row.pullRequest.url} target="_blank" rel="noreferrer">
+            PR #{row.pullRequest.number}
+          </a>
+        ) : null}
+      </div>
+      <IssueBlockers row={row} />
+      <StartConfirm row={row} start={start} />
+      <StartError row={row} start={start} />
+      <section className="issue-view-body" aria-label="Description">
+        {detail.body.trim() ? (
+          <Markdown text={detail.body} />
+        ) : (
+          <p className="placeholder">No description.</p>
+        )}
+      </section>
+    </>
+  )
+}
+
+/**
+ * The issue as the main process last fetched it, asked for again each time the
+ * project's list changes. `shown` is the row last shown while it was open, so
+ * the view keeps its title and link once it is closed.
+ */
+function useIssueDetail(
+  projectId: string,
+  issueKey: string
+): { detail: IssueDetail | null; shown: IssueRow | null } {
+  const [state, setState] = useState<{ detail: IssueDetail | null; shown: IssueRow | null }>({
+    detail: null,
+    shown: null
+  })
+  useEffect(() => {
+    let current = true
+    let asked = 0
+    const load = (): void => {
+      const ask = ++asked
+      void window.hecaton.request('issues.get', { projectId, issueKey }).then((result) => {
+        // Only the answer to the latest question counts.
+        if (!current || ask !== asked || !result.ok) return
+        const detail = result.value
+        setState((previous) => ({
+          detail,
+          shown: detail.state === 'open' ? detail.row : previous.shown
+        }))
+      })
+    }
+    load()
+    const unsubscribe = window.hecaton.subscribe('issues.changed', (view) => {
+      if (view.projectId === projectId) load()
+    })
+    return () => {
+      current = false
+      unsubscribe()
+    }
+  }, [projectId, issueKey])
+  return state
+}

@@ -90,7 +90,14 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     await expect(item(page, 'Running', 'Mirror figure')).toBeVisible()
-    await item(page, 'Ready', 'Check-in').getByRole('button', { name: 'Start' }).click()
+    // Started from the issue view (#85), which says it was queued and where.
+    await item(page, 'Ready', 'Check-in').getByRole('button', { name: 'Check-in' }).click()
+    const view = page.getByRole('region', { name: 'Issue', exact: true })
+    await view.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(view.getByRole('status')).toHaveText(
+      'Queued, 1st in line. It starts when a pair is free.'
+    )
+    await expect(view).toContainText('Queued')
     await expect(item(page, 'Queued', 'Check-in')).toContainText('1st in line')
 
     const queued = queuedPairs(page)
@@ -101,6 +108,8 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
       .click()
     await expect(queued).toHaveCount(0)
     await expect(item(page, 'Ready', 'Check-in')).toBeVisible()
+    await expect(view.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+    await expect(view.getByRole('status')).toHaveCount(0)
     await expect(
       page.getByRole('region', { name: 'Issues' }).getByRole('region', { name: 'Queued' })
     ).toHaveCount(0)

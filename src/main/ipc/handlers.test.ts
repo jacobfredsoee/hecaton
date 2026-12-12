@@ -321,6 +321,19 @@ describe('issue requests', () => {
       ok: false,
       error: { code: 'not-found' }
     })
+    expect(
+      await setup().request('issues.get', { projectId: 'nope', issueKey: 'o/app#1' })
+    ).toMatchObject({ ok: false, error: { code: 'not-found' } })
+  })
+
+  it('sends one issue with its description for the issue view (#85)', async () => {
+    const { request, issues } = setup()
+    await request('projects.add')
+    await issues.refresh('app')
+    expect(await request('issues.get', { projectId: 'app', issueKey: 'o/app#1' })).toMatchObject({
+      ok: true,
+      value: { state: 'open', key: 'o/app#1', group: 'ready', row: { title: 'First' }, body: '' }
+    })
   })
 
   it('sets the label filter one label at a time, stores it, and clears it (#76)', async () => {
@@ -562,9 +575,19 @@ describe('pair requests', () => {
     })
   })
 
+  it('refuses to remove a pair that is not queued (#100)', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    expect(await request('pairs.remove', { projectId: 'app', pairId: 'pair-3' })).toEqual({
+      ok: true,
+      value: { removed: false, reason: 'This pair is not queued.' }
+    })
+  })
+
   it.each([
     ['an issue key with a path', 'pairs.start', { projectId: 'app', issueKey: '../x#1' }],
     ['a made-up pair id', 'pairs.stop', { projectId: 'app', pairId: '../pair' }],
+    ['a made-up pair id to remove', 'pairs.remove', { projectId: 'app', pairId: '../pair' }],
     ['a made-up pair id to merge', 'pairs.merge', { projectId: 'app', pairId: 'pair-1 --admin' }]
   ])('rejects %s', async (_label, name, arg) => {
     const { request } = setup()
