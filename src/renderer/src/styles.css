@@ -44,6 +44,20 @@
   /* Shade under popovers and dialogs, and behind a dialog */
   --shadow: rgb(0 0 0 / 50%);
   --backdrop: rgb(0 0 0 / 50%);
+  /*
+   * Spacing (#141), on a 4 px grid: things that belong together sit closer
+   * than things that do not. Only the agent bar uses it for now; the rest of
+   * the stylesheet can move to it later.
+   */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  /*
+   * The width of an agent type's column in the agent bar: its icon, and its
+   * Model and Effort under it. The keep-awake toggle is as wide (#141).
+   */
+  --agent-column-width: 128px;
   accent-color: var(--accent);
   font-family:
     system-ui,
@@ -183,28 +197,39 @@ body,
 /*
  * The agent bar under the project tabs (#113): an icon per agent type at the
  * left, each with its model and effort under it in one small column. The
- * right end is kept free for toggles.
+ * right end holds the toggles for the whole app.
  */
 .agent-bar {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  padding: 4px 8px;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg-bar);
   border-bottom: 1px solid var(--border);
 }
 
 .agent-types {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
+/*
+ * An agent type's column (#141): its icon, then Model and Effort, each label
+ * close to its field. The field takes what the label leaves of the column.
+ */
 .agent-type {
   display: grid;
-  grid-template-columns: auto 88px;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 2px 6px;
+  gap: var(--space-1) var(--space-2);
+  width: var(--agent-column-width);
   font-size: 11px;
+}
+
+/* The icon is further from its choices (8 px, with the row gap) than they are from each other (4 px). */
+.agent-type > .emblem-button {
+  grid-column: 1 / -1;
+  margin-bottom: var(--space-1);
 }
 
 .agent-type label {
@@ -234,52 +259,88 @@ body,
 }
 
 /*
- * An agent type's icon (#131): as wide as the Model and Effort under it and
- * taller than the two of them, the app icon's purple tile with the type's
- * emblem drawn on it in the app icon's colours.
+ * An emblem button (#131, #141): an agent type's icon, or the keep-awake
+ * toggle. The app icon's purple tile with an emblem drawn on it in the app
+ * icon's colours, as wide as an agent type's column, and its name under it.
+ * The emblem keeps its proportions, so every emblem button is the same size.
  */
-.agent-type-icon {
-  position: relative;
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  height: 46px;
-  padding: 0;
+.emblem-button {
+  display: block;
+  width: var(--agent-column-width);
+  padding: 0 0 var(--space-1);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: linear-gradient(var(--emblem-tile-top), var(--emblem-tile-bottom));
+  font: inherit;
   cursor: pointer;
 }
 
-.agent-type-icon svg {
+.emblem-art {
+  position: relative;
+  display: block;
+}
+
+.emblem-art svg {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+}
+
+/* The name: small, on one line, in the emblem's cream, which reaches 4.5:1 on the tile. */
+.emblem-name {
+  display: block;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  color: var(--emblem-cream);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Hover: a rim and a glow in the gold of the app icon's lintel. */
-.agent-type-icon:hover:not(:disabled) {
+.emblem-button:hover:not(:disabled) {
   border-color: var(--emblem-gold);
   box-shadow: 0 0 8px var(--emblem-glow);
 }
 
-/* No project: grey and dim, so no colour of the emblem says it can be clicked. */
-.agent-type-icon:disabled {
+/*
+ * A toggle that is on, such as keep awake: a steady outline in the accent
+ * colour, hovered or not, so on is clear without hovering. Its picture says
+ * it too.
+ */
+.emblem-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.emblem-button[aria-pressed='true']:hover {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 8px var(--emblem-glow);
+}
+
+/* No project: grey and dim, name and all, so no colour of the emblem says it can be clicked. */
+.emblem-button:disabled {
   border-color: var(--border-quiet);
   filter: grayscale(1);
   opacity: 0.45;
   cursor: default;
 }
 
-/* Starting: the emblem dims under a turning ring, and a second click does nothing. */
-.agent-type-icon[aria-busy='true'] {
+/* Busy: the emblem dims under a turning ring, and a second click does nothing. */
+.emblem-button[aria-busy='true'] {
   cursor: progress;
 }
 
-.agent-type-icon[aria-busy='true'] svg {
+.emblem-button[aria-busy='true'] svg {
   opacity: 0.4;
 }
 
-.agent-type-icon[aria-busy='true']::after {
+/* The ring is centred on the emblem, not on the name under it. */
+.emblem-button[aria-busy='true'] .emblem-art::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -294,7 +355,7 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-type-icon[aria-busy='true']::after {
+  .emblem-button[aria-busy='true'] .emblem-art::after {
     animation: none;
   }
 }
@@ -302,55 +363,8 @@ body,
 /* The agent bar's right end: toggles for the whole app, such as keep awake (#114). */
 .bar-toggles {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin-left: auto;
-}
-
-.bar-toggle {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.bar-toggle svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.bar-toggle svg .filled {
-  fill: currentColor;
-}
-
-/* On: full-strength, on the selection's background with an accent outline. The icon's shape says it too. */
-.bar-toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--bg-selected);
-  color: var(--text);
-}
-
-.bar-toggle:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.bar-toggle[aria-busy='true'] {
-  cursor: progress;
-}
-
-.bar-toggle[aria-busy='true'] svg {
-  opacity: 0.4;
 }
 
 .project-box {

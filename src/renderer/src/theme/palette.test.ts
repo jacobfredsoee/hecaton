@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import appIcon from '../../../../build/icon.svg?raw'
 import { AGENT_TYPES } from '../../../shared/agent-types'
+import { CUP, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
 import styles from '../styles.css?raw'
 import { contrastRatio } from './contrast'
 import {
   CONTRAST_RULES,
   EMBLEM_MAIN,
+  EMBLEM_NAME,
   EMBLEM_TILE,
+  LINE_COLOURS,
   LINE_MINIMUM,
+  TEXT_MINIMUM,
   coloursOutsideVariables,
   contrastFailures,
   rootVariables,
@@ -71,6 +75,31 @@ describe("the agent types' emblems (#131)", () => {
     }
   )
 
+  // #141: the name under the emblem, inside the button, is text.
+  it.each(EMBLEM_TILE)(
+    "write their name at 4.5:1 or more on the button's background, %s",
+    (tile) => {
+      expect(contrastRatio(colour(EMBLEM_NAME), colour(tile))).toBeGreaterThanOrEqual(TEXT_MINIMUM)
+    }
+  )
+
+  // #141: the keep-awake toggle is an emblem too. Its cup is its main colour.
+  it.each(EMBLEM_TILE)(
+    "draw the keep-awake cup's main colour at 3:1 or more on the button's background, %s",
+    (tile) => {
+      expect(CUP.fill).toBeDefined()
+      const cup = colour(`--emblem-${CUP.fill ?? ''}`)
+      expect(contrastRatio(cup, colour(tile))).toBeGreaterThanOrEqual(LINE_MINIMUM)
+    }
+  )
+
+  it("outline a toggle that is on in a line colour, at 3:1 or more on the agent bar's background", () => {
+    // The on outline is --accent, which every surface is already checked for.
+    const outline = '--accent'
+    expect(LINE_COLOURS).toContain(outline)
+    expect(contrastRatio(colour(outline), colour('--bg-bar'))).toBeGreaterThanOrEqual(LINE_MINIMUM)
+  })
+
   it("are drawn in the app icon's colours", () => {
     const emblemColours = [...variables]
       .filter(([name]) => name.startsWith('--emblem-') && name !== '--emblem-glow')
@@ -80,9 +109,14 @@ describe("the agent types' emblems (#131)", () => {
   })
 
   it('have a colour in the stylesheet for every part the window draws', () => {
-    const paints = AGENT_TYPES.flatMap((type) =>
-      type.icon.charge.flatMap((shape) => [shape.fill, shape.line?.paint])
-    ).filter((paint) => paint !== undefined)
+    const emblems = [
+      ...AGENT_TYPES.map((type) => type.icon),
+      KEEP_AWAKE_EMBLEMS.on,
+      KEEP_AWAKE_EMBLEMS.off
+    ]
+    const paints = emblems
+      .flatMap((emblem) => emblem.charge.flatMap((shape) => [shape.fill, shape.line?.paint]))
+      .filter((paint) => paint !== undefined)
     // The arms, the hands and the tile are drawn the same for every type.
     const used = [
       ...EMBLEM_TILE,

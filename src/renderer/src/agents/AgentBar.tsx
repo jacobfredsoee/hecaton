@@ -1,17 +1,11 @@
-import { useId, useState, type JSX } from 'react'
-import {
-  AGENT_TYPES,
-  EMBLEM_ARM_WIDTH,
-  EMBLEM_HAND_RADIUS,
-  type AgentIcon,
-  type BarAgentType,
-  type EmblemPaint
-} from '../../../shared/agent-types'
+import { useState, type JSX } from 'react'
+import { AGENT_TYPES, type BarAgentType } from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
 import type { ProjectView } from '../../../shared/projects'
 import { KeepAwakeToggle } from '../keep-awake/KeepAwakeToggle'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
+import { EmblemButton } from './EmblemButton'
 import type { AgentStarter } from './useAgentStarter'
 
 interface AgentBarProps {
@@ -26,9 +20,9 @@ const STARTS_ON = 'Starts on the model and effort chosen below.'
 
 /**
  * The bar under the project tabs (#113): an icon per agent type at its left,
- * each with its model and effort under it. A click on an icon starts a fresh
- * agent of that type in the selected project. Its right end holds the
- * toggles for the whole app: keep awake (#114).
+ * each with its name in it (#141) and its model and effort under it. A click
+ * on an icon starts a fresh agent of that type in the selected project. Its
+ * right end holds the toggles for the whole app: keep awake (#114).
  */
 export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
   return (
@@ -88,18 +82,15 @@ function AgentTypeColumn({
 
   return (
     <div className="agent-type">
-      <button
-        type="button"
-        className="agent-type-icon"
-        aria-label={type.name}
+      <EmblemButton
+        emblem={type.icon}
+        name={type.name}
         title={`${type.name}\n${type.description} ${STARTS_ON}`}
         disabled={disabled}
         // Busy while a start runs: a second click does nothing then.
-        aria-busy={starter.starting || undefined}
+        busy={starter.starting}
         onClick={start}
-      >
-        <AgentIconImage icon={type.icon} />
-      </button>
+      />
       <label htmlFor={`${id}-model`}>Model</label>
       <ModelInput
         id={`${id}-model`}
@@ -123,74 +114,5 @@ function AgentTypeColumn({
         }}
       />
     </div>
-  )
-}
-
-/** An emblem paint as the colour the stylesheet gives it. */
-function paint(name: EmblemPaint): string {
-  return `var(--emblem-${name})`
-}
-
-/**
- * An agent type's emblem (#131), drawn in the app icon's colours on the tile
- * that is the button's background: the arms, coral to gold, then the hands,
- * then the charge in front.
- */
-function AgentIconImage({ icon }: { icon: AgentIcon }): JSX.Element {
-  // Each arm has its gradient, and two icons on the page must not share an id.
-  const prefix = `emblem-${useId().replace(/[^\w-]/g, '')}`
-  return (
-    <svg viewBox={icon.viewBox} aria-hidden="true">
-      <defs>
-        {icon.arms.map(({ from, hand }, index) => (
-          <linearGradient
-            key={index}
-            id={`${prefix}-arm-${index}`}
-            gradientUnits="userSpaceOnUse"
-            x1={from[0]}
-            y1={from[1]}
-            x2={hand[0]}
-            y2={hand[1]}
-          >
-            <stop offset="0" style={{ stopColor: 'var(--emblem-arm-from)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--emblem-arm-to)' }} />
-          </linearGradient>
-        ))}
-      </defs>
-      {icon.arms.map(({ from, hand }, index) => (
-        <line
-          key={index}
-          x1={from[0]}
-          y1={from[1]}
-          x2={hand[0]}
-          y2={hand[1]}
-          stroke={`url(#${prefix}-arm-${index})`}
-          strokeWidth={EMBLEM_ARM_WIDTH}
-          strokeLinecap="round"
-        />
-      ))}
-      {icon.arms.map(({ hand }, index) => (
-        <circle
-          key={index}
-          cx={hand[0]}
-          cy={hand[1]}
-          r={EMBLEM_HAND_RADIUS}
-          style={{ fill: 'var(--emblem-hand)' }}
-        />
-      ))}
-      {icon.charge.map((shape, index) => (
-        <path
-          key={index}
-          d={shape.d}
-          strokeWidth={shape.line?.width}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{
-            fill: shape.fill ? paint(shape.fill) : 'none',
-            stroke: shape.line ? paint(shape.line.paint) : 'none'
-          }}
-        />
-      ))}
-    </svg>
   )
 }

@@ -1,7 +1,8 @@
 // The agent types of the agent bar under the project tabs (#113). The bar
-// draws one icon per entry, with a model and an effort choice under it, so a
-// new type is one more entry here. The roles round adds the worker, the
-// reviewer and the others; for now there is general purpose, a chat.
+// draws one icon per entry, with its name in it and a model and an effort
+// choice under it, so a new type is one more entry here. The roles round adds
+// the worker, the reviewer and the others; for now there is general purpose, a
+// chat. The emblem parts here are shared with the keep-awake toggle (#141).
 
 /** A point in an emblem's drawing: x and y in its viewBox. */
 export type EmblemPoint = readonly [x: number, y: number]
@@ -31,14 +32,15 @@ export interface EmblemShape {
 }
 
 /**
- * An agent type's icon (#131): an emblem in the app icon's style and colours,
- * drawn by the window as an inline SVG on the app icon's purple tile, which is
- * the button's background. Every emblem has the same parts, so the worker, the
- * reviewer and the others the roles round adds look like one set: the app
- * icon's arms, fanned out from behind the middle, and in front of them the
- * type's own picture, its charge, in cream and gold.
+ * An emblem (#131): a picture in the app icon's style and colours, drawn by
+ * the window as an inline SVG on the app icon's purple tile, which is the
+ * button's background. Each agent type's icon is one, and so is the keep-awake
+ * toggle (#141). Every emblem has the same parts, so the worker, the reviewer
+ * and the others the roles round adds look like one set: the app icon's arms,
+ * fanned out from behind the middle, and in front of them the emblem's own
+ * picture, its charge, in cream and gold.
  */
-export interface AgentIcon {
+export interface Emblem {
   /** `0 0 <width> <height>`: wider than tall, like the button it fills. */
   viewBox: string
   /** Drawn first, so the charge covers where they start. */
@@ -50,7 +52,12 @@ export interface AgentIcon {
 export const EMBLEM_ARM_WIDTH = 2.6
 /** The radius of every emblem's hands, in its viewBox. */
 export const EMBLEM_HAND_RADIUS = 3.8
-/** The drawing every emblem is made in: the shape of the button, a little over 2.5 to 1. */
+/**
+ * The width of a charge's thin lines, such as the gold rim around a shape, in
+ * its viewBox. The same in every emblem, so they read as one set (#141).
+ */
+export const EMBLEM_LINE_WIDTH = 1.6
+/** The drawing every emblem is made in: a little over 2.5 to 1, as wide as its button. */
 export const EMBLEM_VIEW_BOX = '0 0 100 38'
 
 /**
@@ -74,14 +81,14 @@ export const FANNED_ARMS: readonly EmblemArm[] = [
  * the app icon's hands. Cream with a gold rim, like the columns and the lintel
  * of the app icon, and the plus in its purple.
  */
-const NEW_CHAT_ICON: AgentIcon = {
+const NEW_CHAT_ICON: Emblem = {
   viewBox: EMBLEM_VIEW_BOX,
   arms: FANNED_ARMS,
   charge: [
     {
       d: 'M40 7h20a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-5.5L50 34l-4.5-6H40a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z',
       fill: 'cream',
-      line: { paint: 'gold', width: 1.6 }
+      line: { paint: 'gold', width: EMBLEM_LINE_WIDTH }
     },
     { d: 'M50 11.5v12M44 17.5h12', line: { paint: 'ink', width: 3.2 } }
   ]
@@ -96,11 +103,14 @@ export type AgentStart = { kind: 'chat' }
 export interface AgentType {
   /** Its key in the remembered choices: lower-case letters and dashes. */
   id: string
-  /** The icon's name, for its tooltip and screen readers: what a click does. */
+  /**
+   * The icon's name, what a click does: written under its emblem, inside the
+   * button, and the first line of its tooltip (#141).
+   */
   name: string
   /** What sort of agent it is, said in the tooltip after the name. */
   description: string
-  icon: AgentIcon
+  icon: Emblem
   starts: AgentStart
 }
 

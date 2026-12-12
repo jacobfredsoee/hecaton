@@ -81,7 +81,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
 
     // #131: the icon and the Model and Effort under it are one column. The
     // icon is as wide as the two choices with their labels, and at least as
-    // tall as the two of them, and its drawing fills it.
+    // tall as the two of them, and its drawing is as wide as it.
     const iconBox = await boxOf(icon)
     const labels = await Promise.all(
       ['Model', 'Effort'].map((name) => boxOf(bar.locator('label', { hasText: name })))
@@ -97,7 +97,35 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(top)
     const drawing = await boxOf(icon.locator('svg'))
     expect(drawing.width).toBeGreaterThan(iconBox.width * 0.95)
-    expect(drawing.height).toBeGreaterThan(iconBox.height * 0.95)
+    // #141: the emblem keeps its proportions (its viewBox is 100 by 38).
+    expect(drawing.height / drawing.width).toBeCloseTo(0.38, 2)
+
+    // #141: the type's name is written under the emblem, inside the button,
+    // and the button is tall enough for both. It is the button's name too.
+    await expect(icon).toHaveAccessibleName('New chat')
+    const name = icon.getByText('New chat', { exact: true })
+    await expect(name).toBeVisible()
+    const nameBox = await boxOf(name)
+    expect(nameBox.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 0.5)
+    expect(nameBox.x).toBeGreaterThanOrEqual(iconBox.x)
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(iconBox.x + iconBox.width)
+    expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(iconBox.y + iconBox.height)
+    expect(iconBox.height).toBeGreaterThanOrEqual(drawing.height + nameBox.height)
+
+    // #141: room in the column, on a 4 px grid. 8 px from the icon to the
+    // Model field, 4 px from it to the Effort field, 8 px from a label to its
+    // field, and the fields keep their 18 px.
+    const [modelBox, effortBox] = choices
+    if (!modelBox || !effortBox) throw new Error('No Model or Effort')
+    expect(modelBox.y - (iconBox.y + iconBox.height)).toBeCloseTo(8, 0)
+    expect(effortBox.y - (modelBox.y + modelBox.height)).toBeCloseTo(4, 0)
+    expect(modelBox.x - Math.max(...labels.map((box) => box.x + box.width))).toBeCloseTo(8, 0)
+    expect(modelBox.height).toBeCloseTo(18, 0)
+    expect(effortBox.height).toBeCloseTo(18, 0)
+    // The bar's padding: 8 px above the icon, 12 px left of it.
+    const barBox = await boxOf(bar)
+    expect(iconBox.y - barBox.y).toBeCloseTo(8, 0)
+    expect(iconBox.x - barBox.x).toBeCloseTo(12, 0)
 
     // A new project starts on Default and Default.
     await addProject(app, page, base.path)
