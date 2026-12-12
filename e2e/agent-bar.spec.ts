@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
@@ -18,6 +18,14 @@ function agentsPane(page: Page) {
 
 function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
+}
+
+async function boxOf(
+  locator: Locator
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Not on screen')
+  return box
 }
 
 /** The `claude --bg` calls that started a session, in order. */
@@ -70,6 +78,26 @@ test('starts a chat with one click, on the model and effort chosen under the ico
       'title',
       'New chat\nGeneral purpose, no role. Starts on the model and effort chosen below.'
     )
+
+    // #131: the icon and the Model and Effort under it are one column. The
+    // icon is as wide as the two choices with their labels, and at least as
+    // tall as the two of them, and its drawing fills it.
+    const iconBox = await boxOf(icon)
+    const labels = await Promise.all(
+      ['Model', 'Effort'].map((name) => boxOf(bar.locator('label', { hasText: name })))
+    )
+    const choices = await Promise.all([boxOf(model), boxOf(effort)])
+    const left = Math.min(...labels.map((box) => box.x))
+    const right = Math.max(...choices.map((box) => box.x + box.width))
+    const top = Math.min(...[...labels, ...choices].map((box) => box.y))
+    const bottom = Math.max(...[...labels, ...choices].map((box) => box.y + box.height))
+    expect(iconBox.x).toBeCloseTo(left, 0)
+    expect(iconBox.x + iconBox.width).toBeCloseTo(right, 0)
+    expect(iconBox.height).toBeGreaterThanOrEqual(bottom - top)
+    expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(top)
+    const drawing = await boxOf(icon.locator('svg'))
+    expect(drawing.width).toBeGreaterThan(iconBox.width * 0.95)
+    expect(drawing.height).toBeGreaterThan(iconBox.height * 0.95)
 
     // A new project starts on Default and Default.
     await addProject(app, page, base.path)

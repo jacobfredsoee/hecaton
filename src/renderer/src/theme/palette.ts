@@ -47,6 +47,28 @@ export const TEXT_ON_FILLS = [
   ['--text', '--bg-chip']
 ] as const
 
+/**
+ * The app icon's purple tile, top and bottom: the background of an agent
+ * type's icon in the agent bar (#131).
+ */
+export const EMBLEM_TILE = ['--emblem-tile-top', '--emblem-tile-bottom'] as const
+
+/** The emblem's main colour: the cream its charge, such as the chat's speech bubble, is filled with. */
+export const EMBLEM_MAIN = '--emblem-cream'
+
+/**
+ * The parts of an emblem drawn on the tile: the charge, its gold rim, the arms
+ * from coral to gold and the hands. Each is a graphic that must be seen, so
+ * each reaches 3:1 on the whole tile (WCAG 1.4.11, non-text contrast).
+ */
+export const EMBLEM_ON_TILE = [
+  EMBLEM_MAIN,
+  '--emblem-gold',
+  '--emblem-arm-from',
+  '--emblem-arm-to',
+  '--emblem-hand'
+] as const
+
 export interface ContrastRule {
   foreground: string
   background: string
@@ -70,7 +92,14 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
     foreground: '--bg-selected',
     background,
     minimum: SELECTED_MINIMUM
-  }))
+  })),
+  ...EMBLEM_ON_TILE.flatMap((foreground) =>
+    EMBLEM_TILE.map((background) => ({ foreground, background, minimum: LINE_MINIMUM }))
+  ),
+  // What is drawn on the cream, such as the plus in the chat's bubble.
+  { foreground: '--emblem-ink', background: EMBLEM_MAIN, minimum: LINE_MINIMUM },
+  // The gold rim of an emblem's button on hover, on the agent bar.
+  { foreground: '--emblem-gold', background: '--bg-bar', minimum: LINE_MINIMUM }
 ]
 
 /**
@@ -123,8 +152,11 @@ const COLOUR_VALUE = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|
 const COLOUR_PROPERTY =
   /^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|box-shadow|text-shadow|fill|stroke|caret-color|accent-color|text-decoration-color|column-rule(?:-color)?)$/
 
-// Words a colour property may hold besides variables and numbers.
+// Words a colour property may hold besides variables and numbers. A gradient
+// is one when its colours are variables, as the emblems' tile is (#131).
 const NOT_A_COLOUR = new Set([
+  'linear-gradient',
+  'radial-gradient',
   'none',
   'transparent',
   'currentcolor',

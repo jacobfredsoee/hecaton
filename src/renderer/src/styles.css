@@ -26,6 +26,21 @@
   --on-danger: #ffffff;
   --warning: #e8b37a;
   --success: #81c995;
+  /*
+   * The app icon's colours (build/icon.svg), for the agent types' emblems in
+   * the agent bar (#131): the purple tile, the arms from coral to gold, the
+   * hands, the cream of the columns, the gold of the lintel, and the purple
+   * drawn on the cream. --emblem-glow is the gold, faded, for the hover glow.
+   */
+  --emblem-tile-top: #2d1e49;
+  --emblem-tile-bottom: #140d24;
+  --emblem-arm-from: #ff7f50;
+  --emblem-arm-to: #ffd166;
+  --emblem-hand: #ffe2a0;
+  --emblem-cream: #f3eee3;
+  --emblem-gold: #f2b544;
+  --emblem-ink: #2d1e49;
+  --emblem-glow: rgb(242 181 68 / 55%);
   /* Shade under popovers and dialogs, and behind a dialog */
   --shadow: rgb(0 0 0 / 50%);
   --backdrop: rgb(0 0 0 / 50%);
@@ -218,44 +233,44 @@ body,
   color: var(--text-muted);
 }
 
+/*
+ * An agent type's icon (#131): as wide as the Model and Effort under it and
+ * taller than the two of them, the app icon's purple tile with the type's
+ * emblem drawn on it in the app icon's colours.
+ */
 .agent-type-icon {
   position: relative;
   grid-column: 1 / -1;
-  justify-self: center;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  justify-self: stretch;
+  height: 46px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: none;
-  color: var(--text);
+  border-radius: 8px;
+  background: linear-gradient(var(--emblem-tile-top), var(--emblem-tile-bottom));
   cursor: pointer;
 }
 
 .agent-type-icon svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
+/* Hover: a rim and a glow in the gold of the app icon's lintel. */
 .agent-type-icon:hover:not(:disabled) {
-  background: var(--bg-selected);
-  border-color: var(--accent);
+  border-color: var(--emblem-gold);
+  box-shadow: 0 0 8px var(--emblem-glow);
 }
 
+/* No project: grey and dim, so no colour of the emblem says it can be clicked. */
 .agent-type-icon:disabled {
   border-color: var(--border-quiet);
-  color: var(--text-muted);
+  filter: grayscale(1);
+  opacity: 0.45;
   cursor: default;
 }
 
-/* Starting: the icon dims under a turning ring, and a second click does nothing. */
+/* Starting: the emblem dims under a turning ring, and a second click does nothing. */
 .agent-type-icon[aria-busy='true'] {
   cursor: progress;
 }
@@ -267,7 +282,11 @@ body,
 .agent-type-icon[aria-busy='true']::after {
   content: '';
   position: absolute;
-  inset: 3px;
+  top: 50%;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   border: 2px solid transparent;
   border-top-color: var(--accent);
   border-radius: 50%;
