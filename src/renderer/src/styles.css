@@ -800,6 +800,18 @@ body,
   color: var(--text-muted);
 }
 
+/* An approved pair on its way to a merge (#89). */
+.agent-badge[data-badge^='approved'] {
+  color: #81c995;
+}
+
+.agent-badge[data-badge='ready to merge'],
+.agent-badge[data-badge='merging'],
+.agent-badge[data-badge='merged'] {
+  color: #81c995;
+  border-color: #2f5b3a;
+}
+
 .needs-mark,
 .needs-count {
   display: inline-block;

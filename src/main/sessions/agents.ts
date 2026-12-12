@@ -750,7 +750,18 @@ export class AgentService {
       }),
       events: pair.events,
       maxRounds: pair.maxRounds,
-      now: this.now()
+      now: this.now(),
+      // Once approved, the badges say where it stands on its way to a merge (#89).
+      merge:
+        pair.status === 'running' || pair.status === 'merged'
+          ? {
+              gates: pair.merge?.gates ?? null,
+              autoMerge: pair.autoMerge,
+              held: pair.attention !== null,
+              merging: pair.merge?.merging === true,
+              merged: pair.status === 'merged'
+            }
+          : null
     })
     return {
       pairId: pair.pairId,

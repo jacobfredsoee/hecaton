@@ -36,6 +36,8 @@ export interface GatesInput {
   defaultBranch: string
   /** The issues a running pair of the project works on, by key: a blocker among them is in hand (#88). */
   activeIssues?: ReadonlySet<string>
+  /** `owner/name` of the pair's repo: its own blockers are named by number alone (#89). */
+  repo?: string
 }
 
 const NO_PULL_REQUEST = 'No pull request yet.'
@@ -143,7 +145,10 @@ function approved({ pullRequest, reviews, events, agents, review }: GatesInput):
 }
 
 function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): Gate {
-  const closed = (reason: string): Gate => gate('checks', 'Checks', false, reason)
+  const closed = (reason: string): Gate => ({
+    ...gate('checks', 'Checks', false, reason),
+    waitingFor: ['checks']
+  })
   const absent = missing(pullRequest)
   if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
     return closed(absent ?? NO_PULL_REQUEST)
@@ -200,21 +205,32 @@ function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): 
   )
 }
 
-function blockers({ blockers: list, activeIssues }: GatesInput): Gate {
+function blockers({ blockers: list, activeIssues, repo }: GatesInput): Gate {
   if (list === null) {
-    return gate(
-      'blockers',
-      'Blockers',
-      false,
-      'The issue is not in the issue list, so its blockers are not known.'
-    )
+    return {
+      ...gate(
+        'blockers',
+        'Blockers',
+        false,
+        'The issue is not in the issue list, so its blockers are not known.'
+      ),
+      waitingFor: ['blockers']
+    }
   }
   const open = list.filter((blocker) => blocker.state !== 'closed' || blocker.unreadable)
   if (open.length > 0) {
     const named = open
       .map((blocker) => `${blocker.key}${blocker.unreadable ? ' (cannot be read)' : ' (open)'}`)
       .join(', ')
-    const closed = gate('blockers', 'Blockers', false, `Blocked by ${named}.`)
+    const closed: Gate = {
+      ...gate('blockers', 'Blockers', false, `Blocked by ${named}.`),
+      // The pair's own repo's issues by number, others by their full key.
+      waitingFor: open.map((blocker) =>
+        repo !== undefined && blocker.key.startsWith(`${repo}#`)
+          ? blocker.key.slice(repo.length)
+          : blocker.key
+      )
+    }
     // A running pair works on every one of them: someone is acting on it.
     const inHand = open.every((blocker) => !blocker.unreadable && activeIssues?.has(blocker.key))
     return inHand ? inProgress(closed) : closed
@@ -231,24 +247,17 @@ function mainHealthy({ pipeline, defaultBranch }: GatesInput): Gate {
   const label = 'Main healthy'
   // The run's page on GitHub, and nothing else, is offered as a link.
   const link = pipeline?.url && GITHUB_URL.test(pipeline.url) ? { link: pipeline.url } : {}
-  if (pipeline === null)
-    return gate(
-      'main-healthy',
-      label,
-      false,
-      `The latest run on ${defaultBranch} could not be read.`
-    )
+  const closed = (reason: string): Gate => ({
+    ...gate('main-healthy', label, false, reason),
+    waitingFor: [defaultBranch]
+  })
+  if (pipeline === null) return closed(`The latest run on ${defaultBranch} could not be read.`)
   switch (pipeline.status) {
     case 'failed':
-      return {
-        ...gate('main-healthy', label, false, `The latest run on ${defaultBranch} failed.`),
-        ...link
-      }
+      return { ...closed(`The latest run on ${defaultBranch} failed.`), ...link }
     case 'running':
       return {
-        ...inProgress(
-          gate('main-healthy', label, false, `The latest run on ${defaultBranch} is still running.`)
-        ),
+        ...inProgress(closed(`The latest run on ${defaultBranch} is still running.`)),
         ...link
       }
     case 'passed':

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { Gate, GateName } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
-import { describePair, UNLISTED_GRACE_MS, type DescribeAgent } from './describe'
+import { describePair, UNLISTED_GRACE_MS, type DescribeAgent, type DescribeMerge } from './describe'
 
 const STARTED = Date.UTC(2026, 11, 11, 18, 0, 0)
 const NOW = STARTED + 5 * 60_000
@@ -311,5 +312,164 @@ describe('describePair', () => {
     })
     expect(d.phase).toBe('in review')
     expect(d.agents.map((agent) => agent.label)).toEqual(['waiting for reviewer', 'working'])
+  })
+
+  describe('once approved (#89)', () => {
+    const LABELS: Record<GateName, string> = {
+      approved: 'Approved',
+      checks: 'Checks',
+      blockers: 'Blockers',
+      'main-healthy': 'Main healthy'
+    }
+    /** The four gates, open unless named with what they wait for. */
+    function gates(closed: Partial<Record<GateName, string[]>> = {}): Gate[] {
+      return (Object.keys(LABELS) as GateName[]).map((name) => {
+        const waitingFor = closed[name]
+        return waitingFor
+          ? { name, label: LABELS[name], open: false, reason: 'Closed.', waitingFor }
+          : { name, label: LABELS[name], open: true, reason: 'Open.' }
+      })
+    }
+    function merge(change: Partial<DescribeMerge> = {}): DescribeMerge {
+      return {
+        gates: gates(),
+        autoMerge: false,
+        held: false,
+        merging: false,
+        merged: false,
+        ...change
+      }
+    }
+    // The worker opened PR #12, the reviewer approved it, and the worker was
+    // handed the verdict and stopped, as its role says.
+    function approvedEvents(): TeamEvent[] {
+      return [
+        report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+        report('worker-1', 'waiting'),
+        report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }),
+        report('reviewer-1', 'waiting'),
+        app('handoff-delivered', { source: 'reviewer-1 verdict x', to: 'worker-1' })
+      ]
+    }
+    function describeWith(
+      change: Partial<DescribeMerge> | null,
+      events = approvedEvents(),
+      team = agents()
+    ) {
+      return describePair({
+        now: NOW,
+        agents: team,
+        events,
+        maxRounds: 3,
+        merge: change === null ? null : merge(change)
+      })
+    }
+    const labels = (d: ReturnType<typeof describePair>) => d.agents.map((agent) => agent.label)
+
+    it('says approved, and what it waits for, while a gate is closed', () => {
+      const cases: [Partial<Record<GateName, string[]>>, string][] = [
+        [{ checks: ['checks'] }, 'approved, waiting for checks'],
+        [{ blockers: ['#12'] }, 'approved, waiting for #12'],
+        [{ 'main-healthy': ['main'] }, 'approved, waiting for main'],
+        [{ blockers: ['#12', 'o/lib#2'] }, 'approved, waiting for #12 and o/lib#2'],
+        [
+          { checks: ['checks'], blockers: ['#12'], 'main-healthy': ['main'] },
+          'approved, waiting for checks, #12 and main'
+        ]
+      ]
+      for (const [closed, label] of cases) {
+        const d = describeWith({ gates: gates(closed) })
+        expect(d).toMatchObject({ phase: 'approved', label })
+        expect(labels(d)).toEqual([label, label])
+        expect(d.agents[1]?.state).toEqual({
+          kind: 'approved',
+          waitingFor: label.replace('approved, waiting for ', '').split(/, | and /)
+        })
+      }
+    })
+
+    it('names a closed gate by its label when it does not say what it waits for', () => {
+      const closed = gates().map((gate) =>
+        gate.name === 'checks' ? { ...gate, open: false } : gate
+      )
+      expect(describeWith({ gates: closed }).label).toBe('approved, waiting for checks')
+    })
+
+    it('says ready to merge once every gate is open and auto-merge is off', () => {
+      const d = describeWith({})
+      expect(d).toMatchObject({ phase: 'ready to merge', label: 'ready to merge' })
+      expect(labels(d)).toEqual(['ready to merge', 'ready to merge'])
+    })
+
+    it('says merging once every gate is open and auto-merge is on', () => {
+      const d = describeWith({ autoMerge: true })
+      expect(d).toMatchObject({ phase: 'merging', label: 'merging' })
+      expect(labels(d)).toEqual(['merging', 'merging'])
+    })
+
+    it('says ready to merge when auto-merge is on but something holds it back', () => {
+      expect(describeWith({ autoMerge: true, held: true }).phase).toBe('ready to merge')
+    })
+
+    it('says merging while the app merges it from the button', () => {
+      expect(labels(describeWith({ merging: true }))).toEqual(['merging', 'merging'])
+    })
+
+    it('says merged until it is cleaned up', () => {
+      const d = describeWith({ merged: true, gates: null })
+      expect(d).toMatchObject({ phase: 'merged', label: 'merged' })
+      expect(labels(d)).toEqual(['merged', 'merged'])
+    })
+
+    it('goes back to the usual wording after a new push', () => {
+      const events = approvedEvents()
+      events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }))
+      // The gates may still read the old head for a moment: the log decides.
+      const d = describeWith({}, events)
+      expect(d).toMatchObject({ phase: 'in review', label: 'in review' })
+      expect(labels(d)).toEqual(['waiting for reviewer', 'waiting for worker'])
+    })
+
+    it('goes back to the usual wording after changes are requested', () => {
+      const events = approvedEvents()
+      events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }))
+      const d = describeWith({}, events)
+      expect(d.phase).toBe('changes requested')
+      expect(labels(d)).toEqual(['idle', 'waiting for worker'])
+    })
+
+    it('keeps the usual wording while the Approved gate does not agree', () => {
+      // A push nobody reported yet: the approval is of an older commit.
+      const d = describeWith({ gates: gates({ approved: ['approval'] }) })
+      expect(d).toMatchObject({ phase: 'approved', label: 'approved' })
+      expect(labels(d)).toEqual(['idle', 'waiting for worker'])
+    })
+
+    it('keeps the usual wording before the gates are gathered, or without them', () => {
+      for (const change of [{ gates: null }, null]) {
+        const d = describeWith(change)
+        expect(d.label).toBe('approved')
+        expect(labels(d)).toEqual(['idle', 'waiting for worker'])
+      }
+    })
+
+    it('leaves an agent at work, or on a permission prompt, as it is', () => {
+      const team = agents({
+        'worker-1': { session: busy },
+        'reviewer-1': { session: { status: 'waiting', waitingFor: 'permission prompt' } }
+      })
+      const d = describeWith({ gates: gates({ checks: ['checks'] }) }, approvedEvents(), team)
+      expect(labels(d)).toEqual(['working', 'permission prompt'])
+      // A permission prompt needs you first.
+      expect(d.phase).toBe('permission prompt')
+
+      const working = describeWith(
+        { gates: gates({ checks: ['checks'] }) },
+        approvedEvents(),
+        agents({ 'worker-1': { session: busy } })
+      )
+      expect(labels(working)).toEqual(['working', 'approved, waiting for checks'])
+      expect(working.label).toBe('approved, waiting for checks')
+    })
   })
 })

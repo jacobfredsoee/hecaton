@@ -143,6 +143,18 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         })
       }
 
+      // Approved with every gate open and auto-merge off: it waits for your click (#89).
+      if (pair.description.phase === 'ready to merge') {
+        const number = pair.merge?.pullRequest?.number ?? pair.description.pullRequest
+        add({
+          key: `${projectId} ${pair.pairId} ready-to-merge`,
+          kind: 'ready-to-merge',
+          sessionId: firstSession,
+          title: `${heading}: ready to merge`,
+          body: `${number !== null ? `PR #${number}` : 'The pull request'} is approved and every merge gate is open. Press Merge to merge it.`
+        })
+      }
+
       // Stuck: a gate holds it back and nobody acts on it (#88).
       const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
       if (stuck?.gate === 'main-healthy') {

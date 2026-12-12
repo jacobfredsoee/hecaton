@@ -82,12 +82,26 @@ export type AgentState =
   | { kind: 'vanished' }
   | { kind: 'not-started' }
   | { kind: 'idle' }
+  /**
+   * The pair is approved on its head commit and waits for the merge gates
+   * still closed (#89): the checks, a blocking issue, the default branch.
+   */
+  | { kind: 'approved'; waitingFor: string[] }
+  /** Approved with every gate open and auto-merge off: it waits for your click on Merge (#89). */
+  | { kind: 'ready-to-merge' }
+  /** The app is merging the pull request (#89). */
+  | { kind: 'merging' }
+  /** Merged, until the app has cleaned up and the pair is listed under Done (#89). */
+  | { kind: 'merged' }
 
 export type PairPhase =
   | 'implementing'
   | 'in review'
   | 'changes requested'
   | 'approved'
+  | 'ready to merge'
+  | 'merging'
+  | 'merged'
   | 'needs you'
   | 'permission prompt'
   | 'session gone'
@@ -104,6 +118,12 @@ export interface TimelineEntry {
 /** Where a pair stands, from its event log and its sessions. */
 export interface PairDescription {
   phase: PairPhase
+  /**
+   * Where the pair stands in a few words, as the strip shows it: the phase,
+   * and once the pair is approved, the same words as its agents' badges, for
+   * example `approved, waiting for checks` (#89).
+   */
+  label: string
   agents: { id: string; role: string; state: AgentState; label: string }[]
   /** The open question, when an agent reported needs-you. */
   question: { agent: string; text: string } | null
@@ -132,6 +152,11 @@ export interface Gate {
   inProgress?: true
   /** The default branch's latest run on GitHub, for the Main healthy gate. */
   link?: string
+  /**
+   * For a closed gate: what an approved pair waits for, as its badges name it
+   * after "waiting for" (#89). For example `checks`, `#12` or `main`.
+   */
+  waitingFor?: string[]
 }
 
 /**
@@ -160,6 +185,8 @@ export interface MergeView {
   gates: Gate[]
   /** Why the last automatic merge did not go through, when GitHub refused it. */
   autoMergeProblem?: string
+  /** Set while the app is merging the pull request, from the button or auto-merge (#89). */
+  merging?: true
   /** Set while the pair is stuck (#88). */
   stuck?: PairStuck
 }

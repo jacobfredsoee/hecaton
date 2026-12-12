@@ -476,4 +476,50 @@ describe('computeGates', () => {
       }
     })
   })
+
+  describe('what a closed gate waits for, for the badges (#89)', () => {
+    const waiting = (change: Partial<GatesInput>) =>
+      computeGates(input(change))
+        .filter((gate) => !gate.open)
+        .map(({ name, waitingFor }) => [name, waitingFor])
+
+    it('says checks for the Checks gate, whatever closes it', () => {
+      const running: ChecksSummary = {
+        ...passed,
+        summary: 'running',
+        checks: [run('CI', 'pending')]
+      }
+      expect(waiting({ checks: running })).toEqual([['checks', ['checks']]])
+      expect(waiting({ pullRequest: { ...pr, conflicts: 'conflicting' } })).toEqual([
+        ['checks', ['checks']]
+      ])
+    })
+
+    it("names the open blockers: by number in the pair's repo, by key in another", () => {
+      const blockers: BlockerView[] = [
+        { key: 'o/app#5', url: '', state: 'open', unreadable: false },
+        { key: 'o/lib#2', url: '', state: 'open', unreadable: false },
+        { key: 'o/app#6', url: '', state: 'closed', unreadable: false }
+      ]
+      expect(waiting({ blockers, repo: 'o/app' })).toEqual([['blockers', ['#5', 'o/lib#2']]])
+      expect(waiting({ blockers })).toEqual([['blockers', ['o/app#5', 'o/lib#2']]])
+      expect(waiting({ blockers: null })).toEqual([['blockers', ['blockers']]])
+    })
+
+    it('names the default branch for Main healthy', () => {
+      expect(
+        waiting({ pipeline: { status: 'running', headSha: 'a', url: 'u' }, defaultBranch: 'trunk' })
+      ).toEqual([['main-healthy', ['trunk']]])
+      expect(waiting({ pipeline: null })).toEqual([['main-healthy', ['main']]])
+    })
+
+    it('says nothing for an open gate', () => {
+      expect(computeGates(input({})).map((gate) => gate.waitingFor)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined
+      ])
+    })
+  })
 })

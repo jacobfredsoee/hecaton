@@ -6,6 +6,7 @@ export type NeedKind =
   | 'round-limit'
   | 'checks-limit'
   | 'stuck'
+  | 'ready-to-merge'
   | 'main-failed'
   | 'failed'
   | 'session-gone'

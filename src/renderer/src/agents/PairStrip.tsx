@@ -59,9 +59,10 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         </p>
       ) : null}
       <div className="pair-facts">
-        {/* A done pair's log is no longer read, so its own status says where it stands. */}
+        {/* A done pair's log is no longer read, so its own status says where it stands.
+            Otherwise the same words as its agents' badges (#89). */}
         <span className="pair-phase">
-          #{pair.issueNumber}: {pair.status === 'done' ? 'done' : description.phase}
+          #{pair.issueNumber}: {pair.status === 'done' ? 'done' : description.label}
         </span>
         {stuck ? <span className="pair-stuck">stuck</span> : null}
         {description.pullRequest !== null ? (
@@ -141,14 +142,16 @@ function MergeGates({
   pair: PairAgentsView
   merge: MergeView
 }): JSX.Element {
-  const [merging, setMerging] = useState(false)
+  const [pressed, setPressed] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const closed = merge.gates.filter((gate) => !gate.open)
+  // Pressed here, or auto-merge is merging it (#89).
+  const merging = pressed || merge.merging === true
   const mergeNow = async (): Promise<void> => {
-    setMerging(true)
+    setPressed(true)
     setProblem(null)
     const result = await window.hecaton.request('pairs.merge', { projectId, pairId: pair.pairId })
-    setMerging(false)
+    setPressed(false)
     if (!result.ok) setProblem(result.error.message)
     else if (!result.value.merged) setProblem(result.value.reason)
   }
