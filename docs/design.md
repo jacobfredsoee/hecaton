@@ -167,8 +167,30 @@ interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
   `CLAUDE_PID`, `AI_AGENT` and nine `CLAUDE_CODE_*` variables, among them
   `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`, which the app's fixed list did not have
   (#84). So the app matches the markers by name, not by a list. A background
-  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. The app leaves those
-  two alone, and whether they change a session it starts is not verified.
+  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. What they do is the
+  next point.
+- **`CLAUDE_JOB_DIR` and `CLAUDE_EFFORT` (#99).** Checked on 2026-12-12 with
+  Claude Code 2.1.332, with throwaway `hecaton-probe-99-*` sessions started in
+  the environment the app gives `claude` (every marker removed), once with
+  `CLAUDE_JOB_DIR` set to a stand-in for a host job's folder and
+  `CLAUDE_EFFORT=low`, and once without them. The default effort in settings
+  was `xhigh`.
+  - A background session (`claude --bg`) uses neither. Both probes ran at
+    `xhigh`: the status line's `effort.level` and the session's screen said so.
+    In their commands `CLAUDE_EFFORT` was `xhigh` and `CLAUDE_JOB_DIR` was the
+    session's own folder, `~/.claude/jobs/<id>`. Nothing was written to the
+    stand-in. A variable set only on the `claude --bg` command
+    (`HECATON_PROBE_VAR`) did not reach the session either: the session gets
+    its environment from the background service.
+  - A plain `claude` in a terminal, as the app runs it to ask you to trust a
+    folder, also ran at `xhigh` and set its own `CLAUDE_EFFORT` for its
+    commands. But it kept the inherited `CLAUDE_JOB_DIR` and passed it to its
+    commands unchanged, so they would see the host job's folder, which is
+    deleted along with the host job. Claude Code itself wrote nothing there in
+    one turn.
+  - So the app also removes `CLAUDE_JOB_DIR`, by exact name (section 9). It
+    leaves `CLAUDE_EFFORT`: every session sets its own, so an inherited one
+    changes nothing.
 
 Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, with
 throwaway `hecaton-probe-*` background sessions in a trusted folder that is not
@@ -527,9 +549,11 @@ run with the project's base folder as working directory.
   section 4). The prompt goes before that flag.
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
-  `AI_AGENT` and every `CLAUDE_CODE_*`, such as `CLAUDE_CODE_CHILD_SESSION` and
-  the messaging socket and token. They are matched by name, because Claude Code
-  adds new ones (section 4). Only the ones in the app's own environment are
+  `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
+  `CLAUDE_CODE_CHILD_SESSION` and the messaging socket and token. They are
+  matched by name, because Claude Code adds new ones (section 4).
+  `CLAUDE_EFFORT`, which a session also sets, is left alone: every session sets
+  its own (#99). Only the ones in the app's own environment are
   removed, which it inherits when it is launched from inside a session. A
   setting your shell profile adds, such as `CLAUDE_CODE_USE_BEDROCK`, still
   reaches the sessions of an app started from the Dock. The same applies to
