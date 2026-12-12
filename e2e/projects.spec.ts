@@ -1,8 +1,12 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+
+const GH_URL =
+  'https://api.github.com/graphql?owner=fredsoe-io&name=finans-api&states=OPEN&first=100&after=Y3Vyc29yOnYyOpHOAAAAAA'
 
 /** The issues pane on the right, which holds the project's folder, repos and Rescan (#111). */
 function issuesPane(page: Page): Locator {
@@ -105,7 +109,20 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
 
 test('the folder, repos and Rescan sit on top of the issue list and follow its width (#111)', async () => {
   const base = tempFolder('hecaton-project-')
-  const { app, page } = await launchApp()
+  // One repo's issues cannot be fetched, with a URL in the error, as a real
+  // gh failure has: a long word with no spaces, shown in the issue list.
+  const scenario = createFakeScenario({
+    gh: [
+      {
+        argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/finans-api'],
+        stderr: `HTTP 502: Bad Gateway (${GH_URL})`,
+        exitCode: 1
+      },
+      { argsPrefix: ['issue', 'list'], stdout: '[]' },
+      { argsPrefix: ['pr', 'list'], stdout: '[]' }
+    ]
+  })
+  const { app, page } = await launchApp({ scenario })
   try {
     createRepo(join(base.path, 'api'), {
       origin: 'git@github.com:fredsoe-io/finans-api.git',
@@ -122,6 +139,7 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
     const pane = issuesPane(page)
     const repos = pane.getByRole('region', { name: 'Repos' })
     await expect(repos).toContainText('fredsoe-io/finans-api main')
+    await expect(pane.getByRole('alert')).toContainText(GH_URL)
 
     // No bar under the tabs: the three panes start right under them.
     const tabBar = await boxOf(page.getByRole('navigation', { name: 'Projects' }))
@@ -189,8 +207,8 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
       expect(chip.x + chip.width).toBeLessThanOrEqual(reposNarrow.x + reposNarrow.width)
     }
 
-    // ... and nothing scrolls sideways.
-    for (const locator of [pane, repos]) {
+    // ... and nothing scrolls sideways, not even the list with a long error in it.
+    for (const locator of [pane, repos, pane.locator('.issues')]) {
       const sideways = await locator.evaluate(
         (element) => element.scrollWidth > element.clientWidth
       )
@@ -199,5 +217,6 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
   } finally {
     await app.close()
     base.cleanup()
+    scenario.cleanup()
   }
 })

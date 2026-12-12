@@ -471,6 +471,8 @@ body,
   border-radius: 4px;
   color: var(--warning);
   font-size: 12px;
+  /* A URL in an error from gh is one long word: wrap it, so the list never scrolls sideways. */
+  overflow-wrap: anywhere;
 }
 
 .issue-group + .issue-group {
