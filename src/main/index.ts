@@ -24,6 +24,7 @@ import {
   userDataPaths,
   versions
 } from './platform'
+import { sourceRunDataFolder } from './platform/paths'
 import { spawnPty } from './platform/pty'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
@@ -35,6 +36,16 @@ import { appPage, bringForward, createMainWindow, hardenWebContents } from './wi
 
 // Sandbox every renderer, whatever its own settings say.
 app.enableSandbox()
+
+// A run from the source folder has its own data folder, so it never acts on
+// the installed app's projects or takes its lock (#71). Set before anything
+// reads it, and before the lock below, which is per data folder.
+const ownDataFolder = sourceRunDataFolder({
+  packaged: app.isPackaged,
+  explicitFolder: app.commandLine.hasSwitch('user-data-dir'),
+  appData: app.getPath('appData')
+})
+if (ownDataFolder) app.setPath('userData', ownDataFolder)
 
 // One Hecaton at a time: starting it again brings the existing window forward.
 const primary = app.requestSingleInstanceLock()

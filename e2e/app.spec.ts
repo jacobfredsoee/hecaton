@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
 import { launchApp, PROJECT_ROOT } from './launch'
@@ -22,9 +22,10 @@ interface LooseWindow {
 
 let app: ElectronApplication
 let page: Page
+let userDataDir: string
 
 test.beforeAll(async () => {
-  ;({ app, page } = await launchApp())
+  ;({ app, page, userDataDir } = await launchApp())
 })
 
 test.afterAll(async () => {
@@ -55,6 +56,12 @@ test('never shows its window or takes the keyboard when a test launches it (#66)
       'Electron'
     )
   }
+})
+
+test('keeps the data folder it is given, not the one for runs from the source folder (#71)', async () => {
+  const folder = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
+  expect(realpathSync(folder)).toBe(realpathSync(userDataDir))
+  expect(folder).not.toContain('Hecaton Dev')
 })
 
 test('shows the Agents, Terminal and Issues panes under a tab bar', async () => {
