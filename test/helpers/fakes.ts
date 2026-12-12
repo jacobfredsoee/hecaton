@@ -68,6 +68,12 @@ export interface FakeScenario {
   briefs(): Record<string, string>
   /** Every line typed into a fake session through `claude attach`, in order. */
   typed(): { id: string; name: string; line: string }[]
+  /**
+   * Makes the fake `claude attach` print `text` after its first line, such as
+   * a query the terminal answers. The answer reaches it with the next line
+   * typed, as the start of that line in `typed()`.
+   */
+  attachPrints(text: string): void
   /** The fake `caffeinate` processes that run now (#114). */
   caffeinates(): { pid: number; args: string[] }[]
   cleanup(): void
@@ -163,6 +169,9 @@ export function createFakeScenario(
         .split('\n')
         .filter(Boolean)
         .map((line) => JSON.parse(line) as { id: string; name: string; line: string })
+    },
+    attachPrints: (text) => {
+      writeAtomic(join(dir, 'claude-attach.json'), JSON.stringify({ print: text }))
     },
     caffeinates: () => {
       const running = join(dir, 'caffeinate')

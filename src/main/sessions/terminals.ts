@@ -1,6 +1,8 @@
 // The terminals that are open, by id. Each runs a command in a pseudo-terminal
 // and streams its output to the window. Each keeps its latest output too, so a
-// window that reloads can draw it again (#118).
+// window that reloads can draw it again (#118), and knows how far that output
+// already went into an xterm, so the new xterm does not answer its program's
+// old queries again (#127).
 
 import type { TerminalReplay } from '../../shared/ipc'
 import type { Pty, PtyOptions, PtySpawner } from '../platform/pty'
@@ -92,10 +94,20 @@ export class TerminalManager {
   /**
    * The terminal's latest output as sent to the window so far, with its size,
    * for a new xterm (#118). Output still gathered comes as `data` after it.
+   * The xterm gets all of that, so from here on, until the window's page goes,
+   * the output counts as answered (#127).
    */
   replay(id: string): TerminalReplay {
     const { history, cols, rows } = this.get(id)
-    return { ...history.replay(), cols, rows }
+    return { ...history.replayIntoXterm(), cols, rows }
+  }
+
+  /**
+   * The window's page starts loading, at a reload: its xterms are gone. The
+   * next page's xterms answer what they get after the output the old ones had.
+   */
+  pageLoading(): void {
+    for (const { history } of this.terminals.values()) history.xtermGone()
   }
 
   /** Kills the terminal's command. Its exit event follows. */

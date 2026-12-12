@@ -240,7 +240,7 @@ describe('terminal requests', () => {
     await request('terminal.resize', { id: 'terminal-1', cols: 100, rows: 30 })
     expect(await request('terminal.replay', { id: 'terminal-1' })).toEqual({
       ok: true,
-      value: { data: '', end: 0, cols: 100, rows: 30 }
+      value: { data: '', end: 0, answered: 0, cols: 100, rows: 30 }
     })
   })
 

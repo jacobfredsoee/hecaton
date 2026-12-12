@@ -471,6 +471,16 @@ once. A terminal that is not on screen takes the size its program was last
 given, so the replay draws as the program drew it. A reload keeps no
 development terminal tab: those live in the window only.
 
+A program asks its terminal questions, such as Claude Code's device attributes
+query when it starts, and xterm answers each one it writes. So the replay also
+says how far the terminal's output already went into an xterm: from the replay
+a page's xterm asked for, until that page starts loading again. The new xterm
+drops what it answers while it writes the replay up to there, because the old
+one answered that already, and a stale answer can read as a key (#127). What
+no xterm had yet is answered: a terminal attached before the window first
+loads gets its answers from the first xterm, and so does output held while a
+reloaded page loads.
+
 **Keep awake across a restart (#114).** `keep-awake.json` says what the
 toggle shows, and changes when you turn it on or off, when `caffeinate` ends
 by itself, and when it cannot start. A quit is the exception: it ends the

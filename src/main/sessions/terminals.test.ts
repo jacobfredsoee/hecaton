@@ -91,7 +91,7 @@ describe('TerminalManager', () => {
     try {
       const { manager, started, events } = setup()
       const id = await manager.open(OPTIONS)
-      expect(manager.replay(id)).toEqual({ data: '', end: 0, cols: 80, rows: 24 })
+      expect(manager.replay(id)).toEqual({ data: '', end: 0, answered: 0, cols: 80, rows: 24 })
       started[0]?.print('Attached to chat\r\n')
       vi.advanceTimersByTime(10)
       manager.resize(id, 132, 40)
@@ -100,11 +100,34 @@ describe('TerminalManager', () => {
       expect(manager.replay(id)).toEqual({
         data: 'Attached to chat\r\n',
         end: 18,
+        answered: 18,
         cols: 132,
         rows: 40
       })
       vi.advanceTimersByTime(10)
       expect(events.data).toHaveBeenLastCalledWith(id, '> ', 18)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("counts output as answered while the window's page has an xterm for it (#127)", async () => {
+    vi.useFakeTimers()
+    try {
+      const { manager, started } = setup()
+      const id = await manager.open(OPTIONS)
+      // Attached before the window loaded: its first xterm answers the query.
+      started[0]?.print('Attached\r\n\x1b[c')
+      vi.advanceTimersByTime(10)
+      expect(manager.replay(id)).toMatchObject({ end: 13, answered: 0 })
+      started[0]?.print('heard: hi\r\n')
+      vi.advanceTimersByTime(10)
+
+      // A reload: the old page's xterm had everything so far, and nothing after.
+      manager.pageLoading()
+      started[0]?.print('\x1b[c')
+      vi.advanceTimersByTime(10)
+      expect(manager.replay(id)).toMatchObject({ end: 27, answered: 24 })
     } finally {
       vi.useRealTimers()
     }

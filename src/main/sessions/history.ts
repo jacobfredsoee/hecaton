@@ -3,8 +3,10 @@
 // away. A program that printed once and never draws again would then show a
 // blank terminal, so the window asks for this replay when it makes an xterm.
 // Every piece of output has an offset: where it starts in everything the
-// terminal printed. The window uses it to write nothing twice. Pure, so it is
-// unit tested.
+// terminal printed. The window uses it to write nothing twice. The history also
+// knows how far the output already went into an xterm, whose replies to the
+// program's queries in it were sent then: a new xterm must not answer them
+// again (#127). Pure, so it is unit tested.
 
 /** How many characters of a terminal's latest output are kept, at least. */
 export const KEEP_CHARS = 512 * 1024
@@ -14,6 +16,12 @@ export interface Replay {
   data: string
   /** Where the kept output ends in everything the terminal printed. Output from here on is new. */
   end: number
+  /**
+   * Where the output that already went into an xterm ends, at most `end`. That
+   * xterm answered the queries in it, such as a program's device attributes
+   * query when it starts, so a new xterm must not answer them again (#127).
+   */
+  answered: number
 }
 
 /**
@@ -37,6 +45,10 @@ export class OutputHistory {
   private dropped = 0
   /** The lasting modes set in output no longer kept, in the order they last changed. */
   private readonly modes = new Map<number, boolean>()
+  /** Where the output that went into an xterm ends. */
+  private answered = 0
+  /** Whether an xterm in the window's current page has the output, and gets all that follows. */
+  private inXterm = false
 
   constructor(private readonly keep = KEEP_CHARS) {}
 
@@ -46,6 +58,7 @@ export class OutputHistory {
     this.text += data
     // Trimming copies the kept output, so it happens once per `keep` characters, not on every append.
     if (this.text.length > 2 * this.keep) this.trim()
+    if (this.inXterm) this.answered = this.end
     return offset
   }
 
@@ -57,7 +70,23 @@ export class OutputHistory {
   replay(): Replay {
     let modes = ''
     for (const [mode, on] of this.modes) modes += `\x1b[?${mode}${on ? 'h' : 'l'}`
-    return { data: modes + this.text, end: this.end }
+    return { data: modes + this.text, end: this.end, answered: this.answered }
+  }
+
+  /**
+   * The replay for a new xterm, which writes it and then all output appended
+   * after it. Until the page it is in goes, everything counts as answered.
+   */
+  replayIntoXterm(): Replay {
+    const replay = this.replay()
+    this.inXterm = true
+    this.answered = this.end
+    return replay
+  }
+
+  /** The window's page is going, and its xterms with it. Output from now on is answered by no one yet. */
+  xtermGone(): void {
+    this.inXterm = false
   }
 
   private trim(): void {
