@@ -1,6 +1,8 @@
 // The one interface through which the app starts and tracks Claude Code
 // sessions. ClaudeBackgroundRunner is the real one; tests use the fake `claude`.
 
+import type { Effort } from '../../shared/effort'
+
 /** A session as `claude agents --json` reports it. Unknown values are kept as they are. */
 export interface SessionInfo {
   id: string
@@ -34,6 +36,8 @@ export interface StartOptions {
   allowedTools?: string[]
   /** The model, as --model: an alias or a full name. Left out for your Claude Code default (#39). */
   model?: string
+  /** The effort, as --effort. Left out for your Claude Code default (#103). */
+  effort?: Effort
   /** A conversation to continue, by its session id, as --resume (#39). */
   resume?: string
 }

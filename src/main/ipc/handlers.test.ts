@@ -518,7 +518,8 @@ describe('settings requests', () => {
     firstPairUsesMainCheckout: true,
     hiddenLabels: ['needs:jacob', 'later'],
     maxRounds: 5,
-    roleModels: { reviewer: 'opus' }
+    roleModels: { reviewer: 'opus' },
+    roleEfforts: { worker: 'high' as const }
   }
 
   it('saves valid settings and reads them back', async () => {

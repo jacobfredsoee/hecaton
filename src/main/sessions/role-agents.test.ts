@@ -17,7 +17,8 @@ const record = {
   title: 'Planner',
   n: 1,
   startedAt: 1,
-  model: null
+  model: null,
+  effort: null
 }
 
 describe('RoleAgentStore', () => {
@@ -42,26 +43,36 @@ describe('RoleAgentStore', () => {
     expect(readdirSync(agents).some((name) => name.includes('.broken-'))).toBe(true)
   })
 
-  it('reads a file from before models as agents on your default (#39)', async () => {
+  it('reads a file from before models and efforts as agents on your default (#39, #103)', async () => {
     const agents = join(dir.path, 'agents')
     mkdirSync(agents)
     const old = { ...record } as Partial<typeof record>
     delete old.model
-    writeFileSync(join(agents, 'app.json'), JSON.stringify({ version: 1, agents: [old] }))
-    expect(await new RoleAgentStore(agents).load('app')).toEqual([record])
+    delete old.effort
+    writeFileSync(
+      join(agents, 'app.json'),
+      JSON.stringify({ version: 1, agents: [old], chats: [{ sessionId: 'c1', model: 'opus' }] })
+    )
+    const store = new RoleAgentStore(agents)
+    expect(await store.load('app')).toEqual([record])
+    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
   })
 
-  it('remembers the model of a chat and of a role agent restarted on another model', async () => {
+  it('remembers the model and effort of a chat and of a role agent restarted on others', async () => {
     const agents = join(dir.path, 'agents')
     const store = new RoleAgentStore(agents)
     await store.add('app', record)
-    await store.setChatModel('app', 'c1', 'opus')
-    await store.replace('app', 'a1', 'a2', 'sonnet')
+    await store.setChatChoice('app', 'c1', { model: 'opus', effort: null })
+    await store.setChatChoice('app', 'c2', { model: null, effort: 'high' })
+    await store.replace('app', 'a1', 'a2', { model: 'sonnet', effort: 'low' })
     const again = new RoleAgentStore(agents)
-    expect(await again.load('app')).toEqual([{ ...record, sessionId: 'a2', model: 'sonnet' }])
-    expect(again.chatModel('app', 'c1')).toBe('opus')
-    await again.setChatModel('app', 'c1', null)
-    expect(again.chatModel('app', 'c1')).toBeNull()
+    expect(await again.load('app')).toEqual([
+      { ...record, sessionId: 'a2', model: 'sonnet', effort: 'low' }
+    ])
+    expect(again.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
+    expect(again.chatChoice('app', 'c2')).toEqual({ model: null, effort: 'high' })
+    await again.setChatChoice('app', 'c1', { model: null, effort: null })
+    expect(again.chatChoice('app', 'c1')).toEqual({ model: null, effort: null })
   })
 })
 
@@ -98,26 +109,27 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     expect(emptied.chatName('app', 'c1')).toBeNull()
   })
 
-  it('keeps the name and the model of a chat apart, and both across a model change', async () => {
+  it('keeps the name, the model and the effort of a chat apart, and all across a model change', async () => {
     const agents = join(dir.path, 'agents')
     const store = new RoleAgentStore(agents)
+    const none = { model: null, effort: null }
     await store.setChatName('app', 'c1', 'Mirror figure')
-    await store.setChatModel('app', 'c1', 'opus')
-    await store.setChatModel('app', 'c1', null)
+    await store.setChatChoice('app', 'c1', { model: 'opus', effort: 'high' })
+    await store.setChatChoice('app', 'c1', none)
     expect(store.chatName('app', 'c1')).toBe('Mirror figure')
-    await store.setChatModel('app', 'c1', 'opus')
+    await store.setChatChoice('app', 'c1', { model: 'opus', effort: 'high' })
     await store.setChatName('app', 'c1', '')
-    expect(store.chatModel('app', 'c1')).toBe('opus')
+    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: 'high' })
 
     await store.setChatName('app', 'c1', 'Mirror figure')
-    // Restarted on another model: a new session id, the same name.
-    await store.replaceChat('app', 'c1', 'c2', 'sonnet')
+    // Restarted on another model and effort: a new session id, the same name.
+    await store.replaceChat('app', 'c1', 'c2', { model: 'sonnet', effort: 'low' })
     const again = new RoleAgentStore(agents)
     await again.load('app')
     expect(again.chatName('app', 'c2')).toBe('Mirror figure')
-    expect(again.chatModel('app', 'c2')).toBe('sonnet')
+    expect(again.chatChoice('app', 'c2')).toEqual({ model: 'sonnet', effort: 'low' })
     expect(again.chatName('app', 'c1')).toBeNull()
-    expect(again.chatModel('app', 'c1')).toBeNull()
+    expect(again.chatChoice('app', 'c1')).toEqual(none)
   })
 
   it('forgets the name of a removed chat', async () => {
@@ -132,7 +144,7 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     expect(again.chatName('app', 'c2')).toBe('Other')
   })
 
-  it('reads a file from before chat names, with the model of each chat', async () => {
+  it('reads a file from before chat names and efforts, with the model of each chat', async () => {
     const agents = join(dir.path, 'agents')
     mkdirSync(agents)
     writeFileSync(
@@ -141,7 +153,7 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     )
     const store = new RoleAgentStore(agents)
     await store.load('app')
-    expect(store.chatModel('app', 'c1')).toBe('opus')
+    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
     expect(store.chatName('app', 'c1')).toBeNull()
   })
 })

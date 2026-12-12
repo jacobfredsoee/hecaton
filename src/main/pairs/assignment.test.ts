@@ -16,6 +16,7 @@ function role(
     editsFiles: false,
     approvalCounts: false,
     model: null,
+    effort: null,
     skills: [],
     source,
     ...facts
@@ -34,8 +35,8 @@ describe('defaultAssignment', () => {
       defaultAssignment({ roles, firstPairUsesMainCheckout: false, mainCheckoutInUse: false })
     ).toEqual({
       roles: [
-        { role: 'worker', model: null },
-        { role: 'reviewer', model: null }
+        { role: 'worker', model: null, effort: null },
+        { role: 'reviewer', model: null, effort: null }
       ],
       checkout: 'worktree'
     })
@@ -75,8 +76,8 @@ describe('defaultAssignment', () => {
         mainCheckoutInUse: false
       }).roles
     ).toEqual([
-      { role: 'worker', model: null },
-      { role: 'reviewer', model: 'sonnet' }
+      { role: 'worker', model: null, effort: null },
+      { role: 'reviewer', model: 'sonnet', effort: null }
     ])
     expect(
       defaultAssignment({
@@ -86,8 +87,30 @@ describe('defaultAssignment', () => {
         roleModels: { reviewer: 'opus', worker: 'haiku' }
       }).roles
     ).toEqual([
-      { role: 'worker', model: 'haiku' },
-      { role: 'reviewer', model: 'opus' }
+      { role: 'worker', model: 'haiku', effort: null },
+      { role: 'reviewer', model: 'opus', effort: null }
+    ])
+  })
+
+  it("keeps one effort per role: the project's, else the role file's, else the default (#103)", () => {
+    const withFile = [
+      role('reviewer', { approvalCounts: true, effort: 'max' }),
+      role('worker', { editsFiles: true, model: 'opus' })
+    ]
+    const assigned = (roleEfforts?: Record<string, 'low' | 'high'>) =>
+      defaultAssignment({
+        roles: withFile,
+        firstPairUsesMainCheckout: false,
+        mainCheckoutInUse: false,
+        ...(roleEfforts ? { roleEfforts } : {})
+      }).roles
+    expect(assigned()).toEqual([
+      { role: 'worker', model: 'opus', effort: null },
+      { role: 'reviewer', model: null, effort: 'max' }
+    ])
+    expect(assigned({ worker: 'low', reviewer: 'high' })).toEqual([
+      { role: 'worker', model: 'opus', effort: 'low' },
+      { role: 'reviewer', model: null, effort: 'high' }
     ])
   })
 })

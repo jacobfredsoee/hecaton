@@ -106,6 +106,34 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     )
   })
 
+  it('passes the effort as --effort, with the model and a conversation to resume (#103)', async () => {
+    const { runner, scenario, cwd } = setup()
+    const conversation = 'a0000001-0000-4000-8000-000000000000'
+    await runner.start({ name: 'hecaton-app-chat-1', cwd, effort: 'high' })
+    await runner.start({
+      name: 'hecaton-app-chat-1',
+      cwd,
+      model: 'opus',
+      effort: 'low',
+      resume: conversation
+    })
+    expect(scenario.calls().map((call) => call.args)).toEqual([
+      ['--bg', '--name', 'hecaton-app-chat-1', '--effort', 'high'],
+      [
+        '--bg',
+        '--name',
+        'hecaton-app-chat-1',
+        '--model',
+        'opus',
+        '--effort',
+        'low',
+        '--resume',
+        conversation
+      ]
+    ])
+    expect(scenario.sessions().map((session) => session.effort)).toEqual(['high', 'low'])
+  })
+
   it('lists only the app sessions, with their state as Claude Code reports it', async () => {
     const { runner, scenario, cwd } = setup()
     const worker = await runner.start({ name: 'hecaton-app-app-3-worker', cwd, kickoff: 'Go.' })

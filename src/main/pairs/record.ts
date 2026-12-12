@@ -5,6 +5,7 @@
 // agents until it starts, so the queue survives a restart in the same order.
 
 import { z } from 'zod'
+import { EFFORT_LEVELS } from '../../shared/effort'
 import type { PairView } from '../../shared/pairs'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 
@@ -14,6 +15,8 @@ const agentSchema = z.object({
   role: z.string(),
   /** The model to run on, or null for the user's default. */
   model: z.string().nullable(),
+  /** The effort to run at, or null for the user's default (#103). Records written before have none. */
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
   sessionName: z.string(),
   sessionId: z.string().nullable(),
   /** When the session was started. Records written before this was kept have none. */
@@ -23,7 +26,13 @@ const agentSchema = z.object({
 })
 
 const assignmentSchema = z.object({
-  roles: z.array(z.object({ role: z.string(), model: z.string().nullable() })),
+  roles: z.array(
+    z.object({
+      role: z.string(),
+      model: z.string().nullable(),
+      effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+    })
+  ),
   checkout: z.enum(['worktree', 'main'])
 })
 
@@ -105,13 +114,14 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
     queuedAt: pair.queuedAt,
     place,
     branch: pair.branch,
-    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model }) => ({
+    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model, effort }) => ({
       id,
       role,
       sessionName,
       sessionId,
       startedAt,
-      model
+      model,
+      effort
     })),
     createdAt: pair.createdAt
   }

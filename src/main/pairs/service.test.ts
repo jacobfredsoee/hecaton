@@ -81,7 +81,8 @@ beforeEach(async () => {
     firstPairUsesMainCheckout: false,
     hiddenLabels: [],
     maxRounds: 3,
-    roleModels: {}
+    roleModels: {},
+    roleEfforts: {}
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -1221,7 +1222,7 @@ describe('PairService.restart', () => {
   })
 })
 
-describe('PairService: models (#39)', () => {
+describe('PairService: models (#39) and efforts (#103)', () => {
   async function inReview(): Promise<{ worker: string; reviewer: string }> {
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
@@ -1237,17 +1238,55 @@ describe('PairService: models (#39)', () => {
     expect(runner.started.map((start) => start.model)).toEqual([undefined, 'opus'])
     const record = (await service.records('p'))[0]
     expect(record?.assignment.roles).toEqual([
-      { role: 'worker', model: null },
-      { role: 'reviewer', model: 'opus' }
+      { role: 'worker', model: null, effort: null },
+      { role: 'reviewer', model: 'opus', effort: null }
     ])
     expect(record?.agents.map((agent) => agent.model)).toEqual([null, 'opus'])
+  })
+
+  it("starts each agent at the project's effort for its role, with no --effort for the default", async () => {
+    settings.roleEfforts = { worker: 'high' }
+    await inReview()
+    expect(runner.started.map((start) => start.effort)).toEqual(['high', undefined])
+    const record = (await service.records('p'))[0]
+    expect(record?.assignment.roles).toEqual([
+      { role: 'worker', model: null, effort: 'high' },
+      { role: 'reviewer', model: null, effort: null }
+    ])
+    expect(record?.agents.map((agent) => agent.effort)).toEqual(['high', null])
+  })
+
+  it('restarts an idle agent at another effort, keeps its model, and writes both in the event', async () => {
+    settings.roleModels = { worker: 'opus' }
+    const { worker } = await inReview()
+    runner.update(worker, { status: 'idle' })
+    const result = await service.restartOnModel('p', 'pair-1', 'worker-1', {
+      model: 'opus',
+      effort: 'low'
+    })
+    expect(result).toMatchObject({ result: 'restarted' })
+    expect(runner.started.at(-1)).toMatchObject({
+      resume: `${worker}-uuid`,
+      model: 'opus',
+      effort: 'low'
+    })
+    expect((await service.records('p'))[0]?.agents[0]).toMatchObject({
+      model: 'opus',
+      effort: 'low'
+    })
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'model-changed')
+    ).toMatchObject([{ line: { agent: 'worker-1', model: 'opus', effort: 'low' } }])
   })
 
   it('restarts an idle agent on another model, on the same conversation, with its brief', async () => {
     const { worker } = await inReview()
     runner.update(worker, { status: 'idle' })
     clock += 1_000
-    const result = await service.restartOnModel('p', 'pair-1', 'worker-1', 'sonnet')
+    const result = await service.restartOnModel('p', 'pair-1', 'worker-1', {
+      model: 'sonnet',
+      effort: null
+    })
     const restarted = runner.sessions.find((session) => session.name === 'hecaton-p-app-3-worker')
     expect(result).toEqual({ result: 'restarted', sessionId: restarted?.id })
     expect(runner.started.at(-1)).toEqual({
@@ -1267,23 +1306,24 @@ describe('PairService: models (#39)', () => {
     })
     expect(
       (await events('pair-1')).filter((event) => event.line.type === 'model-changed')
-    ).toMatchObject([{ line: { agent: 'worker-1', model: 'sonnet' } }])
+    ).toMatchObject([{ line: { agent: 'worker-1', model: 'sonnet', effort: null } }])
   })
 
   it('leaves a busy or waiting agent alone, and refuses a gone one', async () => {
+    const opus = { model: 'opus', effort: null }
     const { worker, reviewer } = await inReview()
     runner.update(worker, { status: 'busy' })
-    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', 'opus')).toEqual({
+    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', opus)).toEqual({
       result: 'not-idle'
     })
     runner.update(reviewer, { status: 'waiting', waitingFor: 'permission prompt' })
-    expect(await service.restartOnModel('p', 'pair-1', 'reviewer-1', 'opus')).toEqual({
+    expect(await service.restartOnModel('p', 'pair-1', 'reviewer-1', opus)).toEqual({
       result: 'not-idle'
     })
     expect(runner.sessions.map((session) => session.status)).toEqual(['busy', 'waiting'])
     expect(typed).toEqual([])
     await runner.remove(worker)
-    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', 'opus')).toEqual({
+    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', opus)).toEqual({
       result: 'refused',
       reason: 'Its session is gone. Restart it first.'
     })

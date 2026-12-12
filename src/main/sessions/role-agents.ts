@@ -1,12 +1,14 @@
 // The agents started with one of your own roles (#34): which session is
-// which role, and the model each runs on (#39), for chats too, with the name
-// you gave a chat (#115). The app only lists, stops, removes or resumes a role
+// which role, and the model and effort each runs on (#39, #103), for chats
+// too, with the name you gave a chat (#115). The app only lists, stops, removes or resumes a role
 // agent's session when this record names it. One file per project,
 // agents/<project>.json, written atomically; an unreadable one is set aside.
 
 import { join } from 'node:path'
 import { z } from 'zod'
 import { chatName } from '../../shared/agents'
+import { EFFORT_LEVELS } from '../../shared/effort'
+import type { ModelAndEffort } from '../../shared/models'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 import { safeId } from '../platform/paths'
 
@@ -20,17 +22,21 @@ const recordSchema = z.object({
   n: z.number().int().positive(),
   startedAt: z.number(),
   /** The model it runs on; null for your default (#39). */
-  model: z.string().nullable().default(null)
+  model: z.string().nullable().default(null),
+  /** The effort it runs at; null for your default (#103). */
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
 })
 
 /**
- * A chat started or restarted on a chosen model, or one you gave a name
- * (#115). The session keeps its own name: the app finds its chats by it.
+ * A chat started or restarted on a chosen model or effort, or one you gave a
+ * name (#115). The session keeps its own name: the app finds its chats by it.
  */
 const chatSchema = z.object({
   sessionId: z.string(),
   /** Null for your default. */
   model: z.string().nullable().default(null),
+  /** Null for your default (#103). */
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
   /** Null for "Chat N". */
   name: z.string().nullable().default(null)
 })
@@ -83,7 +89,7 @@ export class RoleAgentStore {
 
   async remove(projectId: string, sessionId: string): Promise<void> {
     const agents = (await this.load(projectId)).filter((agent) => agent.sessionId !== sessionId)
-    // A removed chat's model and name are forgotten with it.
+    // A removed chat's model, effort and name are forgotten with it.
     this.chats.set(
       projectId,
       this.chatRecords(projectId).filter((chat) => chat.sessionId !== sessionId)
@@ -91,14 +97,18 @@ export class RoleAgentStore {
     await this.save(projectId, agents)
   }
 
-  /** The model a chat was started on, or null for your default. Null until the project is loaded. */
-  chatModel(projectId: string, sessionId: string): string | null {
-    return this.chat(projectId, sessionId)?.model ?? null
+  /**
+   * The model and effort a chat was started on, each null for your default.
+   * Both null until the project is loaded.
+   */
+  chatChoice(projectId: string, sessionId: string): ModelAndEffort {
+    const chat = this.chat(projectId, sessionId)
+    return { model: chat?.model ?? null, effort: chat?.effort ?? null }
   }
 
-  /** Remembers the model a chat runs on; null forgets it, for your default. */
-  async setChatModel(projectId: string, sessionId: string, model: string | null): Promise<void> {
-    await this.updateChat(projectId, sessionId, { model })
+  /** Remembers the model and effort a chat runs on; null forgets either, for your default. */
+  async setChatChoice(projectId: string, sessionId: string, choice: ModelAndEffort): Promise<void> {
+    await this.updateChat(projectId, sessionId, { model: choice.model, effort: choice.effort })
   }
 
   /** The name you gave a chat, or null for "Chat N". Null until the project is loaded. */
@@ -116,31 +126,34 @@ export class RoleAgentStore {
     return kept
   }
 
-  /** A chat restarted on another model: a new session on the same conversation, with its name. */
+  /**
+   * A chat restarted on another model or effort: a new session on the same
+   * conversation, with its name.
+   */
   async replaceChat(
     projectId: string,
     oldSessionId: string,
     sessionId: string,
-    model: string | null
+    { model, effort }: ModelAndEffort
   ): Promise<void> {
     const agents = await this.load(projectId)
     const name = this.chatName(projectId, oldSessionId)
     const others = this.chatRecords(projectId).filter(
       (chat) => chat.sessionId !== oldSessionId && chat.sessionId !== sessionId
     )
-    this.chats.set(projectId, withChat(others, { sessionId, model, name }))
+    this.chats.set(projectId, withChat(others, { sessionId, model, effort, name }))
     await this.save(projectId, agents)
   }
 
-  /** A role agent restarted on another model: a new session on the same conversation. */
+  /** A role agent restarted on another model or effort: a new session on the same conversation. */
   async replace(
     projectId: string,
     oldSessionId: string,
     sessionId: string,
-    model: string | null
+    { model, effort }: ModelAndEffort
   ): Promise<void> {
     const agents = (await this.load(projectId)).map((agent) =>
-      agent.sessionId === oldSessionId ? { ...agent, sessionId, model } : agent
+      agent.sessionId === oldSessionId ? { ...agent, sessionId, model, effort } : agent
     )
     await this.save(projectId, agents)
   }
@@ -162,6 +175,7 @@ export class RoleAgentStore {
     const chat = {
       sessionId,
       model: null,
+      effort: null,
       name: null,
       ...this.chat(projectId, sessionId),
       ...change
@@ -187,5 +201,7 @@ export class RoleAgentStore {
 
 /** The chats with this one added, unless there is nothing to keep about it. */
 function withChat(others: ChatRecord[], chat: ChatRecord): ChatRecord[] {
-  return chat.model === null && chat.name === null ? others : [...others, chat]
+  return chat.model === null && chat.effort === null && chat.name === null
+    ? others
+    : [...others, chat]
 }

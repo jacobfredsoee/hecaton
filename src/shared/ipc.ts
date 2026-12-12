@@ -3,6 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
+import type { Effort } from './effort'
 import type { UsageView } from './usage'
 import type { PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
@@ -62,8 +63,8 @@ export interface Requests {
     result: {
       settings: ProjectSettings
       warnings: Partial<Record<SettingsField, string>>
-      /** The roles a model can be chosen for, with the model their role file gives (#39). */
-      roles: { name: string; title: string; model: string | null }[]
+      /** The roles a model and effort can be chosen for, with those their role file gives (#39, #103). */
+      roles: { name: string; title: string; model: string | null; effort: Effort | null }[]
     }
   }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
@@ -96,21 +97,25 @@ export interface Requests {
    * not trust the folder, `trustTerminalId` is a terminal asking to trust it.
    */
   'agents.newChat': {
-    /** `model`: an alias or a full name for this chat; left out for your default (#39). */
-    arg: { projectId: string; model?: string }
+    /**
+     * `model`: an alias or a full name for this chat, and `effort` a level;
+     * each left out for your default (#39, #103).
+     */
+    arg: { projectId: string; model?: string; effort?: Effort }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
-  /** Starts an agent with one of your own roles (#34), on the model chosen for it, if any (#39). */
+  /** Starts an agent with one of your own roles (#34), on the model and effort chosen for it, if any (#39, #103). */
   'agents.newRole': {
-    arg: { projectId: string; role: string; model?: string }
+    arg: { projectId: string; role: string; model?: string; effort?: Effort }
     result: { sessionId: string }
   }
   /**
-   * Restarts an agent on another model, on the same conversation (#39): now
-   * if it is idle or stopped, otherwise once it is idle. Null is your default.
+   * Restarts an agent on another model or effort, on the same conversation
+   * (#39, #103): now if it is idle or stopped, otherwise once it is idle. Null
+   * is your default.
    */
   'agents.changeModel': {
-    arg: { projectId: string; sessionId: string; model: string | null }
+    arg: { projectId: string; sessionId: string; model: string | null; effort: Effort | null }
     result: { status: 'restarted' | 'pending' }
   }
   /**

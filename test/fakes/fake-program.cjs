@@ -123,7 +123,7 @@ function fakeDefaults(dir, program, args) {
         process.exit(1)
       }
       trusted = true
-      fs.writeFileSync(
+      writeAtomic(
         untrustedFile,
         JSON.stringify(untrusted.filter((folder) => folder !== process.cwd()))
       )
@@ -135,13 +135,23 @@ function fakeDefaults(dir, program, args) {
   return false
 }
 
+// Writes a state file in one step: to a temporary file, then renamed over the
+// old one. Fake processes and the test read and write these files at the same
+// time; a plain write empties the file first, so a reader in between saw no
+// sessions at all, and writing that back lost every session.
+function writeAtomic(file, text) {
+  const temporary = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(temporary, text)
+  fs.renameSync(temporary, file)
+}
+
 // Background sessions. Returns false when the arguments are not a session command.
 function fakeSessions(dir, args) {
   const file = path.join(dir, 'claude-sessions.json')
   const store = fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, 'utf8'))
     : { next: 1, sessions: [] }
-  const save = () => fs.writeFileSync(file, JSON.stringify(store, null, 2))
+  const save = () => writeAtomic(file, JSON.stringify(store, null, 2))
   const fail = (message) => {
     fs.writeSync(2, `${message}\n`)
     process.exit(1)
@@ -171,7 +181,7 @@ function fakeSessions(dir, args) {
           now.status = 'busy'
           now.state = 'working'
           delete now.waitingFor
-          fs.writeFileSync(file, JSON.stringify(current, null, 2))
+          writeAtomic(file, JSON.stringify(current, null, 2))
         }
         fs.writeSync(1, `${session.name} heard: ${line}\n`)
         runScript(dir, session.id, line)
@@ -203,6 +213,7 @@ function fakeSessions(dir, args) {
       '--permission-mode',
       '--settings',
       '--model',
+      '--effort',
       '--resume'
     ])
     const allowedAt = args.indexOf('--allowed-tools')
@@ -220,8 +231,9 @@ function fakeSessions(dir, args) {
       sessionId: `${id}-0000-4000-8000-000000000000`,
       name,
       brief,
-      // The model it was asked to run, and the conversation it continues.
+      // The model and effort it was asked to run, and the conversation it continues.
       model: option('--model') ?? null,
+      effort: option('--effort') ?? null,
       resumed: option('--resume') ?? null,
       // Without a prompt a session waits idle (design section 4).
       status: prompt ? 'busy' : 'idle',
@@ -235,9 +247,15 @@ function fakeSessions(dir, args) {
         ? JSON.parse(fs.readFileSync(briefsFile, 'utf8'))
         : {}
       briefs[name] = fs.existsSync(brief) ? fs.readFileSync(brief, 'utf8') : null
-      fs.writeFileSync(briefsFile, JSON.stringify(briefs, null, 2))
+      writeAtomic(briefsFile, JSON.stringify(briefs, null, 2))
     }
-    runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`, option('--model'))
+    runStatusLine(
+      dir,
+      option('--settings'),
+      `${id}-0000-4000-8000-000000000000`,
+      option('--model'),
+      option('--effort')
+    )
     if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
@@ -275,7 +293,7 @@ function fakeSessions(dir, args) {
 
 // Runs the session's status line command, as Claude Code does after an
 // answer, with the canned JSON in <dir>/claude-statusline.json, if there is one.
-function runStatusLine(dir, settings, sessionId, model) {
+function runStatusLine(dir, settings, sessionId, model, effort) {
   const cannedFile = path.join(dir, 'claude-statusline.json')
   if (!settings || !fs.existsSync(cannedFile)) return
   const command = JSON.parse(settings).statusLine?.command
@@ -289,8 +307,11 @@ function runStatusLine(dir, settings, sessionId, model) {
         display_name: `${model.charAt(0).toUpperCase()}${model.slice(1)} 5.5`
       }
     : canned.model
+  // The effort it runs at, as `effort.level`: the one asked for with --effort,
+  // or the canned one, as your own setting would be (#103).
+  const level = effort ? { level: effort } : canned.effort
   require('node:child_process').execFileSync('/bin/sh', ['-c', command], {
-    input: JSON.stringify({ ...canned, model: running, session_id: sessionId }),
+    input: JSON.stringify({ ...canned, model: running, effort: level, session_id: sessionId }),
     stdio: ['pipe', 'ignore', 'ignore']
   })
 }
@@ -315,7 +336,7 @@ function runScript(dir, sessionId, trigger) {
   )
   if (index === -1) return
   done.push(index)
-  fs.writeFileSync(doneFile, JSON.stringify(done))
+  writeAtomic(doneFile, JSON.stringify(done))
   const command = reportCommand(session.brief)
   for (const args of steps[index].reports) {
     require('node:child_process').execFileSync(process.execPath, [...command, ...args], {
@@ -328,7 +349,7 @@ function runScript(dir, sessionId, trigger) {
   if (now && now.status !== undefined) {
     now.status = 'idle'
     now.state = 'done'
-    fs.writeFileSync(sessionsFile, JSON.stringify(store, null, 2))
+    writeAtomic(sessionsFile, JSON.stringify(store, null, 2))
   }
 }
 

@@ -1,6 +1,7 @@
 // The handler for every request in src/shared/ipc.ts. Each handler validates
 // its argument with a zod schema before `handle` runs.
 
+import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
@@ -43,8 +44,8 @@ export interface HandlerContext {
   layout: LayoutStore
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
-  /** The loaded roles, for choosing a model per role. */
-  roleList?(): { name: string; title: string; model: string | null }[]
+  /** The loaded roles, for choosing a model and effort per role. */
+  roleList?(): { name: string; title: string; model: string | null; effort: Effort | null }[]
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -52,6 +53,8 @@ const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
 /** An alias or a full model name (#39). */
 const modelArg = z.string().regex(MODEL_NAME)
+/** One of the effort levels (#103). */
+const effortArg = z.enum(EFFORT_LEVELS)
 const paneWidthsArg = z.strictObject({
   agents: z.number().int().min(MIN_PANE_WIDTHS.agents).max(MAX_PANE_WIDTH),
   issues: z.number().int().min(MIN_PANE_WIDTHS.issues).max(MAX_PANE_WIDTH)
@@ -66,7 +69,9 @@ const settingsArg = z.strictObject({
   reviewTokenFile: z.string().max(4096).optional(),
   hiddenLabels: z.array(z.string().max(200)).max(200),
   maxRounds: z.number(),
-  roleModels: z.record(z.string().max(64), z.string().max(100)).default({})
+  roleModels: z.record(z.string().max(64), z.string().max(100)).default({}),
+  // The window offers only the levels (#103).
+  roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({})
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
@@ -235,23 +240,34 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'agents.newChat': {
-      arg: z.strictObject({ projectId: projectArg.shape.id, model: modelArg.optional() }),
-      handle: ({ projectId, model }) =>
-        withAgent(() => agents.newChat(projectId, { model: model ?? null }))
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        model: modelArg.optional(),
+        effort: effortArg.optional()
+      }),
+      handle: ({ projectId, model, effort }) =>
+        withAgent(() => agents.newChat(projectId, { model: model ?? null, effort: effort ?? null }))
     },
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
         role: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-        model: modelArg.optional()
+        model: modelArg.optional(),
+        effort: effortArg.optional()
       }),
-      handle: ({ projectId, role, model }) =>
-        withAgent(() => agents.newRoleAgent(projectId, role, { model: model ?? null }))
+      handle: ({ projectId, role, model, effort }) =>
+        withAgent(() =>
+          agents.newRoleAgent(projectId, role, { model: model ?? null, effort: effort ?? null })
+        )
     },
     'agents.changeModel': {
-      arg: z.strictObject({ ...sessionArg.shape, model: modelArg.nullable() }),
-      handle: ({ projectId, sessionId, model }) =>
-        withAgent(() => agents.changeModel(projectId, sessionId, model))
+      arg: z.strictObject({
+        ...sessionArg.shape,
+        model: modelArg.nullable(),
+        effort: effortArg.nullable()
+      }),
+      handle: ({ projectId, sessionId, model, effort }) =>
+        withAgent(() => agents.changeModel(projectId, sessionId, { model, effort }))
     },
     'agents.rename': {
       // Cut to one line of 60 characters when it is kept (#115).

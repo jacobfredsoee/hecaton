@@ -77,6 +77,9 @@ test('changes settings, keeps them across a restart, and hides a label in the is
       '"Opus 5" is not a model. Use an alias such as opus, or a full model name such as claude-opus-5-5.'
     )
     await dialog.getByLabel('Model for Reviewer').fill('opus')
+    // An effort per role (#103): Default is the role file's effort, or your default.
+    await expect(dialog.getByLabel('Effort for Worker')).toHaveValue('')
+    await dialog.getByLabel('Effort for Worker').selectOption('high')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)
 
@@ -97,6 +100,8 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     )
     await expect(again.getByLabel('Model for Reviewer')).toHaveValue('opus')
     await expect(again.getByLabel('Model for Worker')).toHaveValue('')
+    await expect(again.getByLabel('Effort for Worker')).toHaveValue('high')
+    await expect(again.getByLabel('Effort for Reviewer')).toHaveValue('')
     await again.getByRole('button', { name: 'Close' }).click()
     await expect(second.page.getByRole('region', { name: 'Ready' })).not.toContainText(
       'Do it later'

@@ -2,6 +2,8 @@
 // is the only kind of team, so the window says "pair"; the record itself holds
 // a list of agents, not a worker and a reviewer.
 
+import type { Effort } from './effort'
+
 /**
  * queued: waits for a place under "Pairs at once" (#100). starting: being set
  * up. running: working. failed: could not start. stopped: stopped by you.
@@ -27,6 +29,8 @@ export interface PairAgentView {
   startedAt: number | null
   /** The model it was started on; null for your default (#39). */
   model: string | null
+  /** The effort it was started at; null for your default (#103). */
+  effort: Effort | null
 }
 
 /**

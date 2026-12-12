@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import type { Effort } from '../../../shared/effort'
+import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
 import type { MergeMethod, ProjectSettings, SettingsField } from '../../../shared/projects'
 
@@ -18,6 +20,7 @@ interface Form {
   hiddenLabels: string
   maxRounds: string
   roleModels: Record<string, string>
+  roleEfforts: Record<string, Effort>
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -32,7 +35,8 @@ function toForm(settings: ProjectSettings): Form {
     reviewTokenFile: settings.reviewTokenFile ?? '',
     hiddenLabels: settings.hiddenLabels.join(', '),
     maxRounds: String(settings.maxRounds),
-    roleModels: { ...settings.roleModels }
+    roleModels: { ...settings.roleModels },
+    roleEfforts: { ...settings.roleEfforts }
   }
 }
 
@@ -49,7 +53,8 @@ function toSettings(form: Form): ProjectSettings {
       .map((label) => label.trim())
       .filter(Boolean),
     maxRounds: Number(form.maxRounds),
-    roleModels: form.roleModels
+    roleModels: form.roleModels,
+    roleEfforts: form.roleEfforts
   }
 }
 
@@ -64,7 +69,9 @@ export function SettingsDialog({
   const [warnings, setWarnings] = useState<Messages>({})
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [roles, setRoles] = useState<{ name: string; title: string; model: string | null }[]>([])
+  const [roles, setRoles] = useState<
+    { name: string; title: string; model: string | null; effort: Effort | null }[]
+  >([])
 
   useEffect(() => {
     let current = true
@@ -224,24 +231,52 @@ export function SettingsDialog({
               />
             )}
             {roles.length > 0 ? (
-              <fieldset className="settings-models" aria-describedby="setting-roleModels-message">
-                <legend>Models</legend>
+              <fieldset
+                className="settings-models"
+                aria-describedby="setting-roleModels-message setting-roleEfforts-message"
+              >
+                <legend>Models and effort</legend>
                 {roles.map((role) => (
-                  <div key={role.name} className="settings-field">
-                    <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
-                    <ModelInput
-                      id={`setting-model-${role.name}`}
-                      value={form.roleModels[role.name] ?? ''}
-                      placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
-                      onChange={(value) =>
-                        update('roleModels', { ...form.roleModels, [role.name]: value })
-                      }
-                    />
+                  <div key={role.name}>
+                    <div className="settings-field">
+                      <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
+                      <ModelInput
+                        id={`setting-model-${role.name}`}
+                        value={form.roleModels[role.name] ?? ''}
+                        placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
+                        onChange={(value) =>
+                          update('roleModels', { ...form.roleModels, [role.name]: value })
+                        }
+                      />
+                    </div>
+                    <div className="settings-field">
+                      <label htmlFor={`setting-effort-${role.name}`}>Effort for {role.title}</label>
+                      <EffortSelect
+                        id={`setting-effort-${role.name}`}
+                        value={form.roleEfforts[role.name] ?? null}
+                        defaultLabel={role.effort ? `Role file: ${role.effort}` : 'Default'}
+                        onChange={(effort) => {
+                          // Default leaves the role out.
+                          const others = Object.fromEntries(
+                            Object.entries(form.roleEfforts).filter(([name]) => name !== role.name)
+                          )
+                          update(
+                            'roleEfforts',
+                            effort ? { ...others, [role.name]: effort } : others
+                          )
+                        }}
+                      />
+                    </div>
                   </div>
                 ))}
                 {errors.roleModels ? (
                   <p className="settings-error" id="setting-roleModels-message" role="alert">
                     {errors.roleModels}
+                  </p>
+                ) : null}
+                {errors.roleEfforts ? (
+                  <p className="settings-error" id="setting-roleEfforts-message" role="alert">
+                    {errors.roleEfforts}
                   </p>
                 ) : null}
               </fieldset>

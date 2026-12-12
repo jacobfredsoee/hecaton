@@ -2,6 +2,7 @@
 // file check, which is passed in. Messages are shown next to their field.
 
 import { statSync } from 'node:fs'
+import { effortProblem, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import type { MergeMethod, ProjectSettings, SettingsField } from '../../shared/projects'
 import { ROLE_NAME } from '../roles/format'
@@ -23,6 +24,11 @@ export type SettingsCheck =
       warnings: Partial<Record<SettingsField, string>>
     }
 
+/** Settings as the window sends them: an effort is any text until it is checked. */
+export type SettingsInput = Omit<ProjectSettings, 'roleEfforts'> & {
+  roleEfforts?: Readonly<Record<string, string>>
+}
+
 const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
 // A GitHub login, or a GitHub App's bot account (`name[bot]`).
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\[bot\])?$/
@@ -30,7 +36,7 @@ const MAX_LABELS = 50
 const MAX_LABEL_LENGTH = 50
 
 export function checkSettings(
-  input: ProjectSettings,
+  input: SettingsInput,
   checkFile: (path: string) => FileCheck
 ): SettingsCheck {
   const errors: Partial<Record<SettingsField, string>> = {}
@@ -93,6 +99,21 @@ export function checkSettings(
     }
   }
 
+  // Only the five levels; a role left at Default is left out (#103).
+  const roleEfforts: Record<string, Effort> = {}
+  for (const [role, raw] of Object.entries(input.roleEfforts ?? {})) {
+    const effort = raw.trim()
+    if (effort === '') continue
+    const problem = effortProblem(effort)
+    if (!ROLE_NAME.test(role)) {
+      errors.roleEfforts = `"${role}" is not a role name.`
+    } else if (problem) {
+      errors.roleEfforts = problem
+    } else {
+      roleEfforts[role] = effort as Effort
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors, warnings }
   return {
     ok: true,
@@ -105,7 +126,8 @@ export function checkSettings(
       ...(account && tokenFile ? { reviewAccount: account, reviewTokenFile: tokenFile } : {}),
       hiddenLabels: labels,
       maxRounds: input.maxRounds,
-      roleModels
+      roleModels,
+      roleEfforts
     }
   }
 }
