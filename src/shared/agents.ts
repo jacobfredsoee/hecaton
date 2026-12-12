@@ -1,7 +1,8 @@
 // Agents as the main process and the window both see them.
 
 /** A short word for an agent's state, or Claude Code's own words when they are unknown. */
-export type AgentBadge = 'working' | 'idle' | 'permission prompt' | 'stopped' | (string & {})
+export type AgentBadge =
+  'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})
 
 export interface AgentView {
   sessionId: string
@@ -54,8 +55,14 @@ export interface PairAgentsView {
 
 export interface AgentsView {
   projectId: string
-  /** Plain chat sessions, listed above the pairs. */
+  /** Chats and agents started with your own roles whose session runs, listed above the pairs. */
   agents: AgentView[]
+  /**
+   * Chats and agents started with your own roles whose session is stopped
+   * (#102). The window lists them under Done, before the done pairs, with
+   * Restart.
+   */
+  stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
   /** An interactive `claude` asking to trust a folder, before a chat can start there. */
   trust: { folder: string; terminalId: string } | null

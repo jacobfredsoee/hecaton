@@ -36,6 +36,23 @@ export function badgeFor(
   return state ? `${status}: ${state}` : status
 }
 
+/** Where the agents pane lists a chat or an agent started with one of your roles (#102). */
+export type AgentGroup = 'top' | 'done'
+
+/**
+ * A chat or role agent whose session runs, whatever it is doing, goes in the
+ * top list. A stopped one goes under Done, unless it is being restarted: then
+ * it is back at the top at once, before Claude Code lists it as running. One
+ * that is gone, removed outside the app, is listed nowhere.
+ */
+export function agentGroup(
+  session: Pick<SessionInfo, 'status'> | undefined,
+  { restarting = false }: { restarting?: boolean } = {}
+): AgentGroup | null {
+  if (!session) return null
+  return session.status === null && !restarting ? 'done' : 'top'
+}
+
 /** The chat number of a session of this project, or null if it is not one of its chats. */
 export function chatNumber(projectId: string, name: string): number | null {
   const match = new RegExp(`^hecaton-${escape(projectId)}-chat-(\\d+)$`).exec(name)
@@ -287,36 +304,38 @@ export class AgentService {
   }
 
   view(projectId: string): AgentsView {
-    const agents: AgentView[] = []
-    for (const session of this.chats(projectId)) {
-      const number = chatNumber(projectId, session.name) ?? 0
-      agents.push({
-        sessionId: session.id,
-        name: session.name,
-        label: `Chat ${number}`,
-        badge: badgeFor(session),
-        terminalId: this.attached.get(session.id) ?? null,
-        stopped: session.status === null,
-        ...this.modelView(
-          session,
-          this.options.roleAgents?.store.chatModel(projectId, session.id) ?? null
-        ),
-        canChangeModel: true
-      })
-    }
-    for (const { record, session } of this.roleAgentSessions(projectId)) {
-      agents.push({
-        sessionId: session.id,
-        name: session.name,
+    const listed = [
+      ...this.chats(projectId).map((session) => ({
+        session,
+        label: `Chat ${chatNumber(projectId, session.name) ?? 0}`,
+        model: this.options.roleAgents?.store.chatModel(projectId, session.id) ?? null
+      })),
+      ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
+        session,
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
-        badge: badgeFor(session),
+        model: record.model
+      }))
+    ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
+    const agents: AgentView[] = []
+    const stoppedAgents: AgentView[] = []
+    for (const { session, label, model } of listed) {
+      const restarting = this.restarting(session.id)
+      const group = agentGroup(session, { restarting })
+      if (!group) continue
+      const stopped = session.status === null
+      const list = group === 'top' ? agents : stoppedAgents
+      list.push({
+        sessionId: session.id,
+        name: session.name,
+        label,
+        // Restarted, but Claude Code does not list it as running yet.
+        badge: stopped && restarting ? 'starting' : badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
-        stopped: session.status === null,
-        ...this.modelView(session, record.model),
+        stopped: stopped && !restarting,
+        ...this.modelView(session, model),
         canChangeModel: true
       })
     }
-    agents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
     const trust =
       this.trust?.projectId === projectId
@@ -325,6 +344,7 @@ export class AgentService {
     return {
       projectId,
       agents,
+      stoppedAgents,
       pairs: this.pairs(projectId).map((pair) => this.pairView(pair)),
       trust,
       problems: this.problems.get(projectId) ?? null,
@@ -469,6 +489,8 @@ export class AgentService {
 
   async stopSession(projectId: string, sessionId: string): Promise<void> {
     this.requireChat(projectId, sessionId)
+    // Stopped again right after a restart: it goes under Done at once.
+    this.resumedAt.delete(sessionId)
     await this.options.runner.stop(sessionId)
     await this.poller.poll()
   }
@@ -480,7 +502,10 @@ export class AgentService {
     await this.poller.poll()
   }
 
-  /** Attaches to a stopped chat or pair session, which resumes it (design section 4). */
+  /**
+   * Attaches to a stopped chat, role agent or pair session, which resumes it
+   * on the same conversation (design section 4). The window calls it Restart.
+   */
   async resumeSession(projectId: string, sessionId: string): Promise<void> {
     const session =
       this.pairSessions(projectId).find((candidate) => candidate.id === sessionId) ??
@@ -699,6 +724,19 @@ export class AgentService {
       this.closeTerminal(terminalId)
     }
     if (this.selected) this.emit(this.selected)
+  }
+
+  /**
+   * Whether a session was just restarted and its terminal attached. It shows
+   * as stopped for a moment, until Claude Code lists it as running again.
+   */
+  private restarting(sessionId: string): boolean {
+    const resumed = this.resumedAt.get(sessionId)
+    return (
+      resumed !== undefined &&
+      Date.now() - resumed < RESUME_GRACE_MS &&
+      this.attached.has(sessionId)
+    )
   }
 
   private async attach(session: SessionInfo, project: AgentProject): Promise<void> {

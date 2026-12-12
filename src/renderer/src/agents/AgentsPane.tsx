@@ -195,7 +195,11 @@ export function AgentsPane({
           </div>
         </div>
       ) : null}
-      {view && view.agents.length === 0 && view.pairs.length === 0 && !view.trust ? (
+      {view &&
+      view.agents.length === 0 &&
+      view.stoppedAgents.length === 0 &&
+      view.pairs.length === 0 &&
+      !view.trust ? (
         <p className="placeholder">No agents yet.</p>
       ) : null}
       <ul className="agent-list" aria-label="Agents">
@@ -222,24 +226,59 @@ export function AgentsPane({
             needsYou={needsYou}
           />
         ))}
-      {view && view.pairs.some((pair) => pair.status === 'done') ? (
-        <details className="done-pairs">
-          <summary>Done ({view.pairs.filter((pair) => pair.status === 'done').length})</summary>
-          {view.pairs
-            .filter((pair) => pair.status === 'done')
-            .map((pair) => (
-              <PairGroup
-                key={pair.pairId}
-                pair={pair}
-                projectId={view.projectId}
-                selection={selection}
-                onSelect={onSelect}
-                needsYou={needsYou}
-              />
-            ))}
-        </details>
+      {view ? (
+        <DoneGroup view={view} selection={selection} onSelect={onSelect} needsYou={needsYou} />
       ) : null}
     </section>
+  )
+}
+
+/**
+ * Stopped chats and role agents, then done pairs, in one collapsed group
+ * (#102). A stopped agent is restarted from here and moves back to the top.
+ */
+function DoneGroup({
+  view,
+  selection,
+  onSelect,
+  needsYou
+}: {
+  view: AgentsView
+  selection: AgentSelection | null
+  onSelect(selection: AgentSelection): void
+  needsYou: ReadonlySet<string>
+}): JSX.Element | null {
+  const pairs = view.pairs.filter((pair) => pair.status === 'done')
+  const count = view.stoppedAgents.length + pairs.length
+  if (count === 0) return null
+  return (
+    <details className="agents-done">
+      <summary>Done ({count})</summary>
+      {view.stoppedAgents.length > 0 ? (
+        <ul className="agent-list" aria-label="Stopped agents">
+          {view.stoppedAgents.map((agent) => (
+            <AgentRow
+              key={agent.sessionId}
+              agent={agent}
+              projectId={view.projectId}
+              selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
+              onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+              needsYou={needsYou.has(agent.sessionId)}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {pairs.map((pair) => (
+        <PairGroup
+          key={pair.pairId}
+          pair={pair}
+          projectId={view.projectId}
+          selection={selection}
+          onSelect={onSelect}
+          needsYou={needsYou}
+        />
+      ))}
+    </details>
   )
 }
 
@@ -427,12 +466,23 @@ function AgentRow({
 }): JSX.Element {
   const [confirming, setConfirming] = useState<'stop' | 'remove' | null>(null)
   const [changing, setChanging] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const act = async (action: 'stop' | 'remove'): Promise<void> => {
     setConfirming(null)
-    await window.hecaton.request(action === 'stop' ? 'agents.stop' : 'agents.remove', {
+    const result = await window.hecaton.request(
+      action === 'stop' ? 'agents.stop' : 'agents.remove',
+      { projectId, sessionId: agent.sessionId }
+    )
+    setProblem(result.ok ? null : result.error.message)
+  }
+  /** Resumes its session on the same conversation, and shows its terminal. */
+  const restart = async (): Promise<void> => {
+    const result = await window.hecaton.request('agents.resume', {
       projectId,
       sessionId: agent.sessionId
     })
+    setProblem(result.ok ? null : result.error.message)
+    if (result.ok) onSelect()
   }
 
   return (
@@ -445,23 +495,38 @@ function AgentRow({
         </span>
       </button>
       <ModelLine agent={agent} />
-      {selected ? (
+      {selected || agent.stopped ? (
         <div className="agent-actions">
           {agent.stopped ? (
+            <button
+              type="button"
+              aria-label={`Restart ${agent.label}`}
+              onClick={() => void restart()}
+            >
+              Restart
+            </button>
+          ) : null}
+          {selected && agent.stopped ? (
             <button type="button" onClick={() => setConfirming('remove')}>
               Remove
             </button>
-          ) : (
+          ) : null}
+          {selected && !agent.stopped ? (
             <button type="button" onClick={() => setConfirming('stop')}>
               Stop
             </button>
-          )}
-          {agent.canChangeModel ? (
+          ) : null}
+          {selected && agent.canChangeModel ? (
             <button type="button" onClick={() => setChanging(true)}>
               Model
             </button>
           ) : null}
         </div>
+      ) : null}
+      {problem ? (
+        <p className="agents-error" role="alert">
+          {problem}
+        </p>
       ) : null}
       {changing ? (
         <ModelChanger agent={agent} projectId={projectId} onDone={() => setChanging(false)} />
@@ -474,7 +539,7 @@ function AgentRow({
         >
           <p>
             {confirming === 'stop'
-              ? `Stop ${agent.label}? Its conversation is kept, and you can resume it.`
+              ? `Stop ${agent.label}? Its conversation is kept, and you can restart it from Done.`
               : `Remove ${agent.label} from the list? Its conversation is kept by Claude Code.`}
           </p>
           <button type="button" onClick={() => void act(confirming)}>

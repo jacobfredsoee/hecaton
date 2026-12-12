@@ -500,6 +500,25 @@ run with the project's base folder as working directory.
   reaches the sessions of an app started from the Dock. The same applies to
   `claude attach` and to the `claude` that asks you to trust a folder.
 
+**Stopped chats and role agents (#102).** A chat or an agent started with one
+of your roles whose session is stopped, by Stop in the app or in any other way,
+is listed under **Done** in the agents pane ([section 16](#16-the-window)), not
+with what runs.
+
+- **Restart** on it attaches, which resumes the session on the same
+  conversation (section 4). It is back in the top list at once, as "starting"
+  while Claude Code still lists it as stopped, for at most 30 seconds. If the
+  attach ends before the session runs, it goes back under Done.
+- Stop's confirmation says where it goes: "Stop Chat 1? Its conversation is
+  kept, and you can restart it from Done."
+- A session removed outside the app is gone and listed nowhere, as before.
+- `--all` keeps stopped sessions in the list, so after the app restarts the
+  same agents are under Done.
+- A pure `agentGroup` decides: the session, and whether it is being restarted,
+  in; the top list, Done or nowhere out.
+- A stopped pair still leaves the agents pane. Its agents are restarted from
+  the pair ([section 11](#11-pair-lifecycle)).
+
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line
 ([section 11](#11-pair-lifecycle)). A hand-off is only written when the session
@@ -1034,14 +1053,19 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Top:** project tabs, each with a badge when something in it needs you,
   and an icon when something runs in it (#82).
 - **Left:** agents grouped by issue, with a state badge each and the model
-  each runs under it ([section 9](#9-sessions)). Plain chat sessions are listed
-  above the pairs. A selected agent has **Model**, which restarts it on another
-  model. A stuck pair's heading says "stuck". A default branch whose failed run
+  each runs under it ([section 9](#9-sessions)). Chats and agents started with
+  your roles are listed above the pairs while they run. A collapsed **Done**
+  group at the bottom holds the stopped ones first, then the done pairs, and
+  counts them together: "Done (3)". Each stopped agent there has **Restart**
+  (#102). A selected agent has **Model**, which restarts it on another model,
+  and a chat or role agent has **Stop**, or **Remove** once stopped. A stuck pair's heading says "stuck". A default branch whose failed run
   holds pairs back is said at the top, once per failed run, with the pull
   requests it holds and a link to the run (#88).
-- **Middle:** the selected agent's terminal, taking most of the window. Under
-  it, a strip with the pair's question if any, whether it is stuck and on
-  which gate, pull request state, round, timeline, gates and actions.
+- **Middle:** the selected agent's terminal, taking most of the window. A
+  stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
+  **Restart**, the same name as in the agents pane, so one action has one
+  name. Under it, a strip with the pair's question if any, whether it is stuck
+  and on which gate, pull request state, round, timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8, with its label
   filter next to **Refresh**.
 

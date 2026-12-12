@@ -180,7 +180,7 @@ test('the button path: two repos, a pair through one round of changes, merged an
     await expect(strip).toContainText('round 2 of 3')
 
     await merge.click()
-    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', SLOW)
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     expect(scenario.sessions().map((session) => session.status)).toEqual([undefined, undefined])
     await app.close()
@@ -216,7 +216,7 @@ test('the auto path: nothing merges until a blocker in the other repo closes', a
       .getByRole('region', { name: 'Issues' })
       .getByRole('button', { name: 'Refresh' })
       .click()
-    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', SLOW)
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     await app.close()
   } finally {

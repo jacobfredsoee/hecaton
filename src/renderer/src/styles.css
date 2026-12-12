@@ -925,7 +925,7 @@ body,
   font-size: 11px;
 }
 
-.done-pairs > summary {
+.agents-done > summary {
   cursor: pointer;
   color: var(--text-muted);
   padding: 6px 0;

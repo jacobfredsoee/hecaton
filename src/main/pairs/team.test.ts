@@ -297,7 +297,7 @@ describe('decideTeam: hand-offs', () => {
     expect(stopped.attention).toEqual({
       kind: 'session-stopped',
       message:
-        'A hand-off is waiting, but the worker session is stopped. Resume it to deliver the hand-off.'
+        'A hand-off is waiting, but the worker session is stopped. Restart it to deliver the hand-off.'
     })
     const gone = decideTeam(state({ events, agents: [worker({ session: 'unlisted' }), started()] }))
     expect(gone.attention).toEqual({

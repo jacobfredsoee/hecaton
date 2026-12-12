@@ -68,6 +68,7 @@ function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): Agent
   return {
     projectId: 'app',
     agents,
+    stoppedAgents: [],
     pairs,
     trust: null,
     problems: [],
@@ -182,7 +183,7 @@ describe('listNeeds', () => {
 
   it('lists a hand-off waiting for a stopped session, but not twice for a gone one', () => {
     const message =
-      'A hand-off is waiting, but the worker session is stopped. Resume it to deliver the hand-off.'
+      'A hand-off is waiting, but the worker session is stopped. Restart it to deliver the hand-off.'
     const stopped = pair(
       { 'worker-1': { kind: 'stopped' } },
       { attention: { kind: 'session-stopped', message } }
