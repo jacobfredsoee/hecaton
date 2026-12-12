@@ -488,7 +488,7 @@ void app.whenReady().then(async () => {
   const page = appPage()
   registerIpc(
     createHandlers({
-      appInfo: { name: app.getName(), version: app.getVersion(), development: !app.isPackaged },
+      appInfo: { name: app.getName(), version: __APP_VERSION__, development: !app.isPackaged },
       environmentStatus,
       terminals,
       homeDir: homedir(),

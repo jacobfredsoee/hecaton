@@ -5,9 +5,14 @@ import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
 import { launchApp, PROJECT_ROOT } from './launch'
 
-const { version } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
+// The version is worked out from git when the app is built (#142): the base's
+// major.minor from package.json, then the merges to main since, and -dev for a
+// build off main or a shallow checkout, as in CI.
+const { version: base } = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
   version: string
 }
+const [major, minor] = base.split('.')
+const shownVersion = new RegExp(`^Hecaton ${major}\\.${minor}\\.\\d+(-dev)?$`)
 
 // `window.hecaton` typed loosely, so a test can also send requests the contract
 // does not declare. Only a type: evaluate callbacks run inside the window.
@@ -100,7 +105,13 @@ test('runs the window with the security settings on', async () => {
 })
 
 test('shows the app version, fetched from the main process over IPC', async () => {
-  await expect(page.getByRole('contentinfo')).toHaveText(`Hecaton ${version}`)
+  await expect(page.getByRole('contentinfo')).toHaveText(shownVersion)
+  const info = await page.evaluate(() =>
+    (globalThis as unknown as LooseWindow).hecaton.request('app.getInfo')
+  )
+  expect(info).toMatchObject({ ok: true, value: { name: 'Hecaton', development: true } })
+  const shown = await page.getByRole('contentinfo').textContent()
+  expect(shown).toBe(`Hecaton ${(info as { value: { version: string } }).value.version}`)
 })
 
 test('exposes only request and subscribe to the window', async () => {

@@ -40,6 +40,8 @@ scripts/install-mac.sh
 It fetches the latest `main` from GitHub, builds it, and replaces
 `/Applications/Hecaton.app`. Run it again whenever `main` has moved. It does
 nothing when the latest commit is already installed.
+The status bar at the bottom of the window shows the version you are running,
+such as `Hecaton 1.0.12`: it goes up by one on every merge to `main`.
 
 - The build happens in a copy of the repo that belongs to the script
   (`~/Library/Caches/hecaton-build`), so it never touches a checkout that you

@@ -1503,6 +1503,11 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   when it starts: "#113 starts after #111 and #103 are closed." A blocked
   issue's two starts are under its blockers, so its title keeps the row's
   width.
+- **Bottom:** a status bar with the app's name and version, "Hecaton 1.0.12",
+  so you can tell which build you are running. A build of anything but a
+  commit on `main`, such as a branch or a run from source with changes, shows
+  `-dev` after it: "Hecaton 1.0.12-dev" ([section 20](#20-stack-and-tooling),
+  #142).
 
 **Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
 the Mac awake, so agents keep working while you are away and the Mac does not
@@ -1907,6 +1912,43 @@ existing window to the front. The README says how to install it, and
 `scripts/install-mac.sh` does it in one step: it builds the latest `main` in a
 copy of the repo of its own and swaps the app in, closing Hecaton for the swap
 if it is open.
+
+**The version (#142).** The app's version is `1.0.<n>`, one up on every merge
+to `main`, so you can tell which build you are running. `package.json` holds
+the base, `1.0.0`. `<n>` counts the commits on `main`'s first-parent history
+since the commit that last changed the version in `package.json`: `main` takes
+only squash merges, so each merge is one commit. The merge that set `1.0.0` is
+`1.0.0`, the next merge `1.0.1`, and so on. The count is added to the base's
+last number.
+
+- **To change the base**, to `1.1.0` or `2.0.0`, change the version in
+  `package.json`. The count starts again from the merge that lands it. Nothing
+  else: no tags, and no bot that pushes to `main`. Only the top-level
+  `"version"` line counts, indented by two spaces as Prettier writes it, so a
+  `"version"` key nested deeper never resets the count.
+- **A commit on `main`**, with no changes to the files git tracks, gets
+  `1.0.<n>`. `main` is `origin/main`, or the local `main` in a repo without an
+  origin. `scripts/install-mac.sh` builds a detached `origin/main` in a full
+  clone, so the installed app gets a clean number.
+- **A build off `main`**: a branch, a worktree, or a run from source with
+  changes to tracked files gets the version of the newest commit on `main` in
+  its history, then `-dev`: `1.0.12-dev`. A branch that changes the base still
+  shows `main`'s version until it is merged.
+- **No history**: where git or its history is not there, such as CI's shallow
+  checkout or a folder that is not a repo, the build uses the base from
+  `package.json` with `-dev`, `1.0.0-dev`, and does not fail.
+
+`scripts/version.mjs` works it out from git when the app is built and prints
+the version and nothing else. It runs in the build tooling, never in the app,
+so it runs `git` itself, with an argument array. `electron.vite.config.ts`
+gives the version to the main process as the build constant `__APP_VERSION__`
+(declared in `src/main/env.d.ts`), which `app.getInfo` returns instead of
+`app.getVersion()`, so a run from source and the end-to-end tests have it too.
+`npm run package` passes it to electron-builder
+(`-c.extraMetadata.version=...`), so the installed app's version in Finder, in
+`Info.plist` (`CFBundleShortVersionString`) and from `app.getVersion()` is the
+same number. `test/version.test.ts` checks the script against temporary
+repositories.
 
 ## 21. After the beta
 

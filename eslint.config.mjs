@@ -14,7 +14,15 @@ export default defineConfig(
     languageOptions: { globals: globals.browser }
   },
   {
-    files: ['src/main/**', 'src/preload/**', 'src/cli/**', 'e2e/**', 'test/**', '*.config.*'],
+    files: [
+      'src/main/**',
+      'src/preload/**',
+      'src/cli/**',
+      'e2e/**',
+      'test/**',
+      'scripts/**',
+      '*.config.*'
+    ],
     languageOptions: { globals: globals.node }
   },
   {
