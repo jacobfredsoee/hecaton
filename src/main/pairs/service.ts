@@ -985,7 +985,8 @@ export class PairService {
       headSeenAt: this.headsSeen.get(seenKey)?.at ?? null,
       now,
       defaultBranch: record.repo.defaultBranch,
-      activeIssues
+      activeIssues,
+      repo: `${record.repo.owner}/${record.repo.name}`
     })
     // Since when each closed gate has been closed, for the stuck rule (#88).
     const closedSince = this.closedSince.get(seenKey) ?? new Map<GateName, number>()
@@ -1099,12 +1100,9 @@ export class PairService {
       now,
       true
     )
-    this.merges.set(`${projectId} ${record.id}`, {
-      at: now,
-      inputs: this.gateInputs(projectId, record, state),
-      view,
-      head
-    })
+    const key = `${projectId} ${record.id}`
+    const entry = { at: now, inputs: this.gateInputs(projectId, record, state), view, head }
+    this.merges.set(key, entry)
     this.options.onGates?.(projectId)
     const closed = view.gates.filter((candidate) => !candidate.open)
     if (closed.length > 0 || !pullRequest) {
@@ -1116,6 +1114,15 @@ export class PairService {
       )
     }
 
+    // The badges say "merging" while GitHub merges it (#89).
+    const merging = (on: boolean, tell = true): void => {
+      const latest: MergeView = { ...entry.view }
+      if (on) latest.merging = true
+      else delete latest.merging
+      entry.view = latest
+      if (tell) this.options.onGates?.(projectId)
+    }
+    merging(true)
     const method = project.settings.mergeMethod
     try {
       await this.options.forge.merge(
@@ -1124,6 +1131,7 @@ export class PairService {
         { method, headSha: pullRequest.headSha }
       )
     } catch (error) {
+      merging(false)
       // The head moved since the gates were checked, or gh failed: nothing changes.
       return refuse(
         `GitHub did not merge PR #${reported}: ${error instanceof Error ? error.message : String(error)}`
@@ -1143,6 +1151,8 @@ export class PairService {
       mergedHead: pullRequest.headSha,
       endedAt: now
     })
+    // Only once it is marked merged, so it is never shown as ready to merge again.
+    merging(false, false)
     this.options.onChange(projectId)
     return { merged: true }
   }

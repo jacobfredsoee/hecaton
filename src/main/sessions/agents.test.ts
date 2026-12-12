@@ -302,6 +302,99 @@ describe('AgentService', () => {
     }
   })
 
+  it('words the badges and the strip from the gates once the pair is approved (#89)', async () => {
+    const runner = new FakeSessionRunner()
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
+    runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-app-3-reviewer-1' })
+    const line = (
+      agent: string,
+      type: string,
+      fields: Record<string, unknown>,
+      second: number
+    ) => ({
+      kind: 'agent' as const,
+      line: {
+        time: new Date(Date.UTC(2026, 11, 12, 10, 0, second)).toISOString(),
+        agent,
+        role: agent.split('-')[0] ?? '',
+        type,
+        ...fields
+      } as never,
+      rejected: null
+    })
+    const gate = (name: 'approved' | 'checks', open: boolean) => ({
+      name,
+      label: name === 'approved' ? 'Approved' : 'Checks',
+      open,
+      reason: '',
+      ...(open ? {} : { waitingFor: ['checks'] })
+    })
+    const source: PairAgentsSource = {
+      pairId: 'pair-1',
+      issueKey: 'o/app#3',
+      repo: 'o/app',
+      issueNumber: 3,
+      title: 'X',
+      branch: 'hecaton/3-x',
+      status: 'running',
+      agents: [
+        {
+          id: 'worker-1',
+          role: 'worker',
+          sessionId: 'bbbbbbb1',
+          startedAt: 1,
+          approvalCounts: false,
+          model: null
+        },
+        {
+          id: 'reviewer-1',
+          role: 'reviewer',
+          sessionId: 'bbbbbbb2',
+          startedAt: 1,
+          approvalCounts: true,
+          model: null
+        }
+      ],
+      createdAt: 1,
+      events: [
+        line('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }, 1),
+        line('worker-1', 'waiting', {}, 2),
+        line('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }, 3),
+        line('reviewer-1', 'waiting', {}, 4)
+      ],
+      maxRounds: 3,
+      attention: null,
+      merge: { pullRequest: null, gates: [gate('approved', true), gate('checks', false)] },
+      autoMerge: false
+    }
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      pairAgents: () => [source]
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const shown = () => {
+      const pair = service.view('app').pairs[0]
+      return [pair?.description.label, ...(pair?.agents.map((agent) => agent.badge) ?? [])]
+    }
+    expect(shown()).toEqual(Array(3).fill('approved, waiting for checks'))
+
+    source.merge = { pullRequest: null, gates: [gate('approved', true), gate('checks', true)] }
+    expect(shown()).toEqual(Array(3).fill('ready to merge'))
+    source.autoMerge = true
+    expect(shown()).toEqual(Array(3).fill('merging'))
+    source.status = 'merged'
+    expect(shown()).toEqual(Array(3).fill('merged'))
+    // A stopped pair is not on its way to a merge: as before.
+    source.status = 'stopped'
+    expect(shown()).toEqual(['approved', 'waiting for reviewer', 'waiting for worker'])
+    service.stop()
+  })
+
   it("re-sends the view when a missing session's grace ends", async () => {
     vi.useFakeTimers()
     try {

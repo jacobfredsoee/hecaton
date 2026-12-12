@@ -956,7 +956,8 @@ with its reason. Details:
 checked.
 
 **The Merge button** in the strip is disabled while any gate is closed, with
-the closed gates named next to it. Pressing it works the gates out again from
+the closed gates named next to it, and says "Merging" while a merge from the
+button or auto-merge runs (#89). Pressing it works the gates out again from
 fresh GitHub reads, not from what was gathered before, and merges nothing if one
 is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
 only the branch on GitHub and never switches or deletes the app's local
@@ -1025,6 +1026,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Middle:** the selected agent's terminal, taking most of the window. Under
   it, a strip with the pair's question if any, whether it is stuck and on
   which gate, pull request state, round, timeline, gates and actions.
+- **Right:** the issue list in the groups from section 8, with its label
+  filter next to **Refresh**.
 
 **Badges tell the truth (#88).** A pair agent's badge comes from its session
 first and its last report second, by the pure `describePair`:
@@ -1036,8 +1039,39 @@ first and its last report second, by the pure `describePair`:
 - After the app has delivered a hand-off to an agent, it no longer says it is
   "waiting for" the other until it reports again: an approved worker that read
   the verdict and stopped is "idle".
-- **Right:** the issue list in the groups from section 8, with its label
-  filter next to **Refresh**.
+
+**Badges once approved (#89).** After an approval of the current head commit,
+the agents' badges say where the pair stands on its way to a merge instead of
+"waiting for" each other, and the strip under the terminal says the same words
+next to the issue number:
+
+| State of the pair | Badge |
+| --- | --- |
+| Approved, a gate still closed | "approved", and what it waits for: "approved, waiting for checks", "approved, waiting for #12", "approved, waiting for main" |
+| Approved, every gate open, auto-merge off | "ready to merge" |
+| The app is merging | "merging" |
+| Merged | "merged" until it is cleaned up, then the pair moves to Done |
+
+- The pair is approved when its log says so (the latest verdict approves, with
+  no push reported since) and its Approved gate is open on the head commit. A
+  new push or a "changes requested" verdict puts the badges back to their
+  usual wording at once, before the gates are read again.
+- "Waiting for" names each closed gate: "checks" for the Checks gate, whether
+  checks run or failed, the pull request conflicts or is a draft; the open
+  "Blocked by" issues, by number in the pair's own repo and as
+  `owner/name#<n>` in another; the default branch for Main healthy. Several are
+  listed together: "approved, waiting for checks and main".
+- The app is merging while the Merge button's merge or auto-merge runs, and
+  whenever auto-merge is on and every gate is open, since it merges on its
+  next run. A pair with auto-merge on that needs you for something else is
+  not merged automatically, so it says "ready to merge".
+- "Ready to merge" waits for your click on Merge, so it needs you
+  ([section 17](#17-notifications)).
+- Only a badge that would say "waiting for" or "idle" changes. An agent at
+  work, on a permission prompt, stopped or gone says so, as above.
+- The pure `describePair` decides, from the log, the sessions, the merge gates,
+  the Auto-merge switch and whether a merge is under way. Each closed gate
+  carries what it waits for, from `computeGates`.
 
 **Pane widths.** The agents pane and the issue list are made wider or narrower
 by dragging their inner edge (#75). The terminal takes what is left.
@@ -1107,6 +1141,8 @@ agent are raised when:
   vanishes
 - a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
   failed run holds pairs back (once per failed run, for the project)
+- a pair is ready to merge: approved, every gate open, and auto-merge off, so
+  it waits for your click on Merge (#89)
 
 Clicking a notification focuses the app on that agent's terminal.
 
@@ -1122,6 +1158,8 @@ reports change:
   missing, whose reviewer could not be started, or whose hand-off waits for a
   stopped session
 - a stuck pair, on its worker
+- a pair that is ready to merge ([section 16](#16-the-window)), on its worker.
+  A new push ends it; ready again later, it is a new item
 - a failed run on a repo's default branch that holds a stuck pair back: one
   item for the project per failed run, on no agent, however many pairs it holds
 

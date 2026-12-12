@@ -1,8 +1,15 @@
-// Where a pair stands: a pure function over its event log and its sessions
-// (design sections 11 and 12, decision 8). Built over the team's list of
-// agents, however many there are, and worded from roles, never from names.
+// Where a pair stands: a pure function over its event log and its sessions,
+// and once it is approved, its merge gates (design sections 11, 12 and 16,
+// decision 8). Built over the team's list of agents, however many there are,
+// and worded from roles, never from names.
 
-import type { AgentState, PairDescription, PairPhase, TimelineEntry } from '../../shared/pairs'
+import type {
+  AgentState,
+  Gate,
+  PairDescription,
+  PairPhase,
+  TimelineEntry
+} from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
 
 /**
@@ -28,20 +35,61 @@ export interface DescribeAgent {
   startedAt: number | null
 }
 
+/** A running pair's way to a merge, for the badges once it is approved (#89). */
+export interface DescribeMerge {
+  /** Its merge gates as last gathered, or null before they are. */
+  gates: Gate[] | null
+  /** Whether the app merges it as soon as every gate is open. */
+  autoMerge: boolean
+  /** Something the reconciler found needs you, which holds auto-merge back. */
+  held: boolean
+  /** Whether the app is merging it right now, from the button or auto-merge. */
+  merging: boolean
+  /** Whether it is merged, and waits for its clean-up. */
+  merged: boolean
+}
+
 export interface DescribeInput {
   agents: DescribeAgent[]
   events: TeamEvent[]
   maxRounds: number
   /** The time now, in milliseconds. */
   now: number
+  /**
+   * The pair's merge gates and switch, for a running or merged pair. Without
+   * them, an approved pair's badges keep their usual wording.
+   */
+  merge?: DescribeMerge | null
 }
+
+/** What an approved pair's badges say instead of "waiting for" the other agent (#89). */
+type MergeStage = Extract<
+  AgentState,
+  { kind: 'approved' | 'ready-to-merge' | 'merging' | 'merged' }
+>
+
+const STAGE_PHASE: Record<MergeStage['kind'], PairPhase> = {
+  approved: 'approved',
+  'ready-to-merge': 'ready to merge',
+  merging: 'merging',
+  merged: 'merged'
+}
+
+/** Badges that give way to the pair's own state once it is approved. */
+const QUIET = new Set<AgentState['kind']>(['waiting', 'idle'])
 
 const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing'])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
 /** Reports after which an agent waits for another. */
 const WAITS = new Set(['waiting', ...HANDOFF])
 
-export function describePair({ agents, events, maxRounds, now }: DescribeInput): PairDescription {
+export function describePair({
+  agents,
+  events,
+  maxRounds,
+  now,
+  merge = null
+}: DescribeInput): PairDescription {
   // Reports can arrive out of order; the time each was made decides.
   const ordered = events
     .map((event, index) => ({ event, index }))
@@ -124,8 +172,21 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
   else if (!reviewedSinceUpdate) phase = 'in review'
   else phase = lastVerdict === 'approve' ? 'approved' : 'changes requested'
 
+  // Approved: the badges say where the pair stands, not that each agent
+  // waits for the other (#89). A new push or a change request ends it.
+  const stage = phase === 'approved' ? mergeStage(merge) : null
+  if (stage) {
+    phase = STAGE_PHASE[stage.kind]
+    for (const agent of described) {
+      if (!QUIET.has(agent.state.kind)) continue
+      agent.state = stage
+      agent.label = stateLabel(stage)
+    }
+  }
+
   return {
     phase,
+    label: stage ? stateLabel(stage) : phase,
     agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
     question,
     pullRequest,
@@ -133,6 +194,30 @@ export function describePair({ agents, events, maxRounds, now }: DescribeInput):
     timeline,
     rejected
   }
+}
+
+/**
+ * Where a pair approved by its log stands on its way to a merge, or null when
+ * its Approved gate does not agree that the head commit is approved (or the
+ * gates are not gathered yet), so the badges keep their usual wording.
+ */
+function mergeStage(merge: DescribeMerge | null): MergeStage | null {
+  if (merge?.merged) return { kind: 'merged' }
+  if (!merge?.gates) return null
+  if (!merge.gates.some((gate) => gate.name === 'approved' && gate.open)) return null
+  if (merge.merging) return { kind: 'merging' }
+  const closed = merge.gates.filter((gate) => !gate.open)
+  if (closed.length > 0) {
+    const waitingFor = closed.flatMap((gate) => gate.waitingFor ?? [gate.label.toLowerCase()])
+    return { kind: 'approved', waitingFor: [...new Set(waitingFor)] }
+  }
+  // Auto-merge merges it on the next run, unless something holds it back.
+  return merge.autoMerge && !merge.held ? { kind: 'merging' } : { kind: 'ready-to-merge' }
+}
+
+/** Words in a list: `a`, `a and b`, `a, b and c`. */
+function listed(words: string[]): string {
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words.join('')
 }
 
 function agentState(
@@ -182,7 +267,7 @@ export function stateLabel(state: AgentState): string {
     case 'working':
       return 'working'
     case 'waiting':
-      return state.for.length > 0 ? `waiting for ${state.for.join(' and ')}` : 'waiting'
+      return state.for.length > 0 ? `waiting for ${listed(state.for)}` : 'waiting'
     case 'needs-you':
       return 'needs you'
     case 'permission-prompt':
@@ -197,6 +282,16 @@ export function stateLabel(state: AgentState): string {
       return 'not started'
     case 'idle':
       return 'idle'
+    case 'approved':
+      return state.waitingFor.length > 0
+        ? `approved, waiting for ${listed(state.waitingFor)}`
+        : 'approved'
+    case 'ready-to-merge':
+      return 'ready to merge'
+    case 'merging':
+      return 'merging'
+    case 'merged':
+      return 'merged'
   }
 }
 

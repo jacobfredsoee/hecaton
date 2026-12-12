@@ -46,6 +46,7 @@ function pair(
     ],
     description: {
       phase,
+      label: phase,
       agents: [
         { id: 'worker-1', role: 'worker', state: worker, label: '' },
         { id: 'reviewer-1', role: 'reviewer', state: reviewer, label: '' }
@@ -381,5 +382,51 @@ describe('listNeeds: a pair that is stuck (#88)', () => {
         body: message
       }
     ])
+  })
+})
+
+describe('listNeeds: a pair that is ready to merge (#89)', () => {
+  const ready: AgentState = { kind: 'ready-to-merge' }
+  const merge: MergeView = {
+    pullRequest: {
+      number: 12,
+      url: 'https://github.com/o/app/pull/12',
+      checks: 'passed',
+      conflicts: 'none'
+    },
+    gates: []
+  }
+  const readyPair = (change: Partial<PairAgentsView> = {}) =>
+    pair({ 'worker-1': ready, 'reviewer-1': ready }, { merge, ...change }, 'ready to merge')
+
+  it('lists a pair that waits for your click on Merge once, on its worker', () => {
+    expect(listNeeds(project(view([readyPair()])))).toEqual([
+      {
+        key: 'app pair-1 ready-to-merge',
+        projectId: 'app',
+        kind: 'ready-to-merge',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: ready to merge',
+        body: 'PR #12 is approved and every merge gate is open. Press Merge to merge it.'
+      }
+    ])
+  })
+
+  it('lists nothing while the app merges it, or once it is merged', () => {
+    const merging: AgentState = { kind: 'merging' }
+    expect(
+      listNeeds(
+        project(view([pair({ 'worker-1': merging, 'reviewer-1': merging }, { merge }, 'merging')]))
+      )
+    ).toEqual([])
+    expect(listNeeds(project(view([readyPair({ status: 'merged' })])))).toEqual([])
+  })
+
+  it('lists it again as a new occurrence when it is ready again after a new push', () => {
+    const first = listNeeds(project(view([readyPair()])))
+    const pushed = listNeeds(project(view([pair({}, { merge }, 'in review')])))
+    expect(pushed).toEqual([])
+    const again = listNeeds(project(view([readyPair()])))
+    expect(newNeeds(pushed, again)).toEqual(first)
   })
 })

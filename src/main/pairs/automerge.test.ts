@@ -17,6 +17,7 @@ const gates: Gate[] = [
 
 const description = (phase: PairDescription['phase']): PairDescription => ({
   phase,
+  label: phase,
   agents: [],
   question: null,
   pullRequest: 12,

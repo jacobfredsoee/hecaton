@@ -677,6 +677,24 @@ describe('PairService.merge', () => {
     expect((await events('pair-1')).some((event) => event.line.type === 'merged')).toBe(false)
   })
 
+  it('says it is merging while GitHub merges it, and not once it is done or refused (#89)', async () => {
+    await readyPair()
+    const seen: (true | undefined)[] = []
+    const merge = forge.merge.bind(forge)
+    let refuse = true
+    forge.merge = async (...args: Parameters<typeof forge.merge>) => {
+      seen.push(service.mergeView('p', 'pair-1')?.merging)
+      if (refuse) throw new Error('Base branch was modified.')
+      return merge(...args)
+    }
+    expect(await service.merge('p', 'pair-1')).toMatchObject({ merged: false })
+    expect(service.mergeView('p', 'pair-1')?.merging).toBeUndefined()
+    refuse = false
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    expect(seen).toEqual([true, true])
+    expect(service.mergeView('p', 'pair-1')?.merging).toBeUndefined()
+  })
+
   it('refuses a pair that is not running', async () => {
     await readyPair()
     await service.stop('p', 'pair-1')
