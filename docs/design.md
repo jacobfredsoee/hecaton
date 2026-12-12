@@ -1495,7 +1495,13 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started
-  with your roles are listed above the pairs while they run. Below the running
+  with your roles are listed above the pairs while they run. Each pair is one
+  block, drawn like a row of the issue list (#146): its heading has the
+  issue's number, muted, and its title in full-strength text at an issue
+  title's size, on one line that ends in "..." when it is long, so **Stop**
+  stays in view. Its agents are under it, and the quiet line under an issue
+  row (`--border-quiet`) is under the whole block. Queued and done pairs are
+  drawn the same way. Below the running
   pairs, a **Queued** group lists the pairs waiting their turn, each with its
   place in line ("1st in line") and **Remove**, then those waiting for their
   blockers, with "waits for #111, #103" instead of a place and **Remove**

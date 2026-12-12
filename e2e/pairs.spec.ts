@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { git } from '../test/helpers/git'
@@ -11,6 +11,21 @@ function queuedPairs(page: Page) {
     .getByRole('region', { name: 'Agents', exact: true })
     .getByRole('region', { name: 'Queued', exact: true })
 }
+
+// `window.getComputedStyle`, as a type only: evaluate callbacks run inside the window.
+interface StyleWindow {
+  getComputedStyle(element: unknown): { getPropertyValue(name: string): string }
+}
+
+/** Some of an element's computed style, by property name. */
+function styleOf(locator: Locator, properties: string[]): Promise<Record<string, string>> {
+  return locator.evaluate((node, names) => {
+    const style = (globalThis as unknown as StyleWindow).getComputedStyle(node)
+    return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]))
+  }, properties)
+}
+
+const LINE = ['border-bottom-width', 'border-bottom-style', 'border-bottom-color']
 
 test('starts a pair, shows the worker under its issue, queues a second at the cap, and stopping the first starts it', async () => {
   const { base, work, scenario } = setup()
@@ -165,6 +180,73 @@ test('refuses to use a main checkout with uncommitted changes, and says why', as
     await expect(reason).toContainText('README.md')
     expect(git(work, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
     expect(scenario.sessions()).toEqual([])
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('draws each pair as a block with the line of an issue row under it, and its title as bright as an issue title (#146)', async () => {
+  const long = 'Check-in with a title long enough to run past the edge of the agents pane'
+  const { base, work, scenario } = setup({ 6: long })
+  try {
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const settings = page.getByRole('dialog', { name: 'Project settings' })
+    await settings.getByLabel('Pairs at once').fill('2')
+    await settings.getByRole('button', { name: 'Save' }).click()
+    await expect(settings).toHaveCount(0)
+
+    // Two pairs running and a third queued.
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+    await expect(item(page, 'Running', 'Mirror figure')).toBeVisible()
+    await item(page, 'Ready', 'Check-in').getByRole('button', { name: 'Start' }).click()
+    await expect(item(page, 'Running', 'Check-in')).toBeVisible()
+    await item(page, 'Ready', 'Map data').getByRole('button', { name: 'Start' }).click()
+    await expect(item(page, 'Queued', 'Map data')).toContainText('1st in line')
+    const first = page.getByRole('region', { name: 'Pair on #3' })
+    const second = page.getByRole('region', { name: 'Pair on #6' })
+    await expect(first.getByRole('button', { name: /^Worker/ })).toContainText('working')
+    await expect(second.getByRole('button', { name: /^Worker/ })).toContainText('working')
+
+    // An issue in the list, with nothing selected: what a pair is drawn like.
+    const issue = item(page, 'Blocked', 'Detailed map')
+    const issueLine = await styleOf(issue, LINE)
+    const issueTitle = await styleOf(issue.locator('.issue-title'), ['color', 'font-size'])
+    const issueNumber = await styleOf(issue.locator('.issue-number'), ['color'])
+    expect(issueLine['border-bottom-style']).toBe('solid')
+    expect(issueTitle['color']).not.toBe(issueNumber['color'])
+
+    const queued = queuedPairs(page).getByRole('listitem')
+    for (const pair of [first, second, queued]) {
+      // It ends with the same line as an issue row.
+      expect(await styleOf(pair, LINE)).toEqual(issueLine)
+      // Its title is in an issue title's colour and size, its number as muted as an issue's.
+      expect(await styleOf(pair.locator('.pair-title'), ['color', 'font-size'])).toEqual(issueTitle)
+      expect(await styleOf(pair.locator('.pair-number'), ['color'])).toEqual(issueNumber)
+    }
+    // The title is brighter than the agent under it, which is not selected.
+    const worker = await styleOf(first.getByRole('button', { name: /^Worker/ }), ['color'])
+    expect(worker['color']).not.toBe(issueTitle['color'])
+
+    // The line is under the pair's agents, so they read as one block.
+    const block = await first.boundingBox()
+    const agents = await first.getByRole('list').boundingBox()
+    expect(block && agents && agents.y + agents.height <= block.y + block.height).toBe(true)
+
+    // A long title stays on one line and ends in "...", so Stop stays in view.
+    const title = second.locator('.pair-title')
+    await expect(title).toHaveText(`#6 ${long}`)
+    expect(await styleOf(title, ['white-space', 'text-overflow'])).toEqual({
+      'white-space': 'nowrap',
+      'text-overflow': 'ellipsis'
+    })
+    expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true)
+    const pane = await page.getByRole('region', { name: 'Agents', exact: true }).boundingBox()
+    const stop = await second.getByRole('button', { name: 'Stop', exact: true }).boundingBox()
+    expect(pane && stop && stop.x + stop.width <= pane.x + pane.width).toBe(true)
     await app.close()
   } finally {
     base.cleanup()

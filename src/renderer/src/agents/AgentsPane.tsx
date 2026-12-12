@@ -288,7 +288,7 @@ function PairGroup({
     <section className="pair-group" aria-label={`Pair on #${pair.issueNumber}`}>
       <div className="pair-heading">
         <span className="pair-title">
-          #{pair.issueNumber} {pair.title}
+          <span className="pair-number">#{pair.issueNumber}</span> {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
         {pair.status === 'running' && pair.merge?.stuck ? (
@@ -416,7 +416,7 @@ function QueuedPair({ projectId, pair }: { projectId: string; pair: QueuedPairVi
     <li className="queued-pair">
       <div className="pair-heading">
         <span className="pair-title">
-          #{pair.issueNumber} {pair.title}
+          <span className="pair-number">#{pair.issueNumber}</span> {pair.title}
         </span>
         <span className="queued-place">
           {pair.place !== null

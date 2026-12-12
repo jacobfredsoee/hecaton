@@ -21,9 +21,10 @@ function issue(number: number, title: string, body = '') {
 
 /**
  * A project whose repo names GitHub as its origin but fetches from a local
- * bare repository, so the app runs real git with no network.
+ * bare repository, so the app runs real git with no network. `titles` gives an
+ * issue another title, by its number.
  */
-export function setup(): {
+export function setup(titles: Partial<Record<number, string>> = {}): {
   base: { path: string; cleanup(): void }
   work: string
   scenario: FakeScenario
@@ -37,10 +38,10 @@ export function setup(): {
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
         stdout: JSON.stringify([
-          issue(3, 'Mirror figure'),
-          issue(4, 'Detailed map', 'Blocked by #5'),
-          issue(5, 'Map data'),
-          issue(6, 'Check-in')
+          issue(3, titles[3] ?? 'Mirror figure'),
+          issue(4, titles[4] ?? 'Detailed map', 'Blocked by #5'),
+          issue(5, titles[5] ?? 'Map data'),
+          issue(6, titles[6] ?? 'Check-in')
         ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }

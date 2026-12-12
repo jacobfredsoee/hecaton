@@ -1129,8 +1129,18 @@ body,
   white-space: pre-wrap;
 }
 
+/*
+ * A pair and its agents read as one block (#146): each pair ends with the same
+ * quiet line as an issue row in the issue list, running, queued and done alike.
+ */
 .pair-group {
   margin-top: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-quiet);
+}
+
+.pair-group + .pair-group {
+  margin-top: 6px;
 }
 
 .pair-heading {
@@ -1142,11 +1152,22 @@ body,
   font-size: 12px;
 }
 
+/*
+ * The pair's title reads like an issue's title (#146): full-strength text at
+ * the window's text size, its number muted. It stays on one line and ends in
+ * "..." when long, so Stop stays in view.
+ */
 .pair-heading .pair-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.pair-number {
+  color: var(--text-muted);
 }
 
 .pair-heading button {
@@ -1178,6 +1199,12 @@ body,
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+/* A queued pair ends with the same line as a running one (#146). */
+.queued-pair {
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border-quiet);
 }
 
 .queued-place {
