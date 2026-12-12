@@ -43,7 +43,9 @@ function record(
     attention: null,
     mergedHead: null,
     createdAt: 0,
-    endedAt: null
+    endedAt: null,
+    queuedAt: null,
+    startAnyway: false
   }
 }
 

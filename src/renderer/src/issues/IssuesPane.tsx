@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { IssueListView, IssueRow } from '../../../shared/issues'
+import { placeInLine } from '../../../shared/pairs'
 import { ActiveLabelFilter, LabelFilterPanel } from './LabelFilter'
 import { useIssues } from './useIssues'
 
@@ -67,6 +68,7 @@ function IssuesBody({
   const redRepos = new Set(view.repos.filter((repo) => repo.mainFailed).map((repo) => repo.repo))
   const empty =
     view.running.length === 0 &&
+    view.queued.length === 0 &&
     view.ready.length === 0 &&
     view.blocked.length === 0 &&
     view.hasOpenPr.length === 0
@@ -101,6 +103,14 @@ function IssuesBody({
         redRepos={redRepos}
       />
       <IssueGroup
+        title="Queued"
+        kind="queued"
+        projectId={projectId}
+        rows={view.queued}
+        showRepo={view.showRepo}
+        redRepos={redRepos}
+      />
+      <IssueGroup
         title="Ready"
         kind="ready"
         projectId={projectId}
@@ -128,7 +138,7 @@ function IssuesBody({
   )
 }
 
-type GroupKind = 'running' | 'ready' | 'blocked' | 'pr'
+type GroupKind = 'running' | 'queued' | 'ready' | 'blocked' | 'pr'
 
 function IssueGroup({
   title,
@@ -183,6 +193,8 @@ function IssueItem({
   const [confirming, setConfirming] = useState(false)
   const [starting, setStarting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
+  /** Every place was taken, so Start queued it (#100): where it stands in line. */
+  const [queuedPlace, setQueuedPlace] = useState<number | null>(null)
   const openBlockers = row.blockers
     .filter((blocker) => blocker.state === 'open')
     .map((blocker) => blocker.key)
@@ -196,8 +208,12 @@ function IssueItem({
       force
     })
     setStarting(false)
+    setQueuedPlace(null)
+    setRefusal(null)
     if (!result.ok) setRefusal(result.error.message)
-    else setRefusal(result.value.started ? null : result.value.reason)
+    else if (result.value.started) return
+    else if (result.value.queued) setQueuedPlace(result.value.place)
+    else setRefusal(result.value.reason)
   }
 
   const failed = row.pair?.status === 'failed' ? row.pair.error : null
@@ -232,6 +248,11 @@ function IssueItem({
         {kind === 'running' ? (
           <span className="issue-running">
             {row.pair?.status === 'starting' ? 'Starting' : 'Running'}
+          </span>
+        ) : null}
+        {kind === 'queued' ? (
+          <span className="issue-queued">
+            {row.pair?.place ? placeInLine(row.pair.place) : 'Queued'}
           </span>
         ) : null}
         {mainFailed ? (
@@ -287,6 +308,11 @@ function IssueItem({
       ) : null}
       {row.pair?.stillOpenAfterMerge ? (
         <p className="issue-error">Its pull request was merged, but the issue is still open.</p>
+      ) : null}
+      {queuedPlace !== null ? (
+        <p className="issue-note" role="status">
+          Queued, {placeInLine(queuedPlace)}. It starts when a pair is free.
+        </p>
       ) : null}
       {refusal ? (
         <p className="issue-error" role="alert">

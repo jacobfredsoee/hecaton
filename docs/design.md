@@ -346,7 +346,7 @@ end-to-end tests do.
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings and the issue list's label filter per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
-| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
+| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
 | `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number and model; and the model of each chat started on a chosen one. |
@@ -427,6 +427,7 @@ agent") to work out what it needs from you. The app reads no meaning into labels
 | Group | Rule |
 | --- | --- |
 | Running | A pair exists for the issue. |
+| Queued | A pair waits its turn for it (#100), with its place in line ("1st in line"), the next one first. Not under Ready. |
 | Ready | No open blockers and no open pull request for it. |
 | Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway". |
 | Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
@@ -443,8 +444,8 @@ with how many issues carry it. Each label is off, **Only** or **Hide**.
 
 - The rule: an issue is shown when it carries every "only" label and none of
   the "hide" labels. Names match exactly. A pure `passesLabelFilter` decides.
-- The Running group is never filtered: the issue of a running pair stays in
-  view whatever the filter says.
+- The Running and Queued groups are never filtered: the issue of a pair,
+  running or waiting its turn, stays in view whatever the filter says.
 - Group headings count what is shown. One line says how many issues the filter
   leaves out.
 - The active filter is always in view, also with the control closed: a chip per
@@ -611,10 +612,10 @@ machine, so a project whose checks need them should keep `pairsAtOnce` at 1.
 ## 11. Pair lifecycle
 
 ```
-start -> implementing -> in review -> approved -> merged -> cleaned up
-                            ^    |
-                            |    v
-                     changes requested (rounds, max 3)
+(queued) -> start -> implementing -> in review -> approved -> merged -> cleaned up
+                                        ^    |
+                                        |    v
+                                 changes requested (rounds, max 3)
 ```
 
 Side states, each of which needs you: `needs you` (a reported question),
@@ -625,6 +626,9 @@ Side states, each of which needs you: `needs you` (a reported question),
 
 1. **Start.** On "Start": check the cap, prepare a slot, create the pair record
    with two fresh tokens, render the worker brief, start the worker session.
+   When every place under the cap is taken, the issue is queued instead
+   (status `queued`) and starts by itself when its turn comes (#100, "The
+   queue" below).
 2. **Reviewer start.** When the worker reports `pr-opened` and GitHub confirms
    an open pull request from the pair's branch, start the reviewer session with
    the reviewer brief.
@@ -647,6 +651,42 @@ Side states, each of which needs you: `needs you` (a reported question),
 6. **Merge.** If auto-merge is on for the pair and every gate is open, merge.
 7. **After merge.** Stop both sessions, release the slot, mark the pair done,
    and watch the default branch's pipeline.
+
+**The queue (#100).** A project runs at most `pairsAtOnce` pairs. Pressing
+Start when they are all taken queues the issue instead of refusing it.
+
+- Start is still refused when the issue is not in the list, a pair is already
+  on it, an open pull request closes it, or it is blocked and "Start anyway"
+  was not used. An issue already queued is refused: "#12 is already queued."
+- Each project has its own queue, first in, first out: by the time each was
+  queued. A queued pair has a record (section 6) but no slot, branch, tokens or
+  sessions. Its event log starts when it starts.
+- Starting with free places while others are in line queues the issue behind
+  them: no one jumps the queue.
+- The next queued pair starts as soon as there is a free place: a pair is
+  stopped, fails to start, or is merged, or "Pairs at once" is raised (as many
+  start as now fit). A merged pair keeps its place until it is cleaned up,
+  moments later in the next reconciler run, so the next pair never takes a
+  checkout that is still being released. A running pair that needs you keeps
+  its place. Lowering "Pairs at once" stops nothing: the queue waits until
+  fewer pairs run than the new cap.
+- When its turn comes, the start checks run again: the issue is still in the
+  list, has no open pull request, and is not blocked, unless it was queued with
+  "Start anyway". If one fails, the pair leaves the queue: it is marked
+  `failed` with the reason, shown under Queued in the Agents pane and on the
+  issue, and you are notified (section 17). The next one in line goes instead.
+  A queued pair whose start then fails, for example on a branch that moved on
+  both sides, leaves the queue the same way.
+- The checks need the issue list. Until it has been fetched in full once in
+  this run of the app (every repo, and the blockers looked up), and while a
+  fetch is under way, the queue waits rather than send every pair away as not
+  in the list. A project with a queued pair has its issue list fetched once a
+  minute, like one with a running pair.
+- **Remove** takes a queued pair, or one that left the queue, out of the list
+  with no confirmation: nothing was started.
+- Pure functions decide: `decide` (start, queue or refuse; stop; remove; which
+  queued pairs start), `nextFromQueue` (the next in line, with the checks run
+  again) and `queueOrder`.
 
 **How step 7 runs.** A pure `decideCleanup` returns the steps still to do: stop
 the sessions that are still running (stopped, not removed, so their
@@ -1038,12 +1078,17 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   above the pairs. A selected agent has **Model**, which restarts it on another
   model. A stuck pair's heading says "stuck". A default branch whose failed run
   holds pairs back is said at the top, once per failed run, with the pull
-  requests it holds and a link to the run (#88).
+  requests it holds and a link to the run (#88). Below the running pairs, a
+  **Queued** group lists the pairs waiting their turn, each with its place in
+  line ("1st in line") and **Remove**, then any that left the queue without
+  starting, with why (#100).
 - **Middle:** the selected agent's terminal, taking most of the window. Under
   it, a strip with the pair's question if any, whether it is stuck and on
   which gate, pull request state, round, timeline, gates and actions.
 - **Right:** the issue list in the groups from section 8, with its label
-  filter next to **Refresh**.
+  filter next to **Refresh**. A queued issue is under **Queued** with its place
+  in line. When Start queues an issue, its result says so and gives the place
+  instead of an error (#100).
 
 **What runs where (#82).** A project's tab shows a small ring when something
 runs in it, so you see which projects have work in progress without opening
@@ -1179,6 +1224,7 @@ agent are raised when:
   failed run holds pairs back (once per failed run, for the project)
 - a pair is ready to merge: approved, every gate open, and auto-merge off, so
   it waits for your click on Merge (#89)
+- a queued pair could not start when its turn came (#100)
 
 Clicking a notification focuses the app on that agent's terminal.
 
@@ -1198,6 +1244,8 @@ reports change:
   A new push ends it; ready again later, it is a new item
 - a failed run on a repo's default branch that holds a stuck pair back: one
   item for the project per failed run, on no agent, however many pairs it holds
+- a queued pair that left the queue without starting (#100), on no agent, with
+  the reason. Remove, or starting the issue again, resolves it
 
 A pull request that GitHub has not confirmed yet is not listed: the app checks
 it again by itself.
@@ -1354,8 +1402,11 @@ them.
 - **A guard** that blocks a session from editing files outside its checkout.
 - **"Start a fix"** for a red default branch, and **"rebuild from scratch"** for
   a slot.
-- **Several pairs at once**, polished, and a lock for shared devices such as
-  simulators.
+- **Several pairs at once**, polished: partly built by #100, which queues a
+  start when every pair is busy and starts it when a place frees. Left: a lock
+  for shared devices such as simulators, reordering the queue or a priority per
+  issue, a queue across projects or a cap on agents across all projects, and
+  queueing the agents started with your own roles.
 - **`hecaton .`** to open the app on the current folder.
 - **Sessions on your phone** through Claude's Remote Control.
 - **"Explain why this is stuck"**: a one-off read of both sessions.

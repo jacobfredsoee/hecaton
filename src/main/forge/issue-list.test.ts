@@ -49,7 +49,8 @@ describe('groupIssues', () => {
       issueKey: 'o/app#1',
       status: 'done' as const,
       error: null,
-      mergedAt
+      mergedAt,
+      place: null
     })
     const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 11, 18, 10)
@@ -57,6 +58,51 @@ describe('groupIssues', () => {
       groupIssues(repos, [], new Map(), [merged(mergedAt)], now).ready[0]?.pair
     expect(at(now - 4 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: false })
     expect(at(now - 5 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: true })
+  })
+
+  it('puts the issue of a queued pair under Queued, in line, and not under Ready (#100)', () => {
+    const pair = (
+      id: string,
+      number: number,
+      status: 'queued' | 'failed',
+      place: number | null
+    ) => ({
+      id,
+      issueKey: `o/app#${number}`,
+      status,
+      error: status === 'failed' ? 'An open pull request already closes it.' : null,
+      mergedAt: null,
+      place
+    })
+    const { queued, ready } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [
+            issue(1, '2026-12-01T00:00:00Z'),
+            issue(2, '2026-12-02T00:00:00Z'),
+            issue(3, '2026-12-03T00:00:00Z')
+          ],
+          pullRequests: []
+        }
+      ],
+      [],
+      new Map(),
+      [
+        pair('pair-2', 1, 'queued', 2),
+        pair('pair-3', 2, 'queued', 1),
+        pair('pair-4', 3, 'failed', 5)
+      ]
+    )
+    // In line, the next one first, whatever their dates.
+    expect(queued.map((row) => [row.key, row.pair?.place])).toEqual([
+      ['o/app#2', 1],
+      ['o/app#1', 2]
+    ])
+    // One that left the queue is back in its group, with no place.
+    expect(ready.map((row) => [row.key, row.pair?.status, row.pair?.place])).toEqual([
+      ['o/app#3', 'failed', null]
+    ])
   })
 
   it('lists the newest first across repos', () => {
@@ -188,7 +234,14 @@ describe('IssueListService', () => {
         labelFilter: { only: [], hide: ['blocked'] }
       }),
       pairs: () => [
-        { id: 'pair-1', issueKey: 'o/app#1', status: 'running', error: null, mergedAt: null }
+        {
+          id: 'pair-1',
+          issueKey: 'o/app#1',
+          status: 'running',
+          error: null,
+          mergedAt: null,
+          place: null
+        }
       ],
       onChange: vi.fn(),
       now: () => 1000
@@ -238,6 +291,30 @@ describe('IssueListService', () => {
     open()
     await Promise.all([first, second])
     expect(forge.calls).toEqual(['listOpenIssues o/app', 'listOpenPullRequests o/app'])
+  })
+
+  it('is settled once every repo was fetched and the blockers looked up, and not while it refreshes (#100)', async () => {
+    const { forge, service } = setup([repo('app')])
+    expect(service.settled('p')).toBe(false)
+    forge.failures.set('o/app', new ForgeError('network', 'offline'))
+    await service.refresh('p')
+    expect(service.settled('p')).toBe(false)
+
+    forge.failures.delete('o/app')
+    await service.refresh('p')
+    expect(service.settled('p')).toBe(true)
+
+    let open: () => void = () => {}
+    forge.gate = new Promise((done) => (open = done))
+    const again = service.refresh('p')
+    expect(service.settled('p')).toBe(false)
+    open()
+    await again
+    expect(service.settled('p')).toBe(true)
+    // A later failure keeps the last list, which stays good enough to check a queued pair against.
+    forge.failures.set('o/app', new ForgeError('network', 'offline'))
+    await service.refresh('p')
+    expect(service.settled('p')).toBe(true)
   })
 
   it('shows the repo only when the project has more than one', async () => {

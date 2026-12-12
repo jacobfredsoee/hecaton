@@ -52,11 +52,27 @@ export interface PairAgentsView {
   autoMerge: boolean
 }
 
+/** A pair waiting its turn (#100), or one that left the queue without starting, with why. */
+export interface QueuedPairView {
+  pairId: string
+  issueKey: string
+  /** `owner/name`. */
+  repo: string
+  issueNumber: number
+  title: string
+  /** Its place in line, 1 being next; null once it left the queue. */
+  place: number | null
+  /** Why it could not start when its turn came; null while it waits. */
+  error: string | null
+}
+
 export interface AgentsView {
   projectId: string
   /** Plain chat sessions, listed above the pairs. */
   agents: AgentView[]
   pairs: PairAgentsView[]
+  /** Pairs waiting their turn, in line, then those that left the queue (#100). Listed below the pairs. */
+  queued: QueuedPairView[]
   /** An interactive `claude` asking to trust a folder, before a chat can start there. */
   trust: { folder: string; terminalId: string } | null
   /** What is missing for sessions to work. Null until checked. */

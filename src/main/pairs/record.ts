@@ -1,6 +1,8 @@
 // Pair records: design section 6. One file per project, pairs/<project>.json,
 // written atomically with mode 0600. A record holds a list of agents and the
-// assignment it was started from, so it is not shaped for exactly two.
+// assignment it was started from, so it is not shaped for exactly two. A pair
+// that waits its turn is a record too (#100): queued, with no slot, branch or
+// agents until it starts, so the queue survives a restart in the same order.
 
 import { z } from 'zod'
 import type { PairView } from '../../shared/pairs'
@@ -57,14 +59,19 @@ const recordSchema = z.object({
   branch: z.string().nullable(),
   agents: z.array(agentSchema),
   autoMerge: z.boolean(),
-  status: z.enum(['starting', 'running', 'failed', 'stopped', 'merged', 'done']),
+  status: z.enum(['queued', 'starting', 'running', 'failed', 'stopped', 'merged', 'done']),
   error: z.string().nullable(),
   /** What needs you about a running pair. Records written before this was kept have none. */
   attention: attentionSchema.nullable().default(null),
   /** The head commit of the pull request the app merged, for the clean-up. */
   mergedHead: z.string().nullable().default(null),
+  /** When the pair was made: when it started, or for a queued pair when it was queued. */
   createdAt: z.number(),
-  endedAt: z.number().nullable()
+  endedAt: z.number().nullable(),
+  /** When it was queued (#100); null for a pair that started at once. Kept once it starts. */
+  queuedAt: z.number().nullable().default(null),
+  /** Queued with "Start anyway", so an open blocker does not keep it from starting (#100). */
+  startAnyway: z.boolean().default(false)
 })
 
 const fileSchema = z.object({
@@ -82,7 +89,8 @@ export function isActive(pair: Pick<PairRecord, 'status'>): boolean {
   return pair.status === 'starting' || pair.status === 'running'
 }
 
-export function toPairView(pair: PairRecord): PairView {
+/** The pair as the window shows it. `place` is its place in line while it is queued. */
+export function toPairView(pair: PairRecord, place: number | null = null): PairView {
   return {
     id: pair.id,
     issueKey: pair.issueKey,
@@ -94,6 +102,8 @@ export function toPairView(pair: PairRecord): PairView {
     attention: pair.attention,
     autoMerge: pair.autoMerge,
     endedAt: pair.endedAt,
+    queuedAt: pair.queuedAt,
+    place,
     branch: pair.branch,
     agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model }) => ({
       id,
@@ -151,12 +161,22 @@ export class PairStore {
     const index = this.file_.pairs.findIndex((pair) => pair.id === record.id)
     if (index === -1) this.file_.pairs.push(structuredClone(record))
     else this.file_.pairs[index] = structuredClone(record)
-    // A new start replaces any earlier failed or stopped pair on the same issue.
-    if (record.status === 'starting') {
+    // A new start, or a pair queued, replaces any earlier failed or stopped pair on the same issue.
+    if (record.status === 'starting' || record.status === 'queued') {
       this.file_.pairs = this.file_.pairs.filter(
         (pair) => pair.id === record.id || pair.issueKey !== record.issueKey || isActive(pair)
       )
     }
+    await this.write()
+  }
+
+  /** Takes a record away, then writes the file. Only a queued pair is removed this way (#100). */
+  async remove(id: string): Promise<void> {
+    this.file_.pairs = this.file_.pairs.filter((pair) => pair.id !== id)
+    await this.write()
+  }
+
+  private async write(): Promise<void> {
     const snapshot = JSON.stringify(this.file_, null, 2)
     const write = this.writes.then(() => writePrivateFile(this.path, `${snapshot}\n`))
     this.writes = write.catch(() => {})

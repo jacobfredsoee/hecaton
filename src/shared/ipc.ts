@@ -9,7 +9,7 @@ import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
 import type { IssueListView, LabelState } from './issues'
-import type { MergeResult, PairsView, RestartResult, StartResult } from './pairs'
+import type { MergeResult, PairsView, RemoveResult, RestartResult, StartResult } from './pairs'
 import type {
   ProjectSettings,
   ProjectsState,
@@ -121,11 +121,16 @@ export interface Requests {
   'activity.list': { arg: undefined; result: ActivityView }
   /** The subscription's usage limits, for the top bar (design section 16). */
   'usage.get': { arg: undefined; result: UsageView }
-  /** Starts a pair on an issue. `force` is "Start anyway" for a blocked issue. */
+  /**
+   * Starts a pair on an issue. `force` is "Start anyway" for a blocked issue.
+   * When every place is taken, the issue is queued instead (#100).
+   */
   'pairs.start': {
     arg: { projectId: string; issueKey: string; force?: boolean | undefined }
     result: StartResult
   }
+  /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
+  'pairs.remove': { arg: { projectId: string; pairId: string }; result: RemoveResult }
   /** Stops a pair. Its branch, checkout and pull request are left as they are. */
   'pairs.stop': {
     arg: { projectId: string; pairId: string }

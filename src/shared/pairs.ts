@@ -2,8 +2,12 @@
 // is the only kind of team, so the window says "pair"; the record itself holds
 // a list of agents, not a worker and a reviewer.
 
-/** starting: being set up. running: working. failed: could not start. stopped: stopped by you. */
-export type PairStatus = 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
+/**
+ * queued: waits for a place under "Pairs at once" (#100). starting: being set
+ * up. running: working. failed: could not start. stopped: stopped by you.
+ */
+export type PairStatus =
+  'queued' | 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
 
 /** What became of pressing Restart on an agent whose session stopped or is gone. */
 export type RestartResult =
@@ -60,6 +64,10 @@ export interface PairView {
   createdAt: number
   /** When it stopped, failed or merged. */
   endedAt: number | null
+  /** When it was queued (#100), or null for a pair that started at once. */
+  queuedAt: number | null
+  /** Its place in line while it is queued, 1 being next; otherwise null. */
+  place: number | null
 }
 
 export interface PairsView {
@@ -67,8 +75,22 @@ export interface PairsView {
   pairs: PairView[]
 }
 
-/** What pressing Start gave: started, or the reason it was refused. */
-export type StartResult = { started: true; pairId: string } | { started: false; reason: string }
+/** What pressing Start gave: started, queued with its place in line (#100), or why it was refused. */
+export type StartResult =
+  | { started: true; pairId: string }
+  | { started: false; queued: true; pairId: string; place: number }
+  | { started: false; queued?: false; reason: string }
+
+/** A place in line as the window says it (#100): `1st in line`, `2nd in line`, `11th in line`. */
+export function placeInLine(place: number): string {
+  const lastTwo = place % 100
+  const suffix =
+    lastTwo >= 11 && lastTwo <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th')
+  return `${place}${suffix} in line`
+}
+
+/** What pressing Remove on a queued pair gave (#100). */
+export type RemoveResult = { removed: true } | { removed: false; reason: string }
 
 /** What an agent in a pair is doing or waiting for, as its badge says it. */
 export type AgentState =

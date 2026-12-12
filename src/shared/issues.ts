@@ -37,13 +37,15 @@ export interface IssueRow {
   pullRequest: { number: number; url: string } | null
   /** From the "Blocked by" lines in its body. */
   blockers: BlockerView[]
-  /** The pair working on it, or the last one, if it failed or was stopped. */
+  /** The pair working on it or waiting to, or the last one, if it failed or was stopped. */
   pair: {
     id: string
     status: PairStatus
     error: string | null
     /** Merged a while ago, yet the issue is still open (design section 11, step 7). */
     stillOpenAfterMerge: boolean
+    /** Its place in line while it is queued, 1 being next (#100); otherwise null. */
+    place: number | null
   } | null
 }
 
@@ -89,11 +91,16 @@ export interface IssueListView {
   repos: RepoIssuesStatus[]
   /** A pair is working on it (design section 8). */
   running: IssueRow[]
+  /** A pair waits its turn for it, in line, the next one first (#100). */
+  queued: IssueRow[]
   ready: IssueRow[]
   /** At least one blocker is open. */
   blocked: IssueRow[]
   hasOpenPr: IssueRow[]
-  /** The project's label filter. The groups above hold only what it shows; Running is never filtered. */
+  /**
+   * The project's label filter. The groups above hold only what it shows;
+   * Running and Queued are never filtered.
+   */
   filter: LabelFilter
   /** Every label on the listed open issues and every label in the filter, by name. */
   labels: LabelChoice[]

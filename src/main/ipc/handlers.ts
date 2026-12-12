@@ -319,6 +319,16 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         return pairs.stop(projectId, pairId)
       }
     },
+    'pairs.remove': {
+      arg: z.strictObject({
+        projectId: projectArg.shape.id,
+        pairId: z.string().regex(/^pair-\d{1,9}$/)
+      }),
+      handle: ({ projectId, pairId }) => {
+        requireProject(projects, projectId)
+        return pairs.remove(projectId, pairId)
+      }
+    },
     'pairs.merge': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
