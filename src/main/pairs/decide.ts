@@ -1,11 +1,12 @@
 // The reconciler's decisions: design section 11. Pure: it takes what is known
 // and returns actions; the executor in service.ts carries them out. This
 // covers step 1, starting a pair, or queueing it when every place is taken
-// (#100); starting queued pairs as places free up; and stopping or removing
-// one.
+// (#100); queueing a blocked issue to wait for its blockers, with "Start when
+// unblocked" (#117); starting queued pairs as places free up; and stopping or
+// removing one.
 
-import { parseIssueKey } from '../../shared/issues'
-import type { PairStatus } from '../../shared/pairs'
+import { issueRef, parseIssueKey } from '../../shared/issues'
+import { joinAnd, type PairStatus } from '../../shared/pairs'
 
 export interface IssueFacts {
   /** The issue's open blockers, as issue keys. */
@@ -21,6 +22,13 @@ export interface PairFacts {
   queuedAt?: number | null
   /** It was queued with "Start anyway", so an open blocker does not keep it from starting. */
   startAnyway?: boolean
+  /**
+   * While it waits for its blockers (#117): its open blockers, as issue keys.
+   * Null or left out for a pair that does not wait.
+   */
+  waitsFor?: string[] | null
+  /** When it stopped, failed or merged; null or left out until then. */
+  endedAt?: number | null
 }
 
 export interface ReconcileState {
@@ -35,8 +43,17 @@ export interface ReconcileState {
    * list not loaded yet would send every queued pair away as not in the list.
    */
   issuesKnown: boolean
-  /** Start requests in the order they came. `force` is "Start anyway". */
-  starts: { requestId: string; issueKey: string; force: boolean }[]
+  /**
+   * When the issue list was last read in full: every issue state in it was
+   * read after this. Null or left out when that is not known. A blocker whose
+   * pair merged after it may have closed with the merge (#117).
+   */
+  listedAt?: number | null
+  /**
+   * Start requests in the order they came. `force` is "Start anyway", and
+   * `whenUnblocked` is "Start when unblocked" (#117).
+   */
+  starts: { requestId: string; issueKey: string; force: boolean; whenUnblocked?: boolean }[]
   stops: { requestId: string; pairId: string }[]
   /** Remove requests for queued pairs. */
   removes: { requestId: string; pairId: string }[]
@@ -46,6 +63,8 @@ export type Action =
   | { type: 'start-pair'; requestId: string; issueKey: string }
   /** Every place is taken: the issue waits its turn, at `place` in line (1 is next). */
   | { type: 'queue-pair'; requestId: string; issueKey: string; force: boolean; place: number }
+  /** "Start when unblocked" (#117): the issue waits for its open blockers, with no place in line. */
+  | { type: 'wait-pair'; requestId: string; issueKey: string; waitsFor: string[] }
   | { type: 'refuse-start'; requestId: string; issueKey: string; reason: string }
   | { type: 'stop-pair'; requestId: string; pairId: string }
   | { type: 'refuse-stop'; requestId: string; pairId: string; reason: string }
@@ -55,6 +74,10 @@ export type Action =
   | { type: 'start-queued'; pairId: string; issueKey: string }
   /** A queued pair whose issue can no longer start leaves the queue, with why. */
   | { type: 'leave-queue'; pairId: string; issueKey: string; reason: string }
+  /** A waiting pair's open blockers changed, and a pair still works on each of them (#117). */
+  | { type: 'keep-waiting'; pairId: string; issueKey: string; waitsFor: string[] }
+  /** A waiting pair's blockers are all closed: it joins the line, by when it was first queued (#117). */
+  | { type: 'move-on'; pairId: string; issueKey: string }
 
 /** What becomes of a queued pair whose turn it is. */
 export type QueueTurn = Extract<Action, { type: 'start-queued' | 'leave-queue' }>
@@ -66,6 +89,8 @@ const ACTIVE: readonly PairStatus[] = ['starting', 'running']
  * checkout that is still being released.
  */
 const HOLDS_A_PLACE: readonly PairStatus[] = [...ACTIVE, 'merged']
+/** A pair with one of these works on its issue, so an issue it blocks can wait for it (#117). */
+const WORKS_ON: readonly PairStatus[] = [...ACTIVE, 'queued']
 
 export function decide(state: ReconcileState): Action[] {
   const actions: Action[] = []
@@ -92,30 +117,76 @@ export function decide(state: ReconcileState): Action[] {
     }
   }
 
-  const active = state.pairs.filter(
-    (pair) => ACTIVE.includes(pair.status) && !stopping.has(pair.id)
-  )
-  let running = state.pairs.filter(
+  const pairs = state.pairs.filter((pair) => !removing.has(pair.id))
+  const active = pairs.filter((pair) => ACTIVE.includes(pair.status) && !stopping.has(pair.id))
+  let running = pairs.filter(
     (pair) => HOLDS_A_PLACE.includes(pair.status) && !stopping.has(pair.id)
   ).length
   const busy = new Set(active.map((pair) => pair.issueKey))
+  const listedAt = state.listedAt ?? null
+  // What works on each issue once this run's stops and removes are done.
+  const worked = workedOn(
+    pairs.filter((pair) => !stopping.has(pair.id)),
+    listedAt
+  )
 
-  // Those already in line go first: a place freed in this run is theirs.
-  let waiting = queueOrder(state.pairs.filter((pair) => !removing.has(pair.id)))
+  let line = queueOrder(pairs)
+  let waiting = pairs.filter(isWaiting)
   if (state.issuesKnown) {
-    const turns = nextFromQueue({ free: state.cap - running, queue: waiting, issues: state.issues })
+    // Those waiting for their blockers first (#117). One whose blockers all
+    // closed joins the line by when it was first queued. A chain leaves link
+    // by link: a pair waiting for one that leaves now leaves in the next pass,
+    // which the executor runs at once.
+    const movedOn: PairFacts[] = []
+    const leaving = new Set<string>()
+    const stillWaiting: PairFacts[] = []
+    for (const pair of waiting) {
+      const fate = waitingFate(pair, state.issues.get(pair.issueKey), worked)
+      if (fate.fate === 'move-on') {
+        actions.push({ type: 'move-on', pairId: pair.id, issueKey: pair.issueKey })
+        movedOn.push({ ...pair, waitsFor: null })
+      } else if (fate.fate === 'leave') {
+        leaving.add(pair.issueKey)
+        actions.push({
+          type: 'leave-queue',
+          pairId: pair.id,
+          issueKey: pair.issueKey,
+          reason: fate.reason
+        })
+      } else {
+        stillWaiting.push(pair)
+        if (!sameKeys(fate.waitsFor, pair.waitsFor ?? [])) {
+          actions.push({
+            type: 'keep-waiting',
+            pairId: pair.id,
+            issueKey: pair.issueKey,
+            waitsFor: fate.waitsFor
+          })
+        }
+      }
+    }
+    waiting = stillWaiting
+
+    // Those already in line go first: a place freed in this run is theirs.
+    line = queueOrder([...line, ...movedOn])
+    const turns = nextFromQueue({ free: state.cap - running, queue: line, issues: state.issues })
     actions.push(...turns)
     for (const turn of turns) {
-      if (turn.type !== 'start-queued') continue
+      if (turn.type !== 'start-queued') {
+        leaving.add(turn.issueKey)
+        continue
+      }
       running++
       busy.add(turn.issueKey)
     }
     const moved = new Set(turns.map((turn) => turn.pairId))
-    waiting = waiting.filter((pair) => !moved.has(pair.id))
+    line = line.filter((pair) => !moved.has(pair.id))
+    for (const key of leaving) worked.delete(key)
   }
-  const queued = new Set(waiting.map((pair) => pair.issueKey))
+  const queued = new Set(line.map((pair) => pair.issueKey))
+  const waitingFor = new Set(waiting.map((pair) => pair.issueKey))
 
-  for (const { requestId, issueKey, force } of state.starts) {
+  for (const { requestId, issueKey, force, whenUnblocked } of state.starts) {
     const refuse = (reason: string): void => {
       actions.push({ type: 'refuse-start', requestId, issueKey, reason })
     }
@@ -128,13 +199,25 @@ export function decide(state: ReconcileState): Action[] {
       refuse(`A pair is already working on ${issueKey}.`)
       continue
     }
-    if (queued.has(issueKey)) {
+    if (queued.has(issueKey) || waitingFor.has(issueKey)) {
       refuse(`#${parseIssueKey(issueKey)?.number ?? issueKey} is already queued.`)
       continue
     }
-    const refusal = startRefusal(issueKey, issue, force)
+    // "Start when unblocked" waits for the open blockers instead (#117).
+    // "Start anyway" ignores them, and with none open it is a plain start.
+    const waitsFor = whenUnblocked && !force ? [...issue.openBlockers] : []
+    const refusal =
+      startRefusal(issueKey, issue, force || waitsFor.length > 0) ??
+      (waitsFor.length > 0 ? whenUnblockedRefusal(issueKey, waitsFor, worked) : null)
     if (refusal) {
       refuse(refusal)
+      continue
+    }
+    worked.add(issueKey)
+    if (waitsFor.length > 0) {
+      // It takes no place and holds no one up until its blockers close.
+      waitingFor.add(issueKey)
+      actions.push({ type: 'wait-pair', requestId, issueKey, waitsFor })
     } else if (running < state.cap && queued.size === 0) {
       running++
       busy.add(issueKey)
@@ -146,6 +229,81 @@ export function decide(state: ReconcileState): Action[] {
     }
   }
   return actions
+}
+
+/**
+ * The issues a pair works on (#117): one starting, running, queued, or waiting
+ * for its own blockers, so a chain can be queued link by link. A pair that
+ * merged counts until the issue list has been read after the merge, since its
+ * issue may have closed with it; after that, an issue still open has no pair
+ * working on it.
+ */
+export function workedOn(
+  pairs: readonly Pick<PairFacts, 'issueKey' | 'status' | 'endedAt'>[],
+  listedAt: number | null
+): Set<string> {
+  const worked = new Set<string>()
+  for (const pair of pairs) {
+    const endedAt = pair.endedAt ?? null
+    const mergedSinceListed =
+      (pair.status === 'merged' || pair.status === 'done') &&
+      (endedAt === null || listedAt === null || endedAt >= listedAt)
+    if (WORKS_ON.includes(pair.status) || mergedSinceListed) worked.add(pair.issueKey)
+  }
+  return worked
+}
+
+/**
+ * Why "Start when unblocked" cannot queue an issue to wait for its open
+ * blockers, or null (#117): a pair must work on each of them, as `workedOn`
+ * says. It names every open blocker that has none, so you see what to start
+ * or queue first.
+ */
+export function whenUnblockedRefusal(
+  issueKey: string,
+  openBlockers: readonly string[],
+  worked: ReadonlySet<string>
+): string | null {
+  const missing = openBlockers.filter((key) => key === issueKey || !worked.has(key))
+  if (missing.length === 0) return null
+  const refs = missing.map((key) => issueRef(key, issueKey))
+  return `${joinAnd(refs)} ${missing.length === 1 ? 'is' : 'are'} not running or queued.`
+}
+
+/** What becomes of a pair waiting for its blockers (#117). */
+export type WaitingFate =
+  { fate: 'wait'; waitsFor: string[] } | { fate: 'move-on' } | { fate: 'leave'; reason: string }
+
+/**
+ * Whether a pair waiting for its blockers keeps waiting, moves on, or leaves
+ * the queue (#117). Once none of its blockers is open, it moves on to the
+ * line. It keeps waiting while a pair works on each open blocker, also one
+ * that opened while it waited. Once an open blocker has none, it leaves,
+ * naming that blocker. One whose own issue left the list leaves as a queued
+ * pair would.
+ */
+export function waitingFate(
+  pair: Pick<PairFacts, 'issueKey'>,
+  issue: IssueFacts | undefined,
+  worked: ReadonlySet<string>
+): WaitingFate {
+  if (!issue) return { fate: 'leave', reason: `${pair.issueKey} is no longer in the issue list.` }
+  if (issue.openBlockers.length === 0) return { fate: 'move-on' }
+  const alone = issue.openBlockers.filter((key) => key === pair.issueKey || !worked.has(key))
+  if (alone.length > 0) {
+    const refs = alone.map((key) => issueRef(key, pair.issueKey))
+    const one = alone.length === 1
+    return {
+      fate: 'leave',
+      reason: `${joinAnd(refs)} ${one ? 'is' : 'are'} still open, but no pair works on ${one ? 'it' : 'them'}.`
+    }
+  }
+  return { fate: 'wait', waitsFor: [...issue.openBlockers] }
+}
+
+/** A queued pair that waits for its blockers (#117), with no place in line. */
+export function isWaiting(pair: Pick<PairFacts, 'status' | 'waitsFor'>): boolean {
+  return pair.status === 'queued' && (pair.waitsFor ?? null) !== null
 }
 
 /**
@@ -193,21 +351,46 @@ export function nextFromQueue(input: {
 
 /**
  * The queued pairs in line, the next one first: by when each was queued, and
- * pairs queued in the same moment by the order they came in.
+ * pairs queued in the same moment by the order they came in. A pair waiting
+ * for its blockers is not in line (#117): it joins it, by when it was first
+ * queued, once they are closed.
  */
-export function queueOrder<T extends Pick<PairFacts, 'id' | 'status' | 'queuedAt'>>(
+export function queueOrder<T extends Pick<PairFacts, 'id' | 'status' | 'queuedAt' | 'waitsFor'>>(
   pairs: readonly T[]
 ): T[] {
-  return pairs
-    .filter((pair) => pair.status === 'queued')
-    .sort((a, b) => (a.queuedAt ?? 0) - (b.queuedAt ?? 0) || idNumber(a.id) - idNumber(b.id))
+  return pairs.filter((pair) => pair.status === 'queued' && !isWaiting(pair)).sort(byQueued)
 }
 
-/** Each queued pair's place in line by its id, 1 being next. */
+/** Each queued pair's place in line by its id, 1 being next. Waiting pairs have none (#117). */
 export function queuePlaces(
-  pairs: readonly Pick<PairFacts, 'id' | 'status' | 'queuedAt'>[]
+  pairs: readonly Pick<PairFacts, 'id' | 'status' | 'queuedAt' | 'waitsFor'>[]
 ): Map<string, number> {
   return new Map(queueOrder(pairs).map((pair, index) => [pair.id, index + 1]))
+}
+
+/**
+ * The pairs listed under Queued, in order: those in line, the next one first;
+ * then those waiting for their blockers, by when each was queued (#117); then
+ * those that left the queue without starting, by when each left.
+ */
+export function queueListing<
+  T extends Pick<PairFacts, 'id' | 'status' | 'queuedAt' | 'waitsFor' | 'endedAt'>
+>(pairs: readonly T[]): T[] {
+  const left = pairs
+    .filter((pair) => pair.status !== 'queued' && removable(pair))
+    .sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0) || idNumber(a.id) - idNumber(b.id))
+  return [...queueOrder(pairs), ...pairs.filter(isWaiting).sort(byQueued), ...left]
+}
+
+function byQueued(
+  a: Pick<PairFacts, 'id' | 'queuedAt'>,
+  b: Pick<PairFacts, 'id' | 'queuedAt'>
+): number {
+  return (a.queuedAt ?? 0) - (b.queuedAt ?? 0) || idNumber(a.id) - idNumber(b.id)
+}
+
+function sameKeys(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((key, index) => key === b[index])
 }
 
 /**

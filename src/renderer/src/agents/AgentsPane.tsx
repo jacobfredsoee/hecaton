@@ -8,7 +8,7 @@ import {
   type PairAgentsView,
   type QueuedPairView
 } from '../../../shared/agents'
-import { placeInLine } from '../../../shared/pairs'
+import { placeInLine, waitsForText } from '../../../shared/pairs'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
@@ -465,9 +465,10 @@ function PairGroup({
 }
 
 /**
- * The pairs waiting their turn (#100), in line, below the running pairs, and
- * those that left the queue without starting, with why. Nothing of them runs,
- * so Remove takes one away with no confirmation.
+ * The pairs waiting their turn (#100), in line, below the running pairs; then
+ * those waiting for their blockers, with the blockers (#117); then those that
+ * left the queue without starting, with why. Nothing of them runs, so Remove
+ * takes one away with no confirmation.
  */
 function QueuedPairs({
   projectId,
@@ -507,7 +508,11 @@ function QueuedPair({ projectId, pair }: { projectId: string; pair: QueuedPairVi
           #{pair.issueNumber} {pair.title}
         </span>
         <span className="queued-place">
-          {pair.place !== null ? placeInLine(pair.place) : 'not started'}
+          {pair.place !== null
+            ? placeInLine(pair.place)
+            : pair.waitsFor
+              ? waitsForText(pair.issueKey, pair.waitsFor)
+              : 'not started'}
         </span>
         <button type="button" onClick={() => void remove()}>
           Remove

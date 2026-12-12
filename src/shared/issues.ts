@@ -13,6 +13,16 @@ export function parseIssueKey(key: string): { owner: string; repo: string; numbe
   return { owner: match[1] ?? '', repo: match[2] ?? '', number: Number(match[3]) }
 }
 
+/**
+ * An issue as text next to another issue `from`: `#12` in the same repo, and
+ * `owner/name#12` in another.
+ */
+export function issueRef(key: IssueKey, from: IssueKey): string {
+  const parsed = parseIssueKey(from)
+  const repo = parsed ? `${parsed.owner}/${parsed.repo}#` : null
+  return repo !== null && key.startsWith(repo) ? `#${key.slice(repo.length)}` : key
+}
+
 /** An issue another issue is blocked by. */
 export interface BlockerView {
   key: IssueKey
@@ -46,7 +56,15 @@ export interface IssueRow {
     stillOpenAfterMerge: boolean
     /** Its place in line while it is queued, 1 being next (#100); otherwise null. */
     place: number | null
+    /** While it waits for its blockers (#117), with no place in line: its open blockers. Otherwise null. */
+    waitsFor: string[] | null
   } | null
+  /**
+   * For a blocked issue (#117): whether "Start when unblocked" can queue it,
+   * and if not, why, naming the open blockers no pair works on. Null for an
+   * issue that is not blocked.
+   */
+  startWhenUnblocked: { allowed: true } | { allowed: false; reason: string } | null
 }
 
 export type ForgeErrorKind =
@@ -91,7 +109,10 @@ export interface IssueListView {
   repos: RepoIssuesStatus[]
   /** A pair is working on it (design section 8). */
   running: IssueRow[]
-  /** A pair waits its turn for it, in line, the next one first (#100). */
+  /**
+   * A pair waits its turn for it, in line, the next one first (#100), then
+   * those waiting for their blockers (#117).
+   */
   queued: IssueRow[]
   ready: IssueRow[]
   /** At least one blocker is open. */

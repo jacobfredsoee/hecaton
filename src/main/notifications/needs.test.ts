@@ -223,6 +223,7 @@ describe('listNeeds', () => {
         issueNumber: 4,
         title: 'Check-in',
         place: 1,
+        waitsFor: null,
         error: null
       },
       {
@@ -232,7 +233,19 @@ describe('listNeeds', () => {
         issueNumber: 5,
         title: 'Detailed map',
         place: null,
+        waitsFor: null,
         error: 'An open pull request already closes o/app#5.'
+      },
+      // Waiting for its blockers (#117) needs no one.
+      {
+        pairId: 'pair-4',
+        issueKey: 'o/app#6',
+        repo: 'o/app',
+        issueNumber: 6,
+        title: 'Next link',
+        place: null,
+        waitsFor: ['o/app#4'],
+        error: null
       }
     ]
     expect(listNeeds(project({ ...view([]), queued }))).toEqual([

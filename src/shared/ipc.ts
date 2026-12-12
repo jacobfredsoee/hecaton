@@ -134,9 +134,16 @@ export interface Requests {
   /**
    * Starts a pair on an issue. `force` is "Start anyway" for a blocked issue.
    * When every place is taken, the issue is queued instead (#100).
+   * `whenUnblocked` is "Start when unblocked" for a blocked issue: it is queued
+   * to wait for its open blockers (#117).
    */
   'pairs.start': {
-    arg: { projectId: string; issueKey: string; force?: boolean | undefined }
+    arg: {
+      projectId: string
+      issueKey: string
+      force?: boolean | undefined
+      whenUnblocked?: boolean | undefined
+    }
     result: StartResult
   }
   /** Takes a queued pair out of the queue, or one that left it without starting (#100). */

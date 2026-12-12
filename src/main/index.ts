@@ -15,7 +15,7 @@ import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
-import { removable } from './pairs/decide'
+import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
 import { IssueListService } from './forge/issue-list'
@@ -234,7 +234,8 @@ void app.whenReady().then(async () => {
     for (const project of registry.projects?.state().projects ?? []) {
       void pairService.records(project.id).then((records) => {
         follower.sync(project.id, records)
-        // A queued pair is checked against the list when its turn comes (#100).
+        // A queued pair is checked against the list when its turn comes (#100),
+        // and a waiting one as its blockers close (#117).
         refreshIssuesIfDue(
           project.id,
           'tick',
@@ -267,9 +268,16 @@ void app.whenReady().then(async () => {
         status: pair.status,
         error: pair.error,
         mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null,
-        place: pair.place
+        place: pair.place,
+        queuedAt: pair.queuedAt,
+        waitsFor: pair.waitsFor
       })),
     redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
+    // Whether a blocked issue can wait for its blockers: a pair must work on each (#117).
+    whenUnblocked: (projectId, issueKey, openBlockers) =>
+      services.pairs
+        ? services.pairs.whenUnblockedRefusal(projectId, issueKey, openBlockers)
+        : 'Pairs are not ready yet.',
     onChange: (view) => {
       emitEvent('issues.changed', view)
       // Blockers may have closed: the merge gates, and auto-merge, look again.
@@ -320,23 +328,19 @@ void app.whenReady().then(async () => {
           merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
           autoMerge: pair.autoMerge
         })),
-    // Those waiting their turn, in line, then those that left the queue without starting (#100).
+    // Those waiting their turn, in line (#100), then those waiting for their
+    // blockers (#117), then those that left the queue without starting.
     queuedPairs: (projectId) =>
-      pairsOf(projectId)
-        .filter(removable)
-        .sort(
-          (a, b) =>
-            (a.place ?? Infinity) - (b.place ?? Infinity) || (a.endedAt ?? 0) - (b.endedAt ?? 0)
-        )
-        .map((pair) => ({
-          pairId: pair.id,
-          issueKey: pair.issueKey,
-          repo: pair.repo,
-          issueNumber: pair.issueNumber,
-          title: pair.title,
-          place: pair.place,
-          error: pair.status === 'failed' ? pair.error : null
-        })),
+      queueListing(pairsOf(projectId)).map((pair) => ({
+        pairId: pair.id,
+        issueKey: pair.issueKey,
+        repo: pair.repo,
+        issueNumber: pair.issueNumber,
+        title: pair.title,
+        place: pair.place,
+        waitsFor: pair.waitsFor,
+        error: pair.status === 'failed' ? pair.error : null
+      })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {
       reconcileAll()
@@ -361,6 +365,7 @@ void app.whenReady().then(async () => {
     // Every issue, not only what the window's label filter shows (#76).
     issues: (projectId) => issuesForPairs(issues.groups(projectId)),
     issuesKnown: (projectId) => issues.settled(projectId),
+    issuesListedAt: (projectId) => issues.listedAt(projectId),
     reportRuntime,
     forge,
     events: (projectId, pairId) => follower.events(projectId, pairId),
@@ -374,6 +379,8 @@ void app.whenReady().then(async () => {
     resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),
     // A cleaned-up pair's issue should be closed now, and a red repo shows on its issues.
     onRepoHealth: (projectId) => void issues.refresh(projectId),
+    // So does a merged pair's, at once, so the next link in a chain does not wait (#117).
+    onMerged: (projectId) => void issues.refresh(projectId),
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)

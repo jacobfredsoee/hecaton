@@ -830,6 +830,24 @@ body,
   flex-shrink: 0;
 }
 
+.issue-start:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* A blocked issue's two starts (#117), under its blockers, right-aligned. */
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.issue-actions .issue-start {
+  margin-left: 0;
+}
+
 .issue-running {
   margin-left: auto;
   color: var(--accent);

@@ -4,7 +4,7 @@ import { ActivityService } from '../projects/activity'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
@@ -134,7 +134,7 @@ function setup(
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started, forge, issues, runner, agents, projects }
+  return { request, started: fake.started, forge, issues, runner, agents, projects, pairs }
 }
 
 describe('app.getInfo', () => {
@@ -584,6 +584,23 @@ describe('pair requests', () => {
       ok: true,
       value: { projectId: 'app', pairs: [] }
     })
+  })
+
+  it('passes Start anyway and Start when unblocked on to the pairs (#117)', async () => {
+    const { request, pairs } = setup()
+    await request('projects.add')
+    const start = vi.spyOn(pairs, 'start')
+    await request('pairs.start', { projectId: 'app', issueKey: 'o/app#5', whenUnblocked: true })
+    await request('pairs.start', { projectId: 'app', issueKey: 'o/app#5', force: true })
+    await request('pairs.start', { projectId: 'app', issueKey: 'o/app#5' })
+    expect(start.mock.calls).toEqual([
+      ['app', 'o/app#5', false, true],
+      ['app', 'o/app#5', true, false],
+      ['app', 'o/app#5', false, false]
+    ])
+    expect(
+      await request('pairs.start', { projectId: 'app', issueKey: 'o/app#5', whenUnblocked: 'yes' })
+    ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
   })
 
   it('refuses to start a pair on an issue that is not in the list, with the reason', async () => {

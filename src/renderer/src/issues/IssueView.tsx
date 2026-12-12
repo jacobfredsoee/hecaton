@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useId, useState, type JSX } from 'react'
 import { parseIssueKey, type IssueDetail, type IssueRow } from '../../../shared/issues'
 import {
   GROUP_TITLES,
@@ -7,6 +7,7 @@ import {
   StartConfirm,
   StartError,
   useIssueStart,
+  WhenUnblockedNote,
   type IssueStart
 } from './IssueParts'
 import { Markdown } from './markdown'
@@ -25,6 +26,7 @@ interface IssueViewProps {
 export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX.Element {
   const { detail, shown } = useIssueDetail(projectId, issueKey)
   const start = useIssueStart(projectId, issueKey)
+  const whyId = useId()
   const parsed = parseIssueKey(issueKey)
   const row = detail?.state === 'open' ? detail.row : shown
   const url =
@@ -39,7 +41,7 @@ export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX
         </h3>
         <div className="issue-view-actions">
           {detail?.state === 'open' ? (
-            <StartAction group={detail.group} row={detail.row} start={start} />
+            <StartAction group={detail.group} row={detail.row} start={start} whyId={whyId} />
           ) : null}
           {url ? (
             // Opened in the system browser, like every other link (design section 18).
@@ -63,17 +65,19 @@ export function IssueView({ projectId, issueKey, onClose }: IssueViewProps): JSX
           This issue is no longer in the issue list.
         </p>
       ) : null}
-      {detail?.state === 'open' ? <OpenIssue detail={detail} start={start} /> : null}
+      {detail?.state === 'open' ? <OpenIssue detail={detail} start={start} whyId={whyId} /> : null}
     </article>
   )
 }
 
 function OpenIssue({
   detail,
-  start
+  start,
+  whyId
 }: {
   detail: Extract<IssueDetail, { state: 'open' }>
   start: IssueStart
+  whyId: string
 }): JSX.Element {
   const { row } = detail
   return (
@@ -93,6 +97,7 @@ function OpenIssue({
         ) : null}
       </div>
       <IssueBlockers row={row} />
+      {detail.group === 'blocked' ? <WhenUnblockedNote row={row} id={whyId} /> : null}
       <StartConfirm row={row} start={start} />
       <StartError row={row} start={start} />
       <section className="issue-view-body" aria-label="Description">

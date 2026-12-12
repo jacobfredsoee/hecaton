@@ -3,6 +3,8 @@
 // assignment it was started from, so it is not shaped for exactly two. A pair
 // that waits its turn is a record too (#100): queued, with no slot, branch or
 // agents until it starts, so the queue survives a restart in the same order.
+// So is one that waits for its blockers (#117): queued, with the blockers it
+// waits for.
 
 import { z } from 'zod'
 import type { PairView } from '../../shared/pairs'
@@ -71,7 +73,13 @@ const recordSchema = z.object({
   /** When it was queued (#100); null for a pair that started at once. Kept once it starts. */
   queuedAt: z.number().nullable().default(null),
   /** Queued with "Start anyway", so an open blocker does not keep it from starting (#100). */
-  startAnyway: z.boolean().default(false)
+  startAnyway: z.boolean().default(false),
+  /**
+   * Queued with "Start when unblocked" and waiting for its blockers (#117):
+   * its open blockers, as issue keys. Null when it does not wait: it is in
+   * line, or never waited, or its blockers closed.
+   */
+  waitsFor: z.array(z.string()).nullable().default(null)
 })
 
 const fileSchema = z.object({
@@ -104,6 +112,7 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
     endedAt: pair.endedAt,
     queuedAt: pair.queuedAt,
     place,
+    waitsFor: pair.status === 'queued' ? pair.waitsFor : null,
     branch: pair.branch,
     agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model }) => ({
       id,
