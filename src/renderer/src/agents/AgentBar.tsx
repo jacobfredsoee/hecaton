@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { AGENT_TYPES, type AgentIcon, type BarAgentType } from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
 import type { ProjectView } from '../../../shared/projects'
+import { KeepAwakeToggle } from '../keep-awake/KeepAwakeToggle'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import type { AgentStarter } from './useAgentStarter'
@@ -19,8 +20,8 @@ const STARTS_ON = 'Starts on the model and effort chosen below.'
 /**
  * The bar under the project tabs (#113): an icon per agent type at its left,
  * each with its model and effort under it. A click on an icon starts a fresh
- * agent of that type in the selected project. Its right end is kept for
- * toggles.
+ * agent of that type in the selected project. Its right end holds the
+ * toggles for the whole app: keep awake (#114).
  */
 export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
   return (
@@ -35,6 +36,9 @@ export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
             starter={starter}
           />
         ))}
+      </div>
+      <div className="bar-toggles">
+        <KeepAwakeToggle />
       </div>
     </section>
   )

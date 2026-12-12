@@ -7,6 +7,7 @@ describe('appPaths', () => {
   it('lays out the data folder as in design section 6', () => {
     expect(paths.projectsFile).toBe('/data/projects.json')
     expect(paths.layoutFile).toBe('/data/layout.json')
+    expect(paths.keepAwakeFile).toBe('/data/keep-awake.json')
     expect(paths.logsDir).toBe('/data/logs')
     expect(paths.pairsFile('memini')).toBe('/data/pairs/memini.json')
     expect(paths.eventsDir('memini')).toBe('/data/events/memini')

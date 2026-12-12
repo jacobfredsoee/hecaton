@@ -5,8 +5,9 @@
 
 import type { AgentTypeId } from './agent-types'
 import type { Effort } from './effort'
+import type { KeepAwakeView } from './keep-awake'
 import type { UsageView } from './usage'
-import type { PaneWidths } from './layout'
+import type { Layout, PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
@@ -120,6 +121,16 @@ export interface Requests {
     arg: { projectId: string; model?: string; effort?: Effort }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
+  /**
+   * Talk about it (#123): starts a talk about the issue, a chat whose first
+   * prompt points it at the issue by its key, or returns the talk the issue
+   * already has. The main process decides which. When Claude Code does not
+   * trust the folder, `trustTerminalId` is a terminal asking to trust it.
+   */
+  'agents.talk': {
+    arg: { projectId: string; issueKey: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
+  }
   /** Starts an agent with one of your own roles (#34), on the model and effort chosen for it, if any (#39, #103). */
   'agents.newRole': {
     arg: { projectId: string; role: string; model?: string; effort?: Effort }
@@ -186,10 +197,22 @@ export interface Requests {
     arg: { projectId: string; pairId: string; on: boolean }
     result: { changed: boolean }
   }
-  /** The chosen widths of the agents pane and the issue list (#75). One layout for the whole app. */
-  'layout.get': { arg: undefined; result: PaneWidths }
+  /**
+   * The chosen widths of the agents pane and the issue list (#75), and whether
+   * the project box is open (#126). One layout for the whole app.
+   */
+  'layout.get': { arg: undefined; result: Layout }
   /** Keeps new chosen widths for the side panes. Returns what was kept. */
   'layout.setPaneWidths': { arg: PaneWidths; result: PaneWidths }
+  /** Keeps whether the project box shows its repos (#126). Returns what was kept. */
+  'layout.setProjectBoxOpen': { arg: { open: boolean }; result: boolean }
+  /** Whether the Mac is kept awake, and whether it can be (#114). One toggle for the whole app. */
+  'keepAwake.get': { arg: undefined; result: KeepAwakeView }
+  /**
+   * Turns keep awake on or off, and keeps that across a restart. Resolves once
+   * the process runs, or has stopped. Fails where it is not supported.
+   */
+  'keepAwake.set': { arg: { on: boolean }; result: KeepAwakeView }
 }
 
 export interface OpenTerminalArg {
@@ -242,6 +265,8 @@ export interface Events {
   'activity.changed': ActivityView
   /** The usage limits, whenever they change. */
   'usage.changed': UsageView
+  /** Keep awake, whenever it turns on or off, also when its process ends by itself (#114). */
+  'keepAwake.changed': KeepAwakeView
   /** A notification was clicked: show this agent's terminal. Its project is selected already. */
   'needs.open': { projectId: string; sessionId: string | null }
 }

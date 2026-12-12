@@ -279,6 +279,60 @@ body,
   }
 }
 
+/* The agent bar's right end: toggles for the whole app, such as keep awake (#114). */
+.bar-toggles {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bar-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.bar-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bar-toggle svg .filled {
+  fill: currentColor;
+}
+
+/* On: full-strength, on the selection's background with an accent outline. The icon's shape says it too. */
+.bar-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+.bar-toggle:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.bar-toggle[aria-busy='true'] {
+  cursor: progress;
+}
+
+.bar-toggle[aria-busy='true'] svg {
+  opacity: 0.4;
+}
+
 .project-box {
   flex-shrink: 0;
   /* A project with many repos does not push the issue list out of the pane. */
@@ -297,6 +351,49 @@ body,
   gap: 8px;
 }
 
+/* The arrow that opens and closes the box (#126): right when collapsed, down when open. */
+.project-box-toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  margin-right: -4px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.project-box-toggle:hover {
+  color: var(--text);
+}
+
+.project-box-toggle svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.project-box-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+/* What is wrong, on the collapsed line, so it is not hidden (#126). It wraps rather than scrolling sideways. */
+.project-box-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--warning);
+}
+
 /*
  * A long path is cut at the start, so its end (the project's own folder) stays
  * in sight: this element is right-to-left, so it overflows on the left, and the path
@@ -304,13 +401,16 @@ body,
  */
 .project-folder {
   flex: 1 1 0;
-  min-width: 0;
+  /* Next to a note on the collapsed line, some of the folder stays in sight. */
+  min-width: 3em;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   direction: rtl;
   text-align: left;
   color: var(--text-muted);
+  /* A click on it opens or closes the box, as the arrow does (#126). */
+  cursor: pointer;
 }
 
 .repo-list {

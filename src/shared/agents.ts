@@ -65,6 +65,8 @@ export interface AgentView {
   canChangeModel: boolean
   /** The sessions this one replaced when it was restarted on another model or effort, for the window to follow. */
   replaces?: string[]
+  /** For a talk (#123): the key of the issue it is about, `owner/repo#number`. */
+  talkAbout?: string
 }
 
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
@@ -111,12 +113,15 @@ export interface QueuedPairView {
 
 export interface AgentsView {
   projectId: string
-  /** Chats and agents started with your own roles whose session runs, listed above the pairs. */
+  /**
+   * Chats, talks (#123) and agents started with your own roles whose session
+   * runs, listed above the pairs.
+   */
   agents: AgentView[]
   /**
-   * Chats and agents started with your own roles whose session is stopped
-   * (#102). The window lists them under Done, before the done pairs, with
-   * Restart.
+   * Chats, talks and agents started with your own roles whose session is
+   * stopped (#102). The window lists them under Done, before the done pairs,
+   * with Restart.
    */
   stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
@@ -125,8 +130,12 @@ export interface AgentsView {
    * blockers (#117), then those that left the queue. Listed below the pairs.
    */
   queued: QueuedPairView[]
-  /** An interactive `claude` asking to trust a folder, before a chat can start there. */
-  trust: { folder: string; terminalId: string } | null
+  /**
+   * An interactive `claude` asking to trust a folder, before a chat can start
+   * there. `talk` is the issue key when what waits is a talk about it (#123),
+   * else null for a chat.
+   */
+  trust: { folder: string; terminalId: string; talk: string | null } | null
   /** What is missing for sessions to work. Null until checked. */
   problems: string[] | null
   /** The last thing that went wrong, such as a chat that could not start. */

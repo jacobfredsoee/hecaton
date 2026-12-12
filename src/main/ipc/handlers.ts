@@ -6,6 +6,7 @@ import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
+import type { KeepAwakeService } from '../keep-awake/service'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
 import type { ActivityService } from '../projects/activity'
@@ -43,6 +44,8 @@ export interface HandlerContext {
   usage: UsageService
   /** The chosen widths of the side panes (#75). */
   layout: LayoutStore
+  /** The keep-awake toggle (#114). */
+  keepAwake: KeepAwakeService
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
   /** The loaded roles, for choosing a model and effort per role. */
@@ -56,6 +59,8 @@ const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,6
 const modelArg = z.string().regex(MODEL_NAME)
 /** One of the effort levels (#103). */
 const effortArg = z.enum(EFFORT_LEVELS)
+/** `owner/repo#number`, and nothing else. A GitHub owner starts with a letter or digit. */
+const issueKeyArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/)
 const paneWidthsArg = z.strictObject({
   agents: z.number().int().min(MIN_PANE_WIDTHS.agents).max(MAX_PANE_WIDTH),
   issues: z.number().int().min(MIN_PANE_WIDTHS.issues).max(MAX_PANE_WIDTH)
@@ -76,7 +81,8 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout } = context
+  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout, keepAwake } =
+    context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -263,6 +269,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       handle: ({ projectId, model, effort }) =>
         withAgent(() => agents.newChat(projectId, { model: model ?? null, effort: effort ?? null }))
     },
+    'agents.talk': {
+      // Only the key: the prompt never takes the issue's title or description.
+      arg: z.strictObject({ projectId: projectArg.shape.id, issueKey: issueKeyArg }),
+      handle: ({ projectId, issueKey }) => withAgent(() => agents.talk(projectId, issueKey))
+    },
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
@@ -327,11 +338,28 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'layout.get': {
       arg: z.undefined(),
-      handle: () => layout.paneWidths()
+      handle: () => layout.layout()
     },
     'layout.setPaneWidths': {
       arg: paneWidthsArg,
       handle: (widths) => layout.setPaneWidths(widths)
+    },
+    'layout.setProjectBoxOpen': {
+      arg: z.strictObject({ open: z.boolean() }),
+      handle: ({ open }) => layout.setProjectBoxOpen(open)
+    },
+    'keepAwake.get': {
+      arg: z.undefined(),
+      handle: () => keepAwake.view()
+    },
+    'keepAwake.set': {
+      arg: z.strictObject({ on: z.boolean() }),
+      handle: ({ on }) => {
+        if (!keepAwake.view().supported) {
+          throw new IpcFailure('not-available', 'Keeping the computer awake needs macOS.')
+        }
+        return keepAwake.set(on)
+      }
     },
     'pairs.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),
@@ -344,8 +372,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'pairs.start': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
-        // owner/repo#number. A GitHub owner starts with a letter or digit.
-        issueKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/),
+        issueKey: issueKeyArg,
         force: z.boolean().optional(),
         whenUnblocked: z.boolean().optional()
       }),

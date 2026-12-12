@@ -374,7 +374,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 
 | Module | Responsibility |
 | --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment. |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment, keeping the Mac awake. |
 | `projects` | The project registry, repo discovery, per-project settings. |
 | `forge` | Interface `Forge` for issues, pull requests, checks, reviews, merging. One implementation: `GhCliForge`. |
 | `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
@@ -382,6 +382,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 | `events` | The event log: the report command, reading, following. |
 | `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
 | `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
+| `keep-awake` | The keep-awake toggle (#114): whether its process runs, and what is kept in `keep-awake.json`. |
 | `ipc` | The typed contract between main process and window. |
 
 **Rules**
@@ -393,6 +394,16 @@ Electron has two sides. The **main process** does all the work. The **window**
   session list and GitHub, and takes the next step. Running it twice does
   nothing extra. That is what makes restart recovery work.
 - The window holds no truth. It renders what the main process sends.
+
+**Keep awake (#114).** With the toggle on ([section 16](#16-the-window)),
+`platform` starts `caffeinate -i -w <the app's process id>`, found on the
+command PATH, with an argument array, and nothing else starts or stops it. `-i` stops the Mac from
+going to sleep when it is idle; the display can still turn off and lock. `-w`
+makes it end by itself when the app's process ends, so a crash or a forced
+quit never leaves the Mac kept awake. Off, or on a normal quit, the app stops
+it. `KeepAwakeService` in `keep-awake` holds the state: it reports on only
+once the process runs, and when the process ends without being stopped, the
+toggle turns off. The window sends on or off and draws what comes back.
 
 ## 6. Data on disk
 
@@ -412,11 +423,12 @@ end-to-end tests do.
 | Path | Content |
 | --- | --- |
 | `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
-| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list. |
+| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
+| `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). And the talks about issues (#123): session, session name, issue key, when it started, model and effort. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
@@ -468,6 +480,13 @@ one answered that already, and a stale answer can read as a key (#127). What
 no xterm had yet is answered: a terminal attached before the window first
 loads gets its answers from the first xterm, and so does output held while a
 reloaded page loads.
+
+**Keep awake across a restart (#114).** `keep-awake.json` says what the
+toggle shows, and changes when you turn it on or off, when `caffeinate` ends
+by itself, and when it cannot start. A quit is the exception: it ends the
+process and leaves the file as it is, so a toggle that was on when the app
+quit is turned on again when it starts. The pure `startsOnLaunch` decides,
+from the file and whether the computer can be kept awake.
 
 **Per-project settings**
 
@@ -626,7 +645,14 @@ run with the project's base folder as working directory.
   with one of your own roles: `hecaton-<project>-<role>-<n>`. Such agents are
   also recorded in `agents/<project>.json`, and the app lists, stops, removes
   or resumes one only when that record names its session, so a session that
-  merely has a matching name is never touched.
+  merely has a matching name is never touched. A talk about an issue (#123):
+  `hecaton-<project>-<repo>-<number>-talk`, named as a pair agent whose role is
+  `talk`, which is why no role may be named so ([section 13](#13-roles)). It
+  ends in a word, so it is never a chat's or an own-role agent's name, which
+  end in a number. Talks are recorded in `agents/<project>.json` too, and the
+  app touches a talk only when that record names its session and the
+  session's name is a talk's, as for your own roles. The pure
+  `talkSessionName` and `isTalkSessionName` decide.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
 - **State** comes from `claude agents --json --all`, polled every few seconds.
@@ -660,10 +686,10 @@ run with the project's base folder as working directory.
   reaches the sessions of an app started from the Dock. The same applies to
   `claude attach` and to the `claude` that asks you to trust a folder.
 
-**Stopped chats and role agents (#102).** A chat or an agent started with one
-of your roles whose session is stopped, by Stop in the app or in any other way,
-is listed under **Done** in the agents pane ([section 16](#16-the-window)), not
-with what runs.
+**Stopped chats and role agents (#102).** A chat, a talk (#123) or an agent
+started with one of your roles whose session is stopped, by Stop in the app or
+in any other way, is listed under **Done** in the agents pane
+([section 16](#16-the-window)), not with what runs.
 
 - **Restart** on it attaches, which resumes the session on the same
   conversation (section 4). It is back in the top list at once, as "starting"
@@ -695,6 +721,37 @@ Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
 `/rename`: that changes the session's own name (section 4), and the chat would
 drop out of the app. Agents started with your roles and pair agents keep the
 names the app gives them, for now.
+
+**Talks (#123).** **Talk about it** on the issue view
+([section 16](#16-the-window)) starts a talk: a chat, a session with no role in
+the project's base folder, whose first prompt points it at the issue. It is a
+stand-in for the interviewer of the roles round
+([section 21](#21-after-the-beta)), which this button can start instead once
+that role is defined.
+
+- The prompt is fixed app text with only the issue's key filled in, never its
+  title or description, and goes to `claude` as one item of the argument
+  array: "Read issue `<owner>/<repo>#<n>` on GitHub, with its comments and any
+  issues it links to. Then tell me in a few lines what it asks for and what
+  looks unclear or missing, and ask what I want to do with it. We may refine
+  it, split it, or just talk it through. Do not change the issue or file new
+  ones until I say so, and show me the change before you make it. Do not
+  change any files." The agent reads the issue itself with `gh`. The pure
+  `talkPrompt` refuses anything that is not a key.
+- It runs on your Claude Code default model and effort. **Model and effort**
+  changes it afterwards, as for any chat; the record follows it to its new
+  session.
+- One talk per issue. The main process decides: while the record names a
+  session that is listed, stopped or not, the button opens that one and starts
+  nothing. A talk removed with **Remove** is forgotten, and so is one whose
+  session was removed outside the app; the next click starts a new one. Two
+  clicks at once start one talk.
+- It is listed with the chats as "Talk #12", "Talk app#12" when the project has
+  several repos, with the same actions as a chat but **Rename**: **Model and
+  effort**, **Stop**, **Remove**, and **Restart** under Done. It survives a
+  restart of the app and a model change, like a chat.
+- A folder not trusted yet is asked about as for a chat; the button in the
+  agents pane then reads **Start talk**, and starts the talk.
 
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line
@@ -1150,9 +1207,10 @@ reviewer, then merge.
 **Your own roles** are files in `roles/` in the app's data folder. They appear
 under "New agent", and you start them and talk to them. In the beta they must
 be project roles that you start yourself, their approval never counts, and they
-cannot reuse a built-in name or the reserved name `chat`, which would give the
-same session names as chat sessions. A file that breaks a rule is shown as
-invalid, with the reason.
+cannot reuse a built-in name or the reserved names `chat`, which would give the
+same session names as chat sessions, and `talk`, which as a pair's role would
+give the same session names as talks (#123, [section 9](#9-sessions)). A file
+that breaks a rule is shown as invalid, with the reason.
 
 **New agent** in the left pane has a **Model** field and an **Effort** choice
 for the agent about to start (Default: the role's own, or your Claude Code
@@ -1265,11 +1323,7 @@ A pure `computeGates` works them out, and the reconciler (step 5) gathers its
 inputs. It asks GitHub again when the team reports something, and otherwise
 every 20 seconds; the default branch's pipeline is read at most every 30 seconds
 per repo. The strip shows the pull request's checks and conflicts, and each gate
-with its reason. In front of each gate is a check mark when it is open, or a
-stop sign, a red octagon, when it is closed and stops the merge, with "Passes"
-or "Stops the merge" for screen readers. The window does not call gates open or
-closed: those are the gates' own words, in the code and in this document (#130).
-Details:
+with its reason. Details:
 
 - **Approved** without a review account needs the latest accepted `verdict` of
   every agent whose role's approval counts to be `approve` on the head commit. A
@@ -1294,12 +1348,10 @@ Details:
 checked.
 
 **The Merge button** in the strip is disabled while any gate is closed, with
-the closed gates named next to it after "Not ready:" (#130), and says "Merging"
-while a merge from the button or auto-merge runs (#89). Pressing it works the
-gates out again from fresh GitHub reads, not from what was gathered before, and
-merges nothing if one is closed: the strip says "Not ready to merge.", then the
-first closed gate and its reason, and so does auto-merge when a gate holds it
-(#130). `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
+the closed gates named next to it, and says "Merging" while a merge from the
+button or auto-merge runs (#89). Pressing it works the gates out again from
+fresh GitHub reads, not from what was gathered before, and merges nothing if one
+is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
 only the branch on GitHub and never switches or deletes the app's local
 branches. A merge writes a `merged` event with the pull request, the head
 commit, the method and `via: "button"`, and the pair's status becomes `merged`.
@@ -1341,26 +1393,26 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
-    [chat]
+    [chat]                                                                [cup]
  Model  opus
  Effort high
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
-           | +--------------------------------+ | | ~/code/memini   [Rescan] |
- Chat 1    | |                                | | | (fredsoe-io/memini main) |
-           | |                                | | +--------------------------+
- #556      | |   live Claude Code terminal    | | ISSUES
- * worker  | |                                | |
-   NEEDS U | |                                | | RUNNING
-   reviewer| |                                | |  #556 Mirror figure
-   waiting | +--------------------------------+ |
-           | "Include archived rows?"           | READY
-           | PR #571  CI ok  round 1            |  #564 Detailed map
-           | started > PR opened > review > ... |      [Start]
-           | [Stop]  [Merge] auto [ ]           |  #543 Check-in
-           |                                    |      [Start]
+           | +--------------------------------+ | | > ~/code/memini [Rescan] |
+ Chat 1    | |                                | | +--------------------------+
+           | |                                | | ISSUES
+ #556      | |   live Claude Code terminal    | |
+ * worker  | |                                | | RUNNING
+   NEEDS U | |                                | |  #556 Mirror figure
+   reviewer| |                                | |
+   waiting | +--------------------------------+ | READY
+           | "Include archived rows?"           |  #564 Detailed map
+           | PR #571  CI ok  round 1            |      [Start]
+           | started > PR opened > review > ... |  #543 Check-in
+           | [Stop]  [Merge] auto [ ]           |      [Start]
            |                                    | BLOCKED
            |                                    |  #547 (by #540)
+           |                                    |
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
@@ -1376,28 +1428,28 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   SVG, named "New chat" for its tooltip and screen readers. It starts a chat,
   as New agent > Chat does, listed as "Chat N" and selected. While it starts
   the icon is busy and a second click does nothing; with no project it and its
-  choices are disabled. The bar's right end is kept for toggles, the first
-  being keep-awake (#114). The worker, the reviewer and other types follow the
-  roles round.
+  choices are disabled. The bar's right end holds toggles for the whole
+  app, the first being **Keep awake** (#114, below). The worker, the reviewer
+  and other types follow the roles round.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). Chats and agents started with your roles
-  are listed above the pairs while they run. Below the running pairs, a
-  **Queued** group lists the pairs waiting their turn, each with its place in
-  line ("1st in line") and **Remove**, then those waiting for their blockers,
-  with "waits for #111, #103" instead of a place and **Remove** (#117), then
-  any that left the queue without starting, with why (#100). A collapsed
-  **Done** group at the bottom holds the stopped agents first, then the done
-  pairs, and counts them together: "Done (3)". Each stopped agent there has
-  **Restart** (#102). A selected agent has **Model and effort**, which restarts
-  it on another model or effort, and a chat or role agent has **Stop**, or
-  **Remove** once stopped. A selected chat also has **Rename**, and a double
-  click on a chat's name does the same: the name turns into a text field with
-  the name selected. Enter saves, and so does clicking away after a change.
-  Escape, or clicking away without a change, cancels (#115,
-  [section 9](#9-sessions)). A stuck pair's heading says "stuck". A default
-  branch whose failed run holds pairs back is said at the top, once per failed
-  run, with the pull requests it holds and a link to the run (#88).
+  ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started
+  with your roles are listed above the pairs while they run. Below the running
+  pairs, a **Queued** group lists the pairs waiting their turn, each with its
+  place in line ("1st in line") and **Remove**, then those waiting for their
+  blockers, with "waits for #111, #103" instead of a place and **Remove**
+  (#117), then any that left the queue without starting, with why (#100). A
+  collapsed **Done** group at the bottom holds the stopped agents first, then
+  the done pairs, and counts them together: "Done (3)". Each stopped agent
+  there has **Restart** (#102). A selected agent has **Model and effort**,
+  which restarts it on another model or effort, and a chat, talk or role agent
+  has **Stop**, or **Remove** once stopped. A selected chat also has
+  **Rename**, and a double click on a chat's name does the same: the name turns
+  into a text field with the name selected. Enter saves, and so does clicking
+  away after a change. Escape, or clicking away without a change, cancels
+  (#115, [section 9](#9-sessions)). A stuck pair's heading says "stuck". A
+  default branch whose failed run holds pairs back is said at the top, once per
+  failed run, with the pull requests it holds and a link to the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
@@ -1406,7 +1458,18 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   Or the selected issue, in its place (#85).
 - **Right:** on top, a box with the project's base folder, **Rescan**, and its
   repos, each with its default branch, then the folders that cannot be used,
-  with why (#111). It stays in place while the list scrolls under it. When the
+  with why (#111). It starts collapsed to one line: a disclosure arrow, the
+  folder and **Rescan** (#126). A click on the arrow, or on the folder, opens
+  it and shows the repos; another closes it. **Rescan** works while it is
+  collapsed and leaves it collapsed. A problem is not hidden: collapsed, the
+  line also says "1 folder cannot be used", "2 folders cannot be used" or "No
+  git repositories found" in the warning colour, and opening the box shows
+  the details. The arrow is a button named "Show repos" or "Hide repos", with
+  `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
+  Open or collapsed is one choice for the whole app, not one per project, like
+  the pane widths: the main process keeps it in `layout.json`
+  ([section 6](#6-data-on-disk)), and with nothing saved the box is collapsed.
+  It stays in place while the list scrolls under it. When the
   pane is narrow, a long path is cut at the start, so the project's own folder
   stays in sight (the full path is on hover), and the repos wrap onto more
   lines. The box takes at most 40% of the pane's height and scrolls on its own
@@ -1420,6 +1483,33 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   when it starts: "#113 starts after #111 and #103 are closed." A blocked
   issue's two starts are under its blockers, so its title keeps the row's
   width.
+
+**Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
+the Mac awake, so agents keep working while you are away and the Mac does not
+doze off in the middle of a pair.
+
+- It is a toggle button named "Keep awake". On and off differ in shape, not
+  only in colour: on, a filled cup with steam, on the selection's background
+  with an accent outline; off, an outline cup with no steam.
+- Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
+  then "Closing the lid still puts it to sleep.", and why it turned off or
+  could not start, if it did.
+- On, the app runs `caffeinate -i -w <its process id>`; off, it stops it
+  ([section 5](#5-architecture)). The cup shows whether `caffeinate` really
+  runs: if it ends by itself, the cup turns off.
+- It works for the whole app, not one project, and is enabled whether or not a
+  project is selected. Off by default, and kept across restarts in
+  `keep-awake.json` ([section 6](#6-data-on-disk)).
+- `caffeinate` exists only on macOS. Elsewhere the toggle is hidden. Windows
+  support can come later through the same platform code.
+- What it cannot do: a MacBook still sleeps when you close the lid, unless it
+  is on power with an external display connected. That is how macOS works,
+  and `caffeinate -i` does not change it, so the tooltip says so.
+- Checked by hand on macOS 26.6 on 2026-12-12, on the built app: turned on,
+  `pmset -g assertions` lists `pid <n>(caffeinate): PreventUserIdleSystemSleep
+  named: "caffeinate command-line tool"`, "caffeinate asserting on behalf of
+  Process ID <the app's>". Turned off, after a normal quit, and after
+  `kill -9` of the app, the process and the assertion are gone.
 
 **What runs where (#82).** A project's tab shows a small ring when something
 runs in it, so you see which projects have work in progress without opening
@@ -1497,9 +1587,22 @@ stays one link away on GitHub.
   task lists (shown, not clickable), tables, code blocks, quotes and links. It
   is text from GitHub and is not trusted ([section 18](#18-security)).
 - Actions: the same **Start**, or **Start anyway** and **Start when unblocked**
-  with why it cannot be used, as in the list, **Open on GitHub**, which opens
-  the system browser like every other link, and **Close**, which goes back to
-  the terminal shown before.
+  with why it cannot be used, as in the list, **Talk about it** (#123), **Open
+  on GitHub**, which opens the system browser like every other link, and
+  **Close**, which goes back to the terminal shown before.
+- **Talk about it** is there for an open issue in any group. One click starts a
+  talk ([section 9](#9-sessions)): an agent that has read the issue and talks
+  it through with you, to refine it, split it, find out what is needed from
+  you on a `needs:jacob` issue, or just discuss it. It starts in the project's
+  base folder and is selected, so its terminal shows in place of the issue, as
+  after New agent. While it starts the button is busy and a second click does
+  nothing; a failed start is said in the agents pane, as for New agent > Chat.
+  Once the issue has a talk that is not removed, the button reads **Open
+  talk** and selects that talk instead, also once the issue is closed or no
+  longer listed; a stopped one then shows its **Restart**, as stopped chats
+  do. The window only asks; the main process decides whether to start one or
+  open the one there is. Selecting the issue in the list still shows the
+  issue, not the talk.
 - Selecting an agent, a development terminal, or a notification for an agent
   shows its terminal again. Terminals keep running and keep their output while
   an issue is shown: they stay in the page, hidden.
@@ -1699,6 +1802,11 @@ The window contains terminals that run as you, so:
   `e2e/early-output.spec.ts` can have a terminal print before the window
   listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
   answer is on its way, and checks that each line shows once (#118).
+  `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
+  `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
+  real one with `-w`, ends when the app does (#114). Since CI runs on Linux,
+  where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
+  with `HECATON_E2E=1`) says whether it is available.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and CI runs them on Linux.
 - Behaviour that only the real Claude Code can show is checked by hand once and

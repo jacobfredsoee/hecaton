@@ -1,7 +1,8 @@
 // The agents started with one of your own roles (#34): which session is
 // which role, and the model and effort each runs on (#39, #103), for chats
-// too, with the name you gave a chat (#115). The app only lists, stops, removes or resumes a role
-// agent's session when this record names it. One file per project,
+// too, with the name you gave a chat (#115), and the talks about issues
+// (#123). The app only lists, stops, removes or resumes a role agent's or a
+// talk's session when this record names it. One file per project,
 // agents/<project>.json, written atomically; an unreadable one is set aside.
 
 import { join } from 'node:path'
@@ -41,18 +42,34 @@ const chatSchema = z.object({
   name: z.string().nullable().default(null)
 })
 
+/** A talk about an issue (#123): one per issue. */
+const talkSchema = z.object({
+  sessionId: z.string(),
+  /** `hecaton-<project>-<repo>-<number>-talk`. */
+  name: z.string(),
+  /** `owner/repo#number`. */
+  issueKey: z.string(),
+  startedAt: z.number(),
+  /** Null for your default: a talk starts on it, and Model changes it. */
+  model: z.string().nullable().default(null),
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+})
+
 const fileSchema = z.object({
   version: z.literal(1),
   agents: z.array(recordSchema),
-  chats: z.array(chatSchema).default([])
+  chats: z.array(chatSchema).default([]),
+  talks: z.array(talkSchema).default([])
 })
 
 export type RoleAgentRecord = z.infer<typeof recordSchema>
 type ChatRecord = z.infer<typeof chatSchema>
+export type TalkRecord = z.infer<typeof talkSchema>
 
 export class RoleAgentStore {
   private readonly loaded = new Map<string, RoleAgentRecord[]>()
   private readonly chats = new Map<string, ChatRecord[]>()
+  private readonly talkRecords = new Map<string, TalkRecord[]>()
 
   constructor(
     private readonly dir: string,
@@ -74,6 +91,7 @@ export class RoleAgentStore {
     const agents = file?.agents ?? []
     this.loaded.set(projectId, agents)
     this.chats.set(projectId, file?.chats ?? [])
+    this.talkRecords.set(projectId, file?.talks ?? [])
     return agents
   }
 
@@ -93,6 +111,56 @@ export class RoleAgentStore {
     this.chats.set(
       projectId,
       this.chatRecords(projectId).filter((chat) => chat.sessionId !== sessionId)
+    )
+    // A removed talk is forgotten, so its issue can have a new one.
+    this.talkRecords.set(
+      projectId,
+      this.talks(projectId).filter((talk) => talk.sessionId !== sessionId)
+    )
+    await this.save(projectId, agents)
+  }
+
+  /** A loaded project's talks (#123). Empty until it is loaded. */
+  talks(projectId: string): TalkRecord[] {
+    return this.talkRecords.get(projectId) ?? []
+  }
+
+  /** Keeps a new talk, in place of any the issue had. */
+  async addTalk(projectId: string, talk: TalkRecord): Promise<void> {
+    const agents = await this.load(projectId)
+    this.talkRecords.set(projectId, [
+      ...this.talks(projectId).filter((other) => other.issueKey !== talk.issueKey),
+      talk
+    ])
+    await this.save(projectId, agents)
+  }
+
+  /**
+   * Forgets the issue's talk record only, for a talk whose session is gone or
+   * is not a talk's. Any chat or role agent record is left alone.
+   */
+  async forgetTalk(projectId: string, issueKey: string): Promise<void> {
+    const agents = await this.load(projectId)
+    this.talkRecords.set(
+      projectId,
+      this.talks(projectId).filter((talk) => talk.issueKey !== issueKey)
+    )
+    await this.save(projectId, agents)
+  }
+
+  /** A talk restarted on another model or effort: a new session on the same conversation. */
+  async replaceTalk(
+    projectId: string,
+    oldSessionId: string,
+    sessionId: string,
+    { model, effort }: ModelAndEffort
+  ): Promise<void> {
+    const agents = await this.load(projectId)
+    this.talkRecords.set(
+      projectId,
+      this.talks(projectId).map((talk) =>
+        talk.sessionId === oldSessionId ? { ...talk, sessionId, model, effort } : talk
+      )
     )
     await this.save(projectId, agents)
   }
@@ -188,9 +256,10 @@ export class RoleAgentStore {
   private async save(projectId: string, agents: RoleAgentRecord[]): Promise<void> {
     this.loaded.set(projectId, agents)
     const chats = this.chatRecords(projectId)
+    const talks = this.talks(projectId)
     await writePrivateFile(
       this.file(projectId),
-      `${JSON.stringify({ version: 1, agents, chats }, null, 2)}\n`
+      `${JSON.stringify({ version: 1, agents, chats, talks }, null, 2)}\n`
     )
   }
 

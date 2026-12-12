@@ -10,13 +10,16 @@ export interface StartChoice {
 }
 
 /**
- * Starting an agent, shared by New agent in the agents pane and the agent bar
- * (#113), so both start a chat the same way: the same checks, the new agent
- * selected, the untrusted-folder case, and a failure said in the agents pane.
+ * Starting an agent, shared by New agent in the agents pane, the agent bar
+ * (#113) and Talk about it in the issue view (#123), so all start a chat the
+ * same way: the same checks, the new agent selected, the untrusted-folder
+ * case, and a failure said in the agents pane.
  */
 export interface AgentStarter {
   /** While a start runs. Another start meanwhile does nothing. */
   starting: boolean
+  /** The issue whose talk is being started or opened, while that runs (#123). */
+  startingTalk: string | null
   /** Why the last start failed, for the agents pane to show. */
   error: string | null
   setError(error: string | null): void
@@ -30,6 +33,11 @@ export interface AgentStarter {
   startTrustedChat(): boolean
   /** Starts an agent with one of your own roles. False when it does not start, as for a chat. */
   startRole(role: string, choice: StartChoice): boolean
+  /**
+   * Talk about it (#123): starts a talk about the issue, or opens the one it
+   * has; the main process decides which. False when it does not start, as for a chat.
+   */
+  startTalk(issueKey: string): boolean
 }
 
 type RequestChoice = { model?: string; effort?: Effort }
@@ -40,6 +48,7 @@ export function useAgentStarter(
   onSelect: (selection: AgentSelection) => void
 ): AgentStarter {
   const [starting, setStarting] = useState(false)
+  const [startingTalk, setStartingTalk] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** Set at once, before the window draws again, so a double click starts one agent. */
   const busy = useRef(false)
@@ -49,7 +58,8 @@ export function useAgentStarter(
   /** Runs one start with the request's model and effort, each left out for Default. */
   const start = (
     choice: StartChoice,
-    run: (projectId: string, args: RequestChoice) => Promise<Started>
+    run: (projectId: string, args: RequestChoice) => Promise<Started>,
+    talk: string | null = null
   ): boolean => {
     if (!projectId || busy.current) return false
     const problem = modelProblem(choice.model)
@@ -64,6 +74,7 @@ export function useAgentStarter(
     }
     busy.current = true
     setStarting(true)
+    setStartingTalk(talk)
     void run(projectId, args)
       .then((result) => {
         if (result && 'error' in result) {
@@ -76,6 +87,7 @@ export function useAgentStarter(
       .finally(() => {
         busy.current = false
         setStarting(false)
+        setStartingTalk(null)
       })
     return true
   }
@@ -102,12 +114,27 @@ export function useAgentStarter(
       return { kind: 'agent', sessionId: result.value.sessionId }
     })
 
+  // A talk runs on your default model and effort; Model changes it afterwards.
+  const startTalk = (issueKey: string): boolean =>
+    start(
+      { model: '', effort: null },
+      async (id) => {
+        const result = await window.hecaton.request('agents.talk', { projectId: id, issueKey })
+        if (!result.ok) return { error: result.error.message }
+        if (result.value.sessionId) return { kind: 'agent', sessionId: result.value.sessionId }
+        return result.value.trustTerminalId ? { kind: 'trust' } : null
+      },
+      issueKey
+    )
+
   return {
     starting,
+    startingTalk,
     error,
     setError,
     startChat,
     startTrustedChat: () => startChat(lastChat.current),
-    startRole
+    startRole,
+    startTalk
   }
 }

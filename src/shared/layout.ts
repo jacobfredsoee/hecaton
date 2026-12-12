@@ -1,6 +1,8 @@
-// The widths of the side panes (#75, design section 16). The agents pane on the
-// left and the issue list on the right have a chosen width each; the terminal
-// takes what is left. Pure: the window measures, these functions decide.
+// The window's layout (design section 16): the widths of the side panes (#75),
+// and whether the project box on top of the issue list is open (#126). The
+// agents pane on the left and the issue list on the right have a chosen width
+// each; the terminal takes what is left. Pure: the window measures, these
+// functions decide.
 
 /** A side pane whose width can be chosen. */
 export type SidePane = 'agents' | 'issues'
@@ -11,7 +13,17 @@ export interface PaneWidths {
   issues: number
 }
 
+/** The layout the main process keeps in layout.json. One for the whole app, not one per project. */
+export interface Layout {
+  paneWidths: PaneWidths
+  /** Whether the project box shows its repos (#126). Collapsed, it shows only the folder and Rescan. */
+  projectBoxOpen: boolean
+}
+
 export const DEFAULT_PANE_WIDTHS: Readonly<PaneWidths> = { agents: 240, issues: 320 }
+
+/** The project box starts collapsed (#126). */
+export const DEFAULT_PROJECT_BOX_OPEN = false
 
 /** No side pane is ever shown narrower than this. */
 export const MIN_PANE_WIDTHS: Readonly<PaneWidths> = { agents: 180, issues: 220 }
