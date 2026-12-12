@@ -604,6 +604,11 @@ body,
   color: #81c995;
 }
 
+/* A closed blocker no longer blocks: strike its number, not its state word. */
+.issue-blockers li[data-state='closed'] .blocker-ref {
+  text-decoration: line-through;
+}
+
 .tab-bar-settings {
   margin-left: auto;
   padding: 4px 10px;
