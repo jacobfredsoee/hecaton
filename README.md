@@ -24,3 +24,36 @@ through itself. Progress is in the issues.
 - [Claude Code](https://claude.com/claude-code), signed in
 - The GitHub CLI `gh`, signed in
 - git
+
+## Install
+
+Hecaton is built on your own Mac, for its own processor. It is not signed
+with a developer identity yet.
+
+1. Install Node 24 (the version is in `.tool-versions`), then in a checkout:
+
+   ```sh
+   npm ci
+   npm run package
+   ```
+
+   This builds `dist/mac-arm64/Hecaton.app` on Apple silicon, or
+   `dist/mac/Hecaton.app` on an Intel Mac.
+
+2. Copy it to Applications, replacing any older copy:
+
+   ```sh
+   rm -rf /Applications/Hecaton.app
+   cp -R dist/mac-arm64/Hecaton.app /Applications/
+   ```
+
+3. Open it from Finder or the Dock. A copy you built and copied on the same Mac
+   opens straight away. A copy that came from somewhere else, such as a
+   download or AirDrop, is quarantined: macOS says it cannot check the app for
+   malicious software. Choose **Done**, then open **System Settings → Privacy &
+   Security**, find "Hecaton was blocked" near the bottom, choose **Open
+   Anyway**, and confirm. After that it opens like any other app.
+
+Hecaton finds `claude`, `gh` and `git` through your login shell, so it works
+from the Dock too. Only one Hecaton runs at a time: opening it again brings its
+window forward. Quitting it leaves its sessions running.
