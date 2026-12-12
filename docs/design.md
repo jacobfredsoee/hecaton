@@ -1284,6 +1284,38 @@ pair, so its Blockers gate and auto-merge do not stall; otherwise not until the
 window is focused again. A pure `issueRefreshDue` decides. Decided by Jacob on
 2026-12-12 (#63).
 
+**Contrast and selection (#83).** The window stays dark, with higher contrast,
+and what is selected can be picked out at a glance. Asked for by Jacob during
+the beta check, when four project tabs made the selected one hard to find.
+
+- Every colour in the stylesheet is a variable in its `:root` rule, and the
+  rules only use the variables. The terminal draws its own colours, which
+  belong to the program running in it; the terminal pane's background (`--bg`)
+  is the terminal's own background, so there is no seam around it.
+- Text, including muted text, labels, badges and placeholder text, reaches at
+  least 4.5:1 against every background it is drawn on: the window, the panes,
+  the bars and the selection. Text on a filled shape of its own, such as the red
+  count of what needs you, reaches 4.5:1 against its fill.
+- Lines that separate panes or outline a control (buttons, inputs, tabs, label
+  chips and badges), and the drag handles, reach at least 3:1 against every
+  background. A badge or notice in colour is outlined in its own colour. Lines
+  that only space rows apart inside a list (`--border-quiet`) stay quiet, so
+  they do not compete with the selection.
+- The keyboard focus ring is a 2 px outline in the accent colour, at least 3:1.
+- Wherever one item of several is selected (project tabs, terminal tabs, the
+  agent in the agents pane, the issue in the list), the selected one has its own
+  background, at least 1.3:1 against the backgrounds around it (it was 1.1:1 to
+  1.25:1 before), full-strength text, and an accent line 2 px wide along one
+  edge: the bottom of a tab, the left of a row. The line is a shape, so it does
+  not depend on telling colours apart.
+- Tabs and agents that are not selected have quieter text. In the issue list
+  the other titles turn quieter only while an issue is shown, since the list is
+  also read on its own.
+- The pure `contrastRatio` (WCAG 2) and the limits are in
+  `src/renderer/src/theme/`. A unit test reads `styles.css` itself, checks every
+  pair against its limit, finds any colour written outside a variable, and fails
+  if `--border` or `--text-muted` is set back to its value from before #83.
+
 All text in the app is English.
 
 ## 17. Notifications

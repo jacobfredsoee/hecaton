@@ -1,11 +1,34 @@
+/*
+ * Every colour in the window is one of these variables (#83). The contrast each
+ * must reach is in `theme/palette.ts`, and `theme/palette.test.ts` checks them.
+ * The terminal draws its own colours; --bg is its background too.
+ */
 :root {
   color-scheme: dark;
+  /* Backgrounds */
   --bg: #16181d;
   --bg-pane: #1c1f26;
   --bg-bar: #121419;
-  --border: #2b2f3a;
+  --bg-selected: #2a3550;
+  --bg-chip: #2b3445;
+  /* Lines: --border separates panes and outlines controls, --border-quiet only spaces rows apart */
+  --border: #7d8495;
+  --border-quiet: #3a404d;
+  /* Text */
   --text: #e3e5ea;
-  --text-muted: #8b91a0;
+  --text-muted: #a4aab8;
+  /* The selection, the keyboard focus, links and work in progress */
+  --accent: #8ab4f8;
+  /* States */
+  --danger: #f28b82;
+  --danger-fill: #b3261e;
+  --on-danger: #ffffff;
+  --warning: #e8b37a;
+  --success: #81c995;
+  /* Shade under popovers and dialogs, and behind a dialog */
+  --shadow: rgb(0 0 0 / 50%);
+  --backdrop: rgb(0 0 0 / 50%);
+  accent-color: var(--accent);
   font-family:
     system-ui,
     -apple-system,
@@ -18,6 +41,17 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* The keyboard focus ring (#83). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 html,
@@ -58,10 +92,6 @@ body,
   border-radius: 4px 4px 0 0;
 }
 
-.project-tab[data-selected='true'] {
-  background: var(--bg-pane);
-}
-
 .project-tab button,
 .project-add,
 .confirm button,
@@ -74,9 +104,32 @@ body,
   cursor: pointer;
 }
 
+/* A tab that is not selected is quieter (#83). */
+.project-tab button {
+  color: var(--text-muted);
+}
+
 .project-tab .project-tab-remove {
   padding: 4px 6px;
-  color: var(--text-muted);
+}
+
+/*
+ * The selected tab has its own background, full-strength text and an accent
+ * line along its bottom edge, so it is seen without telling colours apart (#83).
+ */
+.project-tab[data-selected='true'] {
+  background: var(--bg-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.project-tab[data-selected='true'] button {
+  color: var(--text);
+}
+
+/* Inside a row of tabs that scrolls, the focus ring is drawn inside the tab, so it is not cut off. */
+.project-tab button:focus-visible,
+.terminal-tab button:focus-visible {
+  outline-offset: -2px;
 }
 
 .project-add {
@@ -85,7 +138,7 @@ body,
 }
 
 .tab-bar-error {
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .confirm {
@@ -98,7 +151,7 @@ body,
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-pane);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .confirm p {
@@ -148,8 +201,8 @@ body,
 }
 
 .repo-unusable {
-  border-color: #6b4a2b;
-  color: #e8b37a;
+  border-color: var(--warning);
+  color: var(--warning);
 }
 
 .rescan {
@@ -208,7 +261,7 @@ body,
 .pane-handle:hover::after,
 .pane-handle:focus-visible::after,
 .pane-handle[data-dragging='true']::after {
-  background: #8ab4f8;
+  background: var(--accent);
 }
 
 .pane-handle:focus-visible {
@@ -291,7 +344,9 @@ body,
 }
 
 .terminal-tab[data-selected='true'] {
-  border-color: var(--text-muted);
+  border-color: var(--accent);
+  background: var(--bg-selected);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .terminal-tab button,
@@ -304,9 +359,17 @@ body,
   cursor: pointer;
 }
 
+/* A tab that is not selected is quieter (#83). */
+.terminal-tab button {
+  color: var(--text-muted);
+}
+
 .terminal-tab .terminal-tab-close {
   padding: 2px 6px;
-  color: var(--text-muted);
+}
+
+.terminal-tab[data-selected='true'] button {
+  color: var(--text);
 }
 
 .dev-opener {
@@ -335,7 +398,7 @@ body,
 }
 
 .dev-opener-error {
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .terminal-stack {
@@ -385,9 +448,9 @@ body,
 .issues-error {
   margin: 0 0 8px;
   padding: 6px 8px;
-  border: 1px solid #6b4a2b;
+  border: 1px solid var(--warning);
   border-radius: 4px;
-  color: #e8b37a;
+  color: var(--warning);
   font-size: 12px;
 }
 
@@ -417,13 +480,19 @@ body,
 .issue {
   /* The row is selected by a click anywhere on it (#85). */
   padding: 6px 4px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-quiet);
   cursor: pointer;
 }
 
+/* The selected issue, marked like the selected agent (#83). */
 .issue[data-selected] {
-  background: #252a35;
-  box-shadow: inset 2px 0 0 #8ab4f8;
+  background: var(--bg-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* While an issue is shown, the others in the list are quieter (#83). */
+.issues:has(.issue[data-selected]) .issue:not([data-selected]) .issue-title {
+  color: var(--text-muted);
 }
 
 .issue-line {
@@ -501,9 +570,9 @@ body,
 .agents-error {
   margin: 0 0 8px;
   padding: 6px 8px;
-  border: 1px solid #6b4a2b;
+  border: 1px solid var(--warning);
   border-radius: 4px;
-  color: #e8b37a;
+  color: var(--warning);
   font-size: 12px;
 }
 
@@ -527,14 +596,18 @@ body,
   border: none;
   border-radius: 4px;
   background: none;
-  color: var(--text);
+  /* An agent that is not selected is quieter (#83). */
+  color: var(--text-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
+/* The selected agent: its own background, full-strength text and an accent line along its left edge (#83). */
 .agent[data-selected='true'] {
-  background: var(--border);
+  background: var(--bg-selected);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .agent-badge {
@@ -546,14 +619,14 @@ body,
 }
 
 .agent-badge[data-badge='working'] {
-  color: #8ab4f8;
-  border-color: #2d4a73;
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .agent-badge[data-badge='permission prompt'],
 .agent-badge[data-badge='needs you'] {
-  color: #e8b37a;
-  border-color: #6b4a2b;
+  color: var(--warning);
+  border-color: var(--warning);
 }
 
 .agent-actions,
@@ -597,11 +670,11 @@ body,
 }
 
 .issue-blockers li[data-state='open'] .blocker-state {
-  color: #e8b37a;
+  color: var(--warning);
 }
 
 .issue-blockers li[data-state='closed'] .blocker-state {
-  color: #81c995;
+  color: var(--success);
 }
 
 /* A closed blocker no longer blocks: strike its number, not its state word. */
@@ -627,7 +700,7 @@ body,
   align-items: flex-start;
   justify-content: center;
   padding-top: 60px;
-  background: rgb(0 0 0 / 50%);
+  background: var(--backdrop);
 }
 
 .dialog {
@@ -638,7 +711,7 @@ body,
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-pane);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+  box-shadow: 0 12px 32px var(--shadow);
 }
 
 .dialog-title {
@@ -676,11 +749,11 @@ body,
 }
 
 .settings-error {
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .settings-warning {
-  color: #e8b37a;
+  color: var(--warning);
 }
 
 .settings-note {
@@ -720,7 +793,7 @@ body,
 
 .issue-running {
   margin-left: auto;
-  color: #8ab4f8;
+  color: var(--accent);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -740,7 +813,7 @@ body,
 
 .issue-error {
   margin: 4px 0 0;
-  color: #f28b82;
+  color: var(--danger);
   font-size: 12px;
   white-space: pre-wrap;
 }
@@ -815,9 +888,9 @@ body,
 .pair-question {
   margin: 0 0 6px;
   padding: 6px 8px;
-  border: 1px solid #6b4a2b;
+  border: 1px solid var(--warning);
   border-radius: 4px;
-  color: #e8b37a;
+  color: var(--warning);
 }
 
 .pair-facts {
@@ -836,7 +909,7 @@ body,
 }
 
 .pair-rejected {
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .pair-timeline {
@@ -853,8 +926,8 @@ body,
 .agent-badge[data-badge='needs you'],
 .agent-badge[data-badge='session gone'],
 .agent-badge[data-badge='failed'] {
-  color: #e8b37a;
-  border-color: #6b4a2b;
+  color: var(--warning);
+  border-color: var(--warning);
 }
 
 .agent-badge[data-badge^='waiting for'] {
@@ -863,14 +936,14 @@ body,
 
 /* An approved pair on its way to a merge (#89). */
 .agent-badge[data-badge^='approved'] {
-  color: #81c995;
+  color: var(--success);
 }
 
 .agent-badge[data-badge='ready to merge'],
 .agent-badge[data-badge='merging'],
 .agent-badge[data-badge='merged'] {
-  color: #81c995;
-  border-color: #2f5b3a;
+  color: var(--success);
+  border-color: var(--success);
 }
 
 /*
@@ -924,8 +997,8 @@ body,
   margin-left: 6px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #b3261e;
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-danger);
   font-size: 11px;
   line-height: 16px;
   text-align: center;
@@ -944,11 +1017,11 @@ body,
 .pair-gates .gate-state {
   display: inline-block;
   min-width: 48px;
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .pair-gates li[data-open='true'] .gate-state {
-  color: #81c995;
+  color: var(--success);
 }
 
 .pair-gates .gate-label {
@@ -963,26 +1036,26 @@ body,
 }
 
 .pair-merge-closed {
-  color: #f28b82;
+  color: var(--danger);
 }
 
 .pair-merged {
-  color: #81c995;
+  color: var(--success);
 }
 
 .pair-stuck {
   padding: 0 6px;
-  border: 1px solid #6b4a2b;
+  border: 1px solid var(--warning);
   border-radius: 4px;
-  color: #f6c177;
+  color: var(--warning);
 }
 
 .issue-main-failed {
   margin-left: 6px;
   padding: 0 6px;
   border-radius: 8px;
-  background: #b3261e;
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-danger);
   font-size: 11px;
 }
 
@@ -1013,14 +1086,14 @@ body,
   width: 72px;
   height: 6px;
   border-radius: 3px;
-  background: var(--border);
+  background: var(--border-quiet);
   overflow: hidden;
 }
 
 .usage-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: #8ab4f8;
+  background: var(--accent);
 }
 
 .usage-tick {
@@ -1056,7 +1129,7 @@ body,
   gap: 2px;
   padding: 6px 10px;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-quiet);
   background: none;
   color: var(--text);
   font: inherit;
@@ -1074,8 +1147,8 @@ body,
 }
 
 .agents-menu-invalid {
+  color: var(--text-muted);
   cursor: default;
-  opacity: 0.5;
 }
 
 .agents-menu-folder {
@@ -1099,7 +1172,7 @@ body,
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-quiet);
   font-size: 12px;
 }
 
@@ -1140,7 +1213,7 @@ body,
 }
 
 .pane-action[aria-expanded='true'] {
-  border-color: var(--text-muted);
+  border-color: var(--text);
 }
 
 .label-filter {
@@ -1164,7 +1237,7 @@ body,
 }
 
 .label-filter-list li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-quiet);
 }
 
 .label-filter-row {
@@ -1198,8 +1271,8 @@ body,
 }
 
 .label-filter-row button[aria-pressed='true'] {
-  border-color: #8ab4f8;
-  color: #8ab4f8;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .label-filter-active {
@@ -1220,13 +1293,13 @@ body,
   align-items: center;
   gap: 2px;
   padding: 0 2px 0 6px;
-  border: 1px solid #8ab4f8;
+  border: 1px solid var(--accent);
   border-radius: 8px;
   color: var(--text);
 }
 
 .filter-chip[data-state='hide'] {
-  border-color: #e8b37a;
+  border-color: var(--warning);
 }
 
 .filter-chip button {
@@ -1312,16 +1385,16 @@ body,
 .issue-view-group {
   padding: 0 6px;
   border-radius: 8px;
-  background: #2b3445;
+  background: var(--bg-chip);
   color: var(--text);
 }
 
 .issue-view-notice {
   margin: 12px 0 0;
   padding: 6px 8px;
-  border: 1px solid #6b4a2b;
+  border: 1px solid var(--warning);
   border-radius: 4px;
-  color: #e8b37a;
+  color: var(--warning);
 }
 
 .issue-view-body {
@@ -1374,7 +1447,7 @@ body,
 }
 
 .markdown a {
-  color: #8ab4f8;
+  color: var(--accent);
 }
 
 .markdown ul,
@@ -1416,7 +1489,7 @@ body,
 .markdown pre {
   overflow-x: auto;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-quiet);
   border-radius: 4px;
   background: var(--bg-pane);
 }
@@ -1434,7 +1507,7 @@ body,
 
 .markdown hr {
   border: none;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-quiet);
 }
 
 .markdown .md-table {
@@ -1448,7 +1521,7 @@ body,
 .markdown th,
 .markdown td {
   padding: 4px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-quiet);
 }
 
 /* Raw HTML from GitHub is shown as the text it is. */
