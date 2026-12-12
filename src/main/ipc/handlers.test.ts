@@ -253,7 +253,13 @@ describe('project requests', () => {
   it('adds the picked folder, selects it and lists it', async () => {
     const { request } = setup()
     const result = await request('projects.add')
-    const project = { id: 'app', name: 'app', baseFolder: '/code/app', ...discovery }
+    const project = {
+      id: 'app',
+      name: 'app',
+      baseFolder: '/code/app',
+      ...discovery,
+      agentChoices: { general: { model: null, effort: null } }
+    }
     expect(result).toEqual({
       ok: true,
       value: { added: project, state: { selectedProjectId: 'app', projects: [project] } }
@@ -288,12 +294,67 @@ describe('project requests', () => {
       ok: false,
       error: { code: 'not-found', message: 'No project nope' }
     })
+    expect(
+      await setup().request('projects.setAgentChoice', {
+        id: 'nope',
+        agentType: 'general',
+        model: null,
+        effort: null
+      })
+    ).toEqual({ ok: false, error: { code: 'not-found', message: 'No project nope' } })
+  })
+
+  it('keeps the model and effort chosen in the agent bar, and starts nothing (#113)', async () => {
+    const { request, projects, runner } = setup()
+    await request('projects.add')
+    const result = await request('projects.setAgentChoice', {
+      id: 'app',
+      agentType: 'general',
+      model: 'opus',
+      effort: 'high'
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      value: { projects: [{ agentChoices: { general: { model: 'opus', effort: 'high' } } }] }
+    })
+    expect(projects.project('app').agentChoices).toEqual({
+      general: { model: 'opus', effort: 'high' }
+    })
+    expect(runner.started).toEqual([])
+
+    await request('projects.setAgentChoice', {
+      id: 'app',
+      agentType: 'general',
+      model: null,
+      effort: null
+    })
+    expect(projects.project('app').agentChoices).toEqual({})
   })
 
   it.each([
     ['a path as id', 'projects.remove', { id: '../x' }],
     ['no id', 'projects.select', {}],
-    ['an argument to add', 'projects.add', { folder: '/etc' }]
+    ['an argument to add', 'projects.add', { folder: '/etc' }],
+    [
+      'an unknown agent type',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'worker', model: null, effort: null }
+    ],
+    [
+      'a model that is not a model',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'general', model: 'Opus 5', effort: null }
+    ],
+    [
+      'an effort that is not a level',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'general', model: null, effort: 'huge' }
+    ],
+    [
+      'a choice with a part left out',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'general', model: 'opus' }
+    ]
   ])('rejects %s', async (_label, name, arg) => {
     expect(await setup().request(name, arg)).toMatchObject({
       ok: false,

@@ -13,6 +13,7 @@ import { pendingLine } from '../../../shared/models'
 import { placeInLine } from '../../../shared/pairs'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
+import type { AgentStarter } from './useAgentStarter'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
 
@@ -23,6 +24,8 @@ interface AgentsPaneProps {
   onSelect(selection: AgentSelection): void
   /** The sessions that need you. */
   needsYou: ReadonlySet<string>
+  /** Starts agents, shared with the agent bar (#113), whose failures show here. */
+  starter: AgentStarter
 }
 
 /** The mark on an agent that needs you (design section 17). */
@@ -40,41 +43,18 @@ export function AgentsPane({
   view,
   selection,
   onSelect,
-  needsYou
+  needsYou,
+  starter
 }: AgentsPaneProps): JSX.Element {
-  const [starting, setStarting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { starting, error, setError } = starter
   const [menuOpen, setMenuOpen] = useState(false)
   /** The model for the next new agent; empty for the role's own, or your default (#39). */
   const [newModel, setNewModel] = useState('')
   /** The effort for the next new agent; null for the role's own, or your default (#103). */
   const [newEffort, setNewEffort] = useState<Effort | null>(null)
-  const chosenModel = (): { model?: string; effort?: Effort } | null => {
-    const problem = modelProblem(newModel)
-    if (problem) {
-      setError(problem)
-      return null
-    }
-    return {
-      ...(newModel.trim() ? { model: newModel.trim() } : {}),
-      ...(newEffort ? { effort: newEffort } : {})
-    }
-  }
 
-  const newRoleAgent = async (role: string): Promise<void> => {
-    if (!projectId) return
-    const model = chosenModel()
-    if (!model) return
-    setMenuOpen(false)
-    setStarting(true)
-    const result = await window.hecaton.request('agents.newRole', { projectId, role, ...model })
-    setStarting(false)
-    if (!result.ok) {
-      setError(result.error.message)
-      return
-    }
-    setError(null)
-    onSelect({ kind: 'agent', sessionId: result.value.sessionId })
+  const newRoleAgent = (role: string): void => {
+    if (starter.startRole(role, { model: newModel, effort: newEffort })) setMenuOpen(false)
   }
 
   const openRolesFolder = async (): Promise<void> => {
@@ -83,21 +63,8 @@ export function AgentsPane({
     setError(result.ok ? null : result.error.message)
   }
 
-  const newChat = async (): Promise<void> => {
-    if (!projectId) return
-    const model = chosenModel()
-    if (!model) return
-    setMenuOpen(false)
-    setStarting(true)
-    const result = await window.hecaton.request('agents.newChat', { projectId, ...model })
-    setStarting(false)
-    if (!result.ok) {
-      setError(result.error.message)
-      return
-    }
-    setError(null)
-    if (result.value.sessionId) onSelect({ kind: 'agent', sessionId: result.value.sessionId })
-    else if (result.value.trustTerminalId) onSelect({ kind: 'trust' })
+  const newChat = (): void => {
+    if (starter.startChat({ model: newModel, effort: newEffort })) setMenuOpen(false)
   }
 
   return (
@@ -140,12 +107,7 @@ export function AgentsPane({
             />
           </div>
           <div className="agents-menu-items" role="menu" aria-label="New agent">
-            <button
-              type="button"
-              role="menuitem"
-              className="agents-menu-item"
-              onClick={() => void newChat()}
-            >
+            <button type="button" role="menuitem" className="agents-menu-item" onClick={newChat}>
               <span className="agents-menu-title">Chat</span>
               <span className="agents-menu-detail">A session with no role.</span>
             </button>
@@ -155,7 +117,7 @@ export function AgentsPane({
                 type="button"
                 role="menuitem"
                 className="agents-menu-item"
-                onClick={() => void newRoleAgent(role.name)}
+                onClick={() => newRoleAgent(role.name)}
               >
                 <span className="agents-menu-title">{role.title}</span>
                 <span className="agents-menu-detail">{role.description}</span>
@@ -215,7 +177,7 @@ export function AgentsPane({
               Choose Yes in the terminal to trust {view.trust.folder}, then press Start chat.
               Choosing No closes it.
             </p>
-            <button type="button" disabled={starting} onClick={() => void newChat()}>
+            <button type="button" disabled={starting} onClick={() => starter.startTrustedChat()}>
               Start chat
             </button>
           </div>

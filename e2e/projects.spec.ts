@@ -141,9 +141,12 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
     await expect(repos).toContainText('fredsoe-io/finans-api main')
     await expect(pane.getByRole('alert')).toContainText(GH_URL)
 
-    // No bar under the tabs: the three panes start right under them.
+    // Under the tabs, where the project bar was, is the agent bar (#113), and
+    // the three panes start right under it.
     const tabBar = await boxOf(page.getByRole('navigation', { name: 'Projects' }))
-    const top = Math.round(tabBar.y + tabBar.height)
+    const agentBar = await boxOf(page.getByRole('region', { name: 'Agent bar' }))
+    expect(Math.round(agentBar.y)).toBe(Math.round(tabBar.y + tabBar.height))
+    const top = Math.round(agentBar.y + agentBar.height)
     const panes = {
       agents: page.locator('#pane-agents'),
       terminal: page.getByRole('region', { name: 'Terminal' }),

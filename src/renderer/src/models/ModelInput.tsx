@@ -8,6 +8,7 @@ interface ModelInputProps {
   placeholder: string
   onChange(value: string): void
   label?: string
+  disabled?: boolean
 }
 
 /**
@@ -26,8 +27,10 @@ export function ModelInput({
   value,
   placeholder,
   onChange,
-  label
+  label,
+  disabled
 }: ModelInputProps): JSX.Element {
+  const problem = modelProblem(value)
   return (
     <>
       <input
@@ -36,6 +39,9 @@ export function ModelInput({
         value={value}
         placeholder={placeholder}
         aria-label={label}
+        aria-invalid={problem ? true : undefined}
+        title={problem ?? undefined}
+        disabled={disabled}
         autoComplete="off"
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}

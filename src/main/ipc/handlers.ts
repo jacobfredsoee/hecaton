@@ -1,6 +1,7 @@
 // The handler for every request in src/shared/ipc.ts. Each handler validates
 // its argument with a zod schema before `handle` runs.
 
+import { AGENT_TYPE_IDS } from '../../shared/agent-types'
 import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
@@ -175,6 +176,16 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         await projects.updateSettings(id, check.settings)
         return { saved: true, settings: check.settings, errors: {}, warnings: check.warnings }
       }
+    },
+    'projects.setAgentChoice': {
+      arg: z.strictObject({
+        id: projectArg.shape.id,
+        agentType: z.enum(AGENT_TYPE_IDS),
+        model: modelArg.nullable(),
+        effort: effortArg.nullable()
+      }),
+      handle: ({ id, agentType, model, effort }) =>
+        withProject(() => projects.setAgentChoice(id, agentType, { model, effort }), projects)
     },
     'issues.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),
