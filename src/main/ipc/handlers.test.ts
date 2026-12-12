@@ -9,6 +9,7 @@ import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { AgentService } from '../sessions/agents'
+import { RoleAgentStore } from '../sessions/role-agents'
 import { SlotManager } from '../checkouts/slots'
 import { PairService } from '../pairs/service'
 import { appPaths } from '../platform/paths'
@@ -82,7 +83,12 @@ function setup(
       }
     },
     onChange: () => {},
-    checkEnvironment: async () => []
+    checkEnvironment: async () => [],
+    roleAgents: {
+      store: new RoleAgentStore(join(mkdtempSync(join(tmpdir(), 'hecaton-agents-h-')), 'agents')),
+      roles: () => ({ roles: [], invalid: [] }),
+      briefFile: () => '/x/brief.md'
+    }
   })
   const dataDir = mkdtempSync(join(tmpdir(), 'hecaton-pairs-h-'))
   const pairs = new PairService({
@@ -458,9 +464,44 @@ describe('agent requests', () => {
     expect(runner.sessions[0]?.status).toBe('idle')
   })
 
+  it('renames a chat, and takes it back to Chat N with an empty name (#115)', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    await request('agents.newChat', { projectId: 'app' })
+    const sessionId = runner.sessions[0]?.id ?? ''
+    expect(
+      await request('agents.rename', { projectId: 'app', sessionId, name: ' Mirror figure ' })
+    ).toEqual({ ok: true, value: null })
+    expect(await request('agents.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { agents: [{ sessionId, label: 'Mirror figure', canRename: true }] }
+    })
+    expect(runner.sessions[0]?.name).toBe('hecaton-app-chat-1')
+    await request('agents.rename', { projectId: 'app', sessionId, name: '' })
+    expect(await request('agents.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { agents: [{ sessionId, label: 'Chat 1' }] }
+    })
+  })
+
+  it('refuses to rename a session that is not one of the project chats', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    runner.add({ id: 'cccccccc', name: 'my-own-session' })
+    expect(
+      await request('agents.rename', { projectId: 'app', sessionId: 'cccccccc', name: 'Mine' })
+    ).toMatchObject({ ok: false, error: { code: 'not-found' } })
+  })
+
   it.each([
     ['a bad session id', 'agents.stop', { projectId: 'app', sessionId: '--all' }],
-    ['no project', 'agents.newChat', {}]
+    ['no project', 'agents.newChat', {}],
+    [
+      'a name that is far too long',
+      'agents.rename',
+      { projectId: 'app', sessionId: 'cccccccc', name: 'x'.repeat(1001) }
+    ],
+    ['a rename with no name', 'agents.rename', { projectId: 'app', sessionId: 'cccccccc' }]
   ])('rejects %s', async (_label, name, arg) => {
     expect(await setup().request(name, arg)).toMatchObject({
       ok: false,

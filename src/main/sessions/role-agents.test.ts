@@ -75,3 +75,85 @@ describe('RoleAgentStore', () => {
     expect(again.chatChoice('app', 'c1')).toEqual({ model: null, effort: null })
   })
 })
+
+describe('RoleAgentStore: the name you give a chat (#115)', () => {
+  it('saves it trimmed, on one line, cut at 60 characters, and forgets it when saved empty', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.load('app')
+    expect(store.chatName('app', 'c1')).toBeNull()
+
+    expect(await store.setChatName('app', 'c1', '  Mirror figure  ')).toBe('Mirror figure')
+    expect(store.chatName('app', 'c1')).toBe('Mirror figure')
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.chatName('app', 'c1')).toBe('Mirror figure')
+
+    expect(await store.setChatName('app', 'c1', 'two\nlines\r\n\tand a tab')).toBe(
+      'two lines and a tab'
+    )
+    const long = `${'a'.repeat(59)}bc`
+    expect(await store.setChatName('app', 'c1', long)).toBe(`${'a'.repeat(59)}b`)
+    // Characters as you see them: an emoji, even one joined from several, is never cut in half.
+    expect(await store.setChatName('app', 'c1', `${'a'.repeat(59)}😀😀`)).toBe(
+      `${'a'.repeat(59)}😀`
+    )
+    expect(await store.setChatName('app', 'c1', `${'a'.repeat(59)}👨‍👩‍👧😀`)).toBe(
+      `${'a'.repeat(59)}👨‍👩‍👧`
+    )
+
+    expect(await store.setChatName('app', 'c1', '   ')).toBeNull()
+    expect(store.chatName('app', 'c1')).toBeNull()
+    const emptied = new RoleAgentStore(agents)
+    await emptied.load('app')
+    expect(emptied.chatName('app', 'c1')).toBeNull()
+  })
+
+  it('keeps the name, the model and the effort of a chat apart, and all across a model change', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    const none = { model: null, effort: null }
+    await store.setChatName('app', 'c1', 'Mirror figure')
+    await store.setChatChoice('app', 'c1', { model: 'opus', effort: 'high' })
+    await store.setChatChoice('app', 'c1', none)
+    expect(store.chatName('app', 'c1')).toBe('Mirror figure')
+    await store.setChatChoice('app', 'c1', { model: 'opus', effort: 'high' })
+    await store.setChatName('app', 'c1', '')
+    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: 'high' })
+
+    await store.setChatName('app', 'c1', 'Mirror figure')
+    // Restarted on another model and effort: a new session id, the same name.
+    await store.replaceChat('app', 'c1', 'c2', { model: 'sonnet', effort: 'low' })
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.chatName('app', 'c2')).toBe('Mirror figure')
+    expect(again.chatChoice('app', 'c2')).toEqual({ model: 'sonnet', effort: 'low' })
+    expect(again.chatName('app', 'c1')).toBeNull()
+    expect(again.chatChoice('app', 'c1')).toEqual(none)
+  })
+
+  it('forgets the name of a removed chat', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.setChatName('app', 'c1', 'Mirror figure')
+    await store.setChatName('app', 'c2', 'Other')
+    await store.remove('app', 'c1')
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.chatName('app', 'c1')).toBeNull()
+    expect(again.chatName('app', 'c2')).toBe('Other')
+  })
+
+  it('reads a file from before chat names and efforts, with the model of each chat', async () => {
+    const agents = join(dir.path, 'agents')
+    mkdirSync(agents)
+    writeFileSync(
+      join(agents, 'app.json'),
+      JSON.stringify({ version: 1, agents: [], chats: [{ sessionId: 'c1', model: 'opus' }] })
+    )
+    const store = new RoleAgentStore(agents)
+    await store.load('app')
+    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
+    expect(store.chatName('app', 'c1')).toBeNull()
+  })
+})

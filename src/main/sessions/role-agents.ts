@@ -1,11 +1,12 @@
 // The agents started with one of your own roles (#34): which session is
-// which role, and the model and effort each runs on (#39, #103), for chats too. The app only
-// lists, stops, removes or resumes a role agent's session when this record
-// names it. One file per project, agents/<project>.json, written atomically;
-// an unreadable one is set aside.
+// which role, and the model and effort each runs on (#39, #103), for chats
+// too, with the name you gave a chat (#115). The app only lists, stops, removes or resumes a role
+// agent's session when this record names it. One file per project,
+// agents/<project>.json, written atomically; an unreadable one is set aside.
 
 import { join } from 'node:path'
 import { z } from 'zod'
+import { chatName } from '../../shared/agents'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { ModelAndEffort } from '../../shared/models'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
@@ -26,11 +27,18 @@ const recordSchema = z.object({
   effort: z.enum(EFFORT_LEVELS).nullable().default(null)
 })
 
-/** A chat started on a chosen model or effort, or restarted on one. */
+/**
+ * A chat started or restarted on a chosen model or effort, or one you gave a
+ * name (#115). The session keeps its own name: the app finds its chats by it.
+ */
 const chatSchema = z.object({
   sessionId: z.string(),
-  model: z.string().nullable(),
-  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+  /** Null for your default. */
+  model: z.string().nullable().default(null),
+  /** Null for your default (#103). */
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
+  /** Null for "Chat N". */
+  name: z.string().nullable().default(null)
 })
 
 const fileSchema = z.object({
@@ -40,11 +48,11 @@ const fileSchema = z.object({
 })
 
 export type RoleAgentRecord = z.infer<typeof recordSchema>
-type ChatChoice = z.infer<typeof chatSchema>
+type ChatRecord = z.infer<typeof chatSchema>
 
 export class RoleAgentStore {
   private readonly loaded = new Map<string, RoleAgentRecord[]>()
-  private readonly chats = new Map<string, ChatChoice[]>()
+  private readonly chats = new Map<string, ChatRecord[]>()
 
   constructor(
     private readonly dir: string,
@@ -81,9 +89,10 @@ export class RoleAgentStore {
 
   async remove(projectId: string, sessionId: string): Promise<void> {
     const agents = (await this.load(projectId)).filter((agent) => agent.sessionId !== sessionId)
+    // A removed chat's model, effort and name are forgotten with it.
     this.chats.set(
       projectId,
-      this.chatChoices(projectId).filter((chat) => chat.sessionId !== sessionId)
+      this.chatRecords(projectId).filter((chat) => chat.sessionId !== sessionId)
     )
     await this.save(projectId, agents)
   }
@@ -93,16 +102,46 @@ export class RoleAgentStore {
    * Both null until the project is loaded.
    */
   chatChoice(projectId: string, sessionId: string): ModelAndEffort {
-    const chat = this.chatChoices(projectId).find((candidate) => candidate.sessionId === sessionId)
+    const chat = this.chat(projectId, sessionId)
     return { model: chat?.model ?? null, effort: chat?.effort ?? null }
   }
 
-  /** Remembers the model and effort a chat runs on; both null forgets it, for your default. */
+  /** Remembers the model and effort a chat runs on; null forgets either, for your default. */
   async setChatChoice(projectId: string, sessionId: string, choice: ModelAndEffort): Promise<void> {
+    await this.updateChat(projectId, sessionId, { model: choice.model, effort: choice.effort })
+  }
+
+  /** The name you gave a chat, or null for "Chat N". Null until the project is loaded. */
+  chatName(projectId: string, sessionId: string): string | null {
+    return this.chat(projectId, sessionId)?.name ?? null
+  }
+
+  /**
+   * Keeps the name you gave a chat (#115): one line, trimmed, at most 60
+   * characters. Empty forgets it, for "Chat N". Returns the name kept.
+   */
+  async setChatName(projectId: string, sessionId: string, name: string): Promise<string | null> {
+    const kept = chatName(name)
+    await this.updateChat(projectId, sessionId, { name: kept })
+    return kept
+  }
+
+  /**
+   * A chat restarted on another model or effort: a new session on the same
+   * conversation, with its name.
+   */
+  async replaceChat(
+    projectId: string,
+    oldSessionId: string,
+    sessionId: string,
+    { model, effort }: ModelAndEffort
+  ): Promise<void> {
     const agents = await this.load(projectId)
-    const others = this.chatChoices(projectId).filter((chat) => chat.sessionId !== sessionId)
-    const { model, effort } = choice
-    this.chats.set(projectId, model || effort ? [...others, { sessionId, model, effort }] : others)
+    const name = this.chatName(projectId, oldSessionId)
+    const others = this.chatRecords(projectId).filter(
+      (chat) => chat.sessionId !== oldSessionId && chat.sessionId !== sessionId
+    )
+    this.chats.set(projectId, withChat(others, { sessionId, model, effort, name }))
     await this.save(projectId, agents)
   }
 
@@ -119,13 +158,36 @@ export class RoleAgentStore {
     await this.save(projectId, agents)
   }
 
-  private chatChoices(projectId: string): ChatChoice[] {
+  private chatRecords(projectId: string): ChatRecord[] {
     return this.chats.get(projectId) ?? []
+  }
+
+  private chat(projectId: string, sessionId: string): ChatRecord | undefined {
+    return this.chatRecords(projectId).find((chat) => chat.sessionId === sessionId)
+  }
+
+  private async updateChat(
+    projectId: string,
+    sessionId: string,
+    change: Partial<Omit<ChatRecord, 'sessionId'>>
+  ): Promise<void> {
+    const agents = await this.load(projectId)
+    const chat = {
+      sessionId,
+      model: null,
+      effort: null,
+      name: null,
+      ...this.chat(projectId, sessionId),
+      ...change
+    }
+    const others = this.chatRecords(projectId).filter((other) => other.sessionId !== sessionId)
+    this.chats.set(projectId, withChat(others, chat))
+    await this.save(projectId, agents)
   }
 
   private async save(projectId: string, agents: RoleAgentRecord[]): Promise<void> {
     this.loaded.set(projectId, agents)
-    const chats = this.chatChoices(projectId)
+    const chats = this.chatRecords(projectId)
     await writePrivateFile(
       this.file(projectId),
       `${JSON.stringify({ version: 1, agents, chats }, null, 2)}\n`
@@ -135,4 +197,11 @@ export class RoleAgentStore {
   private file(projectId: string): string {
     return join(this.dir, `${safeId(projectId, 'project id')}.json`)
   }
+}
+
+/** The chats with this one added, unless there is nothing to keep about it. */
+function withChat(others: ChatRecord[], chat: ChatRecord): ChatRecord[] {
+  return chat.model === null && chat.effort === null && chat.name === null
+    ? others
+    : [...others, chat]
 }

@@ -1,35 +1,41 @@
 import type { JSX } from 'react'
 import type { ProjectsState } from '../../../shared/projects'
 
-interface ProjectBarProps {
+interface ProjectBoxProps {
   state: ProjectsState | null
 }
 
-/** Under the tabs: the selected project's repos, the ones that cannot be used, and Rescan. */
-export function ProjectBar({ state }: ProjectBarProps): JSX.Element {
+/**
+ * On top of the issue list (#111): the selected project's base folder, Rescan,
+ * its repos and the folders that cannot be used.
+ */
+export function ProjectBox({ state }: ProjectBoxProps): JSX.Element | null {
   const project = state?.projects.find((candidate) => candidate.id === state.selectedProjectId)
 
-  if (!state) return <div className="project-bar" />
+  if (!state) return null
   if (!project) {
     return (
-      <div className="project-bar">
-        <span className="placeholder">Add a project folder with + to get started.</span>
+      <div className="project-box">
+        <p className="placeholder">Add a project folder with + to get started.</p>
       </div>
     )
   }
 
   return (
-    <section className="project-bar" aria-label="Repos">
-      <span className="project-folder" title={project.baseFolder}>
-        {project.baseFolder}
-      </span>
-      <button
-        type="button"
-        className="rescan"
-        onClick={() => void window.hecaton.request('projects.rescan', { id: project.id })}
-      >
-        Rescan
-      </button>
+    <section className="project-box" aria-label="Repos">
+      <div className="project-box-head">
+        {/* Cut at the start when narrow, so the project's own folder stays in sight. */}
+        <span className="project-folder" title={project.baseFolder}>
+          <span dir="ltr">{project.baseFolder}</span>
+        </span>
+        <button
+          type="button"
+          className="rescan"
+          onClick={() => void window.hecaton.request('projects.rescan', { id: project.id })}
+        >
+          Rescan
+        </button>
+      </div>
       <ul className="repo-list">
         {project.repos.map((repo) => (
           <li key={repo.path} className="repo" title={repo.path}>

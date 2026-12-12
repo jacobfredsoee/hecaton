@@ -326,6 +326,24 @@ stopped and removed afterwards (#103):
   `--effort max` it ran at `max`. So `--effort` always wins, the app leaves
   `CLAUDE_EFFORT` alone, and "default" means your own setting.
 
+Checked by hand against Claude Code 2.1.332 on 2026-12-12, with a throwaway
+`hecaton-probe-rename` session started with no prompt, stopped and removed
+afterwards (#115):
+
+- Typing `/rename probe-renamed` into the background session, through
+  `claude attach`, answers "Session renamed to: probe-renamed" and changes the
+  session's own name at once: `claude agents --json --all` lists it as
+  `probe-renamed`, and still does after `claude stop`. A chat renamed that way
+  would no longer match `hecaton-<project>-chat-<n>` and would drop out of the
+  app. So chats are renamed with **Rename** in the app, not with `/rename`.
+  **Rename** leaves the session's name alone (section 9).
+- Every session the app starts is given `--name`, and `claude agents --json`
+  has no title or summary of a session, so there is no name from Claude Code
+  for the app to show instead of "Chat N".
+- The stopped session was listed with `state: "stopped"`, where earlier ones
+  had `state: "done"`. The app tells a stopped session by its missing
+  `status`, so this changes nothing.
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -398,7 +416,7 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort; and the model and effort of each chat started on chosen ones. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, and the name you gave it (#115). |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
@@ -611,6 +629,23 @@ with what runs.
   in; the top list, Done or nowhere out.
 - A stopped pair still leaves the agents pane. Its agents are restarted from
   the pair ([section 11](#11-pair-lifecycle)).
+
+**Names you give chats (#115).** A chat is "Chat N", from the number in its
+session's name, until you give it a name of your own with **Rename**
+([section 16](#16-the-window)). The name is one line, trimmed, at most 60
+characters. Saved empty, the chat is "Chat N" again. The app keeps it in
+`agents/<project>.json` by session id and shows it wherever the chat's name
+shows: the agents pane, the title above the terminal, "... is stopped. Its
+conversation is kept." and what needs you. The name stays inside the app. It is
+never passed to `claude`, and the session keeps its own name, by which the app
+finds the chat; so the list stays sorted by session, and a renamed chat keeps
+its place. The name is kept across a restart of the app, a restart from Done
+and a **Model and effort** change, which starts a new session and carries the
+name over.
+Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
+`/rename`: that changes the session's own name (section 4), and the chat would
+drop out of the app. Agents started with your roles and pair agents keep the
+names the app gives them, for now.
 
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line
@@ -1191,21 +1226,24 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ## 16. The window
 
 ```
-[ memini ] [ finansberegner ] [ + ]                        settings
------------+------------------------------------+------------------
- AGENTS    | #556 Mirror figure - worker        | ISSUES
-           | +--------------------------------+ |
- Chat 1    | |                                | | RUNNING
-           | |                                | |  #556 Mirror figure
- #556      | |   live Claude Code terminal    | |
- * worker  | |                                | | READY
-   NEEDS U | |                                | |  #564 Detailed map
-   reviewer| |                                | |      [Start]
-   waiting | +--------------------------------+ |  #543 Check-in
-           | "Include archived rows?"           |      [Start]
-           | PR #571  CI ok  round 1            | BLOCKED
-           | started > PR opened > review > ... |  #547 (by #540)
-           | [Stop]  [Merge] auto [ ]           |
+[ memini ] [ finansberegner ] [ + ]                                    settings
+-----------+------------------------------------+------------------------------
+ AGENTS    | #556 Mirror figure - worker        | +--------------------------+
+           | +--------------------------------+ | | ~/code/memini   [Rescan] |
+ Chat 1    | |                                | | | (fredsoe-io/memini main) |
+           | |                                | | +--------------------------+
+ #556      | |   live Claude Code terminal    | | ISSUES
+ * worker  | |                                | |
+   NEEDS U | |                                | | RUNNING
+   reviewer| |                                | |  #556 Mirror figure
+   waiting | +--------------------------------+ |
+           | "Include archived rows?"           | READY
+           | PR #571  CI ok  round 1            |  #564 Detailed map
+           | started > PR opened > review > ... |      [Start]
+           | [Stop]  [Merge] auto [ ]           |  #543 Check-in
+           |                                    |      [Start]
+           |                                    | BLOCKED
+           |                                    |  #547 (by #540)
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
@@ -1220,18 +1258,31 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   stopped agents first, then the done pairs, and counts them together: "Done
   (3)". Each stopped agent there has **Restart** (#102). A selected agent has
   **Model and effort**, which restarts it on another model or effort, and a
-  chat or role agent has **Stop**, or **Remove** once stopped. A stuck pair's
-  heading says "stuck". A default branch whose failed run holds pairs back is
-  said at the top, once per failed run, with the pull requests it holds and a
-  link to the run (#88).
+  chat or role agent has **Stop**, or **Remove** once stopped. A selected chat
+  also has **Rename**, and a double click on a chat's name does the same: the
+  name turns into a text field with the name selected. Enter saves, and so
+  does clicking away after a change. Escape, or clicking away without a
+  change, cancels (#115, [section 9](#9-sessions)). A stuck pair's heading
+  says "stuck". A default branch whose failed run holds pairs back is said at
+  the top, once per failed run, with the pull requests it holds and a link to
+  the run (#88).
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
   and on which gate, pull request state, round, timeline, gates and actions.
   Or the selected issue, in its place (#85).
-- **Right:** the issue list in the groups from section 8, with its label
-  filter next to **Refresh**. A queued issue is under **Queued** with its place
+- **Right:** on top, a box with the project's base folder, **Rescan**, and
+  its repos, each with its default branch, then the folders that cannot be
+  used, with why (#111). It stays in place while the list scrolls under it.
+  When the pane is narrow, a long path is cut at the start, so the project's
+  own folder stays in sight (the full path is on hover), and the repos wrap
+  onto more lines. The box takes at most 40% of the pane's height and scrolls
+  on its own past that, so a project with many repos leaves room for the
+  list. With no project added, it says how to add one. Under it, the issue
+  list in the groups from section 8, with its label filter next to
+  **Refresh**. Nothing in the pane scrolls sideways: long words, such as a URL
+  in an error from `gh`, wrap. A queued issue is under **Queued** with its place
   in line. When Start queues an issue, its result says so and gives the place
   instead of an error (#100).
 

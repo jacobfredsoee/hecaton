@@ -269,6 +269,12 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       handle: ({ projectId, sessionId, model, effort }) =>
         withAgent(() => agents.changeModel(projectId, sessionId, { model, effort }))
     },
+    'agents.rename': {
+      // Cut to one line of 60 characters when it is kept (#115).
+      arg: z.strictObject({ ...sessionArg.shape, name: z.string().max(1000) }),
+      handle: ({ projectId, sessionId, name }) =>
+        withAgent(() => agents.renameChat(projectId, sessionId, name)).then(() => null)
+    },
     'agents.openRolesFolder': {
       arg: z.undefined(),
       handle: async () => {

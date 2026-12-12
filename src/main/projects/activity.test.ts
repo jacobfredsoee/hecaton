@@ -45,6 +45,7 @@ function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {
     sessionId,
     name: `hecaton-app-chat-${sessionId}`,
     label: 'Chat 1',
+    canRename: true,
     badge,
     terminalId: null,
     stopped: badge === 'stopped',
