@@ -15,6 +15,7 @@ function role(brief: string, skills: string[] = []): RoleFile {
     editsFiles: true,
     approvalCounts: false,
     skills,
+    model: null,
     brief,
     placeholders
   }

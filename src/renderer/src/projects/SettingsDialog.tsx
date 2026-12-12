@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { ModelInput } from '../models/ModelInput'
 import type { MergeMethod, ProjectSettings, SettingsField } from '../../../shared/projects'
 
 interface SettingsDialogProps {
@@ -16,6 +17,7 @@ interface Form {
   reviewTokenFile: string
   hiddenLabels: string
   maxRounds: string
+  roleModels: Record<string, string>
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -29,7 +31,8 @@ function toForm(settings: ProjectSettings): Form {
     reviewAccount: settings.reviewAccount ?? '',
     reviewTokenFile: settings.reviewTokenFile ?? '',
     hiddenLabels: settings.hiddenLabels.join(', '),
-    maxRounds: String(settings.maxRounds)
+    maxRounds: String(settings.maxRounds),
+    roleModels: { ...settings.roleModels }
   }
 }
 
@@ -45,7 +48,8 @@ function toSettings(form: Form): ProjectSettings {
       .split(',')
       .map((label) => label.trim())
       .filter(Boolean),
-    maxRounds: Number(form.maxRounds)
+    maxRounds: Number(form.maxRounds),
+    roleModels: form.roleModels
   }
 }
 
@@ -60,6 +64,7 @@ export function SettingsDialog({
   const [warnings, setWarnings] = useState<Messages>({})
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const [roles, setRoles] = useState<{ name: string; title: string; model: string | null }[]>([])
 
   useEffect(() => {
     let current = true
@@ -68,6 +73,7 @@ export function SettingsDialog({
       if (result.ok) {
         setForm(toForm(result.value.settings))
         setWarnings(result.value.warnings)
+        setRoles(result.value.roles)
       } else {
         setFailure(result.error.message)
       }
@@ -217,6 +223,29 @@ export function SettingsDialog({
                 onChange={(event) => update('maxRounds', event.target.value)}
               />
             )}
+            {roles.length > 0 ? (
+              <fieldset className="settings-models" aria-describedby="setting-roleModels-message">
+                <legend>Models</legend>
+                {roles.map((role) => (
+                  <div key={role.name} className="settings-field">
+                    <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
+                    <ModelInput
+                      id={`setting-model-${role.name}`}
+                      value={form.roleModels[role.name] ?? ''}
+                      placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
+                      onChange={(value) =>
+                        update('roleModels', { ...form.roleModels, [role.name]: value })
+                      }
+                    />
+                  </div>
+                ))}
+                {errors.roleModels ? (
+                  <p className="settings-error" id="setting-roleModels-message" role="alert">
+                    {errors.roleModels}
+                  </p>
+                ) : null}
+              </fieldset>
+            ) : null}
             <p className="settings-note">Changes apply to pairs started afterwards.</p>
             {saved ? <p className="settings-note">Saved.</p> : null}
             <div className="dialog-actions">

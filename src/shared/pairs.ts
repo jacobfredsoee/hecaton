@@ -21,6 +21,8 @@ export interface PairAgentView {
   sessionId: string | null
   /** When the agent's session was started, in milliseconds. Null until then. */
   startedAt: number | null
+  /** The model it was started on; null for your default (#39). */
+  model: string | null
 }
 
 /**

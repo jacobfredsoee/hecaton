@@ -7,7 +7,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { UNLISTED_GRACE_MS } from '../pairs/describe'
-import { AgentService, badgeFor, chatNumber } from './agents'
+import {
+  AgentService,
+  badgeFor,
+  chatNumber,
+  type ModelRestart,
+  type PairAgentsSource
+} from './agents'
 import { SESSION_ENV } from './runner'
 import { TerminalManager } from './terminals'
 
@@ -270,7 +276,8 @@ describe('AgentService', () => {
                 role: 'worker',
                 sessionId: 'bbbbbbb1',
                 startedAt,
-                approvalCounts: false
+                approvalCounts: false,
+                model: null
               }
             ],
             createdAt: startedAt,
@@ -321,7 +328,8 @@ describe('AgentService', () => {
                 role: 'worker',
                 sessionId: 'bbbbbbb1',
                 startedAt,
-                approvalCounts: false
+                approvalCounts: false,
+                model: null
               }
             ],
             createdAt: startedAt,
@@ -580,6 +588,280 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
     const { service, folder } = roleSetup()
     try {
       await expect(service.newRoleAgent('app', 'chat')).rejects.toThrow('No role chat')
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
+describe('AgentService: models (#39)', () => {
+  const PLANNER = `---
+name: planner
+title: Planner
+description: Plans.
+belongs-to: project
+started-by: you
+edits-files: false
+approval-counts: false
+model: sonnet
+---
+
+You plan for {{project}}.
+`
+
+  function modelSetup() {
+    const runner = new FakeSessionRunner()
+    const pty = fakePtySpawner()
+    const folder = tempFolder('hecaton-models-')
+    const parsed = parseRoleFile(PLANNER, 'planner.md')
+    if (!parsed.ok) throw new Error(parsed.error)
+    const store = new RoleAgentStore(join(folder.path, 'agents'))
+    const running = new Map<string, { id: string; displayName: string }>()
+    const restartPair = vi.fn(async (): Promise<ModelRestart> => ({ result: 'not-idle' }))
+    const pairs: PairAgentsSource[] = []
+    const project = {
+      id: 'app',
+      name: 'App',
+      baseFolder: '/code/app',
+      settings: { roleModels: {} as Record<string, string> }
+    }
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? project : null),
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      roleAgents: {
+        store,
+        roles: () => ({
+          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
+          invalid: []
+        }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      },
+      runningModel: (id) => running.get(id) ?? null,
+      restartPairAgentOnModel: restartPair,
+      pairAgents: () => pairs
+    })
+    return { runner, pty, service, store, folder, running, restartPair, pairs, project }
+  }
+
+  it('starts a chat on the model chosen for it, unconfirmed until its status line names it', async () => {
+    const { runner, service, running, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app', { model: 'opus' })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        model: 'opus'
+      })
+      const chat = () => service.view('app').agents[0]
+      expect(chat()).toMatchObject({ model: 'opus, not confirmed yet', canChangeModel: true })
+      running.set(`${sessionId}-uuid`, { id: 'claude-opus-5-5', displayName: 'Opus 5.5' })
+      expect(chat()?.model).toBe('Opus 5.5')
+      running.set(`${sessionId}-uuid`, { id: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5' })
+      expect(chat()?.model).toBe('Sonnet 5.5 (asked for opus)')
+
+      // Default: no --model at all.
+      await service.newChat('app')
+      expect(runner.started.at(-1)).toEqual({ name: 'hecaton-app-chat-2', cwd: '/code/app' })
+      expect(service.view('app').agents[1]?.model).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts a role agent on its own choice, else the project setting, else the role file', async () => {
+    const { runner, service, store, project, folder } = modelSetup()
+    try {
+      await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)?.model).toBe('sonnet')
+      project.settings.roleModels.planner = 'haiku'
+      await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)?.model).toBe('haiku')
+      await service.newRoleAgent('app', 'planner', { model: 'opus' })
+      expect(runner.started.at(-1)?.model).toBe('opus')
+      expect(store.list('app').map((agent) => agent.model)).toEqual(['sonnet', 'haiku', 'opus'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('restarts an idle chat on another model, on the same conversation, and remembers it', async () => {
+    const { runner, service, store, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: first } = await service.newChat('app')
+      expect(await service.changeModel('app', first ?? '', 'opus')).toEqual({ status: 'restarted' })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        resume: `${first}-uuid`,
+        model: 'opus'
+      })
+      // The old session is removed, so the chat is listed once.
+      expect(runner.sessions.map((session) => session.name)).toEqual(['hecaton-app-chat-1'])
+      const second = runner.sessions[0]?.id ?? ''
+      expect(service.view('app').agents).toMatchObject([
+        {
+          sessionId: second,
+          replaces: [first],
+          model: 'opus, not confirmed yet',
+          pendingModel: null
+        }
+      ])
+      expect(store.chatModel('app', second)).toBe('opus')
+
+      await service.changeModel('app', second, null)
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        resume: `${second}-uuid`
+      })
+      expect(store.chatModel('app', runner.sessions[0]?.id ?? '')).toBeNull()
+      // Restarted twice: the window can still follow it from the first session.
+      expect(service.view('app').agents[0]?.replaces).toEqual([second, first])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('waits while the agent works, shown as pending, and restarts it once it is idle', async () => {
+    const { runner, service, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app')
+      const id = sessionId ?? ''
+      runner.update(id, { status: 'busy', state: 'working' })
+      await service.refresh()
+      expect(await service.changeModel('app', id, 'opus')).toEqual({ status: 'pending' })
+      expect(runner.started).toHaveLength(1)
+      expect(runner.sessions[0]?.status).toBe('busy')
+      expect(service.view('app').agents[0]?.pendingModel).toEqual({ model: 'opus' })
+
+      runner.update(id, { status: 'idle', state: 'done' })
+      await service.refresh()
+      await vi.waitFor(() =>
+        expect(runner.started.at(-1)).toMatchObject({ resume: `${id}-uuid`, model: 'opus' })
+      )
+      await vi.waitFor(() => expect(service.view('app').agents[0]?.pendingModel).toBeNull())
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('never touches a session that is waiting: nothing is typed and nothing is stopped', async () => {
+    const { runner, pty, service, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app')
+      const id = sessionId ?? ''
+      runner.update(id, { status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' })
+      await service.refresh()
+      expect(await service.changeModel('app', id, 'opus')).toEqual({ status: 'pending' })
+      await service.refresh()
+      expect(pty.started.flatMap((terminal) => terminal.written)).toEqual([])
+      expect(runner.sessions).toMatchObject([{ id, status: 'waiting' }])
+      expect(runner.started).toHaveLength(1)
+      expect(service.view('app').agents[0]?.pendingModel).toEqual({ model: 'opus' })
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('restarts a role agent with its brief given again, and keeps the model on its record', async () => {
+    const { runner, service, store, folder } = modelSetup()
+    try {
+      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      await service.changeModel('app', sessionId, 'opus')
+      const restarted = runner.sessions[0]?.id
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-planner-1',
+        cwd: '/code/app',
+        resume: `${sessionId}-uuid`,
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-planner-1.md'),
+        model: 'opus'
+      })
+      expect(store.list('app')).toMatchObject([{ sessionId: restarted, model: 'opus' }])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("hands a pair agent's change to its pair, and keeps it pending while the pair says it is busy", async () => {
+    const { runner, service, restartPair, pairs, folder } = modelSetup()
+    try {
+      runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
+      pairs.push({
+        pairId: 'pair-1',
+        issueKey: 'o/app#3',
+        repo: 'o/app',
+        issueNumber: 3,
+        title: 'X',
+        branch: 'hecaton/3-x',
+        status: 'running',
+        agents: [
+          {
+            id: 'worker-1',
+            role: 'worker',
+            sessionId: 'bbbbbbb1',
+            startedAt: 1,
+            approvalCounts: false,
+            model: 'sonnet'
+          }
+        ],
+        createdAt: 1,
+        events: [],
+        maxRounds: 3,
+        attention: null,
+        merge: null,
+        autoMerge: false
+      })
+      await service.selectProject('app')
+      await service.refresh()
+      expect(service.view('app').pairs[0]?.agents[0]).toMatchObject({
+        model: 'sonnet, not confirmed yet',
+        canChangeModel: true
+      })
+      expect(await service.changeModel('app', 'bbbbbbb1', 'opus')).toEqual({ status: 'pending' })
+      expect(restartPair).toHaveBeenLastCalledWith('app', 'pair-1', 'worker-1', 'opus')
+
+      // It worked a while, and is idle again: the pair restarts it now.
+      runner.update('bbbbbbb1', { status: 'busy', state: 'working' })
+      await service.refresh()
+      expect(restartPair).toHaveBeenCalledTimes(1)
+      restartPair.mockResolvedValue({ result: 'restarted', sessionId: 'bbbbbbb2' })
+      runner.update('bbbbbbb1', { status: 'idle', state: 'done' })
+      await service.refresh()
+      await vi.waitFor(() => expect(restartPair).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() =>
+        expect(service.view('app').pairs[0]?.agents[0]?.pendingModel).toBeNull()
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('refuses a model that is not one, and a session that is not an agent of the project', async () => {
+    const { runner, service, folder } = modelSetup()
+    try {
+      runner.add({ id: 'cccccccc', name: 'someone-else' })
+      await service.refresh()
+      await expect(service.changeModel('app', 'cccccccc', 'opus')).rejects.toThrow('No agent')
+      const { sessionId } = await service.newChat('app')
+      await expect(service.changeModel('app', sessionId ?? '', '--x')).rejects.toThrow(
+        'Not a model'
+      )
+      expect(runner.sessions.find((session) => session.id === 'cccccccc')?.status).toBe('idle')
+      service.stop()
     } finally {
       folder.cleanup()
     }

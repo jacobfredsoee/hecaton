@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { AgentsView, AgentView, PairAgentsView } from '../../../shared/agents'
+import { ModelInput, modelProblem } from '../models/ModelInput'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
 
@@ -32,12 +33,24 @@ export function AgentsPane({
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  /** The model for the next new agent; empty for the role's own, or your default (#39). */
+  const [newModel, setNewModel] = useState('')
+  const chosenModel = (): { model?: string } | null => {
+    const problem = modelProblem(newModel)
+    if (problem) {
+      setError(problem)
+      return null
+    }
+    return newModel.trim() ? { model: newModel.trim() } : {}
+  }
 
   const newRoleAgent = async (role: string): Promise<void> => {
     if (!projectId) return
+    const model = chosenModel()
+    if (!model) return
     setMenuOpen(false)
     setStarting(true)
-    const result = await window.hecaton.request('agents.newRole', { projectId, role })
+    const result = await window.hecaton.request('agents.newRole', { projectId, role, ...model })
     setStarting(false)
     if (!result.ok) {
       setError(result.error.message)
@@ -55,9 +68,11 @@ export function AgentsPane({
 
   const newChat = async (): Promise<void> => {
     if (!projectId) return
+    const model = chosenModel()
+    if (!model) return
     setMenuOpen(false)
     setStarting(true)
-    const result = await window.hecaton.request('agents.newChat', { projectId })
+    const result = await window.hecaton.request('agents.newChat', { projectId, ...model })
     setStarting(false)
     if (!result.ok) {
       setError(result.error.message)
@@ -88,47 +103,58 @@ export function AgentsPane({
         ) : null}
       </div>
       {menuOpen && projectId ? (
-        <div className="agents-menu" role="menu" aria-label="New agent">
-          <button
-            type="button"
-            role="menuitem"
-            className="agents-menu-item"
-            onClick={() => void newChat()}
-          >
-            <span className="agents-menu-title">Chat</span>
-            <span className="agents-menu-detail">A session with no role.</span>
-          </button>
-          {view?.roleChoices.roles.map((role) => (
+        <div className="agents-menu">
+          <div className="agents-menu-model">
+            <label htmlFor="new-agent-model">Model</label>
+            <ModelInput
+              id="new-agent-model"
+              value={newModel}
+              placeholder="Default"
+              onChange={setNewModel}
+            />
+          </div>
+          <div className="agents-menu-items" role="menu" aria-label="New agent">
             <button
-              key={role.name}
               type="button"
               role="menuitem"
               className="agents-menu-item"
-              onClick={() => void newRoleAgent(role.name)}
+              onClick={() => void newChat()}
             >
-              <span className="agents-menu-title">{role.title}</span>
-              <span className="agents-menu-detail">{role.description}</span>
+              <span className="agents-menu-title">Chat</span>
+              <span className="agents-menu-detail">A session with no role.</span>
             </button>
-          ))}
-          {view?.roleChoices.invalid.map((role) => (
-            <div
-              key={role.file}
+            {view?.roleChoices.roles.map((role) => (
+              <button
+                key={role.name}
+                type="button"
+                role="menuitem"
+                className="agents-menu-item"
+                onClick={() => void newRoleAgent(role.name)}
+              >
+                <span className="agents-menu-title">{role.title}</span>
+                <span className="agents-menu-detail">{role.description}</span>
+              </button>
+            ))}
+            {view?.roleChoices.invalid.map((role) => (
+              <div
+                key={role.file}
+                role="menuitem"
+                aria-disabled="true"
+                className="agents-menu-item agents-menu-invalid"
+              >
+                <span className="agents-menu-title">{role.file}</span>
+                <span className="agents-menu-detail">{role.reason}</span>
+              </div>
+            ))}
+            <button
+              type="button"
               role="menuitem"
-              aria-disabled="true"
-              className="agents-menu-item agents-menu-invalid"
+              className="agents-menu-item agents-menu-folder"
+              onClick={() => void openRolesFolder()}
             >
-              <span className="agents-menu-title">{role.file}</span>
-              <span className="agents-menu-detail">{role.reason}</span>
-            </div>
-          ))}
-          <button
-            type="button"
-            role="menuitem"
-            className="agents-menu-item agents-menu-folder"
-            onClick={() => void openRolesFolder()}
-          >
-            Open roles folder
-          </button>
+              Open roles folder
+            </button>
+          </div>
         </div>
       ) : null}
       {!projectId ? <p className="placeholder">No project selected.</p> : null}
@@ -232,6 +258,8 @@ function PairGroup({
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  /** The agent whose model is being changed, by session id. */
+  const [changing, setChanging] = useState<string | null>(null)
   const restart = async (agentId: string): Promise<void> => {
     const result = await window.hecaton.request('pairs.restartAgent', {
       projectId,
@@ -314,6 +342,20 @@ function PairGroup({
                 Restart
               </button>
             ) : null}
+            <ModelLine agent={agent} />
+            {selection?.kind === 'agent' &&
+            selection.sessionId === agent.sessionId &&
+            agent.canChangeModel &&
+            changing !== agent.sessionId ? (
+              <div className="agent-actions">
+                <button type="button" onClick={() => setChanging(agent.sessionId)}>
+                  Model
+                </button>
+              </div>
+            ) : null}
+            {changing === agent.sessionId ? (
+              <ModelChanger agent={agent} projectId={projectId} onDone={() => setChanging(null)} />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -335,6 +377,7 @@ function AgentRow({
   needsYou: boolean
 }): JSX.Element {
   const [confirming, setConfirming] = useState<'stop' | 'remove' | null>(null)
+  const [changing, setChanging] = useState(false)
   const act = async (action: 'stop' | 'remove'): Promise<void> => {
     setConfirming(null)
     await window.hecaton.request(action === 'stop' ? 'agents.stop' : 'agents.remove', {
@@ -352,6 +395,7 @@ function AgentRow({
           {agent.badge}
         </span>
       </button>
+      <ModelLine agent={agent} />
       {selected ? (
         <div className="agent-actions">
           {agent.stopped ? (
@@ -363,7 +407,15 @@ function AgentRow({
               Stop
             </button>
           )}
+          {agent.canChangeModel ? (
+            <button type="button" onClick={() => setChanging(true)}>
+              Model
+            </button>
+          ) : null}
         </div>
+      ) : null}
+      {changing ? (
+        <ModelChanger agent={agent} projectId={projectId} onDone={() => setChanging(false)} />
       ) : null}
       {confirming ? (
         <div
@@ -385,5 +437,74 @@ function AgentRow({
         </div>
       ) : null}
     </li>
+  )
+}
+
+/** The model an agent runs, and a change waiting for it to be idle (#39). */
+function ModelLine({ agent }: { agent: AgentView }): JSX.Element | null {
+  if (!agent.model && !agent.pendingModel) return null
+  const pending = agent.pendingModel
+    ? `Restarts on ${agent.pendingModel.model ?? 'your default model'} when idle`
+    : null
+  return (
+    <p className="agent-model" aria-label={`Model of ${agent.label}`}>
+      {[agent.model, pending].filter(Boolean).join('. ')}
+    </p>
+  )
+}
+
+/**
+ * Restarts an agent on another model, on the same conversation (#39). The
+ * main process does it now if the agent is idle, and otherwise once it is.
+ */
+function ModelChanger({
+  agent,
+  projectId,
+  onDone
+}: {
+  agent: AgentView
+  projectId: string
+  onDone(): void
+}): JSX.Element {
+  const [value, setValue] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const id = `model-${agent.sessionId}`
+  const change = async (): Promise<void> => {
+    const wrong = modelProblem(value)
+    if (wrong) {
+      setProblem(wrong)
+      return
+    }
+    const result = await window.hecaton.request('agents.changeModel', {
+      projectId,
+      sessionId: agent.sessionId,
+      model: value.trim() || null
+    })
+    if (!result.ok) {
+      setProblem(result.error.message)
+      return
+    }
+    onDone()
+  }
+  return (
+    <div className="confirm-inline" role="dialog" aria-label={`Model for ${agent.label}`}>
+      <p>
+        Restart {agent.label} on another model? It keeps its conversation. If it is working or
+        waiting for you, it restarts once it is idle.
+      </p>
+      <label htmlFor={id}>Model</label>
+      <ModelInput id={id} value={value} placeholder="Default" onChange={setValue} />
+      {problem ? (
+        <p className="agents-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <button type="button" onClick={() => void change()}>
+        Restart on this model
+      </button>
+      <button type="button" onClick={onDone}>
+        Cancel
+      </button>
+    </div>
   )
 }

@@ -345,7 +345,8 @@ describe('settings requests', () => {
     mergeMethod: 'rebase' as const,
     firstPairUsesMainCheckout: true,
     hiddenLabels: ['needs:jacob', 'later'],
-    maxRounds: 5
+    maxRounds: 5,
+    roleModels: { reviewer: 'opus' }
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -357,7 +358,7 @@ describe('settings requests', () => {
     })
     expect(await request('projects.getSettings', { id: 'app' })).toEqual({
       ok: true,
-      value: { settings, warnings: {} }
+      value: { settings, warnings: {}, roles: [] }
     })
   })
 

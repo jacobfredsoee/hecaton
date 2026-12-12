@@ -56,4 +56,38 @@ describe('UsageService', () => {
     expect(existsSync(join(usage, 'old.json'))).toBe(false)
     expect(service.view().state).toBe('none')
   })
+
+  it('keeps the model each session runs, by its session id, and says when one changes (#39)', async () => {
+    const onModels = vi.fn()
+    const service = new UsageService({
+      dir: usage,
+      onChange: () => {},
+      onModels,
+      now: () => NOW,
+      pollMs: 60_000
+    })
+    const model = (name: string, id: string, displayName: string) =>
+      writeFileSync(
+        join(usage, name),
+        JSON.stringify({
+          capturedAt: NOW,
+          fiveHour: null,
+          sevenDay: null,
+          model: { id, displayName }
+        })
+      )
+    model('s-1.json', 'claude-opus-5-5', 'Opus 5.5')
+    await service.refresh()
+    expect(service.runningModel('s-1')).toEqual({ id: 'claude-opus-5-5', displayName: 'Opus 5.5' })
+    expect(service.runningModel('s-2')).toBeNull()
+    // A snapshot with no rate limits does not blank the usage bars.
+    expect(service.view().windows.every((window) => window.state !== 'ok')).toBe(true)
+    expect(onModels).toHaveBeenCalledTimes(1)
+    await service.refresh()
+    expect(onModels).toHaveBeenCalledTimes(1)
+    model('s-1.json', 'claude-sonnet-5-5', 'Sonnet 5.5')
+    await service.refresh()
+    expect(service.runningModel('s-1')?.displayName).toBe('Sonnet 5.5')
+    expect(onModels).toHaveBeenCalledTimes(2)
+  })
 })

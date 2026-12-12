@@ -2,7 +2,9 @@
 // file check, which is passed in. Messages are shown next to their field.
 
 import { statSync } from 'node:fs'
+import { MODEL_NAME } from '../../shared/models'
 import type { MergeMethod, ProjectSettings, SettingsField } from '../../shared/projects'
+import { ROLE_NAME } from '../roles/format'
 
 /** What is known about the token file, without reading it. */
 export type FileCheck =
@@ -77,6 +79,20 @@ export function checkSettings(
   }
   if (labels.length > MAX_LABELS) errors.hiddenLabels = `At most ${MAX_LABELS} hidden labels.`
 
+  // A role left at Default is left out.
+  const roleModels: Record<string, string> = {}
+  for (const [role, raw] of Object.entries(input.roleModels ?? {})) {
+    const model = raw.trim()
+    if (model === '') continue
+    if (!ROLE_NAME.test(role)) {
+      errors.roleModels = `"${role}" is not a role name.`
+    } else if (!MODEL_NAME.test(model)) {
+      errors.roleModels = `"${model}" is not a model. Use an alias such as opus, or a full model name such as claude-opus-5-5.`
+    } else {
+      roleModels[role] = model
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors, warnings }
   return {
     ok: true,
@@ -88,7 +104,8 @@ export function checkSettings(
       firstPairUsesMainCheckout: input.firstPairUsesMainCheckout,
       ...(account && tokenFile ? { reviewAccount: account, reviewTokenFile: tokenFile } : {}),
       hiddenLabels: labels,
-      maxRounds: input.maxRounds
+      maxRounds: input.maxRounds,
+      roleModels
     }
   }
 }

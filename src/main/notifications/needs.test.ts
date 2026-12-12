@@ -26,7 +26,10 @@ function pair(
         label: 'Worker',
         badge: 'working',
         terminalId: null,
-        stopped: false
+        stopped: false,
+        model: null,
+        pendingModel: null,
+        canChangeModel: true
       },
       {
         sessionId: 'r1',
@@ -35,7 +38,10 @@ function pair(
         label: 'Reviewer',
         badge: 'idle',
         terminalId: null,
-        stopped: false
+        stopped: false,
+        model: null,
+        pendingModel: null,
+        canChangeModel: true
       }
     ],
     description: {
@@ -246,7 +252,10 @@ describe('listNeeds', () => {
       label: 'Chat 1',
       badge,
       terminalId: null,
-      stopped: false
+      stopped: false,
+      model: null,
+      pendingModel: null,
+      canChangeModel: true
     })
     expect(
       listNeeds(project(view([], [chat('c1', 'permission prompt'), chat('c2', 'working')])))

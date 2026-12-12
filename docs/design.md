@@ -244,6 +244,32 @@ Checked by hand against Claude Code 2.1.332 on a Max plan on 2026-12-11 (#28):
   same session, moments later, showed 34% (resets 9:59) and 49% (resets
   Monday at 11:59).
 
+Checked by hand against Claude Code 2.1.332 on 2026-12-12, with throwaway
+`hecaton-probe-*` sessions (#39):
+
+- `--model <alias or full name>` works together with `--bg`. The status line
+  JSON names the model the session really runs, as `model.id` and
+  `model.display_name`, for example `claude-sonnet-5-5` and "Sonnet 5.5". It is
+  there from the first run of the status line, before any answer.
+- Typing `/model opus` into an idle session that has a conversation does **not**
+  switch it. It opens a dialog: "Switch model? ... Switching to Opus 5.5 means
+  the full history gets re-read. 1. Yes, switch to Opus 5.5 2. No, go back".
+  The session is then `waiting` with `waitingFor: "dialog open"`, and the status
+  line still names the old model. Answering would mean typing into a `waiting`
+  session, which the app never does, so the app does not switch a running
+  session this way.
+- What works instead is a restart on the same conversation: stop the session,
+  then `claude --bg --name <same name> --resume <sessionId> --model <model>`,
+  where `<sessionId>` is the full id from `claude agents --json`. With no prompt
+  the new session is `idle` at once, its status line names the new model within
+  a second, and it remembers the conversation: asked afterwards, it gave the
+  word it had answered before the restart. It is a new session, with a new `id`
+  and `sessionId`.
+- `--append-system-prompt-file` is not part of the conversation, so a brief is
+  passed again on the restart.
+- `claude rm <id>` of the old session leaves its transcript in place, and the
+  restarted session keeps working after it.
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -315,8 +341,8 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title and number. |
-| `usage/<session-id>.json` | The newest rate limits a session's status line saw: time, five-hour and seven-day windows. Deleted after eight days. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number and model; and the model of each chat started on a chosen one. |
+| `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
@@ -346,6 +372,11 @@ when an agent's project is selected.
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (path) | unset |
 | `hiddenLabels` | `["needs:jacob"]` |
 | `maxRounds` | `3` |
+| `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
+
+The settings panel has a **Models** part with one field per loaded role. Left
+empty, a role runs on the model its role file names, or on your Claude Code
+default when it names none.
 
 ## 7. Projects and repos
 
@@ -434,6 +465,36 @@ when one is open. Otherwise it opens one, waits until the screen has drawn,
 looks at the session list again, types, and closes the terminal shortly after.
 It types the line, then a carriage return 250 ms later. A line is one line of
 plain text.
+
+**Models (#39).** A session starts with `--model <model>` when one is chosen,
+and with no `--model` for your Claude Code default. The model comes from, the
+strongest first: the choice made for this one agent (in New agent, or when it
+was restarted on another model), the project's setting for its role
+([section 6](#6-data-on-disk)), the role file's `model`
+([section 13](#13-roles)), and else your default. The app keeps no list of
+model names: it offers Claude Code's aliases and takes a full name as text. A
+pair's agents get theirs in the team's assignment, which keeps one model per
+role, and each agent in the team record keeps the model it runs on, so a
+taskmaster can set it later through the same field.
+
+Each agent shows the model it really runs, from its status line
+(`model.display_name`). Until that arrives it shows the one asked for, "not
+confirmed yet". If they differ it shows both: "Sonnet 5.5 (asked for opus)".
+
+**Restarting on another model.** Typing `/model` into a session asks a
+question on screen (section 4), so the app never changes a running session's
+model that way. **Model** on a selected agent restarts it instead: the app
+stops the session, starts it again under the same name on the same
+conversation with `--resume <sessionId>` and the new `--model` (and a role's
+brief again), and removes the old session so the agent is listed once. Its
+conversation is kept. It does this only when the session is `idle` or stopped,
+by a fresh `claude agents` right before. While it is `busy` or `waiting` the
+change shows as pending on the agent ("Restarts on sonnet when idle") and is
+made when the agent is next idle; nothing is typed and nothing is stopped
+meanwhile. A pending change lasts while the app runs. A pair's agent is
+restarted in the pair's own reconciler run, which records the new session and
+model on the agent and writes a `model-changed` event. The window keeps showing
+the agent across the restart, although its session id is new.
 
 **Known gap:** `claude agents` cannot see text you have typed into a session's
 terminal but not sent. A hand-off typed into that terminal is added to your
@@ -622,7 +683,8 @@ whole lines.
 | `failed` (`--reason`) | both | Cannot continue. |
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
-`handoff-delivered`, `merged`, `cleaned`, `stopped`.
+`handoff-delivered`, `merged`, `cleaned`, `stopped`, `restarted`,
+`model-changed`.
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
@@ -658,11 +720,13 @@ You are the reviewer for {{issue}} ...
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
 | `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. |
+| `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
 
 The controller reads these facts and never a role's name, so that a later
 version can put other roles in an issue's path.
 
-Every fact but `skills` is required; `skills` defaults to an empty list. An
+Every fact but `skills` and `model` is required; `skills` defaults to an empty
+list. An
 unknown fact is an error, so a typo is caught. Placeholders in the brief are
 written `{{name}}`. When a brief is filled in, every placeholder needs a value,
 and each value goes in as one line of plain text, so text from GitHub cannot
@@ -679,9 +743,11 @@ cannot reuse a built-in name or the reserved name `chat`, which would give the
 same session names as chat sessions. A file that breaks a rule is shown as
 invalid, with the reason.
 
-**New agent** in the left pane lists Chat (a session with no role), each of
-your valid roles with its title and description, each invalid role file greyed
-out with its reason, and **Open roles folder**. Starting a role fills in its
+**New agent** in the left pane has a **Model** field for the agent about to
+start (empty: the role's own model, or your default), then lists Chat (a
+session with no role), each of your valid roles with its title and
+description, each invalid role file greyed out with its reason, and **Open
+roles folder**. Starting a role fills in its
 brief, starts a session that waits for you like a chat, and lists it under the
 role's title, with Stop and Remove as for chats. The menu follows the folder: a
 role file added, changed or removed shows within a few seconds. Opening the
@@ -858,8 +924,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you.
-- **Left:** agents grouped by issue, with a state badge each. Plain chat
-  sessions are listed above the pairs.
+- **Left:** agents grouped by issue, with a state badge each and the model
+  each runs under it ([section 9](#9-sessions)). Plain chat sessions are listed
+  above the pairs. A selected agent has **Model**, which restarts it on another
+  model.
 - **Middle:** the selected agent's terminal, taking most of the window. Under
   it, a strip with the pair's question if any, pull request state, round,
   timeline, gates and actions.
@@ -874,8 +942,8 @@ window the clock is, so it is plain whether use runs ahead of it.
 - Every session the app starts gets the status line command
   (`out/cli/statusline.cjs`) through `--settings` on the command line; your own
   settings files are not touched. Claude Code pipes the session's state to it,
-  and it keeps only the `rate_limits` in `usage/<session-id>.json`, atomically,
-  and prints one short line.
+  and it keeps only the `rate_limits` and the model the session runs in
+  `usage/<session-id>.json`, atomically, and prints one short line.
 - The limits belong to the account, so the newest snapshot from any session
   wins. A pure `usageView` turns it into the bars: no data yet ("Usage shows
   once a session has answered."), figures more than five minutes old ("as of

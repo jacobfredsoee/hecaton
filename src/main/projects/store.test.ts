@@ -55,7 +55,8 @@ describe('ProjectStore', () => {
       mergeMethod: 'squash',
       firstPairUsesMainCheckout: false,
       hiddenLabels: ['needs:jacob'],
-      maxRounds: 3
+      maxRounds: 3,
+      roleModels: {}
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 

@@ -80,7 +80,8 @@ beforeEach(async () => {
     mergeMethod: 'squash',
     firstPairUsesMainCheckout: false,
     hiddenLabels: [],
-    maxRounds: 3
+    maxRounds: 3,
+    roleModels: {}
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -1032,6 +1033,76 @@ describe('PairService.restart', () => {
     expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
       restarted: false,
       reason: 'This pair is not running.'
+    })
+    expect(runner.started).toHaveLength(2)
+  })
+})
+
+describe('PairService: models (#39)', () => {
+  async function inReview(): Promise<{ worker: string; reviewer: string }> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
+  }
+
+  it("starts each agent on the project's model for its role, and the default with none", async () => {
+    settings.roleModels = { reviewer: 'opus' }
+    await inReview()
+    expect(runner.started.map((start) => start.model)).toEqual([undefined, 'opus'])
+    const record = (await service.records('p'))[0]
+    expect(record?.assignment.roles).toEqual([
+      { role: 'worker', model: null },
+      { role: 'reviewer', model: 'opus' }
+    ])
+    expect(record?.agents.map((agent) => agent.model)).toEqual([null, 'opus'])
+  })
+
+  it('restarts an idle agent on another model, on the same conversation, with its brief', async () => {
+    const { worker } = await inReview()
+    runner.update(worker, { status: 'idle' })
+    clock += 1_000
+    const result = await service.restartOnModel('p', 'pair-1', 'worker-1', 'sonnet')
+    const restarted = runner.sessions.find((session) => session.name === 'hecaton-p-app-3-worker')
+    expect(result).toEqual({ result: 'restarted', sessionId: restarted?.id })
+    expect(runner.started.at(-1)).toEqual({
+      name: 'hecaton-p-app-3-worker',
+      cwd: runner.started[0]?.cwd,
+      resume: `${worker}-uuid`,
+      briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      model: 'sonnet'
+    })
+    // The old session is gone from the list; the record names the new one and its model.
+    expect(runner.sessions.some((session) => session.id === worker)).toBe(false)
+    expect((await service.records('p'))[0]?.agents[0]).toMatchObject({
+      sessionId: restarted?.id,
+      model: 'sonnet',
+      startedAt: clock
+    })
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'model-changed')
+    ).toMatchObject([{ line: { agent: 'worker-1', model: 'sonnet' } }])
+  })
+
+  it('leaves a busy or waiting agent alone, and refuses a gone one', async () => {
+    const { worker, reviewer } = await inReview()
+    runner.update(worker, { status: 'busy' })
+    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', 'opus')).toEqual({
+      result: 'not-idle'
+    })
+    runner.update(reviewer, { status: 'waiting', waitingFor: 'permission prompt' })
+    expect(await service.restartOnModel('p', 'pair-1', 'reviewer-1', 'opus')).toEqual({
+      result: 'not-idle'
+    })
+    expect(runner.sessions.map((session) => session.status)).toEqual(['busy', 'waiting'])
+    expect(typed).toEqual([])
+    await runner.remove(worker)
+    expect(await service.restartOnModel('p', 'pair-1', 'worker-1', 'opus')).toEqual({
+      result: 'refused',
+      reason: 'Its session is gone. Restart it first.'
     })
     expect(runner.started).toHaveLength(2)
   })

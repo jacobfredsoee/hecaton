@@ -11,7 +11,8 @@ const DEFAULTS: ProjectSettings = {
   mergeMethod: 'squash',
   firstPairUsesMainCheckout: false,
   hiddenLabels: ['needs:jacob'],
-  maxRounds: 3
+  maxRounds: 3,
+  roleModels: {}
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -149,5 +150,41 @@ describe('checkTokenFile', () => {
     expect(checkTokenFile(shared)).toEqual({ exists: true, isFile: true, sharedRead: true })
     expect(checkTokenFile(join(dir.path, 'folder'))).toMatchObject({ isFile: false })
     expect(checkTokenFile(join(dir.path, 'missing'))).toEqual({ exists: false })
+  })
+
+  describe('models per role (#39)', () => {
+    const files = (): FileCheck => ({ exists: false })
+
+    it('keeps an alias or a full model name for a role, and leaves out a role set to Default', () => {
+      const check = checkSettings(
+        {
+          ...DEFAULTS,
+          roleModels: { reviewer: 'opus', worker: ' claude-sonnet-5-5 ', planner: '' }
+        },
+        files
+      )
+      expect(check).toMatchObject({
+        ok: true,
+        settings: { roleModels: { reviewer: 'opus', worker: 'claude-sonnet-5-5' } }
+      })
+    })
+
+    it('refuses something that is not a model, and says so', () => {
+      expect(checkSettings({ ...DEFAULTS, roleModels: { worker: 'Opus 5' } }, files)).toMatchObject(
+        {
+          ok: false,
+          errors: {
+            roleModels:
+              '"Opus 5" is not a model. Use an alias such as opus, or a full model name such as claude-opus-5-5.'
+          }
+        }
+      )
+      expect(
+        checkSettings({ ...DEFAULTS, roleModels: { 'Not A Role': 'opus' } }, files)
+      ).toMatchObject({
+        ok: false,
+        errors: { roleModels: '"Not A Role" is not a role name.' }
+      })
+    })
   })
 })

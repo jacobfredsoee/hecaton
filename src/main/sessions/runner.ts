@@ -32,6 +32,10 @@ export interface StartOptions {
    * `Bash(node /path/report.cjs *)` for the report command (design section 4).
    */
   allowedTools?: string[]
+  /** The model, as --model: an alias or a full name. Left out for your Claude Code default (#39). */
+  model?: string
+  /** A conversation to continue, by its session id, as --resume (#39). */
+  resume?: string
 }
 
 /** What to run in a pseudo-terminal to show a session. */

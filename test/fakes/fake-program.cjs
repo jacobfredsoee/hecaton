@@ -200,7 +200,9 @@ function fakeSessions(dir, args) {
       '--name',
       '--append-system-prompt-file',
       '--permission-mode',
-      '--settings'
+      '--settings',
+      '--model',
+      '--resume'
     ])
     const allowedAt = args.indexOf('--allowed-tools')
     const positional = allowedAt === -1 ? args : args.slice(0, allowedAt)
@@ -217,6 +219,9 @@ function fakeSessions(dir, args) {
       sessionId: `${id}-0000-4000-8000-000000000000`,
       name,
       brief,
+      // The model it was asked to run, and the conversation it continues.
+      model: option('--model') ?? null,
+      resumed: option('--resume') ?? null,
       // Without a prompt a session waits idle (design section 4).
       status: prompt ? 'busy' : 'idle',
       state: prompt ? 'working' : 'blocked'
@@ -231,7 +236,7 @@ function fakeSessions(dir, args) {
       briefs[name] = fs.existsSync(brief) ? fs.readFileSync(brief, 'utf8') : null
       fs.writeFileSync(briefsFile, JSON.stringify(briefs, null, 2))
     }
-    runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`)
+    runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`, option('--model'))
     if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
@@ -269,14 +274,22 @@ function fakeSessions(dir, args) {
 
 // Runs the session's status line command, as Claude Code does after an
 // answer, with the canned JSON in <dir>/claude-statusline.json, if there is one.
-function runStatusLine(dir, settings, sessionId) {
+function runStatusLine(dir, settings, sessionId, model) {
   const cannedFile = path.join(dir, 'claude-statusline.json')
   if (!settings || !fs.existsSync(cannedFile)) return
   const command = JSON.parse(settings).statusLine?.command
   if (!command) return
   const canned = JSON.parse(fs.readFileSync(cannedFile, 'utf8'))
+  // The model it runs: the one asked for with --model, named the way Claude
+  // Code reports it, or the canned one.
+  const running = model
+    ? {
+        id: model.startsWith('claude-') ? model : `claude-${model}-5-5`,
+        display_name: `${model.charAt(0).toUpperCase()}${model.slice(1)} 5.5`
+      }
+    : canned.model
   require('node:child_process').execFileSync('/bin/sh', ['-c', command], {
-    input: JSON.stringify({ ...canned, session_id: sessionId }),
+    input: JSON.stringify({ ...canned, model: running, session_id: sessionId }),
     stdio: ['pipe', 'ignore', 'ignore']
   })
 }

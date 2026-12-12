@@ -41,6 +41,7 @@ describe('parseRoleFile', () => {
         editsFiles: false,
         approvalCounts: true,
         skills: [],
+        model: null,
         brief: 'You are the reviewer for {{issue}} in {{repo}}.',
         placeholders: ['issue', 'repo']
       }
@@ -111,7 +112,7 @@ describe('parseRoleFile', () => {
 
   it('catches an unknown fact, such as a typo', () => {
     expect(error(file({ 'approval-count': 'true' }))).toBe(
-      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills.'
+      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills, model.'
     )
   })
 
@@ -148,6 +149,43 @@ describe('parseRoleFile', () => {
     expect(parseRoleFile(text, 'r.md')).toMatchObject({
       ok: true,
       role: { title: 'Code reviewer: strict' }
+    })
+  })
+
+  describe('the model fact (#39)', () => {
+    const withModel = (line: string) =>
+      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\n${line}\n---\n\nPlan.\n`
+
+    it.each(['opus', 'sonnet', 'fable', 'claude-opus-5-5', 'claude-sonnet-5-5[1m]'])(
+      'accepts %s',
+      (model) => {
+        const parsed = parseRoleFile(withModel(`model: ${model}`), 'planner.md')
+        expect(parsed).toMatchObject({ ok: true, role: { model } })
+      }
+    )
+
+    it('leaves the model out for your Claude Code default', () => {
+      expect(parseRoleFile(withModel(''), 'planner.md')).toMatchObject({
+        ok: true,
+        role: { model: null }
+      })
+    })
+
+    it.each([
+      [
+        'Opus 5',
+        '"model" must be an alias such as opus or sonnet, or a full model name such as claude-opus-5-5, not "Opus 5".'
+      ],
+      [
+        '--dangerously',
+        '"model" must be an alias such as opus or sonnet, or a full model name such as claude-opus-5-5, not "--dangerously".'
+      ],
+      ['[opus, sonnet]', '"model" is one model, not a list.']
+    ])('rejects %s', (model, error) => {
+      expect(parseRoleFile(withModel(`model: ${model}`), 'planner.md')).toEqual({
+        ok: false,
+        error: `planner.md: ${error}`
+      })
     })
   })
 })

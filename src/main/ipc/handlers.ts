@@ -1,6 +1,7 @@
 // The handler for every request in src/shared/ipc.ts. Each handler validates
 // its argument with a zod schema before `handle` runs.
 
+import { MODEL_NAME } from '../../shared/models'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
 import { z } from 'zod'
@@ -34,11 +35,16 @@ export interface HandlerContext {
   usage: UsageService
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
+  /** The loaded roles, for choosing a model per role. */
+  roleList?(): { name: string; title: string; model: string | null }[]
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
 const terminalSize = z.number().int().min(1).max(1000)
 const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/) })
+/** An alias or a full model name (#39). */
+const modelArg = z.string().regex(MODEL_NAME)
+
 const settingsArg = z.strictObject({
   pairsAtOnce: z.number(),
   autoMerge: z.boolean(),
@@ -47,7 +53,8 @@ const settingsArg = z.strictObject({
   reviewAccount: z.string().max(200).optional(),
   reviewTokenFile: z.string().max(4096).optional(),
   hiddenLabels: z.array(z.string().max(200)).max(200),
-  maxRounds: z.number()
+  maxRounds: z.number(),
+  roleModels: z.record(z.string().max(64), z.string().max(100)).default({})
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
@@ -137,7 +144,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         requireProject(projects, id)
         const { settings } = projects.project(id)
         const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
-        return { settings, warnings: check.warnings }
+        return { settings, warnings: check.warnings, roles: context.roleList?.() ?? [] }
       }
     },
     'projects.updateSettings': {
@@ -179,15 +186,23 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'agents.newChat': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
-      handle: ({ projectId }) => withAgent(() => agents.newChat(projectId))
+      arg: z.strictObject({ projectId: projectArg.shape.id, model: modelArg.optional() }),
+      handle: ({ projectId, model }) =>
+        withAgent(() => agents.newChat(projectId, { model: model ?? null }))
     },
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
-        role: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+        role: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+        model: modelArg.optional()
       }),
-      handle: ({ projectId, role }) => withAgent(() => agents.newRoleAgent(projectId, role))
+      handle: ({ projectId, role, model }) =>
+        withAgent(() => agents.newRoleAgent(projectId, role, { model: model ?? null }))
+    },
+    'agents.changeModel': {
+      arg: z.strictObject({ ...sessionArg.shape, model: modelArg.nullable() }),
+      handle: ({ projectId, sessionId, model }) =>
+        withAgent(() => agents.changeModel(projectId, sessionId, model))
     },
     'agents.openRolesFolder': {
       arg: z.undefined(),

@@ -1,6 +1,7 @@
 // The SessionRunner that drives Claude Code background sessions through the
 // `claude` command: design sections 4 and 9.
 
+import { MODEL_NAME } from '../../shared/models'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
 import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
 import {
@@ -29,7 +30,15 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     private readonly options: ClaudeRunnerOptions = {}
   ) {}
 
-  async start({ name, cwd, kickoff, briefFile, allowedTools }: StartOptions): Promise<string> {
+  async start({
+    name,
+    cwd,
+    kickoff,
+    briefFile,
+    allowedTools,
+    model,
+    resume
+  }: StartOptions): Promise<string> {
     if (!name.startsWith(SESSION_PREFIX)) {
       throw new SessionStartError(`A session name must start with ${SESSION_PREFIX}: ${name}`)
     }
@@ -37,8 +46,16 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     if (kickoff?.trimStart().startsWith('-')) {
       throw new SessionStartError('The kickoff prompt must not start with a dash')
     }
+    if (model !== undefined && !MODEL_NAME.test(model)) {
+      throw new SessionStartError(`Not a model: ${model}`)
+    }
+    if (resume !== undefined && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(resume)) {
+      throw new SessionStartError(`Not a session id to resume: ${resume}`)
+    }
     const args = ['--bg', '--name', name]
     if (briefFile) args.push('--append-system-prompt-file', briefFile)
+    if (model) args.push('--model', model)
+    if (resume) args.push('--resume', resume)
     // Given on the command line only: your own settings files are not touched.
     if (this.options.statusLine) {
       const settings = { statusLine: { type: 'command', command: this.options.statusLine } }

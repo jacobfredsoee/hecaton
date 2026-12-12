@@ -2,6 +2,8 @@
 // block of facts at the top and the brief below. Pure, so every rule is unit
 // tested. An error names the file and says what to fix.
 
+import { MODEL_NAME } from '../../shared/models'
+
 export interface RoleFacts {
   name: string
   title: string
@@ -11,6 +13,8 @@ export interface RoleFacts {
   editsFiles: boolean
   approvalCounts: boolean
   skills: string[]
+  /** The model it runs on: an alias or a full name. Null for your Claude Code default (#39). */
+  model: string | null
 }
 
 export interface RoleFile extends RoleFacts {
@@ -37,6 +41,7 @@ type FactKey =
   | 'edits-files'
   | 'approval-counts'
   | 'skills'
+  | 'model'
 
 const REQUIRED: readonly FactKey[] = [
   'name',
@@ -47,7 +52,7 @@ const REQUIRED: readonly FactKey[] = [
   'edits-files',
   'approval-counts'
 ]
-const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills']
+const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills', 'model']
 
 type RawValue = string | string[]
 
@@ -150,6 +155,14 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
     if (!SKILL_NAME.test(skill)) return fail(`"${skill}" is not a skill name.`)
   }
 
+  const modelValue = raw.get('model')
+  if (Array.isArray(modelValue)) return fail('"model" is one model, not a list.')
+  if (modelValue !== undefined && !MODEL_NAME.test(modelValue.trim())) {
+    return fail(
+      `"model" must be an alias such as opus or sonnet, or a full model name such as claude-opus-5-5, not "${modelValue}".`
+    )
+  }
+
   const brief = lines
     .slice(end + 1)
     .join('\n')
@@ -168,6 +181,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
       editsFiles: editsFiles as boolean,
       approvalCounts: approvalCounts as boolean,
       skills: [...new Set(skillsValue)],
+      model: modelValue === undefined ? null : modelValue.trim(),
       brief,
       placeholders
     }

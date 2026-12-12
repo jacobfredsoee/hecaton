@@ -2,11 +2,14 @@
 // process owns the list and the terminal attached to each running session, so
 // the window can rebuild everything after a reload.
 
+import { access } from 'node:fs/promises'
 import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
+import { MODEL_NAME, modelLabel } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
+import { chooseModel } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
@@ -47,6 +50,8 @@ export interface AgentProject {
   /** For the briefs of your own roles. */
   name?: string
   repos?: { owner: string; name: string; path: string }[]
+  /** The project's model per role (#39). */
+  settings?: { roleModels?: Readonly<Record<string, string>> }
 }
 
 /** Your own roles and the agents started with them (#34). */
@@ -73,6 +78,8 @@ export interface PairAgentsSource {
     /** When the session was started; the pair's own start for records that do not say. */
     startedAt: number | null
     approvalCounts: boolean
+    /** The model it was started on; null for your default (#39). */
+    model: string | null
   }[]
   createdAt: number
   events: TeamEvent[]
@@ -98,7 +105,22 @@ export interface AgentServiceOptions {
   /** Waits used when typing a hand-off, shorter in tests. */
   typing?: Partial<TypingTimes>
   roleAgents?: RoleAgentsOptions
+  /** The model a session is really running, by its full session id, from its status line (#39). */
+  runningModel?(conversationId: string): { id: string; displayName: string } | null
+  /** Restarts a pair's agent on another model, in the pair's own run (#39). */
+  restartPairAgentOnModel?(
+    projectId: string,
+    pairId: string,
+    agentId: string,
+    model: string | null
+  ): Promise<ModelRestart>
 }
+
+/** What became of restarting a pair's agent on another model. */
+export type ModelRestart =
+  | { result: 'restarted'; sessionId: string }
+  | { result: 'not-idle' }
+  | { result: 'refused'; reason: string }
 
 export interface TypingTimes {
   /** Between the text and the carriage return that sends it. */
@@ -127,6 +149,8 @@ export class AgentService {
   /** Sessions whose attach terminal is being opened, so two syncs never open two. */
   private readonly attaching = new Set<string>()
   private trust: { projectId: string; folder: string; terminalId: string } | null = null
+  /** The model chosen for the chat that is waiting for the folder to be trusted. */
+  private trustModel: string | null = null
   private readonly problems = new Map<string, string[]>()
   private readonly errors = new Map<string, string>()
   /** When a stopped session was resumed. It shows as stopped until Claude Code catches up. */
@@ -134,6 +158,12 @@ export class AgentService {
   private readonly poller: SessionPoller
   /** Per project: a view to send again when a missing session's grace ends. */
   private readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** Model changes waiting for their agent to be idle, by session id (#39). Kept while the app runs. */
+  private readonly modelChanges = new Map<string, { projectId: string; model: string | null }>()
+  /** Sessions restarted on another model: the new session's id to the ones it replaced. */
+  private readonly replaced = new Map<string, string[]>()
+  /** Model changes are applied one at a time. */
+  private modelQueue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly options: AgentServiceOptions) {
     this.poller = new SessionPoller(options.runner, {
@@ -143,6 +173,8 @@ export class AgentService {
         this.sessionsLoaded = true
         void this.sync()
         options.onSessions?.()
+        // An agent that went idle may have a model change waiting.
+        void this.applyModelChanges()
       },
       onError: (error) => this.fail(this.selected, `Could not list sessions: ${message(error)}`)
     })
@@ -264,7 +296,12 @@ export class AgentService {
         label: `Chat ${number}`,
         badge: badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
-        stopped: session.status === null
+        stopped: session.status === null,
+        ...this.modelView(
+          session,
+          this.options.roleAgents?.store.chatModel(projectId, session.id) ?? null
+        ),
+        canChangeModel: true
       })
     }
     for (const { record, session } of this.roleAgentSessions(projectId)) {
@@ -274,7 +311,9 @@ export class AgentService {
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
         badge: badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
-        stopped: session.status === null
+        stopped: session.status === null,
+        ...this.modelView(session, record.model),
+        canChangeModel: true
       })
     }
     agents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
@@ -302,7 +341,11 @@ export class AgentService {
    * the project's name, base folder and repos, in a session named
    * `hecaton-<project>-<role>-<n>` that waits for you, like a chat.
    */
-  async newRoleAgent(projectId: string, roleName: string): Promise<{ sessionId: string }> {
+  async newRoleAgent(
+    projectId: string,
+    roleName: string,
+    { model: chosen = null }: { model?: string | null } = {}
+  ): Promise<{ sessionId: string }> {
     const project = this.requireProject(projectId)
     const library = this.options.roleAgents
     const role = library?.roles().roles.find((candidate) => candidate.name === roleName)
@@ -330,10 +373,17 @@ export class AgentService {
       })
       const briefFile = library.briefFile(projectId, name)
       await writeBrief(briefFile, brief)
+      // This agent's choice, then the project's setting for the role, then the role file (#39).
+      const model = chooseModel({
+        agent: chosen,
+        project: project.settings?.roleModels?.[roleName],
+        roleFile: role.model
+      })
       const sessionId = await this.options.runner.start({
         name,
         cwd: project.baseFolder,
-        briefFile
+        briefFile,
+        ...(model ? { model } : {})
       })
       await library.store.add(projectId, {
         sessionId,
@@ -341,7 +391,8 @@ export class AgentService {
         role: roleName,
         title: role.title,
         n,
-        startedAt: this.now()
+        startedAt: this.now(),
+        model
       })
       await this.poller.poll()
       return { sessionId }
@@ -361,7 +412,10 @@ export class AgentService {
    */
   async newChat(
     projectId: string,
-    { promptForTrust = true }: { promptForTrust?: boolean } = {}
+    {
+      promptForTrust = true,
+      model = null
+    }: { promptForTrust?: boolean; model?: string | null } = {}
   ): Promise<{ sessionId: string | null; trustTerminalId: string | null }> {
     const project = this.requireProject(projectId)
     const openTrust = this.trust?.projectId === projectId ? this.trust : null
@@ -371,7 +425,12 @@ export class AgentService {
     const name = `hecaton-${projectId}-chat-${Math.max(0, ...numbers) + 1}`
     this.errors.delete(projectId)
     try {
-      const sessionId = await this.options.runner.start({ name, cwd: project.baseFolder })
+      const sessionId = await this.options.runner.start({
+        name,
+        cwd: project.baseFolder,
+        ...(model ? { model } : {})
+      })
+      if (model) await this.options.roleAgents?.store.setChatModel(projectId, sessionId, model)
       if (openTrust) {
         // Trusted now. The interactive claude that asked is not needed any more.
         this.trust = null
@@ -390,6 +449,7 @@ export class AgentService {
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
       if (error instanceof WorkspaceNotTrustedError) {
+        this.trustModel = model
         const terminalId = await this.options.terminals.open({
           command: 'claude',
           args: [],
@@ -430,6 +490,160 @@ export class AgentService {
     this.emit(projectId)
   }
 
+  /**
+   * Restarts an agent on another model (#39): stops its session and starts it
+   * again on the same conversation with the new --model. Typing /model into a
+   * session asks a question on screen first (design section 4), so the app
+   * restarts instead. Only an agent that is idle or stopped is restarted, by a
+   * fresh look at the session list, so no work is cut off and nothing that
+   * waits for you is touched. Otherwise the change is pending and is applied
+   * when the agent is next idle. Null is your Claude Code default.
+   */
+  async changeModel(
+    projectId: string,
+    sessionId: string,
+    model: string | null
+  ): Promise<{ status: 'restarted' | 'pending' }> {
+    this.requireProject(projectId)
+    if (model !== null && !MODEL_NAME.test(model)) throw new Error(`Not a model: ${model}`)
+    const known =
+      this.chats(projectId).some((session) => session.id === sessionId) ||
+      this.roleAgentSessions(projectId).some(({ session }) => session.id === sessionId) ||
+      this.pairAgentOf(projectId, sessionId) !== null
+    if (!known) throw new UnknownAgentError(`No agent ${sessionId} in project ${projectId}`)
+    return this.serially(async () => {
+      this.modelChanges.set(sessionId, { projectId, model })
+      try {
+        return { status: await this.applyModelChange(sessionId, await this.options.runner.list()) }
+      } finally {
+        this.emit(projectId)
+      }
+    })
+  }
+
+  /** Applies the model changes whose agents are idle or stopped now. */
+  private applyModelChanges(): Promise<void> {
+    if (this.modelChanges.size === 0 || this.stopped) return Promise.resolve()
+    return this.serially(async () => {
+      if (this.modelChanges.size === 0 || this.stopped) return
+      const sessions = await this.options.runner.list()
+      for (const [sessionId, { projectId }] of [...this.modelChanges]) {
+        // A failure is shown on the project; the next change is tried all the same.
+        const status = await this.applyModelChange(sessionId, sessions).catch(() => null)
+        if (status !== 'pending') this.emit(projectId)
+      }
+    })
+  }
+
+  private async applyModelChange(
+    sessionId: string,
+    sessions: SessionInfo[]
+  ): Promise<'restarted' | 'pending'> {
+    const change = this.modelChanges.get(sessionId)
+    if (!change) return 'restarted'
+    const { projectId, model } = change
+    const session = sessions.find((candidate) => candidate.id === sessionId)
+    const what = model ?? 'your default model'
+    if (!session) {
+      this.modelChanges.delete(sessionId)
+      this.fail(projectId, `Could not restart on ${what}: its session is gone.`)
+      throw new Error('Its session is gone.')
+    }
+    // Never while it works, and never while it waits for an answer.
+    if (session.status !== 'idle' && session.status !== null) return 'pending'
+    this.modelChanges.delete(sessionId)
+    try {
+      const restarted = await this.restartOnModel(projectId, session, model)
+      if (restarted === null) {
+        this.modelChanges.set(sessionId, change)
+        return 'pending'
+      }
+      this.replaced.set(restarted, [sessionId, ...(this.replaced.get(sessionId) ?? [])])
+      this.replaced.delete(sessionId)
+      this.errors.delete(projectId)
+      await this.poller.poll()
+      return 'restarted'
+    } catch (error) {
+      this.fail(projectId, `Could not restart on ${what}: ${message(error)}`)
+      throw error
+    }
+  }
+
+  /** The new session's id, or null when a pair's agent turned out not to be idle. */
+  private async restartOnModel(
+    projectId: string,
+    session: SessionInfo,
+    model: string | null
+  ): Promise<string | null> {
+    const pairAgent = this.pairAgentOf(projectId, session.id)
+    if (pairAgent) {
+      const restart = this.options.restartPairAgentOnModel
+      if (!restart) throw new Error('Changing the model of a pair agent is not available.')
+      const result = await restart(projectId, pairAgent.pairId, pairAgent.agentId, model)
+      if (result.result === 'not-idle') return null
+      if (result.result === 'refused') throw new Error(result.reason)
+      return result.sessionId
+    }
+    const project = this.requireProject(projectId)
+    if (!session.sessionId) throw new Error('Claude Code did not say which conversation it holds.')
+    const library = this.options.roleAgents
+    const record = library?.store.list(projectId).find((agent) => agent.sessionId === session.id)
+    // A role agent's brief is not part of its conversation, so it is given again.
+    const briefFile = record && library ? library.briefFile(projectId, session.name) : undefined
+    if (briefFile) await access(briefFile)
+    if (session.status !== null) await this.options.runner.stop(session.id)
+    const restarted = await this.options.runner.start({
+      name: session.name,
+      cwd: project.baseFolder,
+      resume: session.sessionId,
+      ...(briefFile ? { briefFile } : {}),
+      ...(model ? { model } : {})
+    })
+    if (record) {
+      await library?.store.replace(projectId, session.id, restarted, model)
+    } else {
+      await library?.store.setChatModel(projectId, session.id, null)
+      await library?.store.setChatModel(projectId, restarted, model)
+    }
+    // The old session would list under the same name. Its conversation is kept by Claude Code.
+    await this.options.runner.remove(session.id).catch(() => {})
+    return restarted
+  }
+
+  private serially<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.modelQueue.then(work, work)
+    this.modelQueue = next.catch(() => {})
+    return next
+  }
+
+  /** What an agent shows about its model: asked for, really running, and any change waiting. */
+  private modelView(
+    session: Pick<SessionInfo, 'id' | 'sessionId'>,
+    asked: string | null
+  ): Pick<AgentView, 'model' | 'pendingModel' | 'replaces'> {
+    const running = session.sessionId
+      ? (this.options.runningModel?.(session.sessionId) ?? null)
+      : null
+    const change = this.modelChanges.get(session.id)
+    const replaces = this.replaced.get(session.id)
+    return {
+      model: modelLabel(asked, running),
+      pendingModel: change ? { model: change.model } : null,
+      ...(replaces ? { replaces } : {})
+    }
+  }
+
+  private pairAgentOf(
+    projectId: string,
+    sessionId: string
+  ): { pairId: string; agentId: string } | null {
+    for (const pair of this.pairs(projectId)) {
+      const agent = pair.agents.find((candidate) => candidate.sessionId === sessionId)
+      if (agent) return { pairId: pair.pairId, agentId: agent.id }
+    }
+    return null
+  }
+
   /** Called for every terminal that ends. */
   terminalExited(terminalId: string): void {
     for (const [sessionId, attachedTerminal] of this.attached) {
@@ -441,7 +655,9 @@ export class AgentService {
       this.emit(projectId)
       // The prompt was answered or closed. Try the chat once; if the folder is
       // still not trusted (No is the default answer), say so and stop there.
-      void this.newChat(projectId, { promptForTrust: false }).catch(() => {})
+      void this.newChat(projectId, { promptForTrust: false, model: this.trustModel }).catch(
+        () => {}
+      )
       return
     }
     if (this.selected) this.emit(this.selected)
@@ -560,7 +776,9 @@ export class AgentService {
             label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
             badge: described?.label ?? 'starting',
             terminalId: this.attached.get(agent.sessionId) ?? null,
-            stopped: session?.status === null
+            stopped: session?.status === null,
+            ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, agent.model),
+            canChangeModel: pair.status === 'running' && session !== undefined
           }
         ]
       })
