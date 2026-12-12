@@ -1,6 +1,7 @@
 // The handler for every request in src/shared/ipc.ts. Each handler validates
 // its argument with a zod schema before `handle` runs.
 
+import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
@@ -30,6 +31,7 @@ export interface HandlerContext {
   agents: AgentService
   pairs: PairService
   needs: NeedsService
+  usage: UsageService
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -47,7 +49,7 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs } = context
+  const { terminals, projects, issues, agents, pairs, needs, usage } = context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -196,6 +198,10 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'needs.list': {
       arg: z.undefined(),
       handle: () => needs.view()
+    },
+    'usage.get': {
+      arg: z.undefined(),
+      handle: () => usage.view()
     },
     'pairs.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),

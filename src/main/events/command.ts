@@ -1,5 +1,7 @@
 // The exact report command line an agent is given in its brief.
 
+import { dirname, join } from 'node:path'
+
 export type ReportRuntime =
   /** Development: plain `node` runs the built script. */
   | { kind: 'node'; script: string }
@@ -35,9 +37,23 @@ export function reportCommandLine(runtime: ReportRuntime, identity: ReportIdenti
 
 /** The program part of the command line: what runs the report script. */
 export function reportProgram(runtime: ReportRuntime): string {
+  return cliProgram(runtime, runtime.script)
+}
+
+function cliProgram(runtime: ReportRuntime, script: string): string {
   return runtime.kind === 'node'
-    ? `node ${quote(runtime.script)}`
-    : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(runtime.script)}`
+    ? `node ${quote(script)}`
+    : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(script)}`
+}
+
+/**
+ * The status line command every session is given (#28): the statusline
+ * script next to the report script, run the same way, writing the rate limit
+ * snapshots to `dir`.
+ */
+export function statusLineCommandLine(runtime: ReportRuntime, dir: string): string {
+  const script = join(dirname(runtime.script), 'statusline.cjs')
+  return [cliProgram(runtime, script), '--dir', quote(dir)].join(' ')
 }
 
 /**

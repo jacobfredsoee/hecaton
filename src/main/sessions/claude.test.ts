@@ -41,6 +41,25 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     })
   })
 
+  it('gives every session the status line command through --settings, before the prompt', async () => {
+    scenario = createFakeScenario()
+    const fake = scenario
+    const runner = new ClaudeBackgroundRunner(
+      (command, args, options: RunOptions = {}) =>
+        run(command, args, { ...options, env: { ...options.env, ...fake.env } }),
+      { statusLine: "node /x/statusline.cjs --dir '/data dir/usage'" }
+    )
+    await runner.start({ name: 'hecaton-app-chat-1', cwd: realpathSync(fake.dir), kickoff: 'Hi' })
+    const args = fake.calls().at(-1)?.args ?? []
+    const at = args.indexOf('--settings')
+    expect(JSON.parse(args[at + 1] ?? '')).toEqual({
+      statusLine: { type: 'command', command: "node /x/statusline.cjs --dir '/data dir/usage'" }
+    })
+    expect(at).toBeLessThan(args.indexOf('Hi'))
+    // Still read as a prompt by the fake, so the session started busy.
+    expect(fake.sessions()[0]?.status).toBe('busy')
+  })
+
   it('lists only the app sessions, with their state as Claude Code reports it', async () => {
     const { runner, scenario, cwd } = setup()
     const worker = await runner.start({ name: 'hecaton-app-app-3-worker', cwd, kickoff: 'Go.' })

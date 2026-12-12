@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { IssueRow } from '../shared/issues'
 import { SlotManager } from './checkouts/slots'
-import type { ReportRuntime } from './events/command'
+import { statusLineCommandLine, type ReportRuntime } from './events/command'
+import { UsageService } from './usage/service'
 import { listNeeds } from './notifications/needs'
 import { NeedsService } from './notifications/service'
 import { PairEventFollower } from './pairs/events'
@@ -107,7 +108,6 @@ void app.whenReady().then(async () => {
   }
 
   const paths = userDataPaths()
-  const runner = new ClaudeBackgroundRunner()
 
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
@@ -131,6 +131,18 @@ void app.whenReady().then(async () => {
         script: reportScript.replace('app.asar', 'app.asar.unpacked')
       }
     : { kind: 'node', script: reportScript }
+
+  // Every session gets the status line command, which keeps the rate limits
+  // for the usage bars (#28).
+  const runner = new ClaudeBackgroundRunner(undefined, {
+    statusLine: statusLineCommandLine(reportRuntime, paths.usageDir)
+  })
+  const usage = new UsageService({
+    dir: paths.usageDir,
+    onChange: (view) => emitEvent('usage.changed', view)
+  })
+  void usage.start().catch((error: unknown) => console.error('Reading usage failed:', error))
+  app.on('will-quit', () => usage.stop())
 
   const slotManagers = new Map<string, SlotManager>()
   const slotsFor = (projectId: string): SlotManager => {
@@ -362,7 +374,8 @@ void app.whenReady().then(async () => {
       issues,
       agents: agentService,
       pairs: pairService,
-      needs
+      needs,
+      usage
     }),
     (url) => isAppPage(url, page)
   )

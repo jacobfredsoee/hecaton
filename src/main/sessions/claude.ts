@@ -18,8 +18,16 @@ type Run = (command: string, args: readonly string[], options?: RunOptions) => P
 
 const SESSION_ID = /^[0-9a-f]{8}$/
 
+export interface ClaudeRunnerOptions {
+  /** The status line command every session gets, through --settings (#28). */
+  statusLine?: string
+}
+
 export class ClaudeBackgroundRunner implements SessionRunner {
-  constructor(private readonly runCommand: Run = run) {}
+  constructor(
+    private readonly runCommand: Run = run,
+    private readonly options: ClaudeRunnerOptions = {}
+  ) {}
 
   async start({ name, cwd, kickoff, briefFile, allowedTools }: StartOptions): Promise<string> {
     if (!name.startsWith(SESSION_PREFIX)) {
@@ -31,6 +39,11 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     }
     const args = ['--bg', '--name', name]
     if (briefFile) args.push('--append-system-prompt-file', briefFile)
+    // Given on the command line only: your own settings files are not touched.
+    if (this.options.statusLine) {
+      const settings = { statusLine: { type: 'command', command: this.options.statusLine } }
+      args.push('--settings', JSON.stringify(settings))
+    }
     if (kickoff) args.push(kickoff)
     // --allowed-tools takes a list and would swallow a prompt after it, so it
     // comes last (design section 4).

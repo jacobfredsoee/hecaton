@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quote, reportCommandLine } from './command'
+import { quote, reportCommandLine, statusLineCommandLine } from './command'
 
 const identity = {
   log: '/Users/me/Library/Application Support/Hecaton/events/app/pair-1.jsonl',
@@ -28,6 +28,32 @@ describe('reportCommandLine', () => {
     )
     expect(line).toMatch(
       /^ELECTRON_RUN_AS_NODE=1 \/Applications\/Hecaton\.app\/Contents\/MacOS\/Hecaton \/Applications\/.*report\.cjs --log '/
+    )
+  })
+})
+
+describe('statusLineCommandLine', () => {
+  it('runs the statusline script next to the report script, the same way', () => {
+    expect(
+      statusLineCommandLine(
+        { kind: 'node', script: '/code/hecaton/out/cli/report.cjs' },
+        '/Users/me/Library/Application Support/Hecaton/usage'
+      )
+    ).toBe(
+      "node /code/hecaton/out/cli/statusline.cjs --dir '/Users/me/Library/Application Support/Hecaton/usage'"
+    )
+    expect(
+      statusLineCommandLine(
+        {
+          kind: 'electron',
+          executable: '/Applications/Hecaton.app/Contents/MacOS/Hecaton',
+          script:
+            '/Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/report.cjs'
+        },
+        '/data/usage'
+      )
+    ).toBe(
+      'ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/statusline.cjs --dir /data/usage'
     )
   })
 })
