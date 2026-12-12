@@ -424,11 +424,25 @@ setting.
 
 **Preparing a slot for an issue**
 
-1. `git fetch origin`.
-2. Worktree slot: remove untracked files that are not ignored, then create
-   branch `hecaton/<number>-<slug>` from the default branch on origin.
-3. Main slot: refuse if there are uncommitted changes and say so; otherwise
-   create the same branch.
+1. `git fetch --prune origin`, so a branch deleted on GitHub, for example after
+   a merge, leaves no stale `origin/` ref to continue from.
+2. Find where branch `hecaton/<number>-<slug>` starts. If it exists, it is
+   **continued as it is**, never reset (decided by Jacob on 2026-12-12, #64):
+   - only here, or here and ahead of origin: the local branch
+   - only on origin, or here and behind origin: origin's tip (nothing here is
+     lost)
+   - moved on both sides: **refused**, naming the branch and how many commits
+     each side has that the other lacks. The app never picks a side.
+   - nowhere: the default branch on origin, as a new branch.
+3. Worktree slot: remove untracked files that are not ignored, then check the
+   branch out at that point.
+4. Main slot: refuse if there are uncommitted changes and say so; otherwise
+   check out the same.
+
+When an issue's branch already had work, the worker's kickoff says so: read
+the branch's commits and any open pull request from it, and carry on. If a pull
+request is open from it, the worker continues that one and reports `pr-opened`
+for it, so the reviewer starts as usual; it does not open a second one.
 
 **Releasing a slot** after a merge: a worktree slot is left detached on the
 default branch; a main slot is switched back to the default branch and
@@ -448,10 +462,6 @@ main checkout is left exactly as it is. The branch is kept, since it may hold
 commits that were never pushed. Changes not committed in a worktree are
 discarded when the worktree is next prepared for an issue. Stop says this when
 it asks you to confirm.
-
-Preparing a slot refuses to branch anew over a kept issue branch that has
-commits not on origin, and says which branch and how many commits. Whether a
-later release may delete such a branch is an open question for Jacob (#22).
 
 Slots isolate files only. Simulators and local ports are shared by the whole
 machine, so a project whose checks need them should keep `pairsAtOnce` at 1.

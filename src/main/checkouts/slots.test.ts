@@ -8,7 +8,7 @@ import {
   type RepoWithOrigin
 } from '../../../test/helpers/git'
 import type { Repo } from '../../shared/projects'
-import { DirtyCheckoutError, SlotLimitError, SlotManager, UnpushedBranchError } from './slots'
+import { DirtyCheckoutError, DivergedBranchError, SlotLimitError, SlotManager } from './slots'
 
 let base: { path: string; cleanup(): void }
 let origin: RepoWithOrigin
@@ -89,9 +89,10 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    expect(await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })).toBe(
-      'hecaton/12-mirror-figure'
-    )
+    expect(await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })).toEqual({
+      branch: 'hecaton/12-mirror-figure',
+      continued: false
+    })
     expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('hecaton/12-mirror-figure')
 
     writeFileSync(join(slot.path, 'build.log'), 'cache')
@@ -136,7 +137,7 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    const branch = await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
+    const { branch } = await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
     writeFileSync(join(slot.path, 'feature.txt'), 'work')
     git(slot.path, 'add', 'feature.txt')
     git(slot.path, 'commit', '--quiet', '-m', 'Work')
@@ -154,7 +155,7 @@ describe('SlotManager', () => {
     alive.add('team-1')
     const slots = manager()
     const slot = await slots.acquire({ repo, team: 'team-1', kind: 'main', limit: 1, isTeamAlive })
-    const branch = await slots.prepare(slot, repo, { number: 4, title: 'Main slot' })
+    const { branch } = await slots.prepare(slot, repo, { number: 4, title: 'Main slot' })
     const head = git(repo.path, 'rev-parse', branch)
     origin.pushToOrigin('MERGED.md', 'merged')
 
@@ -232,38 +233,122 @@ describe('SlotManager', () => {
     expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
   })
 
-  it('refuses to branch anew over a kept issue branch with commits not on origin', async () => {
-    alive.add('team-1').add('team-2')
-    const slots = manager()
-    const slot = await slots.acquire({
-      repo,
-      team: 'team-1',
-      kind: 'worktree',
-      limit: 2,
-      isTeamAlive
-    })
-    await slots.prepare(slot, repo, { number: 3, title: 'X' })
-    writeFileSync(join(slot.path, 'feature.txt'), 'work')
-    git(slot.path, 'add', 'feature.txt')
-    git(slot.path, 'commit', '--quiet', '-m', 'Work not pushed')
-    await slots.free(slot, repo)
+  describe('starting an issue again (decided on #64)', () => {
+    const acquire = (slots: SlotManager, team: string) => {
+      alive.add(team)
+      return slots.acquire({ repo, team, kind: 'worktree', limit: 2, isTeamAlive })
+    }
+    const commit = (cwd: string, file: string): string => {
+      writeFileSync(join(cwd, file), file)
+      git(cwd, 'add', file)
+      git(cwd, 'commit', '--quiet', '-m', file)
+      return git(cwd, 'rev-parse', 'HEAD')
+    }
 
-    // The same issue again, in the same slot or another.
-    const again = await slots.acquire({
-      repo,
-      team: 'team-2',
-      kind: 'worktree',
-      limit: 2,
-      isTeamAlive
+    it('continues a kept local branch with commits not on origin, as it is', async () => {
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      const { branch } = await slots.prepare(slot, repo, { number: 3, title: 'X' })
+      const tip = commit(slot.path, 'not-pushed.txt')
+      await slots.free(slot, repo)
+
+      // The same issue again, in another worktree: another team has the first one now.
+      await acquire(slots, 'team-3')
+      const again = await acquire(slots, 'team-2')
+      expect(again.id).not.toBe(slot.id)
+      expect(await slots.prepare(again, repo, { number: 3, title: 'X' })).toEqual({
+        branch,
+        continued: true
+      })
+      expect(git(again.path, 'rev-parse', 'HEAD')).toBe(tip)
+      expect(git(again.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(branch)
     })
-    const error = await slots
-      .prepare(again, repo, { number: 3, title: 'X' })
-      .catch((reason: unknown) => reason)
-    expect(error).toBeInstanceOf(UnpushedBranchError)
-    expect((error as Error).message).toBe(
-      'The branch hecaton/3-x has 1 commit that is not on origin, so the app will not reset it. Push it, or delete it with git branch -D hecaton/3-x, then start again.'
-    )
-    expect(git(repo.path, 'log', '--format=%s', '-1', 'hecaton/3-x')).toBe('Work not pushed')
+
+    it("checks out a branch that is only on origin at origin's tip", async () => {
+      git(repo.path, 'checkout', '--quiet', '-b', 'hecaton/9-x')
+      const tip = commit(repo.path, 'pushed.txt')
+      git(repo.path, 'push', '--quiet', 'origin', 'hecaton/9-x')
+      git(repo.path, 'checkout', '--quiet', 'main')
+      git(repo.path, 'branch', '--quiet', '-D', 'hecaton/9-x')
+
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      expect(await slots.prepare(slot, repo, { number: 9, title: 'X' })).toEqual({
+        branch: 'hecaton/9-x',
+        continued: true
+      })
+      expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(tip)
+    })
+
+    it("moves a local branch that is behind origin up to origin's tip", async () => {
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      const { branch } = await slots.prepare(slot, repo, { number: 4, title: 'X' })
+      commit(slot.path, 'one.txt')
+      git(slot.path, 'push', '--quiet', 'origin', branch)
+      const tip = commit(slot.path, 'two.txt')
+      git(slot.path, 'push', '--quiet', 'origin', branch)
+      git(slot.path, 'reset', '--quiet', '--hard', 'HEAD~1')
+      await slots.free(slot, repo)
+
+      const again = await acquire(slots, 'team-2')
+      await slots.prepare(again, repo, { number: 4, title: 'X' })
+      expect(git(again.path, 'rev-parse', 'HEAD')).toBe(tip)
+    })
+
+    it('refuses a branch that moved on both sides, names it, and changes nothing', async () => {
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      const { branch } = await slots.prepare(slot, repo, { number: 5, title: 'X' })
+      commit(slot.path, 'shared.txt')
+      git(slot.path, 'push', '--quiet', 'origin', branch)
+      commit(slot.path, 'remote-only.txt')
+      git(slot.path, 'push', '--quiet', 'origin', branch)
+      git(slot.path, 'reset', '--quiet', '--hard', 'HEAD~1')
+      const local = commit(slot.path, 'local-only.txt')
+      await slots.free(slot, repo)
+
+      const again = await acquire(slots, 'team-2')
+      const error = await slots
+        .prepare(again, repo, { number: 5, title: 'X' })
+        .catch((reason: unknown) => reason)
+      expect(error).toBeInstanceOf(DivergedBranchError)
+      expect((error as Error).message).toBe(
+        `The branch ${branch} has diverged: 1 commit here is not on origin, and 1 commit on origin is not here. The app will not pick one side. Bring them together, then start again.`
+      )
+      expect(git(repo.path, 'rev-parse', branch)).toBe(local)
+    })
+
+    it('does not continue a branch that was deleted on GitHub, from its stale origin ref', async () => {
+      git(repo.path, 'checkout', '--quiet', '-b', 'hecaton/10-x')
+      commit(repo.path, 'merged.txt')
+      git(repo.path, 'push', '--quiet', 'origin', 'hecaton/10-x')
+      git(repo.path, 'checkout', '--quiet', 'main')
+      git(repo.path, 'branch', '--quiet', '-D', 'hecaton/10-x')
+      // Merged and deleted on GitHub; the origin/ ref stays here until a pruning fetch.
+      git(origin.origin, 'branch', '--quiet', '-D', 'hecaton/10-x')
+      expect(git(repo.path, 'branch', '--remotes', '--list', 'origin/hecaton/10-x')).toContain(
+        'hecaton/10-x'
+      )
+
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      expect(await slots.prepare(slot, repo, { number: 10, title: 'X' })).toEqual({
+        branch: 'hecaton/10-x',
+        continued: false
+      })
+      expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
+    })
+
+    it('branches from the default branch when there is no branch yet', async () => {
+      const slots = manager()
+      const slot = await acquire(slots, 'team-1')
+      expect(await slots.prepare(slot, repo, { number: 6, title: 'Y' })).toEqual({
+        branch: 'hecaton/6-y',
+        continued: false
+      })
+      expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
+    })
   })
 
   it('keeps the issue branch when it has work the merged pull request did not have', async () => {
@@ -276,7 +361,7 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    const branch = await slots.prepare(slot, repo, { number: 5, title: 'X' })
+    const { branch } = await slots.prepare(slot, repo, { number: 5, title: 'X' })
     const commit = (name: string): string => {
       writeFileSync(join(slot.path, name), name)
       git(slot.path, 'add', name)
@@ -304,7 +389,7 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    const branch = await slots.prepare(slot, repo, { number: 6, title: 'Y' })
+    const { branch } = await slots.prepare(slot, repo, { number: 6, title: 'Y' })
     expect(
       await slots.release(slot, repo, { mergedHead: 'abc1234567890abcdef1234567890abcdef12345' })
     ).toEqual({ branch, deleted: false })
@@ -317,7 +402,7 @@ describe('SlotManager', () => {
       limit: 1,
       isTeamAlive
     })
-    const other = await slots.prepare(again, repo, { number: 7, title: 'Z' })
+    const { branch: other } = await slots.prepare(again, repo, { number: 7, title: 'Z' })
     expect(await slots.release(again, repo, { mergedHead: null })).toEqual({
       branch: other,
       deleted: false
@@ -375,7 +460,7 @@ describe('SlotManager', () => {
       limit: 2,
       isTeamAlive
     })
-    const branch = await slots.prepare(slot, repo, { number: 8, title: 'Reclaim' })
+    const { branch } = await slots.prepare(slot, repo, { number: 8, title: 'Reclaim' })
     alive.delete('team-1')
     expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
     expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')

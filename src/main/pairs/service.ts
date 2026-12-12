@@ -27,6 +27,7 @@ import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
+  continueKickoff,
   restartKickoff,
   reviewerKickoff,
   reviewerValues,
@@ -407,7 +408,10 @@ export class PairService {
         }
       })
       await save({ slot: { id: slot.id, kind: slot.kind, path: slot.path } })
-      const branch = await slots.prepare(slot, repo, { number: issue.number, title: issue.title })
+      const { branch, continued } = await slots.prepare(slot, repo, {
+        number: issue.number,
+        title: issue.title
+      })
       await save({ branch })
 
       const log = this.options.paths.eventLog(projectId, pairId)
@@ -444,7 +448,8 @@ export class PairService {
         agent.sessionId = await this.options.runner.start({
           name: agent.sessionName,
           cwd: project.baseFolder,
-          kickoff: workerKickoff(issue.key),
+          // An existing branch is continued, and the worker is told so (#64).
+          kickoff: continued ? continueKickoff(issue.key, branch) : workerKickoff(issue.key),
           briefFile,
           allowedTools: [reportAllowRule(this.options.reportRuntime)]
         })
