@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, item } from './pair-setup'
+import { addProject, gate, item } from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
@@ -206,9 +206,9 @@ test('the auto path: nothing merges until a blocker in the other repo closes', a
 
     const pair = page.getByRole('region', { name: 'Pair on #3' })
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const gates = page.getByRole('list', { name: 'Merge gates' })
-    await expect(gates).toContainText('open Approved', SLOW)
-    await expect(gates).toContainText('closed Blockers: Blocked by fredsoe-io/lib#2 (open).')
+    await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes', SLOW)
+    await expect(gate(page, 'Blockers')).toHaveText('Blockers: Blocked by fredsoe-io/lib#2 (open).')
+    await expect(gate(page, 'Blockers').getByRole('img')).toHaveAccessibleName('Stops the merge')
     expect(merges(scenario)).toEqual([])
 
     closeLibIssue()

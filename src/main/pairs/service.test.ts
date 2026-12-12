@@ -955,7 +955,7 @@ describe('PairService.merge', () => {
     forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
     expect(await service.merge('p', 'pair-1')).toEqual({
       merged: false,
-      reason: 'The Main healthy gate is closed: The latest run on main failed.'
+      reason: 'Not ready to merge. Main healthy: The latest run on main failed.'
     })
     expect(forge.merged).toEqual([])
     expect((await service.records('p'))[0]?.status).toBe('running')
@@ -1572,7 +1572,7 @@ describe('PairService: a pull request with no checks at all (decided on #20)', (
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await service.reconcile('p')
 
-    const waiting = `The Checks gate is closed: No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
+    const waiting = `Not ready to merge. Checks: No checks have reported on the head commit yet. Waiting until ${clockTime(seen + NO_CHECKS_WAIT_MS)}.`
     expect(await service.merge('p', 'pair-1')).toEqual({ merged: false, reason: waiting })
 
     // Auto-merge on: still nothing within the five minutes.

@@ -81,11 +81,11 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     const strip = page.getByRole('region', { name: 'Pair status' })
     const merge = strip.getByRole('button', { name: 'Merge' })
     await expect(merge).toBeDisabled(SLOW)
-    await expect(strip).toContainText('Closed: Approved')
+    await expect(strip).toContainText('Not ready: Approved')
 
     report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', HEAD)
     await expect(merge).toBeEnabled(SLOW)
-    await expect(strip).not.toContainText('Closed:')
+    await expect(strip).not.toContainText('Not ready:')
     await merge.click()
 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)

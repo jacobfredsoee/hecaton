@@ -130,6 +130,29 @@ const CONFLICTS: Record<NonNullable<MergeView['pullRequest']>['conflicts'], stri
 }
 
 /**
+ * In front of a merge gate: a check mark when it passes, or a stop sign, a red
+ * octagon, when it stops the merge (#130). The two differ in shape, not only in
+ * colour, and each has a text alternative for screen readers.
+ */
+function GateIcon({ open }: { open: boolean }): JSX.Element {
+  const label = open ? 'Passes' : 'Stops the merge'
+  return (
+    <span className="gate-icon" role="img" aria-label={label} title={label}>
+      <svg viewBox="0 0 14 14" aria-hidden="true">
+        {open ? (
+          <path className="gate-check" d="M2.5 7.5l3 3 6-7" />
+        ) : (
+          <polygon
+            className="gate-stop"
+            points="4.31,0.5 9.69,0.5 13.5,4.31 13.5,9.69 9.69,13.5 4.31,13.5 0.5,9.69 0.5,4.31"
+          />
+        )}
+      </svg>
+    </span>
+  )
+}
+
+/**
  * The pull request's checks and conflicts, the four merge gates with their
  * reasons, and Merge, which only works while every gate is open.
  */
@@ -171,7 +194,7 @@ function MergeGates({
 
           {closed.length > 0 ? (
             <span className="pair-merge-closed">
-              Closed: {closed.map((gate) => gate.label).join(', ')}
+              Not ready: {closed.map((gate) => gate.label).join(', ')}
             </span>
           ) : null}
         </p>
@@ -195,16 +218,18 @@ function MergeGates({
       <ul className="pair-gates" aria-label="Merge gates">
         {merge.gates.map((gate) => (
           <li key={gate.name} data-open={gate.open}>
-            <span className="gate-state">{gate.open ? 'open' : 'closed'}</span>{' '}
-            <span className="gate-label">{gate.label}:</span> {gate.reason}
-            {gate.link ? (
-              <>
-                {' '}
-                <a href={gate.link} target="_blank" rel="noreferrer">
-                  Open the run
-                </a>
-              </>
-            ) : null}
+            <GateIcon open={gate.open} />
+            <span className="gate-text">
+              <span className="gate-label">{gate.label}:</span> {gate.reason}
+              {gate.link ? (
+                <>
+                  {' '}
+                  <a href={gate.link} target="_blank" rel="noreferrer">
+                    Open the run
+                  </a>
+                </>
+              ) : null}
+            </span>
           </li>
         ))}
       </ul>

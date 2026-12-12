@@ -1410,7 +1410,7 @@ export class PairService {
       const first = closed[0]
       return refuse(
         first
-          ? `The ${first.label} gate is closed: ${first.reason}`
+          ? `Not ready to merge. ${first.label}: ${first.reason}`
           : 'The pull request could not be read.'
       )
     }

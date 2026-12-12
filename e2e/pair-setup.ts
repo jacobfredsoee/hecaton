@@ -70,3 +70,11 @@ export function item(page: Page, group: string, title: string) {
     .getByRole('listitem')
     .filter({ hasText: title })
 }
+
+/** One merge gate in the pair strip, by its label, such as "Approved". */
+export function gate(page: Page, label: string) {
+  return page
+    .getByRole('list', { name: 'Merge gates' })
+    .getByRole('listitem')
+    .filter({ hasText: `${label}:` })
+}
