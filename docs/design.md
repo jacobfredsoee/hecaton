@@ -344,6 +344,21 @@ afterwards (#115):
   had `state: "done"`. The app tells a stopped session by its missing
   `status`, so this changes nothing.
 
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with a
+throwaway `hecaton-probe-147` session started with no prompt, attached in a
+development terminal of the app run from the source folder, and stopped and
+removed afterwards (#147):
+
+- Shift+Enter, which the app's terminals send as ESC and a carriage return
+  (`\x1b\r`), starts a new line in the prompt. A line, Shift+Enter, a second
+  line and Enter showed both lines in the prompt before Enter, and arrived as
+  one message with two lines: the transcript held one user message with a line
+  break between them, and the session answered it once.
+- In one of Claude Code's own menus, `/model`, Shift+Enter does nothing: the
+  menu ("Enter to save · Esc to cancel") stays open on the same choice, and
+  nothing is saved. Escape then closes it as usual, with "Kept model as Opus
+  5.5".
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -1658,6 +1673,23 @@ by dragging their inner edge (#75). The terminal takes what is left.
   is resized, but not on every pointer move: it waits until the drag ends, or
   the key is released, so the program in it gets one resize per drag.
 
+**Shift+Enter starts a new line (#147).** In every terminal in the app,
+Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
+such as fish, and Enter sends the message. xterm sends a plain carriage return
+for both, so the terminal sends ESC and a carriage return (`\x1b\r`) for
+Shift+Enter instead, what Option+Enter sends where Option is Meta. Claude Code
+reads that as a new line ([section 4](#4-what-is-verified-about-claude-code)),
+and so do fish and zsh.
+
+- Only Shift+Enter with no other key held changes. Enter, Ctrl+Enter,
+  Option+Enter, Cmd+Enter and every other key send what xterm sends.
+- It is your keystroke, sent as you type it. The rule that the app types into a
+  session only when it is idle is about text the app writes itself, so it does
+  not apply.
+- A pure `terminalKeyAction` decides, from the key event's key, modifiers and
+  type: the keydown sends the new line, and xterm sends nothing for that key,
+  so no carriage return follows on the keypress.
+
 **Usage bar.** Next to the settings button, two bars show how much of the
 subscription's limits is used, like claude.ai's usage page: **Session** (the
 five-hour window) and **Week**, each with its percent, its reset time
@@ -1866,6 +1898,9 @@ The window contains terminals that run as you, so:
   `e2e/early-output.spec.ts` can have a terminal print before the window
   listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
   answer is on its way, and checks that each line shows once (#118).
+  `e2e/shift-enter.spec.ts` types a line, Shift+Enter, a second line and
+  Enter into a chat, and checks that the fake `claude` gets the new line, not
+  a carriage return (#147).
   `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
   `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
   real one with `-w`, ends when the app does (#114). Since CI runs on Linux,

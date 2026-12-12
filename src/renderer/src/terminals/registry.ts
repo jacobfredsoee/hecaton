@@ -6,11 +6,13 @@
 // what it writes, such as a program's device attributes query, and an earlier
 // xterm already answered those in the replay up to where it had the output:
 // those replies are dropped, so the program does not read stale replies as
-// keys (#127).
+// keys (#127). Keys go to the program as xterm sends them, except Shift+Enter,
+// which sends a new line instead of a carriage return (#147, keys.ts).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { EarlyOutput, exitLine } from './early'
+import { terminalKeyAction } from './keys'
 import { OutputWriter } from './writer'
 
 export interface TerminalInstance {
@@ -68,6 +70,18 @@ export function createTerminalInstance(id: string): TerminalInstance {
   }
   terminal.onData(send)
   terminal.onBinary(send)
+  // Shift+Enter starts a new line instead of sending (#147).
+  terminal.attachCustomKeyEventHandler((event) => {
+    const action = terminalKeyAction(event)
+    if (action.kind === 'xterm') return true
+    // As xterm does with a key it sends: no keypress follows, so no carriage
+    // return either, and the key goes no further in the page.
+    event.preventDefault()
+    event.stopPropagation()
+    // Through onData, so it is sent like any other key.
+    if (action.kind === 'send') terminal.input(action.data, true)
+    return false
+  })
   terminal.onResize(({ cols, rows }) => {
     void window.hecaton.request('terminal.resize', { id, cols, rows })
   })
