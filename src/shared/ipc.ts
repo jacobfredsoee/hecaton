@@ -77,6 +77,10 @@ export interface Requests {
     arg: { projectId: string }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
+  /** Starts an agent with one of your own roles (#34). */
+  'agents.newRole': { arg: { projectId: string; role: string }; result: { sessionId: string } }
+  /** Shows your roles folder, with the example in it. */
+  'agents.openRolesFolder': { arg: undefined; result: null }
   'agents.stop': { arg: { projectId: string; sessionId: string }; result: null }
   'agents.remove': { arg: { projectId: string; sessionId: string }; result: null }
   /** Attaches to a stopped session, which resumes it. */

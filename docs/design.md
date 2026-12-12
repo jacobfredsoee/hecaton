@@ -315,6 +315,7 @@ end-to-end tests do.
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, session id, token), auto-merge switch, status. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
+| `agents/<project-id>.json` | The agents started with your own roles: session, role, title and number. |
 | `usage/<session-id>.json` | The newest rate limits a session's status line saw: time, five-hour and seven-day windows. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. |
 | `roles/` | Your own role files. |
@@ -398,7 +399,10 @@ run with the project's base folder as working directory.
 
 - **Name:** `hecaton-<project>-<repo>-<number>-<role>`, lower case. Plain
   sessions you start yourself: `hecaton-<project>-chat-<n>`. An agent started
-  with one of your own roles: `hecaton-<project>-<role>-<n>`.
+  with one of your own roles: `hecaton-<project>-<role>-<n>`. Such agents are
+  also recorded in `agents/<project>.json`, and the app lists, stops, removes
+  or resumes one only when that record names its session, so a session that
+  merely has a matching name is never touched.
 - **Only the app's own sessions are shown.** Sessions whose name does not start
   with `hecaton-` are ignored.
 - **State** comes from `claude agents --json --all`, polled every few seconds.
@@ -675,14 +679,24 @@ cannot reuse a built-in name or the reserved name `chat`, which would give the
 same session names as chat sessions. A file that breaks a rule is shown as
 invalid, with the reason.
 
+**New agent** in the left pane lists Chat (a session with no role), each of
+your valid roles with its title and description, each invalid role file greyed
+out with its reason, and **Open roles folder**. Starting a role fills in its
+brief, starts a session that waits for you like a chat, and lists it under the
+role's title, with Stop and Remove as for chats. The menu follows the folder: a
+role file added, changed or removed shows within a few seconds. Opening the
+folder the first time puts `example.md.txt` in it, which shows the format and
+is not loaded, since only `.md` files are roles.
+
 **Briefs.** A brief is filled in per session. Project conventions are not in
 it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
 report command line, `maxRounds`, and how to post the verdict
-([section 14](#14-whose-approval-counts)). Your own roles get the project name,
-the base folder and the repos.
+([section 14](#14-whose-approval-counts)). Your own roles get the project name
+(`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
+folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
 **Rules for both roles**
 

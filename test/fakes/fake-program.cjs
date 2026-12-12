@@ -30,6 +30,9 @@
 // Each call also records which Claude Code session markers (CLAUDECODE,
 // CLAUDE_CODE_*, CLAUDE_PID, AI_AGENT) were in its environment, as `markers`.
 //
+// A session started with --append-system-prompt-file has the brief's text
+// kept in <dir>/claude-briefs.json, by session name.
+//
 // With --settings naming a status line command and canned JSON in
 // <dir>/claude-statusline.json, a new background session runs that command
 // through /bin/sh with the JSON on stdin, as Claude Code does.
@@ -219,6 +222,15 @@ function fakeSessions(dir, args) {
       state: prompt ? 'working' : 'blocked'
     })
     save()
+    if (brief) {
+      // The brief each session started with, by name, for tests to read.
+      const briefsFile = path.join(dir, 'claude-briefs.json')
+      const briefs = fs.existsSync(briefsFile)
+        ? JSON.parse(fs.readFileSync(briefsFile, 'utf8'))
+        : {}
+      briefs[name] = fs.existsSync(brief) ? fs.readFileSync(brief, 'utf8') : null
+      fs.writeFileSync(briefsFile, JSON.stringify(briefs, null, 2))
+    }
     runStatusLine(dir, option('--settings'), `${id}-0000-4000-8000-000000000000`)
     if (prompt) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'

@@ -5,6 +5,9 @@ import type { IssueRow } from '../shared/issues'
 import { SlotManager } from './checkouts/slots'
 import { statusLineCommandLine, type ReportRuntime } from './events/command'
 import { UsageService } from './usage/service'
+import { ensureExample } from './roles/example'
+import { RoleAgentStore } from './sessions/role-agents'
+import { showFolder } from './platform/folders'
 import { listNeeds } from './notifications/needs'
 import { NeedsService } from './notifications/service'
 import { PairEventFollower } from './pairs/events'
@@ -33,7 +36,13 @@ import { AgentService } from './sessions/agents'
 import { environmentProblems } from './sessions/checks'
 import { ClaudeBackgroundRunner } from './sessions/claude'
 import { TerminalManager } from './sessions/terminals'
-import { appPage, bringForward, createMainWindow, hardenWebContents } from './window'
+import {
+  appPage,
+  bringForward,
+  createMainWindow,
+  hardenWebContents,
+  launchedByTest
+} from './window'
 
 // Sandbox every renderer, whatever its own settings say.
 app.enableSandbox()
@@ -108,9 +117,15 @@ void app.whenReady().then(async () => {
   }
 
   const paths = userDataPaths()
+  // Filled in once the agent service exists: it shows your roles in New agent.
+  const onRolesChanged: { agents?: AgentService } = {}
 
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
+    onChange: () => {
+      const selected = registry.projects?.state().selectedProjectId
+      if (selected) onRolesChanged.agents?.notify(selected)
+    },
     // Packaged, the roles are unpacked next to the app archive, as real files.
     builtInDir: join(app.getAppPath(), 'resources', 'roles').replace(
       'app.asar',
@@ -120,6 +135,11 @@ void app.whenReady().then(async () => {
   })
   await ensurePrivateDir(join(paths.root, 'roles'))
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
+  const roleAgentStore = new RoleAgentStore(paths.agentsDir)
+  const yourRoles = () => ({
+    roles: roleLibrary.roles.roles.filter((role) => role.source === 'yours'),
+    invalid: roleLibrary.roles.invalid.filter((role) => role.source === 'yours')
+  })
 
   // The report command agents run: plain node in development, the app's own
   // binary in Node mode when packaged (design section 12).
@@ -239,6 +259,11 @@ void app.whenReady().then(async () => {
   const agentService = new AgentService({
     runner,
     terminals,
+    roleAgents: {
+      store: roleAgentStore,
+      roles: yourRoles,
+      briefFile: (projectId, name) => paths.agentBriefFile(projectId, name)
+    },
     project: findProject,
     onChange: (view) => {
       emitEvent('agents.changed', view)
@@ -276,6 +301,7 @@ void app.whenReady().then(async () => {
   })
   agents = agentService
   services.agents = agentService
+  onRolesChanged.agents = agentService
 
   const pairService = new PairService({
     paths,
@@ -361,6 +387,10 @@ void app.whenReady().then(async () => {
   })
   registry.projects = store
   await store.load().catch((error: unknown) => console.error('Loading projects failed:', error))
+  // Every project's role agents, so their permission prompts reach notifications too.
+  await Promise.all(
+    store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
+  )
 
   const page = appPage()
   registerIpc(
@@ -375,7 +405,14 @@ void app.whenReady().then(async () => {
       agents: agentService,
       pairs: pairService,
       needs,
-      usage
+      usage,
+      openRolesFolder: async () => {
+        const dir = join(paths.root, 'roles')
+        await ensureExample(dir)
+        // Nothing opens on screen while a test runs (#66).
+        const failure = launchedByTest() ? null : await showFolder(dir)
+        if (failure) throw new Error(failure)
+      }
     }),
     (url) => isAppPage(url, page)
   )

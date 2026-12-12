@@ -1,3 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tempFolder } from '../../../test/helpers/git'
+import { parseRoleFile } from '../roles/format'
+import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
@@ -172,7 +177,7 @@ describe('AgentService', () => {
     pty.started[0]?.exit({ exitCode: 1, signal: null })
     await vi.waitFor(() =>
       expect(service.view('app').error).toBe(
-        'Claude Code still does not trust /code/app. Press New chat to be asked again.'
+        'Claude Code still does not trust /code/app. Choose New agent, then Chat, to be asked again.'
       )
     )
     expect(service.view('app').trust).toBeNull()
@@ -458,5 +463,125 @@ describe('AgentService', () => {
         'A hand-off is one line of plain text.'
       )
     })
+  })
+})
+
+describe('AgentService: agents started with your own roles (#34)', () => {
+  const PLANNER = `---
+name: planner
+title: Planner
+description: Turns ideas into issues.
+belongs-to: project
+started-by: you
+edits-files: false
+approval-counts: false
+---
+
+You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
+`
+
+  function roleSetup() {
+    const runner = new FakeSessionRunner()
+    const folder = tempFolder('hecaton-role-agents-')
+    const parsed = parseRoleFile(PLANNER, 'planner.md')
+    if (!parsed.ok) throw new Error(parsed.error)
+    const store = new RoleAgentStore(join(folder.path, 'agents'))
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) =>
+        id === 'app'
+          ? {
+              id: 'app',
+              name: 'App',
+              baseFolder: '/code/app',
+              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }]
+            }
+          : null,
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      roleAgents: {
+        store,
+        roles: () => ({
+          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
+          invalid: [{ source: 'yours', file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
+        }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      }
+    })
+    return { runner, service, store, folder }
+  }
+
+  it('starts a role with its brief filled in, names it, and lists it under the role title', async () => {
+    const { runner, service, store, folder } = roleSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-planner-1',
+        cwd: '/code/app',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-planner-1.md')
+      })
+      expect(runner.started.at(-1)?.kickoff).toBeUndefined()
+      expect(
+        readFileSync(join(folder.path, 'briefs', 'app', 'hecaton-app-planner-1.md'), 'utf8')
+      ).toBe('You plan for App in /code/app. The repos are o/web at /code/app/web.\n')
+      expect(store.list('app')).toMatchObject([
+        { sessionId, role: 'planner', title: 'Planner', n: 1 }
+      ])
+
+      await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-planner-2')
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual([
+        'Planner',
+        'Planner 2'
+      ])
+      expect(service.view('app').roleChoices).toEqual({
+        roles: [{ name: 'planner', title: 'Planner', description: 'Turns ideas into issues.' }],
+        invalid: [{ file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
+      })
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('stops and removes a role agent like a chat, and forgets it once removed', async () => {
+    const { runner, service, store, folder } = roleSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      await service.stopSession('app', sessionId)
+      expect(runner.sessions[0]?.status).toBeNull()
+      await service.removeSession('app', sessionId)
+      expect(runner.sessions).toEqual([])
+      expect(store.list('app')).toEqual([])
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("never lists or acts on a session the record does not name, even with a role agent's name", async () => {
+    const { runner, service, folder } = roleSetup()
+    try {
+      runner.add({ id: 'ddddddd1', name: 'hecaton-app-planner-1', status: 'idle' })
+      await service.selectProject('app')
+      await service.refresh()
+      expect(service.view('app').agents).toEqual([])
+      await expect(service.stopSession('app', 'ddddddd1')).rejects.toThrow('No chat ddddddd1')
+      // Its number is still taken, so a new one does not reuse the name.
+      await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-planner-2')
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('refuses a role that is not one of your valid roles', async () => {
+    const { service, folder } = roleSetup()
+    try {
+      await expect(service.newRoleAgent('app', 'chat')).rejects.toThrow('No role chat')
+    } finally {
+      folder.cleanup()
+    }
   })
 })

@@ -21,6 +21,10 @@ export interface AppPaths {
   briefFile(projectId: string, pairId: string, agentId: string): string
   /** The rate limit snapshots the status line command writes, one file per session. */
   usageDir: string
+  /** The agents started with your own roles, per project. */
+  agentsDir: string
+  /** The filled-in brief of an agent started with one of your own roles. */
+  agentBriefFile(projectId: string, sessionName: string): string
 }
 
 export function appPaths(root: string): AppPaths {
@@ -29,6 +33,14 @@ export function appPaths(root: string): AppPaths {
     projectsFile: join(root, 'projects.json'),
     logsDir: join(root, 'logs'),
     usageDir: join(root, 'usage'),
+    agentsDir: join(root, 'agents'),
+    agentBriefFile: (projectId, sessionName) =>
+      join(
+        root,
+        'briefs',
+        safeId(projectId, 'project id'),
+        `${safeId(sessionName, 'session name')}.md`
+      ),
     pairsFile: (projectId) => join(root, 'pairs', `${safeId(projectId, 'project id')}.json`),
     eventsDir: (projectId) => join(root, 'events', safeId(projectId, 'project id')),
     slotsFile: (projectId) => join(root, 'slots', `${safeId(projectId, 'project id')}.json`),

@@ -51,4 +51,9 @@ export interface AgentsView {
   problems: string[] | null
   /** The last thing that went wrong, such as a chat that could not start. */
   error: string | null
+  /** What New agent offers besides Chat: your own roles, and the files that are not valid roles (#34). */
+  roleChoices: {
+    roles: { name: string; title: string; description: string }[]
+    invalid: { file: string; reason: string }[]
+  }
 }

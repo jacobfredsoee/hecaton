@@ -32,7 +32,8 @@ test('starts a chat, shows it with a badge, talks to it, stops and removes it', 
     const pane = agentsPane(page)
     await expect(pane.getByText('No agents yet.')).toBeVisible()
 
-    await pane.getByRole('button', { name: 'New chat' }).click()
+    await pane.getByRole('button', { name: 'New agent' }).click()
+    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     expect(scenario.sessions()).toMatchObject([{ cwd: base.path, status: 'idle' }])
@@ -74,7 +75,8 @@ test('asks to trust a new folder in a terminal, then starts the chat', async () 
     await addProject(app, page, base.path)
     const pane = agentsPane(page)
 
-    await pane.getByRole('button', { name: 'New chat' }).click()
+    await pane.getByRole('button', { name: 'New agent' }).click()
+    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
     await expect(pane.getByRole('button', { name: /Trust this folder/ })).toBeVisible()
     await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
 
@@ -103,7 +105,8 @@ test('stops asking when you decline to trust the folder', async () => {
     await addProject(app, page, base.path)
     const pane = agentsPane(page)
 
-    await pane.getByRole('button', { name: 'New chat' }).click()
+    await pane.getByRole('button', { name: 'New agent' }).click()
+    await pane.getByRole('menuitem', { name: /^Chat/ }).click()
     await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
     // Enter takes the default answer, No.
     await page.locator('[data-terminal-id]:visible').click()
