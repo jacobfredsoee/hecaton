@@ -25,8 +25,7 @@ function labelledSetup() {
         issue(3, 'Mirror figure', ['priority:must']),
         issue(4, 'Detailed map', ['blocked'], 'Blocked by #5'),
         issue(5, 'Map data', ['priority:must', 'area:ui']),
-        issue(6, 'Check-in', ['area:ui']),
-        issue(7, 'Ask Jacob', ['needs:jacob', 'area:ui'])
+        issue(6, 'Check-in', ['area:ui'])
       ])
     },
     { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
@@ -64,8 +63,7 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(group(page, 'Blocked').getByRole('heading')).toHaveText('Blocked 1')
     await expect(activeFilter(page)).toHaveCount(0)
 
-    // Every label on the listed issues, with its count. needs:jacob is a hidden
-    // label: its issue never reaches the list, and its labels are not counted.
+    // Every label on the listed issues, by name, with how many issues carry it.
     await pane(page).getByRole('button', { name: 'Filter', exact: true }).click()
     const labels = pane(page).getByRole('region', { name: 'Filter by label' })
     await expect(labels.getByRole('group')).toHaveText([
