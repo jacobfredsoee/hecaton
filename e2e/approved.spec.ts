@@ -99,7 +99,7 @@ test('an approved pair with auto-merge on says merging once its gates open', asy
       SLOW
     )
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
-    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', SLOW)
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     await app.close()
   } finally {
     base.cleanup()

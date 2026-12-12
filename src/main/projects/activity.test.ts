@@ -58,6 +58,7 @@ function view(pairs: PairAgentsView[], agents: AgentView[] = []): AgentsView {
   return {
     projectId: 'app',
     agents,
+    stoppedAgents: [],
     pairs,
     queued: [],
     trust: null,

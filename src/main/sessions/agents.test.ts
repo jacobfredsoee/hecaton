@@ -9,6 +9,7 @@ import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { UNLISTED_GRACE_MS } from '../pairs/describe'
 import {
   AgentService,
+  agentGroup,
   badgeFor,
   chatNumber,
   type ModelRestart,
@@ -28,6 +29,27 @@ describe('badgeFor', () => {
     [{ status: 'odd', state: null, waitingFor: null }, 'odd']
   ])('shows %j as %j', (session, badge) => {
     expect(badgeFor(session)).toBe(badge)
+  })
+})
+
+describe('agentGroup (#102)', () => {
+  it.each([
+    ['busy', 'top'],
+    ['idle', 'top'],
+    ['waiting', 'top'],
+    [null, 'done']
+  ] as const)('lists a chat or role agent whose session is %j under %j', (status, group) => {
+    expect(agentGroup({ status })).toBe(group)
+  })
+
+  it('lists a stopped one that is being restarted at the top at once', () => {
+    expect(agentGroup({ status: null }, { restarting: true })).toBe('top')
+    expect(agentGroup({ status: 'idle' }, { restarting: true })).toBe('top')
+  })
+
+  it('lists one whose session is gone nowhere', () => {
+    expect(agentGroup(undefined)).toBeNull()
+    expect(agentGroup(undefined, { restarting: true })).toBeNull()
   })
 })
 
@@ -119,23 +141,70 @@ describe('AgentService', () => {
     service.stop()
   })
 
-  it('shows a stopped chat without a terminal, and resumes it on request', async () => {
+  it('lists a stopped chat under Done without a terminal, and restarts it at the top', async () => {
     const { runner, pty, service } = setup()
     await service.selectProject('app')
     const { sessionId } = await service.newChat('app')
     await service.stopSession('app', sessionId ?? '')
 
-    expect(service.view('app').agents[0]).toMatchObject({
-      badge: 'stopped',
-      terminalId: null,
-      stopped: true
-    })
+    expect(service.view('app').agents).toEqual([])
+    expect(service.view('app').stoppedAgents).toMatchObject([
+      { label: 'Chat 1', badge: 'stopped', terminalId: null, stopped: true }
+    ])
     expect(pty.started[0]?.killed).toBe(true)
 
+    // Restart attaches. Claude Code still lists it as stopped for a moment,
+    // but it is back at the top at once.
     await service.resumeSession('app', sessionId ?? '')
-    expect(service.view('app').agents[0]?.terminalId).not.toBeNull()
     expect(pty.started).toHaveLength(2)
     expect(runner.sessions[0]?.status).toBeNull()
+    expect(service.view('app').stoppedAgents).toEqual([])
+    expect(service.view('app').agents).toMatchObject([
+      { label: 'Chat 1', badge: 'starting', stopped: false }
+    ])
+    expect(service.view('app').agents[0]?.terminalId).not.toBeNull()
+
+    runner.update(sessionId ?? '', { status: 'idle', state: 'done' })
+    await service.refresh()
+    expect(service.view('app').agents).toMatchObject([{ label: 'Chat 1', badge: 'idle' }])
+
+    // Stopped again right after: under Done at once, and its terminal is let go.
+    await service.stopSession('app', sessionId ?? '')
+    expect(service.view('app').agents).toEqual([])
+    expect(service.view('app').stoppedAgents).toMatchObject([{ label: 'Chat 1', stopped: true }])
+    expect(pty.started[1]?.killed).toBe(true)
+
+    await service.removeSession('app', sessionId ?? '')
+    expect(service.view('app').stoppedAgents).toEqual([])
+  })
+
+  it('goes back under Done when a restart does not take', async () => {
+    const { pty, service } = setup()
+    await service.selectProject('app')
+    const { sessionId } = await service.newChat('app')
+    await service.stopSession('app', sessionId ?? '')
+    await service.resumeSession('app', sessionId ?? '')
+    expect(service.view('app').agents).toHaveLength(1)
+
+    // The attach ends and the session never runs.
+    pty.started[1]?.exit({ exitCode: 1, signal: null })
+    expect(service.view('app').agents).toEqual([])
+    expect(service.view('app').stoppedAgents).toMatchObject([{ label: 'Chat 1', stopped: true }])
+  })
+
+  it('lists stopped chats from an earlier run under Done, and a gone one nowhere', async () => {
+    const { runner, service } = setup()
+    runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: null })
+    runner.add({ id: 'aaaaaaa2', name: 'hecaton-app-chat-2', status: 'busy', state: 'working' })
+    await service.selectProject('app')
+    await service.refresh()
+    expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Chat 2'])
+    expect(service.view('app').stoppedAgents.map((agent) => agent.label)).toEqual(['Chat 1'])
+
+    // Removed outside the app.
+    await runner.remove('aaaaaaa1')
+    await service.refresh()
+    expect(service.view('app').stoppedAgents).toEqual([])
   })
 
   it('lets go of the terminals of a project that is no longer selected', async () => {
@@ -653,7 +722,12 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
       const { sessionId } = await service.newRoleAgent('app', 'planner')
       await service.stopSession('app', sessionId)
       expect(runner.sessions[0]?.status).toBeNull()
+      expect(service.view('app').agents).toEqual([])
+      expect(service.view('app').stoppedAgents).toMatchObject([
+        { sessionId, label: 'Planner', stopped: true }
+      ])
       await service.removeSession('app', sessionId)
+      expect(service.view('app').stoppedAgents).toEqual([])
       expect(runner.sessions).toEqual([])
       expect(store.list('app')).toEqual([])
     } finally {

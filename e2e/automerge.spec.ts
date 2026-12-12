@@ -107,7 +107,7 @@ test('merges an approved, green pull request with no click', async () => {
     expect(merges(scenario)).toHaveLength(1)
     expect(record().status).not.toBe('running')
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
-    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', {
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', {
       timeout: 30_000
     })
     await app.close()
@@ -171,7 +171,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
     )
     expect(merges(scenario)).toHaveLength(1)
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
-    await expect(page.locator('details.done-pairs summary')).toHaveText('Done (1)', {
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', {
       timeout: 30_000
     })
     await app.close()

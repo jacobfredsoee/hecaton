@@ -5,9 +5,11 @@ import { createTerminalInstance, disposeTerminalInstance } from '../terminals/re
 /** The terminal ids the main process keeps for a project's agents. */
 export function agentTerminalIds(view: AgentsView | null): string[] {
   if (!view) return []
-  const ids = [...view.agents, ...view.pairs.flatMap((pair) => pair.agents)].flatMap((agent) =>
-    agent.terminalId ? [agent.terminalId] : []
-  )
+  const ids = [
+    ...view.agents,
+    ...view.stoppedAgents,
+    ...view.pairs.flatMap((pair) => pair.agents)
+  ].flatMap((agent) => (agent.terminalId ? [agent.terminalId] : []))
   if (view.trust) ids.push(view.trust.terminalId)
   return ids
 }

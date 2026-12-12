@@ -98,7 +98,7 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
 
     // Cleaned up: sessions stopped and kept, the slot free, the branch gone, the pair under Done.
-    const done = page.locator('details.done-pairs')
+    const done = page.locator('details.agents-done')
     await expect(done.locator('summary')).toHaveText('Done (1)', SLOW)
     expect(scenario.sessions().map((session) => session.status)).toEqual([undefined, undefined])
     expect(records()[0].status).toBe('done')

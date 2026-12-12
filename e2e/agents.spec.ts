@@ -23,7 +23,7 @@ function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
 }
 
-test('starts a chat, shows it with a badge, talks to it, stops and removes it', async () => {
+test('starts a chat, talks to it, stops it to Done, restarts it, and removes it from Done', async () => {
   const base = tempFolder('hecaton-agents-')
   const scenario = createFakeScenario()
   try {
@@ -45,19 +45,57 @@ test('starts a chat, shows it with a badge, talks to it, stops and removes it', 
     await page.keyboard.press('Enter')
     await expect(visibleTerminal(page)).toContainText('heard: hello')
 
-    await pane.getByRole('button', { name: 'Stop', exact: true }).click()
-    const confirmStop = pane.getByRole('dialog', { name: 'Stop Chat 1' })
-    await expect(confirmStop).toContainText('Its conversation is kept')
-    await confirmStop.getByRole('button', { name: 'Stop' }).click()
-    await expect(chat).toContainText('stopped')
-    await expect(page.getByText('Chat 1 is stopped.')).toBeVisible()
+    const top = pane.getByRole('list', { name: 'Agents', exact: true })
+    const done = pane.locator('details.agents-done')
+    const stoppedList = pane.getByRole('list', { name: 'Stopped agents' })
+    const stop = async (): Promise<void> => {
+      await top.getByRole('button', { name: 'Stop', exact: true }).click()
+      const confirmStop = pane.getByRole('dialog', { name: 'Stop Chat 1' })
+      await expect(confirmStop).toContainText(
+        'Stop Chat 1? Its conversation is kept, and you can restart it from Done.'
+      )
+      await confirmStop.getByRole('button', { name: 'Stop' }).click()
+      // Stopped: it leaves the top list for Done.
+      await expect(top.getByRole('button', { name: /^Chat 1/ })).toHaveCount(0)
+      await expect(done.locator('summary')).toHaveText('Done (1)')
+      await done.locator('summary').click()
+      await expect(stoppedList.getByRole('button', { name: /^Chat 1/ })).toContainText('stopped')
+    }
 
-    await pane.getByRole('button', { name: 'Remove', exact: true }).click()
+    await stop()
+    await expect(page.getByText('Chat 1 is stopped.')).toBeVisible()
+    // The terminal pane's button has the same name.
+    await expect(
+      page.getByRole('region', { name: 'Terminal' }).getByRole('button', { name: 'Restart' })
+    ).toBeVisible()
+
+    // Restart: back at the top, and the fake claude attached to it again.
+    const sessionId = scenario.sessions()[0]?.id ?? ''
+    const attaches = (): number =>
+      scenario
+        .calls()
+        .filter(
+          (call) =>
+            call.program === 'claude' && call.args[0] === 'attach' && call.args[1] === sessionId
+        ).length
+    const before = attaches()
+    await stoppedList.getByRole('button', { name: 'Restart Chat 1' }).click()
+    await expect(top.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+    await expect(done).toHaveCount(0)
+    expect(attaches()).toBe(before + 1)
+    expect(scenario.sessions()).toMatchObject([{ id: sessionId, status: 'idle' }])
+    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
+
+    // Stop again, and remove it from Done.
+    await stop()
+    await stoppedList.getByRole('button', { name: 'Remove', exact: true }).click()
     await pane
       .getByRole('dialog', { name: 'Remove Chat 1' })
       .getByRole('button', { name: 'Remove' })
       .click()
     await expect(chat).toHaveCount(0)
+    await expect(done).toHaveCount(0)
+    await expect(pane.getByText('No agents yet.')).toBeVisible()
     expect(scenario.sessions()).toEqual([])
     await app.close()
   } finally {

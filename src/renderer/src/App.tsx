@@ -73,6 +73,7 @@ export function App(): JSX.Element {
   // An agent restarted on another model is a new session: keep showing it.
   const allAgents = [
     ...(agents?.agents ?? []),
+    ...(agents?.stoppedAgents ?? []),
     ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])
   ]
   const chosen = chosenSelection
@@ -87,9 +88,7 @@ export function App(): JSX.Element {
 
   const agent =
     selection?.kind === 'agent'
-      ? ([...(agents?.agents ?? []), ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])].find(
-          (candidate) => candidate.sessionId === selection.sessionId
-        ) ?? null)
+      ? (allAgents.find((candidate) => candidate.sessionId === selection.sessionId) ?? null)
       : null
   const selectedPair =
     selection?.kind === 'agent'
@@ -134,7 +133,7 @@ export function App(): JSX.Element {
             agent?.stopped && projectId
               ? {
                   label: agent.label,
-                  resume: () =>
+                  restart: () =>
                     void window.hecaton.request('agents.resume', {
                       projectId,
                       sessionId: agent.sessionId

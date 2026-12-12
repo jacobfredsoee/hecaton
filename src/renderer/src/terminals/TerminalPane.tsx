@@ -16,8 +16,8 @@ export interface TerminalPaneProps {
   visibleAgentTerminalId: string | null
   /** What is shown, for the header: an agent label, or null. */
   title: string | null
-  /** A selected agent that is stopped, with a way to resume it. */
-  stopped: { label: string; resume(): void } | null
+  /** A selected agent that is stopped, with a way to restart it on the same conversation. */
+  stopped: { label: string; restart(): void } | null
   /** The development terminal to show, if one is selected. */
   visibleDevTerminalId: string | null
   onSelectDevTerminal(id: string | null): void
@@ -106,8 +106,8 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
         {stopped && !issue && !visibleAgentTerminalId ? (
           <div className="terminal-stopped">
             <p>{stopped.label} is stopped. Its conversation is kept.</p>
-            <button type="button" className="pane-action" onClick={stopped.resume}>
-              Resume
+            <button type="button" className="pane-action" onClick={stopped.restart}>
+              Restart
             </button>
           </div>
         ) : null}

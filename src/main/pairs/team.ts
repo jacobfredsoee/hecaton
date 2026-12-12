@@ -281,7 +281,7 @@ export function decideTeam(state: TeamState): TeamDecision {
   if (!attention && stopped.length > 0) {
     attention = {
       kind: 'session-stopped',
-      message: `A hand-off is waiting, but the ${roles(stopped)} session is stopped. Resume it to deliver the hand-off.`
+      message: `A hand-off is waiting, but the ${roles(stopped)} session is stopped. Restart it to deliver the hand-off.`
     }
   }
   if (!attention && gone.length > 0) {
