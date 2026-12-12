@@ -4,6 +4,7 @@
 import {
   issueKey,
   parseIssueKey,
+  STILL_OPEN_AFTER_MERGE_MS,
   type BlockerView,
   type IssueDetail,
   type IssueGroupName,
@@ -52,9 +53,6 @@ export interface PairOfIssue {
   /** While it waits for its blockers (#117): its open blockers. Otherwise null. */
   waitsFor: string[] | null
 }
-
-/** How long after a merge an issue that is still open gets flagged. */
-export const STILL_OPEN_AFTER_MERGE_MS = 5 * 60_000
 
 /** What is known about a blocker outside the project's repos. */
 export interface BlockerState {

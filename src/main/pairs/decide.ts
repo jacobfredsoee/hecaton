@@ -5,9 +5,8 @@
 // unblocked" (#117); starting queued pairs as places free up; and stopping or
 // removing one.
 
-import { issueRef, parseIssueKey } from '../../shared/issues'
+import { issueRef, parseIssueKey, STILL_OPEN_AFTER_MERGE_MS } from '../../shared/issues'
 import { joinAnd, type PairStatus } from '../../shared/pairs'
-import { STILL_OPEN_AFTER_MERGE_MS } from '../forge/issue-list'
 
 export interface IssueFacts {
   /** The issue's open blockers, as issue keys. */

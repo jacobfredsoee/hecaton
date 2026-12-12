@@ -23,6 +23,13 @@ export function issueRef(key: IssueKey, from: IssueKey): string {
   return repo !== null && key.startsWith(repo) ? `#${key.slice(repo.length)}` : key
 }
 
+/**
+ * How long after a merge an issue that is still open gets flagged (design
+ * section 15). GitHub closes the issue that "Closes #N" names a little after
+ * the merge, so a pair waiting for it waits this long before leaving (#117).
+ */
+export const STILL_OPEN_AFTER_MERGE_MS = 5 * 60_000
+
 /** An issue another issue is blocked by. */
 export interface BlockerView {
   key: IssueKey
