@@ -301,14 +301,49 @@ describe('keep awake requests', () => {
 })
 
 describe('layout requests', () => {
+  const defaults = { paneWidths: { agents: 240, issues: 320 }, projectBoxOpen: false }
+
   it('starts with the default widths and keeps new ones', async () => {
     const { request } = setup()
-    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 240, issues: 320 } })
+    expect(await request('layout.get')).toEqual({ ok: true, value: defaults })
     expect(await request('layout.setPaneWidths', { agents: 300, issues: 480 })).toEqual({
       ok: true,
       value: { agents: 300, issues: 480 }
     })
-    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 300, issues: 480 } })
+    expect(await request('layout.get')).toEqual({
+      ok: true,
+      value: { ...defaults, paneWidths: { agents: 300, issues: 480 } }
+    })
+  })
+
+  it('starts with the project box collapsed and keeps it open once opened (#126)', async () => {
+    const { request } = setup()
+    expect(await request('layout.setProjectBoxOpen', { open: true })).toEqual({
+      ok: true,
+      value: true
+    })
+    expect(await request('layout.get')).toEqual({
+      ok: true,
+      value: { ...defaults, projectBoxOpen: true }
+    })
+    expect(await request('layout.setProjectBoxOpen', { open: false })).toEqual({
+      ok: true,
+      value: false
+    })
+    expect(await request('layout.get')).toEqual({ ok: true, value: defaults })
+  })
+
+  it.each([
+    ['a string', { open: 'yes' }],
+    ['a missing value', {}],
+    ['an unknown field', { open: true, repos: 4 }]
+  ])('rejects a project box choice with %s', async (_name, arg) => {
+    const { request } = setup()
+    expect(await request('layout.setProjectBoxOpen', arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+    expect(await request('layout.get')).toEqual({ ok: true, value: defaults })
   })
 
   it.each([
@@ -322,7 +357,7 @@ describe('layout requests', () => {
       ok: false,
       error: { code: 'invalid-argument' }
     })
-    expect(await request('layout.get')).toEqual({ ok: true, value: { agents: 240, issues: 320 } })
+    expect(await request('layout.get')).toEqual({ ok: true, value: defaults })
   })
 })
 

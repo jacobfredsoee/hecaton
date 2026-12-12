@@ -7,7 +7,7 @@ import type { AgentTypeId } from './agent-types'
 import type { Effort } from './effort'
 import type { KeepAwakeView } from './keep-awake'
 import type { UsageView } from './usage'
-import type { PaneWidths } from './layout'
+import type { Layout, PaneWidths } from './layout'
 import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
@@ -195,10 +195,15 @@ export interface Requests {
     arg: { projectId: string; pairId: string; on: boolean }
     result: { changed: boolean }
   }
-  /** The chosen widths of the agents pane and the issue list (#75). One layout for the whole app. */
-  'layout.get': { arg: undefined; result: PaneWidths }
+  /**
+   * The chosen widths of the agents pane and the issue list (#75), and whether
+   * the project box is open (#126). One layout for the whole app.
+   */
+  'layout.get': { arg: undefined; result: Layout }
   /** Keeps new chosen widths for the side panes. Returns what was kept. */
   'layout.setPaneWidths': { arg: PaneWidths; result: PaneWidths }
+  /** Keeps whether the project box shows its repos (#126). Returns what was kept. */
+  'layout.setProjectBoxOpen': { arg: { open: boolean }; result: boolean }
   /** Whether the Mac is kept awake, and whether it can be (#114). One toggle for the whole app. */
   'keepAwake.get': { arg: undefined; result: KeepAwakeView }
   /**
