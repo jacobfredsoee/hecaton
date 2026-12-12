@@ -509,6 +509,14 @@ run with the project's base folder as working directory.
 - **State** comes from `claude agents --json --all`, polled every few seconds.
   `--all` keeps stopped sessions in the list, with no `status`, so a stopped
   session (which `claude attach` resumes) is told apart from one that is gone.
+- **A failed listing (#110)** keeps the last list and shows nothing at first.
+  One slow listing is not worth a message: a listing that runs while the Mac
+  sleeps is past its 15 second limit when it wakes. When three listings in a
+  row have failed, the selected project's agents pane says "Could not list
+  sessions" with the latest reason, and updates it on each further failure, so
+  a real problem (Claude Code missing, the daemon down) still shows. The
+  message goes as soon as a listing works. Other messages in the pane, such as
+  a chat that could not start, are not cleared by a listing.
 - **Terminal:** each visible session has a pseudo-terminal running
   `claude attach <id>`, drawn with xterm.js.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
