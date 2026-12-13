@@ -452,13 +452,13 @@ body,
 
 /*
  * The appearance switch (#163): a track as wide as the square above it and
- * as tall as a Model field, with a sun at its left end, a moon at its right
- * end, and a knob that sits on the sun for Light, in the middle for System,
- * and on the moon for Dark. The track is drawn like a field: --bg inside a
- * --border line. The knob is --text, and the sun and moon --text-muted, so
- * each reaches 3:1 on the track and on the bar; the one the knob sits on is
- * drawn in --bg, on the knob. `palette.ts` names these colours and
- * `palette.test.ts` checks them in both modes.
+ * as tall as a Model field, with a sun at its left end, a computer in its
+ * middle (#171), a moon at its right end, and a knob that sits on the sun for
+ * Light, on the computer for System, and on the moon for Dark. The track is
+ * drawn like a field: --bg inside a --border line. The knob is --text, and
+ * the three icons --text-muted, so each reaches 3:1 on the track and on the
+ * bar; the one the knob sits on is drawn in --bg, on the knob. `palette.ts`
+ * names these colours and `palette.test.ts` checks them in both modes.
  */
 .appearance-switch {
   position: relative;
@@ -488,12 +488,11 @@ body,
 }
 
 /*
- * In the middle the knob is half filled and half hollow, so System does not
- * look like a switch stuck halfway between Light and Dark.
+ * The knob is filled in all three places. In the middle the computer on it
+ * says it is System, not a switch stuck halfway (#171).
  */
 .appearance-switch[data-appearance='system'] .appearance-knob {
   left: calc(50% - 7px);
-  background: linear-gradient(90deg, var(--text) 50%, transparent 50%);
 }
 
 .appearance-switch[data-appearance='dark'] .appearance-knob {
@@ -514,11 +513,17 @@ body,
   left: 3px;
 }
 
+/* Exactly in the middle of the track, where the knob sits for System. */
+.appearance-system {
+  left: calc(50% - 5px);
+}
+
 .appearance-moon {
   right: 3px;
 }
 
 .appearance-switch[data-appearance='light'] .appearance-sun,
+.appearance-switch[data-appearance='system'] .appearance-system,
 .appearance-switch[data-appearance='dark'] .appearance-moon {
   color: var(--bg);
 }
