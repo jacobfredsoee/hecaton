@@ -2003,7 +2003,7 @@ describe('Done (#150)', () => {
     return { runner, service, store, clock }
   }
 
-  it('lists stopped chats and done pairs in one list, by when each finished', async () => {
+  it('lists stopped chats and done pairs in one list, the one that finished last first (#170)', async () => {
     const folder = tempFolder('hecaton-done-')
     try {
       const { runner, service, store, clock } = doneSetup(folder.path)
@@ -2021,11 +2021,11 @@ describe('Done (#150)', () => {
       await service.stopSession('app', one)
 
       expect(service.view('app').done).toEqual([
-        { kind: 'pair', pairId: 'pair-2' },
-        { kind: 'agent', sessionId: 'aaaaaaa1' },
-        { kind: 'agent', sessionId: one },
+        { kind: 'agent', sessionId: two },
         { kind: 'pair', pairId: 'pair-1' },
-        { kind: 'agent', sessionId: two }
+        { kind: 'agent', sessionId: one },
+        { kind: 'agent', sessionId: 'aaaaaaa1' },
+        { kind: 'pair', pairId: 'pair-2' }
       ])
       expect(Object.fromEntries(store.stopTimes('app'))).toEqual({ [one]: 2_000, [two]: 3_000 })
     } finally {

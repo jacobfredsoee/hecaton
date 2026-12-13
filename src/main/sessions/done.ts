@@ -1,5 +1,5 @@
-// What the agents pane lists under Done, and in which order (#150): design
-// section 16. Pure, so it is unit tested without Electron.
+// What the agents pane lists under Done, and in which order (#150, #170):
+// design section 16. Pure, so it is unit tested without Electron.
 
 import type { DoneEntry } from '../../shared/agents'
 import type { SessionInfo } from './runner'
@@ -19,15 +19,17 @@ export interface DoneCandidate {
 }
 
 /**
- * Done as one list, the oldest first (#150): chats, talks, agents of your own
- * roles and pairs mixed, each by when it finished, or by when it started when
- * that is not known. Ties go by session name, its numbers as numbers.
+ * Done as one list, the newest first (#170): the one that finished last is at
+ * the top. Chats, talks, agents of your own roles and pairs are mixed (#150),
+ * each by when it finished, or by when it started when that is not known.
+ * Ties go by session name, its numbers as numbers, so the order holds between
+ * polls.
  */
 export function doneOrder(candidates: readonly DoneCandidate[]): DoneEntry[] {
   const when = (candidate: DoneCandidate): number =>
     candidate.finishedAt ?? candidate.startedAt ?? 0
   return [...candidates]
-    .sort((a, b) => when(a) - when(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .sort((a, b) => when(b) - when(a) || a.name.localeCompare(b.name, undefined, { numeric: true }))
     .map((candidate) => candidate.entry)
 }
 
