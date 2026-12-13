@@ -1689,12 +1689,19 @@ body,
   margin-left: 0;
 }
 
-/* Models (#39). A chat's type goes first (#174), so a long line is cut at its end. */
+/* Models (#39) */
 .agent-model {
   margin: -2px 8px 4px;
-  overflow: hidden;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/*
+ * A chat's or a talk's line starts with its type (#174): one line, cut at its
+ * end, so the type stays in view. A role or pair agent's line wraps.
+ */
+.agent-model-typed {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }

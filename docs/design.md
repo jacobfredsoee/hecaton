@@ -1671,10 +1671,11 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   there: its name already says its role. The main process sends each agent's
   type id (`agentType`: `general` for every chat and talk, also one started
   before the agent bar, null for the others), the window shows that type's
-  name from `AGENT_TYPES`, and the pure `agentLine` builds the line. It is
-  one muted line, cut at its end with "..." when it is long, so the type
-  stays in view, with all of it in its tooltip. Its accessible name is "Type
-  and model of Chat 1", or "Model of Worker" with no type. Chats, talks
+  name from `AGENT_TYPES`, and the pure `agentLine` builds the line. A line
+  with a type is one muted line, cut at its end with "..." when it is long,
+  so the type stays in view, with all of it in its tooltip; its accessible
+  name is "Type and model of Chat 1". A line with no type wraps as before
+  and is named "Model of Worker". Chats, talks
   (#123) and agents started with your roles are listed above the pairs while
   they run. Each pair is one
   block, drawn like a row of the issue list (#146): its heading has the
