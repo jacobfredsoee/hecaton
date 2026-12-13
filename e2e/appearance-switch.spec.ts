@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
 import { agentBar, keepAwakeToggle } from './pair-setup'
 
@@ -15,19 +16,6 @@ type Choice = (typeof CHOICES)[number]
 const DARK_BG = '#16181d'
 const LIGHT_BG = '#ffffff'
 
-// The window's globals, as types only: evaluate callbacks run inside the window.
-interface StyleWindow {
-  document: {
-    documentElement: unknown
-    body: { append(node: unknown): void }
-    createElement(tag: 'span'): { style: { color: string }; remove(): void }
-  }
-  getComputedStyle(element: unknown): {
-    getPropertyValue(name: string): string
-    color: string
-  }
-}
-
 function switchOf(page: Page): Locator {
   return agentBar(page).getByRole('slider', { name: 'Appearance' })
 }
@@ -38,39 +26,6 @@ async function boxOf(
   const box = await locator.boundingBox()
   if (!box) throw new Error('Not on screen')
   return box
-}
-
-/** A colour variable as the window has it now, such as `--bg`. */
-function variable(page: Page, name: string): Promise<string> {
-  return page.evaluate((property) => {
-    const window = globalThis as unknown as StyleWindow
-    return window
-      .getComputedStyle(window.document.documentElement)
-      .getPropertyValue(property)
-      .trim()
-  }, name)
-}
-
-/** The colour a variable gives, as the window writes a computed colour. */
-function computedColour(page: Page, name: string): Promise<string> {
-  return page.evaluate((property) => {
-    const window = globalThis as unknown as StyleWindow
-    const probe = window.document.createElement('span')
-    probe.style.color = `var(${property})`
-    window.document.body.append(probe)
-    const colour = window.getComputedStyle(probe).color
-    probe.remove()
-    return colour
-  }, name)
-}
-
-/** Clicks a choice in View > Appearance, as the menu does. */
-async function chooseInMenu(app: ElectronApplication, choice: Choice): Promise<void> {
-  await app.evaluate(({ Menu }, id) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(id)
-    if (!item) throw new Error(`No menu item ${id}`)
-    item.click()
-  }, `appearance-${choice}`)
 }
 
 /** The choices that are checked in View > Appearance, and what `nativeTheme` was given. */

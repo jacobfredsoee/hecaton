@@ -3,21 +3,17 @@
 // the others sit flat on a strip of their own, with a thin line between two of
 // them and a faint background under the pointer.
 
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { join } from 'node:path'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
 import { addProject, agentBar, textEdges } from './pair-setup'
 
 const NAMES = ['memini', 'finansberegner', 'website'] as const
 
-// The window's globals, as types only: evaluate callbacks run inside the window.
+// The window's `getComputedStyle`, as a type only: evaluate callbacks run inside the window.
 interface StyleWindow {
-  document: {
-    documentElement: unknown
-    body: { append(node: unknown): void }
-    createElement(tag: 'span'): { style: { color: string }; remove(): void }
-  }
   getComputedStyle(
     element: unknown,
     pseudo?: string
@@ -34,35 +30,10 @@ interface StyleWindow {
     borderBottomWidth: string
     borderBottomStyle: string
     boxShadow: string
-    getPropertyValue(name: string): string
   }
 }
 
-/** A colour variable as the window has it now, such as `--bg`. */
-function variable(page: Page, name: string): Promise<string> {
-  return page.evaluate((property) => {
-    const window = globalThis as unknown as StyleWindow
-    return window
-      .getComputedStyle(window.document.documentElement)
-      .getPropertyValue(property)
-      .trim()
-  }, name)
-}
-
-/** The colour a variable gives, as the window writes a computed colour. */
-function computedColour(page: Page, name: string): Promise<string> {
-  return page.evaluate((property) => {
-    const window = globalThis as unknown as StyleWindow
-    const probe = window.document.createElement('span')
-    probe.style.color = `var(${property})`
-    window.document.body.append(probe)
-    const colour = window.getComputedStyle(probe).color
-    probe.remove()
-    return colour
-  }, name)
-}
-
-type Look = Omit<ReturnType<StyleWindow['getComputedStyle']>, 'getPropertyValue'>
+type Look = ReturnType<StyleWindow['getComputedStyle']>
 
 /** The computed style of an element, or of its `::before` or `::after`. */
 function styleOf(locator: Locator, pseudo?: '::before' | '::after'): Promise<Look> {
@@ -91,15 +62,6 @@ async function boxOf(
   const box = await locator.boundingBox()
   if (!box) throw new Error('Not on screen')
   return box
-}
-
-/** Clicks a choice in View > Appearance, as the menu does (#157). */
-async function chooseInMenu(app: ElectronApplication, choice: 'light' | 'dark'): Promise<void> {
-  await app.evaluate(({ Menu }, id) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(id)
-    if (!item) throw new Error(`No menu item ${id}`)
-    item.click()
-  }, `appearance-${choice}`)
 }
 
 const CLEAR = 'rgba(0, 0, 0, 0)'
