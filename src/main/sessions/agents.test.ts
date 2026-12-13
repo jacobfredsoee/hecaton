@@ -110,9 +110,17 @@ describe('AgentService', () => {
       { name: 'hecaton-app-chat-2', cwd: '/code/app' }
     ])
     const view = service.view('app')
-    expect(view.agents.map(({ label, badge, stopped }) => ({ label, badge, stopped }))).toEqual([
-      { label: 'Chat 1', badge: 'idle', stopped: false },
-      { label: 'Chat 2', badge: 'idle', stopped: false }
+    expect(
+      view.agents.map(({ label, badge, stopped, agentType }) => ({
+        label,
+        badge,
+        stopped,
+        agentType
+      }))
+    ).toEqual([
+      // Every chat is a Generalist (#174).
+      { label: 'Chat 1', badge: 'idle', stopped: false, agentType: 'general' },
+      { label: 'Chat 2', badge: 'idle', stopped: false, agentType: 'general' }
     ])
     expect(view.agents.every((agent) => agent.terminalId !== null)).toBe(true)
     expect(pty.started.map((terminal) => terminal.options)).toMatchObject([
@@ -139,7 +147,12 @@ describe('AgentService', () => {
     service.start()
     await service.selectProject('app')
     await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(1))
-    expect(service.view('app').agents[0]).toMatchObject({ label: 'Chat 4', badge: 'working' })
+    // A Generalist too, though nothing recorded how it was started (#174).
+    expect(service.view('app').agents[0]).toMatchObject({
+      label: 'Chat 4',
+      badge: 'working',
+      agentType: 'general'
+    })
     await service.newChat('app')
     expect(runner.started.at(-1)?.name).toBe('hecaton-app-chat-5')
     service.stop()
@@ -368,6 +381,8 @@ describe('AgentService', () => {
       // Until the session list has loaded, a missing session is not known to be gone.
       await vi.advanceTimersByTimeAsync(UNLISTED_GRACE_MS + 100)
       expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('working')
+      // Its name is its role, so no type in front of its model line (#174).
+      expect(service.view('app').pairs[0]?.agents[0]?.agentType).toBeNull()
       await service.refresh()
       expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('session gone')
       expect(onChange.mock.lastCall?.[0].pairs[0].agents[0].badge).toBe('session gone')
@@ -715,6 +730,8 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
         'Planner',
         'Planner 2'
       ])
+      // Its name is its role, so no type in front of its model line (#174).
+      expect(service.view('app').agents.map((agent) => agent.agentType)).toEqual([null, null])
       expect(service.view('app').roleChoices).toEqual({
         roles: [{ name: 'planner', title: 'Planner', description: 'Turns ideas into issues.' }],
         invalid: [{ file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
@@ -1627,6 +1644,7 @@ describe('AgentService: talks about an issue (#123)', () => {
           sessionId: first.sessionId,
           label: 'Talk #12',
           talkAbout: KEY,
+          agentType: 'general',
           canRename: false,
           canChangeModel: true,
           asked: { model: null, effort: null },

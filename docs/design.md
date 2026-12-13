@@ -922,7 +922,8 @@ taskmaster can set it later through the same field.
 **The Model field (#164)** is the same in the agent bar, in **Model and
 effort** on a running agent, and for a role in a project's settings: a text
 field with an arrow at its right end, and a list of the default and the
-aliases, in the ARIA combobox pattern. Empty means the default, which the
+aliases, in the ARIA combobox pattern. The Effort field next to it in all
+three places looks the same (#179, under Effort below). Empty means the default, which the
 placeholder says: "Default model" in the agent bar, "Default" in **Model and
 effort**, and "Default" or the role file's model in the settings. The list's
 first entry is that default (#169), with the same text as the placeholder, so
@@ -959,6 +960,21 @@ a fixed list, so the app offers exactly these and accepts nothing else.
 (section 4), so the app leaves it alone and "default" means your own setting.
 The pure `chooseModel` and `chooseEffort` decide the order, and `startArgs` the
 command line.
+
+**The Effort field (#179)** is a select, with the default as its first
+choice, and it looks like the Model field next to it, in the agent bar, in
+**Model and effort** and in the settings. While the default is chosen its
+text is muted, as the Model field's placeholder is, and a chosen level such
+as "high" is normal text, as a typed model is. It drops the system's look
+(`appearance: none`), so its text starts where the Model field's does, at
+the form's padding and nothing more: macOS added 4 px of its own before. It
+has the Model field's arrow, the same 8 by 5 chevron in the same place,
+with the same 18 px kept on the right so the text never runs under it. It is
+muted, and normal text while the pointer is on the field. The arrow is only
+drawn: a click anywhere on the field, the arrow too, opens the system's list,
+whose choices keep the normal text colour.
+Disabled, its text is muted, and its focus ring, tooltip and accessible name
+are the select's own.
 
 Each agent shows the model and effort it really runs on its model line, from
 its status line (`model.display_name` and `effort.level`): "Opus 5.5, high
@@ -1617,7 +1633,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   small **Model** and **Effort** choice under it, where Default is your Claude
   Code default. The two fields have no labels (#165): empty, they say
   "Default model" and "Default effort", in muted text that reaches 4.5:1, and
-  a chosen value shows as itself ("opus", "high"). Each is still named
+  a chosen value shows as itself ("opus", "high"), in normal text. The Effort
+  field looks like the Model field (#179): the same muted default, its text
+  starting at the same x, and the same arrow, the same size and colour and as
+  far from the right edge ([section 9](#9-sessions)). Each is still named
   "Model" or "Effort", for a screen reader and in its tooltip. Only the agent
   bar drops the labels: **Model and effort** on a running agent and the
   project settings keep theirs. One click on an icon starts a fresh agent of that type in the
@@ -1663,8 +1682,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   from the square's left and right edges. The same variable is the width of
   a type's column: the icon and its Model and Effort fields take the
   column's whole width, so the three are one column of one width, with their
-  left and right edges in line (#165). #165 asked for 96 px; it is 104
-  because "Default effort" with the select's arrow needs 101 px on macOS. If
+  left and right edges in line (#165). #165 asked for 96 px; it was made 104
+  because "Default effort" with macOS's own select arrow needed 101 px. With
+  the Model field's arrow (#179) it needs 95, and the width stays 104. If
   "Keep awake", "Keeping awake", "Default model" or "Default effort" ever
   does not fit, the one width grows for all of them, rather than any text getting smaller or
   cut off with "...". The bar is 36 px taller than with #154's 68 px
@@ -1679,8 +1699,20 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   toggle, so the two look alike.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started
-  with your roles are listed above the pairs while they run. Each pair is one
+  ([section 9](#9-sessions), #103). A chat's or a talk's second line starts
+  with its type from the agent bar and a middle dot, "Generalist · Opus 5.5,
+  xhigh effort", or is the type alone, "Generalist", while nothing is known
+  of its model (#174). An agent of your own roles or of a pair has no type
+  there: its name already says its role. The main process sends each agent's
+  type id (`agentType`: `general` for every chat and talk, also one started
+  before the agent bar, null for the others), the window shows that type's
+  name from `AGENT_TYPES`, and the pure `agentLine` builds the line. A line
+  with a type is one muted line, cut at its end with "..." when it is long,
+  so the type stays in view, with all of it in its tooltip; its accessible
+  name is "Type and model of Chat 1". A line with no type wraps as before
+  and is named "Model of Worker". Chats, talks
+  (#123) and agents started with your roles are listed above the pairs while
+  they run. Each pair is one
   block, drawn like a row of the issue list (#146): its heading has the
   issue's number, muted, and its title in full-strength text at an issue
   title's size, on one line that ends in "..." when it is long, so **Stop**
@@ -1717,15 +1749,16 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   is one line under it. Opened, Done fills the room left below what runs and
   scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
   the top of that area, so it closes again without scrolling back. An open
-  Done keeps room for that line and about four rows however much runs. The
-  scroll positions are kept while the list updates. Scrolled down, Done keeps
-  its place on screen (#170): when one finishes and comes in on top, or what
-  runs above grows or shrinks, the rows in view don't move, and only the
-  "Done (N)" count and the top of the list change. At its top, the one that
-  finished shows there. The window's own scroll anchoring is off for Done,
-  because it keeps rows still within Done but not when Done itself moves:
-  the pure `keptScrollTop` decides how far to scroll from where the rows in
-  view were just before the change. Messages about missing
+  Done keeps room for that line and about three rows however much runs: four
+  chats, each with its type line (#174), would not fit beside what runs in
+  the smallest window. The scroll positions are kept while the list updates.
+  Scrolled down, Done keeps its place on screen (#170): when one finishes and
+  comes in on top, or what runs above grows or shrinks, the rows in view
+  don't move, and only the "Done (N)" count and the top of the list change.
+  At its top, the one that finished shows there. The window's own scroll
+  anchoring is off for Done, because it keeps rows still within Done but not
+  when Done itself moves: the pure `keptScrollTop` decides how far to scroll
+  from where the rows in view were just before the change. Messages about missing
   tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
@@ -2309,6 +2342,12 @@ The window contains terminals that run as you, so:
   bottom and no accent line, and meets the agent bar, while the others have
   none of these. Under the pointer a tab gets its background and the lines
   next to it hide, and × gets its round background (#182).
+  `e2e/agent-bar.spec.ts` and `e2e/effort.spec.ts` check that the Effort
+  field looks like the Model field next to it, in the agent bar, in **Model
+  and effort** and in the settings (#179): muted on the default and normal
+  text on a level, no look of the system's, the same inset and room on the
+  right, and an arrow of the same size, place and colour, which a click goes
+  through to the field.
   Playwright would make every page light on its own, whatever the app says,
   so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
   decides, as it does outside tests.

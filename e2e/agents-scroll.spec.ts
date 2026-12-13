@@ -196,14 +196,14 @@ test('with many running agents and Done open, both areas scroll and nothing over
     // Both scroll on their own.
     expect((await scrolling(running)).overflow).toBeGreaterThan(0)
     expect((await scrolling(done)).overflow).toBeGreaterThan(0)
-    // Done is under what runs, never over it, and keeps room for its line and about four rows.
+    // Done is under what runs, never over it, and keeps room for its line and about three rows.
     const runningBox = await box(running)
     const doneBox = await box(done)
     expect(runningBox.bottom).toBeLessThanOrEqual(doneBox.top + 0.5)
-    // A row: a stopped chat with its Restart.
+    // A row: a stopped chat with its type line (#174) and its Restart.
     const row = await box(pane.getByRole('list', { name: 'Done' }).locator('li.agent-item').first())
     expect(doneBox.height).toBeGreaterThanOrEqual(
-      (await box(done.locator('summary'))).height + 4 * row.height - 1
+      (await box(done.locator('summary'))).height + 3 * row.height - 1
     )
 
     // The last running chat can be scrolled into view, and Done does not move.

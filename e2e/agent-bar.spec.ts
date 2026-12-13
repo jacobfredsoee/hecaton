@@ -5,7 +5,17 @@ import { AGENT_TYPES } from '../src/shared/agent-types'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentBar, textEdges, textOverflow } from './pair-setup'
+import {
+  addProject,
+  agentBar,
+  effortArrow,
+  fieldShape,
+  modelArrow,
+  optionColours,
+  textEdges,
+  textOverflow,
+  variableColour
+} from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
 
@@ -26,8 +36,7 @@ interface FieldWindow {
     paddingRight: string
   }
   document: {
-    body: { append(node: unknown): void }
-    createElement(tag: 'span'): { style: { color: string }; remove(): void }
+    elementFromPoint(x: number, y: number): unknown
     createElement(tag: 'canvas'): {
       getContext(kind: '2d'): { font: string; measureText(text: string): { width: number } }
     }
@@ -82,19 +91,6 @@ async function selectOverflow(locator: Locator): Promise<number> {
   })
 }
 
-/** The colour a variable such as `--text-muted` gives, as the window writes a computed colour. */
-async function variableColour(page: Page, variable: string): Promise<string> {
-  return page.evaluate((name) => {
-    const window = globalThis as unknown as FieldWindow
-    const probe = window.document.createElement('span')
-    probe.style.color = `var(${name})`
-    window.document.body.append(probe)
-    const colour = window.getComputedStyle(probe).color
-    probe.remove()
-    return colour
-  }, variable)
-}
-
 /** The `claude --bg` calls that started a session, in order. */
 function starts(scenario: FakeScenario): string[][] {
   return scenario
@@ -141,6 +137,9 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(icon).toBeDisabled()
     await expect(model).toBeDisabled()
     await expect(effort).toBeDisabled()
+    const muted = await variableColour(page, '--text-muted')
+    const normal = await variableColour(page, '--text')
+    await expect(effort).toHaveCSS('color', muted)
     // #154: the tooltip says what it starts.
     await expect(icon).toHaveAttribute(
       'title',
@@ -224,7 +223,34 @@ test('starts a chat with one click, on the model and effort chosen under the ico
         (element) =>
           (globalThis as unknown as FieldWindow).getComputedStyle(element, '::placeholder').color
       )
-    ).toBe(await variableColour(page, '--text-muted'))
+    ).toBe(muted)
+    // #179: the Effort field looks like the Model field next to it. Its
+    // default is muted too. Without the system's look its text starts where
+    // the Model field's does, and it has the Model field's arrow: the same
+    // size and colour, as far from the right edge, with as much room kept for
+    // it on the right.
+    await expect(effort).toHaveCSS('color', muted)
+    await expect(effort).toHaveCSS('appearance', 'none')
+    const effortShape = await fieldShape(effort, effortArrow(effort))
+    expect(effortShape).toEqual(await fieldShape(model, modelArrow(model)))
+    expect(effortShape.arrow.colour).toBe(muted)
+    // The open list's choices keep the normal text colour.
+    expect(await optionColours(effort)).toEqual(Array(6).fill(normal))
+    // The arrow is only drawn: a click on it reaches the field, which opens
+    // its list. Over it, it is normal text, as the Model field's arrow is.
+    const arrow = await boxOf(effortArrow(effort).locator('svg'))
+    const arrowMiddle = [arrow.x + arrow.width / 2, arrow.y + arrow.height / 2] as const
+    expect(
+      await effort.evaluate(
+        (element, [x, y]) =>
+          (globalThis as unknown as FieldWindow).document.elementFromPoint(x, y) === element,
+        arrowMiddle
+      )
+    ).toBe(true)
+    await page.mouse.move(...arrowMiddle)
+    await expect(effortArrow(effort)).toHaveCSS('color', normal)
+    await page.mouse.move(0, 0)
+    await expect(effortArrow(effort)).toHaveCSS('color', muted)
     // Both fit in the column, the select with its arrow, and are not cut. The
     // bar is drawn for macOS's font; CI runs on Linux, in a wider font.
     if (process.platform === 'darwin') {
@@ -253,11 +279,16 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     expect(starts(scenario)).toHaveLength(1)
     expect(starts(scenario)[0]).not.toContain('--model')
     expect(starts(scenario)[0]).not.toContain('--effort')
-    await expect(pane.getByLabel('Model of Chat 1')).toHaveText('Sonnet 5.5', { timeout: 20_000 })
+    await expect(pane.getByLabel('Type and model of Chat 1')).toHaveText(
+      'Generalist · Sonnet 5.5',
+      { timeout: 20_000 }
+    )
 
     // Choosing a model and an effort starts nothing. It is kept for the project.
     await model.fill('opus')
     await effort.selectOption('high')
+    // A chosen level is normal text, as a typed model is (#179).
+    await expect(effort).toHaveCSS('color', normal)
     await expect
       .poll(() => storedChoices(first.userDataDir))
       .toEqual({ general: { model: 'opus', effort: 'high' } })
@@ -270,9 +301,12 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(chat2).toHaveAttribute('data-selected', 'true')
     await expect(chat1).toHaveAttribute('data-selected', 'false')
     // Its model line shows what it runs; by then a second start would have run.
-    await expect(pane.getByLabel('Model of Chat 2')).toHaveText('Opus 5.5, high effort', {
-      timeout: 20_000
-    })
+    await expect(pane.getByLabel('Type and model of Chat 2')).toHaveText(
+      'Generalist · Opus 5.5, high effort',
+      {
+        timeout: 20_000
+      }
+    )
     expect(starts(scenario)).toHaveLength(2)
     expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
     expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])
@@ -285,9 +319,11 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const again = agentBar(second.page)
     await expect(again.getByLabel('Model')).toHaveValue('opus')
     await expect(again.getByLabel('Effort')).toHaveValue('high')
-    // Back on Default, and that is kept too.
+    await expect(again.getByLabel('Effort')).toHaveCSS('color', normal)
+    // Back on Default, and that is kept too. It is muted again (#179).
     await again.getByLabel('Model').fill('')
     await again.getByLabel('Effort').selectOption('')
+    await expect(again.getByLabel('Effort')).toHaveCSS('color', muted)
     await expect.poll(() => storedChoices(first.userDataDir)).toEqual({})
     expect(starts(scenario)).toHaveLength(2)
     await second.app.close()

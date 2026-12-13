@@ -52,6 +52,8 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     expect(scenario.sessions()).toMatchObject([{ cwd: base.path, status: 'idle' }])
+    // Its second line is its type (#174), alone while nothing is known of its model.
+    await expect(pane.getByLabel('Type and model of Chat 1')).toHaveText('Generalist')
 
     // The terminal runs `claude attach <id>`, here the fake.
     await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')

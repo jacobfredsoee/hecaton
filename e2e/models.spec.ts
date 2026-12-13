@@ -23,8 +23,9 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
-    const model = pane.getByLabel('Model of Chat 1')
-    await expect(model).toHaveText('Opus 5.5', { timeout: 20_000 })
+    // Its second line starts with its type (#174).
+    const model = pane.getByLabel('Type and model of Chat 1')
+    await expect(model).toHaveText('Generalist · Opus 5.5', { timeout: 20_000 })
     const [first] = scenario.sessions()
     const start = scenario.calls().find((call) => call.args[0] === '--bg')
     expect(
@@ -41,13 +42,21 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     await expect(dialog.getByLabel('Model')).toHaveValue('opus')
     await dialog.getByLabel('Model').fill('sonnet')
     await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
-    await expect(model).toHaveText('Opus 5.5. Restarts on sonnet when idle')
+    await expect(model).toHaveText('Generalist · Opus 5.5. Restarts on sonnet when idle')
+    // One line, cut at its end with "..." when it is long, so the type stays in view (#174).
+    await expect(model).toHaveCSS('white-space', 'nowrap')
+    await expect(model).toHaveCSS('overflow', 'hidden')
+    await expect(model).toHaveCSS('text-overflow', 'ellipsis')
+    await expect(model).toHaveAttribute(
+      'title',
+      'Generalist · Opus 5.5. Restarts on sonnet when idle'
+    )
     expect(scenario.sessions()).toMatchObject([{ id: first?.id, status: 'busy' }])
     expect(scenario.typed()).toEqual([])
 
     // Idle again: it is restarted on the same conversation, on the new model.
     scenario.updateSession(first?.id ?? '', { status: 'idle', state: 'done' })
-    await expect(model).toHaveText('Sonnet 5.5', { timeout: 20_000 })
+    await expect(model).toHaveText('Generalist · Sonnet 5.5', { timeout: 20_000 })
     const sessions = scenario.sessions()
     expect(sessions).toHaveLength(1)
     expect(sessions[0]).toMatchObject({

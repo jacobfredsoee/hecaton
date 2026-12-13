@@ -1,6 +1,7 @@
 // Agents as the main process and the window both see them.
 
-import type { ModelAndEffort } from './models'
+import { AGENT_TYPES, type AgentTypeId } from './agent-types'
+import { pendingLine, type ModelAndEffort } from './models'
 
 /** The longest name you can give a chat, in characters (#115). */
 export const CHAT_NAME_MAX = 60
@@ -54,6 +55,13 @@ export interface AgentView {
   /** For an agent of a pair: its id in the pair, for example `worker-1`. */
   agentId?: string
   /**
+   * The agent bar's type it is (#174), shown in front of its model line: a
+   * chat or a talk (#123) is `general`, every one, including chats started
+   * before the agent bar. Null for an agent of your own roles or of a pair,
+   * whose name already says its role.
+   */
+  agentType: AgentTypeId | null
+  /**
    * Its model line (#39, #103), for example "Opus 5.5, high effort": the model
    * and effort its status line reports, or until then the ones asked for,
    * marked as not confirmed; what was asked for too when it differs. Null
@@ -70,6 +78,23 @@ export interface AgentView {
   replaces?: string[]
   /** For a talk (#123): the key of the issue it is about, `owner/repo#number`. */
   talkAbout?: string
+}
+
+/**
+ * The second line of an agent's row in the agents pane (#174): its type's
+ * name, then its model line (#39, #103), "Generalist · Opus 5.5, xhigh
+ * effort", or the type alone, "Generalist", when nothing is known of its model.
+ * An agent with no type, of your own roles or of a pair, has its model line
+ * alone. A change waiting for it to be idle follows: "Generalist · Opus 5.5.
+ * Restarts on sonnet when idle". Null when there is nothing to say.
+ */
+export function agentLine(
+  agent: Pick<AgentView, 'agentType' | 'modelLine' | 'asked' | 'pendingChange'>
+): string | null {
+  const type = AGENT_TYPES.find((candidate) => candidate.id === agent.agentType)?.name ?? null
+  const typeAndModel = [type, agent.modelLine].filter(Boolean).join(' · ')
+  const pending = agent.pendingChange ? pendingLine(agent.asked, agent.pendingChange) : null
+  return [typeAndModel, pending].filter(Boolean).join('. ') || null
 }
 
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
