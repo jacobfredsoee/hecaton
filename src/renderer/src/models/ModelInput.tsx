@@ -8,6 +8,7 @@ import {
   type KeyboardEvent
 } from 'react'
 import { MODEL_NAME } from '../../../shared/models'
+import { FieldArrow } from './FieldArrow'
 import {
   CLOSED,
   DEFAULT_VALUE,
@@ -204,9 +205,7 @@ export function ModelInput({
           send(expanded ? { kind: 'close' } : { kind: 'open', highlight: 'current' })
         }}
       >
-        <svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true">
-          <path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <FieldArrow />
       </button>
       <ul
         id={listId}

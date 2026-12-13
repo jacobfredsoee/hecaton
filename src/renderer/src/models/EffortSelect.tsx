@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { EFFORT_LEVELS, isEffort, type Effort } from '../../../shared/effort'
+import { FieldArrow } from './FieldArrow'
 
 interface EffortSelectProps {
   id: string
@@ -16,7 +17,14 @@ interface EffortSelectProps {
   disabled?: boolean
 }
 
-/** An effort choice (#103): the default, or one of the five levels of `claude --effort`. */
+/**
+ * An effort choice (#103): the default, or one of the five levels of `claude --effort`.
+ *
+ * It looks like the Model field next to it (#179): the default in muted text,
+ * as the Model field's placeholder, a chosen level in normal text, the same
+ * inset, and the same arrow at its right end. The arrow is only drawn: a click
+ * anywhere on the field opens the system's list.
+ */
 export function EffortSelect({
   id,
   value,
@@ -26,20 +34,26 @@ export function EffortSelect({
   disabled
 }: EffortSelectProps): JSX.Element {
   return (
-    <select
-      id={id}
-      value={value ?? ''}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}
-    >
-      <option value="">{defaultLabel}</option>
-      {EFFORT_LEVELS.map((level) => (
-        <option key={level} value={level}>
-          {level}
-        </option>
-      ))}
-    </select>
+    <div className="effort-select">
+      <select
+        id={id}
+        value={value ?? ''}
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+        data-default={value === null ? 'true' : undefined}
+        onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}
+      >
+        <option value="">{defaultLabel}</option>
+        {EFFORT_LEVELS.map((level) => (
+          <option key={level} value={level}>
+            {level}
+          </option>
+        ))}
+      </select>
+      <span className="effort-select-arrow" aria-hidden="true">
+        <FieldArrow />
+      </span>
+    </div>
   )
 }
