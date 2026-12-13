@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp } from './launch'
-import { agentBar } from './pair-setup'
+import { agentBar, keepAwakeToggle } from './pair-setup'
 
 // #163: the Light, System, Dark switch under Keep awake. It and View >
 // Appearance are one choice, kept by the main process in appearance.json.
@@ -30,10 +30,6 @@ interface StyleWindow {
 
 function switchOf(page: Page): Locator {
   return agentBar(page).getByRole('slider', { name: 'Appearance' })
-}
-
-function keepAwakeOf(page: Page): Locator {
-  return agentBar(page).getByRole('button', { name: 'Keep awake' })
 }
 
 async function boxOf(
@@ -164,7 +160,7 @@ test('sits under Keep awake, moves with a click on each third, agrees with View 
 
     // Under Keep awake, as wide as its square, where Generalist's Model row
     // is: 8 px below the square, and as tall as the Model field.
-    const square = await boxOf(keepAwakeOf(page))
+    const square = await boxOf(keepAwakeToggle(page))
     const own = await boxOf(slider)
     const model = await boxOf(bar.getByLabel('Model'))
     const effort = await boxOf(bar.getByLabel('Effort'))
@@ -275,7 +271,7 @@ test('is in the same place where Keep awake is hidden', async () => {
     const bar = agentBar(page)
     const slider = switchOf(page)
     await expect(slider).toBeVisible()
-    await expect(keepAwakeOf(page)).toHaveCount(0)
+    await expect(keepAwakeToggle(page)).toHaveCount(0)
 
     // Where the Model row is, as wide as the square would be, at the bar's right end.
     const own = await boxOf(slider)
