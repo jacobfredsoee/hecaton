@@ -1,5 +1,6 @@
-import type { JSX } from 'react'
-import { MODEL_ALIASES, MODEL_NAME } from '../../../shared/models'
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { MODEL_NAME } from '../../../shared/models'
+import { CLOSED, listAfter, listPlace, listView, type ListEvent, type ListState } from './modelList'
 
 interface ModelInputProps {
   id: string
@@ -22,6 +23,17 @@ export function modelProblem(value: string): string | null {
     : `"${model}" is not a model. Use an alias such as opus, or a full model name such as claude-opus-5-5.`
 }
 
+/**
+ * The Model field (#164): a text field and a list of Claude Code's aliases, in
+ * the ARIA combobox pattern. Opening the list, by its arrow, Alt+Down or Down,
+ * offers every alias whatever the field holds; typing offers the ones that
+ * contain what was typed. A browser's datalist did the latter only, so a field
+ * holding `opus` offered nothing else. `modelList.ts` decides what the list
+ * offers and which alias is highlighted.
+ *
+ * The list is a popover in the top layer, placed under the field, so no bar,
+ * dialog or pane edge cuts it off.
+ */
 export function ModelInput({
   id,
   value,
@@ -31,11 +43,107 @@ export function ModelInput({
   disabled
 }: ModelInputProps): JSX.Element {
   const problem = modelProblem(value)
+  const [list, setList] = useState<ListState>(CLOSED)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const { shown, active } = listView(list, value)
+  const expanded = !disabled && shown.length > 0
+  const count = shown.length
+  const current = value.trim()
+  const listId = `${id}-aliases`
+  const optionId = (alias: string): string => `${id}-alias-${alias}`
+
+  const send = (event: ListEvent): void => setList((state) => listAfter(state, event, value))
+  const pick = (alias: string): void => {
+    setList(CLOSED)
+    if (alias !== value) onChange(alias)
+  }
+
+  // Shown in the top layer while it offers something, and kept under the field.
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const popup = listRef.current
+    if (!box || !popup) return
+    if (!expanded) {
+      if (popup.matches(':popover-open')) popup.hidePopover()
+      return
+    }
+    if (!popup.matches(':popover-open')) popup.showPopover()
+    const place = (): void => {
+      const field = box.getBoundingClientRect()
+      popup.style.minWidth = `${field.width}px`
+      const { top, left } = listPlace(
+        field,
+        { width: popup.offsetWidth, height: popup.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight }
+      )
+      popup.style.top = `${top}px`
+      popup.style.left = `${left}px`
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [expanded, count])
+
+  // A click outside the field and its list closes the list.
+  useEffect(() => {
+    if (!expanded) return
+    const away = (event: PointerEvent): void => {
+      if (!(event.target instanceof Node) || !boxRef.current?.contains(event.target)) {
+        setList(CLOSED)
+      }
+    }
+    document.addEventListener('pointerdown', away, true)
+    return () => document.removeEventListener('pointerdown', away, true)
+  }, [expanded])
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault()
+        if (!expanded) send({ kind: 'open', highlight: event.altKey ? 'current' : 'first' })
+        else if (!event.altKey) send({ kind: 'move', by: 1 })
+        return
+      case 'ArrowUp':
+        if (!expanded) return
+        event.preventDefault()
+        send(event.altKey ? { kind: 'close' } : { kind: 'move', by: -1 })
+        return
+      case 'Enter':
+        if (!expanded) return
+        if (active === null) {
+          send({ kind: 'close' })
+          return
+        }
+        event.preventDefault()
+        pick(active)
+        return
+      case 'Escape':
+        if (!expanded) return
+        // Closes the list only, not a dialog the field is in.
+        event.preventDefault()
+        event.stopPropagation()
+        send({ kind: 'close' })
+        return
+    }
+  }
+
   return (
-    <>
+    <div className="model-input" ref={boxRef}>
       <input
+        ref={inputRef}
         id={id}
-        list={`${id}-aliases`}
+        className="model-input-field"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-activedescendant={expanded && active !== null ? optionId(active) : undefined}
         value={value}
         placeholder={placeholder}
         aria-label={label}
@@ -44,13 +152,68 @@ export function ModelInput({
         disabled={disabled}
         autoComplete="off"
         spellCheck={false}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value)
+          send({ kind: 'type' })
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={() => send({ kind: 'close' })}
       />
-      <datalist id={`${id}-aliases`}>
-        {MODEL_ALIASES.map((alias) => (
-          <option key={alias} value={alias} />
+      <button
+        type="button"
+        className="model-input-arrow"
+        // Reached by Alt+Down from the field, as in the combobox pattern.
+        tabIndex={-1}
+        aria-label="Show all aliases"
+        title="Show all aliases"
+        aria-controls={listId}
+        aria-expanded={expanded}
+        disabled={disabled}
+        // Keeps the focus in the field.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          inputRef.current?.focus()
+          send(expanded ? { kind: 'close' } : { kind: 'open', highlight: 'current' })
+        }}
+      >
+        <svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true">
+          <path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </button>
+      <ul
+        id={listId}
+        ref={listRef}
+        className="model-list"
+        role="listbox"
+        aria-label="Aliases"
+        popover="manual"
+      >
+        {shown.map((alias) => (
+          <li
+            key={alias}
+            id={optionId(alias)}
+            className="model-list-option"
+            role="option"
+            aria-selected={alias === current}
+            data-active={alias === active ? 'true' : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseMove={() => {
+              if (alias !== active) send({ kind: 'hover', alias })
+            }}
+            onClick={() => pick(alias)}
+          >
+            {/* The current value's check mark: a shape, so its text is the alias alone. */}
+            <span className="model-list-check" aria-hidden="true">
+              {alias === current ? (
+                <svg viewBox="0 0 10 8" width="10" height="8">
+                  <path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              ) : null}
+            </span>
+            {alias}
+          </li>
         ))}
-      </datalist>
-    </>
+      </ul>
+    </div>
   )
 }
