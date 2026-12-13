@@ -2079,11 +2079,13 @@ The window contains terminals that run as you, so:
   from **Rename** wins over it (#144).
   `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
   `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
-  real one with `-w`, ends when the app does (#114). Since CI runs on Linux,
+  real one with `-w`, ends when the app does (#114). Since the CI workflow,
+  when started by hand, runs on Linux,
   where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
   with `HECATON_E2E=1`) says whether it is available.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
-  network and no tokens, and CI runs them on Linux.
+  network and no tokens, and the CI workflow runs them on Linux when started
+  by hand (#158).
 - Behaviour that only the real Claude Code can show is checked by hand once and
   written into [section 4](#4-what-is-verified-about-claude-code).
 
@@ -2101,7 +2103,7 @@ The window contains terminals that run as you, so:
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node version pinned |
 | Packaging | electron-builder, an unsigned local macOS build |
-| CI | GitHub Actions on Linux |
+| CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run locally before every push. `.github/workflows/ci.yml` (Linux) runs only when started by hand. |
 
 npm is used here, not Bun, because `node-pty` is a native module that must be
 built for Electron and the Electron tooling assumes npm.
