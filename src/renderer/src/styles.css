@@ -1630,6 +1630,90 @@ body,
   border-radius: 6px;
 }
 
+/*
+ * The Model field (#164): the text field of the form it is in, with an arrow
+ * at its right end that opens the list of Claude Code's aliases. The list is a
+ * popover in the top layer, placed by the field under it, so it draws over
+ * what is under it and no bar, dialog or pane edge cuts it off. These rules
+ * come after the forms' own, so they win over them.
+ */
+.model-input {
+  position: relative;
+  min-width: 0;
+}
+
+.model-input > input.model-input-field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding-right: 18px;
+}
+
+.confirm-inline .model-input {
+  margin-bottom: 6px;
+}
+
+.model-input > button.model-input-arrow {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0 3px 3px 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.model-input > button.model-input-arrow:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.model-input > button.model-input-arrow:disabled {
+  cursor: default;
+}
+
+.model-list {
+  position: fixed;
+  inset: auto;
+  max-height: calc(100vh - 8px);
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-pane);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+  list-style: none;
+  font: inherit;
+}
+
+/* An alias: the highlighted one has the selection's background, the current value a check mark. */
+.model-list-option {
+  display: grid;
+  grid-template-columns: 10px auto;
+  gap: var(--space-1);
+  align-items: center;
+  padding: 2px var(--space-2) 2px var(--space-1);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.model-list-option[data-active='true'] {
+  background: var(--bg-selected);
+}
+
+.model-list-check {
+  display: grid;
+  color: var(--accent);
+}
+
 /* Label filter on the issue list (#76) */
 .pane-action + .pane-action {
   margin-left: 0;
