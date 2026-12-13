@@ -1,8 +1,9 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AppearanceStore, DEFAULT_APPEARANCE, savedFile } from './store'
+import { DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
+import { AppearanceStore, savedFile } from './store'
 
 function tempFile(): string {
   return join(mkdtempSync(join(tmpdir(), 'hecaton-appearance-')), 'appearance.json')
@@ -12,10 +13,18 @@ function stored(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
+function storedOrNothing(file: string): unknown {
+  try {
+    return stored(file)
+  } catch {
+    return 'no file'
+  }
+}
+
 describe('AppearanceStore (#157)', () => {
   it('follows the Mac when there is no file, and writes nothing until a choice', async () => {
     const file = tempFile()
-    const store = new AppearanceStore(file)
+    const store = new AppearanceStore({ file })
     expect(DEFAULT_APPEARANCE).toBe('system')
     expect(await store.load()).toBe('system')
     expect(store.appearance()).toBe('system')
@@ -24,18 +33,48 @@ describe('AppearanceStore (#157)', () => {
 
   it.each(['light', 'dark', 'system'] as const)('keeps %s across a restart', async (choice) => {
     const file = tempFile()
-    expect(await new AppearanceStore(file).set(choice)).toBe(choice)
+    expect(await new AppearanceStore({ file }).set(choice)).toBe(choice)
     expect(stored(file)).toEqual({ version: 1, appearance: choice })
     expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(await new AppearanceStore(file).load()).toBe(choice)
+    expect(await new AppearanceStore({ file }).load()).toBe(choice)
   })
 
   it('keeps the last choice when several writes overlap', async () => {
     const file = tempFile()
-    const store = new AppearanceStore(file)
+    const store = new AppearanceStore({ file })
     await Promise.all([store.set('light'), store.set('dark'), store.set('light')])
     expect(store.appearance()).toBe('light')
     expect(stored(file)).toEqual(savedFile('light'))
+  })
+
+  // #163: the menu and the switch are one choice, so every choice is said at
+  // once, wherever it came from, and before it is saved.
+  it('says every choice, in order, before it is saved', async () => {
+    const file = tempFile()
+    const said: { appearance: Appearance; saved: unknown }[] = []
+    const store = new AppearanceStore({
+      file,
+      onChange: (appearance) => said.push({ appearance, saved: storedOrNothing(file) })
+    })
+    await store.load()
+    expect(said).toEqual([])
+    await store.set('dark')
+    await store.set('light')
+    expect(said).toEqual([
+      { appearance: 'dark', saved: 'no file' },
+      { appearance: 'light', saved: savedFile('dark') }
+    ])
+  })
+
+  it('says the choice even when it cannot be saved', async () => {
+    // A folder where the file should be: every save fails.
+    const file = tempFile()
+    mkdirSync(file)
+    const said: Appearance[] = []
+    const store = new AppearanceStore({ file, onChange: (appearance) => said.push(appearance) })
+    await expect(store.set('dark')).rejects.toThrow()
+    expect(said).toEqual(['dark'])
+    expect(store.appearance()).toBe('dark')
   })
 
   it.each([
@@ -46,7 +85,7 @@ describe('AppearanceStore (#157)', () => {
     const file = tempFile()
     writeFileSync(file, text)
     const reports: string[] = []
-    const store = new AppearanceStore(file, (message) => reports.push(message))
+    const store = new AppearanceStore({ file, report: (message) => reports.push(message) })
     expect(await store.load()).toBe('system')
     expect(reports).toHaveLength(1)
     expect(

@@ -1,7 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it } from 'vitest'
-import { APPEARANCE_LABELS, appMenuTemplate, appearanceItemId } from './menu'
-import { DEFAULT_APPEARANCE, type Appearance } from './store'
+import { APPEARANCE_LABELS, DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
+import { appMenuTemplate, appearanceItemId } from './menu'
 
 function template(appearance: Appearance = DEFAULT_APPEARANCE, appMenu = true) {
   const chosen: Appearance[] = []

@@ -452,7 +452,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 | `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
 | `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
 | `keep-awake` | The keep-awake toggle (#114): whether its process runs, and what is kept in `keep-awake.json`. |
-| `appearance` | Light or dark (#157): the choice in View > Appearance, kept in `appearance.json`, and the app's menu. |
+| `appearance` | Light or dark (#157): the one choice that View > Appearance and the switch in the agent bar (#163) set, kept in `appearance.json`, and the app's menu. |
 | `ipc` | The typed contract between main process and window. |
 
 **Rules**
@@ -495,7 +495,7 @@ end-to-end tests do.
 | `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
-| `appearance.json` | The window's appearance from View > Appearance (#157), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
+| `appearance.json` | The window's appearance from View > Appearance (#157) or the switch under Keep awake (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
@@ -1548,7 +1548,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 -------------------------------------------------------------------------------
     [  (chat)  ]                                                  [  (cup)   ]
     [Generalist]                                                  [Keep awake]
- Model  opus
+ Model  opus                                                      (sun-o-moon)
  Effort high
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
@@ -1590,9 +1590,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   in the agents pane. Its key in the kept choices is still `general`.
   While it starts the icon is busy and a second click does nothing; with no
   project it and its choices are disabled. The bar's right end holds toggles
-  for the whole app, the first being **Keep awake** (#114, below). The worker,
-  the reviewer and other types follow the roles round, and get their names
-  the same way.
+  for the whole app: **Keep awake** (#114, below), and under it the
+  **appearance switch**, Light, System or Dark (#163, under Light mode
+  below). The worker, the reviewer and other types follow the roles round,
+  and get their names the same way.
 - **Room in the bar (#141).** Spacing is on a 4 px grid (`--space-1` to
   `--space-4` in `styles.css`, used by the agent bar for now), and things
   that belong together sit closer than things that do not. In a type's
@@ -1711,7 +1712,8 @@ doze off in the middle of a pair.
 
 - It is a toggle button named "Keep awake", drawn like an agent type's icon
   (#141): a square emblem the size of Generalist's, its top in line with it,
-  with no Model or Effort under it. It is in the app icon's style, from the
+  with no Model or Effort under it. The appearance switch is under it instead
+  (#163, under Light mode below). It is in the app icon's style, from the
   same parts: the purple tile and one picture, a coffee cup on a saucer, low
   in the square so the steam has room above it and does not touch the top
   of the tile, with no arms (#154). It has the same rounded corners, border
@@ -1965,6 +1967,35 @@ switches at once when macOS does, also with Auto.
   items: **System**, the default, **Light** and **Dark**. The choice is kept
   across a restart in `appearance.json` ([section 6](#6-data-on-disk)). It is
   not per project.
+- **The appearance switch (#163)** sets the same choice from the window, so it
+  is not missed in the menu bar. It is under Keep awake at the right end of
+  the agent bar: a three-position switch, a track with a knob that sits
+  **left for Light, in the middle for System, and right for Dark**. A small
+  sun at the track's left end and a moon at its right end say which side is
+  which. It is as wide as the Keep awake square and sits where Generalist's
+  Model row is, 8 px below the square and 18 px tall, so the bar does not
+  grow. Where Keep awake is hidden (not macOS) the switch is shown in the
+  same place.
+  - A click on the left, middle or right third of the track moves the knob
+    there. The knob slides there in 120 ms, or jumps with reduced motion.
+  - For the keyboard and screen readers it is a slider named "Appearance"
+    with three steps, whose value is said as "Light", "System" or "Dark".
+    Left and Right move it one step (Down and Up too, as for any slider), and
+    Home and End go to Light and Dark. Its tooltip names the position, and
+    for System says it follows the system's own setting.
+  - At either end the knob is filled, in `--text`, and the sun or moon it
+    sits on is drawn on it in `--bg`. In the middle it is half filled and half
+    hollow, so System is not mistaken for a switch stuck halfway. The track is
+    drawn like a field: `--bg` inside a `--border` line, with the bar's gold
+    rim on hover. The knob and the icons (`--text-muted`) reach 3:1 on the
+    track and the bar, and the window's focus ring shows around the track,
+    in both modes (`APPEARANCE_SWITCH` in `theme/palette.ts`).
+  - **The switch and View > Appearance are one choice** and always agree. The
+    main process keeps it: the switch shows the choice the main process sends
+    (`appearance.changed`) and sends back what you click (`appearance.set`).
+    A choice in either is applied at once, everywhere, and then saved: the
+    main process sets `nativeTheme.themeSource`, checks the menu's item and
+    tells the switch, before it writes `appearance.json`.
 - The menu bar is Electron's own menus, built from their roles, so copy, paste,
   reload and the other defaults stay: the app menu on macOS, File, Edit, View
   with Appearance at its end, and Window. Electron's Help menu, which links to
@@ -2175,9 +2206,13 @@ The window contains terminals that run as you, so:
   with `HECATON_E2E=1`) says whether it is available.
   `e2e/appearance.spec.ts` clicks View > Appearance's items through Electron's
   menu, sees `--bg` and an open terminal change at once, and restarts the app
-  to find it still light (#157). Playwright would make every page light on its
-  own, whatever the app says, so `e2e/launch.ts` turns that off
-  (`colorScheme: null`) and the app decides, as it does outside tests.
+  to find it still light (#157). `e2e/appearance-switch.spec.ts` clicks each
+  third of the switch, checks `--bg`, the menu's checked item and
+  `appearance.json`, moves it with the keyboard, chooses in the menu to see
+  the switch follow, and restarts the app to find the choice kept (#163).
+  Playwright would make every page light on its own, whatever the app says,
+  so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
+  decides, as it does outside tests.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and the CI workflow runs them on Linux when started
   by hand (#158).

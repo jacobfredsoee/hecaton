@@ -437,11 +437,103 @@ body,
   }
 }
 
-/* The agent bar's right end: toggles for the whole app, such as keep awake (#114). */
+/*
+ * The agent bar's right end: toggles for the whole app. Keep awake (#114) is
+ * a square in the first row, and the appearance switch (#163) is under it,
+ * where Generalist's Model row is: 8 px below the square. The first row keeps
+ * its height where Keep awake is hidden, so the switch stays in its place.
+ */
 .bar-toggles {
-  display: flex;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: var(--bar-icon-size);
+  grid-template-rows: var(--bar-icon-size) auto;
+  row-gap: var(--space-2);
   margin-left: auto;
+}
+
+.bar-toggles > .emblem-button {
+  grid-row: 1;
+}
+
+/*
+ * The appearance switch (#163): a track as wide as the square above it and
+ * as tall as a Model field, with a sun at its left end, a moon at its right
+ * end, and a knob that sits on the sun for Light, in the middle for System,
+ * and on the moon for Dark. The track is drawn like a field: --bg inside a
+ * --border line. The knob is --text, and the sun and moon --text-muted, so
+ * each reaches 3:1 on the track and on the bar; the one the knob sits on is
+ * drawn in --bg, on the knob. `palette.ts` names these colours and
+ * `palette.test.ts` checks them in both modes.
+ */
+.appearance-switch {
+  position: relative;
+  grid-row: 2;
+  width: 100%;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.appearance-switch:hover {
+  border-color: var(--hover-rim);
+}
+
+.appearance-knob {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--text);
+  transition: left 120ms ease-out;
+}
+
+/*
+ * In the middle the knob is half filled and half hollow, so System does not
+ * look like a switch stuck halfway between Light and Dark.
+ */
+.appearance-switch[data-appearance='system'] .appearance-knob {
+  left: calc(50% - 7px);
+  background: linear-gradient(90deg, var(--text) 50%, transparent 50%);
+}
+
+.appearance-switch[data-appearance='dark'] .appearance-knob {
+  left: calc(100% - 15px);
+}
+
+.appearance-icon {
+  position: absolute;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  color: var(--text-muted);
+  transition: color 120ms ease-out;
+  pointer-events: none;
+}
+
+.appearance-sun {
+  left: 3px;
+}
+
+.appearance-moon {
+  right: 3px;
+}
+
+.appearance-switch[data-appearance='light'] .appearance-sun,
+.appearance-switch[data-appearance='dark'] .appearance-moon {
+  color: var(--bg);
+}
+
+/* With reduced motion the knob jumps. */
+@media (prefers-reduced-motion: reduce) {
+  .appearance-knob,
+  .appearance-icon {
+    transition: none;
+  }
 }
 
 .project-box {

@@ -2,10 +2,12 @@
 // its argument with a zod schema before `handle` runs.
 
 import { AGENT_TYPE_IDS } from '../../shared/agent-types'
+import { APPEARANCES } from '../../shared/appearance'
 import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
+import type { AppearanceStore } from '../appearance/store'
 import type { KeepAwakeService } from '../keep-awake/service'
 import type { UsageService } from '../usage/service'
 import type { NeedsService } from '../notifications/service'
@@ -46,6 +48,8 @@ export interface HandlerContext {
   layout: LayoutStore
   /** The keep-awake toggle (#114). */
   keepAwake: KeepAwakeService
+  /** System, Light or Dark (#157, #163): one choice for the switch and View > Appearance. */
+  appearance: AppearanceStore
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
   /** The loaded roles, for choosing a model and effort per role. */
@@ -81,8 +85,19 @@ const settingsArg = z.strictObject({
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
-  const { terminals, projects, issues, agents, pairs, needs, activity, usage, layout, keepAwake } =
-    context
+  const {
+    terminals,
+    projects,
+    issues,
+    agents,
+    pairs,
+    needs,
+    activity,
+    usage,
+    layout,
+    keepAwake,
+    appearance
+  } = context
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -360,6 +375,14 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         }
         return keepAwake.set(on)
       }
+    },
+    'appearance.get': {
+      arg: z.undefined(),
+      handle: () => ({ appearance: appearance.appearance() })
+    },
+    'appearance.set': {
+      arg: z.strictObject({ appearance: z.enum(APPEARANCES) }),
+      handle: async ({ appearance: choice }) => ({ appearance: await appearance.set(choice) })
     },
     'pairs.list': {
       arg: z.strictObject({ projectId: projectArg.shape.id }),

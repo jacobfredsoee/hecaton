@@ -4,6 +4,7 @@
 // TypeScript reports a missing handler.
 
 import type { AgentTypeId } from './agent-types'
+import type { Appearance, AppearanceView } from './appearance'
 import type { Effort } from './effort'
 import type { KeepAwakeView } from './keep-awake'
 import type { UsageView } from './usage'
@@ -213,6 +214,17 @@ export interface Requests {
    * the process runs, or has stopped. Fails where it is not supported.
    */
   'keepAwake.set': { arg: { on: boolean }; result: KeepAwakeView }
+  /**
+   * The appearance, System, Light or Dark (#163): the switch under Keep awake
+   * and View > Appearance are one choice, kept by the main process.
+   */
+  'appearance.get': { arg: undefined; result: AppearanceView }
+  /**
+   * Chooses System, Light or Dark, as View > Appearance does: it applies at
+   * once, the menu checks it, and it is kept across a restart. Resolves once
+   * it is saved.
+   */
+  'appearance.set': { arg: { appearance: Appearance }; result: AppearanceView }
 }
 
 export interface OpenTerminalArg {
@@ -267,6 +279,8 @@ export interface Events {
   'usage.changed': UsageView
   /** Keep awake, whenever it turns on or off, also when its process ends by itself (#114). */
   'keepAwake.changed': KeepAwakeView
+  /** The appearance, whenever it is chosen, with the switch or in View > Appearance (#163). */
+  'appearance.changed': AppearanceView
   /** A notification was clicked: show this agent's terminal. Its project is selected already. */
   'needs.open': { projectId: string; sessionId: string | null }
 }
