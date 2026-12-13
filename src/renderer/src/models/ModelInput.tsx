@@ -1,11 +1,32 @@
-import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type JSX,
+  type KeyboardEvent
+} from 'react'
 import { MODEL_NAME } from '../../../shared/models'
-import { CLOSED, listAfter, listPlace, listView, type ListEvent, type ListState } from './modelList'
+import {
+  CLOSED,
+  DEFAULT_VALUE,
+  isCurrent,
+  listAfter,
+  listEntries,
+  listPlace,
+  listView,
+  type ListEvent,
+  type ListState
+} from './modelList'
 
 interface ModelInputProps {
   id: string
   value: string
-  /** Shown when empty: what empty means here, such as Default or the role file's model. */
+  /**
+   * Shown when empty: what empty means here, such as Default or the role
+   * file's model. Also the text of the list's first entry, the default (#169).
+   */
   placeholder: string
   onChange(value: string): void
   /**
@@ -28,12 +49,13 @@ export function modelProblem(value: string): string | null {
 }
 
 /**
- * The Model field (#164): a text field and a list of Claude Code's aliases, in
- * the ARIA combobox pattern. Opening the list, by its arrow, Alt+Down or Down,
- * offers every alias whatever the field holds; typing offers the ones that
- * contain what was typed. A browser's datalist did the latter only, so a field
- * holding `opus` offered nothing else. `modelList.ts` decides what the list
- * offers and which alias is highlighted.
+ * The Model field (#164): a text field and a list of the default (#169) and
+ * Claude Code's aliases, in the ARIA combobox pattern. Opening the list, by
+ * its arrow, Alt+Down or Down, offers every entry whatever the field holds;
+ * typing offers the ones that contain what was typed. A browser's datalist did
+ * the latter only, so a field holding `opus` offered nothing else. Picking the
+ * default empties the field, which then shows its placeholder. `modelList.ts`
+ * decides what the list offers and which entry is highlighted.
  *
  * The list is a popover in the top layer, placed under the field, so no bar,
  * dialog or pane edge cuts it off.
@@ -51,17 +73,19 @@ export function ModelInput({
   const boxRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const { shown, active } = listView(list, value)
+  const entries = useMemo(() => listEntries(placeholder), [placeholder])
+  const { shown, active } = listView(list, value, entries)
   const expanded = !disabled && shown.length > 0
   const count = shown.length
-  const current = value.trim()
   const listId = `${id}-aliases`
-  const optionId = (alias: string): string => `${id}-alias-${alias}`
+  const optionId = (entry: string): string =>
+    entry === DEFAULT_VALUE ? `${id}-default` : `${id}-alias-${entry}`
 
-  const send = (event: ListEvent): void => setList((state) => listAfter(state, event, value))
-  const pick = (alias: string): void => {
+  const send = (event: ListEvent): void =>
+    setList((state) => listAfter(state, event, value, entries))
+  const pick = (entry: string): void => {
     setList(CLOSED)
-    if (alias !== value) onChange(alias)
+    if (entry !== value) onChange(entry)
   }
 
   // Shown in the top layer while it offers something, and kept under the field.
@@ -192,31 +216,34 @@ export function ModelInput({
         aria-label="Aliases"
         popover="manual"
       >
-        {shown.map((alias) => (
-          <li
-            key={alias}
-            id={optionId(alias)}
-            className="model-list-option"
-            role="option"
-            aria-selected={alias === current}
-            data-active={alias === active ? 'true' : undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onMouseMove={() => {
-              if (alias !== active) send({ kind: 'hover', alias })
-            }}
-            onClick={() => pick(alias)}
-          >
-            {/* The current value's check mark: a shape, so its text is the alias alone. */}
-            <span className="model-list-check" aria-hidden="true">
-              {alias === current ? (
-                <svg viewBox="0 0 10 8" width="10" height="8">
-                  <path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              ) : null}
-            </span>
-            {alias}
-          </li>
-        ))}
+        {shown.map((entry) => {
+          const current = isCurrent(entry, value)
+          return (
+            <li
+              key={optionId(entry.value)}
+              id={optionId(entry.value)}
+              className="model-list-option"
+              role="option"
+              aria-selected={current}
+              data-active={entry.value === active ? 'true' : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseMove={() => {
+                if (entry.value !== active) send({ kind: 'hover', value: entry.value })
+              }}
+              onClick={() => pick(entry.value)}
+            >
+              {/* The current value's check mark: a shape, so its text is the entry's alone. */}
+              <span className="model-list-check" aria-hidden="true">
+                {current ? (
+                  <svg viewBox="0 0 10 8" width="10" height="8">
+                    <path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
+                ) : null}
+              </span>
+              {entry.text}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

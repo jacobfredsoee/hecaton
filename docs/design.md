@@ -921,23 +921,30 @@ taskmaster can set it later through the same field.
 
 **The Model field (#164)** is the same in the agent bar, in **Model and
 effort** on a running agent, and for a role in a project's settings: a text
-field with an arrow at its right end, and a list of the aliases, in the ARIA
-combobox pattern. Opening the list, by the arrow, Alt+Down, or Down while it
-is closed, always offers every alias, whatever the field holds, with the
-current one marked. Typing narrows it to the aliases that contain what was
-typed, and clearing the field offers them all again; when what was typed is
-already the one alias it matches, the list closes, since it has nothing else
-to offer. A full model name is typed as before and checked the same way. Enter
-or a click picks the highlighted alias; Escape, Tab and a click outside close
-the list and keep what is in the field. Empty still means the default, which
-the placeholder says. The field used a browser datalist before, which offers
-only the entries that match what the field holds, so a field holding `opus`
-offered nothing else. The list is a popover in the top layer, placed under the
-field, or over it when only there it fits, so no bar, dialog or pane edge cuts
-it off, and it is drawn in the window's colour variables, in light and dark
-mode ([section 16](#16-the-window)). The pure `shownAliases`, `listAfter` and
-`listPlace` decide what it offers, which alias is highlighted, and where it
-goes.
+field with an arrow at its right end, and a list of the default and the
+aliases, in the ARIA combobox pattern. Empty means the default, which the
+placeholder says: "Default model" in the agent bar, "Default" in **Model and
+effort**, and "Default" or the role file's model in the settings. The list's
+first entry is that default (#169), with the same text as the placeholder, so
+there is a way back to it, as the Effort field has with its first choice.
+Picking it empties the field, which then shows its placeholder, and an agent
+started then gets no `--model`. It looks like the aliases under it, and is the
+current entry while the field is empty. Opening the list, by the arrow,
+Alt+Down, or Down while it is closed, always offers every entry, whatever the
+field holds, with the current one marked and highlighted. Typing narrows it to
+the entries whose text contains what was typed, so "def" offers the default,
+and clearing the field offers them all again; when what was typed is already
+the one alias it matches, the list closes, since it has nothing else to offer.
+A full model name is typed as before and checked the same way. Enter or a
+click picks the highlighted entry; Escape, Tab and a click outside close the
+list and keep what is in the field. The field used a browser datalist before,
+which offers only the entries that match what the field holds, so a field
+holding `opus` offered nothing else. The list is a popover in the top layer,
+placed under the field, or over it when only there it fits, so no bar, dialog
+or pane edge cuts it off, and it is drawn in the window's colour variables, in
+light and dark mode ([section 16](#16-the-window)). The pure `listEntries`,
+`shownEntries`, `listAfter` and `listPlace` decide what it holds, what it
+offers, which entry is highlighted, and where it goes.
 
 **Effort (#103).** The same holds for the effort, Claude Code's `--effort`
 with its five levels `low`, `medium`, `high`, `xhigh` and `max`. A session
