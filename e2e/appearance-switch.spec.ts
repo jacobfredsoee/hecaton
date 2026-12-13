@@ -118,6 +118,50 @@ async function knobAt(slider: Locator): Promise<number> {
 
 const LABELS: Record<Choice, string> = { light: 'Light', system: 'System', dark: 'Dark' }
 const POSITION: Record<Choice, number> = { light: 0, system: 1, dark: 2 }
+/** The icon at each place on the track: a sun, a computer (#171) and a moon. */
+const ICON: Record<Choice, string> = {
+  light: '.appearance-sun',
+  system: '.appearance-system',
+  dark: '.appearance-moon'
+}
+
+/** The horizontal centre of a box. */
+function centreX(box: { x: number; width: number }): number {
+  return box.x + box.width / 2
+}
+
+/** The vertical centre of a box. */
+function centreY(box: { y: number; height: number }): number {
+  return box.y + box.height / 2
+}
+
+/**
+ * Checks that the knob sits on `choice`'s icon, filled as in every place, and
+ * that this icon is drawn on it in `--bg` while the other two are drawn on
+ * the track in `--text-muted`.
+ */
+async function expectKnobOn(page: Page, slider: Locator, choice: Choice): Promise<void> {
+  // The knob slides to its place: on the sun, the computer or the moon.
+  const at = { light: 0.12, system: 0.5, dark: 0.88 }[choice]
+  await expect.poll(() => knobAt(slider)).toBeCloseTo(at, 1)
+  const knob = slider.locator('.appearance-knob')
+  const under = slider.locator(ICON[choice])
+  await expect
+    .poll(async () => centreX(await boxOf(knob)) - centreX(await boxOf(under)))
+    .toBeCloseTo(0, 0)
+  // Filled in --text in all three places: the computer says the middle is
+  // System, so the knob need not (#171).
+  await expect(knob).toHaveCSS('background-image', 'none')
+  await expect(knob).toHaveCSS('background-color', await computedColour(page, '--text'))
+  const onKnob = await computedColour(page, '--bg')
+  const onTrack = await computedColour(page, '--text-muted')
+  for (const place of CHOICES) {
+    await expect(slider.locator(ICON[place]), place).toHaveCSS(
+      'color',
+      place === choice ? onKnob : onTrack
+    )
+  }
+}
 
 /**
  * Checks that the switch, the window, the menu and appearance.json all show
@@ -137,9 +181,7 @@ async function expectChosen(
   await expect.poll(() => variable(page, '--bg')).toBe(bg)
   expect(await menuState(app)).toEqual({ checked: [choice], themeSource: choice })
   await expect.poll(() => saved(userDataDir)).toEqual({ version: 1, appearance: choice })
-  // The knob slides to its place: on the sun, in the middle, or on the moon.
-  const at = { light: 0.12, system: 0.5, dark: 0.88 }[choice]
-  await expect.poll(() => knobAt(slider)).toBeCloseTo(at, 1)
+  await expectKnobOn(page, slider, choice)
 }
 
 test('sits under Keep awake, moves with a click on each third, agrees with View > Appearance, and is kept after a restart', async () => {
@@ -180,26 +222,43 @@ test('sits under Keep awake, moves with a click on each third, agrees with View 
     expect(own.y + own.height).toBeLessThan(effort.y + effort.height)
     expect(barBox.y + barBox.height - (effort.y + effort.height)).toBeCloseTo(9, 0)
 
-    // The middle knob is half filled; at either end it is filled, so System
-    // does not look like a switch stuck halfway.
-    const knob = slider.locator('.appearance-knob')
-    await expect(knob).toHaveCSS('background-image', /linear-gradient/)
+    // Three icons, left to right: a sun, a computer and a moon (#171). The
+    // computer is exactly in the middle of the track, as the sun and moon are
+    // at its ends: as far from each, as big, and level with them.
+    const icons = slider.locator('.appearance-icon')
+    await expect(icons).toHaveCount(3)
+    for (const [index, choice] of (['light', 'system', 'dark'] as const).entries()) {
+      await expect(icons.nth(index)).toHaveClass(new RegExp(ICON[choice].slice(1)))
+      await expect(icons.nth(index)).toHaveAttribute('aria-hidden', 'true')
+    }
+    const sun = await boxOf(slider.locator(ICON.light))
+    const computer = await boxOf(slider.locator(ICON.system))
+    const moon = await boxOf(slider.locator(ICON.dark))
+    expect(centreX(computer)).toBeCloseTo(centreX(own), 0)
+    expect(centreY(computer)).toBeCloseTo(centreY(own), 0)
+    expect(sun.x + sun.width).toBeLessThan(computer.x)
+    expect(computer.x + computer.width).toBeLessThan(moon.x)
+    expect(centreX(computer) - centreX(sun)).toBeCloseTo(centreX(moon) - centreX(computer), 0)
+    for (const end of [sun, moon]) {
+      expect(computer.width).toBeCloseTo(end.width, 0)
+      expect(computer.height).toBeCloseTo(end.height, 0)
+      expect(centreY(computer)).toBeCloseTo(centreY(end), 0)
+    }
+
+    // System by default: the knob sits under the computer, which shows on it.
+    await expectKnobOn(page, slider, 'system')
 
     // Right: Dark, at once, and the menu checks Dark.
     await clickThird(slider, 2)
     await expectChosen(app, page, userDataDir, 'dark', DARK_BG)
-    await expect(knob).toHaveCSS('background-image', 'none')
-    await expect(knob).toHaveCSS('background-color', await computedColour(page, '--text'))
 
     // Left: Light.
     await clickThird(slider, 0)
     await expectChosen(app, page, userDataDir, 'light', LIGHT_BG)
-    await expect(knob).toHaveCSS('background-image', 'none')
 
     // The middle: System, which follows the computer again.
     await clickThird(slider, 1)
     await expectChosen(app, page, userDataDir, 'system', await systemBg(app))
-    await expect(knob).toHaveCSS('background-image', /linear-gradient/)
 
     // A choice in View > Appearance moves the switch, at once.
     await chooseInMenu(app, 'dark')

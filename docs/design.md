@@ -1568,7 +1568,7 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 -------------------------------------------------------------------------------
     [  (chat)  ]                                                  [  (cup)   ]
     [Generalist]                                                  [Keep awake]
- Model  opus                                                      (sun-o-moon)
+ Model  opus                                                   (sun-[pc]-moon)
  Effort high
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
@@ -2001,11 +2001,11 @@ switches at once when macOS does, also with Auto.
   is not missed in the menu bar. It is under Keep awake at the right end of
   the agent bar: a three-position switch, a track with a knob that sits
   **left for Light, in the middle for System, and right for Dark**. A small
-  sun at the track's left end and a moon at its right end say which side is
-  which. It is as wide as the Keep awake square and sits where Generalist's
-  Model row is, 8 px below the square and 18 px tall, so the bar does not
-  grow. Where Keep awake is hidden (not macOS) the switch is shown in the
-  same place.
+  sun at the track's left end, a computer screen on a stand in its middle
+  (#171) and a moon at its right end say which place is which. It is as wide
+  as the Keep awake square and sits where Generalist's Model row is, 8 px
+  below the square and 18 px tall, so the bar does not grow. Where Keep awake
+  is hidden (not macOS) the switch is shown in the same place.
   - A click on the left, middle or right third of the track moves the knob
     there. The knob slides there in 120 ms, or jumps with reduced motion.
   - For the keyboard and screen readers it is a slider named "Appearance"
@@ -2013,13 +2013,20 @@ switches at once when macOS does, also with Auto.
     Left and Right move it one step (Down and Up too, as for any slider), and
     Home and End go to Light and Dark. Its tooltip names the position, and
     for System says it follows the system's own setting.
-  - At either end the knob is filled, in `--text`, and the sun or moon it
-    sits on is drawn on it in `--bg`. In the middle it is half filled and half
-    hollow, so System is not mistaken for a switch stuck halfway. The track is
+  - The three icons are drawn alike: inline SVG in a 12 by 12 viewBox, 10 px
+    on the track, level with each other, the sun and moon at the ends and
+    the computer exactly in the middle, each where the knob sits for it. The
+    computer is a screen outline with a short stand and base, with the sun's
+    line width and round ends and nothing inside the screen, so it reads at
+    this size.
+  - The knob is filled, in `--text`, in all three places, and the sun,
+    computer or moon it sits on is drawn on it in `--bg`. Before #171 the
+    middle knob was half filled and half hollow, so System was not mistaken
+    for a switch stuck halfway; the computer on it says that now. The track is
     drawn like a field: `--bg` inside a `--border` line, with the bar's gold
-    rim on hover. The knob and the icons (`--text-muted`) reach 3:1 on the
-    track and the bar, and the window's focus ring shows around the track,
-    in both modes (`APPEARANCE_SWITCH` in `theme/palette.ts`).
+    rim on hover. The knob and the three icons (`--text-muted`) reach 3:1 on
+    the track and the bar, and the window's focus ring shows around the
+    track, in both modes (`APPEARANCE_SWITCH` in `theme/palette.ts`).
   - **The switch and View > Appearance are one choice** and always agree. The
     main process keeps it: the switch shows the choice the main process sends
     (`appearance.changed`) and sends back what you click (`appearance.set`).
@@ -2240,6 +2247,9 @@ The window contains terminals that run as you, so:
   third of the switch, checks `--bg`, the menu's checked item and
   `appearance.json`, moves it with the keyboard, chooses in the menu to see
   the switch follow, and restarts the app to find the choice kept (#163).
+  It also checks that the switch draws a sun, a computer and a moon, left to
+  right, with the computer centred on the track, and that the knob sits under
+  the icon of its place, which is drawn on it (#171).
   Playwright would make every page light on its own, whatever the app says,
   so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
   decides, as it does outside tests.

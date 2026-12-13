@@ -23,6 +23,32 @@ const SUN = (
   </svg>
 )
 
+/**
+ * A computer screen on a stand, for System (#171): the screen's outline, a
+ * short stand and a base, with the sun's line width and round ends, and
+ * nothing inside the screen, so it reads at this size.
+ */
+const SYSTEM = (
+  <svg className="appearance-icon appearance-system" viewBox="0 0 12 12" aria-hidden="true">
+    <rect
+      x="1.8"
+      y="1.8"
+      width="8.4"
+      height="6"
+      rx="0.8"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    />
+    <path
+      d="M6 8.4v1.8M3.6 10.2h4.8"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
 /** A crescent moon, in the same colour. */
 const MOON = (
   <svg className="appearance-icon appearance-moon" viewBox="0 0 12 12" aria-hidden="true">
@@ -33,7 +59,8 @@ const MOON = (
 /**
  * The appearance switch (#163), under Keep awake at the right end of the agent
  * bar: a track with a knob that sits left for Light, in the middle for System
- * and right for Dark, with a sun at the left end and a moon at the right. It
+ * and right for Dark, with a sun at the left end, a computer in the middle
+ * (#171) and a moon at the right. The icon the knob sits on is drawn on it. It
  * sets the same choice as View > Appearance. A click on a third of the track
  * moves the knob there; for the keyboard and screen readers it is a slider
  * with three steps. It shows the choice the main process sends, so the knob
@@ -76,6 +103,7 @@ export function AppearanceSwitch(): JSX.Element | null {
     >
       <span className="appearance-knob" />
       {SUN}
+      {SYSTEM}
       {MOON}
     </div>
   )

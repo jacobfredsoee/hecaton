@@ -227,14 +227,14 @@ describe('the appearance switch under Keep awake (#163)', () => {
   ] as const
 
   it.each(modes)(
-    'draws its knob, its sun and moon, its outline and the focus ring at 3:1 or more in %s mode',
+    'draws its knob, its sun, computer and moon, its outline and the focus ring at 3:1 or more in %s mode',
     (_mode, palette) => {
       expect(contrastFailures(palette, APPEARANCE_SWITCH_RULES)).toEqual([])
     }
   )
 
   it.each(modes)(
-    'draws the knob and the icons at 3:1 or more on the track and on the bar, in %s mode',
+    'draws the knob and the three icons at 3:1 or more on the track and on the bar, and the icon under the knob on it, in %s mode',
     (_mode, palette) => {
       for (const foreground of [APPEARANCE_SWITCH.knob, APPEARANCE_SWITCH.icons]) {
         for (const background of [APPEARANCE_SWITCH.track, APPEARANCE_SWITCH.bar]) {
@@ -244,7 +244,7 @@ describe('the appearance switch under Keep awake (#163)', () => {
           ).toBeGreaterThanOrEqual(LINE_MINIMUM)
         }
       }
-      // The sun or moon the knob sits on is drawn on the knob.
+      // The sun, computer or moon the knob sits on is drawn on the knob (#171).
       expect(
         contrastRatio(
           colourOf(palette, APPEARANCE_SWITCH.iconOnKnob),
@@ -279,18 +279,19 @@ describe('the appearance switch under Keep awake (#163)', () => {
     expect(declaration(styles, '.appearance-knob', 'border')).toBe(
       `2px solid ${variable(APPEARANCE_SWITCH.knob)}`
     )
-    expect(
-      declaration(
-        styles,
-        ".appearance-switch[data-appearance='system'] .appearance-knob",
-        'background'
-      )
-    ).toBe(`linear-gradient(90deg, ${variable(APPEARANCE_SWITCH.knob)} 50%, transparent 50%)`)
+    // The knob is filled the same in all three places: the computer on it
+    // says the middle is System (#171).
+    for (const choice of ['light', 'system', 'dark']) {
+      const knob = `.appearance-switch[data-appearance='${choice}'] .appearance-knob`
+      expect(declaration(styles, knob, 'background'), knob).toBeNull()
+    }
+    // The sun, the computer and the moon are all drawn in the icons' colour,
+    // and the one the knob sits on in the colour drawn on the knob.
     expect(declaration(styles, '.appearance-icon', 'color')).toBe(variable(APPEARANCE_SWITCH.icons))
     expect(
       declaration(
         styles,
-        ".appearance-switch[data-appearance='light'] .appearance-sun, .appearance-switch[data-appearance='dark'] .appearance-moon",
+        ".appearance-switch[data-appearance='light'] .appearance-sun, .appearance-switch[data-appearance='system'] .appearance-system, .appearance-switch[data-appearance='dark'] .appearance-moon",
         'color'
       )
     ).toBe(variable(APPEARANCE_SWITCH.iconOnKnob))

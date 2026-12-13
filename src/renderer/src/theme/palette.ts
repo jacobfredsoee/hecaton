@@ -90,9 +90,10 @@ export const EMBLEM_INK_ON = [EMBLEM_MAIN, EMBLEM_CUP.off, EMBLEM_CUP.on] as con
 
 /**
  * The appearance switch under Keep awake (#163): its track, drawn like a field
- * on the agent bar, the knob, the sun and moon at the track's ends, the one
- * the knob sits on, drawn on the knob, the track's outline, and the keyboard
- * focus ring around it.
+ * on the agent bar, the knob, the icons on the track (a sun at the left end, a
+ * computer in the middle (#171) and a moon at the right end), the one the knob
+ * sits on, drawn on the knob, the track's outline, and the keyboard focus ring
+ * around it.
  */
 export const APPEARANCE_SWITCH = {
   bar: '--bg-bar',
