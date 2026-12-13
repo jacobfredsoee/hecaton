@@ -65,6 +65,12 @@ export interface Requests {
   /** Forgets the project. Nothing in its folder is touched. */
   'projects.remove': { arg: { id: string }; result: ProjectsState }
   'projects.select': { arg: { id: string }; result: ProjectsState }
+  /**
+   * Moves the project's tab to `index`, counted from 0 (#183). The order is
+   * kept in projects.json; the window shows the order it gets back. An index
+   * outside the tabs is invalid-argument.
+   */
+  'projects.move': { arg: { id: string; index: number }; result: ProjectsState }
   /** Finds the project's repos again. */
   'projects.rescan': { arg: { id: string }; result: ProjectsState }
   /** A project's settings, with any warning about them, such as a token file others can read. */
