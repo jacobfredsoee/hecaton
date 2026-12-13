@@ -3,7 +3,7 @@ import appIcon from '../../../../build/icon.svg?raw'
 import { AGENT_TYPES } from '../../../shared/agent-types'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
 import styles from '../styles.css?raw'
-import { contrastRatio } from './contrast'
+import { contrastRatio, parseHexColor, relativeLuminance } from './contrast'
 import {
   APPEARANCE_SWITCH,
   APPEARANCE_SWITCH_RULES,
@@ -14,6 +14,9 @@ import {
   EMBLEM_TILE,
   LINE_COLOURS,
   LINE_MINIMUM,
+  PROJECT_TABS,
+  PROJECT_TAB_RULES,
+  SELECTED_MINIMUM,
   TEXT_MINIMUM,
   colorSchemes,
   colourVariableNames,
@@ -66,7 +69,10 @@ describe("the window's colours (#83)", () => {
     expect(variables.get('--bg')).toBe('#16181d')
     expect(variables.get('--text')).toBe('#e3e5ea')
     expect(variables.get('--bg-pane')).toBe('#1c1f26')
-    expect(variables.get('--bg-bar')).toBe('#121419')
+    // The bars are a little lighter than the window since #182, so the strip
+    // behind the project tabs can be darker than them, as Chrome's is.
+    expect(variables.get('--bg-bar')).toBe('#24272e')
+    expect(variables.get('--bg-strip')).toBe('#0b0c0f')
   })
 })
 
@@ -308,6 +314,118 @@ describe('the appearance switch under Keep awake (#163)', () => {
     }
   })
 })
+
+describe('the project tabs, drawn as folder tabs (#182)', () => {
+  const modes = [
+    ['dark', variables],
+    ['light', lightPalette(styles)]
+  ] as const
+
+  it.each(modes)(
+    'reach their limits in %s mode: the selected tab on the strip, the outline and the lines between tabs, and the names',
+    (_mode, palette) => {
+      expect(contrastFailures(palette, PROJECT_TAB_RULES)).toEqual([])
+    }
+  )
+
+  it.each(modes)(
+    'set the selected tab, in the agent bar colour, apart from the strip at 1.3:1 or more in %s mode, and the strip darker than it',
+    (_mode, palette) => {
+      const selected = colourOf(palette, PROJECT_TABS.selected)
+      const strip = colourOf(palette, PROJECT_TABS.strip)
+      expect(PROJECT_TABS.selected).toBe('--bg-bar')
+      expect(contrastRatio(selected, strip)).toBeGreaterThanOrEqual(SELECTED_MINIMUM)
+      expect(luminanceOf(strip)).toBeLessThan(luminanceOf(selected))
+    }
+  )
+
+  it.each(modes)(
+    'draw the outline and the lines between tabs at 3:1 or more on the strip in %s mode',
+    (_mode, palette) => {
+      for (const line of [PROJECT_TABS.outline, PROJECT_TABS.separator]) {
+        expect(
+          contrastRatio(colourOf(palette, line), colourOf(palette, PROJECT_TABS.strip)),
+          line
+        ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+      }
+    }
+  )
+
+  it.each(modes)(
+    'write the names at 4.5:1 or more on the strip, a tab under the pointer and the selected tab in %s mode, and × on its round background',
+    (_mode, palette) => {
+      for (const text of [PROJECT_TABS.text, PROJECT_TABS.quietText]) {
+        for (const background of [PROJECT_TABS.strip, PROJECT_TABS.hover, PROJECT_TABS.selected]) {
+          expect(
+            contrastRatio(colourOf(palette, text), colourOf(palette, background)),
+            `${text} on ${background}`
+          ).toBeGreaterThanOrEqual(TEXT_MINIMUM)
+        }
+      }
+      expect(
+        contrastRatio(
+          colourOf(palette, PROJECT_TABS.text),
+          colourOf(palette, PROJECT_TABS.closeHover)
+        )
+      ).toBeGreaterThanOrEqual(TEXT_MINIMUM)
+    }
+  )
+
+  it('are among the rules every colour is held to', () => {
+    for (const rule of PROJECT_TAB_RULES) expect(CONTRAST_RULES).toContainEqual(rule)
+  })
+
+  it('fail when the strip is the agent bar colour again, as before #182', () => {
+    for (const [mode, palette] of modes) {
+      const flat = new Map([...palette, [PROJECT_TABS.strip, colourOf(palette, '--bg-bar')]])
+      expect(contrastFailures(flat, PROJECT_TAB_RULES), mode).not.toEqual([])
+    }
+  })
+
+  it('take those colours in the stylesheet, with no accent line under the selected tab', () => {
+    const variable = (name: string) => `var(${name})`
+    const selected = ".project-tab[data-selected='true']"
+    expect(declaration(styles, '.tab-bar', 'background')).toBe(variable(PROJECT_TABS.strip))
+    expect(declaration(styles, '.tab-bar', 'border-bottom')).toBe(
+      `1px solid ${variable(PROJECT_TABS.outline)}`
+    )
+    expect(declaration(styles, selected, 'background')).toBe(variable(PROJECT_TABS.selected))
+    expect(declaration(styles, selected, 'border-color')).toBe(variable(PROJECT_TABS.outline))
+    // The shape marks the selected tab now, not a line along its bottom (#83).
+    expect(declaration(styles, selected, 'box-shadow')).toBeNull()
+    // Its curves draw the outline and fill with the agent bar beyond it.
+    for (const corner of ['::before', '::after']) {
+      const curve = declaration(styles, `${selected}${corner}`, 'background-image') ?? ''
+      expect(curve, corner).toContain(variable(PROJECT_TABS.outline))
+      expect(curve, corner).toContain(variable(PROJECT_TABS.selected))
+    }
+    expect(
+      declaration(
+        styles,
+        ".project-tab[data-selected='false'] + .project-tab[data-selected='false']::before",
+        'background'
+      )
+    ).toBe(variable(PROJECT_TABS.separator))
+    expect(
+      declaration(styles, ".project-tab[data-selected='false']:hover::after", 'background')
+    ).toBe(variable(PROJECT_TABS.hover))
+    expect(declaration(styles, '.project-tab .project-tab-remove:hover', 'background')).toBe(
+      variable(PROJECT_TABS.closeHover)
+    )
+    expect(declaration(styles, '.project-tab .project-tab-remove:hover', 'color')).toBe(
+      variable(PROJECT_TABS.text)
+    )
+    expect(declaration(styles, '.project-tab button', 'color')).toBe(
+      variable(PROJECT_TABS.quietText)
+    )
+    expect(declaration(styles, `${selected} button`, 'color')).toBe(variable(PROJECT_TABS.text))
+  })
+})
+
+/** How light a colour looks, from 0 for black to 1 for white. */
+function luminanceOf(colour: string): number {
+  return relativeLuminance(parseHexColor(colour))
+}
 
 describe('contrastFailures', () => {
   const rules = [{ foreground: '--fg', background: '--bg', minimum: 4.5 }]

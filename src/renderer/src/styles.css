@@ -11,12 +11,22 @@
   /* Backgrounds */
   --bg: #16181d;
   --bg-pane: #1c1f26;
-  --bg-bar: #121419;
-  --bg-selected: #2a3550;
+  --bg-bar: #24272e;
+  --bg-selected: #2f3b58;
   --bg-chip: #2b3445;
+  /*
+   * The project tabs (#182): the strip behind them, darker than the agent
+   * bar, as Chrome's is; a tab under the pointer; × under the pointer. The
+   * selected tab has the agent bar's background, --bg-bar.
+   */
+  --bg-strip: #0b0c0f;
+  --bg-tab-hover: #181a20;
+  --bg-tab-close-hover: #3a3f4a;
   /* Lines: --border separates panes and outlines controls, --border-quiet only spaces rows apart */
-  --border: #7d8495;
+  --border: #848b9c;
   --border-quiet: #3a404d;
+  /* The thin line between two project tabs that are not selected (#182) */
+  --tab-separator: #5f646e;
   /* Text */
   --text: #e3e5ea;
   --text-muted: #a4aab8;
@@ -99,9 +109,14 @@
     --bg-bar: #eff1f4;
     --bg-selected: #c5d3ee;
     --bg-chip: #d8dee8;
+    /* The project tabs (#182) */
+    --bg-strip: #cfd3da;
+    --bg-tab-hover: #dee1e7;
+    --bg-tab-close-hover: #c3c8d0;
     /* Lines */
     --border: #6b7282;
     --border-quiet: #c9ced7;
+    --tab-separator: #6b7282;
     /* Text */
     --text: #1f2329;
     --text-muted: #505767;
@@ -163,24 +178,42 @@ body,
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px;
-  background: var(--bg-bar);
+  padding: 0 8px 0 0;
+  background: var(--bg-strip);
   border-bottom: 1px solid var(--border);
 }
 
+/*
+ * The project tabs are folder tabs, as Chrome's are (#182). Their row reaches
+ * down over the strip's bottom line, so the selected tab can cover the line
+ * under it and open into the agent bar. The padding is room for the selected
+ * tab's curves at its bottom corners.
+ */
 .project-tabs {
   display: flex;
-  gap: 2px;
+  align-self: stretch;
+  align-items: flex-end;
   min-width: 0;
+  margin-bottom: -1px;
+  padding: 0 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
+/*
+ * A tab is as wide as its name, its ring, its count and × need. Every tab has
+ * a border, clear unless it is selected, so selecting one moves nothing.
+ */
 .project-tab {
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  border-radius: 4px 4px 0 0;
+  height: 30px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
 }
 
 .project-tab button,
@@ -200,21 +233,111 @@ body,
   color: var(--text-muted);
 }
 
+/* The name, with the ring and the count, fills the tab's height. */
+.project-tab button[role='tab'] {
+  align-self: stretch;
+  padding: 0 6px 0 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
 .project-tab .project-tab-remove {
-  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+/* × has a small round background under the pointer. */
+.project-tab .project-tab-remove:hover {
+  background: var(--bg-tab-close-hover);
+  color: var(--text);
 }
 
 /*
- * The selected tab has its own background, full-strength text and an accent
- * line along its bottom edge, so it is seen without telling colours apart (#83).
+ * The selected tab is the agent bar's colour and opens into it, with no line
+ * between them: it covers the strip's bottom line, and its outline in
+ * --border runs along its top and sides and curves out at its bottom corners
+ * into that line. It is drawn over its neighbours, so the curves are too. The
+ * shape is what marks it, so it is seen without telling colours apart (#83).
  */
 .project-tab[data-selected='true'] {
-  background: var(--bg-selected);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  z-index: 1;
+  border-color: var(--border);
+  background: var(--bg-bar);
 }
 
 .project-tab[data-selected='true'] button {
   color: var(--text);
+}
+
+.project-tab[data-selected='true']::before,
+.project-tab[data-selected='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+}
+
+/*
+ * The curves at the bottom corners: a ring of --border around the corner of
+ * the strip, with the agent bar's colour beyond it. Each covers the bottom of
+ * the tab's side, so the side turns outward into the strip's line.
+ */
+.project-tab[data-selected='true']::before {
+  left: -8px;
+  background-image: radial-gradient(
+    circle at 0 0,
+    transparent 6.5px,
+    var(--border) 7.5px,
+    var(--bg-bar) 8.5px
+  );
+}
+
+.project-tab[data-selected='true']::after {
+  right: -8px;
+  background-image: radial-gradient(
+    circle at 100% 0,
+    transparent 6.5px,
+    var(--border) 7.5px,
+    var(--bg-bar) 8.5px
+  );
+}
+
+/* A thin line between two tabs that are not selected. */
+.project-tab[data-selected='false'] + .project-tab[data-selected='false']::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  left: -1px;
+  width: 1px;
+  height: 16px;
+  background: var(--tab-separator);
+}
+
+/* The line is hidden next to a tab under the pointer. */
+.project-tab[data-selected='false']:hover::before,
+.project-tab:hover + .project-tab[data-selected='false']::before {
+  visibility: hidden;
+}
+
+/* A tab that is not selected gets a faint, rounded background under the pointer. */
+.project-tab[data-selected='false']::after {
+  content: '';
+  position: absolute;
+  inset: 3px 2px;
+  z-index: -1;
+  border-radius: 6px;
+}
+
+.project-tab[data-selected='false']:hover::after {
+  background: var(--bg-tab-hover);
 }
 
 /* Inside a row of tabs that scrolls, the focus ring is drawn inside the tab, so it is not cut off. */
@@ -223,9 +346,22 @@ body,
   outline-offset: -2px;
 }
 
+/* `+` sits right after the last tab, in line with the tabs' names. */
 .project-add {
+  align-self: flex-end;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+  padding: 0;
+  border-radius: 50%;
   font-size: 16px;
+  line-height: 24px;
   color: var(--text-muted);
+}
+
+.project-add:hover {
+  background: var(--bg-tab-hover);
+  color: var(--text);
 }
 
 .tab-bar-error {
@@ -1665,7 +1801,8 @@ body,
   width: 72px;
   height: 6px;
   border-radius: 3px;
-  background: var(--border-quiet);
+  /* The agent bar's colour, which is set apart from the strip it sits on (#182). */
+  background: var(--bg-bar);
   overflow: hidden;
 }
 
