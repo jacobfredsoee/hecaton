@@ -20,7 +20,8 @@ const STARTS_ON = 'Starts on the model and effort chosen below.'
 
 /**
  * The bar under the project tabs (#113): an icon per agent type at its left,
- * each with its name in it (#141) and its model and effort under it. A click
+ * each with its name in it (#141) and its model and effort under it, one
+ * column of one width with no labels (#165). A click
  * on an icon starts a fresh agent of that type in the selected project. Its
  * right end holds the toggles for the whole app: keep awake (#114).
  */
@@ -91,22 +92,24 @@ function AgentTypeColumn({
         busy={starter.starting}
         onClick={start}
       />
-      <label htmlFor={`${id}-model`}>Model</label>
+      {/* No visible labels (#165): each field says what it is when empty, and
+          is named Model or Effort for a screen reader and in its tooltip. */}
       <ModelInput
         id={`${id}-model`}
+        label="Model"
         value={model}
-        placeholder="Default"
+        placeholder="Default model"
         disabled={disabled}
         onChange={(value) => {
           setModel(value)
           keep({ model: value, effort })
         }}
       />
-      <label htmlFor={`${id}-effort`}>Effort</label>
       <EffortSelect
         id={`${id}-effort`}
+        label="Effort"
         value={effort}
-        defaultLabel="Default"
+        defaultLabel="Default effort"
         disabled={disabled}
         onChange={(value) => {
           setEffort(value)

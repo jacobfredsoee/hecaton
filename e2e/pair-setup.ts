@@ -85,6 +85,30 @@ interface MeasureWindow {
   }
 }
 
+// The window's own objects, as types only, for `textEdges`.
+interface RangeWindow {
+  document: {
+    createRange(): {
+      selectNodeContents(node: unknown): void
+      getBoundingClientRect(): { left: number; right: number }
+    }
+  }
+}
+
+/**
+ * Where an element's text is drawn, from its first letter to its last: the
+ * text's own width, not the width of the box it is in, which can be wider
+ * (#165).
+ */
+export async function textEdges(locator: Locator): Promise<{ left: number; right: number }> {
+  return locator.evaluate((element) => {
+    const range = (globalThis as unknown as RangeWindow).document.createRange()
+    range.selectNodeContents(element)
+    const { left, right } = range.getBoundingClientRect()
+    return { left, right }
+  })
+}
+
 /**
  * How much wider an element's text is, on one line, than the room it has in
  * the element, in pixels: 0 or less when it fits without being cut (#154).

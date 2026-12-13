@@ -1573,7 +1573,12 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   and an icon when something runs in it (#82). Under them, across the window,
   the **agent bar** (#113): an icon per agent type at its left, each with a
   small **Model** and **Effort** choice under it, where Default is your Claude
-  Code default. One click on an icon starts a fresh agent of that type in the
+  Code default. The two fields have no labels (#165): empty, they say
+  "Default model" and "Default effort", in muted text that reaches 4.5:1, and
+  a chosen value shows as itself ("opus", "high"). Each is still named
+  "Model" or "Effort", for a screen reader and in its tooltip. Only the agent
+  bar drops the labels: **Model and effort** on a running agent and the
+  project settings keep theirs. One click on an icon starts a fresh agent of that type in the
   selected project, on what is chosen under it. Choosing starts nothing; it is
   kept per project and agent type ([section 6](#6-data-on-disk)). The bar draws
   from a list of types, each with its icon, name and what it starts, so a new
@@ -1596,9 +1601,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 - **Room in the bar (#141).** Spacing is on a 4 px grid (`--space-1` to
   `--space-4` in `styles.css`, used by the agent bar for now), and things
   that belong together sit closer than things that do not. In a type's
-  column there are 8 px from the icon to its choices, 4 px between the Model
-  and Effort rows, and 8 px from a label to its field; the fields keep their
-  18 px. The bar has 8 px of padding above and below and 12 px at the sides,
+  column there are 8 px from the icon to its choices and 4 px between the
+  Model and Effort fields; the fields keep their 18 px. The bar has 8 px of padding above and below and 12 px at the sides,
   and 16 px between two types and before the toggles.
 - **The type icons (#131)** are drawn in the app icon's style and colours
   (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
@@ -1609,13 +1613,19 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   types the roles round adds look like one family and differ in the picture,
   one each, with no arms either. Generalist is a cream speech bubble with a
   gold rim and a purple plus in it: a new chat. Every emblem button is the
-  same square, name included (`--bar-icon-size`, 68 px): about as tall as the
-  button was before, so the bar does not grow, and just big enough that
-  "Generalist" and "Keep awake" fit on one line at 11 px on macOS. The
-  square drawing (48 by 48) takes the height the name leaves, centred, and
-  the name is under it (#141). A type's square sits centred above its Model
-  and Effort, which keep the column's width (`--agent-column-width`), so the
-  three form one column. The colours are variables in `styles.css`, and each
+  same square, name included (`--bar-icon-size`, 104 px, #165), with 8 px of
+  room inside on every side and 4 px between the drawing and the name. The
+  square drawing (68 by 68) takes the height the name leaves, centred, and
+  the name is under it (#141), on one line at 11 px, its text at least 8 px
+  from the square's left and right edges. The same variable is the width of
+  a type's column: the icon and its Model and Effort fields take the
+  column's whole width, so the three are one column of one width, with their
+  left and right edges in line (#165). #165 asked for 96 px; it is 104
+  because "Default effort" with the select's arrow needs 101 px on macOS. If
+  "Keep awake", "Default model" or "Default effort" ever does not fit, the
+  one width grows for all of them, rather than any text getting smaller or
+  cut off with "...". The bar is 36 px taller than with #154's 68 px
+  squares, and the panes start right under it. The colours are variables in `styles.css`, and each
   part of an emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the
   button gets a gold rim and a glow. With no project it is grey and dim, name and all, so
   no colour says it can be clicked. While a start runs the emblem dims under

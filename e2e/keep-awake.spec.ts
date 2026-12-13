@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { textOverflow } from './pair-setup'
+import { textEdges, textOverflow } from './pair-setup'
 
 // #114: the keep-awake toggle at the right end of the agent bar. The fake
 // caffeinate in test/fakes/bin/ stands in for the real one, so a test run never
@@ -120,9 +120,19 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     await expect(button).toHaveAccessibleName('Keep awake')
     const name = button.getByText('Keep awake', { exact: true })
     await expect(name).toBeVisible()
-    // On one line, not cut. The toggle is only ever shown on macOS, so its
-    // name has to fit in macOS's font. CI shows it on Linux, in a wider font.
-    if (process.platform === 'darwin') expect(await textOverflow(name)).toBeLessThanOrEqual(0)
+    // #165: room inside the square, as in Generalist's: the drawing is at
+    // least 8 px below its top.
+    expect((await boxOf(button.locator('svg'))).y - own.y).toBeGreaterThanOrEqual(8)
+    // On one line, not cut, and the name's own text at least 8 px from the
+    // square's left and right edges (#165). The toggle is only ever shown on
+    // macOS, so its name has to fit in macOS's font. CI shows it on Linux, in
+    // a wider font.
+    if (process.platform === 'darwin') {
+      expect(await textOverflow(name)).toBeLessThanOrEqual(0)
+      const text = await textEdges(name)
+      expect(text.left - own.x).toBeGreaterThanOrEqual(8)
+      expect(own.x + own.width - text.right).toBeGreaterThanOrEqual(8)
+    }
 
     // On: caffeinate runs, ending with the app, and the toggle is kept on.
     await button.click()

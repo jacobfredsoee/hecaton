@@ -7,6 +7,10 @@ interface ModelInputProps {
   /** Shown when empty: what empty means here, such as Default or the role file's model. */
   placeholder: string
   onChange(value: string): void
+  /**
+   * For a field with no visible label, such as in the agent bar (#165): its
+   * accessible name, and its tooltip while the model is not wrong.
+   */
   label?: string
   disabled?: boolean
 }
@@ -40,7 +44,7 @@ export function ModelInput({
         placeholder={placeholder}
         aria-label={label}
         aria-invalid={problem ? true : undefined}
-        title={problem ?? undefined}
+        title={problem ?? label}
         disabled={disabled}
         autoComplete="off"
         spellCheck={false}
