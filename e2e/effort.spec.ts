@@ -32,8 +32,8 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
-    const line = pane.getByLabel('Model of Chat 1')
-    await expect(line).toHaveText('Opus 5.5, high effort', { timeout: 20_000 })
+    const line = pane.getByLabel('Type and model of Chat 1')
+    await expect(line).toHaveText('Generalist · Opus 5.5, high effort', { timeout: 20_000 })
     const [first] = scenario.sessions()
     const start = scenario.calls().find((call) => call.args[0] === '--bg')
     const at = start?.args.indexOf('--effort') ?? -1
@@ -62,7 +62,7 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     await effort.selectOption('low')
     await expect(effort).toHaveCSS('color', normal)
     await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
-    await expect(line).toHaveText('Opus 5.5, low effort', { timeout: 20_000 })
+    await expect(line).toHaveText('Generalist · Opus 5.5, low effort', { timeout: 20_000 })
     const sessions = scenario.sessions()
     expect(sessions).toHaveLength(1)
     expect(sessions[0]).toMatchObject({

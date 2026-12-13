@@ -279,7 +279,10 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     expect(starts(scenario)).toHaveLength(1)
     expect(starts(scenario)[0]).not.toContain('--model')
     expect(starts(scenario)[0]).not.toContain('--effort')
-    await expect(pane.getByLabel('Model of Chat 1')).toHaveText('Sonnet 5.5', { timeout: 20_000 })
+    await expect(pane.getByLabel('Type and model of Chat 1')).toHaveText(
+      'Generalist · Sonnet 5.5',
+      { timeout: 20_000 }
+    )
 
     // Choosing a model and an effort starts nothing. It is kept for the project.
     await model.fill('opus')
@@ -298,9 +301,12 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(chat2).toHaveAttribute('data-selected', 'true')
     await expect(chat1).toHaveAttribute('data-selected', 'false')
     // Its model line shows what it runs; by then a second start would have run.
-    await expect(pane.getByLabel('Model of Chat 2')).toHaveText('Opus 5.5, high effort', {
-      timeout: 20_000
-    })
+    await expect(pane.getByLabel('Type and model of Chat 2')).toHaveText(
+      'Generalist · Opus 5.5, high effort',
+      {
+        timeout: 20_000
+      }
+    )
     expect(starts(scenario)).toHaveLength(2)
     expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
     expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])

@@ -4,6 +4,7 @@
 
 import { access, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import type { AgentTypeId } from '../../shared/agent-types'
 import type {
   AgentBadge,
   AgentsView,
@@ -404,6 +405,7 @@ export class AgentService {
       label: string
       asked: ModelAndEffort
       canRename: boolean
+      agentType: AgentTypeId | null
       talkAbout?: IssueKey
     }[] = [
       ...this.chats(projectId).map((session) => ({
@@ -415,19 +417,25 @@ export class AgentService {
           store?.chatOwnName(projectId, session.id) ??
           `Chat ${chatNumber(projectId, session.name) ?? 0}`,
         asked: store?.chatChoice(projectId, session.id) ?? { model: null, effort: null },
-        canRename: true
+        canRename: true,
+        // Every chat is a Generalist, also one started before the agent bar (#174).
+        agentType: 'general' as const
       })),
       ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
         session,
         label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
         asked: { model: record.model, effort: record.effort },
-        canRename: false
+        canRename: false,
+        // Its name is its role already (#174).
+        agentType: null
       })),
       ...this.talkSessions(projectId).map(({ record, session }) => ({
         session,
         label: talkLabel(record.issueKey, severalRepos),
         asked: { model: record.model, effort: record.effort },
         canRename: false,
+        // A talk is a chat about an issue, so a Generalist too (#174).
+        agentType: 'general' as const,
         talkAbout: record.issueKey
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
@@ -435,7 +443,7 @@ export class AgentService {
     const stoppedAgents: AgentView[] = []
     const stops = store?.stopTimes(projectId)
     const done: DoneCandidate[] = []
-    for (const { session, label, asked, canRename, talkAbout } of listed) {
+    for (const { session, label, asked, canRename, agentType, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -458,6 +466,7 @@ export class AgentService {
         badge: stopped && restarting ? 'starting' : badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
         stopped: stopped && !restarting,
+        agentType,
         ...this.modelView(session, asked),
         canChangeModel: true,
         ...(talkAbout ? { talkAbout } : {})
@@ -1238,6 +1247,8 @@ export class AgentService {
             label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
             canRename: false,
             badge: described?.label ?? 'starting',
+            // Its name is its role already (#174).
+            agentType: null,
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped: session?.status === null,
             ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, {

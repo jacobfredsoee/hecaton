@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAT_NAME_MAX, chatName, firstCharacters } from './agents'
+import { agentLine, CHAT_NAME_MAX, chatName, firstCharacters, type AgentView } from './agents'
 
 describe('firstCharacters', () => {
   it('counts characters as you see them, and never cuts one in half', () => {
@@ -29,5 +29,47 @@ describe('chatName (#115)', () => {
   it('is null when nothing is left, for "Chat N"', () => {
     expect(chatName('')).toBeNull()
     expect(chatName(' \n\t ')).toBeNull()
+  })
+})
+
+describe('agentLine (#174)', () => {
+  const agent = (
+    agentType: 'general' | null,
+    modelLine: string | null,
+    pendingChange: AgentView['pendingChange'] = null
+  ): Pick<AgentView, 'agentType' | 'modelLine' | 'asked' | 'pendingChange'> => ({
+    agentType,
+    modelLine,
+    asked: { model: 'opus', effort: 'xhigh' },
+    pendingChange
+  })
+
+  it("starts a chat's line with its type, then its model line", () => {
+    expect(agentLine(agent('general', 'Opus 5.5, xhigh effort'))).toBe(
+      'Generalist · Opus 5.5, xhigh effort'
+    )
+    expect(agentLine(agent('general', 'opus, xhigh effort, not confirmed yet'))).toBe(
+      'Generalist · opus, xhigh effort, not confirmed yet'
+    )
+  })
+
+  it('is the type alone when nothing is known of the model', () => {
+    expect(agentLine(agent('general', null))).toBe('Generalist')
+  })
+
+  it('has no type for an agent of your own roles or of a pair', () => {
+    expect(agentLine(agent(null, 'Opus 5.5, xhigh effort'))).toBe('Opus 5.5, xhigh effort')
+    expect(agentLine(agent(null, null))).toBeNull()
+  })
+
+  it('ends with a change waiting for the agent to be idle', () => {
+    const sonnet = { model: 'sonnet', effort: 'xhigh' } as const
+    expect(agentLine(agent('general', 'Opus 5.5, xhigh effort', sonnet))).toBe(
+      'Generalist · Opus 5.5, xhigh effort. Restarts on sonnet when idle'
+    )
+    expect(agentLine(agent('general', null, sonnet))).toBe(
+      'Generalist. Restarts on sonnet when idle'
+    )
+    expect(agentLine(agent(null, null, sonnet))).toBe('Restarts on sonnet when idle')
   })
 })

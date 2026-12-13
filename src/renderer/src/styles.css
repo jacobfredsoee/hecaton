@@ -1619,10 +1619,12 @@ body,
 }
 
 /*
- * Opened, it keeps room for its "Done (N)" line (27 px) and about four rows,
- * however much runs: a stopped agent with its Restart is 59 px. The window's
- * own scroll anchoring is off: it keeps rows still within Done but not when
- * Done itself moves, so DoneArea keeps the rows in view still on screen (#170).
+ * Opened, it keeps room for its "Done (N)" line (27 px) and about three rows,
+ * however much runs: a stopped chat with its type line (#174) and its Restart
+ * is 74 px. Four would not fit beside what runs in the smallest window. The
+ * window's own scroll anchoring is off: it keeps rows still within Done but
+ * not when Done itself moves, so DoneArea keeps the rows in view still on
+ * screen (#170).
  */
 .agents-done[open] {
   flex: 1 1 0;
@@ -1696,6 +1698,16 @@ body,
   margin: -2px 8px 4px;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/*
+ * A chat's or a talk's line starts with its type (#174): one line, cut at its
+ * end, so the type stays in view. A role or pair agent's line wraps.
+ */
+.agent-model-typed {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .confirm-inline input,
