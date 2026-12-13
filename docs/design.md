@@ -492,7 +492,7 @@ end-to-end tests do.
 
 | Path | Content |
 | --- | --- |
-| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
+| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. The order of `projects` is the tab order (#183): a new project is added at the end, and removing one leaves the others in their order. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `appearance.json` | The window's appearance from View > Appearance (#157) or the switch under Keep awake (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
@@ -611,6 +611,28 @@ Adding a base folder creates a project.
 
 Projects appear as tabs across the top. Each tab has its own issues, agents,
 pairs and settings.
+
+The tabs can be dragged into any order, as in Chrome, and the order is kept
+across restarts (#183). The main process keeps it, as the order of `projects`
+in `projects.json`, and changes it on `projects.move` with the project's id and
+its new place; the window shows the order it gets back and holds none of its
+own.
+
+- **Drag a tab** left or right along the strip. It follows the pointer, and
+  the other tabs slide aside in about 150 ms to show where it will land; with
+  reduced motion they jump instead. Only the way along the strip counts, so
+  moving the pointer up or down does not end the drag, and a tab is never
+  dragged out into a window of its own. Let go, and it stays there. It lands
+  in the place nearest to where it is drawn, so it passes a neighbour once it
+  is over half of it, and at either end it takes the end place. The pure
+  `dropIndex` decides, from the tabs' positions and the pointer's x.
+- **Escape** while dragging puts the tab back where it was.
+- **A click still selects.** A press that moves no more than 4 pixels along
+  the strip is a click. A drag does not change which project is selected, and
+  pressing × never starts one.
+- **From the keyboard**, Option+Shift+Left and Option+Shift+Right (Alt+Shift
+  on Windows) move the focused tab one place. The focus stays on it, and a
+  screen reader hears its new place, such as "hecaton, 3 of 7".
 
 ## 8. Issues and "Blocked by"
 
@@ -1627,7 +1649,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   name, the activity ring, the count of what needs you and × at its right end,
   which gets a small round background under the pointer, and is as wide as
   these need, so a name is never cut off. When there are more tabs than room,
-  the row scrolls. `+` comes right after the last tab; the usage bar and
+  the row scrolls. A tab can be dragged, or moved from the keyboard, into
+  another place, which is kept ([section 7](#7-projects-and-repos), #183).
+  `+` comes right after the last tab; the usage bar and
   Settings stay at the strip's right end. Under them, across the window,
   the **agent bar** (#113): an icon per agent type at its left, each with a
   small **Model** and **Effort** choice under it, where Default is your Claude

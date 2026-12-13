@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Discovery } from './discovery'
-import { ProjectStore, UnknownProjectError } from './store'
+import { ProjectIndexError, ProjectStore, UnknownProjectError } from './store'
 
 let dir: { path: string; cleanup(): void }
 let file: string
@@ -123,6 +123,65 @@ describe('ProjectStore', () => {
     expect(projects.state()).toMatchObject({ selectedProjectId: 'one', projects: [{ id: 'one' }] })
     await projects.remove('one')
     expect(projects.state()).toEqual({ selectedProjectId: null, projects: [] })
+  })
+
+  it('moves a project in the tab order, keeps that across a restart, and leaves the selection (#183)', async () => {
+    const { projects: first, onChange } = store()
+    for (const name of ['one', 'two', 'three', 'four']) await first.add(`/code/${name}`)
+    await first.select('two')
+    onChange.mockClear()
+    const ids = (projects: ProjectStore) => projects.state().projects.map((project) => project.id)
+
+    // The last to the front.
+    await first.move('four', 0)
+    expect(ids(first)).toEqual(['four', 'one', 'two', 'three'])
+    expect(first.state().selectedProjectId).toBe('two')
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenLastCalledWith(first.state())
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved.projects.map((project: { id: string }) => project.id)).toEqual([
+      'four',
+      'one',
+      'two',
+      'three'
+    ])
+
+    // To the end, and one place to the right.
+    await first.move('four', 3)
+    expect(ids(first)).toEqual(['one', 'two', 'three', 'four'])
+    await first.move('one', 1)
+    expect(ids(first)).toEqual(['two', 'one', 'three', 'four'])
+    // Back in place changes nothing and writes nothing.
+    onChange.mockClear()
+    await first.move('three', 2)
+    expect(ids(first)).toEqual(['two', 'one', 'three', 'four'])
+    expect(onChange).not.toHaveBeenCalled()
+
+    const second = store().projects
+    await second.load()
+    expect(ids(second)).toEqual(['two', 'one', 'three', 'four'])
+
+    // A new project lands at the end, and removing one leaves the others in their order.
+    await second.add('/code/five')
+    expect(ids(second)).toEqual(['two', 'one', 'three', 'four', 'five'])
+    await second.remove('one')
+    expect(ids(second)).toEqual(['two', 'three', 'four', 'five'])
+  })
+
+  it('refuses to move an unknown project or to a place out of range (#183)', async () => {
+    const { projects, onChange } = store()
+    await projects.add('/code/one')
+    await projects.add('/code/two')
+    onChange.mockClear()
+    await expect(projects.move('nope', 0)).rejects.toThrow(UnknownProjectError)
+    await expect(projects.move('one', 2)).rejects.toThrow(ProjectIndexError)
+    await expect(projects.move('one', 2)).rejects.toThrow(
+      'Place 2 is out of range: there are 2 projects.'
+    )
+    await expect(projects.move('one', -1)).rejects.toThrow(ProjectIndexError)
+    await expect(projects.move('one', 0.5)).rejects.toThrow(ProjectIndexError)
+    expect(projects.state().projects.map((project) => project.id)).toEqual(['one', 'two'])
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('updates repos on rescan', async () => {

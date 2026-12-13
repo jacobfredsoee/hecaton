@@ -340,6 +340,50 @@ body,
   background: var(--bg-tab-hover);
 }
 
+/*
+ * Dragging a tab along the strip (#183). The dragged tab follows the pointer
+ * over the others; they slide aside in about 150 ms to show where it will
+ * land. A dragged tab that is not selected keeps its faint background, which
+ * covers the names it passes. The lines between tabs are hidden while the
+ * tabs move.
+ */
+.project-tabs[data-dragging='true'] .project-tab {
+  transition: transform 150ms ease;
+}
+
+.project-tabs[data-dragging='true'] .project-tab[data-dragging='true'] {
+  z-index: 2;
+  transition: none;
+}
+
+.project-tab[data-dragging='true'][data-selected='false']::after {
+  background: var(--bg-tab-hover);
+}
+
+.project-tabs[data-dragging='true'] .project-tab[data-selected='false']::before {
+  visibility: hidden;
+}
+
+/* With reduced motion, the tabs jump to their places instead. */
+@media (prefers-reduced-motion: reduce) {
+  .project-tabs[data-dragging='true'] .project-tab {
+    transition: none;
+  }
+}
+
+/* Text for a screen reader only, such as a tab's new place after it moved (#183). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Inside a row of tabs that scrolls, the focus ring is drawn inside the tab, so it is not cut off. */
 .project-tab button:focus-visible,
 .terminal-tab button:focus-visible {

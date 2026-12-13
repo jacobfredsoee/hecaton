@@ -454,6 +454,33 @@ describe('project requests', () => {
     })
   })
 
+  it('moves a project in the tab order and answers with the new order (#183)', async () => {
+    const { request, projects } = setup()
+    await projects.add('/code/one')
+    await projects.add('/code/two')
+    await projects.add('/code/three')
+    const result = await request('projects.move', { id: 'three', index: 0 })
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        selectedProjectId: 'three',
+        projects: [{ id: 'three' }, { id: 'one' }, { id: 'two' }]
+      }
+    })
+    expect(await request('projects.move', { id: 'nope', index: 0 })).toEqual({
+      ok: false,
+      error: { code: 'not-found', message: 'No project nope' }
+    })
+    expect(await request('projects.move', { id: 'one', index: 3 })).toEqual({
+      ok: false,
+      error: {
+        code: 'invalid-argument',
+        message: 'Place 3 is out of range: there are 3 projects.'
+      }
+    })
+    expect(projects.state().projects.map((project) => project.id)).toEqual(['three', 'one', 'two'])
+  })
+
   it('answers an unknown project with not-found', async () => {
     expect(await setup().request('projects.select', { id: 'nope' })).toEqual({
       ok: false,
@@ -500,6 +527,10 @@ describe('project requests', () => {
     ['a path as id', 'projects.remove', { id: '../x' }],
     ['no id', 'projects.select', {}],
     ['an argument to add', 'projects.add', { folder: '/etc' }],
+    ['a move without an index', 'projects.move', { id: 'app' }],
+    ['a move to a negative place', 'projects.move', { id: 'app', index: -1 }],
+    ['a move to a place that is not whole', 'projects.move', { id: 'app', index: 1.5 }],
+    ['a move to a place given as text', 'projects.move', { id: 'app', index: '0' }],
     [
       'an unknown agent type',
       'projects.setAgentChoice',

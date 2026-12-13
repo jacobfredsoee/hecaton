@@ -20,7 +20,7 @@ import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
 import { checkSettings, checkTokenFile } from '../projects/settings'
-import { UnknownProjectError, type ProjectStore } from '../projects/store'
+import { ProjectIndexError, UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
 import { IpcFailure, type RequestHandlers } from './registry'
 
@@ -176,6 +176,19 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'projects.select': {
       arg: projectArg,
       handle: ({ id }) => withProject(() => projects.select(id), projects)
+    },
+    'projects.move': {
+      arg: z.strictObject({ id: projectArg.shape.id, index: z.number().int().min(0).max(9999) }),
+      handle: async ({ id, index }) => {
+        try {
+          return await withProject(() => projects.move(id, index), projects)
+        } catch (error) {
+          if (error instanceof ProjectIndexError) {
+            throw new IpcFailure('invalid-argument', error.message)
+          }
+          throw error
+        }
+      }
     },
     'projects.rescan': {
       arg: projectArg,

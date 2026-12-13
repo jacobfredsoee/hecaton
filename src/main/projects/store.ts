@@ -77,6 +77,21 @@ export class UnknownProjectError extends Error {
   }
 }
 
+/** A place in the tab order that does not exist (#183). */
+export class ProjectIndexError extends Error {
+  constructor(
+    readonly index: number,
+    readonly count: number
+  ) {
+    super(
+      count === 1
+        ? `Place ${index} is out of range: there is 1 project.`
+        : `Place ${index} is out of range: there are ${count} projects.`
+    )
+    this.name = 'ProjectIndexError'
+  }
+}
+
 export interface ProjectStoreOptions {
   discover?: (baseFolder: string) => Promise<Discovery>
   /** Called with the new state after every change. */
@@ -192,6 +207,27 @@ export class ProjectStore {
     const project = this.registry.projects.find((candidate) => candidate.id === id)
     if (!project) throw new UnknownProjectError(id)
     project.agentChoices = withAgentChoice(project.agentChoices, type, choice)
+    await this.save()
+  }
+
+  /**
+   * Moves a project to `index` in the tab order (#183), which is the order of
+   * `projects` in projects.json. The others keep their order. The selection
+   * stays as it is.
+   */
+  async move(id: string, index: number): Promise<void> {
+    const from = this.registry.projects.findIndex((candidate) => candidate.id === id)
+    if (from === -1) throw new UnknownProjectError(id)
+    const count = this.registry.projects.length
+    if (!Number.isInteger(index) || index < 0 || index >= count) {
+      throw new ProjectIndexError(index, count)
+    }
+    if (index === from) return
+    const projects = [...this.registry.projects]
+    const [project] = projects.splice(from, 1)
+    if (!project) return
+    projects.splice(index, 0, project)
+    this.registry.projects = projects
     await this.save()
   }
 
