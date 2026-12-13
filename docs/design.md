@@ -922,7 +922,8 @@ taskmaster can set it later through the same field.
 **The Model field (#164)** is the same in the agent bar, in **Model and
 effort** on a running agent, and for a role in a project's settings: a text
 field with an arrow at its right end, and a list of the default and the
-aliases, in the ARIA combobox pattern. Empty means the default, which the
+aliases, in the ARIA combobox pattern. The Effort field next to it in all
+three places looks the same (#179, under Effort below). Empty means the default, which the
 placeholder says: "Default model" in the agent bar, "Default" in **Model and
 effort**, and "Default" or the role file's model in the settings. The list's
 first entry is that default (#169), with the same text as the placeholder, so
@@ -959,6 +960,21 @@ a fixed list, so the app offers exactly these and accepts nothing else.
 (section 4), so the app leaves it alone and "default" means your own setting.
 The pure `chooseModel` and `chooseEffort` decide the order, and `startArgs` the
 command line.
+
+**The Effort field (#179)** is a select, with the default as its first
+choice, and it looks like the Model field next to it, in the agent bar, in
+**Model and effort** and in the settings. While the default is chosen its
+text is muted, as the Model field's placeholder is, and a chosen level such
+as "high" is normal text, as a typed model is. It drops the system's look
+(`appearance: none`), so its text starts where the Model field's does, at
+the form's padding and nothing more: macOS added 4 px of its own before. It
+has the Model field's arrow, the same 8 by 5 chevron in the same place,
+with the same 18 px kept on the right so the text never runs under it. It is
+muted, and normal text while the pointer is on the field. The arrow is only
+drawn: a click anywhere on the field, the arrow too, opens the system's list,
+whose choices keep the normal text colour.
+Disabled, its text is muted, and its focus ring, tooltip and accessible name
+are the select's own.
 
 Each agent shows the model and effort it really runs on its model line, from
 its status line (`model.display_name` and `effort.level`): "Opus 5.5, high
@@ -1602,7 +1618,10 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   small **Model** and **Effort** choice under it, where Default is your Claude
   Code default. The two fields have no labels (#165): empty, they say
   "Default model" and "Default effort", in muted text that reaches 4.5:1, and
-  a chosen value shows as itself ("opus", "high"). Each is still named
+  a chosen value shows as itself ("opus", "high"), in normal text. The Effort
+  field looks like the Model field (#179): the same muted default, its text
+  starting at the same x, and the same arrow, the same size and colour and as
+  far from the right edge ([section 9](#9-sessions)). Each is still named
   "Model" or "Effort", for a screen reader and in its tooltip. Only the agent
   bar drops the labels: **Model and effort** on a running agent and the
   project settings keep theirs. One click on an icon starts a fresh agent of that type in the
@@ -1648,8 +1667,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   from the square's left and right edges. The same variable is the width of
   a type's column: the icon and its Model and Effort fields take the
   column's whole width, so the three are one column of one width, with their
-  left and right edges in line (#165). #165 asked for 96 px; it is 104
-  because "Default effort" with the select's arrow needs 101 px on macOS. If
+  left and right edges in line (#165). #165 asked for 96 px; it was made 104
+  because "Default effort" with macOS's own select arrow needed 101 px. With
+  the Model field's arrow (#179) it needs 95, and the width stays 104. If
   "Keep awake", "Keeping awake", "Default model" or "Default effort" ever
   does not fit, the one width grows for all of them, rather than any text getting smaller or
   cut off with "...". The bar is 36 px taller than with #154's 68 px
@@ -2274,6 +2294,12 @@ The window contains terminals that run as you, so:
   It also checks that the switch draws a sun, a computer and a moon, left to
   right, with the computer centred on the track, and that the knob sits under
   the icon of its place, which is drawn on it (#171).
+  `e2e/agent-bar.spec.ts` and `e2e/effort.spec.ts` check that the Effort
+  field looks like the Model field next to it, in the agent bar, in **Model
+  and effort** and in the settings (#179): muted on the default and normal
+  text on a level, no look of the system's, the same inset and room on the
+  right, and an arrow of the same size, place and colour, which a click goes
+  through to the field.
   Playwright would make every page light on its own, whatever the app says,
   so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
   decides, as it does outside tests.

@@ -1753,7 +1753,14 @@ body,
   margin-bottom: 6px;
 }
 
-.model-input > button.model-input-arrow {
+/*
+ * The arrow at the right end of the Model field and of the Effort field
+ * (#179): the same chevron in the same place, muted, and in normal text on
+ * hover. The fields keep 18 px on the right for it, so their text never runs
+ * under it.
+ */
+.model-input > button.model-input-arrow,
+.effort-select > .effort-select-arrow {
   position: absolute;
   top: 1px;
   right: 1px;
@@ -1761,21 +1768,64 @@ body,
   display: grid;
   place-items: center;
   width: 16px;
+  color: var(--text-muted);
+}
+
+.model-input > button.model-input-arrow {
   margin: 0;
   padding: 0;
   border: none;
   border-radius: 0 3px 3px 0;
   background: none;
-  color: var(--text-muted);
   cursor: pointer;
 }
 
-.model-input > button.model-input-arrow:hover:not(:disabled) {
+.model-input > button.model-input-arrow:hover:not(:disabled),
+.effort-select > select:hover:enabled + .effort-select-arrow {
   color: var(--text);
 }
 
 .model-input > button.model-input-arrow:disabled {
   cursor: default;
+}
+
+/*
+ * The Effort field (#103, #179): a select of the form it is in, drawn like the
+ * Model field next to it. Without the system's look it has the same inset as
+ * the Model field, the form's padding and nothing more, and the Model field's
+ * arrow instead of its own, which is only drawn: a click anywhere on the field
+ * opens the system's list. These rules come after the forms' own, so they win
+ * over them.
+ */
+.effort-select {
+  position: relative;
+  min-width: 0;
+}
+
+.effort-select > select {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding-right: 18px;
+  appearance: none;
+}
+
+.confirm-inline .effort-select {
+  margin-bottom: 6px;
+}
+
+/* The default is muted, as the Model field's placeholder is; a chosen level is normal text. */
+.effort-select > select[data-default='true'] {
+  color: var(--text-muted);
+}
+
+/* The open list's choices keep the normal text colour. */
+.effort-select option {
+  color: var(--text);
+}
+
+.effort-select-arrow {
+  pointer-events: none;
 }
 
 .model-list {

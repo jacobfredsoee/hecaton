@@ -133,6 +133,92 @@ export async function textOverflow(locator: Locator): Promise<number> {
   })
 }
 
+// The window's own objects, as types only, for `variableColour` and `fieldShape`.
+interface StyleWindow {
+  getComputedStyle(element: unknown): {
+    color: string
+    appearance: string
+    paddingLeft: string
+    paddingRight: string
+    borderLeftWidth: string
+  }
+  document: {
+    body: { append(node: unknown): void }
+    createElement(tag: 'span'): { style: { color: string }; remove(): void }
+  }
+}
+
+/** The colour a variable such as `--text-muted` gives, as the window writes a computed colour. */
+export async function variableColour(page: Page, variable: string): Promise<string> {
+  return page.evaluate((name) => {
+    const window = globalThis as unknown as StyleWindow
+    const probe = window.document.createElement('span')
+    probe.style.color = `var(${name})`
+    window.document.body.append(probe)
+    const colour = window.getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, variable)
+}
+
+/** The Model field's arrow, which opens its list (#164). */
+export function modelArrow(field: Locator): Locator {
+  return field.locator('..').getByRole('button', { name: 'Show all aliases' })
+}
+
+/** The Effort field's arrow, which is only drawn (#179). */
+export function effortArrow(field: Locator): Locator {
+  return field.locator('..').locator('.effort-select-arrow')
+}
+
+/**
+ * Where a Model or Effort field puts its text and its arrow (#179): its inset,
+ * the room it keeps on the right, its border, and its arrow's drawn size, its
+ * distance from the field's right edge, how far its middle is from the
+ * field's, and its colour. Two fields that draw their text and arrow alike
+ * give the same shape.
+ */
+export async function fieldShape(
+  field: Locator,
+  arrow: Locator
+): Promise<{
+  paddingLeft: string
+  paddingRight: string
+  borderLeftWidth: string
+  arrow: { width: number; height: number; right: number; middle: number; colour: string }
+}> {
+  const [box, drawn] = await Promise.all([field.boundingBox(), arrow.locator('svg').boundingBox()])
+  if (!box || !drawn) throw new Error('Not on screen')
+  const { paddingLeft, paddingRight, borderLeftWidth } = await field.evaluate((element) =>
+    (globalThis as unknown as StyleWindow).getComputedStyle(element)
+  )
+  const colour = await arrow.evaluate(
+    (element) => (globalThis as unknown as StyleWindow).getComputedStyle(element).color
+  )
+  const round = (value: number): number => Math.round(value * 10) / 10
+  return {
+    paddingLeft,
+    paddingRight,
+    borderLeftWidth,
+    arrow: {
+      width: round(drawn.width),
+      height: round(drawn.height),
+      right: round(box.x + box.width - (drawn.x + drawn.width)),
+      middle: round(drawn.y + drawn.height / 2 - (box.y + box.height / 2)),
+      colour
+    }
+  }
+}
+
+/** The colours an Effort field's choices are drawn in, in its open list (#179). */
+export async function optionColours(field: Locator): Promise<string[]> {
+  return field
+    .locator('option')
+    .evaluateAll((options) =>
+      options.map((option) => (globalThis as unknown as StyleWindow).getComputedStyle(option).color)
+    )
+}
+
 /**
  * Starts a chat with one click on the agent bar's Generalist icon, on the model
  * and effort chosen under it: the way to start a chat (#113, #139).
