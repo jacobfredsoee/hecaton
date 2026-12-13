@@ -1,5 +1,9 @@
 // The app's version from git (#142): scripts/version.mjs against temporary
 // repositories made here.
+//
+// Each test runs many git commands, so it takes the longer timeout of the git
+// tag, which says why in vitest.config.mts (#177).
+// @module-tag git
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'

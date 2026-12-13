@@ -1,3 +1,7 @@
+// Each test runs many git commands, so it takes the longer timeout of the git
+// tag, which says why in vitest.config.mts (#177).
+// @module-tag git
+
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
