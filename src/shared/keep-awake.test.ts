@@ -3,7 +3,7 @@ import { AGENT_TYPES, EMBLEM_VIEW_BOX, type Emblem } from './agent-types'
 import {
   KEEP_AWAKE_CUP_PAINT,
   KEEP_AWAKE_EMBLEMS,
-  KEEP_AWAKE_NAME,
+  KEEP_AWAKE_NAMES,
   STEAM,
   keepAwakeTooltip
 } from './keep-awake'
@@ -36,8 +36,8 @@ describe("the keep-awake toggle's emblem (#141, #154)", () => {
       emblem.charge.flatMap((shape) => (shape.fill && shape.fill !== 'ink' ? [shape.fill] : []))
     )
 
-  it('is named Keep awake, on and off', () => {
-    expect(KEEP_AWAKE_NAME).toBe('Keep awake')
+  it('is named Keeping awake when on and Keep awake when off (#172)', () => {
+    expect(KEEP_AWAKE_NAMES).toEqual({ on: 'Keeping awake', off: 'Keep awake' })
   })
 
   it.each([

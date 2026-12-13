@@ -65,9 +65,9 @@
    * The side of every emblem button's square (#154, #165), name included: an
    * agent type's icon and the keep-awake toggle. It is the width of an agent
    * type's column too, so the icon and its Model and Effort under it are one
-   * column of one width (#165). "Keep awake", "Default model" and "Default
-   * effort" fit in it on one line at 11 px, with their padding. If one ever
-   * does not, this grows for all of them.
+   * column of one width (#165). "Keep awake", "Keeping awake" (#172),
+   * "Default model" and "Default effort" fit in it on one line at 11 px, with
+   * their padding. If one ever does not, this grows for all of them.
    */
   --bar-icon-size: 104px;
   accent-color: var(--accent);
@@ -355,7 +355,7 @@ body,
 /*
  * The name: small, on one line, in the emblem's cream, which reaches 4.5:1 on
  * the tile. It has the button's width inside its padding, where "Keep awake"
- * fits (#154, #165).
+ * and "Keeping awake" fit (#154, #165, #172).
  */
 .emblem-name {
   display: block;

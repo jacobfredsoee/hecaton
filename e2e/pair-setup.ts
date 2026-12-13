@@ -69,6 +69,14 @@ export function agentBar(page: Page) {
   return page.getByRole('region', { name: 'Agent bar' })
 }
 
+/**
+ * The keep-awake toggle at the agent bar's right end, on or off: its name is
+ * "Keeping awake" while on and "Keep awake" while off (#172).
+ */
+export function keepAwakeToggle(page: Page) {
+  return agentBar(page).getByRole('button', { name: /^(Keep awake|Keeping awake)$/ })
+}
+
 // The window's own objects, as types only: evaluate callbacks run inside the window.
 interface MeasureWindow {
   getComputedStyle(element: unknown): {
