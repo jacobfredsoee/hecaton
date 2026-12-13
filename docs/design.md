@@ -1650,8 +1650,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   column's whole width, so the three are one column of one width, with their
   left and right edges in line (#165). #165 asked for 96 px; it is 104
   because "Default effort" with the select's arrow needs 101 px on macOS. If
-  "Keep awake", "Default model" or "Default effort" ever does not fit, the
-  one width grows for all of them, rather than any text getting smaller or
+  "Keep awake", "Keeping awake", "Default model" or "Default effort" ever
+  does not fit, the one width grows for all of them, rather than any text getting smaller or
   cut off with "...". The bar is 36 px taller than with #154's 68 px
   squares, and the panes start right under it. The colours are variables in `styles.css`, and each
   part of an emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the
@@ -1691,12 +1691,13 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   collapsed **Done** group at the bottom holds the stopped agents and the done
   pairs, and counts them together: "Done (3)". Each stopped agent there has
   **Restart** (#102). Done is one list sorted by when each one finished, the
-  oldest at the top, with chats, talks, agents of your own roles and pairs
-  mixed (#150). A pair finished at its record's `endedAt`; a chat, talk or
-  role agent when the app saw its session stop ([section 9](#9-sessions)),
-  or, with no stop time, at its `startedAt` from the listing. Ties go by
-  session name. The pure `doneOrder` decides in the main process, and the
-  view sends the order as `done`. A selected agent has **Model and effort**,
+  newest at the top (#170, which replaced #150's oldest at the top), with
+  chats, talks, agents of your own roles and pairs mixed (#150). A pair
+  finished at its record's `endedAt`; a chat, talk or role agent when the app
+  saw its session stop ([section 9](#9-sessions)), or, with no stop time, at
+  its `startedAt` from the listing. Ties go by session name, so the order
+  holds between polls. The pure `doneOrder` decides in the main process, and
+  the view sends the order as `done`. A selected agent has **Model and effort**,
   which restarts it on another model or effort, and a chat, talk or role agent
   has **Stop**, or **Remove** once stopped. A selected chat also has
   **Rename**, and a double click on a chat's name does the same: the name turns
@@ -1715,8 +1716,14 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   the top of that area, so it closes again without scrolling back. An open
   Done keeps room for that line and about three rows however much runs: four
   chats, each with its type line (#174), would not fit beside what runs in
-  the smallest window. The
-  scroll positions are kept while the list updates. Messages about missing
+  the smallest window. The scroll positions are kept while the list updates.
+  Scrolled down, Done keeps its place on screen (#170): when one finishes and
+  comes in on top, or what runs above grows or shrinks, the rows in view
+  don't move, and only the "Done (N)" count and the top of the list change.
+  At its top, the one that finished shows there. The window's own scroll
+  anchoring is off for Done, because it keeps rows still within Done but not
+  when Done itself moves: the pure `keptScrollTop` decides how far to scroll
+  from where the rows in view were just before the change. Messages about missing
   tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
@@ -1761,15 +1768,24 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 the Mac awake, so agents keep working while you are away and the Mac does not
 doze off in the middle of a pair.
 
-- It is a toggle button named "Keep awake", drawn like an agent type's icon
-  (#141): a square emblem the size of Generalist's, its top in line with it,
+- It is a toggle button named "Keeping awake" while on and "Keep awake"
+  while off (#172), drawn like an agent type's icon (#141): a square emblem the size of Generalist's, its top in line with it,
   with no Model or Effort under it. The appearance switch is under it instead
   (#163, under Light mode below). It is in the app icon's style, from the
   same parts: the purple tile and one picture, a coffee cup on a saucer, low
   in the square so the steam has room above it and does not touch the top
   of the tile, with no arms (#154). It has the same rounded corners, border
-  and gold hover. Its name, "Keep awake", is under the emblem in cream, on
-  and off. The cup's data is in `shared/keep-awake.ts`.
+  and gold hover. Its name is under the emblem in cream: "Keeping awake"
+  while on, "Keep awake" while off (#172). This replaces #141's name that
+  was the same on and off. The name follows what the main process says, as
+  the cup does, so it changes when `caffeinate` starts or stops, also when it
+  ends by itself, and while a change runs it stays as it was. It is the
+  button's accessible name, so what you see is what voice control can say
+  (WCAG 2.5.3), and `aria-pressed` still says on or off: a screen reader
+  hears "Keeping awake, toggle button, pressed" or "Keep awake, toggle
+  button, not pressed". "Keeping awake" fits in the same square as "Keep
+  awake", with the same 8 px from its edges (#165). The names and the cup's
+  data are in `shared/keep-awake.ts`.
 - On and off differ in shape, not only in colour (#154): on, the cup is gold
   and full, with wavy lines of steam above it, and the button has a steady
   outline in the accent colour, so on is clear without hovering; off, the cup

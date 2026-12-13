@@ -14,8 +14,8 @@ function pair(pairId: string, endedAt: number | null, createdAt = 0, name = pair
   return { entry: { kind: 'pair', pairId }, finishedAt: endedAt, startedAt: createdAt, name }
 }
 
-describe('doneOrder (#150)', () => {
-  it('mixes pairs and chats in one list, the one that finished first at the top', () => {
+describe('doneOrder (#150, #170)', () => {
+  it('mixes pairs and chats in one list, the one that finished last at the top', () => {
     expect(
       doneOrder([
         agent('chat-1', 400),
@@ -25,11 +25,19 @@ describe('doneOrder (#150)', () => {
         agent('chat-2', 200)
       ])
     ).toEqual([
-      { kind: 'agent', sessionId: 'planner-1' },
-      { kind: 'agent', sessionId: 'chat-2' },
-      { kind: 'pair', pairId: 'pair-1' },
+      { kind: 'pair', pairId: 'pair-2' },
       { kind: 'agent', sessionId: 'chat-1' },
-      { kind: 'pair', pairId: 'pair-2' }
+      { kind: 'pair', pairId: 'pair-1' },
+      { kind: 'agent', sessionId: 'chat-2' },
+      { kind: 'agent', sessionId: 'planner-1' }
+    ])
+  })
+
+  it('puts one that just finished at the top', () => {
+    const before = [agent('chat-1', 100), agent('chat-2', 200), pair('pair-1', 300)]
+    expect(doneOrder([...before, agent('chat-3', 400)])).toEqual([
+      { kind: 'agent', sessionId: 'chat-3' },
+      ...doneOrder(before)
     ])
   })
 
@@ -43,17 +51,17 @@ describe('doneOrder (#150)', () => {
         agent('chat-3', null, 50)
       ])
     ).toEqual([
-      { kind: 'agent', sessionId: 'chat-3' },
-      { kind: 'pair', pairId: 'pair-1' },
+      { kind: 'agent', sessionId: 'chat-1' },
       { kind: 'agent', sessionId: 'chat-2' },
-      { kind: 'agent', sessionId: 'chat-1' }
+      { kind: 'pair', pairId: 'pair-1' },
+      { kind: 'agent', sessionId: 'chat-3' }
     ])
   })
 
-  it('puts one with no time at all first', () => {
-    expect(doneOrder([agent('chat-1', 5), agent('chat-2', null, null)])).toEqual([
-      { kind: 'agent', sessionId: 'chat-2' },
-      { kind: 'agent', sessionId: 'chat-1' }
+  it('puts one with no time at all last', () => {
+    expect(doneOrder([agent('chat-2', null, null), agent('chat-1', 5)])).toEqual([
+      { kind: 'agent', sessionId: 'chat-1' },
+      { kind: 'agent', sessionId: 'chat-2' }
     ])
   })
 
@@ -64,14 +72,31 @@ describe('doneOrder (#150)', () => {
         pair('pair-1', 100, 0, 'hecaton-app-hecaton-4-worker'),
         agent('a', 100, 0, 'hecaton-app-chat-9'),
         // The same time from the start time as from a stop time.
-        agent('c', null, 100, 'hecaton-app-chat-2')
+        agent('c', null, 100, 'hecaton-app-chat-2'),
+        agent('d', 200, 0, 'hecaton-app-chat-11')
       ])
     ).toEqual([
+      { kind: 'agent', sessionId: 'd' },
       { kind: 'agent', sessionId: 'c' },
       { kind: 'agent', sessionId: 'a' },
       { kind: 'agent', sessionId: 'b' },
       { kind: 'pair', pairId: 'pair-1' }
     ])
+  })
+
+  it('keeps the same order whatever order the candidates come in', () => {
+    const candidates = [
+      agent('a', 100, 0, 'hecaton-app-chat-1'),
+      agent('b', 100, 0, 'hecaton-app-chat-2'),
+      pair('pair-1', 100, 0, 'hecaton-app-hecaton-4-worker'),
+      agent('c', 300),
+      agent('d', null, 200)
+    ]
+    const order = doneOrder(candidates)
+    expect(doneOrder([...candidates].reverse())).toEqual(order)
+    expect(
+      doneOrder([candidates[2]!, candidates[0]!, candidates[4]!, candidates[1]!, candidates[3]!])
+    ).toEqual(order)
   })
 
   it('lists nothing for nothing', () => {

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { textEdges, textOverflow } from './pair-setup'
+import { agentBar, keepAwakeToggle, textEdges, textOverflow } from './pair-setup'
 
 // #114: the keep-awake toggle at the right end of the agent bar. The fake
 // caffeinate in test/fakes/bin/ stands in for the real one, so a test run never
@@ -27,8 +27,34 @@ interface StyleWindow {
   }
 }
 
-function toggle(page: Page) {
-  return page.getByRole('region', { name: 'Agent bar' }).getByRole('button', { name: 'Keep awake' })
+/**
+ * Checks that the toggle is on or off by its pressed state and its name
+ * together (#172): pressed and "Keeping awake", or not pressed and "Keep
+ * awake", written under the cup as a screen reader says it.
+ */
+async function expectOn(page: Page, on: boolean): Promise<void> {
+  const name = on ? 'Keeping awake' : 'Keep awake'
+  const button = agentBar(page).getByRole('button', { name, exact: true, pressed: on })
+  await expect(button).toBeVisible()
+  await expect(button).toHaveAttribute('aria-pressed', String(on))
+  await expect(button.getByText(name, { exact: true })).toBeVisible()
+}
+
+/**
+ * The name under the cup is on one line, not cut, and its own text is at
+ * least 8 px from the square's left and right edges (#165), on and off
+ * (#172). The toggle is only ever shown on macOS, so its name has to fit in
+ * macOS's font. CI shows it on Linux, in a wider font.
+ */
+async function expectNameFits(button: Locator, name: string): Promise<void> {
+  const text = button.getByText(name, { exact: true })
+  await expect(text).toBeVisible()
+  if (process.platform !== 'darwin') return
+  const square = await boxOf(button)
+  expect(await textOverflow(text)).toBeLessThanOrEqual(0)
+  const edges = await textEdges(text)
+  expect(edges.left - square.x).toBeGreaterThanOrEqual(8)
+  expect(square.x + square.width - edges.right).toBeGreaterThanOrEqual(8)
 }
 
 async function boxOf(
@@ -42,7 +68,7 @@ async function boxOf(
 /** The colour of the toggle's outline, with the mouse away from it, so not as hovered. */
 async function outline(page: Page): Promise<string> {
   await page.mouse.move(1, 1)
-  return toggle(page).evaluate(
+  return keepAwakeToggle(page).evaluate(
     (element) => (globalThis as unknown as StyleWindow).getComputedStyle(element).borderTopColor
   )
 }
@@ -79,13 +105,13 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
   try {
     const first = await launchApp({ scenario, env: AVAILABLE })
     const { app, page, userDataDir } = first
-    const button = toggle(page)
+    const button = keepAwakeToggle(page)
     const appPid = await app.evaluate(() => process.pid)
     const caffeinateFor = (pid: number) => ['-i', '-w', String(pid)]
 
     // Off by default, and enabled with no project: it is for the whole app.
     await expect(button).toBeEnabled()
-    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expectOn(page, false)
     await expect(button).toHaveAttribute('title', TOOLTIP_OFF)
     // #154: off is a grey, empty cup with no steam. It is not dimmed, and its
     // name stays cream: it can be clicked, so it does not look disabled.
@@ -118,28 +144,21 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     expect(own.y).toBeCloseTo(generalist.y, 0)
     await expect(button.locator('svg line, svg circle')).toHaveCount(0)
     await expect(button).toHaveAccessibleName('Keep awake')
-    const name = button.getByText('Keep awake', { exact: true })
-    await expect(name).toBeVisible()
     // #165: room inside the square, as in Generalist's: the drawing is at
     // least 8 px below its top.
     expect((await boxOf(button.locator('svg'))).y - own.y).toBeGreaterThanOrEqual(8)
-    // On one line, not cut, and the name's own text at least 8 px from the
-    // square's left and right edges (#165). The toggle is only ever shown on
-    // macOS, so its name has to fit in macOS's font. CI shows it on Linux, in
-    // a wider font.
-    if (process.platform === 'darwin') {
-      expect(await textOverflow(name)).toBeLessThanOrEqual(0)
-      const text = await textEdges(name)
-      expect(text.left - own.x).toBeGreaterThanOrEqual(8)
-      expect(own.x + own.width - text.right).toBeGreaterThanOrEqual(8)
-    }
+    await expectNameFits(button, 'Keep awake')
 
-    // On: caffeinate runs, ending with the app, and the toggle is kept on.
+    // On: caffeinate runs, ending with the app, and the toggle is kept on. Its
+    // name says so (#172), and fits as "Keep awake" does, in the same square.
     await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expectOn(page, true)
     await expect(button).toHaveAttribute('title', TOOLTIP_ON)
+    await expect(button).toHaveAccessibleName('Keeping awake')
+    expect(await boxOf(button)).toEqual(own)
+    await expectNameFits(button, 'Keeping awake')
     // On is a gold, full cup with steam: a different shape, not only a
-    // colour. It has its own outline too, without hovering, and keeps its name.
+    // colour. It has its own outline too, without hovering.
     expect(KEEP_AWAKE_EMBLEMS.on.charge.length).toBeGreaterThan(
       KEEP_AWAKE_EMBLEMS.off.charge.length
     )
@@ -149,24 +168,26 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     const steam = await boxOf(paths.last())
     expect(steam.y - own.y).toBeGreaterThanOrEqual(6)
     expect(await outline(page)).not.toBe(outlineOff)
-    await expect(button).toHaveAccessibleName('Keep awake')
     // The fake lists itself once its script runs, a moment after it started.
     await expect.poll(() => scenario.caffeinates()).toMatchObject([{ args: caffeinateFor(appPid) }])
     expect(saved(userDataDir)).toEqual({ version: 1, on: true })
 
-    // Off: it is stopped.
+    // Off: it is stopped, and the name is "Keep awake" again.
     await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expectOn(page, false)
     await expect.poll(() => scenario.caffeinates()).toEqual([])
     expect(saved(userDataDir)).toEqual({ version: 1, on: false })
 
-    // When caffeinate ends by itself, the toggle turns off and says why.
+    // When caffeinate ends by itself, the toggle turns off and says why: the
+    // name goes back to "Keep awake", with the grey, empty cup (#172).
     await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expectOn(page, true)
     await expect.poll(() => scenario.caffeinates()).toHaveLength(1)
     const [running] = scenario.caffeinates()
     process.kill(running?.pid ?? -1, 'SIGTERM')
-    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await expectOn(page, false)
+    await expect(paths).toHaveCount(KEEP_AWAKE_EMBLEMS.off.charge.length)
+    await expect(paths.first()).toHaveCSS('fill', grey)
     await expect(button).toHaveAttribute(
       'title',
       `${TOOLTIP_OFF}\nTurned off: caffeinate was ended by SIGTERM.`
@@ -175,17 +196,18 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
 
     // On again, then quit: a normal quit ends caffeinate, and keeps the toggle on.
     await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expectOn(page, true)
     await expect(button).toHaveAttribute('title', TOOLTIP_ON)
     await expect.poll(() => scenario.caffeinates()).toHaveLength(1)
     await app.close()
     await expect.poll(() => scenario.caffeinates()).toEqual([])
     expect(saved(userDataDir)).toEqual({ version: 1, on: true })
 
-    // After a restart it is on, and caffeinate runs again, for the new app.
+    // After a restart it is on, says "Keeping awake", and caffeinate runs
+    // again, for the new app.
     const second = await launchApp({ scenario, userDataDir, env: AVAILABLE })
     const secondPid = await second.app.evaluate(() => process.pid)
-    await expect(toggle(second.page)).toHaveAttribute('aria-pressed', 'true')
+    await expectOn(second.page, true)
     await expect
       .poll(() => scenario.caffeinates())
       .toMatchObject([{ args: caffeinateFor(secondPid) }])
@@ -198,13 +220,13 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
 
     // Turned off, it stays off after a restart.
     const third = await launchApp({ scenario, userDataDir, env: AVAILABLE })
-    await expect(toggle(third.page)).toHaveAttribute('aria-pressed', 'true')
-    await toggle(third.page).click()
-    await expect(toggle(third.page)).toHaveAttribute('aria-pressed', 'false')
+    await expectOn(third.page, true)
+    await keepAwakeToggle(third.page).click()
+    await expectOn(third.page, false)
     await third.app.close()
     expect(saved(userDataDir)).toEqual({ version: 1, on: false })
     const fourth = await launchApp({ scenario, userDataDir, env: AVAILABLE })
-    await expect(toggle(fourth.page)).toHaveAttribute('aria-pressed', 'false')
+    await expectOn(fourth.page, false)
     expect(scenario.caffeinates()).toEqual([])
     await fourth.app.close()
   } finally {
@@ -229,7 +251,7 @@ test('is hidden where the computer cannot be kept awake', async () => {
         ok: true,
         value: { supported: false, on: false, problem: null }
       })
-    await expect(toggle(page)).toHaveCount(0)
+    await expect(keepAwakeToggle(page)).toHaveCount(0)
     expect(scenario.caffeinates()).toEqual([])
     await app.close()
   } finally {

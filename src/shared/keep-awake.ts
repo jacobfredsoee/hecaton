@@ -30,8 +30,15 @@ export function keepAwakeTooltip(view: KeepAwakeView): string {
   ].join('\n')
 }
 
-/** The toggle's name, written under its emblem, and what screen readers call it. The same on and off. */
-export const KEEP_AWAKE_NAME = 'Keep awake'
+/**
+ * The toggle's name, written under its emblem, and what screen readers call it
+ * (#172): "Keeping awake" while caffeinate runs, "Keep awake" while it does
+ * not. It follows what the main process says, as the cup does.
+ */
+export const KEEP_AWAKE_NAMES = {
+  on: 'Keeping awake',
+  off: 'Keep awake'
+} as const satisfies Readonly<Record<'on' | 'off', string>>
 
 /**
  * The colour of the cup (#154): grey when off, the gold of the app icon's
