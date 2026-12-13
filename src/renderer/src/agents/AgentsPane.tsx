@@ -13,6 +13,7 @@ import { pendingLine } from '../../../shared/models'
 import { placeInLine, waitsForText } from '../../../shared/pairs'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
+import { DoneArea } from './DoneArea'
 import type { AgentStarter } from './useAgentStarter'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
@@ -163,10 +164,10 @@ function TrustActions({
 
 /**
  * Stopped chats, talks and role agents, and done pairs, in one collapsed
- * group (#102): one list, the one that finished first at the top, in the
- * order the main process sends (#150). Opened, it scrolls on its own under
- * its "Done (N)" line. A stopped agent is restarted from here and moves back
- * to the top.
+ * group (#102): one list, the one that finished last at the top (#170), in
+ * the order the main process sends (#150). Opened, it scrolls on its own
+ * under its "Done (N)" line, and keeps its place while the list changes. A
+ * stopped agent is restarted from here and moves back to the top.
  */
 function DoneGroup({
   view,
@@ -183,38 +184,35 @@ function DoneGroup({
   const agents = new Map(view.stoppedAgents.map((agent) => [agent.sessionId, agent]))
   const pairs = new Map(view.pairs.map((pair) => [pair.pairId, pair]))
   return (
-    <details className="agents-done">
-      <summary>Done ({view.done.length})</summary>
-      <ul className="agent-list" aria-label="Done">
-        {view.done.map((entry) => {
-          if (entry.kind === 'agent') {
-            const agent = agents.get(entry.sessionId)
-            return agent ? (
-              <AgentRow
-                key={`agent ${agent.sessionId}`}
-                agent={agent}
-                projectId={view.projectId}
-                selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
-                onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
-                needsYou={needsYou.has(agent.sessionId)}
-              />
-            ) : null
-          }
-          const pair = pairs.get(entry.pairId)
-          return pair ? (
-            <li key={`pair ${pair.pairId}`} className="done-pair">
-              <PairGroup
-                pair={pair}
-                projectId={view.projectId}
-                selection={selection}
-                onSelect={onSelect}
-                needsYou={needsYou}
-              />
-            </li>
+    <DoneArea count={view.done.length}>
+      {view.done.map((entry) => {
+        if (entry.kind === 'agent') {
+          const agent = agents.get(entry.sessionId)
+          return agent ? (
+            <AgentRow
+              key={`agent ${agent.sessionId}`}
+              agent={agent}
+              projectId={view.projectId}
+              selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
+              onSelect={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
+              needsYou={needsYou.has(agent.sessionId)}
+            />
           ) : null
-        })}
-      </ul>
-    </details>
+        }
+        const pair = pairs.get(entry.pairId)
+        return pair ? (
+          <li key={`pair ${pair.pairId}`} className="done-pair">
+            <PairGroup
+              pair={pair}
+              projectId={view.projectId}
+              selection={selection}
+              onSelect={onSelect}
+              needsYou={needsYou}
+            />
+          </li>
+        ) : null
+      })}
+    </DoneArea>
   )
 }
 

@@ -1679,12 +1679,13 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   collapsed **Done** group at the bottom holds the stopped agents and the done
   pairs, and counts them together: "Done (3)". Each stopped agent there has
   **Restart** (#102). Done is one list sorted by when each one finished, the
-  oldest at the top, with chats, talks, agents of your own roles and pairs
-  mixed (#150). A pair finished at its record's `endedAt`; a chat, talk or
-  role agent when the app saw its session stop ([section 9](#9-sessions)),
-  or, with no stop time, at its `startedAt` from the listing. Ties go by
-  session name. The pure `doneOrder` decides in the main process, and the
-  view sends the order as `done`. A selected agent has **Model and effort**,
+  newest at the top (#170, which replaced #150's oldest at the top), with
+  chats, talks, agents of your own roles and pairs mixed (#150). A pair
+  finished at its record's `endedAt`; a chat, talk or role agent when the app
+  saw its session stop ([section 9](#9-sessions)), or, with no stop time, at
+  its `startedAt` from the listing. Ties go by session name, so the order
+  holds between polls. The pure `doneOrder` decides in the main process, and
+  the view sends the order as `done`. A selected agent has **Model and effort**,
   which restarts it on another model or effort, and a chat, talk or role agent
   has **Stop**, or **Remove** once stopped. A selected chat also has
   **Rename**, and a double click on a chat's name does the same: the name turns
@@ -1702,7 +1703,14 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
   the top of that area, so it closes again without scrolling back. An open
   Done keeps room for that line and about four rows however much runs. The
-  scroll positions are kept while the list updates. Messages about missing
+  scroll positions are kept while the list updates. Scrolled down, Done keeps
+  its place on screen (#170): when one finishes and comes in on top, or what
+  runs above grows or shrinks, the rows in view don't move, and only the
+  "Done (N)" count and the top of the list change. At its top, the one that
+  finished shows there. The window's own scroll anchoring is off for Done,
+  because it keeps rows still within Done but not when Done itself moves:
+  the pure `keptScrollTop` decides how far to scroll from where the rows in
+  view were just before the change. Messages about missing
   tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with

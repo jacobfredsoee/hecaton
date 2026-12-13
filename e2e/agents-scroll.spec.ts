@@ -1,6 +1,6 @@
 // The agents pane scrolls in its own areas (#150): Done fills the room left
-// below what runs and scrolls on its own, oldest first, and nothing in the
-// pane is ever drawn outside it.
+// below what runs and scrolls on its own, newest first (#170), and nothing in
+// the pane is ever drawn outside it.
 
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -50,6 +50,20 @@ async function box(locator: Locator): Promise<{ top: number; bottom: number; hei
   return { top: found.y, bottom: found.y + found.height, height: found.height }
 }
 
+/** The chats in view in an open Done, under its "Done (N)" line, and how far down the window each is. */
+function rowsInView(done: Locator) {
+  return done.evaluate((element) => {
+    const area = element.getBoundingClientRect()
+    const top = element.querySelector('summary')?.getBoundingClientRect().bottom ?? area.top
+    return [...element.querySelectorAll('ul[aria-label="Done"] > li')].flatMap((row) => {
+      const box = row.getBoundingClientRect()
+      return box.bottom > top && box.top < area.bottom
+        ? [{ label: row.querySelector('.agent-label')?.textContent, top: box.top }]
+        : []
+    })
+  })
+}
+
 /** How far an element's content reaches past its box, and how far it is scrolled. */
 function scrolling(locator: Locator) {
   return locator.evaluate((element) => ({
@@ -72,17 +86,19 @@ async function expectInsidePane(page: Page): Promise<void> {
   }
 }
 
-test('Done scrolls on its own, oldest first, and keeps its place while the list updates', async () => {
+test('Done scrolls on its own, newest first, and keeps its place while the list updates', async () => {
   const base = tempFolder('hecaton-done-scroll-')
   const folder = join(base.path, PROJECT)
   mkdirSync(folder)
   const scenario = createFakeScenario()
   // 32 chats stopped while the app was closed: each is sorted by when it
-  // started, chat 32 first. And one that runs.
+  // started, chat 1 first. And two that run.
   seed(scenario, [
     ...Array.from({ length: 32 }, (_, i) => chat(i + 1, folder, 10_000 - i * 100, false)),
-    chat(40, folder, 20_000, true)
+    chat(40, folder, 20_000, true),
+    chat(41, folder, 20_100, true)
   ])
+  const id = (n: number) => (0xc0000000 + n).toString(16).slice(-8)
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, folder)
@@ -99,12 +115,12 @@ test('Done scrolls on its own, oldest first, and keeps its place while the list 
     await summary.click()
     const list = pane.getByRole('list', { name: 'Done' })
     const rows = list.getByRole('button', { name: /^Chat \d+/ })
-    await expect(rows).toHaveCount(32)
-    expect(
-      await rows.evaluateAll((buttons) =>
+    const labels = () =>
+      rows.evaluateAll((buttons) =>
         buttons.map((b) => b.querySelector('.agent-label')?.textContent)
       )
-    ).toEqual(Array.from({ length: 32 }, (_, i) => `Chat ${32 - i}`))
+    await expect(rows).toHaveCount(32)
+    expect(await labels()).toEqual(Array.from({ length: 32 }, (_, i) => `Chat ${i + 1}`))
     await expectInsidePane(page)
     // What runs stays in view.
     await expect(pane.getByRole('button', { name: /^Chat 40/ })).toBeInViewport()
@@ -120,12 +136,31 @@ test('Done scrolls on its own, oldest first, and keeps its place while the list 
     // An update to the list keeps the place.
     const middle = Math.round(overflow / 2)
     await done.evaluate((element, top) => (element.scrollTop = top), middle)
-    scenario.updateSession((0xc0000000 + 40).toString(16).slice(-8), {
-      status: 'busy',
-      state: 'working'
-    })
+    scenario.updateSession(id(40), { status: 'busy', state: 'working' })
     await expect(pane.getByRole('button', { name: /^Chat 40/ })).toContainText('working')
     expect((await scrolling(done)).scrollTop).toBe(middle)
+
+    // One that finishes while Done is scrolled down goes on top, and the
+    // rows in view stay where they are.
+    const inView = await rowsInView(done)
+    expect(inView.length).toBeGreaterThan(2)
+    expect(inView[0]?.label).not.toBe('Chat 1')
+    scenario.updateSession(id(40), { status: undefined, state: 'done' })
+    await expect(summary).toHaveText('Done (33)')
+    expect((await labels())[0]).toBe('Chat 40')
+    const after = await rowsInView(done)
+    expect(after.map((row) => row.label)).toEqual(inView.map((row) => row.label))
+    after.forEach((row, i) => expect(row.top).toBeCloseTo(inView[i]!.top, 0))
+    await expect(list.getByRole('button', { name: /^Chat 40/ })).not.toBeInViewport()
+
+    // At the top of Done, one that finishes shows on top.
+    await done.evaluate((element) => (element.scrollTop = 0))
+    scenario.updateSession(id(41), { status: undefined, state: 'done' })
+    await expect(summary).toHaveText('Done (34)')
+    expect((await labels()).slice(0, 3)).toEqual(['Chat 41', 'Chat 40', 'Chat 1'])
+    expect((await scrolling(done)).scrollTop).toBe(0)
+    await expect(list.getByRole('button', { name: /^Chat 41/ })).toBeInViewport()
+    await expectInsidePane(page)
     await app.close()
   } finally {
     base.cleanup()

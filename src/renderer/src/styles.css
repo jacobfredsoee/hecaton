@@ -1620,12 +1620,15 @@ body,
 
 /*
  * Opened, it keeps room for its "Done (N)" line (27 px) and about four rows,
- * however much runs: a stopped agent with its Restart is 59 px.
+ * however much runs: a stopped agent with its Restart is 59 px. The window's
+ * own scroll anchoring is off: it keeps rows still within Done but not when
+ * Done itself moves, so DoneArea keeps the rows in view still on screen (#170).
  */
 .agents-done[open] {
   flex: 1 1 0;
   min-height: 264px;
   overflow-y: auto;
+  overflow-anchor: none;
 }
 
 /* The "Done (N)" line stays at the top of Done while the list scrolls under it. */
