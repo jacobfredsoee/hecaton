@@ -62,17 +62,14 @@
   --space-3: 12px;
   --space-4: 16px;
   /*
-   * The width of an agent type's column in the agent bar: its icon, and its
-   * Model and Effort under it (#141).
+   * The side of every emblem button's square (#154, #165), name included: an
+   * agent type's icon and the keep-awake toggle. It is the width of an agent
+   * type's column too, so the icon and its Model and Effort under it are one
+   * column of one width (#165). "Keep awake", "Default model" and "Default
+   * effort" fit in it on one line at 11 px, with their padding. If one ever
+   * does not, this grows for all of them.
    */
-  --agent-column-width: 128px;
-  /*
-   * The side of every emblem button's square (#154), name included: an agent
-   * type's icon and the keep-awake toggle. Just big enough for "Keep awake"
-   * on one line at 11 px, and as tall as the button was before, so the bar
-   * does not grow.
-   */
-  --bar-icon-size: 68px;
+  --bar-icon-size: 104px;
   accent-color: var(--accent);
   font-family:
     system-ui,
@@ -278,30 +275,24 @@ body,
 }
 
 /*
- * An agent type's column (#141): its icon, then Model and Effort, each label
- * close to its field. The field takes what the label leaves of the column.
+ * An agent type's column (#141, #165): its icon, then its Model and Effort
+ * fields, with no labels. All three take the column's whole width, the
+ * icon's, so their left and right edges are in line.
  */
 .agent-type {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  width: var(--agent-column-width);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  width: var(--bar-icon-size);
   font-size: 11px;
 }
 
 /*
- * The icon is centred above its choices (#154), and further from them (8 px,
- * with the row gap) than they are from each other (4 px).
+ * The icon is further from its choices (8 px, with the row gap) than they are
+ * from each other (4 px).
  */
 .agent-type > .emblem-button {
-  grid-column: 1 / -1;
-  justify-self: center;
   margin-bottom: var(--space-1);
-}
-
-.agent-type label {
-  color: var(--text-muted);
 }
 
 .agent-type input,
@@ -330,14 +321,17 @@ body,
  * An emblem button (#131, #141): an agent type's icon, or the keep-awake
  * toggle. The app icon's purple tile with an emblem drawn on it in the app
  * icon's colours, and its name under it. Every emblem button is the same
- * square (#154): the emblem's square drawing takes what the name leaves.
+ * square (#154): the emblem's square drawing takes what the name leaves. It
+ * has 8 px of room inside on every side, and 4 px between the drawing and the
+ * name (#165).
  */
 .emblem-button {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-1);
   width: var(--bar-icon-size);
   height: var(--bar-icon-size);
-  padding: 0 0 var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: linear-gradient(var(--emblem-tile-top), var(--emblem-tile-bottom));
@@ -360,7 +354,8 @@ body,
 
 /*
  * The name: small, on one line, in the emblem's cream, which reaches 4.5:1 on
- * the tile. It has the button's whole width, so "Keep awake" fits (#154).
+ * the tile. It has the button's width inside its padding, where "Keep awake"
+ * fits (#154, #165).
  */
 .emblem-name {
   display: block;
@@ -422,9 +417,9 @@ body,
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
   border: 2px solid transparent;
   border-top-color: var(--tile-ring);
   border-radius: 50%;

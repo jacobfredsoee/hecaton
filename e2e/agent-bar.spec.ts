@@ -5,9 +5,34 @@ import { AGENT_TYPES } from '../src/shared/agent-types'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentBar, textOverflow } from './pair-setup'
+import { addProject, agentBar, textEdges, textOverflow } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
+
+/** The side of the icon's square, and the width of its column (#165). */
+const ICON_SIZE = 104
+
+// The window's own objects, as types only: evaluate callbacks run inside the window.
+interface FieldWindow {
+  getComputedStyle(
+    element: unknown,
+    pseudo?: string
+  ): {
+    color: string
+    fontWeight: string
+    fontSize: string
+    fontFamily: string
+    paddingLeft: string
+    paddingRight: string
+  }
+  document: {
+    body: { append(node: unknown): void }
+    createElement(tag: 'span'): { style: { color: string }; remove(): void }
+    createElement(tag: 'canvas'): {
+      getContext(kind: '2d'): { font: string; measureText(text: string): { width: number } }
+    }
+  }
+}
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
@@ -23,6 +48,51 @@ async function boxOf(
   const box = await locator.boundingBox()
   if (!box) throw new Error('Not on screen')
   return box
+}
+
+/**
+ * How much wider an input's placeholder is than the room it has in the input,
+ * in pixels: 0 or less when it fits without being cut (#165).
+ */
+async function placeholderOverflow(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const window = globalThis as unknown as FieldWindow
+    const style = window.getComputedStyle(element)
+    const context = window.document.createElement('canvas').getContext('2d')
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const { clientWidth, placeholder } = element as { clientWidth: number; placeholder: string }
+    const room = clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    return context.measureText(placeholder).width - room
+  })
+}
+
+/**
+ * How much wider a select would be at the width its widest choice and its
+ * arrow need, in pixels: 0 or less when every choice fits without being cut
+ * (#165).
+ */
+async function selectOverflow(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const select = element as unknown as { style: { width: string }; offsetWidth: number }
+    const width = select.offsetWidth
+    select.style.width = 'max-content'
+    const needed = select.offsetWidth
+    select.style.width = ''
+    return needed - width
+  })
+}
+
+/** The colour a variable such as `--text-muted` gives, as the window writes a computed colour. */
+async function variableColour(page: Page, variable: string): Promise<string> {
+  return page.evaluate((name) => {
+    const window = globalThis as unknown as FieldWindow
+    const probe = window.document.createElement('span')
+    probe.style.color = `var(${name})`
+    window.document.body.append(probe)
+    const colour = window.getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, variable)
 }
 
 /** The `claude --bg` calls that started a session, in order. */
@@ -77,21 +147,23 @@ test('starts a chat with one click, on the model and effort chosen under the ico
       'Generalist\nStarts a chat with no role.\nStarts on the model and effort chosen below.'
     )
 
-    // #154: the icon is a square of about 68 px, centred above the Model and
-    // Effort under it, which keep the column's width.
+    // #165: the icon is a square of 104 px, and the Model and Effort fields
+    // under it, with no labels, are as wide as it: one column of one width,
+    // with their left and right edges in line.
+    await expect(bar.locator('label')).toHaveCount(0)
     const iconBox = await boxOf(icon)
-    const labels = await Promise.all(
-      ['Model', 'Effort'].map((name) => boxOf(bar.locator('label', { hasText: name })))
-    )
-    const choices = await Promise.all([boxOf(model), boxOf(effort)])
-    const left = Math.min(...labels.map((box) => box.x))
-    const right = Math.max(...choices.map((box) => box.x + box.width))
-    const top = Math.min(...[...labels, ...choices].map((box) => box.y))
+    const [modelBox, effortBox] = await Promise.all([boxOf(model), boxOf(effort)])
     expect(iconBox.width).toBeCloseTo(iconBox.height, 0)
-    expect(iconBox.height).toBeCloseTo(68, 0)
-    expect(right - left).toBeCloseTo(128, 0)
-    expect(iconBox.x + iconBox.width / 2).toBeCloseTo((left + right) / 2, 0)
-    expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(top)
+    expect(iconBox.height).toBeCloseTo(ICON_SIZE, 0)
+    for (const field of [modelBox, effortBox]) {
+      expect(field.x).toBeCloseTo(iconBox.x, 0)
+      expect(field.x + field.width).toBeCloseTo(iconBox.x + iconBox.width, 0)
+    }
+    // Each field is still named, for a screen reader and in its tooltip.
+    await expect(model).toHaveAccessibleName('Model')
+    await expect(model).toHaveAttribute('title', 'Model')
+    await expect(effort).toHaveAccessibleName('Effort')
+    await expect(effort).toHaveAttribute('title', 'Effort')
 
     // #154: its drawing is square too, centred in it, with one picture and no
     // arms or hands.
@@ -116,32 +188,52 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(name).toHaveCSS('font-size', '11px')
     await expect(name).toHaveCSS('white-space', 'nowrap')
     expect(await textOverflow(name)).toBeLessThanOrEqual(0)
+    // #165: room inside the square. The drawing is at least 8 px below its
+    // top, 4 px above the name, and the name's own text is at least 8 px from
+    // its left and right edges.
+    expect(drawing.y - iconBox.y).toBeGreaterThanOrEqual(8)
+    expect(nameBox.y - (drawing.y + drawing.height)).toBeCloseTo(4, 0)
+    const nameText = await textEdges(name)
+    expect(nameText.left - iconBox.x).toBeGreaterThanOrEqual(8)
+    expect(iconBox.x + iconBox.width - nameText.right).toBeGreaterThanOrEqual(8)
 
     // #141: room in the column, on a 4 px grid. 8 px from the icon to the
-    // Model field, 4 px from it to the Effort field, 8 px from a label to its
-    // field, and the fields keep their 18 px.
-    const [modelBox, effortBox] = choices
-    if (!modelBox || !effortBox) throw new Error('No Model or Effort')
+    // Model field, 4 px from it to the Effort field, and the fields keep their
+    // 18 px.
     expect(modelBox.y - (iconBox.y + iconBox.height)).toBeCloseTo(8, 0)
     expect(effortBox.y - (modelBox.y + modelBox.height)).toBeCloseTo(4, 0)
-    expect(modelBox.x - Math.max(...labels.map((box) => box.x + box.width))).toBeCloseTo(8, 0)
     expect(modelBox.height).toBeCloseTo(18, 0)
     expect(effortBox.height).toBeCloseTo(18, 0)
     // The bar's padding: 8 px above the icon, 12 px left of its column.
     const barBox = await boxOf(bar)
     expect(iconBox.y - barBox.y).toBeCloseTo(8, 0)
-    expect(left - barBox.x).toBeCloseTo(12, 0)
+    expect(iconBox.x - barBox.x).toBeCloseTo(12, 0)
 
-    // A new project starts on Default and Default.
+    // A new project starts on Default and Default. With no labels, the
+    // fields say what they are: "Default model" and "Default effort" (#165).
     await addProject(app, page, base.path)
     await expect(icon).toBeEnabled()
     await expect(model).toHaveValue('')
-    await expect(model).toHaveAttribute('placeholder', 'Default')
+    await expect(model).toHaveAttribute('placeholder', 'Default model')
     await expect(effort).toHaveValue('')
-    await expect(effort.locator('option:checked')).toHaveText('Default')
+    await expect(effort.locator('option:checked')).toHaveText('Default effort')
+    // The placeholder is muted text, which reaches 4.5:1 on the field's
+    // background in light and dark (palette.test.ts).
+    expect(
+      await model.evaluate(
+        (element) =>
+          (globalThis as unknown as FieldWindow).getComputedStyle(element, '::placeholder').color
+      )
+    ).toBe(await variableColour(page, '--text-muted'))
+    // Both fit in the column, the select with its arrow, and are not cut. The
+    // bar is drawn for macOS's font; CI runs on Linux, in a wider font.
+    if (process.platform === 'darwin') {
+      expect(await placeholderOverflow(model)).toBeLessThanOrEqual(0)
+      expect(await selectOverflow(effort)).toBeLessThanOrEqual(0)
+    }
     // Claude Code's five effort levels, after Default.
     await expect(effort.locator('option')).toHaveText([
-      'Default',
+      'Default effort',
       'low',
       'medium',
       'high',

@@ -5,9 +5,13 @@ interface EffortSelectProps {
   id: string
   /** A level, or null for the default. */
   value: Effort | null
-  /** What the first choice, the default, says: Default, or the role file's effort. */
+  /** What the first choice, the default, says: Default, Default effort, or the role file's effort. */
   defaultLabel: string
   onChange(value: Effort | null): void
+  /**
+   * For a field with no visible label, such as in the agent bar (#165): its
+   * accessible name and its tooltip.
+   */
   label?: string
   disabled?: boolean
 }
@@ -26,6 +30,7 @@ export function EffortSelect({
       id={id}
       value={value ?? ''}
       aria-label={label}
+      title={label}
       disabled={disabled}
       onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}
     >
