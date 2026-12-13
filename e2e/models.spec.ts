@@ -18,7 +18,7 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     await addProject(app, page, work)
     const pane = page.getByRole('region', { name: 'Agents' })
 
-    // A chat on a model chosen under the agent bar's New chat icon (#139).
+    // A chat on a model chosen under the agent bar's Generalist icon (#139).
     await agentBar(page).getByLabel('Model').fill('opus')
     await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })

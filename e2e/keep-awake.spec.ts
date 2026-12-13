@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
+import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
 import { launchApp } from './launch'
+import { textOverflow } from './pair-setup'
 
 // #114: the keep-awake toggle at the right end of the agent bar. The fake
 // caffeinate in test/fakes/bin/ stands in for the real one, so a test run never
@@ -19,7 +20,11 @@ interface HecatonWindow {
 
 // `window.getComputedStyle`, as a type only, for the same reason.
 interface StyleWindow {
-  getComputedStyle(element: unknown): { borderTopColor: string }
+  getComputedStyle(element: unknown): { borderTopColor: string; color: string }
+  document: {
+    body: { append(node: unknown): void }
+    createElement(tag: 'span'): { style: { color: string }; remove(): void }
+  }
 }
 
 function toggle(page: Page) {
@@ -40,6 +45,19 @@ async function outline(page: Page): Promise<string> {
   return toggle(page).evaluate(
     (element) => (globalThis as unknown as StyleWindow).getComputedStyle(element).borderTopColor
   )
+}
+
+/** The colour a `--emblem-<paint>` variable gives, as the window writes a computed colour. */
+async function paintColour(page: Page, paint: string): Promise<string> {
+  return page.evaluate((variable) => {
+    const window = globalThis as unknown as StyleWindow
+    const probe = window.document.createElement('span')
+    probe.style.color = `var(${variable})`
+    window.document.body.append(probe)
+    const colour = window.getComputedStyle(probe).color
+    probe.remove()
+    return colour
+  }, `--emblem-${paint}`)
 }
 
 /** keep-awake.json as the app saved it. */
@@ -69,34 +87,57 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     await expect(button).toBeEnabled()
     await expect(button).toHaveAttribute('aria-pressed', 'false')
     await expect(button).toHaveAttribute('title', TOOLTIP_OFF)
-    // Off is an empty cup with no steam.
-    await expect(button.locator('svg path')).toHaveCount(KEEP_AWAKE_EMBLEMS.off.charge.length)
+    // #154: off is a grey, empty cup with no steam. It is not dimmed, and its
+    // name stays cream: it can be clicked, so it does not look disabled.
+    const paths = button.locator('svg path')
+    await expect(paths).toHaveCount(KEEP_AWAKE_EMBLEMS.off.charge.length)
+    const grey = await paintColour(page, KEEP_AWAKE_CUP_PAINT.off)
+    const gold = await paintColour(page, KEEP_AWAKE_CUP_PAINT.on)
+    expect(grey).not.toBe(gold)
+    await expect(paths.first()).toHaveCSS('fill', grey)
+    await expect(button).toHaveCSS('opacity', '1')
+    await expect(button).toHaveCSS('filter', 'none')
+    await expect(button.getByText('Keep awake', { exact: true })).toHaveCSS(
+      'color',
+      await paintColour(page, 'cream')
+    )
     const outlineOff = await outline(page)
     expect(scenario.caffeinates()).toEqual([])
     expect(saved(userDataDir)).toBe('no file')
 
-    // #141: drawn like the general-purpose icon. It is as wide and as tall,
-    // its top is in line with it, and it shows its name under its emblem.
-    const chat = await boxOf(
-      page.getByRole('region', { name: 'Agent bar' }).getByRole('button', { name: 'New chat' })
+    // #141, #154: drawn like Generalist. Both are squares of the same size,
+    // their tops in line, with no arms, and it shows its name under its emblem.
+    const generalist = await boxOf(
+      page.getByRole('region', { name: 'Agent bar' }).getByRole('button', { name: 'Generalist' })
     )
     const own = await boxOf(button)
-    expect(own.width).toBeCloseTo(chat.width, 0)
-    expect(own.height).toBeCloseTo(chat.height, 0)
-    expect(own.y).toBeCloseTo(chat.y, 0)
+    expect(own.width).toBeCloseTo(own.height, 0)
+    expect(generalist.width).toBeCloseTo(generalist.height, 0)
+    expect(own.width).toBeCloseTo(generalist.width, 0)
+    expect(own.height).toBeCloseTo(generalist.height, 0)
+    expect(own.y).toBeCloseTo(generalist.y, 0)
+    await expect(button.locator('svg line, svg circle')).toHaveCount(0)
     await expect(button).toHaveAccessibleName('Keep awake')
-    await expect(button.getByText('Keep awake', { exact: true })).toBeVisible()
+    const name = button.getByText('Keep awake', { exact: true })
+    await expect(name).toBeVisible()
+    // On one line, not cut. The toggle is only ever shown on macOS, so its
+    // name has to fit in macOS's font. CI shows it on Linux, in a wider font.
+    if (process.platform === 'darwin') expect(await textOverflow(name)).toBeLessThanOrEqual(0)
 
     // On: caffeinate runs, ending with the app, and the toggle is kept on.
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(button).toHaveAttribute('title', TOOLTIP_ON)
-    // On is a full cup with steam: a different shape, not only a colour. It
-    // has its own outline too, without hovering, and keeps its name.
+    // On is a gold, full cup with steam: a different shape, not only a
+    // colour. It has its own outline too, without hovering, and keeps its name.
     expect(KEEP_AWAKE_EMBLEMS.on.charge.length).toBeGreaterThan(
       KEEP_AWAKE_EMBLEMS.off.charge.length
     )
-    await expect(button.locator('svg path')).toHaveCount(KEEP_AWAKE_EMBLEMS.on.charge.length)
+    await expect(paths).toHaveCount(KEEP_AWAKE_EMBLEMS.on.charge.length)
+    await expect(paths.first()).toHaveCSS('fill', gold)
+    // #154: the steam, drawn last, has room above it: it does not touch the top of the tile.
+    const steam = await boxOf(paths.last())
+    expect(steam.y - own.y).toBeGreaterThanOrEqual(6)
     expect(await outline(page)).not.toBe(outlineOff)
     await expect(button).toHaveAccessibleName('Keep awake')
     // The fake lists itself once its script runs, a moment after it started.
@@ -166,7 +207,7 @@ test('is hidden where the computer cannot be kept awake', async () => {
   try {
     const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_KEEP_AWAKE: '0' } })
     const bar = page.getByRole('region', { name: 'Agent bar' })
-    await expect(bar.getByRole('button', { name: 'New chat' })).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Generalist' })).toBeVisible()
     // Let the window hear from the main process before checking that it is not there.
     await expect
       .poll(() =>
