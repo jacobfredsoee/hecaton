@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import appIcon from '../../../../build/icon.svg?raw'
 import { AGENT_TYPES } from '../../../shared/agent-types'
-import { CUP, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
+import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
 import styles from '../styles.css?raw'
 import { contrastRatio } from './contrast'
 import {
   CONTRAST_RULES,
+  EMBLEM_CUP,
   EMBLEM_MAIN,
   EMBLEM_NAME,
   EMBLEM_TILE,
@@ -97,9 +98,10 @@ describe('light mode (#157)', () => {
     expect(colorSchemes(styles)).toEqual({ dark: 'dark', light: 'light' })
   })
 
-  it("keeps the emblems in the app icon's colours: the same values as in dark mode", () => {
+  it("keeps the emblems' colours, the app icon's and the grey cup's: the same values as in dark mode", () => {
     const emblems = [...variables.keys()].filter((name) => name.startsWith('--emblem-'))
-    expect(emblems.length).toBeGreaterThanOrEqual(9)
+    expect(emblems.length).toBeGreaterThanOrEqual(7)
+    expect(emblems).toContain('--emblem-grey')
     for (const name of emblems) expect(light.get(name), name).toBe(variables.get(name))
     // So is the ring drawn on their tile, which is the same in both modes.
     expect(light.get('--tile-ring')).toBe(variables.get('--tile-ring'))
@@ -145,15 +147,24 @@ describe("the agent types' emblems (#131)", () => {
     }
   )
 
-  // #141: the keep-awake toggle is an emblem too. Its cup is its main colour.
-  it.each(EMBLEM_TILE)(
-    "draw the keep-awake cup's main colour at 3:1 or more on the button's background, %s",
-    (tile) => {
-      expect(CUP.fill).toBeDefined()
-      const cup = colour(`--emblem-${CUP.fill ?? ''}`)
-      expect(contrastRatio(cup, colour(tile))).toBeGreaterThanOrEqual(LINE_MINIMUM)
+  // #154: the keep-awake cup is grey when off and gold when on. Either way it
+  // is the toggle's picture, so it must be seen on the tile.
+  it.each(
+    (['off', 'on'] as const).flatMap((state) => EMBLEM_TILE.map((tile) => [state, tile] as const))
+  )(
+    "draw the keep-awake cup, when %s, at 3:1 or more on the button's background, %s",
+    (state, tile) => {
+      const cup = `--emblem-${KEEP_AWAKE_CUP_PAINT[state]}`
+      expect(cup).toBe(EMBLEM_CUP[state])
+      expect(contrastRatio(colour(cup), colour(tile))).toBeGreaterThanOrEqual(LINE_MINIMUM)
     }
   )
+
+  it('draw the off cup in a grey of its own, not the cream or the gold', () => {
+    const grey = colour(EMBLEM_CUP.off).toLowerCase()
+    expect(grey).not.toBe(colour(EMBLEM_MAIN).toLowerCase())
+    expect(grey).not.toBe(colour(EMBLEM_CUP.on).toLowerCase())
+  })
 
   it("outline a toggle that is on in a line colour, at 3:1 or more on the agent bar's background", () => {
     // The on outline is --accent, which every surface is already checked for.
@@ -162,11 +173,15 @@ describe("the agent types' emblems (#131)", () => {
     expect(contrastRatio(colour(outline), colour('--bg-bar'))).toBeGreaterThanOrEqual(LINE_MINIMUM)
   })
 
-  it("are drawn in the app icon's colours", () => {
+  it("are drawn in the app icon's colours, but for the grey of the off cup", () => {
+    // The glow is the gold, faded. The grey is not in the app icon (#154).
     const emblemColours = [...variables]
-      .filter(([name]) => name.startsWith('--emblem-') && name !== '--emblem-glow')
+      .filter(
+        ([name]) =>
+          name.startsWith('--emblem-') && name !== '--emblem-glow' && name !== EMBLEM_CUP.off
+      )
       .map(([, value]) => value.toLowerCase())
-    expect(emblemColours.length).toBeGreaterThanOrEqual(8)
+    expect(emblemColours.length).toBeGreaterThanOrEqual(5)
     for (const value of emblemColours) expect(appIcon.toLowerCase()).toContain(`"${value}"`)
   })
 
@@ -179,15 +194,8 @@ describe("the agent types' emblems (#131)", () => {
     const paints = emblems
       .flatMap((emblem) => emblem.charge.flatMap((shape) => [shape.fill, shape.line?.paint]))
       .filter((paint) => paint !== undefined)
-    // The arms, the hands and the tile are drawn the same for every type.
-    const used = [
-      ...EMBLEM_TILE,
-      '--emblem-arm-from',
-      '--emblem-arm-to',
-      '--emblem-hand',
-      '--emblem-glow',
-      ...paints.map((paint) => `--emblem-${paint}`)
-    ]
+    // The tile and the hover glow are the same for every emblem.
+    const used = [...EMBLEM_TILE, '--emblem-glow', ...paints.map((paint) => `--emblem-${paint}`)]
     for (const name of used) expect(variables.has(name), name).toBe(true)
   })
 })

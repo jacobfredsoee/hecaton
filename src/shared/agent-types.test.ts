@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  AGENT_TYPE_IDS,
-  AGENT_TYPES,
-  EMBLEM_ARM_WIDTH,
-  EMBLEM_HAND_RADIUS,
-  EMBLEM_VIEW_BOX,
-  FANNED_ARMS
-} from './agent-types'
+import { AGENT_TYPE_IDS, AGENT_TYPES, EMBLEM_VIEW_BOX } from './agent-types'
 
 const TYPES = AGENT_TYPES.map((type) => [type.id, type] as const)
 
@@ -31,11 +24,11 @@ describe('the agent types of the agent bar (#113)', () => {
     expect(new Set(AGENT_TYPES.map((type) => type.name)).size).toBe(AGENT_TYPES.length)
   })
 
-  it('starts with general purpose: a chat, named so it matches the "Chat N" it adds', () => {
+  it('starts with Generalist: a chat with no role, under the id its choices are kept by', () => {
     expect(AGENT_TYPES[0]).toMatchObject({
       id: 'general',
-      name: 'New chat',
-      description: 'General purpose, no role.',
+      name: 'Generalist',
+      description: 'Starts a chat with no role.',
       starts: { kind: 'chat' }
     })
   })
@@ -45,44 +38,22 @@ describe('the agent types of the agent bar (#113)', () => {
   })
 })
 
-describe("the agent types' emblems, in the app icon's style (#131)", () => {
+describe("the agent types' emblems, in the app icon's style (#131, #154)", () => {
+  it('draws every emblem in a square', () => {
+    const [x, y, width, height] = EMBLEM_VIEW_BOX.split(' ').map(Number)
+    expect([x, y]).toEqual([0, 0])
+    expect(width).toBe(height)
+  })
+
   it.each(TYPES)(
-    '%s is drawn as the others are: the same shape, with the arms of the app icon',
+    '%s is drawn as the others are: one picture in the square, with no arms',
     (_, type) => {
       expect(type.icon.viewBox).toBe(EMBLEM_VIEW_BOX)
-      expect(type.icon.arms.length).toBeGreaterThan(0)
+      expect(Object.keys(type.icon).sort()).toEqual(['charge', 'viewBox'])
     }
   )
 
-  it.each(TYPES)(
-    '%s has every hand inside its drawing, not cut by the edge of the button',
-    (_, type) => {
-      const [, , width = 0, height = 0] = type.icon.viewBox.split(' ').map(Number)
-      for (const { from, hand } of type.icon.arms) {
-        for (const [x, y] of [from, hand]) {
-          expect(x).toBeGreaterThanOrEqual(EMBLEM_HAND_RADIUS)
-          expect(x).toBeLessThanOrEqual(width - EMBLEM_HAND_RADIUS)
-          expect(y).toBeGreaterThanOrEqual(EMBLEM_HAND_RADIUS)
-          expect(y).toBeLessThanOrEqual(height - EMBLEM_HAND_RADIUS)
-        }
-      }
-    }
-  )
-
-  it('has hands bigger than the arms are wide, as in the app icon', () => {
-    expect(EMBLEM_HAND_RADIUS * 2).toBeGreaterThan(EMBLEM_ARM_WIDTH)
-  })
-
-  it('fans the arms out to both sides alike, as the app icon does', () => {
-    const [, , width = 0] = EMBLEM_VIEW_BOX.split(' ').map(Number)
-    const hands = FANNED_ARMS.map(({ hand }) => `${hand[0].toFixed(1)} ${hand[1].toFixed(1)}`)
-    const mirrored = FANNED_ARMS.map(
-      ({ hand }) => `${(width - hand[0]).toFixed(1)} ${hand[1].toFixed(1)}`
-    )
-    expect(new Set(mirrored)).toEqual(new Set(hands))
-  })
-
-  it('starts general purpose with a speech bubble: a filled charge with a line in front', () => {
+  it('starts Generalist with a speech bubble: a filled charge with a line in front', () => {
     const [bubble, plus] = AGENT_TYPES[0].icon.charge
     expect(bubble).toMatchObject({ fill: 'cream', line: { paint: 'gold' } })
     expect(plus).toMatchObject({ line: { paint: 'ink' } })

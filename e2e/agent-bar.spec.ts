@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { AGENT_TYPES } from '../src/shared/agent-types'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentBar } from './pair-setup'
+import { addProject, agentBar, textOverflow } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
 
@@ -62,7 +63,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const first = await launchApp({ scenario })
     const { app, page } = first
     const bar = agentBar(page)
-    const icon = bar.getByRole('button', { name: 'New chat' })
+    const icon = bar.getByRole('button', { name: 'Generalist' })
     const model = bar.getByLabel('Model')
     const effort = bar.getByLabel('Effort')
 
@@ -70,14 +71,14 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(icon).toBeDisabled()
     await expect(model).toBeDisabled()
     await expect(effort).toBeDisabled()
+    // #154: the tooltip says what it starts.
     await expect(icon).toHaveAttribute(
       'title',
-      'New chat\nGeneral purpose, no role. Starts on the model and effort chosen below.'
+      'Generalist\nStarts a chat with no role.\nStarts on the model and effort chosen below.'
     )
 
-    // #131: the icon and the Model and Effort under it are one column. The
-    // icon is as wide as the two choices with their labels, and at least as
-    // tall as the two of them, and its drawing is as wide as it.
+    // #154: the icon is a square of about 68 px, centred above the Model and
+    // Effort under it, which keep the column's width.
     const iconBox = await boxOf(icon)
     const labels = await Promise.all(
       ['Model', 'Effort'].map((name) => boxOf(bar.locator('label', { hasText: name })))
@@ -86,20 +87,24 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const left = Math.min(...labels.map((box) => box.x))
     const right = Math.max(...choices.map((box) => box.x + box.width))
     const top = Math.min(...[...labels, ...choices].map((box) => box.y))
-    const bottom = Math.max(...[...labels, ...choices].map((box) => box.y + box.height))
-    expect(iconBox.x).toBeCloseTo(left, 0)
-    expect(iconBox.x + iconBox.width).toBeCloseTo(right, 0)
-    expect(iconBox.height).toBeGreaterThanOrEqual(bottom - top)
+    expect(iconBox.width).toBeCloseTo(iconBox.height, 0)
+    expect(iconBox.height).toBeCloseTo(68, 0)
+    expect(right - left).toBeCloseTo(128, 0)
+    expect(iconBox.x + iconBox.width / 2).toBeCloseTo((left + right) / 2, 0)
     expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(top)
+
+    // #154: its drawing is square too, centred in it, with one picture and no
+    // arms or hands.
     const drawing = await boxOf(icon.locator('svg'))
-    expect(drawing.width).toBeGreaterThan(iconBox.width * 0.95)
-    // #141: the emblem keeps its proportions (its viewBox is 100 by 38).
-    expect(drawing.height / drawing.width).toBeCloseTo(0.38, 2)
+    expect(drawing.width).toBeCloseTo(drawing.height, 0)
+    expect(drawing.x + drawing.width / 2).toBeCloseTo(iconBox.x + iconBox.width / 2, 0)
+    await expect(icon.locator('svg path')).toHaveCount(AGENT_TYPES[0].icon.charge.length)
+    await expect(icon.locator('svg line, svg circle')).toHaveCount(0)
 
     // #141: the type's name is written under the emblem, inside the button,
     // and the button is tall enough for both. It is the button's name too.
-    await expect(icon).toHaveAccessibleName('New chat')
-    const name = icon.getByText('New chat', { exact: true })
+    await expect(icon).toHaveAccessibleName('Generalist')
+    const name = icon.getByText('Generalist', { exact: true })
     await expect(name).toBeVisible()
     const nameBox = await boxOf(name)
     expect(nameBox.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 0.5)
@@ -107,6 +112,10 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(iconBox.x + iconBox.width)
     expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(iconBox.y + iconBox.height)
     expect(iconBox.height).toBeGreaterThanOrEqual(drawing.height + nameBox.height)
+    // #154: on one line at 11 px, and not cut.
+    await expect(name).toHaveCSS('font-size', '11px')
+    await expect(name).toHaveCSS('white-space', 'nowrap')
+    expect(await textOverflow(name)).toBeLessThanOrEqual(0)
 
     // #141: room in the column, on a 4 px grid. 8 px from the icon to the
     // Model field, 4 px from it to the Effort field, 8 px from a label to its
@@ -118,10 +127,10 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     expect(modelBox.x - Math.max(...labels.map((box) => box.x + box.width))).toBeCloseTo(8, 0)
     expect(modelBox.height).toBeCloseTo(18, 0)
     expect(effortBox.height).toBeCloseTo(18, 0)
-    // The bar's padding: 8 px above the icon, 12 px left of it.
+    // The bar's padding: 8 px above the icon, 12 px left of its column.
     const barBox = await boxOf(bar)
     expect(iconBox.y - barBox.y).toBeCloseTo(8, 0)
-    expect(iconBox.x - barBox.x).toBeCloseTo(12, 0)
+    expect(left - barBox.x).toBeCloseTo(12, 0)
 
     // A new project starts on Default and Default.
     await addProject(app, page, base.path)
@@ -207,7 +216,7 @@ test('asks to trust a new folder in a terminal, then starts the chat on the choi
     const pane = agentsPane(page)
 
     await bar.getByLabel('Effort').selectOption('high')
-    await bar.getByRole('button', { name: 'New chat' }).click()
+    await bar.getByRole('button', { name: 'Generalist' }).click()
     const trust = pane.getByRole('button', { name: /Trust this folder/ })
     await expect(trust).toHaveAttribute('data-selected', 'true')
     await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
@@ -245,12 +254,12 @@ test('shows a failed start in the agents pane', async () => {
     // A model that is not one is said there too, and nothing starts.
     await bar.getByLabel('Model').fill('Opus 5')
     await expect(bar.getByLabel('Model')).toHaveAttribute('aria-invalid', 'true')
-    await bar.getByRole('button', { name: 'New chat' }).click()
+    await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('"Opus 5" is not a model.')
     expect(starts(scenario)).toEqual([])
 
     await bar.getByLabel('Model').fill('')
-    await bar.getByRole('button', { name: 'New chat' }).click()
+    await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('Not logged in. Run claude login.')
     expect(starts(scenario)).toHaveLength(1)
     await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)

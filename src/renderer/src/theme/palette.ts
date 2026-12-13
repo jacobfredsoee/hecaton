@@ -68,17 +68,25 @@ export const EMBLEM_MAIN = '--emblem-cream'
 export const EMBLEM_NAME = '--emblem-cream'
 
 /**
- * The parts of an emblem drawn on the tile: the charge, its gold rim, the arms
- * from coral to gold and the hands. Each is a graphic that must be seen, so
- * each reaches 3:1 on the whole tile (WCAG 1.4.11, non-text contrast).
+ * The keep-awake cup (#154): grey when the toggle is off, gold when it is on.
+ * The cup is the toggle's picture, so each must be seen on the tile.
  */
-export const EMBLEM_ON_TILE = [
-  EMBLEM_MAIN,
-  '--emblem-gold',
-  '--emblem-arm-from',
-  '--emblem-arm-to',
-  '--emblem-hand'
-] as const
+export const EMBLEM_CUP = { off: '--emblem-grey', on: '--emblem-gold' } as const
+
+/**
+ * The parts of an emblem drawn on the tile: the charge, such as the cream
+ * bubble with its gold rim, the steam, and the cup in grey or gold. Each is a
+ * graphic that must be seen, so each reaches 3:1 on the whole tile (WCAG
+ * 1.4.11, non-text contrast).
+ */
+export const EMBLEM_ON_TILE = [EMBLEM_MAIN, '--emblem-gold', EMBLEM_CUP.off] as const
+
+/**
+ * The fills the emblem's purple is drawn on: the plus in the cream bubble, and
+ * the coffee, the hole in the handle and the lines between the cup's parts on
+ * the grey or gold cup. Each reaches 3:1 against it.
+ */
+export const EMBLEM_INK_ON = [EMBLEM_MAIN, EMBLEM_CUP.off, EMBLEM_CUP.on] as const
 
 export interface ContrastRule {
   foreground: string
@@ -112,9 +120,12 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
     background,
     minimum: TEXT_MINIMUM
   })),
-  // What is drawn on the cream, such as the plus in the chat's bubble.
-  { foreground: '--emblem-ink', background: EMBLEM_MAIN, minimum: LINE_MINIMUM },
-  // The turning ring drawn on an emblem's tile while it starts.
+  ...EMBLEM_INK_ON.map((background) => ({
+    foreground: '--emblem-ink',
+    background,
+    minimum: LINE_MINIMUM
+  })),
+  // The turning ring drawn on an emblem's tile while it starts (#157).
   ...EMBLEM_TILE.map((background) => ({
     foreground: '--tile-ring',
     background,

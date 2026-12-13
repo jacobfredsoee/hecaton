@@ -29,19 +29,18 @@
   --warning: #e8b37a;
   --success: #81c995;
   /*
-   * The app icon's colours (build/icon.svg), for the agent types' emblems in
-   * the agent bar (#131): the purple tile, the arms from coral to gold, the
-   * hands, the cream of the columns, the gold of the lintel, and the purple
-   * drawn on the cream. --emblem-glow is the gold, faded, for the hover glow.
+   * The app icon's colours (build/icon.svg), for the emblems in the agent bar
+   * (#131): the purple tile, the cream of the columns, the gold of the lintel,
+   * and the purple drawn on them. --emblem-grey is the one colour not in the
+   * app icon: the keep-awake cup when it is off (#154). --emblem-glow is the
+   * gold, faded, for the hover glow.
    */
   --emblem-tile-top: #2d1e49;
   --emblem-tile-bottom: #140d24;
-  --emblem-arm-from: #ff7f50;
-  --emblem-arm-to: #ffd166;
-  --emblem-hand: #ffe2a0;
   --emblem-cream: #f3eee3;
   --emblem-gold: #f2b544;
   --emblem-ink: #2d1e49;
+  --emblem-grey: #9b97a3;
   --emblem-glow: rgb(242 181 68 / 55%);
   /*
    * An emblem button's rim on hover, on the agent bar: the icon's gold here.
@@ -64,9 +63,16 @@
   --space-4: 16px;
   /*
    * The width of an agent type's column in the agent bar: its icon, and its
-   * Model and Effort under it. The keep-awake toggle is as wide (#141).
+   * Model and Effort under it (#141).
    */
   --agent-column-width: 128px;
+  /*
+   * The side of every emblem button's square (#154), name included: an agent
+   * type's icon and the keep-awake toggle. Just big enough for "Keep awake"
+   * on one line at 11 px, and as tall as the button was before, so the bar
+   * does not grow.
+   */
+  --bar-icon-size: 68px;
   accent-color: var(--accent);
   font-family:
     system-ui,
@@ -83,8 +89,9 @@
  * from View > Appearance or the Mac's own setting, and `prefers-color-scheme`
  * follows it; the window holds no state of its own. Every colour variable has
  * a light value here, held to the same limits as the dark ones. The emblems
- * keep the app icon's colours in both modes; only their border, --border, and
- * their rim on hover, --hover-rim, follow the window.
+ * keep their colours, the app icon's and the grey cup's, in both modes; only
+ * their border, --border, and their rim on hover, --hover-rim, follow the
+ * window.
  */
 @media (prefers-color-scheme: light) {
   :root {
@@ -109,15 +116,13 @@
     --on-danger: #ffffff;
     --warning: #7f4500;
     --success: #17672f;
-    /* The app icon's colours, the same as in dark mode */
+    /* The emblems' colours, the same as in dark mode */
     --emblem-tile-top: #2d1e49;
     --emblem-tile-bottom: #140d24;
-    --emblem-arm-from: #ff7f50;
-    --emblem-arm-to: #ffd166;
-    --emblem-hand: #ffe2a0;
     --emblem-cream: #f3eee3;
     --emblem-gold: #f2b544;
     --emblem-ink: #2d1e49;
+    --emblem-grey: #9b97a3;
     --emblem-glow: rgb(242 181 68 / 55%);
     /* A deeper gold, which reaches 3:1 on the light agent bar */
     --hover-rim: #b07200;
@@ -285,9 +290,13 @@ body,
   font-size: 11px;
 }
 
-/* The icon is further from its choices (8 px, with the row gap) than they are from each other (4 px). */
+/*
+ * The icon is centred above its choices (#154), and further from them (8 px,
+ * with the row gap) than they are from each other (4 px).
+ */
 .agent-type > .emblem-button {
   grid-column: 1 / -1;
+  justify-self: center;
   margin-bottom: var(--space-1);
 }
 
@@ -320,12 +329,14 @@ body,
 /*
  * An emblem button (#131, #141): an agent type's icon, or the keep-awake
  * toggle. The app icon's purple tile with an emblem drawn on it in the app
- * icon's colours, as wide as an agent type's column, and its name under it.
- * The emblem keeps its proportions, so every emblem button is the same size.
+ * icon's colours, and its name under it. Every emblem button is the same
+ * square (#154): the emblem's square drawing takes what the name leaves.
  */
 .emblem-button {
-  display: block;
-  width: var(--agent-column-width);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: var(--bar-icon-size);
+  height: var(--bar-icon-size);
   padding: 0 0 var(--space-1);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -336,20 +347,24 @@ body,
 
 .emblem-art {
   position: relative;
-  display: block;
+  display: flex;
+  justify-content: center;
+  min-height: 0;
 }
 
 .emblem-art svg {
   display: block;
-  width: 100%;
-  height: auto;
+  height: 100%;
+  aspect-ratio: 1;
 }
 
-/* The name: small, on one line, in the emblem's cream, which reaches 4.5:1 on the tile. */
+/*
+ * The name: small, on one line, in the emblem's cream, which reaches 4.5:1 on
+ * the tile. It has the button's whole width, so "Keep awake" fits (#154).
+ */
 .emblem-name {
   display: block;
   overflow: hidden;
-  padding: 0 var(--space-1);
   color: var(--emblem-cream);
   font-size: 11px;
   line-height: 14px;

@@ -28,7 +28,8 @@ This layout is created by the first issues. Keep to it.
 
 ## Pre-PR checks
 
-These gate CI. Run them before pushing:
+There is no CI on GitHub (#158), so these checks are the only gate. Run them
+before pushing:
 
 ```sh
 npm ci

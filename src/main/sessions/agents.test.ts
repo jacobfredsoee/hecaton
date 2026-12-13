@@ -257,7 +257,7 @@ describe('AgentService', () => {
     pty.started[0]?.exit({ exitCode: 1, signal: null })
     await vi.waitFor(() =>
       expect(service.view('app').error).toBe(
-        'Claude Code still does not trust /code/app. Choose New chat in the agent bar, to be asked again.'
+        'Claude Code still does not trust /code/app. Choose Generalist in the agent bar, to be asked again.'
       )
     )
     expect(service.view('app').trust).toBeNull()

@@ -1546,8 +1546,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
- [  (chat)  ]                                                     [  (cup)   ]
- [ New chat ]                                                     [Keep awake]
+    [  (chat)  ]                                                  [  (cup)   ]
+    [Generalist]                                                  [Keep awake]
  Model  opus
  Effort high
 -----------+------------------------------------+------------------------------
@@ -1581,10 +1581,13 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   the button, small and on one line, in the emblem's cream (4.5:1 on the
   tile). It is the button's accessible name and the first line of its tooltip
   too, so what you see and what a screen reader says match (#141). For now
-  there is one type: general purpose, named "New chat". It is the way to start
-  a chat (#139): the chat is listed and selected, as "Chat N" until it
-  names itself (#144), a folder not
-  trusted yet is asked about, and a failed start is said in the agents pane.
+  there is one type: general purpose, named "Generalist" (#154). Its tooltip
+  says "Generalist", then "Starts a chat with no role.", then "Starts on the
+  model and effort chosen below." It is the way to start a chat (#139): the
+  chat is listed and selected, as "Chat N" until it names itself (#144) or
+  you give it a name, a folder not trusted yet is asked about, with "Choose
+  Generalist in the agent bar" to be asked again, and a failed start is said
+  in the agents pane. Its key in the kept choices is still `general`.
   While it starts the icon is busy and a second click does nothing; with no
   project it and its choices are disabled. The bar's right end holds toggles
   for the whole app, the first being **Keep awake** (#114, below). The worker,
@@ -1599,21 +1602,22 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   and 16 px between two types and before the toggles.
 - **The type icons (#131)** are drawn in the app icon's style and colours
   (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
-  tile, which is the button's background: the app icon's arms, coral to gold
-  with pale gold hands, fanned out to both sides from behind the middle, and
-  in front of them the type's own picture, its charge, in the cream of the
-  columns and the gold of the lintel. The tile, the arms, the hands, their
-  line weight and the colours are the same for every type, so the types the
-  roles round adds look like one family and differ in the charge. General
-  purpose is a cream speech bubble with a gold rim and a purple plus in it: a
-  new chat, held up by the hundred hands. Each icon's button is as wide as
-  the type's column (`--agent-column-width`), so it and the Model and Effort
-  under it form one column. The emblem keeps its proportions and is as wide
-  as the button, and the name is under it (#141), so the button is taller
-  than the two choices. The bar is taller for it, and the panes start right
-  under it. The colours are variables in `styles.css`, and each part of an
-  emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the button gets a
-  gold rim and a glow. With no project it is grey and dim, name and all, so
+  tile, which is the button's background: one simple picture, its charge, in
+  the cream of the columns, the gold of the lintel and the purple drawn on
+  them. Emblems are square, with one picture and no arms or hands (#154). The
+  tile, the line weight and the colours are the same for every type, so the
+  types the roles round adds look like one family and differ in the picture,
+  one each, with no arms either. Generalist is a cream speech bubble with a
+  gold rim and a purple plus in it: a new chat. Every emblem button is the
+  same square, name included (`--bar-icon-size`, 68 px): about as tall as the
+  button was before, so the bar does not grow, and just big enough that
+  "Generalist" and "Keep awake" fit on one line at 11 px on macOS. The
+  square drawing (48 by 48) takes the height the name leaves, centred, and
+  the name is under it (#141). A type's square sits centred above its Model
+  and Effort, which keep the column's width (`--agent-column-width`), so the
+  three form one column. The colours are variables in `styles.css`, and each
+  part of an emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the
+  button gets a gold rim and a glow. With no project it is grey and dim, name and all, so
   no colour says it can be clicked. While a start runs the emblem dims under
   the turning ring, which is centred on the emblem, not on the name, and
   stands still with reduced motion. The emblems are inline SVG drawn from
@@ -1706,18 +1710,24 @@ the Mac awake, so agents keep working while you are away and the Mac does not
 doze off in the middle of a pair.
 
 - It is a toggle button named "Keep awake", drawn like an agent type's icon
-  (#141): an emblem the size of the general-purpose button, its top in line
-  with it, with no Model or Effort under it. It is in the app icon's style,
-  from the same parts: the purple tile, the fanned arms, and in front of them
-  a coffee cup on a saucer in cream and gold, with the same rounded corners,
-  border and gold hover. Its name, "Keep awake", is under the emblem, on and
-  off. The cup's data is in `shared/keep-awake.ts`.
-- On and off differ in shape, not only in colour: on, the cup is full and
-  steams, and the button has a steady outline in the accent colour, so on is
-  clear without hovering; off, the cup is empty, with no steam, and the
-  button has its normal border. Off is in full colour, not grey and dim like
-  a disabled icon, since the toggle can always be clicked. While a change
-  runs, the emblem dims under the turning ring and a second click does
+  (#141): a square emblem the size of Generalist's, its top in line with it,
+  with no Model or Effort under it. It is in the app icon's style, from the
+  same parts: the purple tile and one picture, a coffee cup on a saucer, low
+  in the square so the steam has room above it and does not touch the top
+  of the tile, with no arms (#154). It has the same rounded corners, border
+  and gold hover. Its name, "Keep awake", is under the emblem in cream, on
+  and off. The cup's data is in `shared/keep-awake.ts`.
+- On and off differ in shape, not only in colour (#154): on, the cup is gold
+  and full, with wavy lines of steam above it, and the button has a steady
+  outline in the accent colour, so on is clear without hovering; off, the cup
+  is grey and empty, with no steam, and the button has its normal border.
+  The grey is `--emblem-grey`, the one emblem colour not in the app icon; it
+  and the gold each reach 3:1 on the tile. Off is not dimmed: the tile stays
+  purple, the name stays cream, and the gold rim and glow come on hover, so
+  it still reads as something you can click and does not look like
+  Generalist's disabled state, grey and dim with no project. This replaces
+  #141's "off in full colour", where the cup was cream on and off. While a
+  change runs, the emblem dims under the turning ring and a second click does
   nothing.
 - Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
   then "Closing the lid still puts it to sleep.", and why it turned off or
@@ -1981,10 +1991,11 @@ switches at once when macOS does, also with Auto.
   own colours, as before.
 - **Label pills** keep their fills. Their black or white text is chosen against
   the fill, so they need no change.
-- **Emblems** keep the app icon's purple tile and colours in both modes, and so
-  does the ring that turns on the tile while an agent starts. Only their border
-  follows the window's, and their rim on hover, which is a deeper gold in light
-  mode so it reaches 3:1 on the light bar.
+- **Emblems** keep their colours in both modes: the app icon's purple tile,
+  cream, gold and purple ink, and the grey of the keep-awake cup when it is off
+  (`--emblem-grey`, #154). So does the ring that turns on the tile while an
+  agent starts. Only their border follows the window's, and their rim on hover,
+  which is a deeper gold in light mode so it reaches 3:1 on the light bar.
 - **Claude Code's own colours.** What Claude Code prints in a terminal is
   coloured by your Claude Code theme (`/theme`), which the app does not change.
   A dark Claude Code theme on the light terminal leaves inline code, paths and
@@ -2153,7 +2164,8 @@ The window contains terminals that run as you, so:
   from **Rename** wins over it (#144).
   `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
   `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
-  real one with `-w`, ends when the app does (#114). Since CI runs on Linux,
+  real one with `-w`, ends when the app does (#114). Since the CI workflow,
+  when started by hand, runs on Linux,
   where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
   with `HECATON_E2E=1`) says whether it is available.
   `e2e/appearance.spec.ts` clicks View > Appearance's items through Electron's
@@ -2162,7 +2174,8 @@ The window contains terminals that run as you, so:
   own, whatever the app says, so `e2e/launch.ts` turns that off
   (`colorScheme: null`) and the app decides, as it does outside tests.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
-  network and no tokens, and CI runs them on Linux.
+  network and no tokens, and the CI workflow runs them on Linux when started
+  by hand (#158).
 - Behaviour that only the real Claude Code can show is checked by hand once and
   written into [section 4](#4-what-is-verified-about-claude-code).
 
@@ -2180,7 +2193,7 @@ The window contains terminals that run as you, so:
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node version pinned |
 | Packaging | electron-builder, an unsigned local macOS build |
-| CI | GitHub Actions on Linux |
+| CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run locally before every push. `.github/workflows/ci.yml` (Linux) runs only when started by hand. |
 
 npm is used here, not Bun, because `node-pty` is a native module that must be
 built for Electron and the Electron tooling assumes npm.

@@ -2,7 +2,7 @@
 // GitHub as its origin but fetches from a local bare repository, so the app
 // runs real git with no network.
 
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 
@@ -69,12 +69,44 @@ export function agentBar(page: Page) {
   return page.getByRole('region', { name: 'Agent bar' })
 }
 
+// The window's own objects, as types only: evaluate callbacks run inside the window.
+interface MeasureWindow {
+  getComputedStyle(element: unknown): {
+    fontWeight: string
+    fontSize: string
+    fontFamily: string
+    paddingLeft: string
+    paddingRight: string
+  }
+  document: {
+    createElement(tag: 'canvas'): {
+      getContext(kind: '2d'): { font: string; measureText(text: string): { width: number } }
+    }
+  }
+}
+
 /**
- * Starts a chat with one click on the agent bar's New chat icon, on the model
+ * How much wider an element's text is, on one line, than the room it has in
+ * the element, in pixels: 0 or less when it fits without being cut (#154).
+ */
+export async function textOverflow(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const window = globalThis as unknown as MeasureWindow
+    const style = window.getComputedStyle(element)
+    const context = window.document.createElement('canvas').getContext('2d')
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const { clientWidth, textContent } = element as { clientWidth: number; textContent: string }
+    const room = clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    return context.measureText(textContent).width - room
+  })
+}
+
+/**
+ * Starts a chat with one click on the agent bar's Generalist icon, on the model
  * and effort chosen under it: the way to start a chat (#113, #139).
  */
 export async function newChat(page: Page): Promise<void> {
-  await agentBar(page).getByRole('button', { name: 'New chat' }).click()
+  await agentBar(page).getByRole('button', { name: 'Generalist' }).click()
 }
 
 export function item(page: Page, group: string, title: string) {

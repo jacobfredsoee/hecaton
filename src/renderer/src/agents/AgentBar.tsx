@@ -15,7 +15,7 @@ interface AgentBarProps {
   starter: AgentStarter
 }
 
-/** What every icon's tooltip says after the type's own description. */
+/** What every icon's tooltip says on its last line, after what the type starts. */
 const STARTS_ON = 'Starts on the model and effort chosen below.'
 
 /**
@@ -85,7 +85,7 @@ function AgentTypeColumn({
       <EmblemButton
         emblem={type.icon}
         name={type.name}
-        title={`${type.name}\n${type.description} ${STARTS_ON}`}
+        title={`${type.name}\n${type.description}\n${STARTS_ON}`}
         disabled={disabled}
         // Busy while a start runs: a second click does nothing then.
         busy={starter.starting}

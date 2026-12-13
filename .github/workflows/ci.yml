@@ -1,9 +1,10 @@
 name: CI
 
+# Runs only when started by hand (#158). The pre-PR checks in CLAUDE.md run
+# locally before every push and are the gate; running them again here only
+# used up Actions minutes.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
