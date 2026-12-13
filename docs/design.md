@@ -2135,6 +2135,11 @@ The window contains terminals that run as you, so:
   checkout code against **fake `claude` and `gh` programs** on the `PATH`
   (`test/fakes/bin/`) and temporary git repositories.
 - **End-to-end tests** launch the real app with Playwright and the same fakes.
+  They run three test files at a time (#161): every launch has its own data
+  folder and its own fakes' folder, and the app opens no port. The tests of one
+  file run in order on one worker, since some files share one app between
+  their tests. Not more than three, because several pairs can run the suite on
+  the same Mac at once.
   They set `HECATON_E2E=1`, and then the app never shows its window or brings
   it forward, not even for a notification click. So a test run never takes the
   keyboard from the app you are using, and no key you press can land in the

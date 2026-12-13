@@ -4,8 +4,13 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  // Three test files at a time (#161). Every launch has its own data folder and
+  // its own fakes' folder (e2e/launch.ts), so files can run side by side. The
+  // tests of one file stay on one worker, in order: some files share one app
+  // between their tests (app.spec.ts, terminal.spec.ts). Not more than three,
+  // since several pairs can run the suite on the same Mac at once.
   fullyParallel: false,
-  workers: 1,
+  workers: 3,
   forbidOnly: Boolean(process.env['CI']),
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
