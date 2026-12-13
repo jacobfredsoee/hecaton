@@ -381,6 +381,38 @@ pseudo-terminal as the app types, and stopped and removed afterwards (#144):
   different one ("Different topic: how do I keep scrambled eggs soft?") renamed
   the `manual` chat to "Soft scrambled eggs", again with no prompt.
 
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-13, with a
+throwaway `hecaton-probe-157` background session started with no prompt in a
+trusted folder, attached with `claude attach` in a development terminal of the
+app run from the source folder (with its own `--user-data-dir`), and stopped
+and removed afterwards (#157). Asked for a short Markdown sample with inline
+code and a TypeScript block, it used no tools and touched no files. Claude
+Code's themes were looked at in `/theme`, whose preview redraws as the cursor
+moves, and the dialog was left with Escape, so your own theme setting
+(`dark-daltonized`) did not change.
+
+- xterm.js 6 answers the background and text colour queries, OSC 11 and OSC 10
+  (`ESC ] 11 ; ? BEL`), with the terminal theme's colours:
+  `rgb:ffff/ffff/ffff` and `rgb:1f1f/2323/2929` in light mode,
+  `rgb:1616/1818/1d1d` and `rgb:e3e3/e5e5/eaea` in dark mode.
+- `/theme` offers Auto (match terminal), Dark mode, Light mode, each of the two
+  again colorblind-friendly and with ANSI colours only, and New custom theme.
+- Auto follows the terminal in an interactive `claude` run in the app's
+  terminal: its preview is light, with the "GitHub" syntax theme, when the
+  window is light, and dark, with "Monokai Extended", when it is dark. Through
+  `claude attach` on a background session, which is how the app shows every
+  session, it previews dark in a light terminal too, also when the attach was
+  opened in light mode. So Auto does not follow the app's light mode for the
+  sessions the app runs.
+- A dark theme, Dark mode (colorblind-friendly), on the light terminal: text,
+  bold, headings and code blocks read well. Inline code, paths and flags are
+  pale blue, the "auto mode on" line is yellow, and a menu's title and chosen
+  item are pale blue, which is hard to read on white. Those are 24-bit colours
+  the theme picks, so the terminal's ANSI colours do not change them.
+- Light mode and Light mode (colorblind-friendly) read well on the light
+  terminal: inline code is dark blue, and a diff's lines have pale red and
+  green or blue backgrounds.
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -411,7 +443,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 
 | Module | Responsibility |
 | --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment, keeping the Mac awake. |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment, keeping the Mac awake, the menu bar's shape on each system. |
 | `projects` | The project registry, repo discovery, per-project settings. |
 | `forge` | Interface `Forge` for issues, pull requests, checks, reviews, merging. One implementation: `GhCliForge`. |
 | `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
@@ -420,6 +452,7 @@ Electron has two sides. The **main process** does all the work. The **window**
 | `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
 | `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
 | `keep-awake` | The keep-awake toggle (#114): whether its process runs, and what is kept in `keep-awake.json`. |
+| `appearance` | Light or dark (#157): the choice in View > Appearance, kept in `appearance.json`, and the app's menu. |
 | `ipc` | The typed contract between main process and window. |
 
 **Rules**
@@ -462,6 +495,7 @@ end-to-end tests do.
 | `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
+| `appearance.json` | The window's appearance from View > Appearance (#157), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
@@ -1888,12 +1922,14 @@ pair, so its Blockers gate and auto-merge do not stall; otherwise not until the
 window is focused again. A pure `issueRefreshDue` decides. Decided by Jacob on
 2026-12-12 (#63).
 
-**Contrast and selection (#83).** The window stays dark, with higher contrast,
-and what is selected can be picked out at a glance. Asked for by Jacob during
-the beta check, when four project tabs made the selected one hard to find.
+**Contrast and selection (#83).** The window has higher contrast, in dark and
+in light mode (#157, below), and what is selected can be picked out at a
+glance. Asked for by Jacob during the beta check, when four project tabs made
+the selected one hard to find.
 
-- Every colour in the stylesheet is a variable in its `:root` rule, and the
-  rules only use the variables. The label colours (#125, below) are not in the
+- Every colour in the stylesheet is a variable in its `:root` rule, with its
+  light value in the light block after it, and the rules only use the
+  variables. The label colours (#125, below) are not in the
   stylesheet but in `theme/labels.ts`. The terminal draws its own colours, which
   belong to the program running in it; the terminal pane's background (`--bg`)
   is the terminal's own background, so there is no seam around it.
@@ -1920,6 +1956,55 @@ the beta check, when four project tabs made the selected one hard to find.
   `src/renderer/src/theme/`. A unit test reads `styles.css` itself, checks every
   pair against its limit, finds any colour written outside a variable, and fails
   if `--border` or `--text-muted` is set back to its value from before #83.
+
+**Light mode (#157).** The window is light or dark. By default it follows the
+Mac: light when macOS is set to Light, dark when it is set to Dark, and it
+switches at once when macOS does, also with Auto.
+
+- **View > Appearance** overrides that for the whole app, with three radio
+  items: **System**, the default, **Light** and **Dark**. The choice is kept
+  across a restart in `appearance.json` ([section 6](#6-data-on-disk)). It is
+  not per project.
+- The menu bar is Electron's own menus, built from their roles, so copy, paste,
+  reload and the other defaults stay: the app menu on macOS, File, Edit, View
+  with Appearance at its end, and Window. Electron's Help menu, which links to
+  Electron's website, is left out. The pure `appMenuTemplate` gives the menu as
+  data.
+- The main process keeps the choice and sets `nativeTheme.themeSource` to
+  `system`, `light` or `dark`, before the window is made, so it opens as
+  chosen. That sets what `prefers-color-scheme` says in the window, and what
+  the native title bar and the menus are drawn in. The window holds no state
+  for it: the light values are a `@media (prefers-color-scheme: light)` block
+  over `:root` in `styles.css`, and `color-scheme` follows, so scrollbars, form
+  fields and native controls match.
+- Switching never reloads the window, restarts a terminal or loses scrollback.
+  Only the colours change.
+- Every colour variable has a light value, designed to the limits above: 4.5:1
+  for text, 3:1 for lines, 1.3:1 for the selection. `palette.test.ts` checks
+  both modes against them, and that no variable is left without a light value.
+- **Terminals** have a light theme: a white background, which is the light
+  `--bg`, dark text and cursor, the window's selection colour, and all 16 ANSI
+  colours, each chosen to reach 4.5:1 on white, which xterm's yellow and white
+  do not. An open terminal switches at once, on a change of
+  `matchMedia('(prefers-color-scheme: light)')`. The themes are data in
+  `theme/terminal.ts`, checked by `terminal.test.ts`. Dark mode keeps xterm's
+  own colours, as before.
+- **Label pills** keep their fills. Their black or white text is chosen against
+  the fill, so they need no change.
+- **Emblems** keep their colours in both modes: the app icon's purple tile,
+  cream, gold and purple ink, and the grey of the keep-awake cup when it is off
+  (`--emblem-grey`, #154). So does the ring that turns on the tile while an
+  agent starts. Only their border follows the window's, and their rim on hover,
+  which is a deeper gold in light mode so it reaches 3:1 on the light bar.
+- **Claude Code's own colours.** What Claude Code prints in a terminal is
+  coloured by your Claude Code theme (`/theme`), which the app does not change.
+  A dark Claude Code theme on the light terminal leaves inline code, paths and
+  parts of its menus pale blue or yellow on white, which is hard to read, and
+  its Auto (match terminal) theme does not follow the app's terminal through
+  `claude attach` ([section 4](#4-what-is-verified-about-claude-code)). So for
+  light mode you switch Claude Code to its light theme: `/theme`, then Light
+  mode, or Light mode (colorblind-friendly). That setting is Claude Code's own
+  and holds for all its sessions, also in other terminals.
 
 **Label colours (#125).** Each label is a pill filled in its colour, so an
 issue's labels can be told apart at a glance: in the issue list, the issue view,
@@ -2083,6 +2168,11 @@ The window contains terminals that run as you, so:
   when started by hand, runs on Linux,
   where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
   with `HECATON_E2E=1`) says whether it is available.
+  `e2e/appearance.spec.ts` clicks View > Appearance's items through Electron's
+  menu, sees `--bg` and an open terminal change at once, and restarts the app
+  to find it still light (#157). Playwright would make every page light on its
+  own, whatever the app says, so `e2e/launch.ts` turns that off
+  (`colorScheme: null`) and the app decides, as it does outside tests.
 - **No test ever calls the real `claude` or `gh`.** Tests need no login, no
   network and no tokens, and the CI workflow runs them on Linux when started
   by hand (#158).

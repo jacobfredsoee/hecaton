@@ -8,6 +8,7 @@ describe('appPaths', () => {
     expect(paths.projectsFile).toBe('/data/projects.json')
     expect(paths.layoutFile).toBe('/data/layout.json')
     expect(paths.keepAwakeFile).toBe('/data/keep-awake.json')
+    expect(paths.appearanceFile).toBe('/data/appearance.json')
     expect(paths.logsDir).toBe('/data/logs')
     expect(paths.pairsFile('memini')).toBe('/data/pairs/memini.json')
     expect(paths.eventsDir('memini')).toBe('/data/events/memini')

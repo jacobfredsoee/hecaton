@@ -47,6 +47,10 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   const scenario = options.scenario ?? createFakeScenario()
   const app = await electron.launch({
     args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`],
+    // Playwright would make the window light whatever the app says. The app
+    // decides, through View > Appearance and `nativeTheme`, as it does outside
+    // tests (#157).
+    colorScheme: null,
     env: {
       ...(process.env as Record<string, string>),
       ...options.env,

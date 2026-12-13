@@ -3,6 +3,8 @@
  * must reach is in `theme/palette.ts`, and `theme/palette.test.ts` checks them.
  * The terminal draws its own colours; --bg is its background too. The label
  * pills' colours (#125) are data in `theme/labels.ts`, with their own test.
+ * These are the dark values. The light ones (#157) are in the block after
+ * this rule, which holds every colour variable again.
  */
 :root {
   color-scheme: dark;
@@ -40,6 +42,13 @@
   --emblem-ink: #2d1e49;
   --emblem-grey: #9b97a3;
   --emblem-glow: rgb(242 181 68 / 55%);
+  /*
+   * An emblem button's rim on hover, on the agent bar: the icon's gold here.
+   * The turning ring drawn on its tile while it starts reads on the purple
+   * tile, which is the same in both modes.
+   */
+  --hover-rim: #f2b544;
+  --tile-ring: #8ab4f8;
   /* Shade under popovers and dialogs, and behind a dialog */
   --shadow: rgb(0 0 0 / 50%);
   --backdrop: rgb(0 0 0 / 50%);
@@ -73,6 +82,55 @@
   font-size: 13px;
   color: var(--text);
   background: var(--bg);
+}
+
+/*
+ * Light mode (#157). The main process decides whether the window is light,
+ * from View > Appearance or the Mac's own setting, and `prefers-color-scheme`
+ * follows it; the window holds no state of its own. Every colour variable has
+ * a light value here, held to the same limits as the dark ones. The emblems
+ * keep their colours, the app icon's and the grey cup's, in both modes; only
+ * their border, --border, and their rim on hover, --hover-rim, follow the
+ * window.
+ */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    /* Backgrounds */
+    --bg: #ffffff;
+    --bg-pane: #f6f7f9;
+    --bg-bar: #eff1f4;
+    --bg-selected: #c5d3ee;
+    --bg-chip: #d8dee8;
+    /* Lines */
+    --border: #6b7282;
+    --border-quiet: #c9ced7;
+    /* Text */
+    --text: #1f2329;
+    --text-muted: #505767;
+    /* The selection, the keyboard focus, links and work in progress */
+    --accent: #0b4fc4;
+    /* States */
+    --danger: #a51d17;
+    --danger-fill: #b3261e;
+    --on-danger: #ffffff;
+    --warning: #7f4500;
+    --success: #17672f;
+    /* The emblems' colours, the same as in dark mode */
+    --emblem-tile-top: #2d1e49;
+    --emblem-tile-bottom: #140d24;
+    --emblem-cream: #f3eee3;
+    --emblem-gold: #f2b544;
+    --emblem-ink: #2d1e49;
+    --emblem-grey: #9b97a3;
+    --emblem-glow: rgb(242 181 68 / 55%);
+    /* A deeper gold, which reaches 3:1 on the light agent bar */
+    --hover-rim: #b07200;
+    --tile-ring: #8ab4f8;
+    /* Shade under popovers and dialogs, and behind a dialog */
+    --shadow: rgb(0 0 0 / 20%);
+    --backdrop: rgb(0 0 0 / 30%);
+  }
 }
 
 * {
@@ -315,9 +373,12 @@ body,
   white-space: nowrap;
 }
 
-/* Hover: a rim and a glow in the gold of the app icon's lintel. */
+/*
+ * Hover: a rim and a glow in the gold of the app icon's lintel. In light mode
+ * the rim is a deeper gold, so it reads on the light bar (#157).
+ */
 .emblem-button:hover:not(:disabled) {
-  border-color: var(--emblem-gold);
+  border-color: var(--hover-rim);
   box-shadow: 0 0 8px var(--emblem-glow);
 }
 
@@ -365,7 +426,7 @@ body,
   height: 36px;
   margin: -18px 0 0 -18px;
   border: 2px solid transparent;
-  border-top-color: var(--accent);
+  border-top-color: var(--tile-ring);
   border-radius: 50%;
   animation: activity-turn 0.9s linear infinite;
 }

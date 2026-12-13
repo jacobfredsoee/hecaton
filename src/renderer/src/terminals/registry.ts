@@ -7,10 +7,13 @@
 // xterm already answered those in the replay up to where it had the output:
 // those replies are dropped, so the program does not read stale replies as
 // keys (#127). Keys go to the program as xterm sends them, except Shift+Enter,
-// which sends a new line instead of a carriage return (#147, keys.ts).
+// which sends a new line instead of a carriage return (#147, keys.ts). Each
+// xterm takes the light or dark terminal theme as the window is light or dark,
+// and every open one switches at once when that changes (#157).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
+import { terminalTheme } from '../theme/terminal'
 import { EarlyOutput, exitLine } from './early'
 import { terminalKeyAction } from './keys'
 import { OutputWriter } from './writer'
@@ -38,6 +41,14 @@ window.hecaton.subscribe('terminal.data', ({ id, data, offset }) => {
   else early.data(id, { data, offset })
 })
 
+// Light or dark, as the main process set the window (#157). Switching changes
+// only the colours: the terminal, its program and its scrollback stay.
+const lightScheme = window.matchMedia('(prefers-color-scheme: light)')
+lightScheme.addEventListener('change', () => {
+  const theme = terminalTheme(lightScheme.matches)
+  for (const instance of instances.values()) instance.terminal.options.theme = theme
+})
+
 window.hecaton.subscribe('terminal.exit', ({ id, exitCode }) => {
   const instance = instances.get(id)
   if (instance) instance.writer.add({ data: exitLine(exitCode), offset: null })
@@ -57,7 +68,7 @@ export function createTerminalInstance(id: string): TerminalInstance {
     cursorBlink: true,
     fontFamily: 'Menlo, "SF Mono", ui-monospace, monospace',
     fontSize: 13,
-    theme: { background: '#16181d', foreground: '#e3e5ea' }
+    theme: terminalTheme(lightScheme.matches)
   })
   const fit = new FitAddon()
   terminal.loadAddon(fit)

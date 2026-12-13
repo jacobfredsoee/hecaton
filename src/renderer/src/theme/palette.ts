@@ -1,7 +1,9 @@
 // The contrast limits of the window's colours (#83), and the reading of those
 // colours from the stylesheet. The colours themselves live in one place: the
-// variables of the `:root` rule in `styles.css`. `palette.test.ts` reads that
-// file and checks it against the limits here.
+// variables of the `:root` rule in `styles.css`, and their light values in the
+// `:root` rule of its `@media (prefers-color-scheme: light)` block (#157).
+// `palette.test.ts` reads that file and checks both modes against the limits
+// here.
 
 import { contrastRatio } from './contrast'
 
@@ -123,9 +125,15 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
     background,
     minimum: LINE_MINIMUM
   })),
+  // The turning ring drawn on an emblem's tile while it starts (#157).
+  ...EMBLEM_TILE.map((background) => ({
+    foreground: '--tile-ring',
+    background,
+    minimum: LINE_MINIMUM
+  })),
   // The gold rim of an emblem's button on hover, on the agent bar. A toggle
   // that is on is outlined in --accent, a line colour checked on every surface.
-  { foreground: '--emblem-gold', background: '--bg-bar', minimum: LINE_MINIMUM }
+  { foreground: '--hover-rim', background: '--bg-bar', minimum: LINE_MINIMUM }
 ]
 
 /**
@@ -161,9 +169,11 @@ function withoutComments(css: string): string {
 
 const ROOT_RULE = /(^|})\s*:root\s*{([^}]*)}/
 
-/** The custom properties declared in the stylesheet's `:root` rule, by name (`--bg`). */
-export function rootVariables(css: string): Map<string, string> {
-  const body = ROOT_RULE.exec(withoutComments(css))?.[2] ?? ''
+// The `:root` rule inside `@media (prefers-color-scheme: light)` (#157).
+const LIGHT_RULE = /@media\s*\(\s*prefers-color-scheme\s*:\s*light\s*\)\s*{\s*:root\s*{([^}]*)}\s*}/
+
+/** The custom properties declared in a rule's body, by name (`--bg`). */
+function declaredVariables(body: string): Map<string, string> {
   const variables = new Map<string, string>()
   for (const match of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
     variables.set(match[1] ?? '', (match[2] ?? '').trim())
@@ -171,8 +181,48 @@ export function rootVariables(css: string): Map<string, string> {
   return variables
 }
 
+/** The custom properties declared in the stylesheet's `:root` rule, by name (`--bg`): the dark values. */
+export function rootVariables(css: string): Map<string, string> {
+  return declaredVariables(ROOT_RULE.exec(withoutComments(css))?.[2] ?? '')
+}
+
+/**
+ * The custom properties the stylesheet declares for light mode (#157): those
+ * of the `:root` rule in its `@media (prefers-color-scheme: light)` block.
+ */
+export function lightVariables(css: string): Map<string, string> {
+  return declaredVariables(LIGHT_RULE.exec(withoutComments(css))?.[1] ?? '')
+}
+
+/**
+ * Every variable as the window has it in light mode: the light value where
+ * there is one, the `:root` value otherwise.
+ */
+export function lightPalette(css: string): Map<string, string> {
+  return new Map([...rootVariables(css), ...lightVariables(css)])
+}
+
+/** The `color-scheme` a rule body declares, or null. */
+function colorScheme(body: string): string | null {
+  return /(?:^|[;{\s])color-scheme\s*:\s*([^;]+);/.exec(body)?.[1]?.trim() ?? null
+}
+
+/** The `color-scheme` of the `:root` rule, and of its light block (#157). */
+export function colorSchemes(css: string): { dark: string | null; light: string | null } {
+  const text = withoutComments(css)
+  return {
+    dark: colorScheme(ROOT_RULE.exec(text)?.[2] ?? ''),
+    light: colorScheme(LIGHT_RULE.exec(text)?.[1] ?? '')
+  }
+}
+
 // A colour written as a value: a hex colour, or a colour function.
 const COLOUR_VALUE = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+
+/** The names of the variables whose value is a colour, such as `--bg`, and not a size. */
+export function colourVariableNames(variables: ReadonlyMap<string, string>): string[] {
+  return [...variables].filter(([, value]) => COLOUR_VALUE.test(value)).map(([name]) => name)
+}
 
 // Properties that take a colour, where only a variable may give it.
 const COLOUR_PROPERTY =
@@ -198,12 +248,12 @@ const NOT_A_COLOUR = new Set([
 ])
 
 /**
- * Declarations outside the `:root` rule that write a colour instead of taking
- * it from a variable, as `selector { property: value }`. Empty when every
- * colour comes from a variable.
+ * Declarations outside the `:root` rule and its light block that write a
+ * colour instead of taking it from a variable, as `selector { property: value }`.
+ * Empty when every colour comes from a variable.
  */
 export function coloursOutsideVariables(css: string): string[] {
-  const text = withoutComments(css).replace(ROOT_RULE, '$1')
+  const text = withoutComments(css).replace(ROOT_RULE, '$1').replace(LIGHT_RULE, '')
   const found: string[] = []
   for (const rule of text.matchAll(/([^{}]+){([^{}]*)}/g)) {
     const selector = (rule[1] ?? '').trim()

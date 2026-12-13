@@ -13,14 +13,20 @@ import {
   LINE_COLOURS,
   LINE_MINIMUM,
   TEXT_MINIMUM,
+  colorSchemes,
+  colourVariableNames,
   coloursOutsideVariables,
   contrastFailures,
+  lightPalette,
+  lightVariables,
   rootVariables,
   undeclaredVariables
 } from './palette'
 
-// The window's own stylesheet, as the window loads it.
+// The window's own stylesheet, as the window loads it: the dark values, and
+// the light ones (#157).
 const variables = rootVariables(styles)
+const light = lightVariables(styles)
 
 describe("the window's colours (#83)", () => {
   it('are read from the variables of the stylesheet', () => {
@@ -61,6 +67,63 @@ describe("the window's colours (#83)", () => {
     expect(variables.get('--bg-bar')).toBe('#121419')
   })
 })
+
+describe('light mode (#157)', () => {
+  const palette = lightPalette(styles)
+
+  it('gives every colour variable a light value, and declares no other', () => {
+    const colours = colourVariableNames(variables)
+    expect(colours.length).toBeGreaterThan(20)
+    expect(colours.filter((name) => !light.has(name))).toEqual([])
+    expect([...light.keys()].filter((name) => !variables.has(name))).toEqual([])
+  })
+
+  it('declares only colours: sizes such as the spacing are the same in both modes', () => {
+    expect(colourVariableNames(light)).toEqual([...light.keys()])
+  })
+
+  it('reaches every contrast limit the dark values do', () => {
+    expect(contrastFailures(palette)).toEqual([])
+  })
+
+  it('is light: a white window with dark text', () => {
+    expect(palette.get('--bg')).toBe('#ffffff')
+    expect(palette.get('--text')).toBe('#1f2329')
+    expect(contrastRatio(colourOf(palette, '--text'), colourOf(palette, '--bg'))).toBeGreaterThan(
+      12
+    )
+  })
+
+  it('sets color-scheme, so scrollbars, form fields and native controls match', () => {
+    expect(colorSchemes(styles)).toEqual({ dark: 'dark', light: 'light' })
+  })
+
+  it("keeps the emblems' colours, the app icon's and the grey cup's: the same values as in dark mode", () => {
+    const emblems = [...variables.keys()].filter((name) => name.startsWith('--emblem-'))
+    expect(emblems.length).toBeGreaterThanOrEqual(7)
+    expect(emblems).toContain('--emblem-grey')
+    for (const name of emblems) expect(light.get(name), name).toBe(variables.get(name))
+    // So is the ring drawn on their tile, which is the same in both modes.
+    expect(light.get('--tile-ring')).toBe(variables.get('--tile-ring'))
+  })
+
+  it("draws an emblem button's rim on hover at 3:1 or more on the light agent bar", () => {
+    expect(
+      contrastRatio(colourOf(palette, '--hover-rim'), colourOf(palette, '--bg-bar'))
+    ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+    // The icon's own gold does not, which is why the rim has its own colour.
+    expect(
+      contrastRatio(colourOf(palette, '--emblem-gold'), colourOf(palette, '--bg-bar'))
+    ).toBeLessThan(LINE_MINIMUM)
+  })
+})
+
+/** A variable's value in a palette; throws when it is not set. */
+function colourOf(palette: ReadonlyMap<string, string>, name: string): string {
+  const value = palette.get(name)
+  if (value === undefined) throw new Error(`${name} is not set`)
+  return value
+}
 
 describe("the agent types' emblems (#131)", () => {
   const colour = (name: string): string => {
@@ -171,7 +234,15 @@ describe('reading the stylesheet', () => {
       color-scheme: dark;
       --bg: #101010;
       --line: #808080;
+      --gap: 4px;
       color: var(--text);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --line: rgb(0 0 0 / 50%);
+      }
     }
     .a { color: var(--bg); border: 1px solid var(--line); }
     .b { background: #202020; }
@@ -188,11 +259,34 @@ describe('reading the stylesheet', () => {
   it('reads the variables of the :root rule', () => {
     expect([...rootVariables(css)]).toEqual([
       ['--bg', '#101010'],
-      ['--line', '#808080']
+      ['--line', '#808080'],
+      ['--gap', '4px']
     ])
   })
 
-  it('finds every colour written outside a variable, also inside @media', () => {
+  it('reads the light values, and the palette of light mode with them', () => {
+    expect([...lightVariables(css)]).toEqual([
+      ['--bg', '#fafafa'],
+      ['--line', 'rgb(0 0 0 / 50%)']
+    ])
+    expect([...lightPalette(css)]).toEqual([
+      ['--bg', '#fafafa'],
+      ['--line', 'rgb(0 0 0 / 50%)'],
+      ['--gap', '4px']
+    ])
+    expect(lightVariables(':root { --bg: #000; }')).toEqual(new Map())
+  })
+
+  it('reads the color-scheme of each mode', () => {
+    expect(colorSchemes(css)).toEqual({ dark: 'dark', light: 'light' })
+    expect(colorSchemes(':root { --bg: #000; }')).toEqual({ dark: null, light: null })
+  })
+
+  it('tells colour variables from sizes', () => {
+    expect(colourVariableNames(rootVariables(css))).toEqual(['--bg', '--line'])
+  })
+
+  it('finds every colour written outside a variable, also inside @media, but not in the light values', () => {
     expect(coloursOutsideVariables(css)).toEqual([
       '.b { background: #202020 }',
       '.c { box-shadow: 0 8px 24px rgb(0 0 0 / 40%) }',

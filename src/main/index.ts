@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { IssueRow } from '../shared/issues'
@@ -29,6 +29,9 @@ import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { LayoutStore } from './layout/store'
+import { AppearanceStore } from './appearance/store'
+import { appMenuTemplate } from './appearance/menu'
+import { hasAppMenu } from './platform/app-menu'
 import { KeepAwakeService } from './keep-awake/service'
 import { caffeinateStarter, keepAwakeSupported } from './platform/keep-awake'
 import { createHandlers } from './ipc/handlers'
@@ -128,6 +131,14 @@ void app.whenReady().then(async () => {
   }
 
   const paths = userDataPaths()
+
+  // Light or dark (#157), set before the window is made so it opens as chosen.
+  const appearance = new AppearanceStore(paths.appearanceFile)
+  await appearance
+    .load()
+    .catch((error: unknown) => console.error('Loading the appearance failed:', error))
+  showAppearance(appearance)
+
   // Filled in once the agent service exists: its view carries your roles.
   const onRolesChanged: { agents?: AgentService } = {}
 
@@ -567,6 +578,28 @@ void app.whenReady().then(async () => {
   // Repos may have been added, removed or moved since the last run.
   void store.rescanAll().catch((error: unknown) => console.error('Rescan failed:', error))
 })
+
+/**
+ * Sets the app's menu, with the saved appearance checked in View > Appearance,
+ * and the appearance itself (#157). `nativeTheme.themeSource` is what
+ * `prefers-color-scheme` says in the window, and what the title bar and the
+ * menus are drawn in: System follows the Mac, at once when it changes. A
+ * choice applies at once and is then saved.
+ */
+function showAppearance(store: AppearanceStore): void {
+  nativeTheme.themeSource = store.appearance()
+  const template = appMenuTemplate({
+    appMenu: hasAppMenu(),
+    appearance: store.appearance(),
+    choose: (choice) => {
+      nativeTheme.themeSource = choice
+      void store
+        .set(choice)
+        .catch((error: unknown) => console.error('Saving the appearance failed:', error))
+    }
+  })
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
 
 /**
  * Whether the keep-awake toggle is shown: on macOS. An end-to-end run can say
