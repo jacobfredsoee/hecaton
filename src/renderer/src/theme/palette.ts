@@ -17,8 +17,29 @@ export const LINE_MINIMUM = 3
  */
 export const SELECTED_MINIMUM = 1.3
 
-/** The backgrounds that text and lines are drawn on. */
-export const SURFACES = ['--bg', '--bg-pane', '--bg-bar', '--bg-selected'] as const
+/**
+ * The backgrounds that text and lines are drawn on. The strip behind the
+ * project tabs, and a tab under the pointer on it, are among them (#182): the
+ * tabs' names, the activity ring, the usage bar, Settings and the focus ring
+ * are drawn there.
+ */
+export const SURFACES = [
+  '--bg',
+  '--bg-pane',
+  '--bg-bar',
+  '--bg-selected',
+  '--bg-strip',
+  '--bg-tab-hover'
+] as const
+
+/**
+ * The backgrounds an item selected in `--bg-selected` must stand out from: the
+ * window, the panes and the bars, where an agent, an issue, a terminal tab or
+ * a model in its list is selected. The selected project tab is not drawn in
+ * `--bg-selected`: it has the agent bar's colour on the strip (#182), and
+ * `PROJECT_TAB_RULES` holds it to the same 1.3:1 there.
+ */
+export const AROUND_SELECTED = ['--bg', '--bg-pane', '--bg-bar'] as const
 
 /**
  * The colours text is drawn in. Each reaches 4.5:1 on every surface. A badge or
@@ -89,6 +110,49 @@ export const EMBLEM_ON_TILE = [EMBLEM_MAIN, '--emblem-gold', EMBLEM_CUP.off] as 
 export const EMBLEM_INK_ON = [EMBLEM_MAIN, EMBLEM_CUP.off, EMBLEM_CUP.on] as const
 
 /**
+ * The project tabs across the top, drawn as folder tabs (#182). The strip
+ * behind them is set apart from the agent bar under it. The selected tab has
+ * the agent bar's colour and opens into it, outlined along its top and sides;
+ * the others sit flat on the strip, with a thin line between two of them, a
+ * faint background under the pointer, and × gets a small round background
+ * under the pointer.
+ */
+export const PROJECT_TABS = {
+  strip: '--bg-strip',
+  selected: '--bg-bar',
+  hover: '--bg-tab-hover',
+  closeHover: '--bg-tab-close-hover',
+  outline: '--border',
+  separator: '--tab-separator',
+  text: '--text',
+  quietText: '--text-muted'
+} as const
+
+/**
+ * What must be seen of the project tabs: the selected tab on the strip at
+ * 1.3:1, its outline and the lines between tabs on the strip at 3:1 (WCAG
+ * 1.4.11), and the names at 4.5:1 on every background a tab can have: the
+ * strip, a tab under the pointer and the selected tab (WCAG 1.4.3). × under
+ * the pointer is drawn in full-strength text on its round background.
+ */
+export const PROJECT_TAB_RULES: readonly ContrastRule[] = [
+  { foreground: PROJECT_TABS.selected, background: PROJECT_TABS.strip, minimum: SELECTED_MINIMUM },
+  ...[PROJECT_TABS.outline, PROJECT_TABS.separator].map((foreground) => ({
+    foreground,
+    background: PROJECT_TABS.strip,
+    minimum: LINE_MINIMUM
+  })),
+  ...[PROJECT_TABS.text, PROJECT_TABS.quietText].flatMap((foreground) =>
+    [PROJECT_TABS.strip, PROJECT_TABS.hover, PROJECT_TABS.selected].map((background) => ({
+      foreground,
+      background,
+      minimum: TEXT_MINIMUM
+    }))
+  ),
+  { foreground: PROJECT_TABS.text, background: PROJECT_TABS.closeHover, minimum: TEXT_MINIMUM }
+]
+
+/**
  * The appearance switch under Keep awake (#163): its track, drawn like a field
  * on the agent bar, the knob, the icons on the track (a sun at the left end, a
  * computer in the middle (#171) and a moon at the right end), the one the knob
@@ -151,7 +215,7 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
     background,
     minimum: TEXT_MINIMUM
   })),
-  ...SURFACES.filter((surface) => surface !== '--bg-selected').map((background) => ({
+  ...AROUND_SELECTED.map((background) => ({
     foreground: '--bg-selected',
     background,
     minimum: SELECTED_MINIMUM
@@ -179,7 +243,8 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
   // that is on is outlined in --accent, a line colour checked on every surface.
   // The appearance switch's track takes the same rim on hover (#163).
   { foreground: '--hover-rim', background: '--bg-bar', minimum: LINE_MINIMUM },
-  ...APPEARANCE_SWITCH_RULES
+  ...APPEARANCE_SWITCH_RULES,
+  ...PROJECT_TAB_RULES
 ]
 
 /**

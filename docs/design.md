@@ -1597,7 +1597,22 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
 ```
 
 - **Top:** project tabs, each with a badge when something in it needs you,
-  and an icon when something runs in it (#82). Under them, across the window,
+  and an icon when something runs in it (#82). They are **folder tabs**, as
+  Chrome's are (#182). The strip behind them has a colour of its own,
+  `--bg-strip`, darker than the agent bar under it, with a `--border` line
+  between the two. The selected tab has the agent bar's background and opens
+  into it with no line between them, so tab and bar read as one folder: it has
+  rounded top corners (8 px) and small outward curves at its bottom corners,
+  and its `--border` outline runs along its top and sides and curves out into
+  the line under the other tabs. The other tabs sit flat on the strip with
+  quieter text. A thin line, `--tab-separator`, stands between two tabs that
+  are not selected; it is hidden next to the selected tab and next to one
+  under the pointer, which gets a faint, rounded background. A tab holds its
+  name, the activity ring, the count of what needs you and × at its right end,
+  which gets a small round background under the pointer, and is as wide as
+  these need, so a name is never cut off. When there are more tabs than room,
+  the row scrolls. `+` comes right after the last tab; the usage bar and
+  Settings stay at the strip's right end. Under them, across the window,
   the **agent bar** (#113): an icon per agent type at its left, each with a
   small **Model** and **Effort** choice under it, where Default is your Claude
   Code default. The two fields have no labels (#165): empty, they say
@@ -1991,7 +2006,7 @@ the selected one hard to find.
   is the terminal's own background, so there is no seam around it.
 - Text, including muted text, labels, badges and placeholder text, reaches at
   least 4.5:1 against every background it is drawn on: the window, the panes,
-  the bars and the selection. Text on a filled shape of its own, such as the red
+  the bars, the strip behind the project tabs (#182) and the selection. Text on a filled shape of its own, such as the red
   count of what needs you, reaches 4.5:1 against its fill.
 - Lines that separate panes or outline a control (buttons, inputs, tabs, label
   chips and badges), and the drag handles, reach at least 3:1 against every
@@ -2002,9 +2017,23 @@ the selected one hard to find.
 - Wherever one item of several is selected (project tabs, terminal tabs, the
   agent in the agents pane, the issue in the list), the selected one has its own
   background, at least 1.3:1 against the backgrounds around it (it was 1.1:1 to
-  1.25:1 before), full-strength text, and an accent line 2 px wide along one
-  edge: the bottom of a tab, the left of a row. The line is a shape, so it does
-  not depend on telling colours apart.
+  1.25:1 before), full-strength text, and a shape that marks it, so it does not
+  depend on telling colours apart. For terminal tabs and rows the shape is an
+  accent line 2 px wide along one edge: the bottom of a terminal tab, the left
+  of a row. For project tabs it is the folder (#182): the raised, outlined tab
+  that opens into the agent bar while the strip's line runs under every other
+  tab. Its background is the agent bar's, `--bg-bar`, at least 1.3:1 against
+  the strip, and project tabs have no accent line.
+- The project tabs' colours are checked as a set (`PROJECT_TAB_RULES` in
+  `theme/palette.ts`, #182): the selected tab against the strip at 1.3:1, its
+  outline and the lines between tabs against the strip at 3:1, and the names
+  at 4.5:1 on the strip, on a tab under the pointer and on the selected tab.
+  The strip, `--bg-strip`, is darker than the agent bar in both modes, as
+  Chrome's is. In dark mode the bars, `--bg-bar`, became a little lighter
+  than the window for this (`#24272e`, they were the darkest colour), so the
+  strip could be darker than them, and the selection, `--bg-selected`, and
+  `--border` became a little lighter to keep their limits against the bars.
+  The usage bar's track, on the strip, has the agent bar's colour.
 - Tabs and agents that are not selected have quieter text. In the issue list
   the other titles turn quieter only while an issue is shown, since the list is
   also read on its own.
@@ -2274,6 +2303,12 @@ The window contains terminals that run as you, so:
   It also checks that the switch draws a sun, a computer and a moon, left to
   right, with the computer centred on the track, and that the knob sits under
   the icon of its place, which is drawn on it (#171).
+  `e2e/project-tabs.spec.ts` opens three projects with the middle one
+  selected and checks, in light and dark, that the selected tab has the agent
+  bar's background, an outline along its top and sides, no border along its
+  bottom and no accent line, and meets the agent bar, while the others have
+  none of these. Under the pointer a tab gets its background and the lines
+  next to it hide, and × gets its round background (#182).
   Playwright would make every page light on its own, whatever the app says,
   so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
   decides, as it does outside tests.
