@@ -1619,8 +1619,9 @@ body,
 }
 
 /*
- * Opened, it keeps room for its "Done (N)" line (27 px) and about four rows,
- * however much runs: a stopped agent with its Restart is 59 px.
+ * Opened, it keeps room for its "Done (N)" line (27 px) and about three rows,
+ * however much runs: a stopped chat with its type line (#174) and its Restart
+ * is 74 px. Four would not fit beside what runs in the smallest window.
  */
 .agents-done[open] {
   flex: 1 1 0;
@@ -1688,11 +1689,14 @@ body,
   margin-left: 0;
 }
 
-/* Models (#39) */
+/* Models (#39). A chat's type goes first (#174), so a long line is cut at its end. */
 .agent-model {
   margin: -2px 8px 4px;
+  overflow: hidden;
   font-size: 11px;
   color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .confirm-inline input,

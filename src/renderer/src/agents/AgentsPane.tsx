@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import {
+  agentLine,
   CHAT_NAME_MAX,
   chatName,
   firstCharacters,
@@ -9,7 +10,6 @@ import {
   type QueuedPairView
 } from '../../../shared/agents'
 import type { Effort } from '../../../shared/effort'
-import { pendingLine } from '../../../shared/models'
 import { placeInLine, waitsForText } from '../../../shared/pairs'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
@@ -665,15 +665,18 @@ function NameField({
 }
 
 /**
- * The model and effort an agent runs, "Opus 5.5, high effort", and a change
- * waiting for it to be idle (#39, #103).
+ * The second line of an agent's row: a chat's or a talk's type, then the model
+ * and effort it runs, "Generalist · Opus 5.5, high effort", and a change
+ * waiting for it to be idle (#39, #103, #174). One line, cut at the end with
+ * "..." so the type stays in view; its tooltip has all of it.
  */
 function ModelLine({ agent }: { agent: AgentView }): JSX.Element | null {
-  if (!agent.modelLine && !agent.pendingChange) return null
-  const pending = agent.pendingChange ? pendingLine(agent.asked, agent.pendingChange) : null
+  const line = agentLine(agent)
+  if (!line) return null
+  const name = agent.agentType ? `Type and model of ${agent.label}` : `Model of ${agent.label}`
   return (
-    <p className="agent-model" aria-label={`Model of ${agent.label}`}>
-      {[agent.modelLine, pending].filter(Boolean).join('. ')}
+    <p className="agent-model" aria-label={name} title={line}>
+      {line}
     </p>
   )
 }

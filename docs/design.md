@@ -1664,8 +1664,19 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   toggle, so the two look alike.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). Chats, talks (#123) and agents started
-  with your roles are listed above the pairs while they run. Each pair is one
+  ([section 9](#9-sessions), #103). A chat's or a talk's second line starts
+  with its type from the agent bar and a middle dot, "Generalist · Opus 5.5,
+  xhigh effort", or is the type alone, "Generalist", while nothing is known
+  of its model (#174). An agent of your own roles or of a pair has no type
+  there: its name already says its role. The main process sends each agent's
+  type id (`agentType`: `general` for every chat and talk, also one started
+  before the agent bar, null for the others), the window shows that type's
+  name from `AGENT_TYPES`, and the pure `agentLine` builds the line. It is
+  one muted line, cut at its end with "..." when it is long, so the type
+  stays in view, with all of it in its tooltip. Its accessible name is "Type
+  and model of Chat 1", or "Model of Worker" with no type. Chats, talks
+  (#123) and agents started with your roles are listed above the pairs while
+  they run. Each pair is one
   block, drawn like a row of the issue list (#146): its heading has the
   issue's number, muted, and its title in full-strength text at an issue
   title's size, on one line that ends in "..." when it is long, so **Stop**
@@ -1701,7 +1712,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   is one line under it. Opened, Done fills the room left below what runs and
   scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
   the top of that area, so it closes again without scrolling back. An open
-  Done keeps room for that line and about four rows however much runs. The
+  Done keeps room for that line and about three rows however much runs: four
+  chats, each with its type line (#174), would not fit beside what runs in
+  the smallest window. The
   scroll positions are kept while the list updates. Messages about missing
   tools, a failed start or a failing default branch stay above both.
 - **Middle:** the selected agent's terminal, taking most of the window. A
