@@ -5,6 +5,8 @@ import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-a
 import styles from '../styles.css?raw'
 import { contrastRatio } from './contrast'
 import {
+  APPEARANCE_SWITCH,
+  APPEARANCE_SWITCH_RULES,
   CONTRAST_RULES,
   EMBLEM_CUP,
   EMBLEM_MAIN,
@@ -197,6 +199,112 @@ describe("the agent types' emblems (#131)", () => {
     // The tile and the hover glow are the same for every emblem.
     const used = [...EMBLEM_TILE, '--emblem-glow', ...paints.map((paint) => `--emblem-${paint}`)]
     for (const name of used) expect(variables.has(name), name).toBe(true)
+  })
+})
+
+/**
+ * The value a rule of the stylesheet gives a property, found by the rule's
+ * whole selector. Null when there is no such rule or declaration.
+ */
+function declaration(css: string, selector: string, property: string): string | null {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const wanted = selector.replace(/\s+/g, ' ').trim()
+  for (const rule of text.matchAll(/([^{}]+){([^{}]*)}/g)) {
+    if ((rule[1] ?? '').replace(/\s+/g, ' ').trim() !== wanted) continue
+    for (const line of (rule[2] ?? '').split(';')) {
+      const colon = line.indexOf(':')
+      if (colon >= 0 && line.slice(0, colon).trim() === property)
+        return line.slice(colon + 1).trim()
+    }
+  }
+  return null
+}
+
+describe('the appearance switch under Keep awake (#163)', () => {
+  const modes = [
+    ['dark', variables],
+    ['light', lightPalette(styles)]
+  ] as const
+
+  it.each(modes)(
+    'draws its knob, its sun and moon, its outline and the focus ring at 3:1 or more in %s mode',
+    (_mode, palette) => {
+      expect(contrastFailures(palette, APPEARANCE_SWITCH_RULES)).toEqual([])
+    }
+  )
+
+  it.each(modes)(
+    'draws the knob and the icons at 3:1 or more on the track and on the bar, in %s mode',
+    (_mode, palette) => {
+      for (const foreground of [APPEARANCE_SWITCH.knob, APPEARANCE_SWITCH.icons]) {
+        for (const background of [APPEARANCE_SWITCH.track, APPEARANCE_SWITCH.bar]) {
+          expect(
+            contrastRatio(colourOf(palette, foreground), colourOf(palette, background)),
+            `${foreground} on ${background}`
+          ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+        }
+      }
+      // The sun or moon the knob sits on is drawn on the knob.
+      expect(
+        contrastRatio(
+          colourOf(palette, APPEARANCE_SWITCH.iconOnKnob),
+          colourOf(palette, APPEARANCE_SWITCH.knob)
+        )
+      ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+      // The focus ring is drawn around the track, on the bar.
+      expect(
+        contrastRatio(
+          colourOf(palette, APPEARANCE_SWITCH.focus),
+          colourOf(palette, APPEARANCE_SWITCH.bar)
+        )
+      ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+    }
+  )
+
+  it('are among the rules every colour is held to', () => {
+    for (const rule of APPEARANCE_SWITCH_RULES) expect(CONTRAST_RULES).toContainEqual(rule)
+  })
+
+  it('takes those colours in the stylesheet', () => {
+    const variable = (name: string) => `var(${name})`
+    expect(declaration(styles, '.appearance-switch', 'background')).toBe(
+      variable(APPEARANCE_SWITCH.track)
+    )
+    expect(declaration(styles, '.appearance-switch', 'border')).toBe(
+      `1px solid ${variable(APPEARANCE_SWITCH.outline)}`
+    )
+    expect(declaration(styles, '.appearance-knob', 'background')).toBe(
+      variable(APPEARANCE_SWITCH.knob)
+    )
+    expect(declaration(styles, '.appearance-knob', 'border')).toBe(
+      `2px solid ${variable(APPEARANCE_SWITCH.knob)}`
+    )
+    expect(
+      declaration(
+        styles,
+        ".appearance-switch[data-appearance='system'] .appearance-knob",
+        'background'
+      )
+    ).toBe(`linear-gradient(90deg, ${variable(APPEARANCE_SWITCH.knob)} 50%, transparent 50%)`)
+    expect(declaration(styles, '.appearance-icon', 'color')).toBe(variable(APPEARANCE_SWITCH.icons))
+    expect(
+      declaration(
+        styles,
+        ".appearance-switch[data-appearance='light'] .appearance-sun, .appearance-switch[data-appearance='dark'] .appearance-moon",
+        'color'
+      )
+    ).toBe(variable(APPEARANCE_SWITCH.iconOnKnob))
+    // The switch has the window's own focus ring.
+    expect(declaration(styles, ':focus-visible', 'outline')).toBe(
+      `2px solid ${variable(APPEARANCE_SWITCH.focus)}`
+    )
+  })
+
+  it('fails when the knob or the icons are as faint as the quiet lines', () => {
+    for (const name of [APPEARANCE_SWITCH.knob, APPEARANCE_SWITCH.icons]) {
+      const faint = new Map([...variables, [name, colourOf(variables, '--border-quiet')]])
+      expect(contrastFailures(faint, APPEARANCE_SWITCH_RULES), name).not.toEqual([])
+    }
   })
 })
 

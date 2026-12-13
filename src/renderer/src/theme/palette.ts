@@ -88,6 +88,49 @@ export const EMBLEM_ON_TILE = [EMBLEM_MAIN, '--emblem-gold', EMBLEM_CUP.off] as 
  */
 export const EMBLEM_INK_ON = [EMBLEM_MAIN, EMBLEM_CUP.off, EMBLEM_CUP.on] as const
 
+/**
+ * The appearance switch under Keep awake (#163): its track, drawn like a field
+ * on the agent bar, the knob, the sun and moon at the track's ends, the one
+ * the knob sits on, drawn on the knob, the track's outline, and the keyboard
+ * focus ring around it.
+ */
+export const APPEARANCE_SWITCH = {
+  bar: '--bg-bar',
+  track: '--bg',
+  outline: '--border',
+  knob: '--text',
+  icons: '--text-muted',
+  iconOnKnob: '--bg',
+  focus: '--accent'
+} as const
+
+/**
+ * What must be seen of the switch, each at 3:1 (WCAG 1.4.11): the knob and the
+ * icons on the track and on the bar around it, the icon under the knob on the
+ * knob, the track's outline on the bar, and the focus ring, which is drawn
+ * outside the track, on the bar.
+ */
+export const APPEARANCE_SWITCH_RULES: readonly ContrastRule[] = [
+  ...[APPEARANCE_SWITCH.knob, APPEARANCE_SWITCH.icons].flatMap((foreground) =>
+    [APPEARANCE_SWITCH.track, APPEARANCE_SWITCH.bar].map((background) => ({
+      foreground,
+      background,
+      minimum: LINE_MINIMUM
+    }))
+  ),
+  {
+    foreground: APPEARANCE_SWITCH.iconOnKnob,
+    background: APPEARANCE_SWITCH.knob,
+    minimum: LINE_MINIMUM
+  },
+  {
+    foreground: APPEARANCE_SWITCH.outline,
+    background: APPEARANCE_SWITCH.bar,
+    minimum: LINE_MINIMUM
+  },
+  { foreground: APPEARANCE_SWITCH.focus, background: APPEARANCE_SWITCH.bar, minimum: LINE_MINIMUM }
+]
+
 export interface ContrastRule {
   foreground: string
   background: string
@@ -133,7 +176,9 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
   })),
   // The gold rim of an emblem's button on hover, on the agent bar. A toggle
   // that is on is outlined in --accent, a line colour checked on every surface.
-  { foreground: '--hover-rim', background: '--bg-bar', minimum: LINE_MINIMUM }
+  // The appearance switch's track takes the same rim on hover (#163).
+  { foreground: '--hover-rim', background: '--bg-bar', minimum: LINE_MINIMUM },
+  ...APPEARANCE_SWITCH_RULES
 ]
 
 /**

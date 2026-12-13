@@ -1,7 +1,7 @@
 import { UsageService } from '../usage/service'
 import { NeedsService } from '../notifications/service'
 import { ActivityService } from '../projects/activity'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,8 @@ import { SlotManager } from '../checkouts/slots'
 import { PairService } from '../pairs/service'
 import { appPaths } from '../platform/paths'
 import { LayoutStore } from '../layout/store'
+import { AppearanceStore } from '../appearance/store'
+import type { Appearance } from '../../shared/appearance'
 import { KeepAwakeService } from '../keep-awake/service'
 import { IssueListService } from '../forge/issue-list'
 import { CommandError } from '../platform/exec'
@@ -98,6 +100,8 @@ function setup(
   })
   const dataDir = mkdtempSync(join(tmpdir(), 'hecaton-pairs-h-'))
   const awake = { started: 0, stopped: 0 }
+  // What the main process applies, everywhere, for each choice (#163).
+  const applied: Appearance[] = []
   const pairs = new PairService({
     paths: appPaths(dataDir),
     runner,
@@ -152,11 +156,27 @@ function setup(
         }
       },
       onChange: () => {}
+    }),
+    appearance: new AppearanceStore({
+      file: join(dataDir, 'appearance.json'),
+      onChange: (appearance) => applied.push(appearance)
     })
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
-  return { request, started: fake.started, forge, issues, runner, agents, projects, pairs, awake }
+  return {
+    request,
+    started: fake.started,
+    forge,
+    issues,
+    runner,
+    agents,
+    projects,
+    pairs,
+    awake,
+    applied,
+    dataDir
+  }
 }
 
 describe('app.getInfo', () => {
@@ -256,6 +276,39 @@ describe('terminal requests', () => {
       ok: false,
       error: { code: 'invalid-argument' }
     })
+  })
+})
+
+describe('appearance requests (#163)', () => {
+  it('starts at System, and applies and keeps each choice', async () => {
+    const { request, applied, dataDir } = setup()
+    expect(await request('appearance.get')).toEqual({ ok: true, value: { appearance: 'system' } })
+    for (const appearance of ['dark', 'light', 'system'] as const) {
+      expect(await request('appearance.set', { appearance })).toEqual({
+        ok: true,
+        value: { appearance }
+      })
+      expect(await request('appearance.get')).toEqual({ ok: true, value: { appearance } })
+      expect(JSON.parse(readFileSync(join(dataDir, 'appearance.json'), 'utf8'))).toEqual({
+        version: 1,
+        appearance
+      })
+    }
+    expect(applied).toEqual(['dark', 'light', 'system'])
+  })
+
+  it.each([
+    ['no argument', undefined],
+    ['a choice it does not know', { appearance: 'sepia' }],
+    ['a bare string', 'dark'],
+    ['an extra field', { appearance: 'dark', forever: true }]
+  ])('rejects %s', async (_name, arg) => {
+    const { request, applied } = setup()
+    expect(await request('appearance.set', arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+    expect(applied).toEqual([])
   })
 })
 

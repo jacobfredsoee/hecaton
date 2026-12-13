@@ -1,17 +1,11 @@
 // The app's menu (#157): Electron's own menus, built from their roles so copy,
 // paste, reload and the other defaults stay, with View > Appearance added:
 // System, Light and Dark as radio items. Pure: the template is plain data, and
-// the main process builds the menu from it.
+// the main process builds the menu from it. The switch under Keep awake sets
+// the same choice (#163); the main process then checks its item here.
 
 import type { MenuItemConstructorOptions } from 'electron'
-import { APPEARANCES, type Appearance } from './store'
-
-/** What each choice is called in View > Appearance. */
-export const APPEARANCE_LABELS: Readonly<Record<Appearance, string>> = {
-  system: 'System',
-  light: 'Light',
-  dark: 'Dark'
-}
+import { APPEARANCE_LABELS, APPEARANCES, type Appearance } from '../../shared/appearance'
 
 /** The id of a choice's menu item, so it can be found in the built menu. */
 export function appearanceItemId(appearance: Appearance): string {

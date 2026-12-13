@@ -30,7 +30,8 @@ import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
 import { LayoutStore } from './layout/store'
 import { AppearanceStore } from './appearance/store'
-import { appMenuTemplate } from './appearance/menu'
+import { appMenuTemplate, appearanceItemId } from './appearance/menu'
+import type { Appearance } from '../shared/appearance'
 import { hasAppMenu } from './platform/app-menu'
 import { KeepAwakeService } from './keep-awake/service'
 import { caffeinateStarter, keepAwakeSupported } from './platform/keep-awake'
@@ -133,7 +134,12 @@ void app.whenReady().then(async () => {
   const paths = userDataPaths()
 
   // Light or dark (#157), set before the window is made so it opens as chosen.
-  const appearance = new AppearanceStore(paths.appearanceFile)
+  // The switch under Keep awake and View > Appearance are one choice (#163):
+  // either applies it everywhere at once, and then it is saved.
+  const appearance = new AppearanceStore({
+    file: paths.appearanceFile,
+    onChange: applyAppearance
+  })
   await appearance
     .load()
     .catch((error: unknown) => console.error('Loading the appearance failed:', error))
@@ -536,6 +542,7 @@ void app.whenReady().then(async () => {
       usage,
       layout,
       keepAwake,
+      appearance,
       roleList: () =>
         roleLibrary.roles.roles.map(({ name, title, model, effort }) => ({
           name,
@@ -584,7 +591,8 @@ void app.whenReady().then(async () => {
  * and the appearance itself (#157). `nativeTheme.themeSource` is what
  * `prefers-color-scheme` says in the window, and what the title bar and the
  * menus are drawn in: System follows the Mac, at once when it changes. A
- * choice applies at once and is then saved.
+ * choice in the menu goes to the store, which applies it at once and then
+ * saves it, as a choice with the switch does (#163).
  */
 function showAppearance(store: AppearanceStore): void {
   nativeTheme.themeSource = store.appearance()
@@ -592,13 +600,26 @@ function showAppearance(store: AppearanceStore): void {
     appMenu: hasAppMenu(),
     appearance: store.appearance(),
     choose: (choice) => {
-      nativeTheme.themeSource = choice
       void store
         .set(choice)
         .catch((error: unknown) => console.error('Saving the appearance failed:', error))
     }
   })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+/**
+ * Applies a choice, from the menu or the switch, everywhere it shows (#163):
+ * the window's colours through `nativeTheme`, the checked item in View >
+ * Appearance, and the switch, through `appearance.changed`.
+ */
+function applyAppearance(choice: Appearance): void {
+  nativeTheme.themeSource = choice
+  // A radio item: checking it unchecks the others in its group. A click in
+  // the menu has checked it already.
+  const item = Menu.getApplicationMenu()?.getMenuItemById(appearanceItemId(choice))
+  if (item) item.checked = true
+  emitEvent('appearance.changed', { appearance: choice })
 }
 
 /**
