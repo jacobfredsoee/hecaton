@@ -1,8 +1,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { builtInSkills } from './pair-setup'
 
 async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
   await app.evaluate(({ dialog }, picked) => {
@@ -106,6 +109,101 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await expect(second.page.getByRole('region', { name: 'Ready' })).not.toContainText(
       'Do it later'
     )
+    await second.app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+// A role of yours with no skills of its own, now that every built-in role has one.
+const researcher = `---
+name: researcher
+title: Researcher
+description: Looks something up and reports what it found
+edits-files: false
+approval-counts: false
+---
+Look something up for {{project}} and report what you found.
+`
+
+// #196: more skills for a role, per project, kept across a restart.
+test('adds more skills to a role, refuses a name with a space next to its field, and keeps them across a restart', async () => {
+  const base = tempFolder('hecaton-settings-')
+  const scenario = createFakeScenario({
+    gh: [
+      { argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' },
+      { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
+    ]
+  })
+  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  mkdirSync(join(userDataDir, 'roles'))
+  writeFileSync(join(userDataDir, 'roles', 'researcher.md'), researcher)
+  const openSettings = async (page: Page) => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    return page.getByRole('dialog', { name: 'Project settings' })
+  }
+  // The worker's own skills, as its role file names them (#203).
+  const workerOwn = builtInSkills('worker')
+  const workerLine = `Skills of the role: ${workerOwn.length > 0 ? workerOwn.join(', ') : 'none'}`
+  try {
+    createRepo(join(base.path, 'app'), {
+      origin: 'https://github.com/fredsoe-io/app.git',
+      originHead: 'main'
+    })
+    const first = await launchApp({ scenario, userDataDir })
+    await addProject(first.app, first.page, base.path)
+
+    // Each row says which skills the role's file names, or none.
+    const dialog = await openSettings(first.page)
+    const worker = dialog.getByRole('group', { name: 'Worker', exact: true })
+    await expect(worker).toContainText(workerLine)
+    const field = worker.getByRole('textbox', { name: 'More skills for Worker', exact: true })
+    await expect(field).toHaveValue('')
+    await expect(field).toHaveAccessibleDescription(workerLine)
+    const yours = dialog.getByRole('group', { name: 'Researcher', exact: true })
+    await expect(yours).toContainText('Skills of the role: none')
+    const yoursField = yours.getByRole('textbox', {
+      name: 'More skills for Researcher',
+      exact: true
+    })
+    await expect(yoursField).toHaveValue('')
+    await expect(yoursField).toHaveAccessibleDescription('Skills of the role: none')
+    await expect(
+      dialog.getByRole('textbox', { name: 'More skills for Reviewer', exact: true })
+    ).toHaveValue('')
+
+    // A name with a space is refused next to the field, and nothing is saved.
+    await field.fill('ui components')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(worker.getByRole('alert')).toHaveText('"ui components" is not a skill name.')
+    await expect(dialog.getByRole('alert')).toHaveCount(1)
+    await expect(field).toHaveAccessibleDescription(
+      `${workerLine} "ui components" is not a skill name.`
+    )
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    const unsaved = await openSettings(first.page)
+    await expect(unsaved.getByLabel('More skills for Worker')).toHaveValue('')
+
+    // Trimmed, and a second copy, an empty name and a name the role lists itself are dropped.
+    await unsaved
+      .getByLabel('More skills for Worker')
+      .fill([' ui-components-preference', ' ', ...workerOwn, 'ui-components-preference'].join(','))
+    await unsaved.getByLabel('More skills for Researcher').fill('grill-me')
+    await unsaved.getByRole('button', { name: 'Save' }).click()
+    await expect(unsaved).toHaveCount(0)
+    const saved = await openSettings(first.page)
+    await expect(saved.getByLabel('More skills for Worker')).toHaveValue('ui-components-preference')
+    await expect(saved.getByLabel('More skills for Researcher')).toHaveValue('grill-me')
+    await expect(saved.getByLabel('More skills for Reviewer')).toHaveValue('')
+    await saved.getByRole('button', { name: 'Close' }).click()
+    await first.app.close()
+
+    const second = await launchApp({ scenario, userDataDir })
+    const again = await openSettings(second.page)
+    await expect(again.getByLabel('More skills for Worker')).toHaveValue('ui-components-preference')
+    await expect(again.getByLabel('More skills for Researcher')).toHaveValue('grill-me')
+    await expect(again.getByLabel('More skills for Reviewer')).toHaveValue('')
     await second.app.close()
   } finally {
     base.cleanup()

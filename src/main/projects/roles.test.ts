@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ALWAYS_ON, lockedRoles, NOT_YET, projectRoles, roleIsOn, type LibraryRole } from './roles'
+import {
+  ALWAYS_ON,
+  lockedRoles,
+  NOT_YET,
+  ownSkills,
+  projectRoles,
+  roleIsOn,
+  type LibraryRole
+} from './roles'
 
 function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): LibraryRole {
   return {
@@ -8,6 +16,7 @@ function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): Library
     step: null,
     model: null,
     effort: null,
+    skills: [],
     approvalCounts: false,
     source: 'yours',
     ...change
@@ -128,7 +137,8 @@ describe('projectRoles', () => {
       title: 'Researcher',
       description: 'Looks something up',
       model: 'opus',
-      effort: 'high'
+      effort: 'high',
+      skills: ['grill-me']
     })
     expect(projectRoles([custom], { researcher: true })).toEqual([
       {
@@ -139,7 +149,8 @@ describe('projectRoles', () => {
         on: true,
         locked: null,
         model: 'opus',
-        effort: 'high'
+        effort: 'high',
+        skills: ['grill-me']
       }
     ])
   })
@@ -165,6 +176,26 @@ describe('lockedRoles', () => {
     expect([...lockedRoles([researcher, reviewer, worker, planner])]).toEqual([
       ['reviewer', NOT_YET],
       ['worker', ALWAYS_ON]
+    ])
+  })
+})
+
+describe('the skills of a role (#196)', () => {
+  const skilled = role({ name: 'planner', title: 'Planner', skills: ['grill-me', 'tdd'] })
+
+  it("shows each row with its role file's own skills", () => {
+    expect(
+      projectRoles([worker, skilled], {}).map(({ name, skills }) => ({ name, skills }))
+    ).toEqual([
+      { name: 'worker', skills: [] },
+      { name: 'planner', skills: ['grill-me', 'tdd'] }
+    ])
+  })
+
+  it("gives each role's own skills by name, for the settings check", () => {
+    expect([...ownSkills([worker, skilled])]).toEqual([
+      ['worker', []],
+      ['planner', ['grill-me', 'tdd']]
     ])
   })
 })

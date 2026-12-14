@@ -67,6 +67,8 @@ describe('ProjectStore', () => {
       roleEfforts: {},
       // Nothing saved per role: the worker and the reviewer are on by default (#195).
       rolesOn: {},
+      // No more skills for any role (#196).
+      roleSkills: {},
       // Every merge gate on (#197).
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
     })
@@ -249,11 +251,18 @@ describe('ProjectStore', () => {
     await projects.load()
     expect(log).not.toHaveBeenCalled()
     const { settings } = projects.project('old')
-    expect(settings).toEqual({ ...stored, rolesOn: {}, gates: ALL_GATES_ON })
+    expect(settings).toEqual({ ...stored, rolesOn: {}, roleSkills: {}, gates: ALL_GATES_ON })
     const library: LibraryRole[] = [
-      { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in' },
-      { ...facts, name: 'reviewer', title: 'Reviewer', step: 'review', source: 'built-in' },
-      { ...facts, name: 'researcher', title: 'Researcher', step: null, source: 'yours' }
+      { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
+      {
+        ...facts,
+        name: 'reviewer',
+        title: 'Reviewer',
+        step: 'review',
+        source: 'built-in',
+        skills: []
+      },
+      { ...facts, name: 'researcher', title: 'Researcher', step: null, source: 'yours', skills: [] }
     ]
     expect(projectRoles(library, settings.rolesOn).map(({ name, on }) => ({ name, on }))).toEqual([
       { name: 'worker', on: true },
@@ -287,6 +296,7 @@ describe('ProjectStore', () => {
     expect(log).not.toHaveBeenCalled()
     expect(projects.project('old').settings).toEqual({
       ...stored,
+      roleSkills: {},
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
     })
   })
@@ -342,6 +352,24 @@ describe('ProjectStore', () => {
     await second.load()
     expect(second.project('one').settings.rolesOn).toEqual({ researcher: true })
     expect(second.project('two').settings.rolesOn).toEqual({})
+  })
+
+  it('keeps more skills per role per project across a restart, and has none in a new project (#196)', async () => {
+    const { projects: first } = store()
+    await first.add('/code/one')
+    await first.add('/code/two')
+    const settings = first.project('one').settings
+    await first.updateSettings('one', {
+      ...settings,
+      roleSkills: { worker: ['ui-components-preference'] }
+    })
+
+    const second = store().projects
+    await second.load()
+    expect(second.project('one').settings.roleSkills).toEqual({
+      worker: ['ui-components-preference']
+    })
+    expect(second.project('two').settings.roleSkills).toEqual({})
   })
 
   it("keeps a project's label filter across a restart (#76)", async () => {
@@ -435,6 +463,7 @@ describe('ProjectStore', () => {
       roleModels: {},
       roleEfforts: {},
       rolesOn: { researcher: true },
+      roleSkills: { worker: ['ui-components-preference'] },
       gates: { approved: true, checks: false, blockers: true, mainHealthy: true }
     }
     writeFileSync(

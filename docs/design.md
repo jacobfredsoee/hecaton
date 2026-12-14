@@ -666,6 +666,7 @@ from the file and whether the computer can be kept awake.
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
+| `roleSkills`: more skills for each role in this project, by role name, added to the role's own in its brief (#196) | `{}`: none. Each role has its own skills alone |
 | `gates`: whether each merge gate of [section 15](#15-merging) is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
 
 The settings panel has a **Roles** part (#195), which took the place of
@@ -673,10 +674,11 @@ The settings panel has a **Roles** part (#195), which took the place of
 ([section 13](#13-roles)): the roles of an issue's path first, in the order
 their steps run (the worker, then the reviewer), then the roles with no step,
 built-in before yours, each by title. A row shows the role's title, its
-description, "Built-in" or "Yours", a switch, and its **Model** and **Effort**
-fields, named "Model for Worker" and "Effort for Worker". Left at Default, a
-role runs on the model and effort its role file names, or on your Claude Code
-default when it names none. Only the five levels are accepted.
+description, "Built-in" or "Yours", a switch, its **Model** and **Effort**
+fields, named "Model for Worker" and "Effort for Worker", its own skills and
+its **More skills** field. Left at Default, a role runs on the model and
+effort its role file names, or on your Claude Code default when it names none.
+Only the five levels are accepted.
 
 - **The switch** says whether the role is on in this project. It is a
   checkbox with the role `switch`, so a screen reader says "Reviewer, on". It
@@ -704,6 +706,29 @@ default when it names none. Only the five levels are accepted.
   The window draws the rows and sends back the switches you can change. A
   request that switches a locked role off is refused by `checkSettings`, with
   the role and the reason, and nothing is saved.
+- **More skills** (#196, decision 41). A built-in role cannot be edited, but
+  a project can give any role more skills. The row says which skills the
+  role's file names, "Skills of the role: grill-me, tdd", or "Skills of the
+  role: none", and has a field **More skills**, named "More skills for
+  Worker": skill names, comma-separated as in Hidden labels, added to the
+  role's own in its brief for this project only ([section 13](#13-roles)).
+  It is empty by default, in a new project and in one saved before. A project
+  only adds: it cannot change or remove a role's own skills.
+  - A name follows the rule of a role file's `skills`: a letter or digit,
+    then letters, digits, `:`, `_`, `.` and `-`. So
+    `ui-components-preference` and a plugin's `plugin:skill` both pass.
+  - `checkSettings` trims each name, and drops an empty one, a second copy
+    and a name the role's file already names, without a message. It refuses
+    a name that breaks the rule, `"ui components" is not a skill name.`, and
+    a 21st name, `At most 20 more skills per role.` The error comes with the
+    role it is about, so the window shows it next to the field in that role's
+    row, and nothing is saved.
+  - The app does not check that a skill of that name exists. It can be one
+    in your `~/.claude/skills`, in the project's `.claude/skills`, or one the
+    app ships (`hecaton:<name>`). Unlike a role file, a `hecaton:` name here
+    is not checked against the skills the app ships.
+  - More skills saved for a role that is switched off, or whose file is
+    gone, are kept and used again if the role comes back.
 - **Under the rows,** each file in your roles folder that is not a valid role
   is listed with its reason, such as `planner.md: The fact "name" is
   missing.`, and **Open roles folder** shows the folder with the example in
@@ -1602,7 +1627,7 @@ description: Reviews the pull request and gives a verdict
 step: review
 edits-files: false
 approval-counts: true
-skills: []
+skills: [hecaton:reviewing]
 ---
 You are the reviewer for {{issue}} ...
 ```
@@ -1614,7 +1639,7 @@ You are the reviewer for {{issue}} ...
 | `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at ([section 22](#the-path)), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and you start it by hand. Any other value makes the role file invalid, with the reason shown. |
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
-| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). |
+| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [section 6](#6-data-on-disk)). |
 | `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
@@ -1636,11 +1661,11 @@ text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
 **Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
-`skills: [hecaton:implementing]`, and `reviewer` at `step: review`. They
-replace the `duo` skill. An issue's path is still fixed: the role at build,
-then the roles at review, then merge, which gives worker, reviewer, merge
-([section 11](#11-pair-lifecycle)). #198 makes it follow the project's role
-switches.
+`skills: [hecaton:implementing]`, and `reviewer` at `step: review`, with
+`skills: [hecaton:reviewing]`. They replace the `duo` skill. An issue's path is
+still fixed: the role at build, then the roles at review, then merge, which
+gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
+follow the project's role switches.
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1683,10 +1708,27 @@ a file you changed.
 with the app: who it is, its steps, the report commands and the lines the app
 types. The craft, how to do the work well, is in the role's skills, not in its
 brief (#203). Project conventions are not in it either: sessions start in the
-base folder and read `CLAUDE.md` and memory as usual. A role that lists skills
-gets a standard paragraph at the end of its brief, "## Skills", which names
-each one as the role does and says to load each with the Skill tool before
+base folder and read `CLAUDE.md` and memory as usual. A role with skills gets
+a standard paragraph at the end of its brief, "## Skills", which names each
+one as the role does and says to load each with the Skill tool before
 starting.
+
+- **The paragraph lists both** (#196): the role's own skills first, then the
+  project's more skills for the role, each name once. A role with no skills
+  of its own that gets one from the project has the paragraph; a role with
+  neither has none.
+- **One pure function decides.** `chooseSkills` takes the role and the
+  project's settings and gives the list, next to `chooseModel`. Every place
+  that fills in a brief for a role uses it, and `renderBrief` takes the list,
+  so no brief can miss the project's skills: the worker at Start, the
+  reviewer when the pull request is reported, an agent started again after
+  its session was removed (with the project's skills as they are then), and
+  an agent of one of your roles when it is started.
+- **A running agent keeps the brief it started with.** The settings say
+  "Changes apply to pairs started afterwards."
+- **A name cannot break out of the paragraph.** Each one is in backticks, and
+  the rule for a name allows no backtick, space or line break. A saved name
+  that breaks the rule, from a hand edit of `projects.json`, is left out.
 
 **Skills (#202, decision 40).** The brief holds the role's protocol, skills
 hold the craft.
@@ -1728,7 +1770,12 @@ hold the craft.
   session loads it. The worker's brief does not say yet who keeps the docs,
   so the worker keeps them, as before; #217 adds the sentence that leaves
   them to the librarian.
-- The reviewer's own skill comes with #204. Until then it has `skills: []`.
+- **The reviewer's skill** `reviewing` (#204), which the reviewer names as
+  `hecaton:reviewing`, holds how to review: the two readings and the filing
+  bar of [section 22](#what-the-worker-and-the-reviewer-do-well), and how to
+  write a finding. It names no report command and no verdict marker, so it
+  would work in a repo that has never heard of Hecaton. What the bar needs
+  from this app is in the reviewer's brief (below).
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
@@ -1771,18 +1818,37 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
 1. Check that the checkout is clean and its head is the pull request's head
    commit. If not, report `needs-you`.
-2. Report `reviewing`. Review for correctness, tests, error handling, security,
-   the repo's conventions and simplicity. Do the project's own verification
-   (for example simulator checks) when `CLAUDE.md` or memory calls for it.
-3. Be decisive: `approve` or `request-changes`.
-   - A blocker in scope: request changes.
-   - Out of scope but trivial and close to the changed files: ask for it inline
-     in this pull request.
-   - Out of scope, not trivial, and a real bug or risk: search for an existing
-     issue first, and only file a new one if there is none.
-   - Nits: mention them and let them go.
-4. Post the verdict on GitHub, ending with
-   `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
+2. Report `reviewing`. Read the full diff, and review the way the
+   `hecaton:reviewing` skill says, in two readings kept apart. First: does the
+   change do what the issue asks, point by point, judged against the issue and
+   not against how the reviewer would have built it? Second: is it good work?
+   Tests, duplication and DRY, SOLID, KISS, the repo's conventions, and
+   correctness, error handling and security. Do the project's own
+   verification (for example simulator checks) when `CLAUDE.md` or memory
+   calls for it.
+3. Be decisive: `approve` or `request-changes`. Each finding goes through the
+   skill's five rules, in place of the four the `duo` skill had:
+   1. In scope: request changes.
+   2. Out of scope but small, about 15 lines or fewer in or next to the
+      changed files: ask for it in this pull request.
+   3. Out of scope and bigger: file an issue only if it affects a user, risks
+      correctness or data, or blocks a release. Search for an existing issue
+      first. A new one starts with the line "Follow-up of <repo>#<pull
+      request>." (the brief).
+   4. Everything else: no issue. Until sign-offs exist (#215), the brief says
+      the sign-off is the end of the verdict, under "Debt and nits". When they
+      do, this one line of the brief changes.
+   5. If the pull request also fixes another open issue, or makes one
+      obsolete: the verdict names it under "Also closes", as fixed or as
+      obsolete, and the reviewer comments on that issue with a link to the
+      pull request. Who closes it is not settled yet.
+
+   The aim is fewer open issues, not more. A nit alone never turns an approval
+   into a change request.
+4. Post the verdict on GitHub: the findings under two headings, one per
+   reading ("Does it do what the issue asks?" and "Is it good work?"), then
+   "Debt and nits" and "Also closes" when there is something to say, ending
+   with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
 5. Report `verdict`, then `waiting`, and stop.
 6. Never edit files, push or merge.
 
@@ -3277,7 +3343,9 @@ library:
   in the project's path and not in its agent bar.
 - **Model and effort,** as today.
 - **More skills:** skill names that are added to the role's own for this
-  project, such as `ui-components-preference` for memini's worker.
+  project, such as `ui-components-preference` for memini's worker. Built by
+  #196: [section 6](#6-data-on-disk) for the field and
+  [section 13](#13-roles) for the brief.
 
 **Gate switches (decision 29).** The project's settings get a switch for each
 merge gate of [section 15](#15-merging): Approved, Checks, Blockers and Main

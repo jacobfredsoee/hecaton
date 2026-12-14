@@ -815,6 +815,7 @@ describe('settings requests', () => {
     roleModels: { reviewer: 'opus' },
     roleEfforts: { worker: 'high' as const },
     rolesOn: { researcher: true },
+    roleSkills: { worker: ['ui-components-preference'] },
     gates: { approved: true, checks: false, blockers: true, mainHealthy: false }
   }
 
@@ -840,6 +841,7 @@ describe('settings requests', () => {
       source: 'built-in' as const,
       model: null,
       effort: null,
+      skills: [] as string[],
       approvalCounts
     })
 
@@ -908,7 +910,7 @@ describe('settings requests', () => {
   })
 
   describe('the Roles part (#195)', () => {
-    const facts = { model: null, effort: null, approvalCounts: false }
+    const facts = { model: null, effort: null, skills: [] as string[], approvalCounts: false }
     const library = () => ({
       roles: [
         {
@@ -935,7 +937,8 @@ describe('settings requests', () => {
           description: 'Works',
           step: 'build' as const,
           source: 'built-in' as const,
-          model: 'opus'
+          model: 'opus',
+          skills: ['grill-me']
         }
       ],
       invalid: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }]
@@ -958,7 +961,8 @@ describe('settings requests', () => {
               on: true,
               locked: 'Always on. Every issue needs a worker.',
               model: 'opus',
-              effort: null
+              effort: null,
+              skills: ['grill-me']
             },
             {
               name: 'reviewer',
@@ -968,7 +972,8 @@ describe('settings requests', () => {
               on: true,
               locked: 'Cannot be switched off yet.',
               model: null,
-              effort: null
+              effort: null,
+              skills: []
             },
             {
               name: 'researcher',
@@ -978,7 +983,8 @@ describe('settings requests', () => {
               on: false,
               locked: null,
               model: null,
-              effort: null
+              effort: null,
+              skills: []
             }
           ],
           invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }],
@@ -1020,6 +1026,45 @@ describe('settings requests', () => {
       expect(
         await request('projects.updateSettings', { id: 'app', settings: withoutSwitches })
       ).toMatchObject({ value: { saved: true, settings: { rolesOn: {} } } })
+    })
+
+    it("drops a more skill the role names itself, and refuses a wrong name in its role's row (#196)", async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, roleSkills: { worker: ['grill-me', ' tdd ', 'tdd'] } }
+        })
+      ).toMatchObject({ value: { saved: true, settings: { roleSkills: { worker: ['tdd'] } } } })
+
+      const wrong = { ...settings, roleSkills: { reviewer: ['ui components'] } }
+      expect(await request('projects.updateSettings', { id: 'app', settings: wrong })).toEqual({
+        ok: true,
+        value: {
+          saved: false,
+          settings: wrong,
+          errors: { roleSkills: '"ui components" is not a skill name.' },
+          warnings: {},
+          errorRoles: { roleSkills: 'reviewer' }
+        }
+      })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { settings: { roleSkills: { worker: ['tdd'] } } }
+      })
+    })
+
+    it('refuses more skills that are not a list of names', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      for (const roleSkills of [{ worker: 'tdd' }, { worker: [3] }]) {
+        expect(
+          await request('projects.updateSettings', {
+            id: 'app',
+            settings: { ...settings, roleSkills }
+          })
+        ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+      }
     })
 
     it('refuses a switch that is not on or off', async () => {

@@ -21,7 +21,7 @@ import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
 import { newTeamApprovers } from '../pairs/assignment'
-import { lockedRoles, projectRoles, type LibraryRole } from '../projects/roles'
+import { lockedRoles, ownSkills, projectRoles, type LibraryRole } from '../projects/roles'
 import { checkSettings, checkTokenFile } from '../projects/settings'
 import { ProjectIndexError, UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
@@ -89,6 +89,8 @@ const settingsArg = z.strictObject({
   // The window offers only the levels (#103).
   roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({}),
   rolesOn: z.record(z.string().max(64), z.boolean()).default({}),
+  // Generous bounds: the check says what is wrong with a name, or with a 21st (#196).
+  roleSkills: z.record(z.string().max(64), z.array(z.string().max(200)).max(200)).default({}),
   // Settings sent without them have every gate on (#197).
   gates: z
     .strictObject({
@@ -236,10 +238,17 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         const check = checkSettings(
           settings,
           context.checkTokenFile ?? checkTokenFile,
-          lockedRoles(library.roles)
+          lockedRoles(library.roles),
+          ownSkills(library.roles)
         )
         if (!check.ok) {
-          return { saved: false, settings, errors: check.errors, warnings: check.warnings }
+          return {
+            saved: false,
+            settings,
+            errors: check.errors,
+            warnings: check.warnings,
+            ...(check.errorRoles ? { errorRoles: check.errorRoles } : {})
+          }
         }
         await projects.updateSettings(id, check.settings)
         return { saved: true, settings: check.settings, errors: {}, warnings: check.warnings }

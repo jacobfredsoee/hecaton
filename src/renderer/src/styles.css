@@ -1977,8 +1977,9 @@ body,
 /*
  * The Roles part of the settings (#195): a row per role in the library, with
  * its switch, its title, where it comes from, its description, why the switch
- * is locked if it is, and its model and effort. The Merge gates part (#197)
- * has the same look: a row per gate, with its switch and what off means.
+ * is locked if it is, its model and effort, and its own skills with the
+ * project's more skills for it (#196). The Merge gates part (#197) has the
+ * same look: a row per gate, with its switch and what off means.
  */
 .settings-roles,
 .settings-gates {
@@ -2019,7 +2020,8 @@ body,
 }
 
 .settings-role-description,
-.settings-role-locked {
+.settings-role-locked,
+.settings-role-skills {
   margin: 4px 0 8px;
   color: var(--text-muted);
   font-size: 12px;

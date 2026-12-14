@@ -16,7 +16,7 @@ import { STEPS, type RoleFacts } from '../roles/format'
  */
 export type LibraryRole = Pick<
   RoleFacts,
-  'name' | 'title' | 'description' | 'step' | 'model' | 'effort' | 'approvalCounts'
+  'name' | 'title' | 'description' | 'step' | 'model' | 'effort' | 'skills' | 'approvalCounts'
 > & { source: RoleSource }
 
 /** Next to the switch of the role at build, which every project has (decision 28). */
@@ -63,7 +63,8 @@ export function projectRoles(
     on: roleIsOn(role, rolesOn),
     locked: roleLock(role),
     model: role.model,
-    effort: role.effort
+    effort: role.effort,
+    skills: [...role.skills]
   }))
 }
 
@@ -93,6 +94,11 @@ function stepPlace(role: LibraryRole): number {
 
 function sourcePlace(role: LibraryRole): number {
   return role.source === 'built-in' ? 0 : 1
+}
+
+/** The skills each role's own file names, by role name (#196). */
+export function ownSkills(roles: readonly LibraryRole[]): ReadonlyMap<string, readonly string[]> {
+  return new Map(roles.map((role) => [role.name, role.skills]))
 }
 
 /** What is saved for a role, if anything. A name such as `constructor` is never read off the prototype. */

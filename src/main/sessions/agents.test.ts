@@ -5,6 +5,7 @@ import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { parseRoleFile } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
+import { skillsParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
@@ -901,7 +902,8 @@ You plan for {{project}}.
       baseFolder: '/code/app',
       settings: {
         roleModels: {} as Record<string, string>,
-        roleEfforts: {} as Record<string, Effort>
+        roleEfforts: {} as Record<string, Effort>,
+        roleSkills: {} as Record<string, string[]>
       }
     }
     const service = new AgentService({
@@ -980,6 +982,22 @@ You plan for {{project}}.
       await service.newRoleAgent('app', 'planner', { model: 'opus' })
       expect(runner.started.at(-1)?.model).toBe('opus')
       expect(store.list('app').map((agent) => agent.model)).toEqual(['sonnet', 'haiku', 'opus'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("fills in a role agent's brief with the project's more skills for its role (#196)", async () => {
+    const { service, project, folder } = modelSetup()
+    const brief = (n: number) =>
+      readFileSync(join(folder.path, 'briefs', 'app', `hecaton-app-planner-${n}.md`), 'utf8')
+    try {
+      await service.newRoleAgent('app', 'planner')
+      expect(brief(1)).toBe('You plan for App.\n')
+      project.settings.roleSkills = { planner: ['grill-me'], worker: ['ui-components-preference'] }
+      await service.newRoleAgent('app', 'planner')
+      expect(brief(2)).toBe(`You plan for App.\n\n${skillsParagraph(['grill-me'])}\n`)
       service.stop()
     } finally {
       folder.cleanup()

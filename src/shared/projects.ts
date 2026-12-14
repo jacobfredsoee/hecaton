@@ -93,6 +93,12 @@ export interface ProjectSettings {
    * other role is off. The role at build is always on, whatever is saved.
    */
   rolesOn: Record<string, boolean>
+  /**
+   * More skills for each role in this project, by role name (#196, decision
+   * 41): skill names added to the role's own in its brief. A project only
+   * adds; a role left out has its own skills alone.
+   */
+  roleSkills: Record<string, string[]>
   /** Whether each merge gate is on in this project (#197). All on by default. */
   gates: GateSwitches
 }
@@ -117,6 +123,8 @@ export interface RoleRow {
   model: string | null
   /** The effort its role file names (#103). Null for your Claude Code default. */
   effort: Effort | null
+  /** The skills its role file names (#196). A project's more skills come after them. */
+  skills: string[]
 }
 
 /** A file in your roles folder that is not a valid role, and why (#195). */
@@ -134,4 +142,9 @@ export interface SettingsResult {
   settings: ProjectSettings
   errors: Partial<Record<SettingsField, string>>
   warnings: Partial<Record<SettingsField, string>>
+  /**
+   * For an error about one role's field, such as its more skills (#196): that
+   * role's name, so the window shows the error next to the field in its row.
+   */
+  errorRoles?: Partial<Record<SettingsField, string>>
 }
