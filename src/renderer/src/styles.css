@@ -1966,11 +1966,87 @@ body,
   box-sizing: border-box;
 }
 
-.settings-models {
+/*
+ * The Roles part of the settings (#195): a row per role in the library, with
+ * its switch, its title, where it comes from, its description, why the switch
+ * is locked if it is, and its model and effort.
+ */
+.settings-roles {
   margin: 8px 0;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.settings-role {
+  padding: 8px 0 2px;
+}
+
+.settings-role + .settings-role {
+  border-top: 1px solid var(--border-quiet);
+}
+
+.settings-role-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.settings-role-head input[type='checkbox'] {
+  margin: 0;
+}
+
+.settings-role-head label {
+  font-weight: 600;
+}
+
+.settings-role-source {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.settings-role-description,
+.settings-role-locked {
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.settings-role-locked {
+  margin-top: -4px;
+}
+
+.settings-roles-invalid {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.settings-roles-invalid p {
+  margin: 0 0 4px;
+}
+
+.settings-roles-invalid ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.settings-roles-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 4px;
+}
+
+.settings-roles-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 
 /*

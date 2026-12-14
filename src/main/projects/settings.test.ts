@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import type { ProjectSettings } from '../../shared/projects'
-import { checkSettings, checkTokenFile, type FileCheck } from './settings'
+import { checkSettings, checkTokenFile, type FileCheck, type SettingsInput } from './settings'
 
 const DEFAULTS: ProjectSettings = {
   pairsAtOnce: 1,
@@ -13,7 +13,8 @@ const DEFAULTS: ProjectSettings = {
   hiddenLabels: [],
   maxRounds: 3,
   roleModels: {},
-  roleEfforts: {}
+  roleEfforts: {},
+  rolesOn: {}
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -128,6 +129,59 @@ describe('checkSettings', () => {
   it('refuses a label that is too long', () => {
     expect(errors({ hiddenLabels: ['x'.repeat(51)] })).toMatchObject({
       hiddenLabels: expect.stringContaining('at most 50')
+    })
+  })
+
+  describe('the switch per role (#195)', () => {
+    const locked = new Map([
+      ['worker', 'Always on. Every issue needs a worker.'],
+      ['reviewer', 'Cannot be switched off yet.']
+    ])
+
+    it('keeps a switch per role, on or off', () => {
+      const rolesOn = { researcher: true, scribe: false, worker: true }
+      expect(checkSettings({ ...DEFAULTS, rolesOn }, privateFile, locked)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: { ...DEFAULTS, rolesOn }
+      })
+    })
+
+    it('reads no switches as every role at its default', () => {
+      const saved: SettingsInput = { ...DEFAULTS }
+      delete saved.rolesOn
+      expect(checkSettings(saved, privateFile, locked)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: DEFAULTS
+      })
+    })
+
+    it('refuses to switch a locked role off, with the reason, and saves nothing', () => {
+      expect(
+        checkSettings(
+          { ...DEFAULTS, rolesOn: { worker: false, researcher: true } },
+          privateFile,
+          locked
+        )
+      ).toEqual({
+        ok: false,
+        warnings: {},
+        errors: { rolesOn: 'worker: Always on. Every issue needs a worker.' }
+      })
+      expect(
+        checkSettings({ ...DEFAULTS, rolesOn: { reviewer: false } }, privateFile, locked)
+      ).toMatchObject({ ok: false, errors: { rolesOn: 'reviewer: Cannot be switched off yet.' } })
+    })
+
+    it('refuses a key that is not a role name', () => {
+      expect(
+        checkSettings({ ...DEFAULTS, rolesOn: { 'Not A Role': true } }, privateFile, locked)
+      ).toEqual({
+        ok: false,
+        warnings: {},
+        errors: { rolesOn: '"Not A Role" is not a role name.' }
+      })
     })
   })
 })

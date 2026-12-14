@@ -15,9 +15,11 @@ import type { AgentsView } from './agents'
 import type { IssueDetail, IssueListView, LabelState } from './issues'
 import type { MergeResult, PairsView, RemoveResult, RestartResult, StartResult } from './pairs'
 import type {
+  InvalidRoleFile,
   ProjectSettings,
   ProjectsState,
   ProjectView,
+  RoleRow,
   SettingsField,
   SettingsResult
 } from './projects'
@@ -79,8 +81,14 @@ export interface Requests {
     result: {
       settings: ProjectSettings
       warnings: Partial<Record<SettingsField, string>>
-      /** The roles a model and effort can be chosen for, with those their role file gives (#39, #103). */
-      roles: { name: string; title: string; model: string | null; effort: Effort | null }[]
+      /**
+       * A row per role in the library (#195): whether it is on in this
+       * project, whether its switch is locked and why, and the model and
+       * effort its role file gives (#39, #103).
+       */
+      roles: RoleRow[]
+      /** The files in your roles folder that are not valid roles, each with the reason. */
+      invalidRoles: InvalidRoleFile[]
     }
   }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Discovery } from './discovery'
+import { projectRoles, type LibraryRole } from './roles'
 import { ProjectIndexError, ProjectStore, UnknownProjectError } from './store'
 
 let dir: { path: string; cleanup(): void }
@@ -19,6 +20,9 @@ function discovery(owner: string, name: string): Discovery {
     unusable: []
   }
 }
+
+/** The facts of a library role that the switches do not read. */
+const facts = { description: 'A role', model: null, effort: null }
 
 function store(options: { discover?: (folder: string) => Promise<Discovery> } = {}) {
   const onChange = vi.fn()
@@ -59,7 +63,9 @@ describe('ProjectStore', () => {
       hiddenLabels: [],
       maxRounds: 3,
       roleModels: {},
-      roleEfforts: {}
+      roleEfforts: {},
+      // Nothing saved per role: the worker and the reviewer are on by default (#195).
+      rolesOn: {}
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -217,6 +223,55 @@ describe('ProjectStore', () => {
     expect(projects.project('old').labelFilter).toEqual({ only: [], hide: [] })
   })
 
+  it('loads a project saved before the role switches with every role at its default (#195)', async () => {
+    const stored = {
+      pairsAtOnce: 1,
+      autoMerge: false,
+      mergeMethod: 'squash',
+      firstPairUsesMainCheckout: false,
+      hiddenLabels: [],
+      maxRounds: 3,
+      roleModels: { reviewer: 'opus' },
+      roleEfforts: {}
+    }
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: stored }]
+      })
+    )
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    const { settings } = projects.project('old')
+    expect(settings).toEqual({ ...stored, rolesOn: {} })
+    const library: LibraryRole[] = [
+      { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in' },
+      { ...facts, name: 'reviewer', title: 'Reviewer', step: 'review', source: 'built-in' },
+      { ...facts, name: 'researcher', title: 'Researcher', step: null, source: 'yours' }
+    ]
+    expect(projectRoles(library, settings.rolesOn).map(({ name, on }) => ({ name, on }))).toEqual([
+      { name: 'worker', on: true },
+      { name: 'reviewer', on: true },
+      { name: 'researcher', on: false }
+    ])
+  })
+
+  it('keeps the role switches per project across a restart (#195)', async () => {
+    const { projects: first } = store()
+    await first.add('/code/one')
+    await first.add('/code/two')
+    const settings = first.project('one').settings
+    await first.updateSettings('one', { ...settings, rolesOn: { researcher: true } })
+
+    const second = store().projects
+    await second.load()
+    expect(second.project('one').settings.rolesOn).toEqual({ researcher: true })
+    expect(second.project('two').settings.rolesOn).toEqual({})
+  })
+
   it("keeps a project's label filter across a restart (#76)", async () => {
     const { projects: first, onChange } = store()
     await first.add('/code/one')
@@ -306,7 +361,8 @@ describe('ProjectStore', () => {
       hiddenLabels: ['needs:jacob'],
       maxRounds: 3,
       roleModels: {},
-      roleEfforts: {}
+      roleEfforts: {},
+      rolesOn: { researcher: true }
     }
     writeFileSync(
       file,

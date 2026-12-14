@@ -2,7 +2,13 @@ import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'r
 import type { Effort } from '../../../shared/effort'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
-import type { MergeMethod, ProjectSettings, SettingsField } from '../../../shared/projects'
+import type {
+  InvalidRoleFile,
+  MergeMethod,
+  ProjectSettings,
+  RoleRow,
+  SettingsField
+} from '../../../shared/projects'
 
 interface SettingsDialogProps {
   projectId: string
@@ -21,6 +27,8 @@ interface Form {
   maxRounds: string
   roleModels: Record<string, string>
   roleEfforts: Record<string, Effort>
+  /** What is saved per role, with your changes (#195). A role left out has the row's own value. */
+  rolesOn: Record<string, boolean>
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -36,11 +44,18 @@ function toForm(settings: ProjectSettings): Form {
     hiddenLabels: settings.hiddenLabels.join(', '),
     maxRounds: String(settings.maxRounds),
     roleModels: { ...settings.roleModels },
-    roleEfforts: { ...settings.roleEfforts }
+    roleEfforts: { ...settings.roleEfforts },
+    rolesOn: { ...settings.rolesOn }
   }
 }
 
-function toSettings(form: Form): ProjectSettings {
+/**
+ * What the form sends. A role whose switch is locked is left out of the
+ * switches, since you cannot change it; a switch saved for a role whose file
+ * is gone is sent back as it was.
+ */
+function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
+  const locked = new Set(roles.filter((role) => role.locked !== null).map((role) => role.name))
   return {
     pairsAtOnce: Number(form.pairsAtOnce),
     autoMerge: form.autoMerge,
@@ -54,8 +69,15 @@ function toSettings(form: Form): ProjectSettings {
       .filter(Boolean),
     maxRounds: Number(form.maxRounds),
     roleModels: form.roleModels,
-    roleEfforts: form.roleEfforts
+    roleEfforts: form.roleEfforts,
+    rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name)))
   }
+}
+
+/** Whether a row's switch shows on: what the main process said, or your change to it. */
+function shownOn(role: RoleRow, form: Form): boolean {
+  if (role.locked !== null || !Object.hasOwn(form.rolesOn, role.name)) return role.on
+  return form.rolesOn[role.name] ?? role.on
 }
 
 /** The selected project's settings (design section 6). They apply to pairs started afterwards. */
@@ -69,9 +91,8 @@ export function SettingsDialog({
   const [warnings, setWarnings] = useState<Messages>({})
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [roles, setRoles] = useState<
-    { name: string; title: string; model: string | null; effort: Effort | null }[]
-  >([])
+  const [roles, setRoles] = useState<RoleRow[]>([])
+  const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
 
   useEffect(() => {
     let current = true
@@ -81,6 +102,7 @@ export function SettingsDialog({
         setForm(toForm(result.value.settings))
         setWarnings(result.value.warnings)
         setRoles(result.value.roles)
+        setInvalidRoles(result.value.invalidRoles)
       } else {
         setFailure(result.error.message)
       }
@@ -100,7 +122,7 @@ export function SettingsDialog({
     if (!form) return
     const result = await window.hecaton.request('projects.updateSettings', {
       id: projectId,
-      settings: toSettings(form)
+      settings: toSettings(form, roles)
     })
     if (!result.ok) {
       setFailure(result.error.message)
@@ -114,6 +136,11 @@ export function SettingsDialog({
       setForm(toForm(result.value.settings))
       if (Object.keys(result.value.warnings).length === 0) onClose()
     }
+  }
+
+  const openRolesFolder = async (): Promise<void> => {
+    const result = await window.hecaton.request('agents.openRolesFolder')
+    setFailure(result.ok ? null : result.error.message)
   }
 
   const field = (name: SettingsField, label: string, control: ReactNode): JSX.Element => (
@@ -230,14 +257,49 @@ export function SettingsDialog({
                 onChange={(event) => update('maxRounds', event.target.value)}
               />
             )}
-            {roles.length > 0 ? (
-              <fieldset
-                className="settings-models"
-                aria-describedby="setting-roleModels-message setting-roleEfforts-message"
-              >
-                <legend>Models and effort</legend>
-                {roles.map((role) => (
-                  <div key={role.name}>
+            <fieldset
+              className="settings-roles"
+              aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message"
+            >
+              <legend>Roles</legend>
+              {roles.map((role) => {
+                const on = shownOn(role, form)
+                const switchId = `setting-on-${role.name}`
+                return (
+                  <div
+                    key={role.name}
+                    className="settings-role"
+                    role="group"
+                    aria-labelledby={`${switchId}-label`}
+                  >
+                    <div className="settings-role-head">
+                      {/* A switch: a screen reader says "Reviewer, on" or "Reviewer, off". */}
+                      <input
+                        id={switchId}
+                        type="checkbox"
+                        role="switch"
+                        checked={on}
+                        disabled={role.locked !== null}
+                        aria-describedby={`${switchId}-description${role.locked !== null ? ` ${switchId}-locked` : ''}`}
+                        onChange={(event) =>
+                          update('rolesOn', { ...form.rolesOn, [role.name]: event.target.checked })
+                        }
+                      />
+                      <label htmlFor={switchId} id={`${switchId}-label`}>
+                        {role.title}
+                      </label>
+                      <span className="settings-role-source">
+                        {role.source === 'built-in' ? 'Built-in' : 'Yours'}
+                      </span>
+                    </div>
+                    <p className="settings-role-description" id={`${switchId}-description`}>
+                      {role.description}
+                    </p>
+                    {role.locked !== null ? (
+                      <p className="settings-role-locked" id={`${switchId}-locked`}>
+                        {role.locked}
+                      </p>
+                    ) : null}
                     <div className="settings-field">
                       <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
                       <ModelInput
@@ -268,19 +330,41 @@ export function SettingsDialog({
                       />
                     </div>
                   </div>
-                ))}
-                {errors.roleModels ? (
-                  <p className="settings-error" id="setting-roleModels-message" role="alert">
-                    {errors.roleModels}
+                )
+              })}
+              {errors.rolesOn ? (
+                <p className="settings-error" id="setting-rolesOn-message" role="alert">
+                  {errors.rolesOn}
+                </p>
+              ) : null}
+              {errors.roleModels ? (
+                <p className="settings-error" id="setting-roleModels-message" role="alert">
+                  {errors.roleModels}
+                </p>
+              ) : null}
+              {errors.roleEfforts ? (
+                <p className="settings-error" id="setting-roleEfforts-message" role="alert">
+                  {errors.roleEfforts}
+                </p>
+              ) : null}
+              {invalidRoles.length > 0 ? (
+                <div className="settings-roles-invalid">
+                  <p id="settings-roles-invalid-title">
+                    These files in your roles folder are not roles:
                   </p>
-                ) : null}
-                {errors.roleEfforts ? (
-                  <p className="settings-error" id="setting-roleEfforts-message" role="alert">
-                    {errors.roleEfforts}
-                  </p>
-                ) : null}
-              </fieldset>
-            ) : null}
+                  <ul aria-labelledby="settings-roles-invalid-title">
+                    {invalidRoles.map((file) => (
+                      <li key={file.file}>{file.reason}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <div className="settings-roles-actions">
+                <button type="button" onClick={() => void openRolesFolder()}>
+                  Open roles folder
+                </button>
+              </div>
+            </fieldset>
             <p className="settings-note">Changes apply to pairs started afterwards.</p>
             {saved ? <p className="settings-note">Saved.</p> : null}
             <div className="dialog-actions">

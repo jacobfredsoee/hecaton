@@ -67,6 +67,41 @@ export interface ProjectSettings {
    * your Claude Code default.
    */
   roleEfforts: Record<string, Effort>
+  /**
+   * Whether each role is on in this project, by role name (#195). A role left
+   * out has its default: the built-in roles at build and review are on, every
+   * other role is off. The role at build is always on, whatever is saved.
+   */
+  rolesOn: Record<string, boolean>
+}
+
+/** Where a role comes from: shipped with the app, or a file in your roles folder. */
+export type RoleSource = 'built-in' | 'yours'
+
+/**
+ * A row of the Roles part of a project's settings (#195). The main process
+ * works it out; the window draws it.
+ */
+export interface RoleRow {
+  name: string
+  title: string
+  description: string
+  source: RoleSource
+  /** Whether the role is on in this project: what is saved, else its default. */
+  on: boolean
+  /** Why its switch cannot be changed, said next to it. Null when it can. */
+  locked: string | null
+  /** The model its role file names (#39). Null for your Claude Code default. */
+  model: string | null
+  /** The effort its role file names (#103). Null for your Claude Code default. */
+  effort: Effort | null
+}
+
+/** A file in your roles folder that is not a valid role, and why (#195). */
+export interface InvalidRoleFile {
+  file: string
+  /** Starts with the file's name, for example `planner.md: The fact "name" is missing.` */
+  reason: string
 }
 
 export type SettingsField = keyof ProjectSettings

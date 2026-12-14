@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { ALWAYS_ON, lockedRoles, NOT_YET, projectRoles, roleIsOn, type LibraryRole } from './roles'
+
+function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): LibraryRole {
+  return {
+    title: change.name[0]?.toUpperCase() + change.name.slice(1),
+    description: `The ${change.name}`,
+    step: null,
+    model: null,
+    effort: null,
+    source: 'yours',
+    ...change
+  }
+}
+
+const worker = role({ name: 'worker', title: 'Worker', step: 'build', source: 'built-in' })
+const reviewer = role({ name: 'reviewer', title: 'Reviewer', step: 'review', source: 'built-in' })
+const researcher = role({ name: 'researcher', title: 'Researcher' })
+const scribe = role({ name: 'scribe', title: 'A scribe' })
+// Built-in roles that later issues add (#205, #211, #214).
+const planner = role({ name: 'planner', title: 'Planner', step: 'before', source: 'built-in' })
+const taskmaster = role({
+  name: 'taskmaster',
+  title: 'Taskmaster',
+  step: 'lead',
+  source: 'built-in'
+})
+const librarian = role({ name: 'librarian', title: 'Librarian', step: 'after', source: 'built-in' })
+
+const summary = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean> = {}) =>
+  projectRoles(roles, rolesOn).map(({ name, on, locked }) => ({ name, on, locked }))
+
+describe('projectRoles', () => {
+  it('has the built-in roles at build and review on and your own off by default', () => {
+    expect(summary([worker, reviewer, researcher])).toEqual([
+      { name: 'worker', on: true, locked: ALWAYS_ON },
+      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'researcher', on: false, locked: null }
+    ])
+  })
+
+  it('has the built-in roles at the other steps off by default', () => {
+    expect(summary([planner, taskmaster, librarian])).toEqual([
+      { name: 'taskmaster', on: false, locked: null },
+      { name: 'planner', on: false, locked: null },
+      { name: 'librarian', on: false, locked: null }
+    ])
+  })
+
+  it('reads the facts, not the names', () => {
+    const renamed = [
+      role({ name: 'builder', title: 'Builder', step: 'build', source: 'built-in' }),
+      role({ name: 'checker', title: 'Checker', step: 'review', source: 'built-in' }),
+      // Your own role named like a built-in one is still yours.
+      role({ name: 'worker', title: 'Worker' })
+    ]
+    expect(summary(renamed)).toEqual([
+      { name: 'builder', on: true, locked: ALWAYS_ON },
+      { name: 'checker', on: true, locked: NOT_YET },
+      { name: 'worker', on: false, locked: null }
+    ])
+  })
+
+  it('takes a saved switch over the default', () => {
+    expect(
+      summary([worker, reviewer, researcher, planner], { researcher: true, planner: true })
+    ).toEqual([
+      { name: 'planner', on: true, locked: null },
+      { name: 'worker', on: true, locked: ALWAYS_ON },
+      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'researcher', on: true, locked: null }
+    ])
+    expect(summary([researcher], { researcher: false })).toEqual([
+      { name: 'researcher', on: false, locked: null }
+    ])
+  })
+
+  it('keeps the worker on whatever is saved, and the reviewer until #198', () => {
+    expect(summary([worker, reviewer], { worker: false, reviewer: false })).toEqual([
+      { name: 'worker', on: true, locked: ALWAYS_ON },
+      { name: 'reviewer', on: true, locked: NOT_YET }
+    ])
+  })
+
+  it('lists the roles of the path in the order they run, then yours by title', () => {
+    const shuffled = [researcher, librarian, reviewer, scribe, worker, planner, taskmaster]
+    expect(projectRoles(shuffled, {}).map(({ name }) => name)).toEqual([
+      'taskmaster',
+      'planner',
+      'worker',
+      'reviewer',
+      'librarian',
+      'scribe',
+      'researcher'
+    ])
+  })
+
+  it('lists built-in roles with no step before yours', () => {
+    const helper = role({ name: 'helper', title: 'Zeta helper', source: 'built-in' })
+    expect(projectRoles([researcher, helper], {}).map(({ name }) => name)).toEqual([
+      'helper',
+      'researcher'
+    ])
+  })
+
+  it('gives a role that joins the library later its default, and leaves the saved ones as they are', () => {
+    const rolesOn = { researcher: true }
+    expect(summary([worker, reviewer, researcher], rolesOn)).toEqual([
+      { name: 'worker', on: true, locked: ALWAYS_ON },
+      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'researcher', on: true, locked: null }
+    ])
+    // A new file of yours and a built-in role from a later issue.
+    expect(summary([worker, reviewer, researcher, scribe, planner], rolesOn)).toEqual([
+      { name: 'planner', on: false, locked: null },
+      { name: 'worker', on: true, locked: ALWAYS_ON },
+      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'scribe', on: false, locked: null },
+      { name: 'researcher', on: true, locked: null }
+    ])
+    expect(rolesOn).toEqual({ researcher: true })
+  })
+
+  it('draws a row with what the window shows', () => {
+    const custom = role({
+      name: 'researcher',
+      title: 'Researcher',
+      description: 'Looks something up',
+      model: 'opus',
+      effort: 'high'
+    })
+    expect(projectRoles([custom], { researcher: true })).toEqual([
+      {
+        name: 'researcher',
+        title: 'Researcher',
+        description: 'Looks something up',
+        source: 'yours',
+        on: true,
+        locked: null,
+        model: 'opus',
+        effort: 'high'
+      }
+    ])
+  })
+
+  it('never reads a saved switch off the prototype', () => {
+    const odd = role({ name: 'constructor', title: 'Constructor' })
+    expect(summary([odd], {})).toEqual([{ name: 'constructor', on: false, locked: null }])
+  })
+})
+
+describe('roleIsOn', () => {
+  it('agrees with the rows', () => {
+    const rolesOn = { researcher: true, reviewer: false }
+    for (const candidate of [worker, reviewer, researcher, scribe, planner]) {
+      const row = projectRoles([candidate], rolesOn)[0]
+      expect(roleIsOn(candidate, rolesOn)).toBe(row?.on)
+    }
+  })
+})
+
+describe('lockedRoles', () => {
+  it('names the locked roles with the reason', () => {
+    expect([...lockedRoles([researcher, reviewer, worker, planner])]).toEqual([
+      ['reviewer', NOT_YET],
+      ['worker', ALWAYS_ON]
+    ])
+  })
+})

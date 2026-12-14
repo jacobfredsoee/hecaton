@@ -665,11 +665,48 @@ from the file and whether the computer can be kept awake.
 | `maxRounds` | `3` |
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
+| `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
 
-The settings panel has a **Models and effort** part with a model field and an
-effort choice per loaded role. Left at Default, a role runs on the model and
-effort its role file names, or on your Claude Code default when it names none.
-Only the five levels are accepted.
+The settings panel has a **Roles** part (#195), which took the place of
+**Models and effort**. It has a row per role in the library
+([section 13](#13-roles)): the roles of an issue's path first, in the order
+their steps run (the worker, then the reviewer), then the roles with no step,
+built-in before yours, each by title. A row shows the role's title, its
+description, "Built-in" or "Yours", a switch, and its **Model** and **Effort**
+fields, named "Model for Worker" and "Effort for Worker". Left at Default, a
+role runs on the model and effort its role file names, or on your Claude Code
+default when it names none. Only the five levels are accepted.
+
+- **The switch** says whether the role is on in this project. It is a
+  checkbox with the role `switch`, so a screen reader says "Reviewer, on". It
+  is saved with **Save**, with the rest of the settings. Switching a role off
+  keeps its model, its effort and whatever else is saved for it.
+- **The role at `build` is always on** (decision 28). Its switch is on and
+  cannot be changed, with "Always on. Every issue needs a worker." next to it.
+- **The reviewer is locked on too, for now.** Nothing reads the switches yet:
+  #198 makes an issue's path follow them and #201 the agent bar. So that no
+  switch says something the app does not do, the built-in role at `review` is
+  on and locked, with "Cannot be switched off yet.", until #198 unlocks it. A
+  role of yours can be switched on and off now: nothing starts one from the
+  window until #201, so nothing disagrees with its switch.
+- **A role with nothing saved has its default.** So a role that joins the
+  library later, a new file of yours or a built-in role from a later issue,
+  shows up in every project with its default, and the app changes no
+  project's saved settings. A project saved before #195 has no `rolesOn` and
+  opens with the worker and the reviewer on. A switch saved for a role whose
+  file is gone is kept and shows nowhere, as a saved model is.
+- **The main process decides.** The pure `projectRoles` works out the rows
+  from the library and `rolesOn`: which roles there are, which are on, which
+  are locked and why. `roleIsOn` beside it answers for one role, so the
+  settings, an issue's path (#198) and the agent bar (#201) read one rule.
+  The rule reads the roles' facts and where they come from, never their names.
+  The window draws the rows and sends back the switches you can change. A
+  request that switches a locked role off is refused by `checkSettings`, with
+  the role and the reason, and nothing is saved.
+- **Under the rows,** each file in your roles folder that is not a valid role
+  is listed with its reason, such as `planner.md: The fact "name" is
+  missing.`, and **Open roles folder** shows the folder with the example in
+  it. The dialog reads the rows when it opens.
 
 **The agent bar's choices (#113)** are not settings: the bar sets them, one
 agent type at a time, and choosing starts nothing. They are kept per project in
@@ -1580,9 +1617,19 @@ main process keeps them current: a role file added, changed or removed is
 picked up within a few seconds. It still starts them: starting a role fills
 in its brief, starts a session that waits for you like a chat, and lists it
 under the role's title. Agents started from your roles stay listed, with Stop,
-Remove and Restart as for chats. Opening the folder through the app, which the
-window does not offer until then, puts `example.md.txt` in it, which shows the
-format and is not loaded, since only `.md` files are roles. Its role is a
+Remove and Restart as for chats.
+
+**Every project switches each role on or off** (#195, decision 41). The
+built-in roles and yours are one library, and a project's settings have a row
+per role in it, with a switch ([section 6](#6-data-on-disk)). The worker,
+the role at `build`, is always on. The reviewer is on by default, and every
+other role, yours among them, is off until you switch it on, in each project
+by itself. A file in your roles folder that is not a valid role is listed
+under the rows with its reason, where the New agent menu listed it until #139.
+
+**Open roles folder,** under the rows, puts `example.md.txt` in the folder
+and shows it. The example shows the format and is not loaded, since only `.md`
+files are roles. In a test run it opens nothing on screen. Its role is a
 researcher, which looks something up and reports what it found, with no step
 and its approval not counting; saved under a name ending in `.md` it is a
 valid role of yours. A file already there is kept, except the app's own
