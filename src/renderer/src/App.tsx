@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { AgentBar } from './agents/AgentBar'
-import { AgentsPane, type AgentSelection } from './agents/AgentsPane'
+import { AgentsPane } from './agents/AgentsPane'
 import { agentTerminalIds, useAgents } from './agents/useAgents'
 import { PairStrip } from './agents/PairStrip'
 import { useAgentStarter } from './agents/useAgentStarter'
@@ -13,41 +13,31 @@ import { ProjectTabs } from './projects/ProjectTabs'
 import { SettingsDialog } from './projects/SettingsDialog'
 import { useActivity } from './projects/useActivity'
 import { useProjects } from './projects/useProjects'
+import { NO_PROJECT, withChoice, type PerProject, type Selection } from './selection'
 import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
 import { useNeeds } from './useNeeds'
-
-type Selection = AgentSelection | { kind: 'dev'; terminalId: string }
-
-/** The issue shown in the middle, per project (#85). Kept while the app runs, not across restarts. */
-type IssueSelections = Readonly<Record<string, string>>
-
-function withIssue(
-  current: IssueSelections,
-  projectId: string,
-  key: string | null
-): IssueSelections {
-  const next = { ...current }
-  if (key) next[projectId] = key
-  else delete next[projectId]
-  return next
-}
 
 /** The window layout from design section 16. */
 export function App(): JSX.Element {
   const projects = useProjects()
   const projectId = projects?.selectedProjectId ?? null
   const agents = useAgents(projectId)
-  const [chosenSelection, setSelection] = useState<Selection | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [issueSelections, setIssueSelections] = useState<IssueSelections>({})
+  // What the middle shows is kept per project: the terminal (#189) and the issue (#85).
+  // Switching to a project shows what was selected there last.
+  const [selections, setSelections] = useState<PerProject<Selection>>({})
+  const [issueSelections, setIssueSelections] = useState<PerProject<string>>({})
   const selectedIssueKey = projectId ? (issueSelections[projectId] ?? null) : null
   const selectIssue = (key: string | null): void => {
-    if (projectId) setIssueSelections((current) => withIssue(current, projectId, key))
+    if (projectId) setIssueSelections((current) => withChoice(current, projectId, key))
   }
+  const selectionKey = projectId ?? NO_PROJECT
   // Showing a terminal again closes the project's issue view; terminals keep running meanwhile.
+  // The project is the one shown when the call was made, so a chat that finishes starting
+  // after a switch is selected in its own project.
   const select = (next: Selection | null): void => {
-    setSelection(next)
+    setSelections((current) => withChoice(current, selectionKey, next))
     selectIssue(null)
   }
   const selectedProject = projects?.projects.find((project) => project.id === projectId) ?? null
@@ -63,13 +53,15 @@ export function App(): JSX.Element {
   }
   const needsYou = new Set(needs.flatMap((item) => (item.sessionId ? [item.sessionId] : [])))
 
-  // A clicked notification: the main process selected its project; show its agent.
+  // A clicked notification: the main process selected its project; show its agent there.
   useEffect(
     () =>
       window.hecaton.subscribe('needs.open', ({ projectId: openedProject, sessionId }) => {
         if (!sessionId) return
-        setSelection({ kind: 'agent', sessionId })
-        setIssueSelections((current) => withIssue(current, openedProject, null))
+        setSelections((current) =>
+          withChoice<Selection>(current, openedProject, { kind: 'agent', sessionId })
+        )
+        setIssueSelections((current) => withChoice(current, openedProject, null))
       }),
     []
   )
@@ -80,7 +72,7 @@ export function App(): JSX.Element {
     ...(agents?.stoppedAgents ?? []),
     ...(agents?.pairs.flatMap((pair) => pair.agents) ?? [])
   ]
-  const chosen = chosenSelection
+  const chosen = selections[selectionKey] ?? null
   const successor =
     chosen?.kind === 'agent' &&
     !allAgents.some((candidate) => candidate.sessionId === chosen.sessionId)
