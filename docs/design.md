@@ -1784,7 +1784,8 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   when Done itself moves: the pure `keptScrollTop` decides how far to scroll
   from where the rows in view were just before the change. Messages about missing
   tools, a failed start or a failing default branch stay above both.
-- **Middle:** the selected agent's terminal, taking most of the window. A
+- **Middle:** the selected agent's terminal, taking most of the window, the
+  one selected last in this project (#189). A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
@@ -1975,6 +1976,18 @@ stays one link away on GitHub.
   an issue is shown: they stay in the page, hidden.
 - The selection is per project. It is kept while the app runs, not across
   restarts.
+- So is what is selected in the middle instead (#189): an agent, the trust
+  terminal or a development terminal. Switching to a project shows what was
+  selected there last, and a project not visited yet shows nothing selected.
+  Selecting in one project changes nothing in another: a chat that finishes
+  starting after a switch is selected in the project it was started in, and a
+  clicked notification selects its agent in its own project. Within a
+  project, showing a terminal still closes the issue view. An agent restarted
+  on another model is still followed to its new session; a selected agent or
+  development terminal that is gone shows nothing selected. With no project,
+  a development terminal can still be selected; the window keeps that one
+  apart from every project's. The pure `withChoice` sets or clears one
+  project's choice and leaves the others, for both selections.
 - Comments, reactions, the timeline and editing the issue are left out, and so
   is turning `#12` in the text into a link inside the app.
 

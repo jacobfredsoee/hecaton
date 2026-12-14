@@ -33,11 +33,15 @@ export interface TerminalPaneProps {
 /** The middle pane: the selected agent's terminal, development terminals, or the selected issue. */
 export function TerminalPane(props: TerminalPaneProps): JSX.Element {
   const { agentTerminalIds, title, stopped, issue } = props
-  // While an issue is shown, no terminal is.
-  const visibleAgentTerminalId = issue ? null : props.visibleAgentTerminalId
-  const visibleDevTerminalId = issue ? null : props.visibleDevTerminalId
   const info = useAppInfo()
   const [tabs, setTabs] = useState<TerminalTab[]>([])
+  // While an issue is shown, no terminal is. A project can still name a development
+  // terminal that was closed while another project was shown (#189): it shows nothing.
+  const visibleAgentTerminalId = issue ? null : props.visibleAgentTerminalId
+  const visibleDevTerminalId =
+    issue || !tabs.some((tab) => tab.id === props.visibleDevTerminalId)
+      ? null
+      : props.visibleDevTerminalId
 
   useEffect(
     () =>
