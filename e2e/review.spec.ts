@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
+/** The app's skills folder in a run from the source folder (design section 20). */
+const SKILLS = resolve(PROJECT_ROOT, 'resources', 'skills')
 
 test('starts the reviewer on the reported pull request and hands off between the two', async () => {
   const { base, work, scenario } = setup()
@@ -68,6 +70,16 @@ test('starts the reviewer on the reported pull request and hands off between the
       .find((call) => call.args.includes('hecaton-' + projectId + '-3-reviewer'))
     expect(reviewerStart?.args).toContain(
       'Review pull request #12 for issue fredsoe-io/app#3. Your brief has the steps.'
+    )
+    // #204: the reviewer starts with the app's skills, and its brief names its own.
+    const arg = (flag: string) => {
+      const at = reviewerStart?.args.indexOf(flag) ?? -1
+      return at === -1 ? undefined : reviewerStart?.args[at + 1]
+    }
+    expect(arg('--plugin-dir')).toBe(SKILLS)
+    expect(existsSync(join(SKILLS, 'reviewing', 'SKILL.md'))).toBe(true)
+    expect(readFileSync(arg('--append-system-prompt-file') ?? '', 'utf8')).toContain(
+      'This role uses these Claude Code skills: `hecaton:reviewing`.'
     )
     const [worker, reviewer] = record().agents as { sessionId: string; sessionName: string }[]
 
