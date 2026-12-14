@@ -15,6 +15,9 @@ asarUnpack:
   - out/cli/**
   # The built-in roles are read and watched as real files.
   - resources/roles/**
+  # The shipped skills reach claude as a plugin folder (--plugin-dir), which
+  # it reads as real files (design section 20).
+  - resources/skills/**
   # node-pty's spawn-helper must be a real executable.
   - node_modules/node-pty/**
 # node-pty ships prebuilt binaries that work in Electron as they are.

@@ -20,6 +20,7 @@ decision, update the design in the same pull request.
 | `src/shared/` | Types shared by main process and window |
 | `src/cli/` | The report command that agents run |
 | `resources/roles/` | Built-in role files |
+| `resources/skills/` | Skills that ship with the app: one Claude Code plugin, loaded into sessions with a role |
 | `scripts/` | Scripts you run by hand, such as `install-mac.sh` |
 | `test/fakes/bin/` | Fake `claude` and `gh` programs for tests |
 | `e2e/` | Playwright tests that launch the real app |

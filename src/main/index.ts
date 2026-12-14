@@ -148,6 +148,14 @@ void app.whenReady().then(async () => {
   // Filled in once the agent service exists: its view carries your roles.
   const onRolesChanged: { agents?: AgentService } = {}
 
+  // The skills that ship with the app (decision 40), one plugin folder that
+  // sessions with a role load with --plugin-dir. Packaged, it is unpacked next
+  // to the app archive, as real files, like the roles.
+  const skillsDir = join(app.getAppPath(), 'resources', 'skills').replace(
+    'app.asar',
+    'app.asar.unpacked'
+  )
+
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
     onChange: () => {
@@ -159,7 +167,8 @@ void app.whenReady().then(async () => {
       'app.asar',
       'app.asar.unpacked'
     ),
-    userDir: join(paths.root, 'roles')
+    userDir: join(paths.root, 'roles'),
+    skillsDir
   })
   await ensurePrivateDir(join(paths.root, 'roles'))
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
@@ -317,7 +326,8 @@ void app.whenReady().then(async () => {
     roleAgents: {
       store: roleAgentStore,
       roles: yourRoles,
-      briefFile: (projectId, name) => paths.agentBriefFile(projectId, name)
+      briefFile: (projectId, name) => paths.agentBriefFile(projectId, name),
+      skillsDir
     },
     // A new chat names itself with a command of its own (#144).
     chatNaming: {
@@ -401,6 +411,7 @@ void app.whenReady().then(async () => {
     issuesKnown: (projectId) => issues.settled(projectId),
     issuesListedAt: (projectId) => issues.listedAt(projectId),
     reportRuntime,
+    skillsDir,
     forge,
     events: (projectId, pairId) => follower.events(projectId, pairId),
     sessions: () => agentService.knownSessions(),

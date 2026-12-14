@@ -23,6 +23,9 @@ import { sessionEnv } from './runner'
 import { talkPrompt } from './talks'
 import { TerminalManager } from './terminals'
 
+/** The app's skills folder, which sessions with a role load (#202). */
+const SKILLS_DIR = '/Apps/Hecaton.app/Contents/Resources/app.asar.unpacked/resources/skills'
+
 describe('badgeFor', () => {
   it.each([
     [{ status: 'busy', state: 'working', waitingFor: null }, 'working'],
@@ -904,7 +907,8 @@ You plan for {{project}}.
           roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
           invalid: []
         }),
-        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
+        skillsDir: SKILLS_DIR
       },
       runningModel: (id) => running.get(id) ?? null,
       runningEffort: (id) => runningEffort.get(id) ?? null,
@@ -1078,9 +1082,39 @@ You plan for {{project}}.
         cwd: '/code/app',
         resume: `${sessionId}-uuid`,
         briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-planner-1.md'),
+        skillsDir: SKILLS_DIR,
         model: 'opus'
       })
       expect(store.list('app')).toMatchObject([{ sessionId: restarted, model: 'opus' }])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("gives an agent of your roles the app's skills at its start and on a restart, and a chat none (#202)", async () => {
+    const { runner, service, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-planner-1',
+        skillsDir: SKILLS_DIR
+      })
+      const chat = await service.newChat('app')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-chat-1')
+      expect(runner.started.at(-1)).not.toHaveProperty('skillsDir')
+
+      // A restart on another model is a new start, and --resume keeps no plugin: given again.
+      await service.changeModel('app', sessionId, { model: 'haiku', effort: null })
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-planner-1',
+        resume: `${sessionId}-uuid`,
+        skillsDir: SKILLS_DIR
+      })
+      await service.changeModel('app', chat.sessionId ?? '', { model: 'haiku', effort: null })
+      expect(runner.started.at(-1)).toMatchObject({ name: 'hecaton-app-chat-1', model: 'haiku' })
+      expect(runner.started.at(-1)).not.toHaveProperty('skillsDir')
       service.stop()
     } finally {
       folder.cleanup()
@@ -1636,7 +1670,9 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
         roleAgents: {
           store: new RoleAgentStore(join(folder.path, 'agents')),
           roles: () => ({ roles: [], invalid: [] }),
-          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
+          // A talk has no role, so it gets none of the app's skills either (#202).
+          skillsDir: SKILLS_DIR
         },
         chatNaming: {
           file: (key) => join(folder.path, 'chat-names', `${key}.json`),

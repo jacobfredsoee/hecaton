@@ -115,6 +115,36 @@ describe('loadRoles', () => {
     expect(invalid).toMatchObject([{ source: 'built-in', file: 'worker.md' }])
   })
 
+  it('lists a role that names a skill the app does not ship as invalid, with the reason (#202)', async () => {
+    const skills = join(dir.path, 'resources', 'skills')
+    mkdirSync(join(skills, 'skill-check'), { recursive: true })
+    writeFileSync(join(skills, 'skill-check', 'SKILL.md'), '---\nname: skill-check\n---\n')
+    // Shipped skills next to your own, and a typo in a shipped one.
+    writeFileSync(join(yours, 'a.md'), role({ skills: '[grill-me, hecaton:skill-check]' }))
+    writeFileSync(join(yours, 'b.md'), role({ name: 'other', skills: '[hecaton:skil-check]' }))
+    writeFileSync(join(builtIn, 'worker.md'), worker.replace('---\n', '---\nskills: [hecaton:x]\n'))
+    const { roles, invalid } = await loadRoles(builtIn, yours, skills)
+    expect(roles.map((loaded) => [loaded.file, loaded.skills])).toEqual([
+      ['a.md', ['grill-me', 'hecaton:skill-check']]
+    ])
+    expect(invalid).toEqual([
+      {
+        source: 'built-in',
+        file: 'worker.md',
+        reason:
+          'worker.md: "hecaton:x" is not a skill that ships with the app. The app\'s skills are: hecaton:skill-check.'
+      },
+      {
+        source: 'yours',
+        file: 'b.md',
+        reason:
+          'b.md: "hecaton:skil-check" is not a skill that ships with the app. The app\'s skills are: hecaton:skill-check.'
+      }
+    ])
+    // Without the app's skills folder, the names are not checked.
+    expect((await loadRoles(builtIn, yours)).invalid).toEqual([])
+  })
+
   it('has no roles when the folders do not exist', async () => {
     expect(await loadRoles(join(dir.path, 'nope'), join(dir.path, 'nope2'))).toEqual({
       roles: [],

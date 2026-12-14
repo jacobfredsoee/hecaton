@@ -21,6 +21,7 @@ import { PairStore } from './record'
 import { PairService, type PairIssue, type PairServiceOptions } from './service'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
+const SKILLS = resolve(__dirname, '..', '..', '..', 'resources', 'skills')
 const SCRIPT = '/code/hecaton/out/cli/report.cjs'
 
 let base: { path: string; cleanup(): void }
@@ -105,6 +106,7 @@ beforeEach(async () => {
     project: () => ({ baseFolder: origin.work, repos: [repo], settings }),
     issues: () => issues,
     reportRuntime: { kind: 'node', script: SCRIPT },
+    skillsDir: SKILLS,
     onChange: (projectId) => changes.push(projectId),
     now: () => clock,
     forge,
@@ -180,7 +182,9 @@ describe('PairService.start', () => {
       name: 'hecaton-p-3-worker',
       cwd: repo.path,
       kickoff: 'Start on issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      // With the skills that ship with the app (#202).
+      skillsDir: SKILLS
     })
     const brief = readFileSync(started?.briefFile ?? '', 'utf8')
     expect(brief).toContain(`node ${SCRIPT} --log`)
@@ -725,7 +729,8 @@ describe('PairService: the review', () => {
     expect(runner.started[1]).toMatchObject({
       name: 'hecaton-p-3-reviewer',
       kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      skillsDir: SKILLS
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')
     expect(brief).toContain('gh pr comment 12 --repo o/app --body-file -')
@@ -1443,6 +1448,8 @@ describe('PairService: a pair started before #140', () => {
     const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
     await runner.remove(reviewer?.sessionId ?? '')
     expect(await service.restart('p', 'pair-1', 'reviewer-1')).toMatchObject({ how: 'started' })
+    // Started again with its brief and the app's skills (#202).
+    expect(runner.started.at(-1)).toMatchObject({ name: OLD[1], skillsDir: SKILLS })
     await runner.stop(worker?.sessionId ?? '')
     expect(await service.restart('p', 'pair-1', 'worker-1')).toMatchObject({ how: 'resumed' })
     expect(resumed).toEqual([worker?.sessionId])
@@ -1628,6 +1635,8 @@ describe('PairService: models (#39) and efforts (#103)', () => {
       cwd: runner.started[0]?.cwd,
       resume: `${worker}-uuid`,
       briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),
+      // Given again: --resume does not keep the app's skills (#202).
+      skillsDir: SKILLS,
       allowedTools: [`Bash(node ${SCRIPT} *)`],
       model: 'sonnet'
     })

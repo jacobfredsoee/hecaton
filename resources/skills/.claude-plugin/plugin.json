@@ -1,0 +1,6 @@
+{
+  "name": "hecaton",
+  "description": "The skills that ship with Hecaton, loaded into its own sessions with --plugin-dir. Each folder here with a SKILL.md is one skill, named hecaton:<folder> inside a session.",
+  "author": { "name": "Hecaton" },
+  "skills": "./"
+}

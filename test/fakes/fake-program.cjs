@@ -226,6 +226,7 @@ function fakeSessions(dir, args) {
     const optionsWithValues = new Set([
       '--name',
       '--append-system-prompt-file',
+      '--plugin-dir',
       '--permission-mode',
       '--settings',
       '--model',
