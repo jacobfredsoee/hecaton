@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import type { Emblem } from '../../../shared/agent-types'
+import type { Emblem } from '../../../shared/emblems'
 import { EmblemImage } from './EmblemImage'
 
 interface EmblemButtonProps {

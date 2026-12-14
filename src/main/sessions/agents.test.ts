@@ -4,6 +4,7 @@ import type { AgentsView } from '../../shared/agents'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { parseRoleFile } from '../roles/format'
+import type { LoadedRole } from '../roles/loader'
 import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
@@ -151,7 +152,9 @@ describe('AgentService', () => {
     expect(service.view('app').agents[0]).toMatchObject({
       label: 'Chat 4',
       badge: 'working',
-      agentType: 'general'
+      agentType: 'general',
+      // Generalist's small emblem in front of its name (#200).
+      emblem: { id: 'generalist', letter: null, title: 'Generalist' }
     })
     await service.newChat('app')
     expect(runner.started.at(-1)?.name).toBe('hecaton-app-chat-5')
@@ -487,6 +490,70 @@ describe('AgentService', () => {
     service.stop()
   })
 
+  it("gives a pair's worker and reviewer their roles' emblems, running and done (#200)", async () => {
+    const runner = new FakeSessionRunner()
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1' })
+    runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer-1' })
+    const agent = (id: string, sessionId: string) => ({
+      id,
+      role: id.split('-')[0] ?? '',
+      sessionId,
+      startedAt: 1,
+      approvalCounts: id.startsWith('reviewer'),
+      model: null,
+      effort: null
+    })
+    const source: PairAgentsSource = {
+      pairId: 'pair-1',
+      issueKey: 'o/app#3',
+      repo: 'o/app',
+      issueNumber: 3,
+      title: 'X',
+      branch: 'hecaton/3-x',
+      status: 'running',
+      agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')],
+      createdAt: 1,
+      events: [],
+      maxRounds: 3,
+      attention: null,
+      merge: null,
+      autoMerge: false
+    }
+    const yours: { roles: LoadedRole[]; invalid: [] } = { roles: [], invalid: [] }
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      pairAgents: () => [source],
+      roleAgents: { store: new RoleAgentStore('/nowhere'), roles: () => yours, briefFile: () => '' }
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const emblems = () => service.view('app').pairs[0]?.agents.map((shown) => shown.emblem)
+    expect(emblems()).toEqual([
+      { id: 'worker', letter: null, title: 'Worker' },
+      { id: 'reviewer', letter: null, title: 'Reviewer' }
+    ])
+    // Under Done, the same.
+    source.status = 'done'
+    expect(service.view('app').done).toEqual([{ kind: 'pair', pairId: 'pair-1' }])
+    expect(emblems()).toEqual([
+      { id: 'worker', letter: null, title: 'Worker' },
+      { id: 'reviewer', letter: null, title: 'Reviewer' }
+    ])
+    // A role of yours in a pair, if one ever is (#222), has the shared emblem.
+    const parsed = parseRoleFile(
+      '---\nname: reviewer\ntitle: Reviewer\ndescription: Reviews.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\n---\n\nReview.\n',
+      'reviewer.md'
+    )
+    if (!parsed.ok) throw new Error(parsed.error)
+    yours.roles = [{ ...parsed.role, source: 'yours', file: 'reviewer.md' }]
+    expect(emblems()?.[1]).toEqual({ id: 'yours', letter: 'R', title: 'Reviewer' })
+    service.stop()
+  })
+
   it("re-sends the view when a missing session's grace ends", async () => {
     vi.useFakeTimers()
     try {
@@ -730,6 +797,12 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
       ])
       // Its name is its role, so no type in front of its model line (#174).
       expect(service.view('app').agents.map((agent) => agent.agentType)).toEqual([null, null])
+      // A role of yours titled Planner has the shared emblem with a P (#200), though
+      // the roles round's planner, built in, will have a picture of its own.
+      expect(service.view('app').agents.map((agent) => agent.emblem)).toEqual([
+        { id: 'yours', letter: 'P', title: 'Planner' },
+        { id: 'yours', letter: 'P', title: 'Planner' }
+      ])
       expect(service.view('app').roleChoices).toEqual({
         roles: [{ name: 'planner', title: 'Planner', description: 'Turns ideas into issues.' }],
         invalid: [{ file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
@@ -1639,6 +1712,7 @@ describe('AgentService: talks about an issue (#123)', () => {
           label: 'Talk #12',
           talkAbout: KEY,
           agentType: 'general',
+          emblem: { id: 'generalist', letter: null, title: 'Generalist' },
           canRename: false,
           canChangeModel: true,
           asked: { model: null, effort: null },

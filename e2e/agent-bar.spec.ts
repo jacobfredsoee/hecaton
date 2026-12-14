@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AGENT_TYPES } from '../src/shared/agent-types'
+import { EMBLEMS } from '../src/shared/emblems'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
@@ -169,7 +170,9 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const drawing = await boxOf(icon.locator('svg'))
     expect(drawing.width).toBeCloseTo(drawing.height, 0)
     expect(drawing.x + drawing.width / 2).toBeCloseTo(iconBox.x + iconBox.width / 2, 0)
-    await expect(icon.locator('svg path')).toHaveCount(AGENT_TYPES[0].icon.charge.length)
+    await expect(icon.locator('svg path')).toHaveCount(
+      EMBLEMS[AGENT_TYPES[0].emblem].large.charge.length
+    )
     await expect(icon.locator('svg line, svg circle')).toHaveCount(0)
 
     // #141: the type's name is written under the emblem, inside the button,

@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
+import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, newChat, setup } from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
 function queuedPairs(page: Page) {
@@ -247,6 +249,124 @@ test('draws each pair as a block with the line of an issue row under it, and its
     const pane = await page.getByRole('region', { name: 'Agents', exact: true }).boundingBox()
     const stop = await second.getByRole('button', { name: 'Stop', exact: true }).boundingBox()
     expect(pane && stop && stop.x + stop.width <= pane.x + pane.width).toBe(true)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+// The window's own objects, as types only, for `lineCount`.
+interface RangeWindow {
+  document: {
+    createRange(): {
+      selectNodeContents(node: unknown): void
+      getClientRects(): ArrayLike<{ top: number }>
+    }
+  }
+}
+
+/** On how many lines an element's text is drawn. */
+function lineCount(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const range = (globalThis as unknown as RangeWindow).document.createRange()
+    range.selectNodeContents(element)
+    return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size
+  })
+}
+
+/** Whether a box lies inside another, left to right. */
+async function inside(inner: Locator, outer: Locator): Promise<boolean> {
+  const [box, room] = await Promise.all([inner.boundingBox(), outer.boundingBox()])
+  return (
+    box !== null &&
+    room !== null &&
+    box.x >= room.x - 0.5 &&
+    box.x + box.width <= room.x + room.width + 0.5
+  )
+}
+
+test("starts each agent's row with its small emblem, and keeps the row in the pane at its smallest width (#200)", async () => {
+  test.setTimeout(60_000)
+  const SLOW = { timeout: 30_000 }
+  const { base, work, scenario } = setup()
+  try {
+    scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
+    // The worker opens its pull request, and the reviewer starts and works.
+    script(scenario, [
+      {
+        role: 'worker',
+        on: 'start',
+        reports: [['implementing'], ['pr-opened', '--pr', '12', '--sha', SHA1], ['waiting']]
+      },
+      { role: 'reviewer', on: 'start', reports: [['reviewing']] }
+    ])
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+    const pane = page.getByRole('region', { name: 'Agents', exact: true })
+    const pair = pane.getByRole('region', { name: 'Pair on #3' })
+    // The emblem adds no words: each row's name still starts with its role.
+    const worker = pair.getByRole('button', { name: /^Worker/ })
+    const reviewer = pair.getByRole('button', { name: /^Reviewer/ })
+    await expect(reviewer).toBeVisible(SLOW)
+    await newChat(page)
+    const chat = pane.getByRole('button', { name: /^Chat 1/ })
+    await expect(chat).toContainText('idle')
+
+    for (const [row, id, title] of [
+      [worker, 'worker', 'Worker'],
+      [reviewer, 'reviewer', 'Reviewer'],
+      [chat, 'generalist', 'Generalist']
+    ] as const) {
+      const emblem = row.locator('.agent-emblem')
+      await expect(emblem).toHaveAttribute('data-emblem', id)
+      // Its tooltip is the role's title, and it says nothing to a screen reader.
+      await expect(emblem).toHaveAttribute('title', title)
+      await expect(emblem).toHaveAttribute('aria-hidden', 'true')
+      await expect(emblem.locator('svg path')).toHaveCount(EMBLEMS[id].small.charge.length)
+      // A small square tile in front of the name.
+      const tile = await emblem.boundingBox()
+      const name = await row.locator('.agent-label').boundingBox()
+      expect(tile?.width).toBe(18)
+      expect(tile?.height).toBe(18)
+      expect(tile && name && tile.x + tile.width <= name.x).toBe(true)
+    }
+
+    // The pane at its smallest width: every row keeps its emblem, its name and
+    // its badge inside the pane, and the actions stay in it too. A name is not
+    // cut in the middle of a word: where there is no room, the badge goes under it.
+    const handle = page.getByRole('separator', { name: 'Resize the agents pane' })
+    await handle.focus()
+    await page.keyboard.press('Home')
+    await expect(handle).toHaveAttribute('aria-valuenow', '180')
+    for (const row of [worker, reviewer, chat]) {
+      for (const part of ['.agent-emblem', '.agent-label', '.agent-badge']) {
+        expect(await inside(row.locator(part), pane), part).toBe(true)
+      }
+      expect(await lineCount(row.locator('.agent-label'))).toBe(1)
+    }
+    expect(await inside(pair.getByRole('button', { name: 'Stop', exact: true }), pane)).toBe(true)
+    await chat.click()
+    const top = pane.getByRole('list', { name: 'Agents', exact: true })
+    const stop = top.getByRole('button', { name: 'Stop', exact: true })
+    expect(await inside(stop, pane)).toBe(true)
+
+    // Stopped, the chat is under Done with its emblem and Restart, still inside the pane.
+    await stop.click()
+    await pane
+      .getByRole('dialog', { name: 'Stop Chat 1' })
+      .getByRole('button', { name: 'Stop' })
+      .click()
+    await pane.locator('details.agents-done summary').click()
+    const done = pane.getByRole('list', { name: 'Done' })
+    const stopped = done.getByRole('button', { name: /^Chat 1/ })
+    await expect(stopped).toContainText('stopped')
+    await expect(stopped.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'generalist')
+    for (const part of ['.agent-emblem', '.agent-label', '.agent-badge']) {
+      expect(await inside(stopped.locator(part), pane), part).toBe(true)
+    }
+    expect(await inside(done.getByRole('button', { name: 'Restart Chat 1' }), pane)).toBe(true)
     await app.close()
   } finally {
     base.cleanup()

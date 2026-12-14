@@ -1781,12 +1781,61 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   no colour says it can be clicked. While a start runs the emblem dims under
   the turning ring, which is centred on the emblem, not on the name, and
   stands still with reduced motion. The emblems are inline SVG drawn from
-  data in `shared/agent-types.ts`, never loaded from the network. One
+  data in `shared/emblems.ts`, never loaded from the network. One
   component draws every emblem button, an agent type's or the keep-awake
   toggle, so the two look alike.
+- **The role emblems (#200).** Each of the roles round's five roles
+  ([section 22](#22-the-roles-round)) has an emblem of the same family: the
+  taskmaster a cream banner with a swallowtail on a gold pole, with a purple
+  star on it; the planner a scroll, rolled at the top and the bottom, with
+  lines of writing; the worker a hammer, its handle cream and its head gold;
+  the reviewer a magnifying glass, a cream ring on a gold handle; the
+  librarian an open book. **Your own roles share one:** a plain cream shield
+  with a gold rim, and on it the first letter of the role's title in the
+  tile's purple, in upper case: "Planner" gives P. The letter is the first
+  character as you see it: an emoji or a letter with its accent stays whole,
+  a digit is shown as it is, and a letter whose upper case is two letters,
+  such as ß, stays as it is. It comes from a role file but is treated as
+  text all the same: one character, written as text by React, never as
+  markup. Every part of a drawing other than the purple reaches 3:1 on the
+  tile, the purple is drawn only on the emblem's own cream or gold, at 3:1
+  there, and the letter reaches 4.5:1 on the shield.
+- **Two sizes (#200).** Every emblem, Generalist's too, has a large drawing,
+  the 68 px one in the agent bar (#201 puts the roles there), and a small
+  one for the agents pane. The small one is on a tile of its own: 18 px,
+  rounded (4 px), the app icon's purple, outlined in `--border` as the
+  buttons are, so it stands apart at 3:1 from the row behind it in both
+  modes, selected or not (a row under the pointer keeps its background). A
+  picture made for 68 px does not read at 16, so each small drawing is the
+  same picture with fewer parts and heavier lines: the banner loses its knob
+  and star, the glass its glint, and the scroll and the book keep fewer
+  lines of writing. Its thin line is 3.6 in the 48 by 48 view box, a little
+  over a pixel, where the large one's is 1.6; a bold line is twice the thin
+  one in both. Both sizes of an emblem are data in one place, `EMBLEMS` in
+  `shared/emblems.ts`, so a role's two drawings cannot drift apart. **The
+  main process decides** which emblem each agent has, and the letter: the
+  pure `roleEmblem` takes a role's name, its title and whether it is built
+  in, and gives the emblem, the letter if any and the tooltip, the role's
+  title. A built-in role is matched to its picture by its name. That is fine
+  here: the rule about never reading a role's name is for the controller's
+  decisions, and a picture is not one. A role with no picture of its own,
+  built in or yours, gets the shared emblem. The window draws what it is sent
+  and works nothing out.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). A chat's or a talk's second line starts
+  ([section 9](#9-sessions), #103). **Each agent's row starts with its small
+  emblem** (#200), in front of its name: a pair's worker has the hammer and
+  its reviewer the magnifying glass, running or under Done; an agent of your
+  own roles has the shared shield with its letter; a chat or a talk has
+  Generalist's bubble, so every row starts with an emblem and the names line
+  up. The taskmaster's, the planner's and the librarian's agents get theirs
+  when those roles arrive (#211, #205, #214), with nothing drawn again. The
+  emblem adds no words for a screen reader, since the name already says the
+  role; its tooltip is the role's title, or "Generalist". When the name and
+  the badge do not fit on one line, as at the pane's smallest width
+  (180 px), the badge goes under the name, at the right, so a name is never
+  cut in the middle of a word and the emblem, the name, the badge and the
+  actions stay inside the pane. A chat's or a talk's second line starts
   with its type from the agent bar and a middle dot, "Generalist · Opus 5.5,
   xhigh effort", or is the type alone, "Generalist", while nothing is known
   of its model (#174). An agent of your own roles or of a pair has no type
@@ -2958,7 +3007,8 @@ merge whatever the switches say, because GitHub refuses it.
   ([section 16](#16-the-window), #131), in two sizes: the large one in the bar,
   and a small one next to each agent of that role in the left pane, where it
   shows at a glance what is running. Your own roles share one emblem that
-  carries the first letter of the role's title.
+  carries the first letter of the role's title. They are drawn in
+  [section 16](#16-the-window) (#200).
 
 ### Your own roles
 

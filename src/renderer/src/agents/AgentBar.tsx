@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import { AGENT_TYPES, type BarAgentType } from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
+import { EMBLEMS } from '../../../shared/emblems'
 import type { ProjectView } from '../../../shared/projects'
 import { AppearanceSwitch } from '../appearance/AppearanceSwitch'
 import { KeepAwakeToggle } from '../keep-awake/KeepAwakeToggle'
@@ -87,7 +88,7 @@ function AgentTypeColumn({
   return (
     <div className="agent-type">
       <EmblemButton
-        emblem={type.icon}
+        emblem={EMBLEMS[type.emblem].large}
         name={type.name}
         title={`${type.name}\n${type.description}\n${STARTS_ON}`}
         disabled={disabled}

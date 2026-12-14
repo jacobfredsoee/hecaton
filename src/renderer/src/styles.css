@@ -1210,12 +1210,19 @@ body,
   list-style: none;
 }
 
+/*
+ * An agent's row: its emblem and name, then what needs you and its badge at
+ * the right. When the name and the badge do not fit on one line, as in a
+ * narrow pane, the badge goes under the name, at the right, rather than the
+ * name being cut in the middle of a word (#200).
+ */
 .agent {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 6px 8px;
   border: none;
   border-radius: 4px;
@@ -1227,11 +1234,54 @@ body,
   cursor: pointer;
 }
 
+/* What needs you and the badge keep to the right, also on a line of their own. */
+.agent > .needs-mark,
+.agent > .agent-badge {
+  margin-left: auto;
+}
+
 /* The selected agent: its own background, full-strength text and an accent line along its left edge (#83). */
 .agent[data-selected='true'] {
   background: var(--bg-selected);
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/*
+ * An agent's name with its small emblem in front (#200). The emblem keeps its
+ * size and the name wraps, so the badge and the actions stay in the pane.
+ */
+.agent-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/*
+ * The small emblem (#200): the app icon's purple tile, 18 px with rounded
+ * corners, and the emblem's small drawing on it. Its outline is --border, as
+ * the emblem buttons' is, so the tile stands apart from the row behind it in
+ * both modes, selected or not (`SMALL_EMBLEM` in `theme/palette.ts`).
+ */
+.agent-emblem {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: linear-gradient(var(--emblem-tile-top), var(--emblem-tile-bottom));
+}
+
+.agent-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The letter on the emblem your own roles share (#200). */
+.emblem-letter {
+  font-weight: 700;
 }
 
 /* A name you gave a chat can be long (#115): it wraps rather than pushing the badge out. */

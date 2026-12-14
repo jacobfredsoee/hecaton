@@ -14,6 +14,7 @@ import { placeInLine, waitsForText } from '../../../shared/pairs'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import { DoneArea } from './DoneArea'
+import { SmallEmblem } from './SmallEmblem'
 import type { AgentStarter } from './useAgentStarter'
 
 export type AgentSelection = { kind: 'agent'; sessionId: string } | { kind: 'trust' }
@@ -346,7 +347,10 @@ function PairGroup({
               data-selected={selection?.kind === 'agent' && selection.sessionId === agent.sessionId}
               onClick={() => onSelect({ kind: 'agent', sessionId: agent.sessionId })}
             >
-              <span className="agent-label">{agent.label}</span>
+              <span className="agent-name">
+                <SmallEmblem emblem={agent.emblem} />
+                <span className="agent-label">{agent.label}</span>
+              </span>
               {needsYou.has(agent.sessionId) ? <NeedsMark /> : null}
               <span className="agent-badge" data-badge={agent.badge}>
                 {agent.badge}
@@ -509,6 +513,7 @@ function AgentRow({
     <li className="agent-item">
       {renaming ? (
         <div className="agent" data-selected={selected}>
+          <SmallEmblem emblem={agent.emblem} />
           <NameField
             agent={agent}
             projectId={projectId}
@@ -528,11 +533,14 @@ function AgentRow({
           data-selected={selected}
           onClick={onSelect}
         >
-          <span
-            className="agent-label"
-            onDoubleClick={agent.canRename ? () => setRenaming(true) : undefined}
-          >
-            {agent.label}
+          <span className="agent-name">
+            <SmallEmblem emblem={agent.emblem} />
+            <span
+              className="agent-label"
+              onDoubleClick={agent.canRename ? () => setRenaming(true) : undefined}
+            >
+              {agent.label}
+            </span>
           </span>
           {badge}
         </button>

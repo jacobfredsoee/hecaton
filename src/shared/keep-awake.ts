@@ -8,7 +8,7 @@ import {
   type Emblem,
   type EmblemPaint,
   type EmblemShape
-} from './agent-types'
+} from './emblems'
 
 /** What the window draws for the keep-awake toggle. The main process decides all of it. */
 export interface KeepAwakeView {
