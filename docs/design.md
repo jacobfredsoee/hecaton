@@ -1079,6 +1079,14 @@ another worktree can check that team's branch out. A new worktree never takes
 a folder already on disk, such as one left from before the slot registry was
 lost; its files are not the app's to change.
 
+A worktree slot whose folder is gone, for example after a clean-up by hand, is
+created again at the same path when a pair next needs it (#187). Before
+preparing it, the app runs `git worktree prune`, so git forgets a worktree
+whose folder was deleted without `git worktree remove`, and adds the worktree
+again, detached on the default branch on origin. The slot keeps its id and
+path. Releasing a slot whose folder is gone prunes the same way and skips the
+checkout, so the merged branch can still be deleted and the slot is freed.
+
 **After a stop**, or a start that failed, the slot is freed without being
 reset: a worktree's HEAD is detached, with its files left as they are, and the
 main checkout is left exactly as it is. The branch is kept, since it may hold

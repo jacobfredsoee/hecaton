@@ -488,4 +488,91 @@ describe('SlotManager', () => {
     git(target.path, 'checkout', '--quiet', branch)
     expect(git(target.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(branch)
   })
+
+  describe('a worktree slot whose folder is gone (#187)', () => {
+    // The two ways a worktree goes away outside the app.
+    const removals: [string, (path: string) => void][] = [
+      ['removed with git worktree remove', (path) => git(repo.path, 'worktree', 'remove', path)],
+      [
+        'deleted with rm -rf, still listed by git',
+        (path) => {
+          rmSync(path, { recursive: true, force: true })
+          expect(git(repo.path, 'worktree', 'list', '--porcelain')).toContain(`worktree ${path}\n`)
+        }
+      ]
+    ]
+
+    it.each(removals)('is created again at the same path when %s', async (_how, remove) => {
+      alive.add('team-1').add('team-2')
+      const slots = manager()
+      const slot = await slots.acquire({
+        repo,
+        team: 'team-1',
+        kind: 'worktree',
+        limit: 1,
+        isTeamAlive
+      })
+      await slots.prepare(slot, repo, { number: 1, title: 'First' })
+      await slots.release(slot, repo, { mergedHead: null })
+      remove(slot.path)
+      expect(existsSync(slot.path)).toBe(false)
+      origin.pushToOrigin('NEW.md', 'from origin')
+
+      const again = await slots.acquire({
+        repo,
+        team: 'team-2',
+        kind: 'worktree',
+        limit: 1,
+        isTeamAlive
+      })
+      expect(again).toMatchObject({ id: slot.id, path: slot.path })
+      expect(await slots.prepare(again, repo, { number: 2, title: 'Second' })).toEqual({
+        branch: 'hecaton/2-second',
+        continued: false
+      })
+      // A worktree of its own, not a folder inside the repo's checkout.
+      expect(git(again.path, 'rev-parse', '--show-toplevel')).toBe(again.path)
+      expect(git(again.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('hecaton/2-second')
+      expect(existsSync(join(again.path, 'NEW.md'))).toBe(true)
+      expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
+      expect(git(repo.path, 'status', '--porcelain')).toBe('')
+      expect(await slots.slots(repo)).toEqual([
+        {
+          id: 'hecaton-1',
+          kind: 'worktree',
+          path: slot.path,
+          heldBy: 'team-2',
+          branch: 'hecaton/2-second'
+        }
+      ])
+    })
+
+    it.each(removals)(
+      'is released when %s: the slot is freed and the merged branch deleted',
+      async (_how, remove) => {
+        alive.add('team-1')
+        const slots = manager()
+        const slot = await slots.acquire({
+          repo,
+          team: 'team-1',
+          kind: 'worktree',
+          limit: 1,
+          isTeamAlive
+        })
+        const { branch } = await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
+        writeFileSync(join(slot.path, 'feature.txt'), 'work')
+        git(slot.path, 'add', 'feature.txt')
+        git(slot.path, 'commit', '--quiet', '-m', 'Work')
+        const head = git(slot.path, 'rev-parse', 'HEAD')
+        remove(slot.path)
+
+        expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
+          branch,
+          deleted: true
+        })
+        expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
+        expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+      }
+    )
+  })
 })
