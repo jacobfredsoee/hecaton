@@ -9,7 +9,8 @@ The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
 
 This document is the source of truth for what the app does and why. It records
-the decisions from the design interview on 2026-12-11. If an issue and this
+the decisions from the design interview on 2026-12-11 and from the roles round
+on 2026-12-14 ([section 22](#22-the-roles-round)). If an issue and this
 document disagree, raise it; if a decision changes, change this document in the
 same pull request.
 
@@ -36,6 +37,7 @@ same pull request.
 19. [Testing](#19-testing)
 20. [Stack and tooling](#20-stack-and-tooling)
 21. [After the beta](#21-after-the-beta)
+22. [The roles round](#22-the-roles-round)
 
 ## 1. Goals and limits
 
@@ -53,7 +55,8 @@ same pull request.
 **The beta target.** The first milestone is a beta that can build the rest of
 Hecaton through itself: add this repo as a project, start a pair on an issue,
 get it reviewed, merge it. Everything in [section 21](#21-after-the-beta) is
-built after that point and will be refined in a second design talk.
+built after that point. The second design talk was the roles round
+([section 22](#22-the-roles-round)).
 
 **Limits of the first version**
 
@@ -72,7 +75,7 @@ built after that point and will be refined in a second design talk.
 | Project | A base folder you added to the app. Projects are isolated: nothing is shared between them. |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
-| Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. |
+| Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. The roles round adds taskmaster, planner and librarian ([section 22](#22-the-roles-round)). |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
 | Team | The agents working on one issue, plus their checkout and event log. |
@@ -83,6 +86,13 @@ built after that point and will be refined in a second design talk.
 | Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted), or the app asks the worker to fix a head that cannot merge (failed checks, a conflict). |
 | Gate | A condition that must hold before a merge. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
+| Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge ([section 22](#22-the-roles-round)). |
+| Step | One place in the path. A role file names the step its role works at. |
+| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. |
+| Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
+| Librarian | The role that keeps the wiki. |
+| Wiki | A repo's knowledge as linked Markdown pages in `docs/wiki/`, written by the librarian and read by every agent. |
+| Sign-off | What a worker or a reviewer leaves on the pull request for the librarian when the issue is approved. |
 
 ## 3. Decisions
 
@@ -110,8 +120,27 @@ built after that point and will be refined in a second design talk.
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
 | 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. Until the roles round puts them in the agent bar, the window does not start them (#139). | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
-| 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 21](#21-after-the-beta)). Carrying it out is then unchanged. |
+| 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 22](#22-the-roles-round)). Carrying it out is then unchanged. |
 | 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
+| 25 | A team with a taskmaster is led by it, but the taskmaster carries no messages. The app still delivers the routine hand-offs, and worker and reviewer talk through the pull request. The taskmaster starts the steps and makes the judgement calls. | An agent as a relay costs a turn for every hand-off, may soften what the reviewer said, and stops the whole issue when it stalls. |
+| 26 | An issue's path has a fixed order of steps: before (planner), build (worker), review (reviewer), after (librarian), merge. A role file names its step. The taskmaster may skip a step that is optional, and may go back to an earlier one. | The order and the gates stay in code, where no agent can talk around them, and the app stays one state machine that can be tested. Going back covers a worker's question that needs planning. |
+| 27 | Start begins with the taskmaster when the project has that role on. Otherwise it runs the steps the project has on, without the planner. | No second button and no question at every start. A project can keep the plain pair, and the planner and the librarian are useful before the taskmaster exists. |
+| 28 | The worker is the one role every project has. Every other role is switched on or off per project. | An issue always needs someone to do the work. Nothing else is needed by every project. |
+| 29 | Each merge gate has a switch per project, all on by default. With the Approved gate on and no role whose approval counts, pressing Merge is the approval and auto-merge is not offered. With it off, a worker-only project can merge by itself on green checks. | Projects carry different risk, and Jacob wants a project that needs no review. Changes decisions 5 and 10: a gate can be switched off for a project, but a gate that is on can still not be bypassed. |
+| 30 | In a team with a taskmaster, a question from any agent goes to the taskmaster. It answers it, asks a librarian, brings in the planner, or passes it to you. | Most questions do not need you. The ones that change what is built end up in the issue. |
+| 31 | An answer from one agent to another is a message file, and the app types a fixed line that points at it. | Decision 19 holds: no text written by an agent is typed into a terminal. |
+| 32 | The planner talks to you live in its terminal, one question at a time with a recommendation, after reading the issue, the wiki and the code. It writes the outcome into the issue. Started from the agent bar it turns an idea into issues. There is no separate role for planning a feature. | A question often depends on the last answer, so a round trip on GitHub for each is slow. Making an issue clear and making issues from an idea are one job. The role was first called the refiner, then the interviewer. |
+| 33 | After `maxRounds` rounds of requested changes the issue goes back to a planning round with you, and the count starts over. The taskmaster does not rule between worker and reviewer. | A deadlock means the issue was not well defined. Refines decision 14: with the planner on, "asks you" is a planning round. |
+| 34 | The taskmaster plans when it would have to guess what you want, not when something can be looked up. A problem that is described clearly is enough, even with no stated "done". An issue labelled `needs:jacob` is always planned first. | Planning costs your time. It is there to catch an issue that drifted or was written too vaguely, and should be rare. |
+| 35 | The taskmaster does not choose models, effort or the checkout. The project's settings hold. | Defaults are to be respected, and the default model on a small issue costs little. Narrows decision 23: the taskmaster's part of an assignment is which steps run. |
+| 36 | A repo's knowledge lives in a wiki in the repo, `docs/wiki/`: linked Markdown pages that Obsidian can open and that do not depend on it. `CLAUDE.md` holds the short rules and points at the wiki. Claude's memory is yours, per computer, and no part of it. | One home for knowledge, written for agents and people, reviewed like code and shared with whoever clones the repo. Refines decision 18. |
+| 37 | As part of an issue only the librarian writes the wiki, in the issue's own pull request, and the reviewer signs it off. An issue that is about the wiki is the worker's work like any other. | A wrong note spreads to every agent that reads it, so it is reviewed. Wiki and code never disagree on the default branch. |
+| 38 | Worker and reviewer end an approved issue with a sign-off on the pull request, and the librarian files it. Nits and debt go into the wiki as known debt, not into issues. | The setup gets better with every issue, and the list of open issues stays short. Clearing debt is a job you start. |
+| 39 | A conflict in code is the worker's to resolve, a conflict in the docs the librarian's. The app looks at which files conflict before it brings anyone back. | Each role resolves what it wrote. |
+| 40 | A brief is a role's identity and protocol, and names the skills to reach for. Skills hold the craft. The app ships the skills of its built-in roles and loads them into its own sessions only. | The protocol changes with the app; craft can be reused. Your own skills and your other sessions are not touched. |
+| 41 | There is one library of roles for all projects: the built-in roles and your own. A built-in role cannot be edited, but a project can give it more skills. | A copied and edited brief would keep an old protocol when the app changes. More skills give a project its tailoring without that risk. |
+| 42 | Every role a project has on is in the agent bar and starts with one click, with no issue. Its emblem is also shown small next to each of its agents. | You can talk to any role, such as a reviewer about how it would review, and you see at a glance what is running. Completes decision 21. |
+| 43 | Your own roles start from the agent bar only, for now. The path is built on role facts, so they can join it later. | Jacob has no role of his own yet, and two roles at one step raise questions that are easier to answer with a real case. |
 
 **Note on decision 19.** The interview first settled on worker and reviewer
 messaging each other directly. Writing the design down showed a better fit with
@@ -887,9 +916,9 @@ it names itself, the way pair agents report: by running a command.
 **Talks (#123).** **Talk about it** on the issue view
 ([section 16](#16-the-window)) starts a talk: a chat, a session with no role in
 the project's base folder, whose first prompt points it at the issue. It is a
-stand-in for the interviewer of the roles round
-([section 21](#21-after-the-beta)), which this button can start instead once
-that role is defined.
+stand-in for the planner of the roles round
+([section 22](#22-the-roles-round)), which this button starts instead once
+that role is built.
 
 - The prompt is fixed app text with only the issue's key filled in, never its
   title or description, and goes to `claude` as one item of the argument
@@ -2503,61 +2532,16 @@ repositories.
 
 ## 21. After the beta
 
-Not built before the beta, and not filed as issues yet. They are refined in a
-second design talk once the beta works.
+Not built before the beta. The team led by a taskmaster, the planner and the
+librarian were refined in the roles round on 2026-12-14 and are in
+[section 22](#22-the-roles-round). What is listed here is not designed further
+and not filed as issues yet.
 
-### The endgame: a team led by a taskmaster
-
-Where this is heading, as Jacob described it on 2026-12-11: you pick an issue,
-and a **taskmaster** reads it and decides what to do, with which agents and on
-which models.
-
-- If the issue is unclear, it starts a **refiner** that asks you questions
-  until it is clear, for example with the `grill-me` skill.
-- Then it starts a **worker** and a **reviewer**, and tells them whether to use
-  a worktree or the main checkout.
-- It can start the **librarian** (issue #31) to update the project's documents.
-
-**How it fits this design (decision 24).** The taskmaster decides
-and the app carries out. To start an agent the taskmaster asks the app, with a
-command like the report command. The app checks the request against your
-limits (agents at once, allowed roles and models, the checkout rules) and then
-starts it. Every agent stays a real session with a role file, visible in the
-left pane, and the merge gates stay in code where no agent can talk around
-them.
-
-**What the beta already does for it**
-
-- Roles are files with facts, and you can add your own (decisions 20 and 21).
-- A team's make-up is an assignment that the controller carries out
-  (decision 23). The beta's default assignment is what a taskmaster writes
-  later.
-- The team record holds a list of agents, the event log accepts any role, and
-  hand-offs and gates are stated by role facts.
-- The model is chosen per agent (issue #39).
-
-**What is missing, for the second design talk**
-
-- A request command for agents (start an agent, ask another agent, hand over)
-  and the limits the app holds every request to.
-- A read-only status command, so the taskmaster can see the board.
-- Reports and an event log for project roles.
-- Your own issue roles, such as the refiner, and steps before and after the
-  worker and reviewer.
-
-### Other things after the beta
-
-- **Planner:** a project role you talk to, which explores the repos, splits a
-  feature into one issue per repo with "Blocked by" lines, and files them after
-  you approve the list. Comes with a fixed issue template. It can be tried in
-  the beta as one of your own roles.
-- **Taskmaster and the agent team:** the endgame above. With the planner, the
-  first topic of the second design talk.
-- **A configurable path** for an issue per project, and **your own issue
-  roles**.
-- **A librarian** that keeps a project wiki the agents report to and ask
-  (issue #31).
-- **Reports for project roles**, and a roles folder per project.
+- **Your own roles in an issue's path**, such as a second reviewer: filed in
+  the roles round as its last issue ([section 22](#22-the-roles-round)).
+- **Reports for the agents you start from the agent bar.**
+- **A limit on the models the taskmaster's team may run on**, should spending
+  call for it. For now the project's settings hold (decision 35).
 - **Stall badge and nudge buttons:** partly built by #88: a pair with an open
   pull request that cannot merge, whose agents are all idle and that nobody
   acts on, is shown as stuck and needs you. Left: a pair stalled before its
@@ -2575,3 +2559,451 @@ them.
 - **Sessions on your phone** through Claude's Remote Control.
 - **"Explain why this is stuck"**: a one-off read of both sessions.
 - **Other forges** (Forgejo), **Windows and WSL**, and a signed build.
+
+## 22. The roles round
+
+Decided with Jacob on 2026-12-14, in the second design talk. This section says
+what is to be built: a team of five roles for an issue, led by a taskmaster.
+Sections 6 to 17 describe what the app does today. Each issue of the round
+changes them when it changes the app, and this section stays as the overview.
+The decisions and their reasons are rows 25 to 43 in
+[section 3](#3-decisions).
+
+### The five roles
+
+| Role | Step | The job | Changes files | Approval counts |
+| --- | --- | --- | --- | --- |
+| Taskmaster | leads | Reads the issue, decides which steps run, takes the team's questions. | no | no |
+| Planner | before | Asks you until the issue is clear and writes the answer into the issue. From the agent bar: turns an idea into issues. | no (it edits issues) | no |
+| Worker | build | Implements the issue in the project's own style and opens the pull request. | yes | no |
+| Reviewer | review | Reviews the pull request against the issue and against good practice, and gives a verdict. | no | yes |
+| Librarian | after | Keeps the wiki. Files what the issue taught. | the wiki and the docs | no |
+
+The worker is the one role every project has (decision 28). The others are
+switched on per project. A new project has the worker and the reviewer on,
+which is the pair the app runs today.
+
+### The path
+
+An issue's path is a fixed order of steps:
+
+```
+before (planner) -> build (worker) -> review (reviewer) -> after (librarian) -> merge
+```
+
+- A role file names its step with a new fact, `step`: `lead`, `before`,
+  `build`, `review` or `after`. A role with no step is started from the agent
+  bar only. The controller reads the fact and never a role's name, as before.
+  `step` takes the place of `belongs-to` and `started-by`: whether an agent
+  belongs to an issue, and who started it, is now a matter of how it was
+  started, not of its role.
+- **Build** always runs. **Review** runs when the project has a role at that
+  step on, and no agent can skip it. **Before** and **after** are optional: the
+  taskmaster decides per issue.
+- **With a taskmaster** (the project has a role at `lead` on): Start starts the
+  taskmaster. It decides whether the issue is planned first, the app runs the
+  steps, and it can send the issue back to an earlier step
+  ([below](#the-taskmaster)).
+- **Without a taskmaster:** Start runs build, then review and after when the
+  project has them on. Nobody judges whether the issue is clear, so the before
+  step never runs by itself: you use **Clarify** on the issue first
+  ([below](#the-planner)). Questions come to you, as today.
+- **The routine hand-offs stay with the app** (decision 25): pull request
+  opened, new commits, verdict, failed checks, conflict. Worker and reviewer
+  talk through the pull request.
+- **The round limit.** After `maxRounds` rounds of requested changes the issue
+  goes back to the before step: a planning round with you. When the planner is
+  done, the worker is told to read the issue again and the count starts over
+  (decision 33). In a project with the planner off, the pair stops and asks
+  you, as today.
+
+### The taskmaster
+
+One per issue, started by Start in the project's base folder. It changes no
+files, never approves and never merges.
+
+**It is woken for decisions only.** The app types a fixed line to it:
+
+- at the start: read the issue and decide whether it is planned first
+- when an agent of its team has a question
+- when the pull request is approved and signed off: decide whether the
+  librarian runs
+- when an agent of its team failed
+
+It is not woken for the routine hand-offs. When it is woken it reads where the
+issue stands with a **status command**: read-only, it prints the team's
+agents and their states, the events so far, the pull request and the gates.
+
+**It acts through a request command**, built and run like the report command
+([section 12](#12-event-log-and-the-report-command)). A request is a line in
+the event log that the app checks and then carries out (decision 24):
+
+| Request | What the app does |
+| --- | --- |
+| start a step | Starts that step's role, or brings its agent back. Going back to `before` while the worker waits is how a question becomes a planning round. |
+| skip a step | Moves on without the before or the after step. |
+| answer an agent | Saves the answer as a message file and tells that agent to read it ([below](#questions)). |
+| ask a librarian | Starts a read-only librarian with the question, and brings its answer back as a message file. |
+
+Passing a question to you is the report it already has: `needs-you`.
+
+**What the app refuses:** a step the project has off, skipping build or
+review, a second agent of a role that already runs in the team, anything about
+another issue, and a merge, which is never a request. The exact command lines
+are settled in their issues.
+
+**When it plans (decision 34).** It sends the issue to the planner when it
+would have to guess what you want, and not when something can only be looked
+up:
+
+- Plan: the issue holds an open choice ("either A or B"), is too big for one
+  pull request in one repo (the planner splits it), contradicts the wiki or
+  this design, or is too vague to tell what the problem is.
+- Do not plan: only the how is missing, such as where the code is or which
+  pattern to follow. That is the worker's job, with the wiki. A problem that is
+  described clearly is enough, even with no stated "done".
+- A small gap with one obvious answer: it starts the worker and writes its
+  assumption as a comment on the issue, where you can see it and object.
+- An issue labelled `needs:jacob` is always planned first.
+
+Planning is meant to be rare: it catches an issue that drifted or was written
+too vaguely. The rule is tuned after it has been used.
+
+**What it does not decide (decision 35):** models, effort and the checkout.
+The project's settings hold for every agent of the team.
+
+**A team never waits for its taskmaster without end.** When it stays silent at
+the start, the team needs you after five minutes. When it stays silent about
+the librarian, or cannot act, the librarian runs.
+
+### Questions
+
+An agent's brief tells it to look in the wiki first. What it cannot find it
+asks with the report it has today, `needs-you` with a one-line question.
+
+- **In a team with a taskmaster** the question goes to the taskmaster, not to
+  you. It has four moves: answer it itself, ask a librarian and pass the
+  answer on, bring in the planner, or pass it to you with a note on why it
+  could not answer.
+- **Without a taskmaster** it comes to you, as today.
+- **An answer is a message file** in the team's folder. The app types a fixed
+  line into the agent that asked, such as "The taskmaster answered your
+  question. Read `<file>` and continue." No agent's text is typed (decisions
+  19 and 31).
+- **What changes the scope goes into the issue,** through the planner. A
+  message file holds help with understanding, such as where a helper lives.
+- Every question and answer is in the event log and shown on the team, so you
+  can follow what was decided without being asked. A question the wiki could
+  not answer is a gap the librarian fills at the end.
+
+### The planner
+
+The planner has two ways in.
+
+**On an issue.** By **Clarify** on the issue, by the taskmaster's before step,
+or at the round limit.
+
+1. It reads the issue, the wiki and the code first, so it asks only what
+   cannot be looked up.
+2. It asks you in its terminal, one question at a time, each with a
+   recommendation. While it waits for you, the issue needs you and you are
+   notified.
+3. When everything is clear it updates the issue and reports that it is done.
+   Your own text is never deleted. It adds a **Clarified** section with the
+   decisions and the date, turns vague parts into checks under "Done when",
+   and posts a short comment that lists what changed.
+
+**Clarify** takes the place of **Talk about it** on the issue view (#123) in a
+project that has the planner on, and is also on the issue's row in the list.
+With no team on the issue, it starts a team of one planner, which ends when the
+planner is done. Start then begins the path as usual.
+
+**From the agent bar.** You describe an idea, it asks until it is clear, and
+then proposes the issues: small, one pull request each, with "Blocked by"
+lines, in the project's issue style. It files them once you approve the list.
+This is the planner of the first design talk; there is no separate role for
+it (decision 32).
+
+### The wiki
+
+A repo's knowledge lives in `docs/wiki/` in the repo (decision 36). The folder
+is a project setting, for a repo that has a docs layout already. A project of
+several repos has a wiki in each repo, about that repo. The librarian reads
+all of them and writes in the repo of its issue.
+
+**What goes where**
+
+| Where | What | Who changes it |
+| --- | --- | --- |
+| `CLAUDE.md` | The short rules every session must follow, and one line that points at the wiki's index. | You, through issues. The librarian only corrects a rule that a pull request made false. |
+| `docs/wiki/` | Knowledge: how things work, where they are, why they are that way, the project's words, what to watch out for. | The librarian. Everyone reads it. |
+| Other docs in the repo | Stay where they are. The wiki links to them and does not copy them. | The librarian keeps them current. |
+| Claude's memory | Yours, per computer, across repos. | Not the librarian. |
+
+**Its shape.** It is read mostly by agents, so it is built for them, and a
+person can read it too.
+
+- `index.md` is the map: every page with one line on what it holds. Every
+  brief points at it. An agent reads the index and opens the few pages it
+  needs.
+- One topic per page, in a file named after the topic, such as
+  `merge-gates.md`. Each page starts with a little frontmatter (title, summary,
+  the date it was last updated) and has the same headings: what it does, where
+  the code is, how it works, **Decisions** (dated, with the issue, and what was
+  ruled out), **Gotchas** and **Known debt**.
+- `glossary.md` holds the project's words, so issues, code and agents use one
+  term for one thing.
+- Pages link to each other as `[[page]]`. Obsidian can open the folder as a
+  vault. Nothing depends on Obsidian.
+
+**How it stays small and true**
+
+- It describes the present. The past is in the Decisions of each page: why
+  something is the way it is. There is no changelog and no page per issue;
+  git and GitHub hold those.
+- Rewrite, do not append. A change in how something works rewrites that part
+  of the page.
+- One fact has one place. Other pages link to it.
+- The librarian checks every page it touches against the code and corrects or
+  removes what is no longer true.
+- A page that grows past about 200 lines is split.
+
+**How it starts.** The first time a librarian needs the wiki and does not find
+it, it creates it: the index and the pages this issue touched, with short
+entries drawn from `CLAUDE.md`, the README and the docs there are. It grows
+from there, issue by issue. Moving a large existing document into the wiki,
+such as this one, is an issue of its own, and the worker's work (decision 37).
+For Hecaton this document is the wiki that could not exist yet: once the
+librarian is built it is moved into `docs/wiki/`, and `CLAUDE.md` then points
+there.
+
+### The librarian
+
+It never runs all the time. It is started in one of two ways.
+
+**The after step: it writes.** Once the reviewer has approved and the
+sign-offs are posted, it is started in the issue's checkout.
+
+1. It reads the sign-offs on the pull request and the team's questions and
+   answers in the event log.
+2. It updates the wiki, and the other docs the change made false, following
+   the rules above.
+3. It commits, pushes to the issue's branch and reports it. That is a
+   hand-off: the app tells the reviewer to review the new head. This push is
+   not a review round.
+4. A verdict on its push comes back to the librarian, as a verdict on the
+   worker's push goes to the worker: the hand-off goes to the agent that
+   pushed the head that was reviewed.
+
+The merge waits while the librarian works. The taskmaster may skip the step
+when every sign-off says there is nothing to file. The merge needs the approval
+on the final head commit, as always. In a project with the reviewer off, the
+librarian's push is approved the way the code is: by your click on Merge, or by
+nobody when the Approved gate is off.
+
+**For a question: read-only.** Started from the agent bar by you, or by the
+taskmaster for a question the wiki did not answer. It searches the wiki, the
+code, git history and closed issues and pull requests, and answers. It changes
+nothing. When an answer is worth keeping, it files a small documentation
+issue, so the wiki only changes through a reviewed pull request.
+
+**Known debt.** The reviewer's nits and the debt it saw are not issues
+(decision 38). The librarian files each under **Known debt** on the page of
+that part of the code. To clear it you start a planner from the agent bar,
+which turns the debt of an area into one or more issues. The librarian of the
+issue that fixes one removes its note.
+
+### Sign-offs
+
+When the issue is approved, worker and reviewer each leave a sign-off for the
+librarian on the pull request, under a fixed heading and with a marker,
+`<!-- hecaton:signoff role=<role> -->`. Each part may say "nothing".
+
+1. **What changed and why**, in the project's terms, not as a list of files.
+2. **Decisions:** choices made on the way and why, with what was tried and
+   dropped.
+3. **Wiki gaps:** what had to be dug out or asked because the wiki did not say.
+4. **Wiki errors:** what in the wiki or the docs turned out to be wrong.
+5. **Debt and nits** (reviewer): what it saw and let go.
+
+The reviewer's sign-off is the last part of its approving verdict. The worker
+posts its own when the app tells it of the approval, reports `signed-off`, and
+stops. In a team with no reviewer it signs off right after it has reported the
+pull request. Sign-offs are only asked for in a project that has a librarian
+on.
+
+### Conflicts
+
+When the pull request conflicts with the default branch, the app first works
+out which files conflict, without touching the checkout (decision 39):
+
+- **Only docs** (the wiki and the docs the librarian keeps): the librarian is
+  brought back to merge the default branch and resolve.
+- **Only code:** the worker, as today.
+- **Both:** the worker merges, resolves the code and takes the default
+  branch's side of the conflicting docs. Then the librarian is brought back to
+  redo its changes on top.
+
+The reviewer reviews the new head each time. A pull request has changes to the
+docs only after the librarian's step, so before it every conflict is the
+worker's.
+
+### What the worker and the reviewer do well
+
+Their briefs keep the protocol of [section 13](#13-roles). The craft moves
+into skills.
+
+**Worker:** read the wiki first. Match the code around the change: its
+names, structure and patterns. Write tests with the change, and for a bug a
+failing test first. Leave the docs to the librarian.
+
+**Reviewer:** two readings, kept apart: does the change do what the issue
+asks, and is it good work (tests, duplication, DRY, SOLID, KISS, the repo's
+conventions). Then, for what it finds:
+
+1. In scope: request changes.
+2. Out of scope but small, about 15 lines or fewer in or next to the changed
+   files: ask for it in this pull request.
+3. Out of scope and bigger: file an issue only if it affects a user, risks
+   correctness or data, or blocks a release. Search for an existing issue
+   first, and mark a new one as a follow-up of this pull request.
+4. Everything else: no issue. It goes into the sign-off as debt and nits.
+5. If the pull request also fixes another open issue, or makes one obsolete,
+   say so, so that issue is closed too.
+
+The aim is fewer open issues, not more.
+
+### Briefs and skills
+
+- **The brief** is the role's identity and its protocol with the app: its
+  steps, the report commands, the lines the app types, whom it asks, where the
+  wiki is, and which skills to reach for (decision 40). It changes when the app
+  changes.
+- **Skills** hold the craft and would work outside Hecaton: implementing in a
+  project's style, reviewing, interviewing and writing issues, keeping a wiki,
+  leading an issue.
+- **The app ships the skills of its built-in roles,** in `resources/skills/`,
+  and loads them into its own sessions only. They are not copied into your
+  `~/.claude/skills`, so your other sessions do not see them and they cannot
+  clash with yours. How Claude Code is told to load them is checked by hand
+  against the real Claude Code and recorded in
+  [section 4](#4-what-is-verified-about-claude-code).
+- **They are written for Hecaton.** Matt Pocock's skills
+  (`github.com/mattpocock/skills`) are a source of ideas, not a dependency:
+  the two readings of his `code-review`, `tdd`, the interview loop of
+  `grilling`, and his rules for writing for agents.
+- **Bring your own.** A role's `skills` can also name a skill in your
+  `~/.claude/skills` or in a project's `.claude/skills`.
+
+### The roles library and a project's settings
+
+**One library (decision 41).** The built-in roles ship with the app. Your own
+are files in `roles/` in the app's data folder, as today, and every project
+can use them. A built-in role cannot be edited.
+
+**Per project,** a **Roles** part of the settings has a row per role in the
+library:
+
+- **On or off.** The worker cannot be switched off. A role that is off is not
+  in the project's path and not in its agent bar.
+- **Model and effort,** as today.
+- **More skills:** skill names that are added to the role's own for this
+  project, such as `ui-components-preference` for memini's worker.
+
+**Gate switches (decision 29).** The project's settings get a switch for each
+merge gate of [section 15](#15-merging): Approved, Checks, Blockers and Main
+healthy. All are on by default. A gate that is off is left out for that
+project, for the button and for auto-merge alike. A conflict still stops a
+merge whatever the switches say, because GitHub refuses it.
+
+- Approved on, and the project has no role whose approval counts: pressing
+  **Merge** is the approval. Auto-merge is not offered, and the settings say
+  why.
+- Approved off: nothing has to approve. A worker-only project with auto-merge
+  on merges by itself when its checks pass.
+- Checks off also drops the five-minute wait of a head commit with no checks.
+
+### The agent bar and the emblems
+
+- **Every role the project has on is in the agent bar** (decision 42), after
+  Generalist. One click starts an agent of that role with no issue, on the
+  model and effort chosen under it. A worker started this way does what you
+  ask; a reviewer can tell you how it would review something.
+- **A role with a step gets a brief built by the app** for such a start, from
+  the role's title, description and skills. It says that there is no issue and
+  no path, so a role file still has one brief. A role with no step, which is
+  every role of your own in this round, starts on its own brief. Whether such
+  an agent may change files follows the role, with one exception, stated as a
+  role fact: a librarian started from the bar is read-only.
+- **Each built-in role has an emblem,** drawn as one family with Generalist's
+  ([section 16](#16-the-window), #131), in two sizes: the large one in the bar,
+  and a small one next to each agent of that role in the left pane, where it
+  shows at a glance what is running. Your own roles share one emblem that
+  carries the first letter of the role's title.
+
+### Your own roles
+
+In this round they start from the agent bar only (decision 43). The path is
+built on `step`, so a role of your own can join it later: that is the last
+issue of the round, and it settles what two roles at one step mean, such as
+whether two reviewers must both approve.
+
+### Build order
+
+Each line is one issue and one pull request. They are built from the top.
+
+**The design**
+
+- #193: the roles round is written into this document.
+
+**Foundation**
+
+- #194: role files name their step.
+- #195: the Roles part of a project's settings, with a switch per role.
+- #196: more skills for a role in one project.
+- #197: a switch for each merge gate.
+- #198: an issue's team follows the project's roles, and a worker alone
+  runs from Start to merge.
+- #199: the window says "team" where it says "pair".
+- #200: the emblems, large and small.
+- #201: every role the project has on is in the agent bar.
+
+**Skills**
+
+- #202: skills that ship with the app, with the hand check of how they
+  are loaded.
+- #203: the worker's skill and brief.
+- #204: the reviewer's skill and brief.
+
+**Planner**
+
+- #205: the planner role and its skills.
+- #206: Clarify starts the planner on one issue.
+- #207: at the round limit the issue goes back to a planning round.
+
+**Taskmaster**
+
+- #208: the request command, to start or skip a step.
+- #209: answering an agent with a message file.
+- #210: the status command.
+- #211: the taskmaster role and its skill. Start begins with it.
+- #212: the taskmaster is woken when an agent fails, sends an issue
+  back to planning, and needs you when it stays silent.
+- #213: questions go to the taskmaster.
+
+**Librarian**
+
+- #214: the librarian role, the wiki skill and the wiki folder.
+- #215: sign-offs.
+- #216: a verdict goes to the agent that pushed the reviewed head.
+- #217: the after step.
+- #218: conflicts go to the role that wrote the conflicting files.
+- #219: the taskmaster decides whether the librarian runs.
+- #220: the taskmaster asks a librarian a question.
+
+**After the round**
+
+- #221: seed the wiki from the docs a repo has. For Hecaton: move this
+  document into `docs/wiki/`. Written to be reused in other repos, and to be
+  split by the planner first.
+- #222: your own roles in an issue's path.
