@@ -180,7 +180,8 @@ describe('the reviewer brief', () => {
   it.each(verdicts)('ends with the skills paragraph, for %s', (_name, verdict) => {
     const brief = renderBrief(
       role('reviewer'),
-      reviewerValues({ ...reviewerContext, pr: 571, verdict })
+      reviewerValues({ ...reviewerContext, pr: 571, verdict }),
+      role('reviewer').skills
     )
     expect(brief.endsWith(`\n\n${skillsParagraph(['hecaton:reviewing'])}`)).toBe(true)
   })
@@ -189,7 +190,7 @@ describe('the reviewer brief', () => {
     'still holds every report, both post commands and the marker, for %s',
     (_name, verdict) => {
       const values = reviewerValues({ ...reviewerContext, pr: 571, verdict })
-      const brief = renderBrief(role('reviewer'), values)
+      const brief = renderBrief(role('reviewer'), values, role('reviewer').skills)
       for (const event of [
         'needs-you --question',
         'reviewing',
@@ -214,7 +215,8 @@ describe('the reviewer brief', () => {
   it('leaves what to look for and how to file it to the skill', () => {
     const brief = renderBrief(
       role('reviewer'),
-      reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } })
+      reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
+      role('reviewer').skills
     )
     // One step, with its line breaks as spaces.
     const step = (from: string, to: string) =>

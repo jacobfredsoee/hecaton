@@ -1579,38 +1579,48 @@ describe("PairService: a project's more skills for a role (#196)", () => {
   /** The brief file an agent of the pair was started with. */
   const brief = (agent: string): string =>
     readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
-  /** Whether a brief file ends with the skills paragraph naming exactly these skills. */
-  const endsWithSkills = (agent: string, skills: string[]): boolean =>
-    brief(agent).endsWith(`\n\n${skillsParagraph(skills)}\n`)
+  /** The skills a loaded role's own file names, so the tests follow the role files. */
+  const own = (role: string): string[] =>
+    roles.find((candidate) => candidate.name === role)?.skills ?? []
+  /** The skills an agent's brief names: its skills paragraph, or none without one. */
+  const skillsIn = (agent: string): string[] => {
+    const text = brief(agent)
+    const at = text.indexOf('\n\n## Skills\n')
+    if (at === -1) return []
+    const paragraph = text.slice(at + 2).trimEnd()
+    const names = /skills: (.*)\.\n/.exec(paragraph)?.[1] ?? ''
+    const skills = [...names.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '')
+    // The paragraph is the standard one, and it ends the brief.
+    expect(paragraph).toBe(skillsParagraph(skills))
+    return skills
+  }
 
   it("ends each agent's brief with its own role's skills, then the project's, and the reviewer never gets the worker's", async () => {
-    // The built-in worker has a skill of its own (#203); the reviewer has none.
-    expect(roles.find((role) => role.name === 'worker')?.skills).toEqual(['hecaton:implementing'])
-    expect(roles.find((role) => role.name === 'reviewer')?.skills).toEqual([])
+    // The built-in roles' own skills (#203, #204): a change to them shows here.
+    expect(own('worker')).toEqual(['hecaton:implementing'])
+    expect(own('reviewer')).toEqual(['hecaton:reviewing'])
     settings.roleSkills = { worker: ['ui-components-preference'] }
     await inReview()
     expect(runner.started.map((start) => start.name)).toEqual([
       'hecaton-p-3-worker',
       'hecaton-p-3-reviewer'
     ])
-    expect(endsWithSkills('worker-1', ['hecaton:implementing', 'ui-components-preference'])).toBe(
-      true
-    )
-    expect(brief('reviewer-1')).not.toContain('## Skills')
+    expect(skillsIn('worker-1')).toEqual([...own('worker'), 'ui-components-preference'])
+    expect(skillsIn('reviewer-1')).toEqual(own('reviewer'))
     expect(brief('reviewer-1')).not.toContain('ui-components-preference')
   })
 
   it('gives the reviewer the more skills saved for the reviewer', async () => {
     settings.roleSkills = { worker: ['ui-components-preference'], reviewer: ['code-review'] }
     await inReview()
-    expect(endsWithSkills('reviewer-1', ['code-review'])).toBe(true)
+    expect(skillsIn('reviewer-1')).toEqual([...own('reviewer'), 'code-review'])
     expect(brief('reviewer-1')).not.toContain('ui-components-preference')
   })
 
-  it("names only a role's own skills in a project with no more skills, and has no paragraph for a role with neither", async () => {
+  it("names only each role's own skills in a project with no more skills", async () => {
     await inReview()
-    expect(endsWithSkills('worker-1', ['hecaton:implementing'])).toBe(true)
-    expect(brief('reviewer-1')).not.toContain('## Skills')
+    expect(skillsIn('worker-1')).toEqual(own('worker'))
+    expect(skillsIn('reviewer-1')).toEqual(own('reviewer'))
   })
 
   it("starts a removed worker again with the project's skills as they are then", async () => {
@@ -1619,7 +1629,7 @@ describe("PairService: a project's more skills for a role (#196)", () => {
     // A running agent keeps the brief it started with.
     settings.roleSkills = { worker: ['tdd'] }
     await service.reconcile('p')
-    expect(brief('worker-1')).toContain('`ui-components-preference`')
+    expect(skillsIn('worker-1')).toEqual([...own('worker'), 'ui-components-preference'])
 
     await runner.remove(worker)
     expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
@@ -1627,8 +1637,7 @@ describe("PairService: a project's more skills for a role (#196)", () => {
       how: 'started'
     })
     expect(runner.started.at(-1)?.name).toBe('hecaton-p-3-worker')
-    expect(endsWithSkills('worker-1', ['hecaton:implementing', 'tdd'])).toBe(true)
-    expect(brief('worker-1')).not.toContain('ui-components-preference')
+    expect(skillsIn('worker-1')).toEqual([...own('worker'), 'tdd'])
   })
 })
 

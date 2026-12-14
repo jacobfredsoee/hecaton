@@ -1,25 +1,32 @@
 // A project's more skills for a role reach that role's brief (#196): the
-// worker's brief ends with the skills paragraph, its own skill first and the
-// project's after it, and the reviewer of the same pair is not given the
-// worker's skill.
+// worker's brief ends with the skills paragraph, its own skills first and the
+// project's after them, and the reviewer of the same pair names only its own.
+// The roles' own skills are read from their files, so the test follows them.
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, builtInSkills, item, setup } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 
-const PARAGRAPH = [
-  '## Skills',
-  '',
-  // The worker's own skill (#203), then the project's.
-  'This role uses these Claude Code skills: `hecaton:implementing`, `ui-components-preference`.',
-  'Load each of them with the Skill tool before you start, and follow them where they apply.'
-].join('\n')
+/** How a brief ends for a role with these skills: the skills paragraph, or no paragraph at all. */
+function expectSkills(brief: string, skills: string[]): void {
+  if (skills.length === 0) {
+    expect(brief).not.toContain('## Skills')
+    return
+  }
+  const paragraph = [
+    '## Skills',
+    '',
+    `This role uses these Claude Code skills: ${skills.map((skill) => `\`${skill}\``).join(', ')}.`,
+    'Load each of them with the Skill tool before you start, and follow them where they apply.'
+  ].join('\n')
+  expect(brief.endsWith(`\n\n${paragraph}\n`)).toBe(true)
+}
 
 test("ends the worker's brief with the project's more skills, and gives the reviewer none of them", async () => {
   const { base, work, scenario } = setup()
@@ -48,8 +55,11 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
       .selectedProjectId as string
-    const worker = brief(`hecaton-${projectId}-3-worker`)
-    expect(worker.endsWith(`\n\n${PARAGRAPH}\n`)).toBe(true)
+    // The worker's own skills (#203), then the project's.
+    expectSkills(brief(`hecaton-${projectId}-3-worker`), [
+      ...builtInSkills('worker'),
+      'ui-components-preference'
+    ])
 
     // The pull request is opened and GitHub shows it: the reviewer starts.
     const record = () =>
@@ -92,7 +102,8 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     const reviewer = brief(`hecaton-${projectId}-3-reviewer`)
     expect(reviewer).toContain('# You are the reviewer')
-    expect(reviewer).not.toContain('## Skills')
+    // Only the reviewer's own skills (#204): the worker's does not leak.
+    expectSkills(reviewer, builtInSkills('reviewer'))
     expect(reviewer).not.toContain('ui-components-preference')
     await app.close()
   } finally {
