@@ -666,16 +666,18 @@ from the file and whether the computer can be kept awake.
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
+| `roleSkills`: more skills for each role in this project, by role name, added to the role's own in its brief (#196) | `{}`: none. Each role has its own skills alone |
 
 The settings panel has a **Roles** part (#195), which took the place of
 **Models and effort**. It has a row per role in the library
 ([section 13](#13-roles)): the roles of an issue's path first, in the order
 their steps run (the worker, then the reviewer), then the roles with no step,
 built-in before yours, each by title. A row shows the role's title, its
-description, "Built-in" or "Yours", a switch, and its **Model** and **Effort**
-fields, named "Model for Worker" and "Effort for Worker". Left at Default, a
-role runs on the model and effort its role file names, or on your Claude Code
-default when it names none. Only the five levels are accepted.
+description, "Built-in" or "Yours", a switch, its **Model** and **Effort**
+fields, named "Model for Worker" and "Effort for Worker", its own skills and
+its **More skills** field. Left at Default, a role runs on the model and
+effort its role file names, or on your Claude Code default when it names none.
+Only the five levels are accepted.
 
 - **The switch** says whether the role is on in this project. It is a
   checkbox with the role `switch`, so a screen reader says "Reviewer, on". It
@@ -703,6 +705,28 @@ default when it names none. Only the five levels are accepted.
   The window draws the rows and sends back the switches you can change. A
   request that switches a locked role off is refused by `checkSettings`, with
   the role and the reason, and nothing is saved.
+- **More skills** (#196, decision 41). A built-in role cannot be edited, but
+  a project can give any role more skills. The row says which skills the
+  role's file names, "Skills of the role: grill-me, tdd", or "Skills of the
+  role: none", and has a field **More skills**, named "More skills for
+  Worker": skill names, comma-separated as in Hidden labels, added to the
+  role's own in its brief for this project only ([section 13](#13-roles)).
+  It is empty by default, in a new project and in one saved before. A project
+  only adds: it cannot change or remove a role's own skills.
+  - A name follows the rule of a role file's `skills`: a letter or digit,
+    then letters, digits, `:`, `_`, `.` and `-`. So
+    `ui-components-preference` and a plugin's `plugin:skill` both pass.
+  - `checkSettings` trims each name, and drops an empty one, a second copy
+    and a name the role's file already names, without a message. It refuses
+    a name that breaks the rule, `"ui components" is not a skill name.`, and
+    a 21st name, `At most 20 more skills per role.` The error comes with the
+    role it is about, so the window shows it next to the field in that role's
+    row, and nothing is saved.
+  - The app does not check that a skill of that name exists, as it does not
+    for a role file. It can be one in your `~/.claude/skills`, in the
+    project's `.claude/skills`, or one the app ships (`hecaton:<name>`).
+  - More skills saved for a role that is switched off, or whose file is
+    gone, are kept and used again if the role comes back.
 - **Under the rows,** each file in your roles folder that is not a valid role
   is listed with its reason, such as `planner.md: The fact "name" is
   missing.`, and **Open roles folder** shows the folder with the example in
@@ -1573,7 +1597,7 @@ You are the reviewer for {{issue}} ...
 | `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at ([section 22](#the-path)), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and you start it by hand. Any other value makes the role file invalid, with the reason shown. |
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
-| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). |
+| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [section 6](#6-data-on-disk)). |
 | `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
@@ -1639,9 +1663,26 @@ a file you changed.
 
 **Briefs.** A brief is filled in per session. Project conventions are not in
 it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
-A role that lists skills gets a standard paragraph at the end of its brief,
+A role with skills gets a standard paragraph at the end of its brief,
 "## Skills", which names each one as the role does and says to load each with
 the Skill tool before starting.
+
+- **The paragraph lists both** (#196): the role's own skills first, then the
+  project's more skills for the role, each name once. A role with no skills
+  of its own that gets one from the project has the paragraph; a role with
+  neither has none.
+- **One pure function decides.** `chooseSkills` takes the role and the
+  project's settings and gives the list, next to `chooseModel`. Every place
+  that fills in a brief for a role uses it, and `renderBrief` takes the list,
+  so no brief can miss the project's skills: the worker at Start, the
+  reviewer when the pull request is reported, an agent started again after
+  its session was removed (with the project's skills as they are then), and
+  an agent of one of your roles when it is started.
+- **A running agent keeps the brief it started with.** The settings say
+  "Changes apply to pairs started afterwards."
+- **A name cannot break out of the paragraph.** Each one is in backticks, and
+  the rule for a name allows no backtick, space or line break. A saved name
+  that breaks the rule, from a hand edit of `projects.json`, is left out.
 
 **Skills (#202, decision 40).** The brief holds the role's protocol, skills
 hold the craft.
@@ -3139,7 +3180,9 @@ library:
   in the project's path and not in its agent bar.
 - **Model and effort,** as today.
 - **More skills:** skill names that are added to the role's own for this
-  project, such as `ui-components-preference` for memini's worker.
+  project, such as `ui-components-preference` for memini's worker. Built by
+  #196: [section 6](#6-data-on-disk) for the field and
+  [section 13](#13-roles) for the brief.
 
 **Gate switches (decision 29).** The project's settings get a switch for each
 merge gate of [section 15](#15-merging): Approved, Checks, Blockers and Main

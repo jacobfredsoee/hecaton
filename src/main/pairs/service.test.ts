@@ -15,6 +15,7 @@ import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
+import { skillsParagraph } from '../roles/render'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairStore } from './record'
@@ -90,7 +91,8 @@ beforeEach(async () => {
     maxRounds: 3,
     roleModels: {},
     roleEfforts: {},
-    rolesOn: {}
+    rolesOn: {},
+    roleSkills: {}
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -1561,6 +1563,66 @@ describe('PairService.restart', () => {
       reason: 'This pair is not running.'
     })
     expect(runner.started).toHaveLength(2)
+  })
+})
+
+describe("PairService: a project's more skills for a role (#196)", () => {
+  async function inReview(): Promise<{ worker: string; reviewer: string }> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
+  }
+
+  /** The brief file an agent of the pair was started with. */
+  const brief = (agent: string): string =>
+    readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
+
+  it("ends each agent's brief with its own role's list, and the reviewer never gets the worker's", async () => {
+    settings.roleSkills = { worker: ['ui-components-preference'] }
+    await inReview()
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
+    ])
+    expect(
+      brief('worker-1').endsWith(`\n\n${skillsParagraph(['ui-components-preference'])}\n`)
+    ).toBe(true)
+    expect(brief('reviewer-1')).not.toContain('## Skills')
+    expect(brief('reviewer-1')).not.toContain('ui-components-preference')
+  })
+
+  it('gives the reviewer the more skills saved for the reviewer', async () => {
+    settings.roleSkills = { worker: ['ui-components-preference'], reviewer: ['code-review'] }
+    await inReview()
+    expect(brief('reviewer-1').endsWith(`\n\n${skillsParagraph(['code-review'])}\n`)).toBe(true)
+    expect(brief('reviewer-1')).not.toContain('ui-components-preference')
+  })
+
+  it('has no skills paragraph in a project with no more skills', async () => {
+    await inReview()
+    expect(brief('worker-1')).not.toContain('## Skills')
+    expect(brief('reviewer-1')).not.toContain('## Skills')
+  })
+
+  it("starts a removed worker again with the project's skills as they are then", async () => {
+    settings.roleSkills = { worker: ['ui-components-preference'] }
+    const { worker } = await inReview()
+    // A running agent keeps the brief it started with.
+    settings.roleSkills = { worker: ['tdd'] }
+    await service.reconcile('p')
+    expect(brief('worker-1')).toContain('`ui-components-preference`')
+
+    await runner.remove(worker)
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started.at(-1)?.name).toBe('hecaton-p-3-worker')
+    expect(brief('worker-1').endsWith(`\n\n${skillsParagraph(['tdd'])}\n`)).toBe(true)
+    expect(brief('worker-1')).not.toContain('ui-components-preference')
   })
 })
 
