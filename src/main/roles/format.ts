@@ -39,7 +39,13 @@ export type ParsedRole = { ok: true; role: RoleFile } | { ok: false; error: stri
 
 /** Lower-case letters, digits and single dashes. */
 export const ROLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/
+/**
+ * A Claude Code skill name: a letter or digit, then letters, digits, `:`, `_`,
+ * `.` and `-`. No backtick, space or line break, so a name in a brief's skills
+ * paragraph cannot break out of it. A role file's skills and a project's more
+ * skills for a role (#196) follow it.
+ */
+export const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/
 /** `{{name}}`, where name starts with a letter. */
 export const PLACEHOLDER = /\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g
 

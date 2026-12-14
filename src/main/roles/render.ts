@@ -17,8 +17,17 @@ export class MissingValuesError extends Error {
   }
 }
 
-/** Fills the brief's placeholders. A missing value is an error, never an empty gap. */
-export function renderBrief(role: RoleFile, values: Readonly<Record<string, string>>): string {
+/**
+ * Fills the brief's placeholders. A missing value is an error, never an empty
+ * gap. `skills` is what the role uses in this project, from `chooseSkills`
+ * (#196): the role's own, then the project's more skills. With any, the brief
+ * ends with the skills paragraph.
+ */
+export function renderBrief(
+  role: RoleFile,
+  values: Readonly<Record<string, string>>,
+  skills: readonly string[]
+): string {
   const missing = role.placeholders.filter((name) => !Object.hasOwn(values, name))
   if (missing.length > 0) throw new MissingValuesError(role.name, missing)
 
@@ -30,10 +39,10 @@ export function renderBrief(role: RoleFile, values: Readonly<Record<string, stri
     return atLineStart && /^([#>*+=|~`-]|\d+[.)])/.test(value) ? `\\${value}` : value
   })
 
-  return role.skills.length > 0 ? `${filled}\n\n${skillsParagraph(role.skills)}` : filled
+  return skills.length > 0 ? `${filled}\n\n${skillsParagraph(skills)}` : filled
 }
 
-/** The standard paragraph for a role that lists skills. */
+/** The standard paragraph for a role that uses skills. */
 export function skillsParagraph(skills: readonly string[]): string {
   return [
     '## Skills',

@@ -5,7 +5,7 @@ import { statSync } from 'node:fs'
 import { effortProblem, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import type { MergeMethod, ProjectSettings, SettingsField } from '../../shared/projects'
-import { ROLE_NAME } from '../roles/format'
+import { ROLE_NAME, SKILL_NAME } from '../roles/format'
 
 /** What is known about the token file, without reading it. */
 export type FileCheck =
@@ -22,15 +22,19 @@ export type SettingsCheck =
       ok: false
       errors: Partial<Record<SettingsField, string>>
       warnings: Partial<Record<SettingsField, string>>
+      /** The role an error is about, by field, when it belongs in that role's row (#196). */
+      errorRoles?: Partial<Record<SettingsField, string>>
     }
 
 /**
  * Settings as the window sends them: an effort is any text until it is
- * checked. A project saved before #195 has no switches, which is all defaults.
+ * checked. A project saved before #195 has no switches, which is all defaults,
+ * and one saved before #196 has no more skills.
  */
-export type SettingsInput = Omit<ProjectSettings, 'roleEfforts' | 'rolesOn'> & {
+export type SettingsInput = Omit<ProjectSettings, 'roleEfforts' | 'rolesOn' | 'roleSkills'> & {
   roleEfforts?: Readonly<Record<string, string>>
   rolesOn?: Readonly<Record<string, boolean>>
+  roleSkills?: Readonly<Record<string, readonly string[]>>
 }
 
 const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
@@ -38,19 +42,23 @@ const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\[bot\])?$/
 const MAX_LABELS = 50
 const MAX_LABEL_LENGTH = 50
+const MAX_MORE_SKILLS = 20
 
 /**
  * Checks settings as the window sent them. `lockedRoles` holds the roles whose
  * switch cannot be changed, each with the reason (#195): switching one of them
- * off is refused.
+ * off is refused. `ownSkills` holds the skills each role's file names (#196):
+ * a more skill the role names itself is dropped.
  */
 export function checkSettings(
   input: SettingsInput,
   checkFile: (path: string) => FileCheck,
-  lockedRoles: ReadonlyMap<string, string> = new Map()
+  lockedRoles: ReadonlyMap<string, string> = new Map(),
+  ownSkills: ReadonlyMap<string, readonly string[]> = new Map()
 ): SettingsCheck {
   const errors: Partial<Record<SettingsField, string>> = {}
   const warnings: Partial<Record<SettingsField, string>> = {}
+  const errorRoles: Partial<Record<SettingsField, string>> = {}
 
   if (!Number.isInteger(input.pairsAtOnce) || input.pairsAtOnce < 1 || input.pairsAtOnce > 8) {
     errors.pairsAtOnce = 'Pairs at once must be a whole number from 1 to 8.'
@@ -137,7 +145,31 @@ export function checkSettings(
     }
   }
 
-  if (Object.keys(errors).length > 0) return { ok: false, errors, warnings }
+  // More skills per role (#196): trimmed, each once, and none the role names
+  // itself. Whether a skill of that name exists is not checked, as for a role
+  // file. A role with none is left out.
+  const roleSkills: Record<string, string[]> = {}
+  for (const [role, raw] of Object.entries(input.roleSkills ?? {})) {
+    if (!ROLE_NAME.test(role)) {
+      errors.roleSkills ??= `"${role}" is not a role name.`
+      continue
+    }
+    const checked = checkMoreSkills(raw, ownSkills.get(role) ?? [])
+    if (typeof checked === 'string') {
+      if (errors.roleSkills === undefined) {
+        errors.roleSkills = checked
+        errorRoles.roleSkills = role
+      }
+    } else if (checked.length > 0) {
+      roleSkills[role] = checked
+    }
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return Object.keys(errorRoles).length > 0
+      ? { ok: false, errors, warnings, errorRoles }
+      : { ok: false, errors, warnings }
+  }
   return {
     ok: true,
     warnings,
@@ -151,9 +183,24 @@ export function checkSettings(
       maxRounds: input.maxRounds,
       roleModels,
       roleEfforts,
-      rolesOn
+      rolesOn,
+      roleSkills
     }
   }
+}
+
+/**
+ * One role's more skills, as they are saved, or what is wrong with them. An
+ * empty name, a second copy and a name the role names itself are dropped.
+ */
+function checkMoreSkills(raw: readonly string[], own: readonly string[]): string[] | string {
+  const names: string[] = []
+  for (const name of raw.map((value) => value.trim())) {
+    if (name === '') continue
+    if (!SKILL_NAME.test(name)) return `"${name}" is not a skill name.`
+    if (!names.includes(name) && !own.includes(name)) names.push(name)
+  }
+  return names.length > MAX_MORE_SKILLS ? `At most ${MAX_MORE_SKILLS} more skills per role.` : names
 }
 
 /** Checks the token file with stat only. Its contents are never read. */

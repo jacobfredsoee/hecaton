@@ -29,6 +29,8 @@ interface Form {
   roleEfforts: Record<string, Effort>
   /** What is saved per role, with your changes (#195). A role left out has the row's own value. */
   rolesOn: Record<string, boolean>
+  /** More skills per role, comma-separated as typed (#196). */
+  roleSkills: Record<string, string>
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -45,14 +47,25 @@ function toForm(settings: ProjectSettings): Form {
     maxRounds: String(settings.maxRounds),
     roleModels: { ...settings.roleModels },
     roleEfforts: { ...settings.roleEfforts },
-    rolesOn: { ...settings.rolesOn }
+    rolesOn: { ...settings.rolesOn },
+    roleSkills: Object.fromEntries(
+      Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
+    )
   }
+}
+
+/** A comma-separated field as a list, like Hidden labels. */
+function commaList(text: string): string[] {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
 }
 
 /**
  * What the form sends. A role whose switch is locked is left out of the
- * switches, since you cannot change it; a switch saved for a role whose file
- * is gone is sent back as it was.
+ * switches, since you cannot change it; a switch or more skills saved for a
+ * role whose file is gone are sent back as they were.
  */
 function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
   const locked = new Set(roles.filter((role) => role.locked !== null).map((role) => role.name))
@@ -63,14 +76,14 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     firstPairUsesMainCheckout: form.firstPairUsesMainCheckout,
     reviewAccount: form.reviewAccount.trim() || undefined,
     reviewTokenFile: form.reviewTokenFile.trim() || undefined,
-    hiddenLabels: form.hiddenLabels
-      .split(',')
-      .map((label) => label.trim())
-      .filter(Boolean),
+    hiddenLabels: commaList(form.hiddenLabels),
     maxRounds: Number(form.maxRounds),
     roleModels: form.roleModels,
     roleEfforts: form.roleEfforts,
-    rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name)))
+    rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name))),
+    roleSkills: Object.fromEntries(
+      Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
+    )
   }
 }
 
@@ -88,6 +101,8 @@ export function SettingsDialog({
 }: SettingsDialogProps): JSX.Element {
   const [form, setForm] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Messages>({})
+  /** The role an error belongs to, by field: shown in that role's row (#196). */
+  const [errorRoles, setErrorRoles] = useState<Messages>({})
   const [warnings, setWarnings] = useState<Messages>({})
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -130,6 +145,7 @@ export function SettingsDialog({
     }
     setFailure(null)
     setErrors(result.value.errors)
+    setErrorRoles(result.value.errorRoles ?? {})
     setWarnings(result.value.warnings)
     setSaved(result.value.saved)
     if (result.value.saved) {
@@ -158,6 +174,12 @@ export function SettingsDialog({
       ) : null}
     </div>
   )
+
+  // The more skills error shows in its role's row, or under the rows when no row has it.
+  const skillsErrorRole =
+    errors.roleSkills !== undefined && roles.some((role) => role.name === errorRoles.roleSkills)
+      ? errorRoles.roleSkills
+      : undefined
 
   return (
     <div className="dialog-backdrop">
@@ -259,12 +281,14 @@ export function SettingsDialog({
             )}
             <fieldset
               className="settings-roles"
-              aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message"
+              aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message setting-roleSkills-message"
             >
               <legend>Roles</legend>
               {roles.map((role) => {
                 const on = shownOn(role, form)
                 const switchId = `setting-on-${role.name}`
+                const skillsId = `setting-skills-${role.name}`
+                const skillsError = skillsErrorRole === role.name ? errors.roleSkills : undefined
                 return (
                   <div
                     key={role.name}
@@ -329,6 +353,31 @@ export function SettingsDialog({
                         }}
                       />
                     </div>
+                    {/* The role's own skills, then the project's more skills for it (#196). */}
+                    <p className="settings-role-skills" id={`${skillsId}-own`}>
+                      Skills of the role: {role.skills.length > 0 ? role.skills.join(', ') : 'none'}
+                    </p>
+                    <div className="settings-field">
+                      <label htmlFor={skillsId}>More skills for {role.title}</label>
+                      <input
+                        id={skillsId}
+                        value={form.roleSkills[role.name] ?? ''}
+                        placeholder="None, comma-separated"
+                        aria-invalid={skillsError !== undefined}
+                        aria-describedby={`${skillsId}-own${skillsError !== undefined ? ` ${skillsId}-message` : ''}`}
+                        onChange={(event) =>
+                          update('roleSkills', {
+                            ...form.roleSkills,
+                            [role.name]: event.target.value
+                          })
+                        }
+                      />
+                      {skillsError !== undefined ? (
+                        <p className="settings-error" id={`${skillsId}-message`} role="alert">
+                          {skillsError}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 )
               })}
@@ -345,6 +394,11 @@ export function SettingsDialog({
               {errors.roleEfforts ? (
                 <p className="settings-error" id="setting-roleEfforts-message" role="alert">
                   {errors.roleEfforts}
+                </p>
+              ) : null}
+              {errors.roleSkills !== undefined && skillsErrorRole === undefined ? (
+                <p className="settings-error" id="setting-roleSkills-message" role="alert">
+                  {errors.roleSkills}
                 </p>
               ) : null}
               {invalidRoles.length > 0 ? (

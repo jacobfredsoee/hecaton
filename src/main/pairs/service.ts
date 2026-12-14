@@ -43,6 +43,7 @@ import {
   writeBrief
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
+import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { roleStartOptions } from '../roles/skills'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
@@ -787,7 +788,8 @@ export class PairService {
             branch,
             report,
             maxRounds: project.settings.maxRounds
-          })
+          }),
+          chooseSkills(roleFile, project.settings)
         )
         const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
         await writeBrief(briefFile, brief)
@@ -1098,7 +1100,11 @@ export class PairService {
       values = workerValues(context)
     }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
-    await writeBrief(briefFile, renderBrief(roleFile, values))
+    // The project's more skills as they are now (#196).
+    await writeBrief(
+      briefFile,
+      renderBrief(roleFile, values, chooseSkills(roleFile, project.settings))
+    )
     const sessionId = await this.options.runner.start({
       name: agent.sessionName,
       cwd: project.baseFolder,
@@ -1631,7 +1637,8 @@ export class PairService {
             review.kind === 'review-account'
               ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
               : { kind: 'comment' }
-        })
+        }),
+        chooseSkills(roleFile, project.settings)
       )
       const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
       await writeBrief(briefFile, brief)

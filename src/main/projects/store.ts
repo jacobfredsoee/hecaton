@@ -27,7 +27,9 @@ export const settingsSchema = z.object({
   roleEfforts: z.record(z.string(), z.enum(EFFORT_LEVELS)).default({}),
   // A role left out has its default (#195), so a role that joins the library
   // later changes no project's saved settings.
-  rolesOn: z.record(z.string(), z.boolean()).default({})
+  rolesOn: z.record(z.string(), z.boolean()).default({}),
+  // More skills per role (#196). A project saved before has none.
+  roleSkills: z.record(z.string(), z.array(z.string())).default({})
 })
 
 export type { ProjectSettings }

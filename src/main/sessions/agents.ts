@@ -23,7 +23,7 @@ import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
-import { chooseEffort, chooseModel } from '../roles/model'
+import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { roleStartOptions } from '../roles/skills'
 import { chatBrief } from './chat-names'
@@ -117,10 +117,11 @@ export interface AgentProject {
   /** For the briefs of your own roles. */
   name?: string
   repos?: { owner: string; name: string; path: string }[]
-  /** The project's model and effort per role (#39, #103). */
+  /** The project's model, effort and more skills per role (#39, #103, #196). */
   settings?: {
     roleModels?: Readonly<Record<string, string>>
     roleEfforts?: Readonly<Record<string, Effort>>
+    roleSkills?: Readonly<Record<string, readonly string[]>>
   }
 }
 
@@ -562,11 +563,15 @@ export class AgentService {
       const repos = (project.repos ?? []).map(
         (repo) => `${repo.owner}/${repo.name} at ${repo.path}`
       )
-      const brief = renderBrief(role, {
-        project: project.name ?? projectId,
-        baseFolder: project.baseFolder,
-        repos: repos.length > 0 ? repos.join('; ') : 'none'
-      })
+      const brief = renderBrief(
+        role,
+        {
+          project: project.name ?? projectId,
+          baseFolder: project.baseFolder,
+          repos: repos.length > 0 ? repos.join('; ') : 'none'
+        },
+        chooseSkills(role, project.settings)
+      )
       const briefFile = library.briefFile(projectId, name)
       await writeBrief(briefFile, brief)
       // This agent's choice, then the project's setting for the role, then the role file (#39, #103).

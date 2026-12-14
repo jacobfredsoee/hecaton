@@ -1,6 +1,8 @@
-// Which model an agent runs on (#39), and at which effort (#103). Pure.
+// Which model an agent runs on (#39), at which effort (#103), and which skills
+// its brief names (#196). Pure.
 
 import type { Effort } from '../../shared/effort'
+import { SKILL_NAME, type RoleFacts } from './format'
 
 export interface ModelSources {
   /** Chosen for this one agent, under an icon of the agent bar or when restarting it. */
@@ -40,4 +42,26 @@ export interface EffortSources {
  */
 export function chooseEffort(sources: EffortSources): Effort | null {
   return sources.agent ?? sources.project ?? sources.roleFile ?? null
+}
+
+/** What `chooseSkills` reads of a project's settings: the more skills per role. */
+export interface SkillSettings {
+  roleSkills?: Readonly<Record<string, readonly string[]>>
+}
+
+/**
+ * The skills a role's brief names in a project (#196, decision 41): the role
+ * file's own first, then the project's more skills for the role, each name
+ * once. Every place that fills in a brief for a role uses it, so no brief can
+ * miss the project's skills. A saved name that is not a skill name, from a
+ * hand edit of the file, is left out, so it can never reach a brief.
+ */
+export function chooseSkills(
+  role: Pick<RoleFacts, 'name' | 'skills'>,
+  settings: SkillSettings | null | undefined
+): string[] {
+  const saved = settings?.roleSkills
+  // A role named `constructor` is never read off the prototype.
+  const more = saved && Object.hasOwn(saved, role.name) ? (saved[role.name] ?? []) : []
+  return [...new Set([...role.skills, ...more.filter((name) => SKILL_NAME.test(name))])]
 }
