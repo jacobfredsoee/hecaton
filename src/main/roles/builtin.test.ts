@@ -69,32 +69,23 @@ const reviewerContext: PairBriefContext = {
 describe('the built-in roles', () => {
   it('pass the role validator, with the facts design section 13 gives them', () => {
     expect(
-      roles.map(({ name, belongsTo, startedBy, editsFiles, approvalCounts, skills }) => ({
+      roles.map(({ name, step, editsFiles, approvalCounts, skills }) => ({
         name,
-        belongsTo,
-        startedBy,
+        step,
         editsFiles,
         approvalCounts,
         skills
       }))
     ).toEqual([
-      {
-        name: 'reviewer',
-        belongsTo: 'issue',
-        startedBy: 'app',
-        editsFiles: false,
-        approvalCounts: true,
-        skills: []
-      },
-      {
-        name: 'worker',
-        belongsTo: 'issue',
-        startedBy: 'app',
-        editsFiles: true,
-        approvalCounts: false,
-        skills: []
-      }
+      { name: 'reviewer', step: 'review', editsFiles: false, approvalCounts: true, skills: [] },
+      { name: 'worker', step: 'build', editsFiles: true, approvalCounts: false, skills: [] }
     ])
+  })
+
+  it('no longer have the retired facts belongs-to and started-by (#194)', () => {
+    for (const file of ['worker.md', 'reviewer.md']) {
+      expect(readFileSync(join(ROLES, file), 'utf8')).not.toMatch(/^(belongs-to|started-by):/m)
+    }
   })
 })
 

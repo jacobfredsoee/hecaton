@@ -5,12 +5,20 @@
 import { EFFORT_LEVELS, isEffort, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 
+/**
+ * The steps of an issue's path a role can work at (decision 26): `lead` for
+ * the role that leads the team, then `before`, `build`, `review` and `after`
+ * in the order they run.
+ */
+export const STEPS = ['lead', 'before', 'build', 'review', 'after'] as const
+export type Step = (typeof STEPS)[number]
+
 export interface RoleFacts {
   name: string
   title: string
   description: string
-  belongsTo: 'issue' | 'project'
-  startedBy: 'app' | 'you'
+  /** The step of an issue's path the role works at. Null for none: you start it by hand. */
+  step: Step | null
   editsFiles: boolean
   approvalCounts: boolean
   skills: string[]
@@ -39,8 +47,7 @@ type FactKey =
   | 'name'
   | 'title'
   | 'description'
-  | 'belongs-to'
-  | 'started-by'
+  | 'step'
   | 'edits-files'
   | 'approval-counts'
   | 'skills'
@@ -51,12 +58,25 @@ const REQUIRED: readonly FactKey[] = [
   'name',
   'title',
   'description',
-  'belongs-to',
-  'started-by',
   'edits-files',
   'approval-counts'
 ]
-const ALL_FACTS: readonly FactKey[] = [...REQUIRED, 'skills', 'model', 'effort']
+const ALL_FACTS: readonly FactKey[] = [
+  'name',
+  'title',
+  'description',
+  'step',
+  'edits-files',
+  'approval-counts',
+  'skills',
+  'model',
+  'effort'
+]
+/**
+ * Facts that `step` took the place of (#194). A file that still has them is
+ * read as if they were not there, whatever they say.
+ */
+const RETIRED_FACTS: readonly string[] = ['belongs-to', 'started-by']
 
 type RawValue = string | string[]
 
@@ -87,7 +107,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
     if (!fact) return fail(`Line ${lineNumber}: write each fact as "name: value".`)
     const key = fact[1] ?? ''
     const value = (fact[2] ?? '').trim()
-    if (!(ALL_FACTS as readonly string[]).includes(key)) {
+    if (!(ALL_FACTS as readonly string[]).includes(key) && !RETIRED_FACTS.includes(key)) {
       return fail(`Unknown fact "${key}". The facts are: ${ALL_FACTS.join(', ')}.`)
     }
     if (raw.has(key)) return fail(`The fact "${key}" is given twice.`)
@@ -132,23 +152,26 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
   const name = text_('name')
   const title = text_('title')
   const description = text_('description')
-  const belongsTo = choice('belongs-to', ['issue', 'project'] as const)
-  const startedBy = choice('started-by', ['app', 'you'] as const)
   const editsFiles = flag('edits-files')
   const approvalCounts = flag('approval-counts')
-  for (const value of [
-    name,
-    title,
-    description,
-    belongsTo,
-    startedBy,
-    editsFiles,
-    approvalCounts
-  ]) {
+  for (const value of [name, title, description, editsFiles, approvalCounts]) {
     if (typeof value === 'object') return fail(value.error)
   }
   if (!ROLE_NAME.test(name as string)) {
     return fail(`"name" must be lower-case letters, digits and dashes, not "${name as string}".`)
+  }
+
+  const stepValue = raw.get('step')
+  if (Array.isArray(stepValue) && stepValue.length > 0) {
+    return fail('"step" is one step, not a list.')
+  }
+  // `step:` with nothing after it is read as an empty list.
+  const step = Array.isArray(stepValue) ? '' : stepValue?.trim()
+  if (step === '') return fail('"step" needs a value. For a role with no step, leave the line out.')
+  if (step !== undefined && !isStep(step)) {
+    return fail(
+      `"step" must be ${STEPS.slice(0, -1).join(', ')} or ${STEPS.at(-1)}, not "${stepValue}".`
+    )
   }
 
   const skillsValue = raw.get('skills') ?? []
@@ -189,8 +212,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
       name: name as string,
       title: title as string,
       description: description as string,
-      belongsTo: belongsTo as RoleFacts['belongsTo'],
-      startedBy: startedBy as RoleFacts['startedBy'],
+      step: step ?? null,
       editsFiles: editsFiles as boolean,
       approvalCounts: approvalCounts as boolean,
       skills: [...new Set(skillsValue)],
@@ -200,6 +222,10 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
       placeholders
     }
   }
+}
+
+function isStep(value: string): value is Step {
+  return (STEPS as readonly string[]).includes(value)
 }
 
 function unquote(value: string): string {

@@ -2,8 +2,7 @@
 name: reviewer
 title: Reviewer
 description: Reviews the pull request and gives a verdict
-belongs-to: issue
-started-by: app
+step: review
 edits-files: false
 approval-counts: true
 skills: []

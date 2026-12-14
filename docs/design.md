@@ -1274,10 +1274,15 @@ step is tried again on the next run. Done pairs are listed under a collapsed
 "Done" in the Agents pane, with their stopped sessions.
 
 **Built for teams.** The steps above describe a pair, but the reconciler works
-on the team's assignment and on role facts. The agents started when a pull
-request is reported are the roles whose approval counts. A pull request
-hand-off goes to every agent whose role's approval counts, and a verdict
-hand-off goes to the agent that reported the pull request.
+on the team's assignment and on role facts. The default assignment finds the
+team's roles by their `step` ([section 13](#13-roles)): the role at build,
+then the roles at review, which gives the worker and the reviewer. A role with
+no step, or at `lead`, `before` or `after`, is in no team yet. A pair's record
+holds role names, and the facts are read from the role files each time, so a
+pair keeps running across an update of the role files. The agents started
+when a pull request is reported are the roles whose approval counts. A pull
+request hand-off goes to every agent whose role's approval counts, and a
+verdict hand-off goes to the agent that reported the pull request.
 
 **How steps 2 to 4 run.** A pure `decideTeam` reads the team's log, session
 states and the pull request's head as the merge gates last read it, and the
@@ -1436,8 +1441,7 @@ facts at the top and a brief below them.
 name: reviewer
 title: Reviewer
 description: Reviews the pull request and gives a verdict
-belongs-to: issue
-started-by: app
+step: review
 edits-files: false
 approval-counts: true
 skills: []
@@ -1449,8 +1453,7 @@ You are the reviewer for {{issue}} ...
 | --- | --- | --- |
 | `name` | lower-case letters, digits, dashes | The role's id. Unique. |
 | `title`, `description` | text | Shown in the app. |
-| `belongs-to` | `issue` or `project` | An issue role works on one issue in its checkout. A project role belongs to the whole project. |
-| `started-by` | `app` or `you` | Whether the app starts it at a point in an issue's path, or you start it by hand. |
+| `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at ([section 22](#the-path)), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and you start it by hand. Any other value makes the role file invalid, with the reason shown. |
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
 | `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. |
@@ -1460,24 +1463,36 @@ You are the reviewer for {{issue}} ...
 The controller reads these facts and never a role's name, so that a later
 version can put other roles in an issue's path.
 
-Every fact but `skills`, `model` and `effort` is required; `skills` defaults
-to an empty list. An
-unknown fact is an error, so a typo is caught. Placeholders in the brief are
-written `{{name}}`. When a brief is filled in, every placeholder needs a value,
-and each value goes in as one line of plain text, so text from GitHub cannot
-add placeholders or start a heading, a list or a code block of its own.
+`step` took the place of the facts `belongs-to` and `started-by` (#194).
+Whether an agent belongs to an issue, and who started it, is a matter of how
+it was started, not of its role. A role file that still has them stays valid:
+the two lines are read and ignored, whatever they say. Every valid role of
+yours had `belongs-to: project` and `started-by: you`, which is what no step
+means, so nothing changes for it.
 
-**Built-in roles** ship in `resources/roles/`: `worker` and `reviewer`. They
-replace the `duo` skill. In the beta an issue's path is fixed: worker, then
-reviewer, then merge.
+Every fact but `step`, `skills`, `model` and `effort` is required; `skills`
+defaults to an empty list. An unknown fact is an error, so a typo is caught.
+Placeholders in the brief are written `{{name}}`. When a brief is filled in,
+every placeholder needs a value, and each value goes in as one line of plain
+text, so text from GitHub cannot add placeholders or start a heading, a list or
+a code block of its own.
 
-**Your own roles** are files in `roles/` in the app's data folder. In the beta
-they must be project roles that you start yourself, their approval never
-counts, and they cannot reuse a built-in name or the reserved names `chat`,
-which would give the same session names as chat sessions, and `talk`, which as
-a pair's role would give the same session names as talks, such as
-`hecaton-memini-12-talk` (#123, #140, [section 9](#9-sessions)). A file that
-breaks a rule is listed as invalid, with the reason.
+**Built-in roles** ship in `resources/roles/`: `worker` at `step: build` and
+`reviewer` at `step: review`. They replace the `duo` skill. An issue's path is
+still fixed: the role at build, then the roles at review, then merge, which
+gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
+follow the project's role switches.
+
+**Your own roles** are files in `roles/` in the app's data folder. They cannot
+have a step yet (decision 43, until #222): a file of yours with one is listed
+as invalid, with "Your own roles cannot have a step yet. Remove the "step"
+line. The role then starts from the agent bar." Their approval never counts
+(`approval-counts: false`), and they cannot reuse a built-in name or the
+reserved names `chat`, which would give the same session names as chat
+sessions, and `talk`, which as a pair's role would give the same session names
+as talks, such as `hecaton-memini-12-talk` (#123, #140,
+[section 9](#9-sessions)). A file that breaks a rule is listed as invalid,
+with the reason.
 
 Your own roles are loaded but not started from the window until the roles
 round puts them in the agent bar ([section 16](#16-the-window), #139). The
@@ -1487,7 +1502,13 @@ in its brief, starts a session that waits for you like a chat, and lists it
 under the role's title. Agents started from your roles stay listed, with Stop,
 Remove and Restart as for chats. Opening the folder through the app, which the
 window does not offer until then, puts `example.md.txt` in it, which shows the
-format and is not loaded, since only `.md` files are roles.
+format and is not loaded, since only `.md` files are roles. Its role is a
+researcher, which looks something up and reports what it found, with no step
+and its approval not counting; saved under a name ending in `.md` it is a
+valid role of yours. A file already there is kept, except the app's own
+earlier example, unchanged, which taught the retired facts: that one is
+replaced. The app keeps a hash of each example it wrote before to tell it from
+a file you changed.
 
 **Briefs.** A brief is filled in per session. Project conventions are not in
 it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
@@ -2591,12 +2612,10 @@ An issue's path is a fixed order of steps:
 before (planner) -> build (worker) -> review (reviewer) -> after (librarian) -> merge
 ```
 
-- A role file names its step with a new fact, `step`: `lead`, `before`,
-  `build`, `review` or `after`. A role with no step is started from the agent
-  bar only. The controller reads the fact and never a role's name, as before.
-  `step` takes the place of `belongs-to` and `started-by`: whether an agent
-  belongs to an issue, and who started it, is now a matter of how it was
-  started, not of its role.
+- A role file names its step with the fact `step`: `lead`, `before`,
+  `build`, `review` or `after` ([section 13](#13-roles), #194). A role with no
+  step is started from the agent bar only. The controller reads the fact and
+  never a role's name, as before.
 - **Build** always runs. **Review** runs when the project has a role at that
   step on, and no agent can skip it. **Before** and **after** are optional: the
   taskmaster decides per issue.

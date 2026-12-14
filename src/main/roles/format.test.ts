@@ -5,8 +5,7 @@ const FACTS = {
   name: 'reviewer',
   title: 'Reviewer',
   description: 'Reviews the pull request and gives a verdict',
-  'belongs-to': 'issue',
-  'started-by': 'app',
+  step: 'review',
   'edits-files': 'false',
   'approval-counts': 'true',
   skills: '[]'
@@ -36,8 +35,7 @@ describe('parseRoleFile', () => {
         name: 'reviewer',
         title: 'Reviewer',
         description: 'Reviews the pull request and gives a verdict',
-        belongsTo: 'issue',
-        startedBy: 'app',
+        step: 'review',
         editsFiles: false,
         approvalCounts: true,
         skills: [],
@@ -50,10 +48,11 @@ describe('parseRoleFile', () => {
   })
 
   it.each([
-    ['belongs-to', 'issue', { belongsTo: 'issue' }],
-    ['belongs-to', 'project', { belongsTo: 'project' }],
-    ['started-by', 'app', { startedBy: 'app' }],
-    ['started-by', 'you', { startedBy: 'you' }],
+    ['step', 'lead', { step: 'lead' }],
+    ['step', 'before', { step: 'before' }],
+    ['step', 'build', { step: 'build' }],
+    ['step', 'review', { step: 'review' }],
+    ['step', 'after', { step: 'after' }],
     ['edits-files', 'true', { editsFiles: true }],
     ['edits-files', 'false', { editsFiles: false }],
     ['approval-counts', 'true', { approvalCounts: true }],
@@ -64,8 +63,10 @@ describe('parseRoleFile', () => {
   })
 
   it.each([
-    ['belongs-to', 'team', '"belongs-to" must be issue or project, not "team".'],
-    ['started-by', 'taskmaster', '"started-by" must be app or you, not "taskmaster".'],
+    ['step', 'merge', '"step" must be lead, before, build, review or after, not "merge".'],
+    ['step', 'Build', '"step" must be lead, before, build, review or after, not "Build".'],
+    ['step', '', '"step" needs a value. For a role with no step, leave the line out.'],
+    ['step', '[build, review]', '"step" is one step, not a list.'],
     ['edits-files', 'yes', '"edits-files" must be true or false, not "yes".'],
     ['approval-counts', '1', '"approval-counts" must be true or false, not "1".'],
     ['name', 'Reviewer', '"name" must be lower-case letters, digits and dashes, not "Reviewer".'],
@@ -83,16 +84,49 @@ describe('parseRoleFile', () => {
     expect(error(file({ [key]: value }))).toBe(`reviewer.md: ${message}`)
   })
 
-  it.each([
-    'name',
-    'title',
-    'description',
-    'belongs-to',
-    'started-by',
-    'edits-files',
-    'approval-counts'
-  ])('refuses a file without %s', (key) => {
-    expect(error(file({ [key]: undefined }))).toBe(`reviewer.md: The fact "${key}" is missing.`)
+  it.each(['name', 'title', 'description', 'edits-files', 'approval-counts'])(
+    'refuses a file without %s',
+    (key) => {
+      expect(error(file({ [key]: undefined }))).toBe(`reviewer.md: The fact "${key}" is missing.`)
+    }
+  )
+
+  it("reads a file with no step as a role in no issue's path", () => {
+    expect(parseRoleFile(file({ step: undefined }), 'r.md')).toMatchObject({
+      ok: true,
+      role: { step: null }
+    })
+  })
+
+  it('catches a step given twice', () => {
+    expect(error(file().replace('step: review\n', 'step: review\nstep: build\n'))).toBe(
+      'reviewer.md: The fact "step" is given twice.'
+    )
+  })
+
+  describe('the retired facts belongs-to and started-by (#194)', () => {
+    it.each([
+      ['issue', 'app'],
+      ['project', 'you'],
+      ['team', 'taskmaster'],
+      ['[issue, project]', ''],
+      ['"quoted"', '[]']
+    ])('reads and ignores belongs-to: %s and started-by: %s', (belongsTo, startedBy) => {
+      const parsed = parseRoleFile(
+        file({ 'belongs-to': belongsTo, 'started-by': startedBy }),
+        'r.md'
+      )
+      expect(parsed).toEqual(parseRoleFile(file(), 'r.md'))
+    })
+
+    it('ignores them in a role with no step too', () => {
+      const parsed = parseRoleFile(
+        file({ step: undefined, 'belongs-to': 'project', 'started-by': 'you' }),
+        'r.md'
+      )
+      expect(parsed).toEqual(parseRoleFile(file({ step: undefined }), 'r.md'))
+      expect(parsed).toMatchObject({ ok: true, role: { step: null } })
+    })
   })
 
   it('treats skills as optional, and reads both list forms', () => {
@@ -113,7 +147,7 @@ describe('parseRoleFile', () => {
 
   it('catches an unknown fact, such as a typo', () => {
     expect(error(file({ 'approval-count': 'true' }))).toBe(
-      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, belongs-to, started-by, edits-files, approval-counts, skills, model, effort.'
+      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, step, edits-files, approval-counts, skills, model, effort.'
     )
   })
 
@@ -155,7 +189,7 @@ describe('parseRoleFile', () => {
 
   describe('the model fact (#39)', () => {
     const withModel = (line: string) =>
-      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\n${line}\n---\n\nPlan.\n`
+      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nedits-files: false\napproval-counts: false\n${line}\n---\n\nPlan.\n`
 
     it.each(['opus', 'sonnet', 'fable', 'claude-opus-5-5', 'claude-sonnet-5-5[1m]'])(
       'accepts %s',
@@ -192,7 +226,7 @@ describe('parseRoleFile', () => {
 
   describe('the effort fact (#103)', () => {
     const withEffort = (line: string) =>
-      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\nmodel: opus\n${line}\n---\n\nPlan.\n`
+      `---\nname: planner\ntitle: Planner\ndescription: Plans.\nedits-files: false\napproval-counts: false\nmodel: opus\n${line}\n---\n\nPlan.\n`
 
     it.each(['low', 'medium', 'high', 'xhigh', 'max'])('accepts %s', (effort) => {
       expect(parseRoleFile(withEffort(`effort: ${effort}`), 'planner.md')).toMatchObject({
