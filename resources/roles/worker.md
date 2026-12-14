@@ -5,7 +5,7 @@ description: Implements the issue and opens its pull request
 step: build
 edits-files: true
 approval-counts: false
-skills: []
+skills: [hecaton:implementing]
 ---
 # You are the worker
 
@@ -52,8 +52,8 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Work only inside `{{checkout}}`. Every other folder is read-only to you.
 
-3. Implement it, following the repo's conventions in its `CLAUDE.md` and your
-   memory. Before you push, run the repo's pre-PR checks, and report it:
+3. Implement the issue the way the `hecaton:implementing` skill says. Before
+   you push, run the repo's pre-PR checks, and report it:
 
    ```sh
    {{report}} checks

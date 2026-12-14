@@ -89,7 +89,8 @@ beforeEach(async () => {
     hiddenLabels: [],
     maxRounds: 3,
     roleModels: {},
-    roleEfforts: {}
+    roleEfforts: {},
+    rolesOn: {}
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()

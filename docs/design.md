@@ -665,11 +665,48 @@ from the file and whether the computer can be kept awake.
 | `maxRounds` | `3` |
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
+| `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
 
-The settings panel has a **Models and effort** part with a model field and an
-effort choice per loaded role. Left at Default, a role runs on the model and
-effort its role file names, or on your Claude Code default when it names none.
-Only the five levels are accepted.
+The settings panel has a **Roles** part (#195), which took the place of
+**Models and effort**. It has a row per role in the library
+([section 13](#13-roles)): the roles of an issue's path first, in the order
+their steps run (the worker, then the reviewer), then the roles with no step,
+built-in before yours, each by title. A row shows the role's title, its
+description, "Built-in" or "Yours", a switch, and its **Model** and **Effort**
+fields, named "Model for Worker" and "Effort for Worker". Left at Default, a
+role runs on the model and effort its role file names, or on your Claude Code
+default when it names none. Only the five levels are accepted.
+
+- **The switch** says whether the role is on in this project. It is a
+  checkbox with the role `switch`, so a screen reader says "Reviewer, on". It
+  is saved with **Save**, with the rest of the settings. Switching a role off
+  keeps its model, its effort and whatever else is saved for it.
+- **The role at `build` is always on** (decision 28). Its switch is on and
+  cannot be changed, with "Always on. Every issue needs a worker." next to it.
+- **The reviewer is locked on too, for now.** Nothing reads the switches yet:
+  #198 makes an issue's path follow them and #201 the agent bar. So that no
+  switch says something the app does not do, the built-in role at `review` is
+  on and locked, with "Cannot be switched off yet.", until #198 unlocks it. A
+  role of yours can be switched on and off now: nothing starts one from the
+  window until #201, so nothing disagrees with its switch.
+- **A role with nothing saved has its default.** So a role that joins the
+  library later, a new file of yours or a built-in role from a later issue,
+  shows up in every project with its default, and the app changes no
+  project's saved settings. A project saved before #195 has no `rolesOn` and
+  opens with the worker and the reviewer on. A switch saved for a role whose
+  file is gone is kept and shows nowhere, as a saved model is.
+- **The main process decides.** The pure `projectRoles` works out the rows
+  from the library and `rolesOn`: which roles there are, which are on, which
+  are locked and why. `roleIsOn` beside it answers for one role, so the
+  settings, an issue's path (#198) and the agent bar (#201) read one rule.
+  The rule reads the roles' facts and where they come from, never their names.
+  The window draws the rows and sends back the switches you can change. A
+  request that switches a locked role off is refused by `checkSettings`, with
+  the role and the reason, and nothing is saved.
+- **Under the rows,** each file in your roles folder that is not a valid role
+  is listed with its reason, such as `planner.md: The fact "name" is
+  missing.`, and **Open roles folder** shows the folder with the example in
+  it. The dialog reads the rows when it opens.
 
 **The agent bar's choices (#113)** are not settings: the bar sets them, one
 agent type at a time, and choosing starts nothing. They are kept per project in
@@ -1557,12 +1594,12 @@ every placeholder needs a value, and each value goes in as one line of plain
 text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
-**Built-in roles** ship in `resources/roles/`: `worker` at `step: build` and
-`reviewer` at `step: review`, with `skills: [hecaton:reviewing]`. They replace
-the `duo` skill. An issue's path is still fixed: the role at build, then the
-roles at review, then merge, which gives worker, reviewer, merge
-([section 11](#11-pair-lifecycle)). #198 makes it follow the project's role
-switches.
+**Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
+`skills: [hecaton:implementing]`, and `reviewer` at `step: review`, with
+`skills: [hecaton:reviewing]`. They replace the `duo` skill. An issue's path is
+still fixed: the role at build, then the roles at review, then merge, which
+gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
+follow the project's role switches.
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1581,9 +1618,19 @@ main process keeps them current: a role file added, changed or removed is
 picked up within a few seconds. It still starts them: starting a role fills
 in its brief, starts a session that waits for you like a chat, and lists it
 under the role's title. Agents started from your roles stay listed, with Stop,
-Remove and Restart as for chats. Opening the folder through the app, which the
-window does not offer until then, puts `example.md.txt` in it, which shows the
-format and is not loaded, since only `.md` files are roles. Its role is a
+Remove and Restart as for chats.
+
+**Every project switches each role on or off** (#195, decision 41). The
+built-in roles and yours are one library, and a project's settings have a row
+per role in it, with a switch ([section 6](#6-data-on-disk)). The worker,
+the role at `build`, is always on. The reviewer is on by default, and every
+other role, yours among them, is off until you switch it on, in each project
+by itself. A file in your roles folder that is not a valid role is listed
+under the rows with its reason, where the New agent menu listed it until #139.
+
+**Open roles folder,** under the rows, puts `example.md.txt` in the folder
+and shows it. The example shows the format and is not loaded, since only `.md`
+files are roles. In a test run it opens nothing on screen. Its role is a
 researcher, which looks something up and reports what it found, with no step
 and its approval not counting; saved under a name ending in `.md` it is a
 valid role of yours. A file already there is kept, except the app's own
@@ -1591,11 +1638,14 @@ earlier example, unchanged, which taught the retired facts: that one is
 replaced. The app keeps a hash of each example it wrote before to tell it from
 a file you changed.
 
-**Briefs.** A brief is filled in per session. Project conventions are not in
-it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
-A role that lists skills gets a standard paragraph at the end of its brief,
-"## Skills", which names each one as the role does and says to load each with
-the Skill tool before starting.
+**Briefs.** A brief is filled in per session. It holds the role's protocol
+with the app: who it is, its steps, the report commands and the lines the app
+types. The craft, how to do the work well, is in the role's skills, not in its
+brief (#203). Project conventions are not in it either: sessions start in the
+base folder and read `CLAUDE.md` and memory as usual. A role that lists skills
+gets a standard paragraph at the end of its brief, "## Skills", which names
+each one as the role does and says to load each with the Skill tool before
+starting.
 
 **Skills (#202, decision 40).** The brief holds the role's protocol, skills
 hold the craft.
@@ -1621,13 +1671,28 @@ hold the craft.
   session that has the app's skills answers with the one line "Hecaton skills
   are loaded." It stays in the app as a way to see that a session has them. No
   built-in role names it.
-- **The reviewer's skill** `reviewing` (#204) holds how to review: the two
-  readings and the filing bar of [section 22](#what-the-worker-and-the-reviewer-do-well),
-  and how to write a finding. It names no report command and no verdict
-  marker, so it would work in a repo that has never heard of Hecaton. What the
-  bar needs from this app is in the reviewer's brief (below).
-- The worker's own skill comes with its issue (#203). Until then the worker
-  has `skills: []`.
+- **The worker's skill** `implementing` (#203), which the worker names as
+  `hecaton:implementing`, is the craft of building a change in a project's
+  own style. It says, in this order: read before you write (the project's
+  rules, the wiki if there is one, where the instructions or `CLAUDE.md` say
+  or else at `docs/wiki/index.md`, the issue with its comments, and the code
+  around the change); match what is there, and follow a pattern that looks
+  wrong while saying so in the pull request; a test for every behaviour the
+  issue asks for, of what the code does and not how it is built; a failing
+  test first for a bug, seen to fail and then to pass; keep the docs the
+  change makes false up to date, unless the instructions say someone else
+  keeps them; and stay inside the issue. It names no report command, no
+  pull request marker and no role, so it would work in a repo that has never
+  heard of Hecaton, and it is kept under 80 lines, since every worker
+  session loads it. The worker's brief does not say yet who keeps the docs,
+  so the worker keeps them, as before; #217 adds the sentence that leaves
+  them to the librarian.
+- **The reviewer's skill** `reviewing` (#204), which the reviewer names as
+  `hecaton:reviewing`, holds how to review: the two readings and the filing
+  bar of [section 22](#what-the-worker-and-the-reviewer-do-well), and how to
+  write a finding. It names no report command and no verdict marker, so it
+  would work in a repo that has never heard of Hecaton. What the bar needs
+  from this app is in the reviewer's brief (below).
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
@@ -1648,7 +1713,8 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
 1. Read the issue. If the scope is unclear, report `needs-you`.
 2. Work only inside the given checkout. Every other folder is read-only.
-3. Implement following the repo's conventions and run its pre-PR checks.
+3. Implement the issue the way the `hecaton:implementing` skill says, then
+   run the repo's pre-PR checks and report `checks`.
 4. Commit, push the branch, and open a pull request with what, why and how it
    was tested. The body contains `Closes #<n>` and
    `<!-- hecaton:pr issue=<issue key> -->`.

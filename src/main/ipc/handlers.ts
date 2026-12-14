@@ -3,7 +3,7 @@
 
 import { AGENT_TYPE_IDS } from '../../shared/agent-types'
 import { APPEARANCES } from '../../shared/appearance'
-import { EFFORT_LEVELS, type Effort } from '../../shared/effort'
+import { EFFORT_LEVELS } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
@@ -14,11 +14,13 @@ import type { NeedsService } from '../notifications/service'
 import type { ActivityService } from '../projects/activity'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
+import type { InvalidRoleFile } from '../../shared/projects'
 import type { IssueListService } from '../forge/issue-list'
 import { EMPTY_LABEL_FILTER, MAX_FILTER_LABELS, setLabelState } from '../forge/label-filter'
 import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
+import { lockedRoles, projectRoles, type LibraryRole } from '../projects/roles'
 import { checkSettings, checkTokenFile } from '../projects/settings'
 import { ProjectIndexError, UnknownProjectError, type ProjectStore } from '../projects/store'
 import { UnknownTerminalError, type TerminalManager } from '../sessions/terminals'
@@ -52,8 +54,11 @@ export interface HandlerContext {
   appearance: AppearanceStore
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
-  /** The loaded roles, for choosing a model and effort per role. */
-  roleList?(): { name: string; title: string; model: string | null; effort: Effort | null }[]
+  /**
+   * The library of roles (#195): every loaded role, built-in and yours, and
+   * the files in your roles folder that are not valid roles.
+   */
+  roleLibrary?(): { roles: LibraryRole[]; invalid: InvalidRoleFile[] }
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -81,7 +86,8 @@ const settingsArg = z.strictObject({
   maxRounds: z.number(),
   roleModels: z.record(z.string().max(64), z.string().max(100)).default({}),
   // The window offers only the levels (#103).
-  roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({})
+  roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({}),
+  rolesOn: z.record(z.string().max(64), z.boolean()).default({})
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
@@ -200,14 +206,26 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         requireProject(projects, id)
         const { settings } = projects.project(id)
         const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
-        return { settings, warnings: check.warnings, roles: context.roleList?.() ?? [] }
+        const library = context.roleLibrary?.() ?? { roles: [], invalid: [] }
+        return {
+          settings,
+          warnings: check.warnings,
+          // The main process decides which roles are on and which are locked (#195).
+          roles: projectRoles(library.roles, settings.rolesOn),
+          invalidRoles: library.invalid
+        }
       }
     },
     'projects.updateSettings': {
       arg: z.strictObject({ id: projectArg.shape.id, settings: settingsArg }),
       handle: async ({ id, settings }) => {
         requireProject(projects, id)
-        const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
+        const library = context.roleLibrary?.() ?? { roles: [], invalid: [] }
+        const check = checkSettings(
+          settings,
+          context.checkTokenFile ?? checkTokenFile,
+          lockedRoles(library.roles)
+        )
         if (!check.ok) {
           return { saved: false, settings, errors: check.errors, warnings: check.warnings }
         }

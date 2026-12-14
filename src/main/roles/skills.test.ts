@@ -130,4 +130,22 @@ describe('the skills in resources/skills/', () => {
     expect(invalid).toEqual([])
     for (const role of roles) expect(role.skills).not.toContain('hecaton:skill-check')
   })
+
+  // #203: the worker's craft. It is loaded into every worker session, so it is
+  // kept short, and it would work in a repo that has never heard of Hecaton.
+  it('include the implementing skill, which the worker names and which knows nothing of the app', async () => {
+    const { roles } = await loadRoles(ROLES, '/nonexistent', SKILLS)
+    expect(roles.find((role) => role.name === 'worker')?.skills).toEqual(['hecaton:implementing'])
+
+    const text = readFileSync(join(SKILLS, 'implementing', 'SKILL.md'), 'utf8')
+    const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
+    expect(facts).toMatch(/^name: implementing$/m)
+    expect(facts).toMatch(/^description: .*\S.*$/m)
+    expect(text.trimEnd().split('\n').length).toBeLessThan(80)
+    // No placeholder: a skill is not filled in, so one would reach the session as it is.
+    expect(text).not.toMatch(/\{\{|\}\}/)
+    // No report command, no pull request marker, and no other role or the app by name.
+    expect(text).not.toMatch(/report\.cjs|--token|--agent|<!--|hecaton/i)
+    expect(body).not.toMatch(/\b(worker|reviewer|librarian|planner|taskmaster)\b/i)
+  })
 })
