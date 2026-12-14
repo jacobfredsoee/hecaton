@@ -44,6 +44,7 @@ import {
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
 import { renderBrief } from '../roles/render'
+import { roleStartOptions } from '../roles/skills'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import { defaultAssignment, startingRoles } from './assignment'
 import {
@@ -104,6 +105,11 @@ export interface PairServiceOptions {
    */
   issuesListedAt?(projectId: string): number | null
   reportRuntime: ReportRuntime
+  /**
+   * The skills that ship with the app (decision 40): every start and restart
+   * of a pair's agent loads them, with its brief (design section 9).
+   */
+  skillsDir?: string
   onChange(projectId: string): void
   now?: () => number
   forge: Pick<
@@ -790,10 +796,13 @@ export class PairService {
           cwd: project.baseFolder,
           // An existing branch is continued, and the worker is told so (#64).
           kickoff: continued ? continueKickoff(issue.key, branch) : workerKickoff(issue.key),
-          briefFile,
-          allowedTools: [reportAllowRule(this.options.reportRuntime)],
-          ...(agent.model ? { model: agent.model } : {}),
-          ...(agent.effort ? { effort: agent.effort } : {})
+          ...roleStartOptions({
+            briefFile,
+            skillsDir: this.options.skillsDir,
+            model: agent.model,
+            effort: agent.effort
+          }),
+          allowedTools: [reportAllowRule(this.options.reportRuntime)]
         })
         agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
@@ -1094,10 +1103,13 @@ export class PairService {
       name: agent.sessionName,
       cwd: project.baseFolder,
       kickoff: restartKickoff(record.issueKey, pr),
-      briefFile,
-      allowedTools: [reportAllowRule(this.options.reportRuntime)],
-      ...(agent.model ? { model: agent.model } : {}),
-      ...(agent.effort ? { effort: agent.effort } : {})
+      ...roleStartOptions({
+        briefFile,
+        skillsDir: this.options.skillsDir,
+        model: agent.model,
+        effort: agent.effort
+      }),
+      allowedTools: [reportAllowRule(this.options.reportRuntime)]
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -1160,10 +1172,13 @@ export class PairService {
       name: agent.sessionName,
       cwd: project.baseFolder,
       resume: session.sessionId,
-      briefFile,
-      allowedTools: [reportAllowRule(this.options.reportRuntime)],
-      ...(request.choice.model ? { model: request.choice.model } : {}),
-      ...(request.choice.effort ? { effort: request.choice.effort } : {})
+      ...roleStartOptions({
+        briefFile,
+        skillsDir: this.options.skillsDir,
+        model: request.choice.model,
+        effort: request.choice.effort
+      }),
+      allowedTools: [reportAllowRule(this.options.reportRuntime)]
     })
     const now = (this.options.now ?? Date.now)()
     const latest = store.get(record.id) ?? record
@@ -1624,10 +1639,13 @@ export class PairService {
         name: agent.sessionName,
         cwd: project.baseFolder,
         kickoff: reviewerKickoff(start.pr, record.issueKey),
-        briefFile,
-        allowedTools: [reportAllowRule(this.options.reportRuntime)],
-        ...(agent.model ? { model: agent.model } : {}),
-        ...(agent.effort ? { effort: agent.effort } : {})
+        ...roleStartOptions({
+          briefFile,
+          skillsDir: this.options.skillsDir,
+          model: agent.model,
+          effort: agent.effort
+        }),
+        allowedTools: [reportAllowRule(this.options.reportRuntime)]
       })
       const latest = store.get(record.id) ?? current
       await store.put({

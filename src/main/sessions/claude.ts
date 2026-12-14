@@ -1,6 +1,7 @@
 // The SessionRunner that drives Claude Code background sessions through the
 // `claude` command: design sections 4 and 9.
 
+import { isAbsolute } from 'node:path'
 import { isEffort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
@@ -82,11 +83,12 @@ export class ClaudeBackgroundRunner implements SessionRunner {
 /**
  * The command line for `claude --bg` (design section 9). Pure. --model and
  * --effort are there only when one is chosen: left out, the session runs on
- * your Claude Code default (#39, #103). Throws a SessionStartError for an
- * option that is not what it says.
+ * your Claude Code default (#39, #103). --plugin-dir is there for a session
+ * with a role, which gets the skills that ship with the app (decision 40).
+ * Throws a SessionStartError for an option that is not what it says.
  */
 export function startArgs(
-  { name, kickoff, briefFile, allowedTools, model, effort, resume }: StartOptions,
+  { name, kickoff, briefFile, skillsDir, allowedTools, model, effort, resume }: StartOptions,
   statusLine?: string
 ): string[] {
   if (!name.startsWith(SESSION_PREFIX)) {
@@ -105,8 +107,15 @@ export function startArgs(
   if (resume !== undefined && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(resume)) {
     throw new SessionStartError(`Not a session id to resume: ${resume}`)
   }
+  // A relative folder would depend on the session's folder, and one that
+  // starts with a dash would be read as an option.
+  if (skillsDir !== undefined && !isAbsolute(skillsDir)) {
+    throw new SessionStartError(`The skills folder must be an absolute path: ${skillsDir}`)
+  }
   const args = ['--bg', '--name', name]
   if (briefFile) args.push('--append-system-prompt-file', briefFile)
+  // One value, so it cannot swallow the prompt (design section 4).
+  if (skillsDir) args.push('--plugin-dir', skillsDir)
   if (model) args.push('--model', model)
   if (effort) args.push('--effort', effort)
   if (resume) args.push('--resume', resume)

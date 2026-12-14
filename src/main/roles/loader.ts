@@ -7,6 +7,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseRoleFile, type RoleFile } from './format'
+import { readShippedSkills, shippedSkillProblem } from './skills'
 
 export type RoleSource = 'built-in' | 'yours'
 
@@ -54,14 +55,28 @@ export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>
   return null
 }
 
-/** Reads both folders and applies every rule. Missing folders have no roles. */
-export async function loadRoles(builtInDir: string, userDir: string): Promise<LoadedRoles> {
+/**
+ * Reads both folders and applies every rule. Missing folders have no roles.
+ * With the app's skills folder, a role that names a skill as the app's own
+ * (`hecaton:<name>`) that the app does not ship is invalid, so a typo is
+ * caught (design section 13).
+ */
+export async function loadRoles(
+  builtInDir: string,
+  userDir: string,
+  skillsDir?: string
+): Promise<LoadedRoles> {
   const roles: LoadedRole[] = []
   const invalid: InvalidRole[] = []
+  const shipped = skillsDir === undefined ? null : await readShippedSkills(skillsDir)
+  const skillProblem = (role: RoleFile): string | null =>
+    shipped && shippedSkillProblem(role.skills, shipped)
 
   for (const { file, text } of await readRoleFiles(builtInDir)) {
     const parsed = parseRoleFile(text, file)
+    const problem = parsed.ok ? skillProblem(parsed.role) : null
     if (!parsed.ok) invalid.push({ source: 'built-in', file, reason: parsed.error })
+    else if (problem) invalid.push({ source: 'built-in', file, reason: `${file}: ${problem}` })
     else if (roles.some((role) => role.name === parsed.role.name)) {
       invalid.push({
         source: 'built-in',
@@ -78,7 +93,7 @@ export async function loadRoles(builtInDir: string, userDir: string): Promise<Lo
       invalid.push({ source: 'yours', file, reason: parsed.error })
       continue
     }
-    const broken = betaRuleBroken(parsed.role, builtInNames)
+    const broken = betaRuleBroken(parsed.role, builtInNames) ?? skillProblem(parsed.role)
     if (broken) {
       invalid.push({ source: 'yours', file, reason: `${file}: ${broken}` })
     } else if (roles.some((role) => role.name === parsed.role.name)) {
@@ -115,6 +130,8 @@ async function readRoleFiles(dir: string): Promise<{ file: string; text: string 
 export interface RoleLibraryOptions {
   builtInDir: string
   userDir: string
+  /** The skills that ship with the app, which a role may name as `hecaton:<name>`. */
+  skillsDir?: string
   /** Called with the roles after every load that changed them. */
   onChange?(roles: LoadedRoles): void
   /** How long to wait after a file change before loading, so a save is read once. */
@@ -146,7 +163,11 @@ export class RoleLibrary {
 
   /** Loads both folders now. */
   async reload(): Promise<LoadedRoles> {
-    const loaded = await loadRoles(this.options.builtInDir, this.options.userDir)
+    const loaded = await loadRoles(
+      this.options.builtInDir,
+      this.options.userDir,
+      this.options.skillsDir
+    )
     this.current = loaded
     const serialized = JSON.stringify(loaded)
     if (serialized !== this.last) {

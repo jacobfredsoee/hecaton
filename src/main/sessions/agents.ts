@@ -24,6 +24,7 @@ import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel } from '../roles/model'
 import { renderBrief } from '../roles/render'
+import { roleStartOptions } from '../roles/skills'
 import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
@@ -34,7 +35,8 @@ import {
   sessionEnv,
   WorkspaceNotTrustedError,
   type SessionInfo,
-  type SessionRunner
+  type SessionRunner,
+  type StartOptions
 } from './runner'
 
 /** A short word for a session's state. Unknown states are shown as Claude Code says them. */
@@ -127,6 +129,12 @@ export interface RoleAgentsOptions {
   /** Your own roles: the valid ones, and the files that are not. */
   roles(): { roles: LoadedRole[]; invalid: InvalidRole[] }
   briefFile(projectId: string, sessionName: string): string
+  /**
+   * The skills that ship with the app (decision 40): an agent of your roles
+   * loads them, at its start and at every restart. A chat and a talk have no
+   * role and do not (design section 9).
+   */
+  skillsDir?: string
 }
 
 /**
@@ -561,9 +569,7 @@ export class AgentService {
       const sessionId = await this.options.runner.start({
         name,
         cwd: project.baseFolder,
-        briefFile,
-        ...(model ? { model } : {}),
-        ...(effort ? { effort } : {})
+        ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort })
       })
       await library.store.add(projectId, {
         sessionId,
@@ -995,10 +1001,12 @@ export class AgentService {
     // started before that has no key and gets none.
     const chatKey =
       !record && !talk ? (library?.store.chatKey(projectId, session.id) ?? null) : null
-    let brief: { briefFile: string; allowedTools?: string[] } | null = null
+    let brief: Pick<StartOptions, 'briefFile' | 'skillsDir' | 'allowedTools'> | null = null
     if (record && library) {
-      brief = { briefFile: library.briefFile(projectId, session.name) }
-      await access(brief.briefFile)
+      const briefFile = library.briefFile(projectId, session.name)
+      await access(briefFile)
+      // With the app's skills again: --resume does not keep them (section 4).
+      brief = roleStartOptions({ briefFile, skillsDir: library.skillsDir })
     } else if (chatKey) {
       brief = await this.writeChatBrief(projectId, session.name, chatKey)
     }

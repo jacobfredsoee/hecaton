@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
 import { run, type RunOptions } from '../platform/exec'
-import { ClaudeBackgroundRunner } from './claude'
+import { ClaudeBackgroundRunner, startArgs } from './claude'
 import { SessionStartError, WorkspaceNotTrustedError, isSessionMarker, sessionEnv } from './runner'
 
 let scenario: FakeScenario | undefined
@@ -94,6 +94,47 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
       '--resume',
       conversation
     ])
+  })
+
+  it("loads the app's skills with --plugin-dir, and the first prompt is still the prompt (#202)", async () => {
+    const { runner, scenario, cwd } = setup()
+    await runner.start({
+      name: 'hecaton-app-3-worker',
+      cwd,
+      kickoff: 'Start on issue o/app#3.',
+      briefFile: '/data/briefs/worker.md',
+      skillsDir: '/Apps/Hecaton.app/Contents/Resources/app.asar.unpacked/resources/skills',
+      model: 'opus',
+      allowedTools: ['Bash(node /x/report.cjs *)']
+    })
+    expect(scenario.calls().at(-1)?.args).toEqual([
+      '--bg',
+      '--name',
+      'hecaton-app-3-worker',
+      '--append-system-prompt-file',
+      '/data/briefs/worker.md',
+      '--plugin-dir',
+      '/Apps/Hecaton.app/Contents/Resources/app.asar.unpacked/resources/skills',
+      '--model',
+      'opus',
+      'Start on issue o/app#3.',
+      '--allowed-tools',
+      'Bash(node /x/report.cjs *)'
+    ])
+    // The folder is one value, not the prompt: the session started on its prompt.
+    expect(scenario.sessions().at(-1)).toMatchObject({ status: 'busy', model: 'opus' })
+
+    // A session with no role, such as a chat, gets no skills.
+    await runner.start({ name: 'hecaton-app-chat-1', cwd, kickoff: 'Hi' })
+    expect(scenario.calls().at(-1)?.args).toEqual(['--bg', '--name', 'hecaton-app-chat-1', 'Hi'])
+  })
+
+  it('refuses a skills folder that is not an absolute path', () => {
+    for (const skillsDir of ['resources/skills', '--dangerously-skip-permissions']) {
+      expect(() => startArgs({ name: 'hecaton-app-3-worker', cwd: '/code', skillsDir })).toThrow(
+        `The skills folder must be an absolute path: ${skillsDir}`
+      )
+    }
   })
 
   it('refuses a model or a conversation that is not one', async () => {

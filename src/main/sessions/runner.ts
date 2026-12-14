@@ -30,6 +30,13 @@ export interface StartOptions {
   /** A file whose text is added to the system prompt: the session's brief. */
   briefFile?: string
   /**
+   * The folder of the skills that ship with the app, an absolute path. It is
+   * loaded for this session only, as a plugin with --plugin-dir, so its skills
+   * are `hecaton:<name>` inside it (decision 40, design section 4). Given to
+   * sessions with a role, through roleStartOptions.
+   */
+  skillsDir?: string
+  /**
    * Tool rules the session may use without a permission prompt, such as
    * `Bash(node /path/report.cjs *)` for the report command (design section 4).
    */
