@@ -3,6 +3,7 @@ import {
   createTerminalInstance,
   getTerminalInstance,
   onTerminalFitsReleased,
+  syncScrollbar,
   terminalFitsHeld
 } from './registry'
 
@@ -24,28 +25,43 @@ export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
       instance.terminal.open(instance.element)
       instance.opened = true
     }
+    // Whether the terminal is on screen as xterm sees it. xterm pauses its
+    // renderer while the terminal is off screen, and learns that it is back
+    // from an intersection observer, as this view does. A fit before that
+    // reaches the renderer late: meanwhile xterm's scrollbar works from the
+    // old height and can scroll the view (#188). So the view fits only once
+    // its terminal is on screen.
+    let onScreen = false
     // Follow the pane's size. A hidden view has no size and is left alone,
     // and while a side pane is dragged the fit waits for the drag to end.
     const fit = (): void => {
-      if (terminalFitsHeld()) return
+      if (!onScreen || terminalFitsHeld()) return
       if (container.offsetWidth > 0 && container.offsetHeight > 0) instance.fit.fit()
     }
-    const observer = new ResizeObserver(fit)
-    observer.observe(container)
+    const resizes = new ResizeObserver(fit)
+    resizes.observe(container)
+    // Observers' entries come in one task, so xterm's renderer runs again by
+    // the next frame, when the scrollbar syncs.
+    const sightings = new IntersectionObserver((entries) => {
+      onScreen = entries.at(-1)?.isIntersecting ?? false
+      if (!onScreen) return
+      fit()
+      syncScrollbar(instance.terminal)
+    })
+    sightings.observe(container)
     const stopFollowingHolds = onTerminalFitsReleased(fit)
     return () => {
-      observer.disconnect()
+      resizes.disconnect()
+      sightings.disconnect()
       stopFollowingHolds()
       instance.element.remove()
     }
   }, [id])
 
+  // A terminal that is shown takes the keys. It fits once it is on screen, above.
   useEffect(() => {
     const instance = getTerminalInstance(id)
-    if (visible && instance?.opened) {
-      instance.fit.fit()
-      instance.terminal.focus()
-    }
+    if (visible && instance?.opened) instance.terminal.focus()
   }, [id, visible])
 
   return (
