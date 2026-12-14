@@ -2,35 +2,29 @@ import { describe, expect, it } from 'vitest'
 import type { RoleFacts } from '../roles/format'
 import { defaultAssignment, startingRoles } from './assignment'
 
-function role(
-  name: string,
-  facts: Partial<RoleFacts> = {},
-  source: 'built-in' | 'yours' = 'built-in'
-) {
+function role(name: string, facts: Partial<RoleFacts> = {}): RoleFacts {
   return {
     name,
     title: name,
     description: name,
-    belongsTo: 'issue' as const,
-    startedBy: 'app' as const,
+    step: null,
     editsFiles: false,
     approvalCounts: false,
     model: null,
     effort: null,
     skills: [],
-    source,
     ...facts
   }
 }
 
 const roles = [
-  role('reviewer', { approvalCounts: true }),
-  role('worker', { editsFiles: true }),
-  role('planner', { belongsTo: 'project', startedBy: 'you' }, 'yours')
+  role('reviewer', { step: 'review', approvalCounts: true }),
+  role('worker', { step: 'build', editsFiles: true }),
+  role('planner')
 ]
 
 describe('defaultAssignment', () => {
-  it('takes the built-in issue roles the app starts, workers before approvers, on the default model', () => {
+  it('takes the role at build, then the roles at review, on the default model', () => {
     expect(
       defaultAssignment({ roles, firstPairUsesMainCheckout: false, mainCheckoutInUse: false })
     ).toEqual({
@@ -64,10 +58,41 @@ describe('defaultAssignment', () => {
     ).toEqual(['worker'])
   })
 
+  it('picks the roles by step and never by name', () => {
+    const made = [
+      role('aardvark', { step: 'review', approvalCounts: true }),
+      role('lookout', { step: 'lead' }),
+      role('zebra', { step: 'build', editsFiles: true }),
+      role('scout', { step: 'before' }),
+      role('worker'),
+      role('reviewer'),
+      role('archivist', { step: 'after' }),
+      role('mole', { step: 'review', approvalCounts: true })
+    ]
+    expect(
+      defaultAssignment({ roles: made, firstPairUsesMainCheckout: false, mainCheckoutInUse: false })
+        .roles
+    ).toEqual([
+      { role: 'zebra', model: null, effort: null },
+      { role: 'aardvark', model: null, effort: null },
+      { role: 'mole', model: null, effort: null }
+    ])
+  })
+
+  it('has no roles when no role has the build or review step', () => {
+    expect(
+      defaultAssignment({
+        roles: [role('worker', { editsFiles: true }), role('reviewer', { approvalCounts: true })],
+        firstPairUsesMainCheckout: false,
+        mainCheckoutInUse: false
+      }).roles
+    ).toEqual([])
+  })
+
   it("puts each role on the project's model for it, else the role file's, else the default (#39)", () => {
     const withFile = [
-      role('reviewer', { approvalCounts: true, model: 'sonnet' }),
-      role('worker', { editsFiles: true })
+      role('reviewer', { step: 'review', approvalCounts: true, model: 'sonnet' }),
+      role('worker', { step: 'build', editsFiles: true })
     ]
     expect(
       defaultAssignment({
@@ -94,8 +119,8 @@ describe('defaultAssignment', () => {
 
   it("keeps one effort per role: the project's, else the role file's, else the default (#103)", () => {
     const withFile = [
-      role('reviewer', { approvalCounts: true, effort: 'max' }),
-      role('worker', { editsFiles: true, model: 'opus' })
+      role('reviewer', { step: 'review', approvalCounts: true, effort: 'max' }),
+      role('worker', { step: 'build', editsFiles: true, model: 'opus' })
     ]
     const assigned = (roleEfforts?: Record<string, 'low' | 'high'>) =>
       defaultAssignment({

@@ -34,7 +34,11 @@ export interface LoadedRoles {
  */
 export const RESERVED_NAMES: readonly string[] = ['chat', 'talk']
 
-/** The beta rules for your own roles (decision 21). Null when the role keeps them. */
+/**
+ * The rules for your own roles (decisions 21 and 43): they are in no issue's
+ * path yet, so they have no step and their approval never counts. Null when
+ * the role keeps them.
+ */
 export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>): string | null {
   if (builtInNames.has(role.name)) {
     return `"${role.name}" is the name of a built-in role. Choose another name.`
@@ -42,11 +46,8 @@ export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>
   if (RESERVED_NAMES.includes(role.name)) {
     return `"${role.name}" is reserved. Choose another name.`
   }
-  if (role.belongsTo !== 'project') {
-    return 'In the beta your own roles must have "belongs-to: project".'
-  }
-  if (role.startedBy !== 'you') {
-    return 'In the beta your own roles must have "started-by: you".'
+  if (role.step !== null) {
+    return 'Your own roles cannot have a step yet. Remove the "step" line. The role then starts from the agent bar.'
   }
   if (role.approvalCounts) {
     return 'In the beta your own roles must have "approval-counts: false".'

@@ -22,8 +22,6 @@ function role(facts: Record<string, string>, brief = 'Do the job for {{project}}
     name: 'planner',
     title: 'Planner',
     description: 'Splits a feature into issues',
-    'belongs-to': 'project',
-    'started-by': 'you',
     'edits-files': 'false',
     'approval-counts': 'false',
     ...facts
@@ -33,18 +31,11 @@ function role(facts: Record<string, string>, brief = 'Do the job for {{project}}
     .join('\n')}\n---\n${brief}\n`
 }
 
-const worker = role({
-  name: 'worker',
-  title: 'Worker',
-  'belongs-to': 'issue',
-  'started-by': 'app',
-  'edits-files': 'true'
-})
+const worker = role({ name: 'worker', title: 'Worker', step: 'build', 'edits-files': 'true' })
 const reviewer = role({
   name: 'reviewer',
   title: 'Reviewer',
-  'belongs-to': 'issue',
-  'started-by': 'app',
+  step: 'review',
   'approval-counts': 'true'
 })
 
@@ -65,8 +56,12 @@ describe('loadRoles', () => {
   })
 
   it.each([
-    [{ 'belongs-to': 'issue' }, 'In the beta your own roles must have "belongs-to: project".'],
-    [{ 'started-by': 'app' }, 'In the beta your own roles must have "started-by: you".'],
+    ...['lead', 'before', 'build', 'review', 'after'].map(
+      (step): [Record<string, string>, string] => [
+        { step },
+        'Your own roles cannot have a step yet. Remove the "step" line. The role then starts from the agent bar.'
+      ]
+    ),
     [
       { 'approval-counts': 'true' },
       'In the beta your own roles must have "approval-counts: false".'
@@ -80,6 +75,21 @@ describe('loadRoles', () => {
     const { roles, invalid } = await loadRoles(builtIn, yours)
     expect(roles.map((loaded) => loaded.name)).toEqual(['worker'])
     expect(invalid).toEqual([{ source: 'yours', file: 'mine.md', reason: `mine.md: ${reason}` }])
+  })
+
+  it.each([
+    { 'belongs-to': 'project', 'started-by': 'you' },
+    { 'belongs-to': 'issue', 'started-by': 'app' },
+    { 'belongs-to': 'team', 'started-by': 'nobody' }
+  ])('loads your role with the retired facts %j, as a role with no step', async (facts) => {
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    writeFileSync(join(yours, 'planner.md'), role(facts))
+    const { roles, invalid } = await loadRoles(builtIn, yours)
+    expect(invalid).toEqual([])
+    expect(roles).toMatchObject([
+      { name: 'worker', step: 'build', source: 'built-in' },
+      { name: 'planner', step: null, source: 'yours' }
+    ])
   })
 
   it('lists a file that does not parse, and a second role with the same name', async () => {

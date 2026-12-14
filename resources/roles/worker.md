@@ -2,8 +2,7 @@
 name: worker
 title: Worker
 description: Implements the issue and opens its pull request
-belongs-to: issue
-started-by: app
+step: build
 edits-files: true
 approval-counts: false
 skills: []

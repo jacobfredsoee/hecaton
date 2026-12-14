@@ -665,8 +665,6 @@ describe('AgentService: agents started with your own roles (#34)', () => {
 name: planner
 title: Planner
 description: Turns ideas into issues.
-belongs-to: project
-started-by: you
 edits-files: false
 approval-counts: false
 ---
@@ -792,8 +790,6 @@ describe('AgentService: models (#39) and efforts (#103)', () => {
 name: planner
 title: Planner
 description: Plans.
-belongs-to: project
-started-by: you
 edits-files: false
 approval-counts: false
 model: sonnet
@@ -1250,8 +1246,6 @@ describe('AgentService: the name you give a chat (#115)', () => {
 name: planner
 title: Planner
 description: Plans.
-belongs-to: project
-started-by: you
 edits-files: false
 approval-counts: false
 ---
