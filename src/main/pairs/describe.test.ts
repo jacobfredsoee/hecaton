@@ -318,12 +318,15 @@ describe('describePair', () => {
     const LABELS: Record<GateName, string> = {
       approved: 'Approved',
       checks: 'Checks',
+      conflicts: 'Conflicts',
       blockers: 'Blockers',
       'main-healthy': 'Main healthy'
     }
-    /** The four gates, open unless named with what they wait for. */
-    function gates(closed: Partial<Record<GateName, string[]>> = {}): Gate[] {
-      return (Object.keys(LABELS) as GateName[]).map((name) => {
+    /** Every gate of a project with all four on. */
+    const ALL_ON: GateName[] = ['approved', 'checks', 'blockers', 'main-healthy']
+    /** The gates `on`, open unless named with what they wait for. */
+    function gates(closed: Partial<Record<GateName, string[]>> = {}, on = ALL_ON): Gate[] {
+      return on.map((name) => {
         const waitingFor = closed[name]
         return waitingFor
           ? { name, label: LABELS[name], open: false, reason: 'Closed.', waitingFor }
@@ -393,6 +396,33 @@ describe('describePair', () => {
         gate.name === 'checks' ? { ...gate, open: false } : gate
       )
       expect(describeWith({ gates: closed }).label).toBe('approved, waiting for checks')
+    })
+
+    it('waits for no gate the project has off (#197)', () => {
+      const without = (...off: GateName[]) => ALL_ON.filter((name) => !off.includes(name))
+      // Checks off: Conflicts in its place.
+      const conflicts = gates({ conflicts: ['conflicts'] }, [
+        'approved',
+        'conflicts',
+        'blockers',
+        'main-healthy'
+      ])
+      expect(describeWith({ gates: conflicts }).label).toBe('approved, waiting for conflicts')
+      expect(
+        describeWith({ gates: gates({ blockers: ['#12'] }, without('main-healthy')) }).label
+      ).toBe('approved, waiting for #12')
+      expect(describeWith({ gates: gates({}, without('blockers', 'main-healthy')) }).label).toBe(
+        'ready to merge'
+      )
+    })
+
+    it('says ready to merge with the Approved gate off, once the gates it has are open (#197)', () => {
+      const d = describeWith({ gates: gates({}, ['checks', 'blockers', 'main-healthy']) })
+      expect(d).toMatchObject({ phase: 'ready to merge', label: 'ready to merge' })
+      expect(labels(d)).toEqual(['ready to merge', 'ready to merge'])
+      expect(
+        describeWith({ gates: gates({ checks: ['checks'] }, ['checks', 'blockers']) }).label
+      ).toBe('approved, waiting for checks')
     })
 
     it('says ready to merge once every gate is open and auto-merge is off', () => {

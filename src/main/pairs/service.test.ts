@@ -9,7 +9,7 @@ import { FakeForge } from '../../../test/helpers/fake-forge'
 import { ForgeError } from '../forge/forge'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
-import type { ProjectSettings, Repo } from '../../shared/projects'
+import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/projects'
 import { SlotManager } from '../checkouts/slots'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
@@ -90,7 +90,8 @@ beforeEach(async () => {
     maxRounds: 3,
     roleModels: {},
     roleEfforts: {},
-    rolesOn: {}
+    rolesOn: {},
+    gates: { ...ALL_GATES_ON }
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -1390,6 +1391,226 @@ describe('PairService: auto-merge', () => {
     await service.reconcile('p')
     expect(tries()).toBe(2)
     expect((await service.records('p'))[0]?.status).toBe('merged')
+  })
+})
+
+describe('PairService: a switch per merge gate (#197)', () => {
+  const passing = () =>
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+  const failing = () =>
+    forge.checks.set('o/app#12', {
+      summary: 'failed',
+      requiredOnly: true,
+      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
+    })
+  /** A pair whose pull request on aaa1111 is open, with the default branch green. */
+  async function pullRequest(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+  }
+  const names = () => service.mergeView('p', 'pair-1')?.gates.map((gate) => gate.name)
+  const asked = (method: string) => forge.calls.filter((call) => call.startsWith(method)).length
+
+  it('applies a switch at once to a running pair, at the next reading of the gates', async () => {
+    failing()
+    await pullRequest()
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(names()).toEqual(['approved', 'checks', 'blockers', 'main-healthy'])
+    const checksRead = asked('getChecks')
+
+    // Not 20 seconds later: the switch alone is a change of the gates' inputs.
+    settings.gates = { ...settings.gates, checks: false }
+    clock += 1_000
+    await service.reconcile('p')
+    expect(names()).toEqual(['approved', 'conflicts', 'blockers', 'main-healthy'])
+    expect(service.mergeView('p', 'pair-1')?.gates[1]).toEqual({
+      name: 'conflicts',
+      label: 'Conflicts',
+      open: true,
+      reason: 'No conflicts with main.'
+    })
+    // The checks are not read, and not shown.
+    expect(asked('getChecks')).toBe(checksRead)
+    expect(service.mergeView('p', 'pair-1')?.pullRequest).toEqual({
+      number: 12,
+      url: 'https://github.com/o/app/pull/12',
+      conflicts: 'none'
+    })
+
+    settings.gates = { ...settings.gates, checks: true }
+    clock += 1_000
+    await service.reconcile('p')
+    expect(names()).toEqual(['approved', 'checks', 'blockers', 'main-healthy'])
+  })
+
+  it('Checks off: merges a pull request whose check failed, and never tells the worker to fix it', async () => {
+    settings.gates = { ...settings.gates, checks: false }
+    failing()
+    await pullRequest()
+    const [record] = await service.records('p')
+    const worker = record?.agents[0]?.sessionId ?? ''
+    const reviewer = record?.agents[1]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    runner.update(worker, { status: 'idle' })
+    runner.update(reviewer, { status: 'idle' })
+    await service.reconcile('p')
+    runner.update(worker, { status: 'idle' })
+    clock += 30_000
+    await service.reconcile('p')
+    expect(typed.map(({ line }) => line)).toEqual([
+      'The reviewer posted a verdict on PR #12. Read it and continue.'
+    ])
+    expect(asked('getChecks')).toBe(0)
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('Checks off: a conflicting pull request still cannot merge, and the worker still hears of it', async () => {
+    settings.gates = { ...settings.gates, checks: false }
+    passing()
+    await pullRequest()
+    const pr = forge.pullRequestInfo.get('o/app')?.[0]
+    if (pr) pr.conflicts = 'conflicting'
+    const [record] = await service.records('p')
+    const worker = record?.agents[0]?.sessionId ?? ''
+    const reviewer = record?.agents[1]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    runner.update(worker, { status: 'idle' })
+    runner.update(reviewer, { status: 'idle' })
+    await service.reconcile('p')
+    runner.update(worker, { status: 'idle' })
+    clock += 30_000
+    await service.reconcile('p')
+    expect(typed.at(-1)?.line).toBe('PR #12 conflicts with main. Update your branch and push.')
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason: 'Not ready to merge. Conflicts: The pull request has conflicts.'
+    })
+    expect(forge.merged).toEqual([])
+  })
+
+  it('Checks off: a pull request with no checks is not held for five minutes', async () => {
+    settings.gates = { ...settings.gates, checks: false }
+    // No checks entry: the fake forge reports none at all.
+    await pullRequest()
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('Approved off: auto-merge merges with no verdict, while the reviewer still reviews', async () => {
+    settings.autoMerge = true
+    settings.gates = { ...settings.gates, approved: false }
+    passing()
+    await pullRequest()
+    // The reviewer was started as usual.
+    expect((await service.records('p'))[0]?.agents[1]?.sessionId).not.toBeNull()
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'squash', headSha: 'aaa1111' }])
+    expect((await events('pair-1')).filter((event) => event.line.type === 'merged')).toMatchObject([
+      { line: { via: 'auto' } }
+    ])
+  })
+
+  it('Approved off: a change request does not stop the merge', async () => {
+    settings.gates = { ...settings.gates, approved: false }
+    passing()
+    await pullRequest()
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(names()).toEqual(['checks', 'blockers', 'main-healthy'])
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('Blockers off and Main healthy off: an open blocker and a failed default branch stop no merge', async () => {
+    issues.set('o/app#3', {
+      ...issue(3),
+      blockers: [{ key: 'o/app#5', url: '', state: 'open', unreadable: false }]
+    })
+    try {
+      passing()
+      await pullRequest()
+      forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+      await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+      await service.reconcile('p')
+      expect(await service.merge('p', 'pair-1')).toMatchObject({ merged: false })
+
+      settings.gates = { ...settings.gates, blockers: false, mainHealthy: false }
+      expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+      expect(names()).toEqual(['approved', 'checks'])
+    } finally {
+      issues.set('o/app#3', issue(3))
+    }
+  })
+
+  describe('a team where nobody gives approvals, with Approved on', () => {
+    const YOURS = 'Nobody in this team gives approvals. Your click on Merge is the approval.'
+    /** A team made for the test: the worker alone. */
+    async function workerOnly(): Promise<void> {
+      roles = roles.filter((role) => !role.approvalCounts)
+      passing()
+      await pullRequest()
+      expect((await service.records('p'))[0]?.agents.map((agent) => agent.role)).toEqual(['worker'])
+    }
+
+    it('shows the gate open with its text, and merges only when Merge is pressed', async () => {
+      settings.autoMerge = true
+      await workerOnly()
+      // Its record says auto-merge is on: the app still never merges it by itself.
+      expect((await service.records('p'))[0]?.autoMerge).toBe(true)
+      clock += 60_000
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(forge.merged).toEqual([])
+      expect(service.mergeView('p', 'pair-1')?.gates[0]).toEqual({
+        name: 'approved',
+        label: 'Approved',
+        open: true,
+        reason: YOURS
+      })
+      expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+      expect(
+        (await events('pair-1')).filter((event) => event.line.type === 'merged')
+      ).toMatchObject([{ line: { via: 'button' } }])
+    })
+
+    it('refuses to turn auto-merge on', async () => {
+      await workerOnly()
+      expect(await service.setAutoMerge('p', 'pair-1', true)).toEqual({
+        changed: false,
+        reason: 'No auto-merge: your click on Merge is the approval.'
+      })
+      expect((await service.records('p'))[0]?.autoMerge).toBe(false)
+    })
+
+    it('is the same with a review account set, whose reviews are not read', async () => {
+      const tokenFile = join(base.path, 'review token')
+      writeFileSync(tokenFile, 'not a real token')
+      settings.reviewAccount = 'hansi-bot'
+      settings.reviewTokenFile = tokenFile
+      settings.autoMerge = true
+      await workerOnly()
+      await service.reconcile('p')
+      expect(forge.merged).toEqual([])
+      expect(service.mergeView('p', 'pair-1')?.gates[0]?.reason).toBe(YOURS)
+      expect(asked('listReviews')).toBe(0)
+      expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    })
+
+    it('merges by itself once the Approved gate is off', async () => {
+      settings.autoMerge = true
+      await workerOnly()
+      settings.gates = { ...settings.gates, approved: false }
+      await service.reconcile('p')
+      expect(forge.merged).toHaveLength(1)
+    })
   })
 })
 

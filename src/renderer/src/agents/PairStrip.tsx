@@ -77,7 +77,10 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         <span>
           round {description.round.current} of {description.round.max}
         </span>
-        {pair.status === 'running' ? (
+        {pair.status === 'running' && pair.approver === 'you' ? (
+          // Nobody in the team gives approvals: your click on Merge is the approval (#197).
+          <span className="pair-auto">No auto-merge: your click on Merge is the approval.</span>
+        ) : pair.status === 'running' ? (
           <label className="pair-auto">
             <input
               type="checkbox"
@@ -115,7 +118,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   )
 }
 
-const CHECKS: Record<NonNullable<MergeView['pullRequest']>['checks'], string> = {
+const CHECKS: Record<NonNullable<NonNullable<MergeView['pullRequest']>['checks']>, string> = {
   passed: 'Checks passed',
   failed: 'Checks failed',
   running: 'Checks running',
@@ -153,8 +156,9 @@ function GateIcon({ open }: { open: boolean }): JSX.Element {
 }
 
 /**
- * The pull request's checks and conflicts, the four merge gates with their
- * reasons, and Merge, which only works while every gate is open.
+ * The pull request's checks and conflicts, the merge gates the project has on
+ * with their reasons (#197), and Merge, which only works while each of them is
+ * open.
  */
 function MergeGates({
   projectId,
@@ -211,7 +215,10 @@ function MergeGates({
       ) : null}
       {merge.pullRequest ? (
         <p className="pair-facts">
-          <span>{CHECKS[merge.pullRequest.checks]}</span>
+          {/* Not read when the project has its Checks gate off (#197). */}
+          {merge.pullRequest.checks !== undefined ? (
+            <span>{CHECKS[merge.pullRequest.checks]}</span>
+          ) : null}
           <span>{CONFLICTS[merge.pullRequest.conflicts]}</span>
         </p>
       ) : null}

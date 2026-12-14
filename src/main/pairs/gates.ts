@@ -1,10 +1,14 @@
-// The four merge gates: design section 15. Pure: it takes what GitHub and the
-// team's log say and returns each gate, open or closed, with a one-line reason.
+// The merge gates: design section 15. Pure: it takes what GitHub and the
+// team's log say and returns each gate the project has on, open or closed,
+// with a one-line reason. A gate switched off is left out (#197); with Checks
+// off, Conflicts stands in its place, since GitHub still refuses a conflict.
 // It works over the team's agents and their roles' facts: the Approved gate
 // needs every role whose approval counts, never a role by name.
 
+import { whoApproves } from '../../shared/approval'
 import type { Gate } from '../../shared/pairs'
 import type { BlockerView } from '../../shared/issues'
+import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary, Pipeline, PullRequestInfo, Review } from '../forge/forge'
 
@@ -38,12 +42,18 @@ export interface GatesInput {
   activeIssues?: ReadonlySet<string>
   /** `owner/name` of the pair's repo: its own blockers are named by number alone (#89). */
   repo?: string
+  /** Which gates the project has on (#197). */
+  switches: GateSwitches
 }
 
 const NO_PULL_REQUEST = 'No pull request yet.'
 
 /** A page on GitHub, the only kind of link a gate offers. */
 const GITHUB_URL = /^https:\/\/github\.com\/[^\s]*$/
+
+/** The Approved gate of a team where nobody gives approvals, with the gate on (#197). */
+export const YOUR_CLICK =
+  'Nobody in this team gives approvals. Your click on Merge is the approval.'
 
 /** How long a head commit with no checks at all waits for CI to register. */
 export const NO_CHECKS_WAIT_MS = 5 * 60_000
@@ -62,7 +72,19 @@ function missing(pullRequest: GatesInput['pullRequest']): string | null {
 }
 
 export function computeGates(input: GatesInput): Gate[] {
-  return [approved(input), checks(input), blockers(input), mainHealthy(input)]
+  const { switches } = input
+  const approver = whoApproves({
+    approvedGate: switches.approved,
+    approvers: input.agents.filter((agent) => agent.approvalCounts).length
+  })
+  const gates: Gate[] = []
+  if (approver === 'team') gates.push(approved(input))
+  // Pressing Merge is the approval, so the button is not held back by it.
+  if (approver === 'you') gates.push(gate('approved', 'Approved', true, YOUR_CLICK))
+  gates.push(switches.checks ? checks(input) : conflicts(input))
+  if (switches.blockers) gates.push(blockers(input))
+  if (switches.mainHealthy) gates.push(mainHealthy(input))
+  return gates
 }
 
 function gate(name: Gate['name'], label: string, open: boolean, reason: string): Gate {
@@ -144,20 +166,33 @@ function approved({ pullRequest, reviews, events, agents, review }: GatesInput):
   return gate('approved', 'Approved', true, `Approved by the ${roles} on the head commit.`)
 }
 
+/**
+ * Why GitHub would refuse to merge the pull request whatever its checks say,
+ * or null: it is not there to read, not open, or a draft.
+ */
+function refusedByGitHub(pullRequest: GatesInput['pullRequest']): string | null {
+  const absent = missing(pullRequest)
+  if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
+    return absent ?? NO_PULL_REQUEST
+  }
+  if (pullRequest.state !== 'open') return `PR #${pullRequest.number} is ${pullRequest.state}.`
+  // GitHub does not merge a draft.
+  if (pullRequest.draft) return `PR #${pullRequest.number} is a draft.`
+  return null
+}
+
+const HAS_CONFLICTS = 'The pull request has conflicts.'
+const CONFLICTS_UNKNOWN = 'GitHub is still working out whether the pull request has conflicts.'
+
 function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): Gate {
   const closed = (reason: string): Gate => ({
     ...gate('checks', 'Checks', false, reason),
     waitingFor: ['checks']
   })
-  const absent = missing(pullRequest)
-  if (absent !== null || pullRequest === null || 'unreadable' in pullRequest) {
-    return closed(absent ?? NO_PULL_REQUEST)
+  const refused = refusedByGitHub(pullRequest)
+  if (refused !== null || pullRequest === null || 'unreadable' in pullRequest) {
+    return closed(refused ?? NO_PULL_REQUEST)
   }
-  if (pullRequest.state !== 'open') {
-    return closed(`PR #${pullRequest.number} is ${pullRequest.state}.`)
-  }
-  // GitHub does not merge a draft.
-  if (pullRequest.draft) return closed(`PR #${pullRequest.number} is a draft.`)
   if (summary === null) return closed('The checks could not be read.')
   const which = summary.requiredOnly ? 'required checks' : 'checks'
   const names = (buckets: string[]): string =>
@@ -184,10 +219,8 @@ function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): 
       )
     }
   }
-  if (pullRequest.conflicts === 'conflicting') return closed('The pull request has conflicts.')
-  if (pullRequest.conflicts === 'unknown') {
-    return inProgress(closed('GitHub is still working out whether the pull request has conflicts.'))
-  }
+  if (pullRequest.conflicts === 'conflicting') return closed(HAS_CONFLICTS)
+  if (pullRequest.conflicts === 'unknown') return inProgress(closed(CONFLICTS_UNKNOWN))
   if (summary.summary === 'none') {
     return gate(
       'checks',
@@ -203,6 +236,24 @@ function checks({ pullRequest, checks: summary, headSeenAt, now }: GatesInput): 
     true,
     `${count === 1 ? `The one ${which.replace('checks', 'check')}` : `All ${count} ${which}`} passed, and there are no conflicts.`
   )
+}
+
+/**
+ * In place of Checks when the project has that gate off (#197): checks are not
+ * read and not waited for, but what only GitHub decides still stops a merge.
+ */
+function conflicts({ pullRequest, defaultBranch }: GatesInput): Gate {
+  const closed = (reason: string): Gate => ({
+    ...gate('conflicts', 'Conflicts', false, reason),
+    waitingFor: ['conflicts']
+  })
+  const refused = refusedByGitHub(pullRequest)
+  if (refused !== null || pullRequest === null || 'unreadable' in pullRequest) {
+    return closed(refused ?? NO_PULL_REQUEST)
+  }
+  if (pullRequest.conflicts === 'conflicting') return closed(HAS_CONFLICTS)
+  if (pullRequest.conflicts === 'unknown') return inProgress(closed(CONFLICTS_UNKNOWN))
+  return gate('conflicts', 'Conflicts', true, `No conflicts with ${defaultBranch}.`)
 }
 
 function blockers({ blockers: list, activeIssues, repo }: GatesInput): Gate {

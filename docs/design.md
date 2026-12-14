@@ -666,6 +666,7 @@ from the file and whether the computer can be kept awake.
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
+| `gates`: whether each merge gate of [section 15](#15-merging) is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
 
 The settings panel has a **Roles** part (#195), which took the place of
 **Models and effort**. It has a row per role in the library
@@ -707,6 +708,36 @@ default when it names none. Only the five levels are accepted.
   is listed with its reason, such as `planner.md: The fact "name" is
   missing.`, and **Open roles folder** shows the folder with the example in
   it. The dialog reads the rows when it opens.
+
+The settings panel has a **Merge gates** part (#197, decision 29), above
+**Roles**, with a switch per gate of [section 15](#15-merging): **Approved**,
+**Checks**, **Blockers** and **Main healthy**. Each is a checkbox with the role
+`switch`, all on in a new project and in one saved before #197, and saved with
+**Save**. Under each, what off means, which is also the switch's description
+for a screen reader:
+
+- Approved: "Off: a pull request can merge without an approval, also while a
+  reviewer still reviews it or has asked for changes."
+- Checks: "Off: checks are not waited for. A conflict still stops the merge."
+- Blockers: "Off: open "Blocked by" issues do not stop the merge."
+- Main healthy: "Off: the default branch's latest run is not looked at."
+
+The part ends with "Gate switches apply at once, also to pairs that are
+running.": the reconciler reads them from the settings on every run
+([section 15](#15-merging)), where the other settings apply to pairs started
+afterwards.
+
+**Auto-merge by default is not offered** when the Approved gate is on and a
+new team of the project would have nobody whose approval counts
+([section 14](#14-whose-approval-counts)). It is then disabled and shown off,
+with "Not offered: no role in this project gives approvals, so your click on
+Merge is the approval. Switch the Approved gate off to let pull requests merge
+by themselves." under it. A saved "on" is kept and not used. A new team is what
+the default assignment gives ([section 11](#11-pair-lifecycle)):
+`projects.getSettings` sends how many of its roles have an approval that
+counts, and the dialog asks `whoApproves` with the Approved switch as it is in
+the dialog, saved or not. No project is like this until #198 lets a project
+switch its reviewer off; a test of the handler shows it.
 
 **The agent bar's choices (#113)** are not settings: the bar sets them, one
 agent type at a time, and choosing starts nothing. They are kept per project in
@@ -1281,14 +1312,18 @@ Side states, each of which needs you: `needs you` (a reported question),
 
    And when the pull request's head cannot merge (#88), tell the agent that
    reported the pull request, once per head commit:
-   - every check that counts has finished and one failed or was cancelled:
+   - every check that counts has finished and one failed or was cancelled,
+     and the project has its Checks gate on (#197):
      `Checks failed on PR #<n>. Read them and fix.`
    - GitHub reports a conflict with the default branch:
      `PR #<n> conflicts with <default branch>. Update your branch and push.`
 4. **Round limit.** When the number of `request-changes` verdicts reaches
    `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
-5. **Gates.** Compute the merge gates ([section 15](#15-merging)).
-6. **Merge.** If auto-merge is on for the pair and every gate is open, merge.
+5. **Gates.** Compute the merge gates the project has on
+   ([section 15](#15-merging)), from its settings as they are now (#197).
+6. **Merge.** If auto-merge is on for the pair, its approval is not your click
+   on Merge ([section 14](#14-whose-approval-counts)), and every gate it has on
+   is open, merge.
 7. **After merge.** Stop both sessions, release the slot, mark the pair done,
    and watch the default branch's pipeline.
 
@@ -1441,10 +1476,14 @@ stops, as its role says. So the app brings it back:
   limit. Nothing is handed off after the round limit.
 - The default branch failing is never handed to the pair: no one in it can fix
   it. See "Stuck" below.
+- With the project's Checks gate off (#197), a failed check does not stop the
+  merge, so the worker is never told to fix one and there is no checks limit.
+  The checks are not read at all. A conflict is handed off as before.
 
 **Stuck (#88).** A running pair is stuck when its pull request is open, every
 agent's session is idle, nothing else about it needs you, and the first closed
-merge gate has been closed for five minutes with nobody acting on it: no report,
+merge gate the project has on has been closed for five minutes with nobody
+acting on it: no report,
 no hand-off, and no agent seen at work in that time. The strip says so, with the
 gate's reason, the pair's heading in the agents pane says "stuck", and it needs
 you ([section 17](#17-notifications)). A pure `decideStuck` decides; the
@@ -1455,6 +1494,8 @@ agent was last seen at work, in memory.
   run still running, GitHub still working out conflicts, no checks registered
   yet, every open blocker being worked on by a running pair of the project)
   counts only after 30 minutes, so CI that never finishes is still noticed.
+- A gate the project has off is not in the list, so a pair is never stuck on
+  it (#197). Switched off and on again, its five minutes start afresh.
 - When **Main healthy** holds a pair back because the default branch's latest
   run failed, it is said once for the project per failed run, with a link to
   the run on GitHub, not once per waiting pair. No hand-off goes to the pair.
@@ -1758,14 +1799,47 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 The reviewer brief tells the session which of the two applies and gives the
 exact `gh` command.
 
+**Who approves (#197, decision 29).** One pure function, `whoApproves` in
+`src/shared/approval.ts`, says who approves a team's pull request. In: whether
+the project's Approved gate is on, and how many of the team's agents have a
+role whose approval counts. It reads no role name and not the review account.
+The merge gates, auto-merge, the strip and the settings all ask it, so they
+never disagree.
+
+| Approved gate | Agents whose approval counts | Who approves |
+| --- | --- | --- |
+| off | any | nobody: the gate is left out ([section 15](#15-merging)) |
+| on | one or more | the team's agents, as above |
+| on | none | you: your click on **Merge** is the approval |
+
+When it is you:
+
+- The Approved gate is open, with "Nobody in this team gives approvals. Your
+  click on Merge is the approval.", with or without a review account, whose
+  reviews are then not read.
+- The button still says **Merge**, and is enabled once the other gates that
+  are on are open. What the badges of such a team say while it waits for your
+  click comes with #198.
+- Auto-merge is not offered ([section 15](#15-merging)), and the settings say
+  why ([section 6](#6-data-on-disk)).
+
+No team is like this until #198 lets a project run without a reviewer. It is
+built and tested with a team made for the test: a worker alone.
+
 ## 15. Merging
 
-**Gates.** All four must be open, for the button and for auto-merge alike.
+**Gates.** Each project has a switch per gate, all on by default (#197,
+decision 29, [section 6](#6-data-on-disk)). Every gate that is on must be open,
+for the button and for auto-merge alike. A gate that is off is left out: it is
+not in the strip's list of gates, not named after "Not ready:" next to Merge,
+not waited for in a badge, not looked at by auto-merge, and never the gate a
+pair is stuck on. A gate that is on can still not be bypassed.
 
 | Gate | Open when |
 | --- | --- |
-| Approved | The approval rule in section 14 holds for the current head commit, for every role in the team whose approval counts. |
+| Approved | The approval rule in section 14 holds for the current head commit, for every role in the team whose approval counts. Or nobody in the team gives approvals, and your click on Merge is the approval ([section 14](#14-whose-approval-counts)). |
 | Checks | Every required check on the head commit passed, and the pull request has no conflicts. |
+| Conflicts | In place of Checks when the project has Checks off: the pull request is open, not a draft, and GitHub has worked out that it has no conflicts with the default branch. |
 | Blockers | Every "Blocked by" issue is closed. |
 | Main healthy | The default branch's latest pipeline is not failed and not still running. |
 
@@ -1801,21 +1875,49 @@ with its reason. Details:
 - **Main healthy** is open when the default branch has no runs at all. A
   pipeline that cannot be read keeps it closed.
 
+**A gate switched off (#197):**
+
+- **Approved off:** nothing has to approve. A reviewer the project has on
+  still reviews, and its hand-offs and rounds go on as before, but no merge
+  waits for its verdict and a change request does not stop one. With
+  auto-merge on, the pull request merges as soon as the other gates are open,
+  so a worker-only project merges by itself on green checks.
+- **Checks off:** the checks are not read, for the merge or for the strip, so
+  there is no five-minute wait for a head commit with no checks, and the
+  worker is not told to fix a failed check ([section 11](#11-pair-lifecycle)).
+  What only GitHub decides still stops a merge: a conflict, GitHub still
+  working out whether there is one, a draft, and a pull request that is not
+  open. So **Conflicts** stands in place of Checks, open with "No conflicts
+  with <default branch>.", and the conflict hand-off to the worker stays.
+- **Blockers off:** open "Blocked by" issues do not stop the merge. How a
+  blocked issue starts does not change: Start anyway and Start when unblocked
+  stay ([section 8](#8-issues-and-blocked-by)).
+- **Main healthy off:** the default branch's latest run is not read for the
+  merge. The "main failed" mark on the repo's issues stays.
+- **They apply at once,** also to pairs that are running. The reconciler reads
+  the switches from the project's settings on every run, and a changed switch
+  is a changed input of the gates, so they are gathered again at once and the
+  strip follows within one reading of the gates. Merge always works them out
+  again from the settings as they are when you press it.
+- A conflict still stops a merge whatever the switches say, because GitHub
+  refuses it.
+
 **Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
 `--match-head-commit` makes GitHub refuse if the head moved after the gates were
 checked.
 
-**The Merge button** in the strip is disabled while any gate is closed, with
-the closed gates named next to it, and says "Merging" while a merge from the
+**The Merge button** in the strip is disabled while any gate the project has
+on is closed, with the closed gates named next to it, and says "Merging" while a merge from the
 button or auto-merge runs (#89). Pressing it works the gates out again from
-fresh GitHub reads, not from what was gathered before, and merges nothing if one
-is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
+fresh GitHub reads and the project's settings as they are, not from what was
+gathered before, and merges nothing if one is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
 only the branch on GitHub and never switches or deletes the app's local
 branches. A merge writes a `merged` event with the pull request, the head
 commit, the method and `via: "button"`, and the pair's status becomes `merged`.
 It stays in view, with its sessions, until it is cleaned up (step 7). If GitHub
 refuses, for example because the head moved, the strip says why and the pair
-stays as it was. A draft pull request keeps the Checks gate closed.
+stays as it was. A draft pull request keeps the Checks gate, or Conflicts,
+closed.
 
 **After a merge** the app cleans up ([section 11](#11-pair-lifecycle), step 7)
 and watches the default branch's pipeline. If it fails, the repo is marked red
@@ -1839,12 +1941,21 @@ the merge is pinned to the head commit. The `merged` event records
 next run. If GitHub refuses, the strip says why and auto-merge tries again a
 minute later.
 
+A team whose approval is your click on Merge
+([section 14](#14-whose-approval-counts), #197) is never merged by the app,
+also when its record says auto-merge is on: `decideAutoMerge` holds it back,
+and an automatic merge checks again with the settings as they are. In the
+strip, "No auto-merge: your click on Merge is the approval." stands in place
+of the Auto-merge switch, and a request to turn it on is refused with that
+reason.
+
 A merge gate's inputs are gathered again at once when the team reports
 something or the issue's blockers change. A project in the background with a
 running pair has its issue list fetched once a minute, so its Blockers gate,
 and auto-merge, do not wait until you open it.
 
-There is no way to bypass a gate in the app. To override one, merge on GitHub.
+There is no way to bypass a gate that is on in the app. To override one, merge
+on GitHub.
 
 ## 16. The window
 
@@ -2078,7 +2189,9 @@ There is no way to bypass a gate in the app. To override one, merge on GitHub.
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
-  and on which gate, pull request state, round, timeline, gates and actions.
+  and on which gate, pull request state, round, timeline, the merge gates the
+  project has on, and actions: Merge, and the Auto-merge switch, or "No
+  auto-merge: your click on Merge is the approval." in its place (#197).
   Or the selected issue, in its place (#85).
 - **Right:** on top, a box with the project's base folder, **Rescan**, and its
   repos, each with its default branch, then the folders that cannot be used,
@@ -2205,23 +2318,28 @@ next to the issue number:
 
 | State of the pair | Badge |
 | --- | --- |
-| Approved, a gate still closed | "approved", and what it waits for: "approved, waiting for checks", "approved, waiting for #12", "approved, waiting for main" |
-| Approved, every gate open, auto-merge off | "ready to merge" |
+| Approved, a gate it has on still closed | "approved", and what it waits for: "approved, waiting for checks", "approved, waiting for #12", "approved, waiting for main" |
+| Approved, every gate it has on open, auto-merge off | "ready to merge" |
 | The app is merging | "merging" |
 | Merged | "merged" until it is cleaned up, then the pair moves to Done |
 
 - The pair is approved when its log says so (the latest verdict approves, with
-  no push reported since) and its Approved gate is open on the head commit. A
+  no push reported since) and its Approved gate is open on the head commit, or
+  the project has that gate off (#197). A gate the project has off is never
+  waited for, so with Approved off an approved pair still reaches "ready to
+  merge". A
   new push or a "changes requested" verdict puts the badges back to their
   usual wording at once, before the gates are read again.
 - "Waiting for" names each closed gate: "checks" for the Checks gate, whether
-  checks run or failed, the pull request conflicts or is a draft; the open
+  checks run or failed, the pull request conflicts or is a draft; "conflicts"
+  for the Conflicts gate that stands in for it when Checks is off (#197); the open
   "Blocked by" issues, by number in the pair's own repo and as
   `owner/name#<n>` in another; the default branch for Main healthy. Several are
   listed together: "approved, waiting for checks and main".
 - The app is merging while the Merge button's merge or auto-merge runs, and
   whenever auto-merge is on and every gate is open, since it merges on its
-  next run. A pair with auto-merge on that needs you for something else is
+  next run. Never for a team whose approval is your click on Merge (#197),
+  which the app does not merge by itself. A pair with auto-merge on that needs you for something else is
   not merged automatically, so it says "ready to merge".
 - "Ready to merge" waits for your click on Merge, so it needs you
   ([section 17](#17-notifications)).
@@ -2559,8 +2677,8 @@ agent are raised when:
   vanishes
 - a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
   failed run holds pairs back (once per failed run, for the project)
-- a pair is ready to merge: approved, every gate open, and auto-merge off, so
-  it waits for your click on Merge (#89)
+- a pair is ready to merge: approved, every gate the project has on open, and
+  auto-merge off, so it waits for your click on Merge (#89)
 - a queued pair could not start when its turn came (#100), or a pair waiting
   for its blockers left the queue because one of them has no pair working on
   it any more (#117)
@@ -3173,6 +3291,8 @@ merge whatever the switches say, because GitHub refuses it.
 - Approved off: nothing has to approve. A worker-only project with auto-merge
   on merges by itself when its checks pass.
 - Checks off also drops the five-minute wait of a head commit with no checks.
+
+Built in #197: sections 6, 11, 14, 15 and 16 say what the app does.
 
 ### The agent bar and the emblems
 

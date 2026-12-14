@@ -1,7 +1,9 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { whoApproves } from '../shared/approval'
 import type { IssueRow } from '../shared/issues'
+import { ALL_GATES_ON } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
 import {
   chatNameAllowRule,
@@ -370,7 +372,12 @@ void app.whenReady().then(async () => {
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
           attention: pair.attention,
           merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
-          autoMerge: pair.autoMerge
+          autoMerge: pair.autoMerge,
+          // From the settings as they are now, like the gates (#197).
+          approver: whoApproves({
+            approvedGate: (findProject(projectId)?.settings.gates ?? ALL_GATES_ON).approved,
+            approvers: pair.agents.filter((agent) => approvalCounts(agent.role)).length
+          })
         })),
     // Those waiting their turn, in line (#100), then those waiting for their
     // blockers (#117), then those that left the queue without starting.

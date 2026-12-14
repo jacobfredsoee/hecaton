@@ -9,6 +9,7 @@
 // move on, or leave the queue, as those blockers close or lose their pair
 // (#117).
 
+import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
@@ -25,7 +26,7 @@ import type {
   RestartResult,
   StartResult
 } from '../../shared/pairs'
-import type { ProjectSettings, Repo } from '../../shared/projects'
+import type { GateSwitches, ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
@@ -58,7 +59,7 @@ import {
 } from './decide'
 import { agentId, pairSessionName, repoPart } from './naming'
 import { isActive, PairStore, toPairView, type PairRecord } from './record'
-import { decideAutoMerge, needsYouPhase } from './automerge'
+import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
@@ -173,7 +174,12 @@ type Pending =
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | { kind: 'remove'; pairId: string; done(result: RemoveResult): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
-  | { kind: 'auto-merge'; pairId: string; on: boolean; done(result: { changed: boolean }): void }
+  | {
+      kind: 'auto-merge'
+      pairId: string
+      on: boolean
+      done(result: { changed: boolean; reason?: string }): void
+    }
   | { kind: 'restart'; pairId: string; agentId: string; done(result: RestartResult): void }
   | {
       kind: 'model'
@@ -319,6 +325,11 @@ export class PairService {
       const record = store.get(request.pairId)
       if (!record || record.autoMerge === request.on || !isActive(record)) {
         request.done({ changed: false })
+        continue
+      }
+      // Your click on Merge is the approval: the app never merges it by itself (#197).
+      if (request.on && project && this.approver(project, record) === 'you') {
+        request.done({ changed: false, reason: NO_AUTO_MERGE })
         continue
       }
       await store.put({ ...record, autoMerge: request.on })
@@ -968,6 +979,7 @@ export class PairService {
     const merge = this.merges.get(key)
     const decision = decideAutoMerge({
       autoMerge: record.autoMerge,
+      approver: approverOf(state.gateSwitches, state.agents),
       status: record.status,
       attention: record.attention,
       description: this.describe(state, now),
@@ -1208,8 +1220,16 @@ export class PairService {
     return { result: 'restarted', sessionId }
   }
 
-  /** Turns a pair's auto-merge on or off. On, with every gate open, it merges on the next run. */
-  setAutoMerge(projectId: string, pairId: string, on: boolean): Promise<{ changed: boolean }> {
+  /**
+   * Turns a pair's auto-merge on or off. On, with every gate open, it merges on
+   * the next run. Turning it on is refused for a team whose approval is your
+   * click on Merge (#197).
+   */
+  setAutoMerge(
+    projectId: string,
+    pairId: string,
+    on: boolean
+  ): Promise<{ changed: boolean; reason?: string }> {
     return new Promise((done) => this.enqueue(projectId, { kind: 'auto-merge', pairId, on, done }))
   }
 
@@ -1245,13 +1265,13 @@ export class PairService {
 
   /**
    * What the app itself knows that can change a gate: the agents' reports (not
-   * the app's own events) and the issue's blockers. When it changes, the gates
-   * are gathered again at once.
+   * the app's own events), the issue's blockers and the project's gate
+   * switches (#197). When it changes, the gates are gathered again at once.
    */
   private gateInputs(projectId: string, record: PairRecord, state: TeamState): string {
     const reports = state.events.filter((event) => event.kind === 'agent').length
     const blockers = this.options.issues(projectId).get(record.issueKey)?.blockers ?? null
-    return JSON.stringify([reports, blockers])
+    return JSON.stringify([reports, blockers, state.gateSwitches])
   }
 
   /** Reads what the gates need from GitHub and works them out. `fresh` reads the pipeline again too. */
@@ -1268,16 +1288,19 @@ export class PairService {
     head: PullRequestHead | null
   }> {
     const repo = { owner: record.repo.owner, name: record.repo.name }
+    // What a gate that is off needs is not read (#197).
+    const switches = state.gateSwitches
     const pullRequest = await this.options.forge.getPullRequest(repo, reported).catch(() => null)
     const readable = pullRequest ?? { number: reported, unreadable: true as const }
-    const checks = pullRequest
-      ? await this.options.forge.getChecks(repo, reported).catch(() => null)
-      : null
+    const checks =
+      pullRequest && switches.checks
+        ? await this.options.forge.getChecks(repo, reported).catch(() => null)
+        : null
     const reviews =
-      state.review.kind === 'review-account'
+      state.review.kind === 'review-account' && approverOf(switches, state.agents) === 'team'
         ? await this.options.forge.listReviews(repo, reported).catch(() => null)
         : null
-    const pipeline = await this.pipeline(record.repo, now, fresh)
+    const pipeline = switches.mainHealthy ? await this.pipeline(record.repo, now, fresh) : null
     const seenKey = `${projectId} ${record.id}`
     if (pullRequest) {
       const seen = this.headsSeen.get(seenKey)
@@ -1307,20 +1330,22 @@ export class PairService {
       now,
       defaultBranch: record.repo.defaultBranch,
       activeIssues,
-      repo: `${record.repo.owner}/${record.repo.name}`
+      repo: `${record.repo.owner}/${record.repo.name}`,
+      switches
     })
-    // Since when each closed gate has been closed, for the stuck rule (#88).
-    const closedSince = this.closedSince.get(seenKey) ?? new Map<GateName, number>()
+    // Since when each closed gate has been closed, for the stuck rule (#88). A
+    // gate switched off is forgotten, so it starts afresh if switched on again.
+    const before = this.closedSince.get(seenKey)
+    const closedSince = new Map<GateName, number>()
     for (const gate of gates) {
-      if (gate.open) closedSince.delete(gate.name)
-      else if (!closedSince.has(gate.name)) closedSince.set(gate.name, now)
+      if (!gate.open) closedSince.set(gate.name, before?.get(gate.name) ?? now)
     }
     this.closedSince.set(seenKey, closedSince)
     const view: MergeView = {
       pullRequest: {
         number: reported,
         url: pullRequest?.url ?? `https://github.com/${repo.owner}/${repo.name}/pull/${reported}`,
-        checks: checks?.summary ?? 'unknown',
+        ...(switches.checks ? { checks: checks?.summary ?? 'unknown' } : {}),
         conflicts: pullRequest?.conflicts ?? 'unknown'
       },
       gates
@@ -1390,8 +1415,25 @@ export class PairService {
       sessionsKnown: sessions !== null,
       now,
       defaultBranch: record.repo.defaultBranch,
-      head: this.merges.get(`${projectId} ${record.id}`)?.head ?? null
+      head: this.merges.get(`${projectId} ${record.id}`)?.head ?? null,
+      // Read on every run, so a switch applies at once, also to a running pair (#197).
+      gateSwitches: project.settings.gates
     }
+  }
+
+  /** Who approves a pair's pull request (#197), from the project's settings as they are now. */
+  private approver(
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord
+  ): Approver {
+    const roles = this.options.roles()
+    return approverOf(
+      project.settings.gates,
+      record.agents.map((agent) => ({
+        approvalCounts:
+          roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false
+      }))
+    )
   }
 
   /** Merges through the button: fresh gates, then `gh pr merge --match-head-commit`. */
@@ -1411,6 +1453,10 @@ export class PairService {
     const state = await this.teamState(projectId, project, record, record.branch, now)
     const reported = decideTeam(state).reported
     if (reported === null) return refuse('No pull request has been reported yet.')
+    // With the settings as they are now: a team you approve is never merged by itself (#197).
+    if (via === 'auto' && approverOf(state.gateSwitches, state.agents) === 'you') {
+      return refuse(NO_AUTO_MERGE)
+    }
 
     // From fresh reads, never from what was gathered before.
     const { view, pullRequest, head } = await this.gatherGates(
@@ -1714,6 +1760,17 @@ function repoOf(
   issue: PairIssue
 ): Repo | undefined {
   return project.repos.find((candidate) => `${candidate.owner}/${candidate.name}` === issue.repo)
+}
+
+/** Who approves a team's pull request (#197): `whoApproves`, from the gates and the team's agents. */
+function approverOf(
+  switches: GateSwitches,
+  agents: readonly { approvalCounts: boolean }[]
+): Approver {
+  return whoApproves({
+    approvedGate: switches.approved,
+    approvers: agents.filter((agent) => agent.approvalCounts).length
+  })
 }
 
 function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {

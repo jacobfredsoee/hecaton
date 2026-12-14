@@ -199,12 +199,13 @@ export function describePair({
 /**
  * Where a pair approved by its log stands on its way to a merge, or null when
  * its Approved gate does not agree that the head commit is approved (or the
- * gates are not gathered yet), so the badges keep their usual wording.
+ * gates are not gathered yet), so the badges keep their usual wording. With
+ * the project's Approved gate off there is no such gate to agree (#197).
  */
 function mergeStage(merge: DescribeMerge | null): MergeStage | null {
   if (merge?.merged) return { kind: 'merged' }
   if (!merge?.gates) return null
-  if (!merge.gates.some((gate) => gate.name === 'approved' && gate.open)) return null
+  if (merge.gates.some((gate) => gate.name === 'approved' && !gate.open)) return null
   if (merge.merging) return { kind: 'merging' }
   const closed = merge.gates.filter((gate) => !gate.open)
   if (closed.length > 0) {

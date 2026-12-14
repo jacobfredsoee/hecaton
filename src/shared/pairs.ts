@@ -197,9 +197,14 @@ export interface PairDescription {
   rejected: number
 }
 
-export type GateName = 'approved' | 'checks' | 'blockers' | 'main-healthy'
+/**
+ * The merge gates of design section 15. `conflicts` stands in for `checks`
+ * when a project has its Checks gate off (#197): what only GitHub decides
+ * still stops a merge.
+ */
+export type GateName = 'approved' | 'checks' | 'conflicts' | 'blockers' | 'main-healthy'
 
-/** One of the four merge gates (design section 15), open or closed, with why. */
+/** One of the merge gates a project has on (design section 15), open or closed, with why. */
 export interface Gate {
   name: GateName
   /** What the window shows, for example `Approved`. */
@@ -241,10 +246,15 @@ export interface MergeView {
   pullRequest: {
     number: number
     url: string
-    /** passed, failed, running or none, as GitHub reports the checks that count. */
-    checks: 'passed' | 'failed' | 'running' | 'none' | 'unknown'
+    /**
+     * passed, failed, running or none, as GitHub reports the checks that
+     * count. Left out when the project's Checks gate is off and they are not
+     * read (#197).
+     */
+    checks?: 'passed' | 'failed' | 'running' | 'none' | 'unknown'
     conflicts: 'none' | 'conflicting' | 'unknown'
   } | null
+  /** The gates the project has on, in order (#197): a gate that is off is not in the list. */
   gates: Gate[]
   /** Why the last automatic merge did not go through, when GitHub refused it. */
   autoMergeProblem?: string

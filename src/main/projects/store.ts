@@ -27,7 +27,16 @@ export const settingsSchema = z.object({
   roleEfforts: z.record(z.string(), z.enum(EFFORT_LEVELS)).default({}),
   // A role left out has its default (#195), so a role that joins the library
   // later changes no project's saved settings.
-  rolesOn: z.record(z.string(), z.boolean()).default({})
+  rolesOn: z.record(z.string(), z.boolean()).default({}),
+  // A project saved before #197 has every merge gate on.
+  gates: z
+    .object({
+      approved: z.boolean().default(true),
+      checks: z.boolean().default(true),
+      blockers: z.boolean().default(true),
+      mainHealthy: z.boolean().default(true)
+    })
+    .prefault({})
 })
 
 export type { ProjectSettings }

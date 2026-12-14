@@ -20,6 +20,7 @@ import { EMPTY_LABEL_FILTER, MAX_FILTER_LABELS, setLabelState } from '../forge/l
 import { UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
+import { newTeamApprovers } from '../pairs/assignment'
 import { lockedRoles, projectRoles, type LibraryRole } from '../projects/roles'
 import { checkSettings, checkTokenFile } from '../projects/settings'
 import { ProjectIndexError, UnknownProjectError, type ProjectStore } from '../projects/store'
@@ -87,7 +88,16 @@ const settingsArg = z.strictObject({
   roleModels: z.record(z.string().max(64), z.string().max(100)).default({}),
   // The window offers only the levels (#103).
   roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({}),
-  rolesOn: z.record(z.string().max(64), z.boolean()).default({})
+  rolesOn: z.record(z.string().max(64), z.boolean()).default({}),
+  // Settings sent without them have every gate on (#197).
+  gates: z
+    .strictObject({
+      approved: z.boolean().default(true),
+      checks: z.boolean().default(true),
+      blockers: z.boolean().default(true),
+      mainHealthy: z.boolean().default(true)
+    })
+    .prefault({})
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
@@ -212,7 +222,9 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
           warnings: check.warnings,
           // The main process decides which roles are on and which are locked (#195).
           roles: projectRoles(library.roles, settings.rolesOn),
-          invalidRoles: library.invalid
+          invalidRoles: library.invalid,
+          // Who would approve a new team's pull request (#197).
+          newTeamApprovers: newTeamApprovers(library.roles)
         }
       }
     },

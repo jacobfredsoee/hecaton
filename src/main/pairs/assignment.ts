@@ -9,7 +9,7 @@ import type { Assignment } from './record'
 
 export interface AssignmentInput {
   /** The loaded roles. Those at the build and review steps take part. */
-  roles: RoleFacts[]
+  roles: readonly Pick<RoleFacts, 'name' | 'step' | 'model' | 'effort'>[]
   firstPairUsesMainCheckout: boolean
   /** Whether another running team in this repo already uses the main checkout. */
   mainCheckoutInUse: boolean
@@ -33,7 +33,8 @@ const TEAM_STEPS: readonly Step[] = ['build', 'review']
  * has it; otherwise a worktree.
  */
 export function defaultAssignment(input: AssignmentInput): Assignment {
-  const order = (role: RoleFacts): number => (role.step ? TEAM_STEPS.indexOf(role.step) : -1)
+  const order = (role: Pick<RoleFacts, 'step'>): number =>
+    role.step ? TEAM_STEPS.indexOf(role.step) : -1
   const roles = input.roles
     .filter((role) => order(role) !== -1)
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
@@ -47,6 +48,25 @@ export function defaultAssignment(input: AssignmentInput): Assignment {
     roles,
     checkout: input.firstPairUsesMainCheckout && !input.mainCheckoutInUse ? 'main' : 'worktree'
   }
+}
+
+/**
+ * How many roles of a new team of the project have an approval that counts
+ * (#197): the roles of the default assignment. With none, and the Approved
+ * gate on, your click on Merge is the approval, so the settings do not offer
+ * auto-merge by default.
+ */
+export function newTeamApprovers(
+  roles: readonly Pick<RoleFacts, 'name' | 'step' | 'model' | 'effort' | 'approvalCounts'>[]
+): number {
+  const team = defaultAssignment({
+    roles,
+    firstPairUsesMainCheckout: false,
+    mainCheckoutInUse: false
+  })
+  return team.roles.filter(
+    ({ role }) => roles.find((candidate) => candidate.name === role)?.approvalCounts === true
+  ).length
 }
 
 /** The roles started when the team starts: those whose approval does not count. */

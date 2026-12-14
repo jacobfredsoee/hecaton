@@ -10,10 +10,13 @@
 import type { RoleRow, RoleSource } from '../../shared/projects'
 import { STEPS, type RoleFacts } from '../roles/format'
 
-/** What the rule needs to know of a role in the library. */
+/**
+ * What the rule needs to know of a role in the library. Whether its approval
+ * counts tells the settings who approves a new team's pull request (#197).
+ */
 export type LibraryRole = Pick<
   RoleFacts,
-  'name' | 'title' | 'description' | 'step' | 'model' | 'effort'
+  'name' | 'title' | 'description' | 'step' | 'model' | 'effort' | 'approvalCounts'
 > & { source: RoleSource }
 
 /** Next to the switch of the role at build, which every project has (decision 28). */

@@ -89,6 +89,12 @@ export interface Requests {
       roles: RoleRow[]
       /** The files in your roles folder that are not valid roles, each with the reason. */
       invalidRoles: InvalidRoleFile[]
+      /**
+       * How many roles of a new team of this project have an approval that
+       * counts (#197). With none and the Approved gate on, your click on Merge
+       * is the approval, so Auto-merge by default is not offered.
+       */
+      newTeamApprovers: number
     }
   }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
@@ -208,9 +214,13 @@ export interface Requests {
     result: RestartResult
   }
   /** Turns a pair's auto-merge on or off (design section 15). */
+  /**
+   * Turns a pair's auto-merge on or off. Turning it on is refused, with the
+   * reason, for a pair whose approval is your click on Merge (#197).
+   */
   'pairs.setAutoMerge': {
     arg: { projectId: string; pairId: string; on: boolean }
-    result: { changed: boolean }
+    result: { changed: boolean; reason?: string }
   }
   /**
    * The chosen widths of the agents pane and the issue list (#75), and whether
