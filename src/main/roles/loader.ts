@@ -6,9 +6,10 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { RoleSource } from '../../shared/projects'
 import { parseRoleFile, type RoleFile } from './format'
 
-export type RoleSource = 'built-in' | 'yours'
+export type { RoleSource }
 
 export interface LoadedRole extends RoleFile {
   source: RoleSource

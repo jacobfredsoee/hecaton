@@ -543,13 +543,16 @@ void app.whenReady().then(async () => {
       layout,
       keepAwake,
       appearance,
-      roleList: () =>
-        roleLibrary.roles.roles.map(({ name, title, model, effort }) => ({
-          name,
-          title,
-          model,
-          effort
-        })),
+      roleLibrary: () => {
+        const { roles, invalid } = roleLibrary.roles
+        return {
+          roles,
+          // A built-in role that fails to load is the app's own bug, not yours to fix.
+          invalid: invalid
+            .filter((role) => role.source === 'yours')
+            .map(({ file, reason }) => ({ file, reason }))
+        }
+      },
       openRolesFolder: async () => {
         const dir = join(paths.root, 'roles')
         await ensureExample(dir)

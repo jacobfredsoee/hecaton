@@ -1,0 +1,98 @@
+// Which roles a project has on (#195, decisions 28 and 41). There is one
+// library of roles for all projects, and each project switches every role in
+// it on or off. Pure, so the settings, an issue's path (#198) and the agent bar
+// (#201) read the same rule and can never disagree.
+//
+// The rule reads the roles' facts, never their names: a built-in role at the
+// build or the review step is on by default, every other role is off, and the
+// role at build is always on.
+
+import type { RoleRow, RoleSource } from '../../shared/projects'
+import { STEPS, type RoleFacts } from '../roles/format'
+
+/** What the rule needs to know of a role in the library. */
+export type LibraryRole = Pick<
+  RoleFacts,
+  'name' | 'title' | 'description' | 'step' | 'model' | 'effort'
+> & { source: RoleSource }
+
+/** Next to the switch of the role at build, which every project has (decision 28). */
+export const ALWAYS_ON = 'Always on. Every issue needs a worker.'
+/**
+ * Next to the reviewer's switch until an issue's path follows the switches
+ * (#198), so that no switch says something the app does not do.
+ */
+export const NOT_YET = 'Cannot be switched off yet.'
+
+/** Why a role's switch cannot be changed in any project. Null when it can. */
+export function roleLock(role: LibraryRole): string | null {
+  if (role.source !== 'built-in') return null
+  if (role.step === 'build') return ALWAYS_ON
+  if (role.step === 'review') return NOT_YET
+  return null
+}
+
+/** Whether a role is on in a project that has nothing saved for it. */
+export function roleOnByDefault(role: LibraryRole): boolean {
+  return role.source === 'built-in' && (role.step === 'build' || role.step === 'review')
+}
+
+/** Whether a role is on in a project: locked on, else what is saved, else its default. */
+export function roleIsOn(role: LibraryRole, rolesOn: Readonly<Record<string, boolean>>): boolean {
+  if (roleLock(role) !== null) return true
+  return saved(rolesOn, role.name) ?? roleOnByDefault(role)
+}
+
+/**
+ * The rows of a project's Roles part: every role in the library, the roles of
+ * an issue's path first in the order their steps run, then the roles with no
+ * step, built-in before yours, each by title.
+ */
+export function projectRoles(
+  roles: readonly LibraryRole[],
+  rolesOn: Readonly<Record<string, boolean>>
+): RoleRow[] {
+  return [...roles].sort(byPlace).map((role) => ({
+    name: role.name,
+    title: role.title,
+    description: role.description,
+    source: role.source,
+    on: roleIsOn(role, rolesOn),
+    locked: roleLock(role),
+    model: role.model,
+    effort: role.effort
+  }))
+}
+
+/** The roles whose switch cannot be changed, by name, each with the reason. */
+export function lockedRoles(roles: readonly LibraryRole[]): ReadonlyMap<string, string> {
+  const locked = new Map<string, string>()
+  for (const role of roles) {
+    const reason = roleLock(role)
+    if (reason !== null) locked.set(role.name, reason)
+  }
+  return locked
+}
+
+function byPlace(a: LibraryRole, b: LibraryRole): number {
+  return (
+    stepPlace(a) - stepPlace(b) ||
+    sourcePlace(a) - sourcePlace(b) ||
+    a.title.localeCompare(b.title) ||
+    a.name.localeCompare(b.name)
+  )
+}
+
+/** The place of a role's step in the path; a role with no step comes after all of them. */
+function stepPlace(role: LibraryRole): number {
+  return role.step === null ? STEPS.length : STEPS.indexOf(role.step)
+}
+
+function sourcePlace(role: LibraryRole): number {
+  return role.source === 'built-in' ? 0 : 1
+}
+
+/** What is saved for a role, if anything. A name such as `constructor` is never read off the prototype. */
+function saved(rolesOn: Readonly<Record<string, boolean>>, name: string): boolean | undefined {
+  return Object.hasOwn(rolesOn, name) ? rolesOn[name] : undefined
+}

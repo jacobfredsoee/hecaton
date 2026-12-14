@@ -22,7 +22,7 @@ import { CommandError } from '../platform/exec'
 import type { PtySpawner } from '../platform/pty'
 import { ProjectStore } from '../projects/store'
 import { TerminalManager } from '../sessions/terminals'
-import { createHandlers } from './handlers'
+import { createHandlers, type HandlerContext } from './handlers'
 import { createRequestDispatcher } from './registry'
 
 const appInfo = { name: 'Hecaton', version: '1.2.3', development: true }
@@ -39,6 +39,7 @@ function setup(
     spawn?: PtySpawner
     picked?: string | null
     keepAwakeSupported?: boolean
+    roleLibrary?: HandlerContext['roleLibrary']
   } = {}
 ) {
   const fake = fakePtySpawner()
@@ -160,7 +161,8 @@ function setup(
     appearance: new AppearanceStore({
       file: join(dataDir, 'appearance.json'),
       onChange: (appearance) => applied.push(appearance)
-    })
+    }),
+    ...(options.roleLibrary ? { roleLibrary: options.roleLibrary } : {})
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
@@ -811,7 +813,8 @@ describe('settings requests', () => {
     hiddenLabels: ['needs:jacob', 'later'],
     maxRounds: 5,
     roleModels: { reviewer: 'opus' },
-    roleEfforts: { worker: 'high' as const }
+    roleEfforts: { worker: 'high' as const },
+    rolesOn: { researcher: true }
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -823,7 +826,132 @@ describe('settings requests', () => {
     })
     expect(await request('projects.getSettings', { id: 'app' })).toEqual({
       ok: true,
-      value: { settings, warnings: {}, roles: [] }
+      value: { settings, warnings: {}, roles: [], invalidRoles: [] }
+    })
+  })
+
+  describe('the Roles part (#195)', () => {
+    const facts = { model: null, effort: null }
+    const library = () => ({
+      roles: [
+        {
+          ...facts,
+          name: 'researcher',
+          title: 'Researcher',
+          description: 'Looks it up',
+          step: null,
+          source: 'yours' as const
+        },
+        {
+          ...facts,
+          name: 'reviewer',
+          title: 'Reviewer',
+          description: 'Reviews',
+          step: 'review' as const,
+          source: 'built-in' as const
+        },
+        {
+          ...facts,
+          name: 'worker',
+          title: 'Worker',
+          description: 'Works',
+          step: 'build' as const,
+          source: 'built-in' as const,
+          model: 'opus'
+        }
+      ],
+      invalid: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }]
+    })
+
+    it('sends a row per role, worked out by the main process, and the files that are not roles', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(await request('projects.getSettings', { id: 'app' })).toEqual({
+        ok: true,
+        value: {
+          settings: expect.objectContaining({ rolesOn: {} }),
+          warnings: {},
+          roles: [
+            {
+              name: 'worker',
+              title: 'Worker',
+              description: 'Works',
+              source: 'built-in',
+              on: true,
+              locked: 'Always on. Every issue needs a worker.',
+              model: 'opus',
+              effort: null
+            },
+            {
+              name: 'reviewer',
+              title: 'Reviewer',
+              description: 'Reviews',
+              source: 'built-in',
+              on: true,
+              locked: 'Cannot be switched off yet.',
+              model: null,
+              effort: null
+            },
+            {
+              name: 'researcher',
+              title: 'Researcher',
+              description: 'Looks it up',
+              source: 'yours',
+              on: false,
+              locked: null,
+              model: null,
+              effort: null
+            }
+          ],
+          invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }]
+        }
+      })
+
+      await request('projects.updateSettings', { id: 'app', settings })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { roles: [{ on: true }, { on: true }, { name: 'researcher', on: true }] }
+      })
+    })
+
+    it('refuses to switch a locked role off, with the reason, and saves nothing', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, rolesOn: { worker: false, researcher: true } }
+        })
+      ).toMatchObject({
+        ok: true,
+        value: {
+          saved: false,
+          errors: { rolesOn: 'worker: Always on. Every issue needs a worker.' }
+        }
+      })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { settings: { pairsAtOnce: 1, rolesOn: {} } }
+      })
+    })
+
+    it('reads settings sent without switches as every role at its default', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      const withoutSwitches: Partial<typeof settings> = { ...settings }
+      delete withoutSwitches.rolesOn
+      expect(
+        await request('projects.updateSettings', { id: 'app', settings: withoutSwitches })
+      ).toMatchObject({ value: { saved: true, settings: { rolesOn: {} } } })
+    })
+
+    it('refuses a switch that is not on or off', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, rolesOn: { researcher: 'yes' } }
+        })
+      ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
     })
   })
 

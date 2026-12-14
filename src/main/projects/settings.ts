@@ -24,9 +24,13 @@ export type SettingsCheck =
       warnings: Partial<Record<SettingsField, string>>
     }
 
-/** Settings as the window sends them: an effort is any text until it is checked. */
-export type SettingsInput = Omit<ProjectSettings, 'roleEfforts'> & {
+/**
+ * Settings as the window sends them: an effort is any text until it is
+ * checked. A project saved before #195 has no switches, which is all defaults.
+ */
+export type SettingsInput = Omit<ProjectSettings, 'roleEfforts' | 'rolesOn'> & {
   roleEfforts?: Readonly<Record<string, string>>
+  rolesOn?: Readonly<Record<string, boolean>>
 }
 
 const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
@@ -35,9 +39,15 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\[bot\])?$/
 const MAX_LABELS = 50
 const MAX_LABEL_LENGTH = 50
 
+/**
+ * Checks settings as the window sent them. `lockedRoles` holds the roles whose
+ * switch cannot be changed, each with the reason (#195): switching one of them
+ * off is refused.
+ */
 export function checkSettings(
   input: SettingsInput,
-  checkFile: (path: string) => FileCheck
+  checkFile: (path: string) => FileCheck,
+  lockedRoles: ReadonlyMap<string, string> = new Map()
 ): SettingsCheck {
   const errors: Partial<Record<SettingsField, string>> = {}
   const warnings: Partial<Record<SettingsField, string>> = {}
@@ -114,6 +124,19 @@ export function checkSettings(
     }
   }
 
+  // On or off per role (#195). A role left out has its default.
+  const rolesOn: Record<string, boolean> = {}
+  for (const [role, on] of Object.entries(input.rolesOn ?? {})) {
+    const lock = lockedRoles.get(role)
+    if (!ROLE_NAME.test(role)) {
+      errors.rolesOn = `"${role}" is not a role name.`
+    } else if (lock !== undefined && !on) {
+      errors.rolesOn = `${role}: ${lock}`
+    } else {
+      rolesOn[role] = on
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors, warnings }
   return {
     ok: true,
@@ -127,7 +150,8 @@ export function checkSettings(
       hiddenLabels: labels,
       maxRounds: input.maxRounds,
       roleModels,
-      roleEfforts
+      roleEfforts,
+      rolesOn
     }
   }
 }
