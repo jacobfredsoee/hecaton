@@ -3,7 +3,7 @@
 // checkout is never switched under unsaved work.
 
 import { access, appendFile, mkdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
 import { CommandError, run } from '../platform/exec'
@@ -146,7 +146,10 @@ export class SlotManager {
    * it, is checked out at origin's tip; moved on both sides is refused. With
    * no branch anywhere, it branches from the default branch. A worktree is the
    * app's own, so untracked files that are not ignored are removed and local
-   * changes are dropped. The repo's own checkout is refused when it has any
+   * changes are dropped. A worktree slot that is not a worktree any more, for
+   * example removed by hand, is created again at the same path first (#187);
+   * one with files still in its folder fails instead, since they are not the
+   * app's to change. The repo's own checkout is refused when it has any
    * change, and the error lists them.
    */
   async prepare(
@@ -161,6 +164,11 @@ export class SlotManager {
       await this.git(repo.path, ['fetch', '--quiet', '--prune', 'origin'])
       const start = await this.startingPoint(repo, branch)
       if (slot.kind === 'worktree') {
+        if (!(await isWorktree(slot.path))) {
+          await this.forgetMissingWorktrees(repo.path)
+          // Refused with "already exists" when files are left in the folder.
+          await this.addWorktree(repo, slot.path)
+        }
         await this.git(slot.path, ['clean', '--force', '-d', '--quiet'])
         await this.git(slot.path, ['checkout', '--quiet', '--force', '-B', branch, start.commit])
       } else {
@@ -205,7 +213,9 @@ export class SlotManager {
    * default branch; the repo's own checkout is switched to the default branch
    * and fast-forwarded. The issue branch is deleted only if everything on it
    * was merged: its tip is `mergedHead`, the merged pull request's head, or
-   * comes before it. Otherwise it is kept, and the result says why.
+   * comes before it. Otherwise it is kept, and the result says why. A worktree
+   * slot that is not a worktree any more is not checked out; the next
+   * `prepare` creates it again.
    */
   async release(
     slot: Slot,
@@ -217,7 +227,13 @@ export class SlotManager {
       const base = `origin/${repo.defaultBranch}`
       await this.git(repo.path, ['fetch', '--quiet', 'origin'])
       if (slot.kind === 'worktree') {
-        await this.git(slot.path, ['checkout', '--quiet', '--force', '--detach', base])
+        if (await isWorktree(slot.path)) {
+          await this.git(slot.path, ['checkout', '--quiet', '--force', '--detach', base])
+        } else {
+          // git refuses to delete a branch still checked out in a worktree it
+          // lists, even one whose folder was deleted.
+          await this.forgetMissingWorktrees(repo.path)
+        }
       } else {
         await this.git(slot.path, ['checkout', '--quiet', repo.defaultBranch])
         await this.git(slot.path, ['merge', '--quiet', '--ff-only', base])
@@ -254,9 +270,7 @@ export class SlotManager {
   async free(slot: Slot, repo: Repo): Promise<void> {
     return this.serial(async () => {
       const recorded = this.recorded(slot, repo)
-      if (recorded.kind === 'worktree') {
-        await this.git(recorded.path, ['checkout', '--quiet', '--detach']).catch(() => '')
-      }
+      if (recorded.kind === 'worktree') await this.detach(repo.path, recorded.path)
       recorded.heldBy = null
       recorded.branch = null
       await this.save()
@@ -267,13 +281,10 @@ export class SlotManager {
   async reclaim(isTeamAlive: (team: string) => boolean): Promise<Slot[]> {
     return this.serial(async () => {
       const freed: Slot[] = []
-      for (const slots of Object.values(this.registry.repos)) {
+      for (const [repoPath, slots] of Object.entries(this.registry.repos)) {
         for (const slot of slots) {
           if (slot.heldBy !== null && !isTeamAlive(slot.heldBy)) {
-            // Detached, so another worktree can check out that team's branch later.
-            if (slot.kind === 'worktree') {
-              await this.git(slot.path, ['checkout', '--quiet', '--detach']).catch(() => '')
-            }
+            if (slot.kind === 'worktree') await this.detach(repoPath, slot.path)
             slot.heldBy = null
             slot.branch = null
             freed.push(structuredClone(slot))
@@ -289,18 +300,20 @@ export class SlotManager {
     const taken = new Set(slots.map((slot) => slot.id))
     // A folder already on disk is never reused, for example a worktree left
     // from before the registry was lost: its files are not the app's to change.
-    const onDisk = (id: string): Promise<boolean> =>
-      access(join(repo.path, WORKTREES, id)).then(
-        () => true,
-        () => false
-      )
+    const onDisk = (id: string): Promise<boolean> => exists(join(repo.path, WORKTREES, id))
     let n = 1
     while (taken.has(`hecaton-${n}`) || (await onDisk(`hecaton-${n}`))) n++
     const id = `hecaton-${n}`
     const path = join(repo.path, WORKTREES, id)
-    await this.excludeWorktrees(repo)
-    await mkdir(join(repo.path, WORKTREES), { recursive: true })
     await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+    await this.addWorktree(repo, path)
+    return { id, kind: 'worktree', path, heldBy: null, branch: null }
+  }
+
+  /** Adds a worktree at `path`, detached on the default branch on origin as last fetched. */
+  private async addWorktree(repo: Repo, path: string): Promise<void> {
+    await this.excludeWorktrees(repo)
+    await mkdir(dirname(path), { recursive: true })
     await this.git(repo.path, [
       'worktree',
       'add',
@@ -309,7 +322,29 @@ export class SlotManager {
       path,
       `origin/${repo.defaultBranch}`
     ])
-    return { id, kind: 'worktree', path, heldBy: null, branch: null }
+  }
+
+  /**
+   * Makes git forget worktrees whose folder was deleted without
+   * `git worktree remove`, so one can be added at that path again and the
+   * branch it had checked out is free.
+   */
+  private async forgetMissingWorktrees(repoPath: string): Promise<void> {
+    await this.git(repoPath, ['worktree', 'prune'])
+  }
+
+  /**
+   * Detaches a worktree slot's HEAD, with its files and changes left as they
+   * are, so another worktree can check its branch out later. One that is not a
+   * worktree any more is forgotten instead, which frees its branch too. Neither
+   * may fail a stop.
+   */
+  private async detach(repoPath: string, path: string): Promise<void> {
+    if (await isWorktree(path)) {
+      await this.git(path, ['checkout', '--quiet', '--detach']).catch(() => '')
+    } else {
+      await this.forgetMissingWorktrees(repoPath).catch(() => {})
+    }
   }
 
   // `.claude/worktrees/` goes in the repo's local exclude file, which changes
@@ -364,6 +399,22 @@ export class SlotManager {
   private async save(): Promise<void> {
     await writePrivateFile(this.options.file, `${JSON.stringify(this.registry, null, 2)}\n`)
   }
+}
+
+function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/**
+ * Whether a worktree slot's folder is still a worktree. Not whether the folder
+ * exists: in a folder that lost its `.git` file, for example to an `rm -rf`
+ * stopped partway, git finds the repo's own checkout above it and acts on that.
+ */
+function isWorktree(path: string): Promise<boolean> {
+  return exists(join(path, '.git'))
 }
 
 async function gitCommand(cwd: string, args: string[]): Promise<string> {
