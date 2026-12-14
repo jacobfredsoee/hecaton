@@ -4,7 +4,7 @@
 
 import { access, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { AgentTypeId } from '../../shared/agent-types'
+import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
 import type {
   AgentBadge,
   AgentsView,
@@ -13,6 +13,7 @@ import type {
   QueuedPairView
 } from '../../shared/agents'
 import { isEffort, type Effort } from '../../shared/effort'
+import { roleEmblem, type AgentEmblem } from '../../shared/emblems'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import type { TeamEvent } from '../events/log'
@@ -399,6 +400,9 @@ export class AgentService {
   view(projectId: string): AgentsView {
     const store = this.options.roleAgents?.store
     const severalRepos = (this.options.project(projectId)?.repos?.length ?? 0) > 1
+    const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
+    /** Where a role comes from, for its emblem (#200); undefined for one that is not loaded. */
+    const sourceOf = (name: string) => yours.roles.find((role) => role.name === name)?.source
     // Sorted by session, never by the name you gave a chat, so a renamed chat keeps its place.
     const listed: {
       session: SessionInfo
@@ -406,6 +410,7 @@ export class AgentService {
       asked: ModelAndEffort
       canRename: boolean
       agentType: AgentTypeId | null
+      emblem: AgentEmblem
       talkAbout?: IssueKey
     }[] = [
       ...this.chats(projectId).map((session) => ({
@@ -419,7 +424,8 @@ export class AgentService {
         asked: store?.chatChoice(projectId, session.id) ?? { model: null, effort: null },
         canRename: true,
         // Every chat is a Generalist, also one started before the agent bar (#174).
-        agentType: 'general' as const
+        agentType: 'general' as const,
+        emblem: agentTypeEmblem('general')
       })),
       ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
         session,
@@ -427,7 +433,13 @@ export class AgentService {
         asked: { model: record.model, effort: record.effort },
         canRename: false,
         // Its name is its role already (#174).
-        agentType: null
+        agentType: null,
+        // A role of yours that is gone stays yours: each was started with one (decision 43).
+        emblem: roleEmblem({
+          name: record.role,
+          title: record.title,
+          builtIn: sourceOf(record.role) === 'built-in'
+        })
       })),
       ...this.talkSessions(projectId).map(({ record, session }) => ({
         session,
@@ -436,6 +448,7 @@ export class AgentService {
         canRename: false,
         // A talk is a chat about an issue, so a Generalist too (#174).
         agentType: 'general' as const,
+        emblem: agentTypeEmblem('general'),
         talkAbout: record.issueKey
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
@@ -443,7 +456,7 @@ export class AgentService {
     const stoppedAgents: AgentView[] = []
     const stops = store?.stopTimes(projectId)
     const done: DoneCandidate[] = []
-    for (const { session, label, asked, canRename, agentType, talkAbout } of listed) {
+    for (const { session, label, asked, canRename, agentType, emblem, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -467,12 +480,12 @@ export class AgentService {
         terminalId: this.attached.get(session.id) ?? null,
         stopped: stopped && !restarting,
         agentType,
+        emblem,
         ...this.modelView(session, asked),
         canChangeModel: true,
         ...(talkAbout ? { talkAbout } : {})
       })
     }
-    const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
     const trust =
       this.trust?.projectId === projectId
         ? {
@@ -482,7 +495,8 @@ export class AgentService {
           }
         : null
     const pairs = this.pairs(projectId).map((source) => {
-      const pair = this.pairView(source)
+      // The path's roles are built-in, the worker and the reviewer; yours may join it with #222.
+      const pair = this.pairView(source, (role) => sourceOf(role) !== 'yours')
       if (pair.status === 'done') {
         done.push({
           entry: { kind: 'pair', pairId: pair.pairId },
@@ -1188,7 +1202,7 @@ export class AgentService {
     }
   }
 
-  private pairView(pair: PairAgentsSource): PairAgentsView {
+  private pairView(pair: PairAgentsSource, builtIn: (role: string) => boolean): PairAgentsView {
     const sessionOf = (sessionId: string | null) =>
       sessionId ? this.sessions.find((candidate) => candidate.id === sessionId) : undefined
     const description = describePair({
@@ -1239,16 +1253,18 @@ export class AgentService {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
+        const label = agent.role.charAt(0).toUpperCase() + agent.role.slice(1)
         return [
           {
             sessionId: agent.sessionId,
             agentId: agent.id,
             name: session?.name ?? agent.id,
-            label: agent.role.charAt(0).toUpperCase() + agent.role.slice(1),
+            label,
             canRename: false,
             badge: described?.label ?? 'starting',
             // Its name is its role already (#174).
             agentType: null,
+            emblem: roleEmblem({ name: agent.role, title: label, builtIn: builtIn(agent.role) }),
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped: session?.status === null,
             ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, {

@@ -50,6 +50,7 @@ function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {
     terminalId: null,
     stopped: badge === 'stopped',
     agentType: 'general',
+    emblem: { id: 'generalist', letter: null, title: 'Generalist' },
     modelLine: null,
     asked: { model: null, effort: null },
     pendingChange: null,

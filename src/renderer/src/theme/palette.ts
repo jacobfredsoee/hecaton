@@ -72,7 +72,8 @@ export const TEXT_ON_FILLS = [
 
 /**
  * The app icon's purple tile, top and bottom: the background of an agent
- * type's icon in the agent bar (#131).
+ * type's icon in the agent bar (#131), and of the small emblem in front of an
+ * agent in the agents pane (#200).
  */
 export const EMBLEM_TILE = ['--emblem-tile-top', '--emblem-tile-bottom'] as const
 
@@ -108,6 +109,31 @@ export const EMBLEM_ON_TILE = [EMBLEM_MAIN, '--emblem-gold', EMBLEM_CUP.off] as 
  * the grey or gold cup. Each reaches 3:1 against it.
  */
 export const EMBLEM_INK_ON = [EMBLEM_MAIN, EMBLEM_CUP.off, EMBLEM_CUP.on] as const
+
+/**
+ * The letter on the emblem your own roles share (#200): the tile's purple on
+ * the cream shield. It is text, so it reaches 4.5:1 there (WCAG 1.4.3).
+ */
+export const EMBLEM_LETTER = { text: '--emblem-ink', on: EMBLEM_MAIN } as const
+
+/**
+ * The small emblem in front of an agent in the agents pane (#200): its tile is
+ * outlined in --border, as the emblem buttons are, and the outline stands
+ * apart from the row behind it at 3:1. A row has the pane's background, or
+ * --bg-selected once selected. A row under the pointer keeps its background,
+ * so these are the backgrounds it has then too.
+ */
+export const SMALL_EMBLEM = {
+  outline: '--border',
+  rows: ['--bg-pane', '--bg-selected']
+} as const
+
+/** What must be seen of the small emblem's tile: its outline on every row background. */
+export const SMALL_EMBLEM_RULES: readonly ContrastRule[] = SMALL_EMBLEM.rows.map((background) => ({
+  foreground: SMALL_EMBLEM.outline,
+  background,
+  minimum: LINE_MINIMUM
+}))
 
 /**
  * The project tabs across the top, drawn as folder tabs (#182). The strip
@@ -233,6 +259,8 @@ export const CONTRAST_RULES: readonly ContrastRule[] = [
     background,
     minimum: LINE_MINIMUM
   })),
+  { foreground: EMBLEM_LETTER.text, background: EMBLEM_LETTER.on, minimum: TEXT_MINIMUM },
+  ...SMALL_EMBLEM_RULES,
   // The turning ring drawn on an emblem's tile while it starts (#157).
   ...EMBLEM_TILE.map((background) => ({
     foreground: '--tile-ring',

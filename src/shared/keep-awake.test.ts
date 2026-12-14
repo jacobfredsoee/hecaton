@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_TYPES, EMBLEM_VIEW_BOX, type Emblem } from './agent-types'
+import { EMBLEM_VIEW_BOX, EMBLEMS, type Emblem } from './emblems'
 import {
   KEEP_AWAKE_CUP_PAINT,
   KEEP_AWAKE_EMBLEMS,
@@ -46,7 +46,7 @@ describe("the keep-awake toggle's emblem (#141, #154)", () => {
   ])(
     "is drawn %s as Generalist's emblem is: one picture in the same square, with no arms, and the same line widths",
     (_, emblem) => {
-      const generalist = AGENT_TYPES[0].icon
+      const generalist = EMBLEMS.generalist.large
       expect(emblem.viewBox).toBe(EMBLEM_VIEW_BOX)
       expect(emblem.viewBox).toBe(generalist.viewBox)
       expect(Object.keys(emblem).sort()).toEqual(['charge', 'viewBox'])

@@ -1,6 +1,7 @@
 // Agents as the main process and the window both see them.
 
 import { AGENT_TYPES, type AgentTypeId } from './agent-types'
+import type { AgentEmblem } from './emblems'
 import { pendingLine, type ModelAndEffort } from './models'
 
 /** The longest name you can give a chat, in characters (#115). */
@@ -61,6 +62,12 @@ export interface AgentView {
    * whose name already says its role.
    */
   agentType: AgentTypeId | null
+  /**
+   * Its small emblem, in front of its name in the agents pane (#200): its
+   * role's, the one your own roles share with the first letter of the role's
+   * title, or Generalist's for a chat or a talk. The main process decides it.
+   */
+  emblem: AgentEmblem
   /**
    * Its model line (#39, #103), for example "Opus 5.5, high effort": the model
    * and effort its status line reports, or until then the ones asked for,

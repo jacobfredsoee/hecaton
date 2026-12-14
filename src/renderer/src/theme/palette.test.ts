@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import appIcon from '../../../../build/icon.svg?raw'
-import { AGENT_TYPES } from '../../../shared/agent-types'
+import { EMBLEMS, type Emblem } from '../../../shared/emblems'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
 import styles from '../styles.css?raw'
 import { contrastRatio, parseHexColor, relativeLuminance } from './contrast'
@@ -9,6 +9,8 @@ import {
   APPEARANCE_SWITCH_RULES,
   CONTRAST_RULES,
   EMBLEM_CUP,
+  EMBLEM_INK_ON,
+  EMBLEM_LETTER,
   EMBLEM_MAIN,
   EMBLEM_NAME,
   EMBLEM_TILE,
@@ -17,6 +19,8 @@ import {
   PROJECT_TABS,
   PROJECT_TAB_RULES,
   SELECTED_MINIMUM,
+  SMALL_EMBLEM,
+  SMALL_EMBLEM_RULES,
   TEXT_MINIMUM,
   colorSchemes,
   colourVariableNames,
@@ -195,18 +199,24 @@ describe("the agent types' emblems (#131)", () => {
 
   it('have a colour in the stylesheet for every part the window draws', () => {
     const emblems = [
-      ...AGENT_TYPES.map((type) => type.icon),
+      ...Object.values(EMBLEMS).flatMap((sizes) => [sizes.large, sizes.small]),
       KEEP_AWAKE_EMBLEMS.on,
       KEEP_AWAKE_EMBLEMS.off
     ]
-    const paints = emblems
-      .flatMap((emblem) => emblem.charge.flatMap((shape) => [shape.fill, shape.line?.paint]))
-      .filter((paint) => paint !== undefined)
+    const paints = emblems.flatMap(paintsOf)
     // The tile and the hover glow are the same for every emblem.
     const used = [...EMBLEM_TILE, '--emblem-glow', ...paints.map((paint) => `--emblem-${paint}`)]
     for (const name of used) expect(variables.has(name), name).toBe(true)
   })
 })
+
+/** The paints an emblem is drawn in, its letter's included. */
+function paintsOf(emblem: Emblem): string[] {
+  return [
+    ...emblem.charge.flatMap((shape) => [shape.fill, shape.line?.paint]),
+    emblem.letter?.paint
+  ].filter((paint) => paint !== undefined)
+}
 
 /**
  * The value a rule of the stylesheet gives a property, found by the rule's
@@ -225,6 +235,115 @@ function declaration(css: string, selector: string, property: string): string | 
   }
   return null
 }
+
+describe('the emblems of the five roles and of your own roles, large and small (#200)', () => {
+  const modes = [
+    ['dark', variables],
+    ['light', lightPalette(styles)]
+  ] as const
+  const drawings = Object.entries(EMBLEMS).flatMap(([id, sizes]) => [
+    [`${id}, large`, sizes.large] as const,
+    [`${id}, small`, sizes.small] as const
+  ])
+  const variable = (paint: string): string => `--emblem-${paint}`
+
+  it.each(modes)(
+    'draw every colour of every drawing at 3:1 or more on the whole tile, but the purple, in %s mode',
+    (_mode, palette) => {
+      for (const [name, emblem] of drawings) {
+        for (const paint of paintsOf(emblem).filter((paint) => paint !== 'ink')) {
+          for (const tile of EMBLEM_TILE) {
+            expect(
+              contrastRatio(colourOf(palette, variable(paint)), colourOf(palette, tile)),
+              `${name}: ${paint} on ${tile}`
+            ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+          }
+        }
+      }
+    }
+  )
+
+  it.each(modes)(
+    'draw the purple only on their own fills, each at 3:1 or more under it, in %s mode',
+    (_mode, palette) => {
+      for (const [name, emblem] of drawings) {
+        if (!paintsOf(emblem).includes('ink')) continue
+        const fills = emblem.charge.flatMap((shape) =>
+          shape.fill && shape.fill !== 'ink' ? [variable(shape.fill)] : []
+        )
+        expect(fills.length, name).toBeGreaterThan(0)
+        for (const fill of fills) {
+          expect(EMBLEM_INK_ON, `${name}: ${fill}`).toContain(fill)
+          expect(
+            contrastRatio(colourOf(palette, '--emblem-ink'), colourOf(palette, fill)),
+            `${name}: the purple on ${fill}`
+          ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+        }
+      }
+    }
+  )
+
+  it.each(modes)(
+    'write the letter of your own roles at 4.5:1 or more on the shield, large and small, in %s mode',
+    (_mode, palette) => {
+      for (const emblem of [EMBLEMS.yours.large, EMBLEMS.yours.small]) {
+        const [shield] = emblem.charge
+        expect(variable(emblem.letter?.paint ?? '')).toBe(EMBLEM_LETTER.text)
+        expect(variable(shield?.fill ?? '')).toBe(EMBLEM_LETTER.on)
+      }
+      expect(
+        contrastRatio(colourOf(palette, EMBLEM_LETTER.text), colourOf(palette, EMBLEM_LETTER.on))
+      ).toBeGreaterThanOrEqual(TEXT_MINIMUM)
+    }
+  )
+
+  it.each(modes)(
+    'set the small tile apart from the pane, a selected row and a row under the pointer in %s mode',
+    (_mode, palette) => {
+      expect(contrastFailures(palette, SMALL_EMBLEM_RULES)).toEqual([])
+      // The tile itself is dark on the dark pane: its outline is what sets it apart.
+      for (const row of SMALL_EMBLEM.rows) {
+        expect(
+          contrastRatio(colourOf(palette, SMALL_EMBLEM.outline), colourOf(palette, row)),
+          row
+        ).toBeGreaterThanOrEqual(LINE_MINIMUM)
+      }
+    }
+  )
+
+  it('are among the rules every colour is held to', () => {
+    for (const rule of SMALL_EMBLEM_RULES) expect(CONTRAST_RULES).toContainEqual(rule)
+    expect(CONTRAST_RULES).toContainEqual({
+      foreground: EMBLEM_LETTER.text,
+      background: EMBLEM_LETTER.on,
+      minimum: TEXT_MINIMUM
+    })
+  })
+
+  it('take those colours in the stylesheet: the tile, its outline, and the rows behind it', () => {
+    const tile = `linear-gradient(var(${EMBLEM_TILE[0]}), var(${EMBLEM_TILE[1]}))`
+    expect(declaration(styles, '.agent-emblem', 'background')).toBe(tile)
+    expect(declaration(styles, '.agent-emblem', 'border')).toBe(
+      `1px solid var(${SMALL_EMBLEM.outline})`
+    )
+    expect(declaration(styles, '.pane', 'background')).toBe(`var(${SMALL_EMBLEM.rows[0]})`)
+    expect(declaration(styles, ".agent[data-selected='true']", 'background')).toBe(
+      `var(${SMALL_EMBLEM.rows[1]})`
+    )
+    // A row under the pointer keeps its background. One of its own would join SMALL_EMBLEM.rows.
+    expect(declaration(styles, '.agent:hover', 'background')).toBeNull()
+  })
+
+  it('fail when the outline is as faint as the quiet lines', () => {
+    for (const [mode, palette] of modes) {
+      const faint = new Map([
+        ...palette,
+        [SMALL_EMBLEM.outline, colourOf(palette, '--border-quiet')]
+      ])
+      expect(contrastFailures(faint, SMALL_EMBLEM_RULES), mode).not.toEqual([])
+    }
+  })
+})
 
 describe('the appearance switch under Keep awake (#163)', () => {
   const modes = [
