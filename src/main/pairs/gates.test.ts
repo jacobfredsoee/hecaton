@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockerView } from '../../shared/issues'
+import { ALL_GATES_ON } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary, CheckRun, PullRequestInfo, Review } from '../forge/forge'
 import { clockTime, computeGates, NO_CHECKS_WAIT_MS, type GatesInput } from './gates'
@@ -77,6 +78,7 @@ function input(change: Partial<GatesInput>): GatesInput {
     headSeenAt: NOW - 60 * 60_000,
     now: NOW,
     defaultBranch: 'main',
+    switches: ALL_GATES_ON,
     ...change
   }
 }
@@ -520,6 +522,163 @@ describe('computeGates', () => {
         undefined,
         undefined
       ])
+    })
+  })
+
+  describe('a switch per gate (#197)', () => {
+    const names = (change: Partial<GatesInput>) => computeGates(input(change)).map((g) => g.name)
+    const on = { approved: true, checks: true, blockers: true, mainHealthy: true }
+
+    it('keeps all four gates, as before, with every switch on', () => {
+      expect(names({ switches: on })).toEqual(['approved', 'checks', 'blockers', 'main-healthy'])
+    })
+
+    it('leaves out each gate that is off, also one that would be closed', () => {
+      const closedEverywhere: Partial<GatesInput> = {
+        events: [verdict('request-changes', HEAD)],
+        blockers: [{ key: 'o/app#5', url: '', state: 'open', unreadable: false }],
+        pipeline: { status: 'failed', headSha: 'a', url: 'u' }
+      }
+      expect(names({ ...closedEverywhere, switches: { ...on, approved: false } })).toEqual([
+        'checks',
+        'blockers',
+        'main-healthy'
+      ])
+      expect(names({ ...closedEverywhere, switches: { ...on, blockers: false } })).toEqual([
+        'approved',
+        'checks',
+        'main-healthy'
+      ])
+      expect(names({ ...closedEverywhere, switches: { ...on, mainHealthy: false } })).toEqual([
+        'approved',
+        'checks',
+        'blockers'
+      ])
+      expect(
+        computeGates(
+          input({
+            ...closedEverywhere,
+            switches: { approved: false, checks: true, blockers: false, mainHealthy: false }
+          })
+        )
+      ).toEqual([
+        {
+          name: 'checks',
+          label: 'Checks',
+          open: true,
+          reason: 'All 2 required checks passed, and there are no conflicts.'
+        }
+      ])
+    })
+
+    it('needs no verdict with Approved off, also while changes are requested or none is given', () => {
+      for (const events of [[], [verdict('request-changes', HEAD)], [verdict('approve', OLD)]]) {
+        const gates = computeGates(input({ events, switches: { ...on, approved: false } }))
+        expect(gates.every((gate) => gate.open)).toBe(true)
+      }
+    })
+
+    describe('Checks off: Conflicts in its place', () => {
+      const off = { ...on, checks: false }
+      const failed: ChecksSummary = {
+        summary: 'failed',
+        requiredOnly: true,
+        checks: [run('Checks', 'fail')]
+      }
+
+      it('is open with no conflicts, whatever the checks say, and does not read them', () => {
+        for (const checks of [passed, failed, null]) {
+          expect(computeGates(input({ checks, switches: off }))[1]).toEqual({
+            name: 'conflicts',
+            label: 'Conflicts',
+            open: true,
+            reason: 'No conflicts with main.'
+          })
+        }
+        expect(gateOf('conflicts', { switches: off, defaultBranch: 'trunk' })).toEqual({
+          open: true,
+          reason: 'No conflicts with trunk.'
+        })
+      })
+
+      it('does not wait five minutes for a head commit with no checks', () => {
+        const none: ChecksSummary = { summary: 'none', requiredOnly: false, checks: [] }
+        expect(gateOf('conflicts', { checks: none, headSeenAt: NOW, switches: off })).toEqual({
+          open: true,
+          reason: 'No conflicts with main.'
+        })
+      })
+
+      it.each([
+        [
+          'a conflict',
+          { ...pr, conflicts: 'conflicting' as const },
+          'The pull request has conflicts.'
+        ],
+        [
+          'GitHub still working out whether there is one',
+          { ...pr, conflicts: 'unknown' as const },
+          'GitHub is still working out whether the pull request has conflicts.'
+        ],
+        ['a draft', { ...pr, draft: true }, 'PR #12 is a draft.'],
+        ['a closed pull request', { ...pr, state: 'closed' as const }, 'PR #12 is closed.'],
+        ['a merged pull request', { ...pr, state: 'merged' as const }, 'PR #12 is merged.'],
+        ['no pull request', null, 'No pull request yet.'],
+        [
+          'one that could not be read',
+          { number: 12, unreadable: true as const },
+          'PR #12 could not be read.'
+        ]
+      ])('still stops the merge on %s', (_, pullRequest, reason) => {
+        expect(gateOf('conflicts', { pullRequest, checks: passed, switches: off })).toEqual({
+          open: false,
+          reason
+        })
+      })
+
+      it('waits for conflicts, and marks what GitHub is still working out as in progress', () => {
+        const gates = computeGates(
+          input({ pullRequest: { ...pr, conflicts: 'unknown' }, switches: off })
+        )
+        expect(gates[1]).toMatchObject({ inProgress: true, waitingFor: ['conflicts'] })
+        const conflicting = computeGates(
+          input({ pullRequest: { ...pr, conflicts: 'conflicting' }, switches: off })
+        )
+        expect(conflicting[1]?.inProgress).toBeUndefined()
+      })
+    })
+
+    describe('nobody in the team gives approvals, with Approved on', () => {
+      const workerOnly = [{ id: 'worker-1', role: 'worker', approvalCounts: false }]
+      const yours = {
+        name: 'approved',
+        label: 'Approved',
+        open: true,
+        reason: 'Nobody in this team gives approvals. Your click on Merge is the approval.'
+      }
+
+      it('is open: your click on Merge is the approval', () => {
+        expect(computeGates(input({ agents: workerOnly, events: [] }))[0]).toEqual(yours)
+      })
+
+      it('is the same with a review account, which it does not read', () => {
+        expect(
+          computeGates(
+            input({
+              agents: workerOnly,
+              events: [],
+              review: { kind: 'review-account', account: 'hansi-bot' },
+              reviews: null
+            })
+          )[0]
+        ).toEqual(yours)
+      })
+
+      it('is left out with Approved off', () => {
+        expect(
+          names({ agents: workerOnly, events: [], switches: { ...on, approved: false } })
+        ).toEqual(['checks', 'blockers', 'main-healthy'])
+      })
     })
   })
 })

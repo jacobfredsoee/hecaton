@@ -17,6 +17,7 @@ function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): Library
     model: null,
     effort: null,
     skills: [],
+    approvalCounts: false,
     source: 'yours',
     ...change
   }

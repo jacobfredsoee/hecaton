@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import type { ProjectSettings } from '../../shared/projects'
+import { ALL_GATES_ON, type ProjectSettings } from '../../shared/projects'
 import { checkSettings, checkTokenFile, type FileCheck, type SettingsInput } from './settings'
 
 const DEFAULTS: ProjectSettings = {
@@ -15,7 +15,8 @@ const DEFAULTS: ProjectSettings = {
   roleModels: {},
   roleEfforts: {},
   rolesOn: {},
-  roleSkills: {}
+  roleSkills: {},
+  gates: ALL_GATES_ON
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -182,6 +183,40 @@ describe('checkSettings', () => {
         ok: false,
         warnings: {},
         errors: { rolesOn: '"Not A Role" is not a role name.' }
+      })
+    })
+  })
+
+  describe('the switch per merge gate (#197)', () => {
+    it('has every gate on by default', () => {
+      expect(DEFAULTS.gates).toEqual({
+        approved: true,
+        checks: true,
+        blockers: true,
+        mainHealthy: true
+      })
+    })
+
+    it('keeps each gate on or off', () => {
+      const gates = { approved: false, checks: true, blockers: false, mainHealthy: true }
+      expect(checkSettings({ ...DEFAULTS, gates }, privateFile)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: { ...DEFAULTS, gates }
+      })
+    })
+
+    it('reads no switches as every gate on, and a gate left out as on', () => {
+      const saved: SettingsInput = { ...DEFAULTS }
+      delete saved.gates
+      expect(checkSettings(saved, privateFile)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: DEFAULTS
+      })
+      expect(checkSettings({ ...DEFAULTS, gates: { checks: false } }, privateFile)).toMatchObject({
+        ok: true,
+        settings: { gates: { approved: true, checks: false, blockers: true, mainHealthy: true } }
       })
     })
   })

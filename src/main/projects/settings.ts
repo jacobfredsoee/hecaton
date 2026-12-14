@@ -4,7 +4,13 @@
 import { statSync } from 'node:fs'
 import { effortProblem, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
-import type { MergeMethod, ProjectSettings, SettingsField } from '../../shared/projects'
+import {
+  ALL_GATES_ON,
+  type GateSwitches,
+  type MergeMethod,
+  type ProjectSettings,
+  type SettingsField
+} from '../../shared/projects'
 import { ROLE_NAME, SKILL_NAME } from '../roles/format'
 
 /** What is known about the token file, without reading it. */
@@ -28,13 +34,18 @@ export type SettingsCheck =
 
 /**
  * Settings as the window sends them: an effort is any text until it is
- * checked. A project saved before #195 has no switches, which is all defaults,
- * and one saved before #196 has no more skills.
+ * checked. A project saved before #195 has no role switches, which is all
+ * defaults, one saved before #196 has no more skills, and one saved before
+ * #197 no gate switches, which is every gate on.
  */
-export type SettingsInput = Omit<ProjectSettings, 'roleEfforts' | 'rolesOn' | 'roleSkills'> & {
+export type SettingsInput = Omit<
+  ProjectSettings,
+  'roleEfforts' | 'rolesOn' | 'roleSkills' | 'gates'
+> & {
   roleEfforts?: Readonly<Record<string, string>>
   rolesOn?: Readonly<Record<string, boolean>>
   roleSkills?: Readonly<Record<string, readonly string[]>>
+  gates?: Readonly<Partial<GateSwitches>>
 }
 
 const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
@@ -184,7 +195,8 @@ export function checkSettings(
       roleModels,
       roleEfforts,
       rolesOn,
-      roleSkills
+      roleSkills,
+      gates: gateSwitches(input.gates)
     }
   }
 }
@@ -201,6 +213,17 @@ function checkMoreSkills(raw: readonly string[], own: readonly string[]): string
     if (!names.includes(name) && !own.includes(name)) names.push(name)
   }
   return names.length > MAX_MORE_SKILLS ? `At most ${MAX_MORE_SKILLS} more skills per role.` : names
+}
+
+/** The gate switches as sent, each gate left out being on (#197). */
+function gateSwitches(sent: SettingsInput['gates']): GateSwitches {
+  const on = (gate: keyof GateSwitches): boolean => sent?.[gate] ?? ALL_GATES_ON[gate]
+  return {
+    approved: on('approved'),
+    checks: on('checks'),
+    blockers: on('blockers'),
+    mainHealthy: on('mainHealthy')
+  }
 }
 
 /** Checks the token file with stat only. Its contents are never read. */

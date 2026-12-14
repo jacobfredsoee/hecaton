@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileS
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { ALL_GATES_ON } from '../../shared/projects'
 import type { Discovery } from './discovery'
 import { projectRoles, type LibraryRole } from './roles'
 import { ProjectIndexError, ProjectStore, UnknownProjectError } from './store'
@@ -22,7 +23,7 @@ function discovery(owner: string, name: string): Discovery {
 }
 
 /** The facts of a library role that the switches do not read. */
-const facts = { description: 'A role', model: null, effort: null }
+const facts = { description: 'A role', model: null, effort: null, approvalCounts: false }
 
 function store(options: { discover?: (folder: string) => Promise<Discovery> } = {}) {
   const onChange = vi.fn()
@@ -67,7 +68,9 @@ describe('ProjectStore', () => {
       // Nothing saved per role: the worker and the reviewer are on by default (#195).
       rolesOn: {},
       // No more skills for any role (#196).
-      roleSkills: {}
+      roleSkills: {},
+      // Every merge gate on (#197).
+      gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -248,7 +251,7 @@ describe('ProjectStore', () => {
     await projects.load()
     expect(log).not.toHaveBeenCalled()
     const { settings } = projects.project('old')
-    expect(settings).toEqual({ ...stored, rolesOn: {}, roleSkills: {} })
+    expect(settings).toEqual({ ...stored, rolesOn: {}, roleSkills: {}, gates: ALL_GATES_ON })
     const library: LibraryRole[] = [
       { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
       {
@@ -266,6 +269,76 @@ describe('ProjectStore', () => {
       { name: 'reviewer', on: true },
       { name: 'researcher', on: false }
     ])
+  })
+
+  it('loads a project saved before the gate switches with every gate on (#197)', async () => {
+    const stored = {
+      pairsAtOnce: 1,
+      autoMerge: true,
+      mergeMethod: 'squash',
+      firstPairUsesMainCheckout: false,
+      hiddenLabels: [],
+      maxRounds: 3,
+      roleModels: {},
+      roleEfforts: {},
+      rolesOn: {}
+    }
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: stored }]
+      })
+    )
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.project('old').settings).toEqual({
+      ...stored,
+      roleSkills: {},
+      gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
+    })
+  })
+
+  it('fills in a gate missing from a saved project as on (#197)', async () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [
+          {
+            id: 'old',
+            name: 'old',
+            baseFolder: '/code/old',
+            settings: { gates: { checks: false } }
+          }
+        ]
+      })
+    )
+    const { projects } = store()
+    await projects.load()
+    expect(projects.project('old').settings.gates).toEqual({
+      approved: true,
+      checks: false,
+      blockers: true,
+      mainHealthy: true
+    })
+  })
+
+  it('keeps the gate switches per project across a restart (#197)', async () => {
+    const { projects: first } = store()
+    await first.add('/code/one')
+    await first.add('/code/two')
+    const settings = first.project('one').settings
+    const gates = { approved: false, checks: false, blockers: true, mainHealthy: false }
+    await first.updateSettings('one', { ...settings, gates })
+
+    const second = store().projects
+    await second.load()
+    expect(second.project('one').settings.gates).toEqual(gates)
+    expect(second.project('two').settings.gates).toEqual(ALL_GATES_ON)
   })
 
   it('keeps the role switches per project across a restart (#195)', async () => {
@@ -390,7 +463,8 @@ describe('ProjectStore', () => {
       roleModels: {},
       roleEfforts: {},
       rolesOn: { researcher: true },
-      roleSkills: { worker: ['ui-components-preference'] }
+      roleSkills: { worker: ['ui-components-preference'] },
+      gates: { approved: true, checks: false, blockers: true, mainHealthy: true }
     }
     writeFileSync(
       file,

@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { whoApproves } from '../../../shared/approval'
 import type { Effort } from '../../../shared/effort'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
 import type {
+  GateSwitches,
   InvalidRoleFile,
   MergeMethod,
   ProjectSettings,
@@ -31,9 +33,39 @@ interface Form {
   rolesOn: Record<string, boolean>
   /** More skills per role, comma-separated as typed (#196). */
   roleSkills: Record<string, string>
+  /** Whether each merge gate is on (#197). */
+  gates: GateSwitches
 }
 
 type Messages = Partial<Record<SettingsField, string>>
+
+/** The merge gates' switches (#197), each with what off means. */
+const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] = [
+  {
+    key: 'approved',
+    label: 'Approved',
+    off: 'Off: a pull request can merge without an approval, also while a reviewer still reviews it or has asked for changes.'
+  },
+  {
+    key: 'checks',
+    label: 'Checks',
+    off: 'Off: checks are not waited for. A conflict still stops the merge.'
+  },
+  {
+    key: 'blockers',
+    label: 'Blockers',
+    off: 'Off: open "Blocked by" issues do not stop the merge.'
+  },
+  {
+    key: 'mainHealthy',
+    label: 'Main healthy',
+    off: "Off: the default branch's latest run is not looked at."
+  }
+]
+
+/** Under Auto-merge by default when a new team's approval would be your click on Merge (#197). */
+const AUTO_MERGE_NOT_OFFERED =
+  'Not offered: no role in this project gives approvals, so your click on Merge is the approval. Switch the Approved gate off to let pull requests merge by themselves.'
 
 function toForm(settings: ProjectSettings): Form {
   return {
@@ -50,7 +82,8 @@ function toForm(settings: ProjectSettings): Form {
     rolesOn: { ...settings.rolesOn },
     roleSkills: Object.fromEntries(
       Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
-    )
+    ),
+    gates: { ...settings.gates }
   }
 }
 
@@ -83,7 +116,8 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name))),
     roleSkills: Object.fromEntries(
       Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
-    )
+    ),
+    gates: form.gates
   }
 }
 
@@ -108,6 +142,7 @@ export function SettingsDialog({
   const [failure, setFailure] = useState<string | null>(null)
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
+  const [newTeamApprovers, setNewTeamApprovers] = useState(0)
 
   useEffect(() => {
     let current = true
@@ -118,6 +153,7 @@ export function SettingsDialog({
         setWarnings(result.value.warnings)
         setRoles(result.value.roles)
         setInvalidRoles(result.value.invalidRoles)
+        setNewTeamApprovers(result.value.newTeamApprovers)
       } else {
         setFailure(result.error.message)
       }
@@ -175,6 +211,12 @@ export function SettingsDialog({
     </div>
   )
 
+  // Asked with the switch as it is now, saved or not (#197). A saved "on" is
+  // kept and not used.
+  const autoMergeOffered =
+    form === null ||
+    whoApproves({ approvedGate: form.gates.approved, approvers: newTeamApprovers }) !== 'you'
+
   // The more skills error shows in its role's row, or under the rows when no row has it.
   const skillsErrorRole =
     errors.roleSkills !== undefined && roles.some((role) => role.name === errorRoles.roleSkills)
@@ -208,12 +250,21 @@ export function SettingsDialog({
             {field(
               'autoMerge',
               'Auto-merge by default',
-              <input
-                id="setting-autoMerge"
-                type="checkbox"
-                checked={form.autoMerge}
-                onChange={(event) => update('autoMerge', event.target.checked)}
-              />
+              <>
+                <input
+                  id="setting-autoMerge"
+                  type="checkbox"
+                  checked={autoMergeOffered && form.autoMerge}
+                  disabled={!autoMergeOffered}
+                  aria-describedby={autoMergeOffered ? undefined : 'setting-autoMerge-note'}
+                  onChange={(event) => update('autoMerge', event.target.checked)}
+                />
+                {autoMergeOffered ? null : (
+                  <p className="settings-field-note" id="setting-autoMerge-note">
+                    {AUTO_MERGE_NOT_OFFERED}
+                  </p>
+                )}
+              </>
             )}
             {field(
               'mergeMethod',
@@ -279,6 +330,36 @@ export function SettingsDialog({
                 onChange={(event) => update('maxRounds', event.target.value)}
               />
             )}
+            <fieldset className="settings-gates" aria-describedby="settings-gates-note">
+              <legend>Merge gates</legend>
+              {GATES.map((gate) => {
+                const switchId = `setting-gate-${gate.key}`
+                return (
+                  <div key={gate.key} className="settings-gate">
+                    <div className="settings-role-head">
+                      {/* A switch: a screen reader says "Checks, on" or "Checks, off". */}
+                      <input
+                        id={switchId}
+                        type="checkbox"
+                        role="switch"
+                        checked={form.gates[gate.key]}
+                        aria-describedby={`${switchId}-off`}
+                        onChange={(event) =>
+                          update('gates', { ...form.gates, [gate.key]: event.target.checked })
+                        }
+                      />
+                      <label htmlFor={switchId}>{gate.label}</label>
+                    </div>
+                    <p className="settings-role-description" id={`${switchId}-off`}>
+                      {gate.off}
+                    </p>
+                  </div>
+                )
+              })}
+              <p className="settings-note" id="settings-gates-note">
+                Gate switches apply at once, also to pairs that are running.
+              </p>
+            </fieldset>
             <fieldset
               className="settings-roles"
               aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message setting-roleSkills-message"

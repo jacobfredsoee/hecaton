@@ -36,7 +36,8 @@ function pair(
     },
     attention: null,
     merge: null,
-    autoMerge: false
+    autoMerge: false,
+    approver: 'team'
   }
 }
 

@@ -29,7 +29,16 @@ export const settingsSchema = z.object({
   // later changes no project's saved settings.
   rolesOn: z.record(z.string(), z.boolean()).default({}),
   // More skills per role (#196). A project saved before has none.
-  roleSkills: z.record(z.string(), z.array(z.string())).default({})
+  roleSkills: z.record(z.string(), z.array(z.string())).default({}),
+  // A project saved before #197 has every merge gate on.
+  gates: z
+    .object({
+      approved: z.boolean().default(true),
+      checks: z.boolean().default(true),
+      blockers: z.boolean().default(true),
+      mainHealthy: z.boolean().default(true)
+    })
+    .prefault({})
 })
 
 export type { ProjectSettings }

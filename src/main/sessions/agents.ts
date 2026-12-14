@@ -183,6 +183,8 @@ export interface PairAgentsSource {
   attention: PairAgentsView['attention']
   merge: PairAgentsView['merge']
   autoMerge: boolean
+  /** Who approves its pull request, from `whoApproves` (#197). */
+  approver: PairAgentsView['approver']
 }
 
 export interface AgentServiceOptions {
@@ -1243,7 +1245,8 @@ export class AgentService {
         pair.status === 'running' || pair.status === 'merged'
           ? {
               gates: pair.merge?.gates ?? null,
-              autoMerge: pair.autoMerge,
+              // The app never merges a team you approve by itself (#197).
+              autoMerge: pair.autoMerge && pair.approver !== 'you',
               held: pair.attention !== null,
               merging: pair.merge?.merging === true,
               merged: pair.status === 'merged'
@@ -1262,6 +1265,7 @@ export class AgentService {
       attention: pair.attention,
       merge: pair.merge,
       autoMerge: pair.autoMerge,
+      approver: pair.approver,
       agents: pair.agents.flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)

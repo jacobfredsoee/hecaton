@@ -1,12 +1,19 @@
 // Step 6 of the reconciler (design sections 11 and 15). Pure: whether a pair
-// with auto-merge on is to be merged now. Never past a closed gate, and never a
-// pair that needs you, hit the round limit, failed or was stopped.
+// with auto-merge on is to be merged now. Never past a closed gate, never a
+// pair whose approval is your click on Merge (#197), and never a pair that
+// needs you, hit the round limit, failed or was stopped.
 
+import type { Approver } from '../../shared/approval'
 import type { Gate, PairAttention, PairDescription, PairStatus } from '../../shared/pairs'
+
+/** Why a team where nobody gives approvals is never merged by the app (#197). */
+export const NO_AUTO_MERGE = 'No auto-merge: your click on Merge is the approval.'
 
 export interface AutoMergeState {
   /** The pair's own switch. */
   autoMerge: boolean
+  /** Who approves the pair's pull request, from `whoApproves` (#197). */
+  approver: Approver
   status: PairStatus
   attention: PairAttention | null
   description: PairDescription
@@ -32,6 +39,8 @@ export function needsYouPhase(phase: PairDescription['phase']): boolean {
 export function decideAutoMerge(state: AutoMergeState): AutoMergeDecision {
   const hold = (reason: string): AutoMergeDecision => ({ merge: false, reason })
   if (!state.autoMerge) return hold('Auto-merge is off.')
+  // Also when its record says auto-merge is on.
+  if (state.approver === 'you') return hold(NO_AUTO_MERGE)
   if (state.status !== 'running') return hold(`The pair is ${state.status}.`)
   if (state.attention) return hold(state.attention.message)
   const phase = HOLDING[state.description.phase]

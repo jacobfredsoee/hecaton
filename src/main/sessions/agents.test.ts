@@ -380,7 +380,8 @@ describe('AgentService', () => {
             maxRounds: 3,
             attention: null,
             merge: null,
-            autoMerge: false
+            autoMerge: false,
+            approver: 'team' as const
           }
         ]
       })
@@ -464,7 +465,8 @@ describe('AgentService', () => {
       maxRounds: 3,
       attention: null,
       merge: { pullRequest: null, gates: [gate('approved', true), gate('checks', false)] },
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     }
     const service = new AgentService({
       runner,
@@ -486,6 +488,11 @@ describe('AgentService', () => {
     expect(shown()).toEqual(Array(3).fill('ready to merge'))
     source.autoMerge = true
     expect(shown()).toEqual(Array(3).fill('merging'))
+    // A team you approve is never merged by itself (#197): it waits for your click.
+    source.approver = 'you'
+    expect(shown()).toEqual(Array(3).fill('ready to merge'))
+    expect(service.view('app').pairs[0]?.approver).toBe('you')
+    source.approver = 'team'
     source.status = 'merged'
     expect(shown()).toEqual(Array(3).fill('merged'))
     // A stopped pair is not on its way to a merge: as before.
@@ -521,7 +528,8 @@ describe('AgentService', () => {
       maxRounds: 3,
       attention: null,
       merge: null,
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     }
     const yours: { roles: LoadedRole[]; invalid: [] } = { roles: [], invalid: [] }
     const service = new AgentService({
@@ -594,7 +602,8 @@ describe('AgentService', () => {
             maxRounds: 3,
             attention: null,
             merge: null,
-            autoMerge: false
+            autoMerge: false,
+            approver: 'team' as const
           }
         ]
       })
@@ -1167,7 +1176,8 @@ You plan for {{project}}.
         maxRounds: 3,
         attention: null,
         merge: null,
-        autoMerge: false
+        autoMerge: false,
+        approver: 'team' as const
       })
       await service.selectProject('app')
       await service.refresh()
@@ -2127,7 +2137,8 @@ describe('Done (#150)', () => {
       maxRounds: 3,
       attention: null,
       merge: null,
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     })
     const service = new AgentService({
       runner,

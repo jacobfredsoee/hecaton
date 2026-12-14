@@ -43,6 +43,26 @@ import type { ModelAndEffort } from './models'
 
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
+/**
+ * Whether each merge gate of design section 15 is on in a project (#197). A
+ * gate that is off is left out, for the Merge button and for auto-merge alike;
+ * a gate that is on can still not be bypassed.
+ */
+export interface GateSwitches {
+  approved: boolean
+  checks: boolean
+  blockers: boolean
+  mainHealthy: boolean
+}
+
+/** Every gate on: a new project, and one saved before #197. */
+export const ALL_GATES_ON: Readonly<GateSwitches> = {
+  approved: true,
+  checks: true,
+  blockers: true,
+  mainHealthy: true
+}
+
 /** A project's settings: design section 6. */
 export interface ProjectSettings {
   pairsAtOnce: number
@@ -79,6 +99,8 @@ export interface ProjectSettings {
    * adds; a role left out has its own skills alone.
    */
   roleSkills: Record<string, string[]>
+  /** Whether each merge gate is on in this project (#197). All on by default. */
+  gates: GateSwitches
 }
 
 /** Where a role comes from: shipped with the app, or a file in your roles folder. */

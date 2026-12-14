@@ -28,6 +28,28 @@ function input(change: Partial<StuckInput> = {}): StuckInput {
 }
 
 describe('decideStuck', () => {
+  it('is never stuck on a gate the project has off (#197)', () => {
+    // Checks off: its failed checks are not in the list, and Conflicts is open.
+    const conflicts = (open: boolean): Gate => ({
+      name: 'conflicts',
+      label: 'Conflicts',
+      open,
+      reason: open ? 'No conflicts with main.' : 'The pull request has conflicts.'
+    })
+    const withoutChecks = (open: boolean) => [
+      { gate: gate('approved', true), closedSince: null },
+      { gate: conflicts(open), closedSince: open ? null : NOW - 20 * MINUTE },
+      { gate: gate('blockers', true), closedSince: null }
+    ]
+    expect(decideStuck(input({ gates: withoutChecks(true) }))).toBeNull()
+    expect(decideStuck(input({ gates: withoutChecks(false) }))).toEqual({
+      gate: 'conflicts',
+      label: 'Conflicts',
+      reason: 'The pull request has conflicts.',
+      since: NOW - 10 * MINUTE
+    })
+  })
+
   it('is stuck when every agent is idle, the pull request is open, and a gate is closed with nobody acting', () => {
     expect(decideStuck(input())).toEqual({
       gate: 'checks',
