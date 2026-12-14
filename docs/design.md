@@ -2004,6 +2004,24 @@ by dragging their inner edge (#75). The terminal takes what is left.
   is resized, but not on every pointer move: it waits until the drag ends, or
   the key is released, so the program in it gets one resize per drag.
 
+**A terminal shown again (#188).** A hidden terminal keeps its output, and its
+scrollbar works again when it is shown.
+
+- A hidden terminal is not fitted. It fits its pane once xterm sees it on
+  screen again, not before: xterm draws nothing while a terminal is off screen
+  and takes a size it gets meanwhile only later.
+- Then its scrollbar is brought up to date: as tall as the screen, as long as
+  the output, the thumb on the lines the view shows. The view stays where it
+  was. A terminal that followed its output still follows it, with the thumb at
+  the bottom.
+- This also covers a new xterm sized while hidden, as the window makes for a
+  project's terminals when the project is selected again.
+- xterm 6.0.0 does not update its scrollbar after a hidden terminal is resized:
+  the thumb kept the old height and sat at the top, and dragging it did not
+  scroll. It has no public way to do it, so `syncScrollbar` in
+  `terminals/registry.ts` reaches into xterm, and does nothing if that changes.
+  The e2e test `scrollbar.spec.ts` would then fail.
+
 **Shift+Enter starts a new line (#147).** In every terminal in the app,
 Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
 such as fish, and Enter sends the message. xterm sends a plain carriage return
@@ -2372,6 +2390,12 @@ The window contains terminals that run as you, so:
   text on a level, no look of the system's, the same inset and room on the
   right, and an arrow of the same size, place and colour, which a click goes
   through to the field.
+  `e2e/scrollbar.spec.ts` shows a terminal again after it was hidden (#188):
+  a chat whose xterm was made again while hidden behind another chat, after a
+  switch to another project and back, and a terminal whose window got smaller
+  while it was hidden. In both the view follows the output with the thumb at
+  the bottom, and dragging the thumb scrolls it; in the chat a click on the
+  track does too.
   Playwright would make every page light on its own, whatever the app says,
   so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
   decides, as it does outside tests.

@@ -9,7 +9,8 @@
 // keys (#127). Keys go to the program as xterm sends them, except Shift+Enter,
 // which sends a new line instead of a carriage return (#147, keys.ts). Each
 // xterm takes the light or dark terminal theme as the window is light or dark,
-// and every open one switches at once when that changes (#157).
+// and every open one switches at once when that changes (#157). A terminal
+// shown again gets its scrollbar brought up to date (#188, syncScrollbar).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
@@ -137,6 +138,36 @@ export function createTerminalInstance(id: string): TerminalInstance {
 
 export function getTerminalInstance(id: string): TerminalInstance | undefined {
   return instances.get(id)
+}
+
+/** The part of xterm 6.0.0's scrollbar (its `Viewport`) that `syncScrollbar` uses. */
+interface XtermViewport {
+  _latestYDisp?: number
+  queueSync(): void
+}
+
+/**
+ * Brings a terminal's scrollbar up to date on the next frame: its height from
+ * the screen, its length from the buffer, and its thumb on the line the view
+ * shows. The view does not move. Call it when the terminal is on screen again.
+ *
+ * A workaround for xterm 6.0.0 (#188). xterm pauses the renderer of a terminal
+ * that is off screen, and a resize it gets meanwhile reaches the renderer only
+ * later. The scrollbar takes the screen's height from the renderer whenever the
+ * buffer scrolls or resizes, and nothing updates it once the renderer has
+ * caught up. So a terminal resized while hidden, such as a new xterm sized for
+ * its replay, kept a scrollbar for another height: its thumb stayed at the top
+ * and dragging it did not scroll. xterm has no public way to sync the
+ * scrollbar, so this reaches into it, and does nothing if that changes.
+ */
+export function syncScrollbar(terminal: Terminal): void {
+  const core = (terminal as unknown as { _core?: { _viewport?: Partial<XtermViewport> } })._core
+  const viewport = core?._viewport
+  if (!viewport || typeof viewport.queueSync !== 'function') return
+  // The sync puts the thumb on the view's line only when it has no line of its
+  // own to keep, as it does after a scroll it made itself.
+  viewport._latestYDisp = undefined
+  viewport.queueSync()
 }
 
 export function disposeTerminalInstance(id: string): void {
