@@ -260,8 +260,8 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Work only inside \`/Users/me/code/memini/.claude/worktrees/hecaton-1\`. Every other folder is read-only to you.
 
-3. Implement it, following the repo's conventions in its \`CLAUDE.md\` and your
-   memory. Before you push, run the repo's pre-PR checks, and report it:
+3. Implement the issue the way the \`hecaton:implementing\` skill says. Before
+   you push, run the repo's pre-PR checks, and report it:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef checks
@@ -352,5 +352,10 @@ If it fails, it says what to fix. Fix it and run it again.
 
   \`\`\`sh
   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef failed --reason "<one line>"
-  \`\`\`"
+  \`\`\`
+
+## Skills
+
+This role uses these Claude Code skills: \`hecaton:implementing\`.
+Load each of them with the Skill tool before you start, and follow them where they apply."
 `;

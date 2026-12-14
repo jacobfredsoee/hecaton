@@ -1579,17 +1579,23 @@ describe("PairService: a project's more skills for a role (#196)", () => {
   /** The brief file an agent of the pair was started with. */
   const brief = (agent: string): string =>
     readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
+  /** Whether a brief file ends with the skills paragraph naming exactly these skills. */
+  const endsWithSkills = (agent: string, skills: string[]): boolean =>
+    brief(agent).endsWith(`\n\n${skillsParagraph(skills)}\n`)
 
-  it("ends each agent's brief with its own role's list, and the reviewer never gets the worker's", async () => {
+  it("ends each agent's brief with its own role's skills, then the project's, and the reviewer never gets the worker's", async () => {
+    // The built-in worker has a skill of its own (#203); the reviewer has none.
+    expect(roles.find((role) => role.name === 'worker')?.skills).toEqual(['hecaton:implementing'])
+    expect(roles.find((role) => role.name === 'reviewer')?.skills).toEqual([])
     settings.roleSkills = { worker: ['ui-components-preference'] }
     await inReview()
     expect(runner.started.map((start) => start.name)).toEqual([
       'hecaton-p-3-worker',
       'hecaton-p-3-reviewer'
     ])
-    expect(
-      brief('worker-1').endsWith(`\n\n${skillsParagraph(['ui-components-preference'])}\n`)
-    ).toBe(true)
+    expect(endsWithSkills('worker-1', ['hecaton:implementing', 'ui-components-preference'])).toBe(
+      true
+    )
     expect(brief('reviewer-1')).not.toContain('## Skills')
     expect(brief('reviewer-1')).not.toContain('ui-components-preference')
   })
@@ -1597,13 +1603,13 @@ describe("PairService: a project's more skills for a role (#196)", () => {
   it('gives the reviewer the more skills saved for the reviewer', async () => {
     settings.roleSkills = { worker: ['ui-components-preference'], reviewer: ['code-review'] }
     await inReview()
-    expect(brief('reviewer-1').endsWith(`\n\n${skillsParagraph(['code-review'])}\n`)).toBe(true)
+    expect(endsWithSkills('reviewer-1', ['code-review'])).toBe(true)
     expect(brief('reviewer-1')).not.toContain('ui-components-preference')
   })
 
-  it('has no skills paragraph in a project with no more skills', async () => {
+  it("names only a role's own skills in a project with no more skills, and has no paragraph for a role with neither", async () => {
     await inReview()
-    expect(brief('worker-1')).not.toContain('## Skills')
+    expect(endsWithSkills('worker-1', ['hecaton:implementing'])).toBe(true)
     expect(brief('reviewer-1')).not.toContain('## Skills')
   })
 
@@ -1621,7 +1627,7 @@ describe("PairService: a project's more skills for a role (#196)", () => {
       how: 'started'
     })
     expect(runner.started.at(-1)?.name).toBe('hecaton-p-3-worker')
-    expect(brief('worker-1').endsWith(`\n\n${skillsParagraph(['tdd'])}\n`)).toBe(true)
+    expect(endsWithSkills('worker-1', ['hecaton:implementing', 'tdd'])).toBe(true)
     expect(brief('worker-1')).not.toContain('ui-components-preference')
   })
 })

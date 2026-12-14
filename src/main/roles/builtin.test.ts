@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { reportCommandLine } from '../events/command'
 import {
+  fixLine,
   handoffLine,
   reviewerKickoff,
   reviewerValues,
@@ -13,7 +14,7 @@ import {
   type PairBriefContext
 } from './builtin'
 import { loadRoles, type LoadedRole } from './loader'
-import { renderBrief } from './render'
+import { renderBrief, skillsParagraph } from './render'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
 
@@ -78,7 +79,13 @@ describe('the built-in roles', () => {
       }))
     ).toEqual([
       { name: 'reviewer', step: 'review', editsFiles: false, approvalCounts: true, skills: [] },
-      { name: 'worker', step: 'build', editsFiles: true, approvalCounts: false, skills: [] }
+      {
+        name: 'worker',
+        step: 'build',
+        editsFiles: true,
+        approvalCounts: false,
+        skills: ['hecaton:implementing']
+      }
     ])
   })
 
@@ -94,6 +101,32 @@ describe('the worker brief', () => {
     expect(
       renderBrief(role('worker'), workerValues(context), role('worker').skills)
     ).toMatchSnapshot()
+  })
+
+  // #203: the brief keeps the protocol, the implementing skill holds the craft.
+  it('ends with the skills paragraph that names the implementing skill', () => {
+    const brief = renderBrief(role('worker'), workerValues(context), role('worker').skills)
+    expect(brief.endsWith(`\n\n${skillsParagraph(['hecaton:implementing'])}`)).toBe(true)
+  })
+
+  it('still holds both pull request lines and the three lines the app types', () => {
+    const brief = renderBrief(role('worker'), workerValues(context), role('worker').skills)
+    expect(brief).toContain('Closes #556\n   <!-- hecaton:pr issue=fredsoe-io/memini#556 -->')
+    // The lines as the app types them, with "<number>" for the pull request.
+    const typed = [
+      handoffLine('verdict', 0, 'reviewer'),
+      fixLine('checks-failed', 0, 'main'),
+      fixLine('conflict', 0, 'main')
+    ].map((line) => line.replace('#0', '#<number>'))
+    for (const line of typed) expect(brief).toContain(`"${line}"`)
+  })
+
+  it('points step 3 at the skill, with no craft of its own', () => {
+    const brief = renderBrief(role('worker'), workerValues(context), role('worker').skills)
+    const step3 = /^3\. ([\s\S]*?)^4\. /m.exec(brief)?.[1] ?? ''
+    expect(step3).toContain('the way the `hecaton:implementing` skill says')
+    expect(step3).toContain(`${context.report} checks`)
+    expect(step3).not.toMatch(/convention|CLAUDE\.md|memory|\btests?\b/i)
   })
 })
 

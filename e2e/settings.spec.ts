@@ -135,14 +135,20 @@ test('adds more skills to a role, refuses a name with a space next to its field,
     await addProject(first.app, first.page, base.path)
 
     const dialog = await openSettings(first.page)
+    // Each row says which skills the role's file names: the worker has its own (#203).
     const worker = dialog.getByRole('group', { name: 'Worker', exact: true })
-    await expect(worker).toContainText('Skills of the role: none')
+    await expect(worker).toContainText('Skills of the role: hecaton:implementing')
     const field = worker.getByRole('textbox', { name: 'More skills for Worker', exact: true })
     await expect(field).toHaveValue('')
-    await expect(field).toHaveAccessibleDescription('Skills of the role: none')
-    await expect(
-      dialog.getByRole('textbox', { name: 'More skills for Reviewer', exact: true })
-    ).toHaveValue('')
+    await expect(field).toHaveAccessibleDescription('Skills of the role: hecaton:implementing')
+    const reviewer = dialog.getByRole('group', { name: 'Reviewer', exact: true })
+    await expect(reviewer).toContainText('Skills of the role: none')
+    const reviewerField = reviewer.getByRole('textbox', {
+      name: 'More skills for Reviewer',
+      exact: true
+    })
+    await expect(reviewerField).toHaveValue('')
+    await expect(reviewerField).toHaveAccessibleDescription('Skills of the role: none')
 
     // A name with a space is refused next to the field, and nothing is saved.
     await field.fill('ui components')
@@ -150,16 +156,16 @@ test('adds more skills to a role, refuses a name with a space next to its field,
     await expect(worker.getByRole('alert')).toHaveText('"ui components" is not a skill name.')
     await expect(dialog.getByRole('alert')).toHaveCount(1)
     await expect(field).toHaveAccessibleDescription(
-      'Skills of the role: none "ui components" is not a skill name.'
+      'Skills of the role: hecaton:implementing "ui components" is not a skill name.'
     )
     await dialog.getByRole('button', { name: 'Close' }).click()
     const unsaved = await openSettings(first.page)
     await expect(unsaved.getByLabel('More skills for Worker')).toHaveValue('')
 
-    // Trimmed, and a second copy and an empty name are dropped.
+    // Trimmed, and a second copy, an empty name and a name the role lists itself are dropped.
     await unsaved
       .getByLabel('More skills for Worker')
-      .fill(' ui-components-preference, , ui-components-preference')
+      .fill(' ui-components-preference, , hecaton:implementing, ui-components-preference')
     await unsaved.getByRole('button', { name: 'Save' }).click()
     await expect(unsaved).toHaveCount(0)
     const saved = await openSettings(first.page)

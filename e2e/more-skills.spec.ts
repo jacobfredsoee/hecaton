@@ -1,6 +1,7 @@
 // A project's more skills for a role reach that role's brief (#196): the
-// worker's brief ends with the skills paragraph, and the reviewer of the same
-// pair is not given the worker's skill.
+// worker's brief ends with the skills paragraph, its own skill first and the
+// project's after it, and the reviewer of the same pair is not given the
+// worker's skill.
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
@@ -15,7 +16,8 @@ const SLOW = { timeout: 20_000 }
 const PARAGRAPH = [
   '## Skills',
   '',
-  'This role uses these Claude Code skills: `ui-components-preference`.',
+  // The worker's own skill (#203), then the project's.
+  'This role uses these Claude Code skills: `hecaton:implementing`, `ui-components-preference`.',
   'Load each of them with the Skill tool before you start, and follow them where they apply.'
 ].join('\n')
 
@@ -44,12 +46,12 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = page.getByRole('region', { name: 'Pair on #3' })
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
-    const worker = brief('hecaton-work-3-worker')
+    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
+      .selectedProjectId as string
+    const worker = brief(`hecaton-${projectId}-3-worker`)
     expect(worker.endsWith(`\n\n${PARAGRAPH}\n`)).toBe(true)
 
     // The pull request is opened and GitHub shows it: the reviewer starts.
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
     const record = () =>
       JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
     const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))

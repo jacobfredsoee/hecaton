@@ -37,6 +37,11 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
     expect(first?.args.indexOf('--plugin-dir')).toBeLessThan(
       first?.args.indexOf('Start on issue fredsoe-io/app#3. Your brief has the steps.') ?? -1
     )
+    // #203: the worker's brief ends by naming its skill, which is in that folder.
+    expect(existsSync(join(SKILLS, 'implementing', 'SKILL.md'))).toBe(true)
+    expect(scenario.briefs()['hecaton-work-3-worker']?.trimEnd()).toMatch(
+      /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:implementing`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
+    )
 
     // A chat has no role, and gets no skills.
     await newChat(page)

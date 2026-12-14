@@ -722,9 +722,10 @@ Only the five levels are accepted.
     a 21st name, `At most 20 more skills per role.` The error comes with the
     role it is about, so the window shows it next to the field in that role's
     row, and nothing is saved.
-  - The app does not check that a skill of that name exists, as it does not
-    for a role file. It can be one in your `~/.claude/skills`, in the
-    project's `.claude/skills`, or one the app ships (`hecaton:<name>`).
+  - The app does not check that a skill of that name exists. It can be one
+    in your `~/.claude/skills`, in the project's `.claude/skills`, or one the
+    app ships (`hecaton:<name>`). Unlike a role file, a `hecaton:` name here
+    is not checked against the skills the app ships.
   - More skills saved for a role that is switched off, or whose file is
     gone, are kept and used again if the role comes back.
 - **Under the rows,** each file in your roles folder that is not a valid role
@@ -1618,11 +1619,12 @@ every placeholder needs a value, and each value goes in as one line of plain
 text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
-**Built-in roles** ship in `resources/roles/`: `worker` at `step: build` and
-`reviewer` at `step: review`. They replace the `duo` skill. An issue's path is
-still fixed: the role at build, then the roles at review, then merge, which
-gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
-follow the project's role switches.
+**Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
+`skills: [hecaton:implementing]`, and `reviewer` at `step: review`. They
+replace the `duo` skill. An issue's path is still fixed: the role at build,
+then the roles at review, then merge, which gives worker, reviewer, merge
+([section 11](#11-pair-lifecycle)). #198 makes it follow the project's role
+switches.
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1661,11 +1663,14 @@ earlier example, unchanged, which taught the retired facts: that one is
 replaced. The app keeps a hash of each example it wrote before to tell it from
 a file you changed.
 
-**Briefs.** A brief is filled in per session. Project conventions are not in
-it: sessions start in the base folder and read `CLAUDE.md` and memory as usual.
-A role with skills gets a standard paragraph at the end of its brief,
-"## Skills", which names each one as the role does and says to load each with
-the Skill tool before starting.
+**Briefs.** A brief is filled in per session. It holds the role's protocol
+with the app: who it is, its steps, the report commands and the lines the app
+types. The craft, how to do the work well, is in the role's skills, not in its
+brief (#203). Project conventions are not in it either: sessions start in the
+base folder and read `CLAUDE.md` and memory as usual. A role with skills gets
+a standard paragraph at the end of its brief, "## Skills", which names each
+one as the role does and says to load each with the Skill tool before
+starting.
 
 - **The paragraph lists both** (#196): the role's own skills first, then the
   project's more skills for the role, each name once. A role with no skills
@@ -1708,8 +1713,23 @@ hold the craft.
   session that has the app's skills answers with the one line "Hecaton skills
   are loaded." It stays in the app as a way to see that a session has them. No
   built-in role names it.
-- The worker's and the reviewer's own skills come with their issues (#203,
-  #204). Until then both built-in roles have `skills: []`.
+- **The worker's skill** `implementing` (#203), which the worker names as
+  `hecaton:implementing`, is the craft of building a change in a project's
+  own style. It says, in this order: read before you write (the project's
+  rules, the wiki if there is one, where the instructions or `CLAUDE.md` say
+  or else at `docs/wiki/index.md`, the issue with its comments, and the code
+  around the change); match what is there, and follow a pattern that looks
+  wrong while saying so in the pull request; a test for every behaviour the
+  issue asks for, of what the code does and not how it is built; a failing
+  test first for a bug, seen to fail and then to pass; keep the docs the
+  change makes false up to date, unless the instructions say someone else
+  keeps them; and stay inside the issue. It names no report command, no
+  pull request marker and no role, so it would work in a repo that has never
+  heard of Hecaton, and it is kept under 80 lines, since every worker
+  session loads it. The worker's brief does not say yet who keeps the docs,
+  so the worker keeps them, as before; #217 adds the sentence that leaves
+  them to the librarian.
+- The reviewer's own skill comes with #204. Until then it has `skills: []`.
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
@@ -1730,7 +1750,8 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
 1. Read the issue. If the scope is unclear, report `needs-you`.
 2. Work only inside the given checkout. Every other folder is read-only.
-3. Implement following the repo's conventions and run its pre-PR checks.
+3. Implement the issue the way the `hecaton:implementing` skill says, then
+   run the repo's pre-PR checks and report `checks`.
 4. Commit, push the branch, and open a pull request with what, why and how it
    was tested. The body contains `Closes #<n>` and
    `<!-- hecaton:pr issue=<issue key> -->`.
