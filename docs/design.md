@@ -1561,7 +1561,7 @@ description: Reviews the pull request and gives a verdict
 step: review
 edits-files: false
 approval-counts: true
-skills: []
+skills: [hecaton:reviewing]
 ---
 You are the reviewer for {{issue}} ...
 ```
@@ -1595,11 +1595,11 @@ text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
 **Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
-`skills: [hecaton:implementing]`, and `reviewer` at `step: review`. They
-replace the `duo` skill. An issue's path is still fixed: the role at build,
-then the roles at review, then merge, which gives worker, reviewer, merge
-([section 11](#11-pair-lifecycle)). #198 makes it follow the project's role
-switches.
+`skills: [hecaton:implementing]`, and `reviewer` at `step: review`, with
+`skills: [hecaton:reviewing]`. They replace the `duo` skill. An issue's path is
+still fixed: the role at build, then the roles at review, then merge, which
+gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
+follow the project's role switches.
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1687,7 +1687,12 @@ hold the craft.
   session loads it. The worker's brief does not say yet who keeps the docs,
   so the worker keeps them, as before; #217 adds the sentence that leaves
   them to the librarian.
-- The reviewer's own skill comes with #204. Until then it has `skills: []`.
+- **The reviewer's skill** `reviewing` (#204), which the reviewer names as
+  `hecaton:reviewing`, holds how to review: the two readings and the filing
+  bar of [section 22](#what-the-worker-and-the-reviewer-do-well), and how to
+  write a finding. It names no report command and no verdict marker, so it
+  would work in a repo that has never heard of Hecaton. What the bar needs
+  from this app is in the reviewer's brief (below).
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
@@ -1730,18 +1735,37 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
 1. Check that the checkout is clean and its head is the pull request's head
    commit. If not, report `needs-you`.
-2. Report `reviewing`. Review for correctness, tests, error handling, security,
-   the repo's conventions and simplicity. Do the project's own verification
-   (for example simulator checks) when `CLAUDE.md` or memory calls for it.
-3. Be decisive: `approve` or `request-changes`.
-   - A blocker in scope: request changes.
-   - Out of scope but trivial and close to the changed files: ask for it inline
-     in this pull request.
-   - Out of scope, not trivial, and a real bug or risk: search for an existing
-     issue first, and only file a new one if there is none.
-   - Nits: mention them and let them go.
-4. Post the verdict on GitHub, ending with
-   `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
+2. Report `reviewing`. Read the full diff, and review the way the
+   `hecaton:reviewing` skill says, in two readings kept apart. First: does the
+   change do what the issue asks, point by point, judged against the issue and
+   not against how the reviewer would have built it? Second: is it good work?
+   Tests, duplication and DRY, SOLID, KISS, the repo's conventions, and
+   correctness, error handling and security. Do the project's own
+   verification (for example simulator checks) when `CLAUDE.md` or memory
+   calls for it.
+3. Be decisive: `approve` or `request-changes`. Each finding goes through the
+   skill's five rules, in place of the four the `duo` skill had:
+   1. In scope: request changes.
+   2. Out of scope but small, about 15 lines or fewer in or next to the
+      changed files: ask for it in this pull request.
+   3. Out of scope and bigger: file an issue only if it affects a user, risks
+      correctness or data, or blocks a release. Search for an existing issue
+      first. A new one starts with the line "Follow-up of <repo>#<pull
+      request>." (the brief).
+   4. Everything else: no issue. Until sign-offs exist (#215), the brief says
+      the sign-off is the end of the verdict, under "Debt and nits". When they
+      do, this one line of the brief changes.
+   5. If the pull request also fixes another open issue, or makes one
+      obsolete: the verdict names it under "Also closes", as fixed or as
+      obsolete, and the reviewer comments on that issue with a link to the
+      pull request. Who closes it is not settled yet.
+
+   The aim is fewer open issues, not more. A nit alone never turns an approval
+   into a change request.
+4. Post the verdict on GitHub: the findings under two headings, one per
+   reading ("Does it do what the issue asks?" and "Is it good work?"), then
+   "Debt and nits" and "Also closes" when there is something to say, ending
+   with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
 5. Report `verdict`, then `waiting`, and stop.
 6. Never edit files, push or merge.
 
