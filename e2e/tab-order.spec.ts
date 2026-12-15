@@ -7,17 +7,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, boxOf } from './pair-setup'
 
 const NAMES = ['alpha', 'bravo', 'charlie'] as const
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
-}
 
 function tabList(page: Page): Locator {
   return page.getByRole('tablist', { name: 'Projects' })

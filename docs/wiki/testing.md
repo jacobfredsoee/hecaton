@@ -51,7 +51,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
 - `vitest.config.mts`: which files are tests, and the `git` tag.
-- `e2e/`: the Playwright tests ([[end-to-end-tests]]).
+- `e2e/`: the Playwright tests ([[end-to-end-tests]]). The helpers that only
+  they share are in `e2e/` too, most of them in `e2e/pair-setup.ts`, the rest
+  in `launch.ts`, `fix-setup.ts` and `colours.ts`. The specs take the fakes
+  and the git helpers from `test/helpers/`, as the unit tests do.
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works
@@ -83,6 +86,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
   unit run is about eight times slower when the Mac is busy with other
   teams' end-to-end tests (#177).
+- **The commit of a change to tests alone** has no one rule yet.
+  [`CLAUDE.md`](../../CLAUDE.md#conventions) asks only for a scope that names
+  the module. The merged ones have the type `test` (#61, #277, #316),
+  `refactor` (#282, #295) or `fix` (#59, #296), and as scope the module whose
+  code the tests check, such as `forge`, `roles` or `ui`, or `e2e` for specs
+  in `e2e/` (#61, #316).
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. What several files share goes in
   `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
