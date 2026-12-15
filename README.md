@@ -10,8 +10,8 @@ myth: many hands on the work at once.
 
 ## Status
 
-Not usable yet. The first milestone is a beta that can build the rest of the app
-through itself. Progress is in the issues.
+Hecaton builds itself: the beta was reached on 2026-12-12 (#27). Progress is in
+the issues.
 
 ## Documents
 
