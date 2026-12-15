@@ -24,7 +24,7 @@
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
-import type { TeamEvent } from '../events/log'
+import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
@@ -256,10 +256,7 @@ function conflictHandoff(
 }
 
 export function decideTeam(state: TeamState): TeamDecision {
-  const ordered = state.events
-    .map((event, index) => ({ event, index }))
-    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
-    .map(({ event }) => event)
+  const ordered = inTimeOrder(state.events)
   const delivered = new Set<string>()
   /** The sources delivered, to anyone: a conflict is handed off once per head commit (#218). */
   const deliveredSources = new Set<string>()
