@@ -26,7 +26,7 @@ truth for it until its part has moved. Its top says where each section goes.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
-- [[testing]]: where the tests and their helpers are, and how to tell a red `main` from your own failure.
+- [[testing]]: where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.

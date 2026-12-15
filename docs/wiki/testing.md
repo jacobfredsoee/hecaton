@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: Where the tests and their helpers are, and how to tell a red main from your own failure.
+summary: Where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
 updated: 2026-12-15
 ---
 
@@ -16,9 +16,18 @@ are the only gate. How each kind of test works is in section 19 of
 
 - `src/**/*.test.ts(x)`: unit and integration tests, next to the code they
   test. `test/*.test.ts` holds a few more, such as the report command's.
-- `test/helpers/`: what more than one test file uses: `FakeForge`,
-  `FakeSessionRunner`, `FakePty`, temporary git repositories (`git.ts`) and
-  helpers around the fake programs (`fakes.ts`).
+- `test/helpers/`: what more than one test file uses, one file per kind:
+  - `fakes.ts`: the fake programs in `test/fakes/`. `FAKES_BIN`,
+    `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder that says what
+    the fake `claude` and `gh` answer), `createFakeShell` and `isRunning`.
+  - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
+  - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`.
+  - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
+    pseudo-terminal.
+  - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,
+    for temporary git repositories.
+  - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
+    check it.
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs.
 - `e2e/`: the Playwright tests. They launch the app through `e2e/launch.ts`.
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
@@ -26,16 +35,33 @@ are the only gate. How each kind of test works is in section 19 of
 ## How it works
 
 - A test builder lives in the test file that uses it, such as `issue()` and
-  `pairOf()` in `issue-list.test.ts`. What several files share, such as the
-  fakes and the temporary repositories, is in `test/helpers/`.
+  `pairOf()` in `issue-list.test.ts`. What several files share goes in
+  `test/helpers/`. Each file there opens with a one-line comment that says
+  what it holds, and finds the folders it needs from its own `__dirname`, as
+  `fakes.ts` and `skills.ts` do. Tests import it by relative path, such as
+  `import { shippedSkill } from '../../../test/helpers/skills'`.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
   [[decisions]]), such as #281.
+- A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
+  `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
+  - `text`: the whole file.
+  - `facts`: the front matter between the two `---` lines, such as
+    `name: wiki`.
+  - `body`: everything after the front matter.
+  - `flat`: the body with every run of white space made one space.
+  The tests of the shipped skills are in `src/main/roles/skills.test.ts` and
+  `src/main/roles/builtin.test.ts`.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-15 (#248): the front matter of a shipped skill is split in one
+  place, `shippedSkill` in `test/helpers/skills.ts`, moved there from
+  `builtin.test.ts` with the `{ text, facts, body, flat }` shape #246 gave
+  it, so the tests already using it did not change. Ruled out: the five
+  copies of the split in `skills.test.ts` and `builtin.test.ts`, which had to
+  change together.
 
 ## Gotchas
 
@@ -50,10 +76,27 @@ Nothing yet.
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
   can: the specs import `test/helpers/fakes.ts` and `test/helpers/git.ts`,
   and run the programs in `test/fakes/bin/`.
+- The rules in a `SKILL.md` are wrapped to fit the file, so a sentence can
+  break across lines. A test that looks for a sentence matches `flat`, not
+  `body`.
+- `shippedSkill` does not throw when the split fails. A `SKILL.md` that does
+  not start with `---` and a line break, or that has Windows line endings,
+  gives an empty `facts` and `body`, so a test fails on what it checks in
+  them, not on the read.
 
 ## Known debt
 
-- 2026-12-15 (#277): `e2e/agents-scroll.spec.ts`, "Done scrolls on its own,
-  newest first, and keeps its place while the list updates", fails on `main`
-  since 7f9cf66, the emblems of #200 (#225). Until #280 is fixed,
+- 2026-12-15 (#277): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
+  own, newest first, and keeps its place while the list updates", fails on
+  `main` since 7f9cf66, the emblems of #200 (#225). Until #280 is fixed,
   `npm run e2e` fails for every pull request.
+- 2026-12-15 (#282): `src/main/roles/skills.test.ts:116` (each skill's name
+  matches its folder) and `:155` (the rule of three) still read
+  `resources/skills/<name>/SKILL.md` themselves, and line 117 keeps a second,
+  smaller front matter regular expression for the name. Both could use
+  `shippedSkill(name).text` and check what they check now.
+- 2026-12-15 (#282): the folder of the shipped skills is resolved on its own
+  in four test files: `test/helpers/skills.ts:6`,
+  `src/main/roles/skills.test.ts:16`, `src/main/roles/builtin.test.ts:38` and
+  `src/main/pairs/service.test.ts:34`. `test/helpers/skills.ts` could export
+  it. One line in each, so it was let go.
