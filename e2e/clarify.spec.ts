@@ -4,7 +4,7 @@
 // then updates it and is done. The issue is free again: Start puts a worker
 // on it. The fake `claude` plays the planner and the fake `gh` is GitHub.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
@@ -45,6 +45,13 @@ async function switchPlannerOn(page: Page): Promise<void> {
   await settings.getByRole('switch', { name: 'Planner' }).check()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings).toHaveCount(0)
+}
+
+/** Where an element starts and ends across the window, in pixels. */
+async function span(locator: Locator): Promise<{ left: number; right: number }> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Not on screen')
+  return { left: box.x, right: box.x + box.width }
 }
 
 /** The selected project's id and its first team's record. */
@@ -193,6 +200,39 @@ test('Clarify in the issue view is disabled, with why, while a team works on the
     await expect(
       item(page, 'Running', 'Mirror figure').getByRole('button', { name: 'Clarify' })
     ).toHaveCount(0)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('Start and Clarify sit together at the right of a row with a short title', async () => {
+  const { base, work, scenario } = setup()
+  try {
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await switchPlannerOn(page)
+
+    const row = item(page, 'Ready', 'Check-in')
+    const clarify = row.getByRole('button', { name: 'Clarify' })
+    await expect(clarify).toBeVisible(SLOW)
+    const line = row.locator('.issue-line')
+    const [number, title, start, after, whole] = await Promise.all([
+      span(line.locator('.issue-number')),
+      span(row.getByRole('button', { name: 'Check-in', exact: true })),
+      span(row.getByRole('button', { name: 'Start', exact: true })),
+      span(clarify),
+      span(line)
+    ])
+    // The row's gap, as between its number and its title.
+    const gap = title.left - number.right
+    expect(gap).toBeGreaterThan(0)
+    // The title is short: the free space of the line is between it and Start.
+    expect(start.left - title.right).toBeGreaterThan(gap)
+    // Start and Clarify are one gap apart, at the right end of the line.
+    expect(after.left - start.right).toBeCloseTo(gap, 0)
+    expect(after.right).toBeCloseTo(whole.right, 0)
     await app.close()
   } finally {
     base.cleanup()

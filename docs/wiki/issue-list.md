@@ -1,6 +1,6 @@
 ---
 title: Issue list
-summary: How a project's open issues are grouped and sorted, Clarify on a row, the label filter, selecting an issue, and how a pair is matched to its issue's row.
+summary: How a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its issue's row.
 updated: 2026-12-15
 ---
 
@@ -18,10 +18,11 @@ shown like any other, and you can ask an agent (with "New agent") to work out
 what it needs from you. The app reads no meaning into labels: only the colour
 of a label's pill depends on its name (design section 16, #125).
 
-A row can be started, clarified, filtered out by label and selected. Its
-"Blocked by" lines and **Start when unblocked** are on [[blocked-by]]. The
-right pane around the list, and when the list is fetched, are in design
-section 16 until #275 moves them here.
+A row can be started, clarified and selected. Its "Blocked by" lines and
+**Start when unblocked** are on [[blocked-by]], and the **Filter** control
+that narrows the list by label is on [[label-filter]]. The right pane around
+the list, and when the list is fetched, are in design section 16 until #275
+moves them here.
 
 ## Where the code is
 
@@ -29,26 +30,26 @@ section 16 until #275 moves them here.
   `groupIssues`, which groups and sorts the issues; `clarifyAction`; and
   `IssueListService`, which fetches through the `Forge`, groups and
   refreshes. Its `groups()` is before the label filter, and is what pairs
-  read; `view()` is filtered and goes to the window; `detail()` answers
-  `issues.get`.
-- `src/main/forge/label-filter.ts`: `passesLabelFilter`, the rule;
-  `setLabelState`, which sets one label; `filterIssues`, which narrows the
-  groups; `MAX_FILTER_LABELS`.
+  read; `view()` is narrowed by the [[label-filter]] and goes to the window;
+  `detail()` answers `issues.get`.
 - `src/main/index.ts`: builds each `PairOfIssue` from the project's pairs, for
   the service's `pairs` option, and gives pairs the unfiltered groups.
 - `src/shared/issues.ts`: what the window gets, such as `IssueRow`,
-  `IssueListView`, `IssueDetail`, `LabelFilter` and `IssueKey`.
-- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the groups;
-  `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`, `ClarifyAction`,
-  `ClarifyNote` and `StartAction`; `LabelFilter.tsx` the filter;
-  `IssueView.tsx` the selected issue. `src/renderer/src/selection.ts` keeps
-  the selected issue per project.
-- IPC: `issues.list`, `issues.get`, `issues.refresh`, `issues.setLabel`,
-  `issues.clearFilter`, `pairs.clarify`, and the event `issues.changed`.
-- Tests: `src/main/forge/issue-list.test.ts` and `label-filter.test.ts`, and
-  `e2e/issues.spec.ts`, `issue-view.spec.ts`, `label-filter.spec.ts` and
-  `clarify.spec.ts`. `test/helpers/issues.ts` holds `rowPair`, which both
-  unit test files use.
+  `IssueListView`, `IssueDetail` and `IssueKey`.
+- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the groups and a row's
+  lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
+  `ClarifyAction`, `ClarifyNote` and `StartAction`; `IssueView.tsx` the
+  selected issue. `src/renderer/src/selection.ts` keeps the selected issue per
+  project.
+- `src/renderer/src/styles.css`: a row's line (`.issue-line`), its start
+  buttons (`.issue-start`), a blocked row's line of starts (`.issue-actions`)
+  and the issue view's actions (`.issue-view-actions`).
+- IPC: `issues.list`, `issues.get`, `issues.refresh`, `pairs.clarify`, and
+  the event `issues.changed`.
+- Tests: `src/main/forge/issue-list.test.ts`, and `e2e/issues.spec.ts`,
+  `issue-view.spec.ts`, `blocked.spec.ts` and `clarify.spec.ts`.
+  `test/helpers/issues.ts` holds `rowPair`, which `issue-list.test.ts` and
+  `label-filter.test.ts` both use.
 
 ## How it works
 
@@ -90,31 +91,19 @@ A row shows Clarify only while it can be used, so a row under Running or
 Queued has none. The issue view keeps it, disabled, with "Clarify: " and the
 reason under its actions.
 
-**Filtering by label (#76).** A **Filter** control next to **Refresh** narrows
-the list. It lists every label on the project's listed open issues, by name,
-with how many issues carry it. Each label is off, **Only** or **Hide**.
-
-- The rule: an issue is shown when it carries every "only" label and none of
-  the "hide" labels. Names match exactly. `passesLabelFilter` decides.
-- The Running and Queued groups are never filtered: the issue of a pair,
-  running or waiting its turn, stays in view whatever the filter says.
-- Group headings count what is shown. While the filter holds a label, a line
-  says how many issues it leaves out: "The filter leaves out 3 issues."
-- The active filter is always in view, also with the control closed: a chip
-  per label ("only priority:must", "hide blocked"), each removable, and
-  **Clear**. A label that no open issue carries any more stays among the
-  chips, and in the control with 0, so it can be removed.
-- The filter is per project. The main process stores it with the project in
-  `projects.json`, so it is kept across restarts, and applies it before the
-  list reaches the window. The window sends one label at a time with
-  `issues.setLabel`, or `issues.clearFilter` for **Clear**. The filter holds
-  at most 100 labels.
-- It only narrows what the window shows. Pairs, their gates and auto-merge
-  always see every issue.
-- `hiddenLabels` comes first: issues it hides never reach the list, and their
-  labels are not counted or offered.
-- Label names are text from GitHub. They are shown as text and never reach a
-  command.
+**A row's buttons (#310).** A row's first line (`.issue-line`) is a flex
+line with a 6 px gap: the number, the title, then the row's buttons together
+at its right end, whatever the title's length. The start buttons (**Start**,
+**Start anyway**, **Start when unblocked** and **Clarify**) have the class
+`issue-start`, whose `margin-left: auto` pushes them right, and only the
+first start on a line keeps it: `.issue-start ~ .issue-start` sets the margin
+of the ones after it to 0, so they sit one gap after it. Under Running and
+Queued, the pair's state ("Running", "1st in line") pushes right the same
+way. A blocked row's starts sit on a line of their own under its blockers
+(`.issue-actions`), aligned right, so its title keeps its width. In the
+issue view the actions sit in `.issue-view-actions`, which is only as wide as
+they are, so an automatic margin there, such as the one the place in line
+(`.issue-queued`) keeps, has no free space to take.
 
 **Selecting an issue (#85).** Clicking an issue's row, or Enter on its title,
 selects it and shows it in the middle of the window instead of opening GitHub
@@ -125,7 +114,7 @@ per project while the app runs, not across restarts.
 - The main process sends the selected issue when the window asks
   (`issues.get`): its row, its group and its description. It reads them from
   the last fetch, before the label filter, so a selected issue stays shown
-  whatever the filter says.
+  whatever the [[label-filter]] says.
 - The window asks again each time the list changes, so a refresh that changes
   the issue changes the view. It keeps no copy of a description beyond the one
   it shows: descriptions are not sent with the list.
@@ -176,12 +165,20 @@ running `pair-1` with every other field null or false, which
   `PairOfIssue` is another type that changes for other reasons; and keeping
   `id: 'pair-2'` on the queued pair of the `filterIssues` tests as an
   override, since `filterIssues` reads no pair.
+- 2026-12-15 (#310): only the first start on a line pushes right, by one
+  rule, `.issue-start ~ .issue-start { margin-left: 0 }`. With two automatic
+  margins on one flex line, the free space was split between them, so on a
+  row with a short title half of it went between Start and Clarify. The rule
+  holds on any line where starts sit together, and leaves a lone Clarify
+  pushing right. Ruled out: a wrapper around the row's buttons, or a class of
+  its own for Clarify, either of which changes the markup for what one rule
+  does.
 
 ## Gotchas
 
-- `hiddenLabels` hides an issue from pairs too, unlike the label filter: Start
-  is refused with "... is not in the issue list. Refresh it and try again.",
-  and a running pair's Blockers gate stays closed ([[merge-gates]]).
+- `hiddenLabels` hides an issue from pairs too, unlike the [[label-filter]]:
+  Start is refused with "... is not in the issue list. Refresh it and try
+  again.", and a running pair's Blockers gate stays closed ([[merge-gates]]).
 - A Blocked row whose issue also has an open pull request still offers Start
   anyway and Start when unblocked. Both are refused with "An open pull request
   already closes owner/name#N."
@@ -192,6 +189,10 @@ running `pair-1` with every other field null or false, which
 - `clarifyAction` and `filterIssues` take the row's view of a pair, so their
   tests use `rowPair`, not `pairOf`. Its default is running: a queued pair as
   the app builds one also has a `place` or `waitsFor`.
+- A new button on a row's first line must not push right on its own with
+  `margin-left: auto`: two automatic margins on one line split its free
+  space, as in #310. Give it the class `issue-start`, so only the first start
+  pushes right.
 
 ## Known debt
 

@@ -1514,6 +1514,12 @@ body,
   cursor: default;
 }
 
+/* Only the first start on a line pushes to the right. The ones after it, such
+   as Clarify, sit one gap after it, however short the title (#310). */
+.issue-start ~ .issue-start {
+  margin-left: 0;
+}
+
 /* A blocked issue's two starts (#117), under its blockers, right-aligned. */
 .issue-actions {
   display: flex;
