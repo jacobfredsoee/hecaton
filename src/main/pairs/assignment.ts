@@ -12,7 +12,7 @@ import type { Assignment } from './record'
 export type TeamCandidate = SwitchFacts & Pick<RoleFacts, 'model' | 'effort'>
 
 export interface AssignmentInput {
-  /** The loaded roles. Those at the build and review steps that the project has on take part. */
+  /** The loaded roles. Those at the build, review and after steps that the project has on take part. */
   roles: readonly TeamCandidate[]
   /** The project's role switches, by role name (#195, #198). */
   rolesOn: Readonly<Record<string, boolean>>
@@ -27,17 +27,18 @@ export interface AssignmentInput {
 
 /**
  * The steps an issue's team runs, in the order its roles are listed. The
- * steps lead, before and after join a team in the issues that build them
- * (#211, #206, #217).
+ * steps lead and before join a team in the issues that build them (#211,
+ * #206); after joined with #217.
  */
-const TEAM_STEPS: readonly Step[] = ['build', 'review']
+const TEAM_STEPS: readonly Step[] = ['build', 'review', 'after']
 
 /**
  * The roles of a new team (#198), from the roles' facts and the project's
  * role switches, never from a role's name: every role at a step this team
  * runs that the project has on, the role at build first, then the roles at
- * review, each step by name. With the role at review switched off, the role
- * at build is the whole team.
+ * review, then the roles at after (#217), each step by name. With the role
+ * at review switched off, and no role at after on, the role at build is the
+ * whole team.
  */
 export function teamRoles<Role extends TeamCandidate>(
   roles: readonly Role[],
@@ -84,7 +85,8 @@ export function newTeamApprovers(
 
 /**
  * The roles started when the team starts (#198): those at build. The roles
- * at review are started once a pull request is reported.
+ * at review are started once a pull request is reported, and the roles at
+ * after once it is approved and signed off (#217).
  */
 export function startingRoles(
   assignment: Assignment,

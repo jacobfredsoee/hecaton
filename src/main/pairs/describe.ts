@@ -3,11 +3,14 @@
 // decision 8). Built over the team's list of agents, however many there are,
 // and worded from roles and their steps, never from names. A team with no
 // agent at the review step (#198) is never in review or approved: once its
-// pull request is reported, it waits for its merge gates.
+// pull request is reported, it waits for its merge gates. In a team with an
+// agent at the after step (#217), the badges also wait for it until it has
+// reported its push or that it found nothing to file.
 
 import type {
   AgentState,
   Gate,
+  MergeHold,
   PairDescription,
   PairPhase,
   TimelineEntry
@@ -50,6 +53,8 @@ export interface DescribeMerge {
   merging: boolean
   /** Whether it is merged, and waits for its clean-up. */
   merged: boolean
+  /** What holds the merge back for the after step (#217), or null. */
+  hold?: MergeHold | null
 }
 
 export interface DescribeInput {
@@ -86,7 +91,14 @@ const STAGE_PHASE: Record<MergeStage['kind'], PairPhase> = {
 /** Badges that give way to the pair's own state once it is approved. */
 const QUIET = new Set<AgentState['kind']>(['waiting', 'idle'])
 
-const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing', 'planning'])
+const WORKING = new Set([
+  'implementing',
+  'checks',
+  'addressing-feedback',
+  'reviewing',
+  'planning',
+  'filing'
+])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
 /** Reports after which an agent waits for another. */
 const WAITS = new Set(['waiting', ...HANDOFF])
@@ -107,14 +119,17 @@ export function describePair({
   const rejected = ordered.length - accepted.length
 
   // Who each agent waits for, by step (#198): an agent at review waits for
-  // the roles at build, and the others for the roles at review. With nobody
-  // at review, there is no review step: no rounds, and no one to wait for.
+  // the role that pushed last, the roles at build before anyone has, and the
+  // others for the roles at review. With nobody at review, there is no review
+  // step: no rounds, and no one to wait for.
   const rolesAt = (step: Step): string[] => [
     ...new Set(agents.filter((agent) => agent.step === step).map((agent) => agent.role))
   ]
   const review = agents.some((agent) => agent.step === 'review')
+  /** The role of the agent that pushed the head last, once one has (#217). */
+  let pushedBy: string | null = null
   const waitsFor = (agent: DescribeAgent): string[] =>
-    rolesAt(agent.step === 'review' ? 'build' : 'review')
+    agent.step === 'review' ? (pushedBy ? [pushedBy] : rolesAt('build')) : rolesAt('review')
 
   let pullRequest: number | null = null
   let requestedChanges = 0
@@ -138,6 +153,7 @@ export function describePair({
     if ((line.type === 'pr-opened' || line.type === 'pr-updated') && line.pr !== undefined) {
       pullRequest = line.pr
       reviewedSinceUpdate = false
+      pushedBy = line.role
     }
     if (line.type === 'verdict') {
       lastVerdict = line.verdict ?? null
@@ -214,7 +230,8 @@ export function describePair({
 
 /**
  * Where a pair stands on its way to a merge, or null while the gates are not
- * gathered yet, so the badges keep their usual wording.
+ * gathered yet, so the badges keep their usual wording. The after step's hold
+ * (#217) is waited for after the closed gates, by its role.
  *
  * approved: the pair is approved by its log. Null too when its Approved gate
  * does not agree that the head commit is approved. With the project's
@@ -233,11 +250,15 @@ function mergeStage(
     return null
   }
   if (merge.merging) return { kind: 'merging' }
-  const closed = merge.gates.filter((gate) => !gate.open)
-  if (closed.length > 0) {
-    const waitingFor = [
-      ...new Set(closed.flatMap((gate) => gate.waitingFor ?? [gate.label.toLowerCase()]))
-    ]
+  const waitingFor = [
+    ...new Set([
+      ...merge.gates
+        .filter((gate) => !gate.open)
+        .flatMap((gate) => gate.waitingFor ?? [gate.label.toLowerCase()]),
+      ...(merge.hold ? [merge.hold.role] : [])
+    ])
+  ]
+  if (waitingFor.length > 0) {
     return way === 'approved'
       ? { kind: 'approved', waitingFor }
       : { kind: 'waiting', for: waitingFor }
@@ -290,10 +311,10 @@ function reportedState(
   if (line.type === 'failed') return { kind: 'failed', reason: line.reason ?? '' }
   if (line.type === 'waiting' || HANDOFF.has(line.type)) return { kind: 'waiting', for: waitsFor }
   if (WORKING.has(line.type)) return { kind: 'working' }
-  // Signed off (#215): done with the pull request, and waiting for nobody, as
-  // a worker that stops on an approval is. An approved pair's own badges take
-  // over from idle.
-  if (line.type === 'signed-off') return { kind: 'idle' }
+  // Signed off (#215), or found nothing to file (#217): done with the pull
+  // request, and waiting for nobody, as a worker that stops on an approval
+  // is. An approved pair's own badges take over from idle.
+  if (line.type === 'signed-off' || line.type === 'nothing-to-file') return { kind: 'idle' }
   return null
 }
 
@@ -352,6 +373,10 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       return 'is planning'
     case 'planned':
       return 'updated the issue'
+    case 'filing':
+      return 'started on the wiki'
+    case 'nothing-to-file':
+      return 'found nothing to file'
     case 'waiting':
       return 'is waiting'
     case 'needs-you':
@@ -367,6 +392,8 @@ function appText(type: string): string {
       return 'Team started'
     case 'reviewer-started':
       return 'Reviewer started'
+    case 'after-step-started':
+      return 'After step started'
     case 'handoff-delivered':
       return 'Hand-off delivered'
     case 'merged':

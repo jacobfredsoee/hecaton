@@ -1,6 +1,7 @@
 // What the pair flow fills into the built-in worker and reviewer briefs
-// (resources/roles/), and the planner's for an issue (#205), their kickoff
-// prompts, and the two hand-off lines from design section 11.
+// (resources/roles/), the planner's for an issue (#205) and the librarian's
+// for the after step (#217), their kickoff prompts, and the hand-off lines
+// from design section 11.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -28,6 +29,22 @@ export interface PlannerBriefContext {
   folder: string
   /** The report command line for this agent, from reportCommandLine. */
   report: string
+}
+
+/**
+ * What the librarian's brief for the after step is given (#217), on top of
+ * the team's: the pull request it files in, whether a reviewer reviews its
+ * push, the team's event log, whose questions it reads, and the wiki's
+ * folder in the team's checkout.
+ */
+export interface LibrarianBriefContext extends PairBriefContext {
+  pr: number
+  /** Whether the team has a role at the review step (#198). */
+  reviewed: boolean
+  /** The team's event log. */
+  log: string
+  /** The wiki's folder in the team's checkout, where it is or is to be made. */
+  wikiFolder: string
 }
 
 /** How the reviewer posts its verdict (design section 14). */
@@ -75,6 +92,21 @@ export function workerValues(
   }
 }
 
+/**
+ * The librarian's values for the after step (#217). It reads the team's
+ * questions with a fixed command: the event log's `needs-you` lines and
+ * nothing else there.
+ */
+export function librarianValues(context: LibrarianBriefContext): Record<string, string> {
+  return {
+    ...common(context),
+    whoReviews: context.reviewed ? WHO_REVIEWS.reviewed : WHO_REVIEWS.unreviewed,
+    pr: String(context.pr),
+    wikiFolder: context.wikiFolder,
+    questionsCommand: `grep -F '"type":"needs-you"' ${quote(context.log)}`
+  }
+}
+
 /** The planner's values for its brief on an issue (#205). */
 export function plannerValues(context: PlannerBriefContext): Record<string, string> {
   return { ...issueValues(context), folder: context.folder, report: context.report }
@@ -117,6 +149,15 @@ export function workerKickoff(issueKey: string): string {
 /** The reviewer's first prompt. */
 export function reviewerKickoff(pr: number, issueKey: string): string {
   return `Review pull request #${pr} for issue ${issueKey}. Your brief has the steps.`
+}
+
+/**
+ * The librarian's first prompt at the after step (#217). Its pull request is
+ * approved when the team has an agent whose approval counts, and signed off
+ * either way.
+ */
+export function librarianKickoff(issueKey: string, pr: number, approved: boolean): string {
+  return `File what issue ${issueKey} taught. Pull request #${pr} is ${approved ? 'approved and signed off' : 'signed off'}. Your brief has the steps.`
 }
 
 /**

@@ -235,6 +235,45 @@ describe('parseEventLog: the planner (#205)', () => {
   })
 })
 
+describe('parseEventLog: the after step (#217)', () => {
+  const team: TeamAgents = {
+    ...agents,
+    'heron-1': { role: 'heron', token: 'her0nt0ken000000', step: 'after' }
+  }
+  const outcome = (agent: string, role: string, token: string) =>
+    parseEventLog(
+      ['filing', 'nothing-to-file'].map((type) => line({ agent, role, type, token })).join('\n'),
+      team
+    ).events.map((event) => event.kind === 'agent' && [event.line.type, event.rejected])
+
+  it('accepts filing and nothing-to-file from a role at the after step, whatever its name', () => {
+    expect(outcome('heron-1', 'heron', 'her0nt0ken000000')).toEqual([
+      ['filing', null],
+      ['nothing-to-file', null]
+    ])
+  })
+
+  it('refuses them from a role at another step', () => {
+    expect(outcome('worker-1', 'worker', 'w0rkert0ken00000')).toEqual([
+      ['filing', 'not-allowed'],
+      ['nothing-to-file', 'not-allowed']
+    ])
+    expect(outcome('reviewer-1', 'reviewer', 'rev1ewert0ken000')).toEqual([
+      ['filing', 'not-allowed'],
+      ['nothing-to-file', 'not-allowed']
+    ])
+  })
+
+  it('reads the app starting the after step', () => {
+    const { events, badLines } = parseEventLog(
+      line({ by: 'app', type: 'after-step-started', agent: 'heron-1', pr: 12 }),
+      team
+    )
+    expect(badLines).toBe(0)
+    expect(events).toMatchObject([{ kind: 'app', line: { type: 'after-step-started' } }])
+  })
+})
+
 describe('appendAppEvent', () => {
   let dir: { path: string; cleanup(): void }
   beforeEach(() => {

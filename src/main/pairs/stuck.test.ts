@@ -120,3 +120,38 @@ describe('decideStuck', () => {
     ).toMatchObject({ gate: 'checks' })
   })
 })
+
+// #217: the after step's hold counts like a closed gate, after the gates.
+describe('decideStuck: the after step', () => {
+  const hold = { role: 'librarian', reason: 'Waiting for the librarian.' }
+  const allOpen = input().gates.map(({ gate: open }) => ({
+    gate: { ...open, open: true },
+    closedSince: null
+  }))
+
+  it('is stuck on the hold when every gate is open and nobody acts on it', () => {
+    expect(
+      decideStuck(input({ gates: allOpen, hold: { hold, since: NOW - 20 * MINUTE } }))
+    ).toEqual({
+      gate: 'after-step',
+      label: 'After step',
+      reason: 'Waiting for the librarian.',
+      since: NOW - 10 * MINUTE
+    })
+  })
+
+  it('names a closed gate before the hold', () => {
+    expect(decideStuck(input({ hold: { hold, since: NOW - 20 * MINUTE } }))?.gate).toBe('checks')
+  })
+
+  it('waits the usual five minutes for the hold, from when it was first seen', () => {
+    const since = NOW - STUCK_AFTER_MS + MINUTE
+    expect(
+      decideStuck(input({ gates: allOpen, hold: { hold, since }, lastActivityAt: 0 }))
+    ).toBeNull()
+  })
+
+  it('is not stuck with nothing closed and no hold', () => {
+    expect(decideStuck(input({ gates: allOpen, hold: null }))).toBeNull()
+  })
+})

@@ -161,7 +161,7 @@ function GateIcon({ open }: { open: boolean }): JSX.Element {
 /**
  * The pull request's checks and conflicts, the merge gates the project has on
  * with their reasons (#197), and Merge, which only works while each of them is
- * open.
+ * open and the merge does not wait for the after step (#217).
  */
 function MergeGates({
   projectId,
@@ -193,7 +193,9 @@ function MergeGates({
         <p className="pair-merge-action">
           <button
             type="button"
-            disabled={closed.length > 0 || merging || pair.status !== 'running'}
+            disabled={
+              closed.length > 0 || merge.hold !== undefined || merging || pair.status !== 'running'
+            }
             onClick={() => void mergeNow()}
           >
             {merging ? 'Merging' : 'Merge'}
@@ -204,6 +206,7 @@ function MergeGates({
               Not ready: {closed.map((gate) => gate.label).join(', ')}
             </span>
           ) : null}
+          {merge.hold ? <span className="pair-merge-closed">{merge.hold.reason}</span> : null}
         </p>
       )}
       {problem ? (
