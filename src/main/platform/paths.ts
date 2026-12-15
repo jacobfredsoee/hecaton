@@ -28,6 +28,8 @@ export interface AppPaths {
    * (#210) go here.
    */
   teamDir(projectId: string, pairId: string): string
+  /** The messages folder of one team (#209), in its folder: answers from one agent to another. */
+  messagesDir(projectId: string, pairId: string): string
   /**
    * The status file of one team (#210), in its folder: what the window shows
    * for the team, which the status command prints.
@@ -82,6 +84,8 @@ export function appPaths(root: string): AppPaths {
       join(root, 'events', safeId(projectId, 'project id'), `${safeId(pairId, 'pair id')}.jsonl`),
     teamDir: (projectId, pairId) =>
       join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id')),
+    messagesDir: (projectId, pairId) =>
+      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'messages'),
     teamStatusFile: (projectId, pairId) =>
       join(
         root,

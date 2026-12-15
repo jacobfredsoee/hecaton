@@ -1,6 +1,8 @@
 // The exact report command line an agent is given in its brief, the
 // request command line a role at the lead step is given with it (#208), and
-// the status command line a team's brief may use (#210).
+// the status command line a team's brief may use (#210), with the tool rules
+// that let a session run them, and read its team's messages (#209), with no
+// permission prompt.
 
 import { dirname, join } from 'node:path'
 
@@ -107,6 +109,17 @@ export function requestCommandLine(runtime: ReportRuntime, identity: ReportIdent
  */
 export function requestAllowRule(runtime: ReportRuntime): string {
   return `Bash(${requestProgram(runtime)} *)`
+}
+
+/**
+ * The tool rule that lets a team's agent read the files in a folder without
+ * a permission prompt (#209): its messages folder, which is outside the
+ * folders it works in. `//` starts an absolute path in a rule (design
+ * section 4).
+ */
+export function folderReadRule(folder: string): string {
+  if (!folder.startsWith('/')) throw new Error(`Not an absolute folder: ${folder}`)
+  return `Read(/${folder}/**)`
 }
 
 function requestProgram(runtime: ReportRuntime): string {

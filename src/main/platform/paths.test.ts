@@ -14,6 +14,7 @@ describe('appPaths', () => {
     expect(paths.eventsDir('memini')).toBe('/data/events/memini')
     expect(paths.eventLog('memini', 'pair-3')).toBe('/data/events/memini/pair-3.jsonl')
     expect(paths.teamDir('memini', 'pair-3')).toBe('/data/teams/memini/pair-3')
+    expect(paths.messagesDir('memini', 'pair-3')).toBe('/data/teams/memini/pair-3/messages')
     expect(paths.teamStatusFile('memini', 'pair-3')).toBe('/data/teams/memini/pair-3/status.json')
     expect(paths.agentBriefFile('memini', 'hecaton-memini-chat-2')).toBe(
       '/data/briefs/memini/hecaton-memini-chat-2.md'
@@ -29,6 +30,7 @@ describe('appPaths', () => {
     expect(() => paths.eventLog('memini', '../../x')).toThrow('Invalid pair id')
     expect(() => paths.teamDir('../x', 'pair-3')).toThrow('Invalid project id')
     expect(() => paths.teamDir('memini', '..')).toThrow('Invalid pair id')
+    expect(() => paths.messagesDir('memini', '../x')).toThrow('Invalid pair id')
     expect(() => paths.teamStatusFile('memini', '../x')).toThrow('Invalid pair id')
     expect(() => paths.chatNameFile('../x')).toThrow('Invalid chat key')
   })

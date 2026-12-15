@@ -19,7 +19,8 @@
 // started or brought back, and once it reports `planned` the count starts
 // over and the agent that reported the pull request is told to read the
 // issue again. An agent the team's lead brought back with a request (#208)
-// is told the issue was sent back to it, as one more hand-off.
+// is told the issue was sent back to it, and an agent whose question another
+// answered (#209) to read the answer's message file, as more hand-offs.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -27,11 +28,12 @@ import type { TeamEvent } from '../events/log'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
-import { fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
+import { answerLine, fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
 import { conflictSide, type ConflictSide } from './conflicts'
 import { UNLISTED_GRACE_MS } from './describe'
 import { sameCommit } from './gates'
 import { owedRedo } from './hold'
+import { savedAnswer } from './messages'
 import { decidePlanning, type PlanningStep } from './planning'
 import { broughtBack } from './requests'
 import { NO_ROUNDS, nextRounds } from './rounds'
@@ -125,8 +127,9 @@ export interface Handoff {
   /**
    * The report it passes on, as `<agent> <type> <time>`, or for a fix the app
    * asks for, `app checks-failed <pr> <sha>` or `app conflict <pr> <sha>`, or
-   * for an agent brought back, the request that did it, `<agent> request
-   * <time>` (#208). With `to`, it makes the hand-off unique.
+   * for an agent brought back or answered, the request that did it,
+   * `<agent> request <time>` (#208, #209). With `to`, it makes the hand-off
+   * unique.
    */
   source: string
   to: string
@@ -140,6 +143,8 @@ export interface Handoff {
   conflict?: ConflictSide
   /** Why the conflicting files could not be worked out, when the worker got the usual line for that. */
   why?: string
+  /** For an answer (#209): the message file the line points at. Its event records it. */
+  message?: string
 }
 
 export interface TeamDecision {
@@ -297,6 +302,16 @@ export function decideTeam(state: TeamState): TeamDecision {
           source: sentBack.request,
           to: sentBack.agent,
           line: sentBackLine(state.issueKey)
+        })
+      }
+      // An agent whose question was answered (#209): told to read the message file once idle.
+      const answer = savedAnswer(event.line)
+      if (answer) {
+        handoffs.push({
+          source: answer.request,
+          to: answer.agent,
+          line: answerLine(answer.fromRole, answer.message),
+          message: answer.message
         })
       }
       continue

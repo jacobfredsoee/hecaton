@@ -338,3 +338,172 @@ describe('requestDone and broughtBack (#208)', () => {
     ).toBeNull()
   })
 })
+
+/** An answer as the request command writes it (#209), from the lead unless said. */
+function answerTo(
+  to: string,
+  text = 'The helper is in `src/shared/dates.ts`.\n',
+  from = 'taskmaster-1'
+) {
+  const role = from.split('-')[0] ?? ''
+  return {
+    kind: 'agent',
+    line: { time: at(), agent: from, role, type: 'request', request: 'answer', to, text } as never,
+    rejected: null
+  } satisfies Extract<TeamEvent, { kind: 'agent' }>
+}
+
+/** A report of an agent, as the log reader read it. */
+function reported(agentId: string, type: string, fields: Record<string, unknown> = {}) {
+  const role = agentId.split('-')[0] ?? ''
+  return {
+    kind: 'agent',
+    line: { time: at(), agent: agentId, role, type, ...fields } as never,
+    rejected: null
+  } satisfies Extract<TeamEvent, { kind: 'agent' }>
+}
+
+describe('decideRequests: answering an agent (#209)', () => {
+  const asks = () => reported('worker-1', 'needs-you', { question: 'Where is the date helper?' })
+  /** The answers to these events, with the team's usual agents. */
+  const decide = (...events: TeamEvent[]) => decideRequests(state({ events }))
+
+  it('saves an answer to an agent whose latest report is needs-you, as message file 001', () => {
+    const question = asks()
+    const given = answerTo('worker-1', 'Line one with "quotes".\nLine two with `code`.\n')
+    expect(decide(question, given)).toEqual([
+      {
+        type: 'answer',
+        source: requestSource(given.line),
+        message: {
+          name: '001-taskmaster-1-to-worker-1.md',
+          from: { agent: 'taskmaster-1', role: 'taskmaster' },
+          to: { agent: 'worker-1', role: 'worker' },
+          time: (given.line as { time: string }).time,
+          question: 'Where is the date helper?',
+          text: 'Line one with "quotes".\nLine two with `code`.\n'
+        }
+      }
+    ])
+  })
+
+  it('refuses an answer for an agent that is not of this team', () => {
+    const answers = decide(asks(), answerTo('reviewer-2'))
+    expect(answers).toMatchObject([
+      { type: 'refuse', reason: 'reviewer-2 is not an agent of this team.' }
+    ])
+  })
+
+  it('refuses an answer for an agent with no open question: none asked, or a later report closed it', () => {
+    expect(decide(answerTo('worker-1'))).toMatchObject([
+      { type: 'refuse', reason: 'worker-1 has no open question.' }
+    ])
+    expect(
+      decide(asks(), reported('worker-1', 'implementing'), answerTo('worker-1'))
+    ).toMatchObject([{ type: 'refuse', reason: 'worker-1 has no open question.' }])
+    // Another agent's question is not its own.
+    expect(
+      decide(reported('reviewer-1', 'needs-you', { question: '?' }), answerTo('worker-1'))
+    ).toMatchObject([{ type: 'refuse', reason: 'worker-1 has no open question.' }])
+    // A rejected report is not its report.
+    const rejected = { ...asks(), rejected: 'wrong-token' as const }
+    expect(decide(rejected, answerTo('worker-1'))).toMatchObject([
+      { type: 'refuse', reason: 'worker-1 has no open question.' }
+    ])
+  })
+
+  it('refuses an answer sent before the agent asked: it answers no question of its own', () => {
+    const early = answerTo('worker-1')
+    expect(decide(early, asks())).toMatchObject([
+      { type: 'refuse', reason: 'worker-1 has no open question.' }
+    ])
+  })
+
+  it('reads the latest report by its time, not by where it is in the log', () => {
+    const question = asks()
+    const earlier = reported('worker-1', 'implementing')
+    const line = earlier.line as Record<string, unknown>
+    const before = { ...earlier, line: { ...line, time: new Date(T0).toISOString() } as never }
+    expect(decide(question, before, answerTo('worker-1'))).toMatchObject([{ type: 'answer' }])
+  })
+
+  it('refuses an answer to itself, from a role that does not lead, and to a team that is not running', () => {
+    const lead = reported('taskmaster-1', 'needs-you', { question: '?' })
+    expect(decide(lead, answerTo('taskmaster-1'))).toMatchObject([
+      { type: 'refuse', reason: 'An agent cannot answer its own question.' }
+    ])
+    expect(decide(asks(), answerTo('worker-1', 'x', 'reviewer-1'))).toMatchObject([
+      { type: 'refuse', reason: 'Only the role that leads the issue can make a request.' }
+    ])
+    expect(
+      decideRequests(state({ events: [asks(), answerTo('worker-1')], running: false }))
+    ).toMatchObject([{ type: 'refuse', reason: 'The team is not running.' }])
+  })
+
+  it('refuses a line written by hand with no agent, no text, or a text the command refuses', () => {
+    const without = (field: string) => {
+      const given = answerTo('worker-1')
+      const line = { ...(given.line as Record<string, unknown>) }
+      delete line[field]
+      return { ...given, line: line as never }
+    }
+    for (const field of ['to', 'text']) {
+      expect(decide(asks(), without(field))).toMatchObject([
+        { type: 'refuse', reason: 'An answer names the agent it is for and holds its text.' }
+      ])
+    }
+    expect(decide(asks(), answerTo('Worker 1'))).toMatchObject([
+      { type: 'refuse', reason: 'An answer names the agent it is for and holds its text.' }
+    ])
+    expect(decide(asks(), answerTo('worker-1', ' \n'))).toMatchObject([
+      { type: 'refuse', reason: expect.stringMatching(/^The answer is empty\./) }
+    ])
+    expect(decide(asks(), answerTo('worker-1', 'x'.repeat(8001)))).toMatchObject([
+      { type: 'refuse', reason: 'The answer must be at most 8,000 characters, not 8,001.' }
+    ])
+  })
+
+  it('numbers the files per team: after the answers the log says were saved, and on within a run', () => {
+    const first = answerTo('worker-1')
+    const saved = app('request-done', {
+      request: requestSource(first.line),
+      outcome: 'answered',
+      agent: 'worker-1',
+      fromRole: 'taskmaster',
+      message: '001-taskmaster-1-to-worker-1.md',
+      text: 'saved 001-taskmaster-1-to-worker-1.md for worker-1.'
+    })
+    const refused = answerTo('nobody-1')
+    const answers = decide(
+      asks(),
+      first,
+      saved,
+      refused,
+      reported('reviewer-1', 'needs-you', { question: 'Which tests?' }),
+      answerTo('reviewer-1'),
+      answerTo('worker-1')
+    )
+    expect(
+      answers.map((given) => (given.type === 'answer' ? given.message.name : given.type))
+    ).toEqual(['refuse', '002-taskmaster-1-to-reviewer-1.md', '003-taskmaster-1-to-worker-1.md'])
+  })
+
+  it('needs no session list to answer', () => {
+    expect(
+      decideRequests(state({ events: [asks(), answerTo('worker-1')], sessionsKnown: false }))
+    ).toMatchObject([{ type: 'answer' }])
+  })
+
+  it("says what it did, as the command prints it after 'Done: ', with the file's name", () => {
+    const [given] = decide(asks(), answerTo('worker-1'))
+    if (given?.type !== 'answer') throw new Error('not an answer')
+    expect(requestDone(given, null)).toEqual({
+      request: given.source,
+      outcome: 'answered',
+      agent: 'worker-1',
+      fromRole: 'taskmaster',
+      message: '001-taskmaster-1-to-worker-1.md',
+      text: 'saved 001-taskmaster-1-to-worker-1.md for worker-1.'
+    })
+  })
+})

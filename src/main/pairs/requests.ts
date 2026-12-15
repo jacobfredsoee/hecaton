@@ -1,5 +1,6 @@
 // Requests (#208, design sections 11 and 12): an agent asks the app to start
-// or skip a step of the issue's path with the request command, and the app
+// or skip a step of the issue's path with the request command, or to give
+// another agent of the team its answer as a message file (#209), and the app
 // answers each request once, with a line of its own in the same log. Pure,
 // like decideTeam: it takes what is known and returns the answers, and the
 // executor in service.ts carries out those it accepts and writes every
@@ -8,9 +9,16 @@
 // of the project's roles, never by a role's name; a reason names a role by
 // its title.
 
-import { requestSource, type AppEventLine, type RequestStep } from '../../shared/events'
+import {
+  answerTextProblem,
+  NAME,
+  requestSource,
+  type AppEventLine,
+  type RequestStep
+} from '../../shared/events'
 import type { TeamEvent } from '../events/log'
 import { UNLISTED_GRACE_MS } from './describe'
+import { messageFileName, nextMessageNumber, type MessageFile } from './messages'
 import type { TeamAgentFacts } from './team'
 
 export interface RequestAgent extends TeamAgentFacts {
@@ -58,6 +66,11 @@ export type RequestAnswer =
     }
   /** Record that the lead left the step out. */
   | { type: 'skip'; source: string; step: RequestStep }
+  /**
+   * Save an answer to another agent's open question as this message file
+   * (#209). The line that tells that agent to read it is a hand-off.
+   */
+  | { type: 'answer'; source: string; message: MessageFile }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
 
@@ -93,9 +106,12 @@ export function decideRequests(state: RequestState): RequestAnswer[] {
   const answers: RequestAnswer[] = []
   /** The steps started or brought back in this run, and the title of their agent. */
   const taken = new Map<RequestStep, string>()
+  /** The number the next message file saved gets (#209). */
+  let number = nextMessageNumber(state.events)
   for (const event of requests) {
-    const answer = decideOne(event, state, taken)
+    const answer = decideOne(event, state, taken, number)
     if (answer === 'wait') break
+    if (answer.type === 'answer') number++
     if (answer.type === 'start') {
       const agent = state.agents.find((candidate) => candidate.id === answer.agentId)
       taken.set(answer.step, agent?.title ?? state.stepRoles[answer.step] ?? answer.step)
@@ -110,7 +126,8 @@ export function decideRequests(state: RequestState): RequestAnswer[] {
 function decideOne(
   event: AgentEvent,
   state: RequestState,
-  taken: ReadonlyMap<RequestStep, string>
+  taken: ReadonlyMap<RequestStep, string>,
+  number: number
 ): RequestAnswer | 'wait' {
   const { line } = event
   const source = requestSource(line)
@@ -121,6 +138,7 @@ function decideOne(
   const asker = state.agents.find((agent) => agent.id === line.agent)
   if (asker?.step !== 'lead')
     return refuse('Only the role that leads the issue can make a request.')
+  if (line.request === 'answer') return decideAnswer(event, state, number, refuse)
   const { request, step } = line
   if (request === undefined || step === undefined) {
     return refuse('A request names what it asks for and its step.')
@@ -133,6 +151,71 @@ function decideOne(
   }
   if (request === 'skip-step') return { type: 'skip', source, step }
   return decideStart(step, source, state, taken, refuse)
+}
+
+/**
+ * The two rules of an answer (#209): it is for another agent of the team,
+ * and that agent has an open question, its latest report being `needs-you`,
+ * asked before the answer was sent. The text is checked again here, for a
+ * line not written by the command.
+ */
+function decideAnswer(
+  event: AgentEvent,
+  state: RequestState,
+  number: number,
+  refuse: (reason: string) => RequestAnswer
+): RequestAnswer {
+  const { line } = event
+  const { to, text } = line
+  if (to === undefined || !NAME.test(to) || text === undefined) {
+    return refuse('An answer names the agent it is for and holds its text.')
+  }
+  const problem = answerTextProblem(text)
+  if (problem) return refuse(problem)
+  if (to === line.agent) return refuse('An agent cannot answer its own question.')
+  const target = state.agents.find((agent) => agent.id === to)
+  if (!target) return refuse(`${to} is not an agent of this team.`)
+  const question = openQuestion(state.events, to, line.time)
+  if (question === null) return refuse(`${to} has no open question.`)
+  return {
+    type: 'answer',
+    source: requestSource(line),
+    message: {
+      name: messageFileName(number, line.agent, to),
+      from: { agent: line.agent, role: line.role },
+      to: { agent: to, role: target.role },
+      time: line.time,
+      question,
+      text
+    }
+  }
+}
+
+/**
+ * The agent's open question for an answer sent at `sentAt`: what it asked in
+ * its latest report, when that report is `needs-you` and came before the
+ * answer. Null when it has none. Any later report closes it, also one made
+ * while the answer waited to be read, so a line never points an agent that
+ * has gone on at an answer it no longer needs.
+ */
+function openQuestion(
+  events: readonly TeamEvent[],
+  agentId: string,
+  sentAt: string
+): string | null {
+  const latest = events
+    .map((event, index) => ({ event, index }))
+    .filter(
+      (entry): entry is { event: AgentEvent; index: number } =>
+        entry.event.kind === 'agent' &&
+        entry.event.rejected === null &&
+        entry.event.line.agent === agentId &&
+        entry.event.line.type !== 'request'
+    )
+    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
+    .at(-1)?.event.line
+  if (latest?.type !== 'needs-you' || latest.time > sentAt) return null
+  return latest.question ?? ''
 }
 
 /** The last two rules, for a request to start a step, and what starting it means. */
@@ -190,10 +273,14 @@ function isAnswer(line: AppEventLine): boolean {
 export interface RequestDone {
   /** The request it answers, as `<agent> request <time>`. */
   request: string
-  step: RequestStep
-  outcome: 'started' | 'brought-back' | 'skipped'
-  /** The agent started or brought back. */
+  /** The step started, brought back or skipped. An answer has none. */
+  step?: RequestStep
+  outcome: 'started' | 'brought-back' | 'skipped' | 'answered'
+  /** The agent started or brought back, or the agent an answer is for. */
   agent?: string
+  /** For an answer (#209): the role of the agent that sent it, and its message file's name. */
+  fromRole?: string
+  message?: string
   /** What the request command prints after "Done: ". */
   text: string
 }
@@ -206,6 +293,17 @@ export function requestDone(
   answer: Exclude<RequestAnswer, { type: 'refuse' }>,
   agent: { id: string; title: string } | null
 ): RequestDone {
+  if (answer.type === 'answer') {
+    const { message } = answer
+    return {
+      request: answer.source,
+      outcome: 'answered',
+      agent: message.to.agent,
+      fromRole: message.from.role,
+      message: message.name,
+      text: `saved ${message.name} for ${message.to.agent}.`
+    }
+  }
   const { source: request, step } = answer
   switch (answer.type) {
     case 'skip':

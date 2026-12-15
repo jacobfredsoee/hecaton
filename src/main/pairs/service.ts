@@ -15,6 +15,8 @@
 // round (#207), when the project has a role at the before step on. A team's
 // requests (#208) are answered first in its run, as decideRequests() says:
 // each is carried out or refused once, with its answer written to the log.
+// An answer to another agent (#209) is saved as a message file in the team's
+// folder, and its agent is told to read it with a hand-off.
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
@@ -39,6 +41,7 @@ import type { GateSwitches, ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import {
+  folderReadRule,
   reportAllowRule,
   reportCommandLine,
   requestAllowRule,
@@ -50,7 +53,7 @@ import {
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
 import { newToken } from '../events/tokens'
-import { ensurePrivateDir } from '../platform/files'
+import { ensurePrivateDir, writePrivateFile } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
   clarifyKickoff,
@@ -99,6 +102,7 @@ import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
 import { mergeHold } from './hold'
+import { messageFileText } from './messages'
 import { decideRequests, requestDone, type RequestAnswer, type RequestDone } from './requests'
 import { decideStuck } from './stuck'
 import {
@@ -884,8 +888,10 @@ export class PairService {
 
       const log = this.options.paths.eventLog(projectId, pairId)
       await ensurePrivateDir(dirname(log))
-      // The team's own folder (#208), readable by you only. It stays when the team ends.
+      // The team's own folder (#208), with its messages folder (#209), readable
+      // by you only. It stays when the team ends.
       await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
+      await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
       await appendAppEvent(log, 'started', {
         issue: issue.key,
         agents: record.agents.map((agent) => agent.id)
@@ -913,6 +919,7 @@ export class PairService {
               checkout: slot.path,
               branch,
               report,
+              messages: this.options.paths.messagesDir(projectId, pairId),
               maxRounds: project.settings.maxRounds,
               planning: clarifyRole(roles, project.settings.rolesOn) !== null,
               reviewed
@@ -940,7 +947,7 @@ export class PairService {
             model: agent.model,
             effort: agent.effort
           }),
-          allowedTools: this.allowedTools(roleFile)
+          allowedTools: this.allowedTools(roleFile, projectId, pairId)
         })
         agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
@@ -1046,6 +1053,7 @@ export class PairService {
       const log = this.options.paths.eventLog(projectId, pairId)
       await ensurePrivateDir(dirname(log))
       await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
+      await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
       await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
       const brief = renderBrief(
         roleFile,
@@ -1079,7 +1087,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: this.allowedTools(roleFile)
+        allowedTools: this.allowedTools(roleFile, projectId, pairId)
       })
       agent.startedAt = now()
       await save({ agents: [agent], status: 'running' })
@@ -1285,7 +1293,8 @@ export class PairService {
         to: handoff.to,
         text: handoff.line,
         ...(handoff.conflict ? { conflict: handoff.conflict } : {}),
-        ...(handoff.why ? { why: handoff.why } : {})
+        ...(handoff.why ? { why: handoff.why } : {}),
+        ...(handoff.message ? { message: handoff.message } : {})
       })
     }
 
@@ -1476,9 +1485,15 @@ export class PairService {
         continue
       } else {
         result = await this.carryOutRequest(projectId, project, record, store, answer, path).catch(
-          (error: unknown) => ({
-            refused: `Could not start the ${answer.step} step: ${error instanceof Error ? error.message : String(error)}`
-          })
+          (error: unknown) => {
+            const why = error instanceof Error ? error.message : String(error)
+            return {
+              refused:
+                answer.type === 'answer'
+                  ? `Could not save the answer: ${why}`
+                  : `Could not start the ${answer.step} step: ${why}`
+            }
+          }
         )
       }
       this.typed.add(key)
@@ -1502,7 +1517,9 @@ export class PairService {
    * there, then starts the agent with its brief and the step's first prompt,
    * on the project's model, effort and checkout. Bringing an agent back
    * resumes its session if it is stopped; the line that tells it so is a
-   * hand-off of decideTeam. A skip is only recorded.
+   * hand-off of decideTeam. A skip is only recorded. An answer is saved as
+   * its message file (#209), readable by you only; the line that tells its
+   * agent to read it is a hand-off of decideTeam too.
    */
   private async carryOutRequest(
     projectId: string,
@@ -1513,6 +1530,13 @@ export class PairService {
     path: { state: TeamState; decision: TeamDecision }
   ): Promise<{ done: RequestDone } | { refused: string }> {
     if (answer.type === 'skip') return { done: requestDone(answer, null) }
+    if (answer.type === 'answer') {
+      // Its number comes from the log, so a run that stopped before writing
+      // its answer saves the same file again, never a second one.
+      const folder = this.options.paths.messagesDir(projectId, record.id)
+      await writePrivateFile(join(folder, answer.message.name), messageFileText(answer.message))
+      return { done: requestDone(answer, null) }
+    }
     if (answer.type === 'bring-back') {
       if (answer.stopped && this.options.resume) {
         // If it does not resume, the hand-off says the session is stopped.
@@ -1682,6 +1706,7 @@ export class PairService {
       checkout: record.slot.path,
       branch: record.branch,
       report: reportCommandLine(this.options.reportRuntime, identity),
+      messages: this.options.paths.messagesDir(projectId, record.id),
       maxRounds: project.settings.maxRounds,
       planning: state.beforeStepOn
     }
@@ -1741,7 +1766,7 @@ export class PairService {
         model: agent.model,
         effort: agent.effort
       }),
-      allowedTools: this.allowedTools(roleFile)
+      allowedTools: this.allowedTools(roleFile, projectId, record.id)
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -1836,7 +1861,7 @@ export class PairService {
         model: agent.model,
         effort: agent.effort
       }),
-      allowedTools: this.allowedTools(roleFile)
+      allowedTools: this.allowedTools(roleFile, projectId, record.id)
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -2009,7 +2034,9 @@ export class PairService {
         effort: request.choice.effort
       }),
       allowedTools: this.allowedTools(
-        this.options.roles().find((candidate) => candidate.name === agent.role)
+        this.options.roles().find((candidate) => candidate.name === agent.role),
+        projectId,
+        record.id
       )
     })
     const now = (this.options.now ?? Date.now)()
@@ -2519,6 +2546,7 @@ export class PairService {
             checkout: record.slot.path,
             branch: record.branch,
             report,
+            messages: this.options.paths.messagesDir(projectId, record.id),
             maxRounds: project.settings.maxRounds,
             planning: clarifyRole(this.options.roles(), project.settings.rolesOn) !== null,
             pr: start.pr,
@@ -2549,7 +2577,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: this.allowedTools(roleFile)
+        allowedTools: this.allowedTools(roleFile, projectId, record.id)
       })
       const latest = store.get(record.id) ?? current
       await store.put({
@@ -2611,6 +2639,7 @@ export class PairService {
             checkout: record.slot.path,
             branch: record.branch,
             report,
+            messages: this.options.paths.messagesDir(projectId, record.id),
             maxRounds: project.settings.maxRounds,
             planning: state.beforeStepOn,
             pr: start.pr,
@@ -2634,7 +2663,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: this.allowedTools(roleFile)
+        allowedTools: this.allowedTools(roleFile, projectId, record.id)
       })
       const latest = store.get(record.id) ?? current
       await store.put({
@@ -2650,13 +2679,19 @@ export class PairService {
 
   /**
    * The tools a team's agent runs with no permission prompt: the report
-   * command, for a role at the lead step the request command too (#208), and
-   * for a role whose brief has the status command, that one (#210).
+   * command, reading its team's message files (#209), for a role at the
+   * lead step the request command too (#208), and for a role whose brief has
+   * the status command, that one (#210).
    */
-  private allowedTools(role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined): string[] {
+  private allowedTools(
+    role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
+    projectId: string,
+    pairId: string
+  ): string[] {
     const runtime = this.options.reportRuntime
     return [
       reportAllowRule(runtime),
+      folderReadRule(this.options.paths.messagesDir(projectId, pairId)),
       ...(role?.step === 'lead' ? [requestAllowRule(runtime)] : []),
       ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : [])
     ]

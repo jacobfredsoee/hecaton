@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   chatNameAllowRule,
   chatNameCommandLine,
+  folderReadRule,
   quote,
   reportCommandLine,
   requestAllowRule,
@@ -120,6 +121,18 @@ describe('requestCommandLine and requestAllowRule (#208)', () => {
     expect(requestAllowRule(packaged)).toBe(
       'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/request.cjs *)'
     )
+  })
+})
+
+describe('folderReadRule (#209)', () => {
+  it('lets a session read the files in one folder, by its absolute path, spaces and all', () => {
+    expect(
+      folderReadRule('/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages')
+    ).toBe('Read(//Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages/**)')
+  })
+
+  it('takes only an absolute folder', () => {
+    expect(() => folderReadRule('teams/memini/pair-1/messages')).toThrow('Not an absolute folder')
   })
 })
 
