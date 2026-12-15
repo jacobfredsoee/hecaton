@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import type { Repo } from '../../shared/projects'
 import { ForgeError, type ForgeIssue } from './forge'
-import { externalBlockers, groupIssues, IssueListService } from './issue-list'
+import { externalBlockers, groupIssues, IssueListService, type RepoIssues } from './issue-list'
 
 function issue(number: number, updatedAt: string, labels: string[] = []): ForgeIssue {
   return {
@@ -152,20 +152,75 @@ describe('groupIssues', () => {
     expect(blocked).toEqual([])
   })
 
-  it('lists the newest first across repos', () => {
-    const { ready } = groupIssues(
+  it('lists each group but Queued by number, lowest first, however recently each was updated (#241)', () => {
+    const pair = (number: number, status: 'running' | 'queued', place: number | null) => ({
+      id: `pair-${number}`,
+      issueKey: `o/app#${number}`,
+      status,
+      error: null,
+      mergedAt: null,
+      place,
+      queuedAt: null,
+      waitsFor: null
+    })
+    // As gh lists them, newest first. In each group but Queued, the higher number was updated last.
+    const issues = [
+      issue(10, '2026-12-01T00:00:00Z'),
+      issue(9, '2026-12-10T00:00:00Z'),
+      { ...issue(8, '2026-12-08T00:00:00Z'), body: 'Blocked by other/x#1' },
+      { ...issue(7, '2026-12-03T00:00:00Z'), body: 'Blocked by other/x#1' },
+      issue(6, '2026-12-06T00:00:00Z'),
+      issue(5, '2026-12-05T00:00:00Z'),
+      issue(4, '2026-12-01T00:00:00Z'),
+      issue(3, '2026-12-02T00:00:00Z'),
+      issue(2, '2026-12-09T00:00:00Z'),
+      issue(1, '2026-12-04T00:00:00Z')
+    ]
+    const groups = groupIssues(
       [
         {
           repo: app,
-          issues: [issue(1, '2026-12-01T00:00:00Z'), issue(3, '2026-12-03T00:00:00Z')],
-          pullRequests: []
-        },
-        { repo: lib, issues: [issue(1, '2026-12-02T00:00:00Z')], pullRequests: [] }
+          issues,
+          pullRequests: [{ number: 11, headBranch: 'b', url: 'u', closes: ['o/app#1', 'o/app#2'] }]
+        }
       ],
-      []
+      [],
+      new Map(),
+      [
+        pair(5, 'running', null),
+        pair(3, 'running', null),
+        pair(9, 'queued', 2),
+        pair(10, 'queued', 1)
+      ]
     )
-    expect(ready.map((row) => row.key)).toEqual(['o/app#3', 'o/lib#1', 'o/app#1'])
-    expect(ready[1]).toMatchObject({ repo: 'o/lib', number: 1, title: 'Issue 1' })
+    const numbers = (rows: { number: number }[]) => rows.map((row) => row.number)
+    expect(numbers(groups.running)).toEqual([3, 5])
+    expect(numbers(groups.ready)).toEqual([4, 6])
+    expect(numbers(groups.blocked)).toEqual([7, 8])
+    expect(numbers(groups.hasOpenPr)).toEqual([1, 2])
+    // Queued keeps its line, whatever the numbers.
+    expect(numbers(groups.queued)).toEqual([10, 9])
+  })
+
+  it("lists the same number in two repos in the order of the project's repos (#241)", () => {
+    const appIssues = {
+      repo: app,
+      issues: [issue(3, '2026-12-01T00:00:00Z'), issue(1, '2026-12-05T00:00:00Z')],
+      pullRequests: []
+    }
+    const libIssues = {
+      repo: lib,
+      issues: [issue(2, '2026-12-03T00:00:00Z'), issue(1, '2026-12-02T00:00:00Z')],
+      pullRequests: []
+    }
+    const keys = (repos: RepoIssues[]) => groupIssues(repos, []).ready.map((row) => row.key)
+    expect(keys([libIssues, appIssues])).toEqual(['o/lib#1', 'o/app#1', 'o/lib#2', 'o/app#3'])
+    expect(keys([appIssues, libIssues])).toEqual(['o/app#1', 'o/lib#1', 'o/lib#2', 'o/app#3'])
+    expect(groupIssues([appIssues, libIssues], []).ready[1]).toMatchObject({
+      repo: 'o/lib',
+      number: 1,
+      title: 'Issue 1'
+    })
   })
 
   it('leaves out issues with a hidden label', () => {
@@ -267,7 +322,7 @@ describe('IssueListService', () => {
         { repo: 'o/lib', loading: false, error: null }
       ]
     })
-    expect(view.ready.map((row) => row.key)).toEqual(['o/lib#2', 'o/app#1'])
+    expect(view.ready.map((row) => row.key)).toEqual(['o/app#1', 'o/lib#2'])
     expect(onChange).toHaveBeenLastCalledWith(view)
   })
 
@@ -312,7 +367,7 @@ describe('IssueListService', () => {
     expect(view.labels).toEqual([{ name: 'blocked', count: 2, state: 'hide' }])
 
     const groups = service.groups('p')
-    expect(groups.ready.map((row) => row.key)).toEqual(['o/app#3', 'o/app#2'])
+    expect(groups.ready.map((row) => row.key)).toEqual(['o/app#2', 'o/app#3'])
   })
 
   it('shows one failing repo with its reason and still lists the others', async () => {
@@ -392,8 +447,8 @@ describe('IssueListService', () => {
     const { ready, blocked } = service.groups('p')
     expect(ready.map((row) => [row.key, row.startWhenUnblocked])).toEqual([['o/app#1', null]])
     expect(blocked.map((row) => [row.key, row.startWhenUnblocked])).toEqual([
-      ['o/app#3', { allowed: false, reason: '#2 is not running or queued.' }],
-      ['o/app#2', { allowed: true }]
+      ['o/app#2', { allowed: true }],
+      ['o/app#3', { allowed: false, reason: '#2 is not running or queued.' }]
     ])
     // Only open blockers are asked about.
     expect(asked).toContainEqual(['p', 'o/app#3', ['o/app#2']])
@@ -505,8 +560,8 @@ describe('blockers', () => {
     )
     expect(ready.map((row) => row.key)).toEqual(['o/app#1'])
     expect(blockedRows.map((row) => [row.key, row.blockers[0]?.unreadable])).toEqual([
-      ['o/app#3', false],
-      ['o/app#2', true]
+      ['o/app#2', true],
+      ['o/app#3', false]
     ])
   })
 

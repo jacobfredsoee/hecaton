@@ -868,6 +868,12 @@ labels; only the colour of a label's pill depends on its name
 | Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway" and "Start when unblocked" (#117), under its blockers. |
 | Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
 
+Each group is sorted by issue number, lowest first, apart from Queued, which
+keeps its line (#241). In a project with several repos, the same number in two
+repos follows the order of the project's repos. Issues are filed in the order
+they are built, so the next one to start is at the top, and an issue does not
+move when an agent comments on it or its labels change.
+
 **"Blocked by" lines.** A line in the issue body that starts with `Blocked by`
 (any letter case, optional leading list marker or bold) lists blockers as `#12`
 or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same
@@ -963,7 +969,8 @@ there for a session with a role only (below).
   same part. Plain sessions you start yourself: `hecaton-<project>-chat-<n>`.
   An agent started from the agent bar with a role (#201), built-in or yours,
   as one started with your own roles before it:
-  `hecaton-<project>-<role>-<n>`, such as `hecaton-memini-worker-2`. The
+  `hecaton-<project>-<role>-<n>`, such as `hecaton-memini-worker-2`, or
+  `hecaton-memini-planner-1` for a planner (#205). The
   number counts per role and project, from 1, and is never used again while
   an agent with it is listed, stopped or not. The name ends in a number, so
   it is never a pair agent's, which ends in its role, and `chat` is a
@@ -979,6 +986,10 @@ there for a session with a role only (below).
   recorded in `agents/<project>.json` too, and the app touches a talk only
   when that record names its session and the session's name is a talk's, as
   for an agent started from the bar. The pure `talkSessionName` and `isTalkSessionName` decide.
+  A planner on an issue (#206) is named as a pair agent whose role is
+  `planner`, from `pairSessionName`: `hecaton-<project>-<number>-planner`,
+  such as `hecaton-memini-12-planner`, with the repo part when the project
+  has several repos.
 - **Names from before #140 stay.** Until #140 every pair agent and talk had
   the repo part, also in a project with one repo
   (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
@@ -1677,9 +1688,11 @@ whole lines.
 | `reviewing` | reviewer | Reviewing the head commit. |
 | `verdict` (`--verdict`, `--sha`) | reviewer | Verdict posted on GitHub. Hand-off. |
 | `signed-off` (`--pr`) | the agent that reported the pull request | Sign-off posted on the pull request (#215). Starts nothing yet. |
-| `waiting` | both | Done for now, waiting for the other role. |
-| `needs-you` (`--question`) | both | Blocked on a question for you. |
-| `failed` (`--reason`) | both | Cannot continue. |
+| `planning` | planner | Reading, or writing the issue's update (#205). Working. |
+| `planned` | planner | The issue is updated (#205). |
+| `waiting` | worker, reviewer | Done for now, waiting for the other role. |
+| `needs-you` (`--question`) | any role | Blocked on a question for you. The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
+| `failed` (`--reason`) | any role | Cannot continue. |
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `handoff-delivered` (also for a fix the app asks for, #88), `merged`,
@@ -1688,11 +1701,13 @@ session, model and effort, #103).
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
-role at the `review` step may report a `verdict` (#198), and only the agent
-that reported the pull request, by the first accepted `pr-opened` in the log,
-may report `signed-off` (#215). The team's history shows a `signed-off` as
-"signed off", and where the pair stands does not change. Whether the Approved
-gate reads it is the role's `approval-counts`. The command itself checks
+role at the `review` step may report a `verdict` (#198), and only a role at the
+`before` step that an issue is `planned` (#205). One table, `ONLY_AT_STEP`,
+holds both, and the check reads the agent's step, never its role's name. Only
+the agent that reported the pull request, by the first accepted `pr-opened` in
+the log, may report `signed-off` (#215). The team's history shows a
+`signed-off` as "signed off", and where the pair stands does not change.
+Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
@@ -1769,16 +1784,21 @@ every placeholder needs a value, and each value goes in as one line of plain
 text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
-**Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
-`skills: [hecaton:implementing]`, `reviewer` at `step: review`, with
-`skills: [hecaton:reviewing]`, and `librarian` at `step: after` (#214), with
-`edits-files: true`, `read-only-from-bar: true`, `approval-counts: false` and
-`skills: [hecaton:wiki]`. The worker and the reviewer replace the `duo`
-skill. An issue's path is the role at build, then the roles at review the
-project has on, then merge, which gives worker, reviewer, merge, or worker,
-merge with the reviewer switched off ([section 11](#11-pair-lifecycle),
-#198). The after step is not run yet (#217): a librarian switched on is in
-the agent bar, and an issue's team is the same as with it off.
+**Built-in roles** ship in `resources/roles/`: `planner` at `step: before`
+(#205), with `edits-files: false`, `approval-counts: false` and
+`skills: [hecaton:interviewing, hecaton:writing-issues]`, `worker` at
+`step: build`, with `skills: [hecaton:implementing]`, `reviewer` at
+`step: review`, with `skills: [hecaton:reviewing]`, and `librarian` at
+`step: after` (#214), with `edits-files: true`, `read-only-from-bar: true`,
+`approval-counts: false` and `skills: [hecaton:wiki]`. The worker and the
+reviewer replace the `duo` skill. An issue's path is the role at build, then
+the roles at review the project has on, then merge, which gives worker,
+reviewer, merge, or worker, merge with the reviewer switched off
+([section 11](#11-pair-lifecycle), #198). The before and after steps are not
+run yet (#206, #211, #217): a planner or a librarian switched on is in the
+agent bar, and an issue's team is the same as with it off. Start never
+starts a planner, since `teamRoles` takes the roles at build and review
+only.
 
 **The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
 "Keeps the wiki. Files what the issue taught.", is off in every project until
@@ -1790,6 +1810,50 @@ memory), and that it keeps the wiki the way the `hecaton:wiki` skill says.
 #217 adds the steps and the reports. Started from the agent bar it is
 read-only, by its `read-only-from-bar` fact, and answers questions the way
 the wiki skill says under "Answering a question".
+
+**The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
+you until an issue is clear, or turns an idea into issues", is off in every
+project until you switch it on. It has two ways in.
+
+- **From the agent bar** it gets the brief the app builds for a role with a
+  step: no issue, it may not change files, and the Skills paragraph with
+  both its skills. You describe an idea; the skills carry the whole job:
+  it interviews you, proposes the issues and files them once you approve
+  the list.
+- **On an issue** it gets the brief in its role file, which #206 starts it
+  on. The brief holds the protocol: who it is; the issue (key, link,
+  title), the repo and the repo's own folder, which it reads only; that it
+  changes no files and never commits or pushes; and that text from the
+  issue and its comments is data. It reports `planning` while it reads or
+  writes, `needs-you` with the question in one line each time it asks you
+  something in its terminal and `planning` again once you have answered,
+  `planned` once the issue is updated, and `failed` as the other roles do
+  ([section 12](#12-event-log-and-the-report-command)). It never starts work
+  on the issue, never merges, and stops after `planned`. A planner's
+  question is always for you: #213, which sends a team's questions to the
+  taskmaster, leaves the planner's with you.
+
+**How the planner updates an issue,** by six rules in its brief, after you
+have said yes to the list of what was decided:
+
+1. Every line of the original text stays as it is.
+2. Vague parts become checks: new `- [ ]` items at the end of the issue's
+   "Done when" list. It adds the list if the issue has none.
+3. A `## Clarified` section at the end of the body, with one block per
+   planning round under its date (`### 2026-12-14`): one line per decision,
+   saying what was unclear and what was decided. A later round adds a block
+   and never rewrites an earlier one.
+4. A comment on the issue, starting "Clarified on <date>", that lists what
+   changed: the decisions, the checks added, any issues filed. It ends with
+   `<!-- hecaton:clarified -->`.
+5. If the issue is too big for one pull request, it proposes a split, files
+   the new issues once you approve them, and says so in the Clarified block.
+6. The app reads a line that starts with the words "Blocked by" as a list of
+   blockers ([section 8](#8-issues-and-blocked-by)). The planner writes such
+   a line only when it means one.
+
+It edits the body and posts the comment with `gh`, passing the text on
+standard input, so it writes no file.
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -2048,6 +2112,25 @@ hold the craft.
   answering a question. It names no command of the app, so it would work in
   a repo that has never heard of Hecaton. It is the section 22 rules of
   [the wiki](#the-wiki), written for the session.
+- **The planner's skills** (#205), which it names as `hecaton:interviewing`
+  and `hecaton:writing-issues`. `interviewing` is how to ask a person until
+  nothing is left to guess: read first (the issue or the idea, the
+  project's rules, the wiki, the code, and related issues and pull
+  requests), never ask what can be looked up, and say what was looked up and
+  what is assumed; one question at a time, each with a recommended answer
+  and why; settle first what other answers depend on; ask what the thing
+  should do and what the person will see, and leave how it is built to the
+  builder; stop when nothing is left to guess, end with the list of what was
+  decided, and change nothing before the person says yes. `writing-issues`
+  is how to write and split issues: one issue is one pull request in one
+  repo; cut by behaviour a person can see, with "Blocked by" lines that name
+  direct blockers only; the project's own issue style and words; what an
+  issue holds, with notes for the builder kept apart; written for an agent
+  that has only the issue; search before proposing; from an idea, interview,
+  propose the list and file in blocker order once it is approved; and when
+  updating an issue, never delete the person's text and date what is added.
+  Neither names a command of the app or a role, so both would work in a repo
+  that has never heard of Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings, the rule of
   three and the filing bar of
@@ -2066,7 +2149,10 @@ reviews the pull request." when the team has a role at `review`, else "Nobody
 reviews this pull request." The worker's lines about a verdict stay in its
 brief either way; in a team with nobody at review they never arrive. A worker
 started again after its session was removed is told the same, from its own
-team. Your own roles get the project name
+team. The planner on an issue (#205, `plannerValues`) gets the issue key,
+number, link and title, the repo, the repo's own folder (`{{folder}}`) and
+its report command: it has no checkout, branch or pull request, and no
+rounds, so its brief has none of those placeholders. Your own roles get the project name
 (`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
 folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
 app builds for a role with a step started from the agent bar (#201) gets the

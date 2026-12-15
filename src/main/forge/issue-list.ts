@@ -61,7 +61,9 @@ export interface BlockerState {
 }
 
 /**
- * Groups a project's open issues, newest first. Issues with a hidden label are
+ * Groups a project's open issues. Each group is sorted by number, lowest first,
+ * and the same number in two repos in the order of `repos`, which is the
+ * project's (#241); Queued is in line instead. Issues with a hidden label are
  * left out. An issue with an open blocker is "Blocked" (decision 5: blockers
  * lock the merge, so this wins over an open pull request). Otherwise an issue
  * that an open pull request closes is in "Has open PR", and every other one is
@@ -134,7 +136,6 @@ export function groupIssues(
         title: issue.title,
         labels: issue.labels,
         url: issue.url,
-        updatedAt: issue.updatedAt,
         pullRequest: closingPr.get(key) ?? null,
         blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker),
         pair: pairOf.get(key) ?? null,
@@ -143,7 +144,8 @@ export function groupIssues(
       })
     }
   }
-  rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number)
+  // The sort is stable, so rows with the same number keep the order of the repos.
+  rows.sort((a, b) => a.number - b.number)
   const isRunning = (row: IssueRow): boolean =>
     row.pair !== null && (row.pair.status === 'starting' || row.pair.status === 'running')
   const isQueued = (row: IssueRow): boolean => row.pair?.status === 'queued'

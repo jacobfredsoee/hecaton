@@ -86,7 +86,7 @@ const STAGE_PHASE: Record<MergeStage['kind'], PairPhase> = {
 /** Badges that give way to the pair's own state once it is approved. */
 const QUIET = new Set<AgentState['kind']>(['waiting', 'idle'])
 
-const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing'])
+const WORKING = new Set(['implementing', 'checks', 'addressing-feedback', 'reviewing', 'planning'])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
 /** Reports after which an agent waits for another. */
 const WAITS = new Set(['waiting', ...HANDOFF])
@@ -348,6 +348,10 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       return line.verdict === 'approve' ? 'approved' : 'requested changes'
     case 'signed-off':
       return 'signed off'
+    case 'planning':
+      return 'is planning'
+    case 'planned':
+      return 'updated the issue'
     case 'waiting':
       return 'is waiting'
     case 'needs-you':

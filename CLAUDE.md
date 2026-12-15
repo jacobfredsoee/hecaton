@@ -46,10 +46,10 @@ created by the scaffold issue; keep this section exact when they change.
 - **Conventional Commits with a scope** naming the module: `feat(forge): ...`,
   `fix(pairs): ...`, `feat(ui): ...`, `chore(ci): ...`. Put the issue in the
   subject `(#NN)` and `Closes #NN` in the pull request body.
-- **After a merge, unblock what it unblocked.** Remove the `blocked` label from
-  every open issue whose "Blocked by" issues are now all closed.
-- **Labels:** `blocked` means waiting on another issue. `needs:jacob` means
-  waiting on Jacob; do not pick those up.
+- **Waiting on another issue:** say so in a `Blocked by #NN` line in the issue
+  body. The app reads that line, not a label, so no `blocked` label needs
+  adding or removing.
+- **Labels:** `needs:jacob` means waiting on Jacob; do not pick those up.
 - **App text is English.** No em-dashes in text the user sees.
 - **Small modules with plain data.** Decisions (gates, the reconciler, parsers)
   are pure functions that take data and return data, so they can be unit tested

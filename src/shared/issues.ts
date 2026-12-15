@@ -49,7 +49,6 @@ export interface IssueRow {
   title: string
   labels: string[]
   url: string
-  updatedAt: string
   /** The open pull request that closes it, if any. */
   pullRequest: { number: number; url: string } | null
   /** From the "Blocked by" lines in its body. */

@@ -1,6 +1,6 @@
 // What the pair flow fills into the built-in worker and reviewer briefs
-// (resources/roles/), their kickoff prompts, and the two hand-off lines from
-// design section 11.
+// (resources/roles/), and the planner's for an issue (#205), their kickoff
+// prompts, and the two hand-off lines from design section 11.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -16,17 +16,38 @@ export interface PairBriefContext {
   maxRounds: number
 }
 
+/**
+ * What the planner's brief for an issue is given (#205): the issue, its repo
+ * and the repo's own folder, which it reads only, and its report command. It
+ * has no checkout, branch or pull request.
+ */
+export interface PlannerBriefContext {
+  issue: PairBriefContext['issue']
+  repo: Pick<PairBriefContext['repo'], 'owner' | 'name'>
+  /** The repo's own folder. */
+  folder: string
+  /** The report command line for this agent, from reportCommandLine. */
+  report: string
+}
+
 /** How the reviewer posts its verdict (design section 14). */
 export type VerdictMode =
   { kind: 'review-account'; account: string; tokenFile: string } | { kind: 'comment' }
 
-function common(context: PairBriefContext): Record<string, string> {
+/** The issue and its repo, which every built-in brief names. */
+function issueValues(context: Pick<PlannerBriefContext, 'issue' | 'repo'>): Record<string, string> {
   return {
     issue: context.issue.key,
     issueNumber: String(context.issue.number),
     issueUrl: context.issue.url,
     title: context.issue.title,
-    repo: `${context.repo.owner}/${context.repo.name}`,
+    repo: `${context.repo.owner}/${context.repo.name}`
+  }
+}
+
+function common(context: PairBriefContext): Record<string, string> {
+  return {
+    ...issueValues(context),
     defaultBranch: context.repo.defaultBranch,
     checkout: context.checkout,
     branch: context.branch,
@@ -52,6 +73,11 @@ export function workerValues(
     ...common(context),
     whoReviews: context.reviewed ? WHO_REVIEWS.reviewed : WHO_REVIEWS.unreviewed
   }
+}
+
+/** The planner's values for its brief on an issue (#205). */
+export function plannerValues(context: PlannerBriefContext): Record<string, string> {
+  return { ...issueValues(context), folder: context.folder, report: context.report }
 }
 
 export function reviewerValues(

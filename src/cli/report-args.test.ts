@@ -34,6 +34,9 @@ describe('parseReportArgs: every event type', () => {
     ['reviewing', []],
     ['verdict', ['--verdict', 'request-changes', '--sha', 'abc1234']],
     ['signed-off', ['--pr', '12']],
+    // #205: the planner's, with no flags.
+    ['planning', []],
+    ['planned', []],
     ['waiting', []],
     ['needs-you', ['--question', 'Should archived rows be included?']],
     ['failed', ['--reason', 'The tests need a simulator that is not installed.']]
@@ -64,6 +67,8 @@ describe('parseReportArgs: every event type', () => {
     ['implementing', ['--pr', '3'], 'implementing does not take --pr.'],
     ['waiting', ['--question', 'Hi?'], 'waiting does not take --question.'],
     ['signed-off', ['--pr', '12', '--sha', 'abc1234'], 'signed-off does not take --sha.'],
+    ['planning', ['--question', 'Hi?'], 'planning does not take --question.'],
+    ['planned', ['--pr', '3'], 'planned does not take --pr.'],
     [
       'verdict',
       ['--verdict', 'approve', '--sha', 'abc1234', '--reason', 'x'],
