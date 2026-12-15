@@ -6,29 +6,19 @@
 // and exits non-zero. Built to `status.cjs`, which is not `statusline.cjs`,
 // the status line command.
 
-import { readFileSync, statSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { formatTeamStatus, parseTeamStatus } from '../shared/team-status'
+import { folderExists, parseOrExit } from './command'
 import { parseTeamStatusArgs, TEAM_STATUS_USAGE } from './team-status-args'
 
 function main(argv: string[]): number {
-  if (argv.length === 0 || argv.includes('--help')) {
-    process.stdout.write(`${TEAM_STATUS_USAGE}\n`)
-    return argv.length === 0 ? 2 : 0
-  }
-  const parsed = parseTeamStatusArgs(argv)
-  if ('error' in parsed) {
-    process.stderr.write(`hecaton-status: ${parsed.error}\n\n${TEAM_STATUS_USAGE}\n`)
-    return 2
-  }
-
-  const folder = dirname(parsed.file)
-  try {
-    if (!statSync(folder).isDirectory()) throw new Error('not a folder')
-  } catch {
-    process.stderr.write(
-      `hecaton-status: the team's folder does not exist: ${folder}\nCheck --file against your brief.\n`
-    )
+  const parsed = parseOrExit(argv, {
+    name: 'hecaton-status',
+    usage: TEAM_STATUS_USAGE,
+    parse: parseTeamStatusArgs
+  })
+  if (typeof parsed === 'number') return parsed
+  if (!folderExists(parsed.file, { name: 'hecaton-status', flag: '--file', what: "team's" })) {
     return 1
   }
 

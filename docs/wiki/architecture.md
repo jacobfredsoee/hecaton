@@ -57,7 +57,8 @@ typed contract.
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
 - `src/cli/`: the programs agents and sessions run: the report, request,
-  status and chat-name commands, and the status line command.
+  status and chat-name commands, and the status line command. See
+  [[agent-commands]].
 - `eslint.config.mjs`: only `src/main/platform/` may import `child_process`,
   `node:child_process` or `node-pty`. `test/lint-rules.test.ts` checks the
   rule.
