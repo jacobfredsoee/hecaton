@@ -322,6 +322,10 @@ Sign off once per pull request. Told of an approval after you signed off, just s
 
 The librarian keeps the wiki and the docs. Leave them to it, and say in your sign-off what they need. Only when this issue is itself about the docs or the wiki are they your work.
 
+Once the librarian has pushed to your pull request, a conflict with \`main\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 9. One in code and in docs comes to you with this line: "PR #<number> conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push."
+
+Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
+
 Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."
 
 \`\`\`markdown
@@ -521,6 +525,10 @@ Sign off once per pull request. Told of an approval after you signed off, just s
 
 The librarian keeps the wiki and the docs. Leave them to it, and say in your sign-off what they need. Only when this issue is itself about the docs or the wiki are they your work.
 
+Once the librarian has pushed to your pull request, a conflict with \`main\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 9. One in code and in docs comes to you with this line: "PR #<number> conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push."
+
+Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
+
 Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."
 
 \`\`\`markdown
@@ -672,8 +680,32 @@ If it fails, it says what to fix. Fix it and run it again.
    - **Approved:** stop. The app merges.
 
    After 3 rounds of requested changes the app sends no more
-   hand-offs and asks the human. Failed checks and conflicts go to the
-   worker, not to you.
+   hand-offs and asks the human.
+
+7. Once you have pushed, a conflict with \`main\` goes to whoever
+   wrote the conflicting files. The app brings you back with one of these two
+   lines. Check the checkout as in step 1, and report that you are filing:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab filing
+   \`\`\`
+
+   - "PR #571 conflicts with main in the docs. Update the branch and push."
+     The conflict is in the docs alone. Merge \`origin/main\` into
+     \`hecaton/556-mirror-figure-in-the-editor\` (fetch first, and do not rebase or force-push), and resolve
+     the conflicts.
+   - "PR #571 was updated from main, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push."
+     The conflict was in code and in docs, and the worker took
+     \`main\`'s side of each conflicting doc. Find the changes you
+     made before with git, and make them again on top of the docs as they
+     are now. If nothing of yours was lost, report it and stop:
+
+     \`\`\`sh
+     node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab nothing-to-file
+     \`\`\`
+
+   Then run the checks, push, report the new head, then wait and stop, as in
+   step 5. Failed checks, and every other conflict, go to the worker.
 
 ## Rules
 

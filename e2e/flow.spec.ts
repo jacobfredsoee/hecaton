@@ -3,14 +3,14 @@
 // (#217). The fake `claude` plays the agents: at scripted moments its sessions
 // run the real report command from their briefs.
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, teamBlock, teamStrip } from './pair-setup'
+import { addProject, gate, item, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
@@ -159,17 +159,6 @@ async function autoMergeByDefault(page: import('@playwright/test').Page): Promis
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Project settings' })
   await settings.getByLabel('Auto-merge by default').check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
-}
-
-async function switchLibrarianOn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings
-    .getByRole('group', { name: 'Roles' })
-    .getByRole('switch', { name: 'Librarian' })
-    .check()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings).toHaveCount(0)
 }

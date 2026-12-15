@@ -131,8 +131,32 @@ If it fails, it says what to fix. Fix it and run it again.
    - **Approved:** stop. The app merges.
 
    After {{maxRounds}} rounds of requested changes the app sends no more
-   hand-offs and asks the human. Failed checks and conflicts go to the
-   worker, not to you.
+   hand-offs and asks the human.
+
+7. Once you have pushed, a conflict with `{{defaultBranch}}` goes to whoever
+   wrote the conflicting files. The app brings you back with one of these two
+   lines. Check the checkout as in step 1, and report that you are filing:
+
+   ```sh
+   {{report}} filing
+   ```
+
+   - "PR #{{pr}} conflicts with {{defaultBranch}} in the docs. Update the branch and push."
+     The conflict is in the docs alone. Merge `origin/{{defaultBranch}}` into
+     `{{branch}}` (fetch first, and do not rebase or force-push), and resolve
+     the conflicts.
+   - "PR #{{pr}} was updated from {{defaultBranch}}, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push."
+     The conflict was in code and in docs, and the worker took
+     `{{defaultBranch}}`'s side of each conflicting doc. Find the changes you
+     made before with git, and make them again on top of the docs as they
+     are now. If nothing of yours was lost, report it and stop:
+
+     ```sh
+     {{report}} nothing-to-file
+     ```
+
+   Then run the checks, push, report the new head, then wait and stop, as in
+   step 5. Failed checks, and every other conflict, go to the worker.
 
 ## Rules
 

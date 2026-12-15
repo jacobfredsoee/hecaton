@@ -9,24 +9,29 @@
 // the head it reviewed (#216), and a hand-off to fix failed checks or a
 // conflict (#88) to the agent that reported the pull request. The agents at
 // the after step (#217) are started once the pull request is approved and
-// signed off, and no fix goes out while one of them works. Whose approval
-// counts is read for that start; for the merge it is the gates'. A team with
-// no agent at review starts nobody on its pull request, and its fixes go out
-// at once. At the round limit, with a role at the before step on in the
-// project, the issue goes back to a planning round (#207): the team's agent
-// at before is started or brought back, and once it reports `planned` the
-// count starts over and the agent that reported the pull request is told to
-// read the issue again. An agent the team's lead brought back with a request
-// (#208) is told the issue was sent back to it, as one more hand-off.
+// signed off, and no fix goes out while one of them works. Once one of them
+// has pushed, a conflict goes to whoever wrote the conflicting files (#218):
+// the trial merge's files sorted into docs and code. Whose approval counts is
+// read for that start; for the merge it is the gates'. A team with no agent
+// at review starts nobody on its pull request, and its fixes go out at once.
+// At the round limit, with a role at the before step on in the project, the
+// issue goes back to a planning round (#207): the team's agent at before is
+// started or brought back, and once it reports `planned` the count starts
+// over and the agent that reported the pull request is told to read the
+// issue again. An agent the team's lead brought back with a request (#208)
+// is told the issue was sent back to it, as one more hand-off.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
+import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
 import { fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
+import { conflictSide, type ConflictSide } from './conflicts'
 import { UNLISTED_GRACE_MS } from './describe'
 import { sameCommit } from './gates'
+import { owedRedo } from './hold'
 import { decidePlanning, type PlanningStep } from './planning'
 import { broughtBack } from './requests'
 import { NO_ROUNDS, nextRounds } from './rounds'
@@ -98,6 +103,13 @@ export interface TeamState {
    * not told to fix it; a conflict is still handed off.
    */
   gateSwitches: GateSwitches
+  /** The project's wiki folder in the repo, such as `docs/wiki`: its files are docs (#218). */
+  wikiFolder: string
+  /**
+   * What the trial merge of a head commit with the default branch found
+   * (#218), with the commit it merged, or null before it has run.
+   */
+  trialMerge: ({ sha: string } & TrialMerge) | null
   /** The issue's key, which the planning round's lines name (#207). */
   issueKey: string
   /**
@@ -120,6 +132,14 @@ export interface Handoff {
   to: string
   sessionId: string
   line: string
+  /**
+   * For a conflict (#218): where its files are, and so which line it is. Its
+   * event records it, so after a restart a conflict in both still owes the
+   * redo.
+   */
+  conflict?: ConflictSide
+  /** Why the conflicting files could not be worked out, when the worker got the usual line for that. */
+  why?: string
 }
 
 export interface TeamDecision {
@@ -138,6 +158,11 @@ export interface TeamDecision {
    * (again, when the last answer did not confirm it) and decide again.
    */
   lookUpPullRequest: boolean
+  /**
+   * Whether a conflict's hand-off waits for the trial merge of the head
+   * (#218): run it, put it in the state and decide again.
+   */
+  lookUpConflict: boolean
   attention: PairAttention | null
   /** The latest pull request number reported, from accepted reports. */
   reported: number | null
@@ -184,16 +209,61 @@ function pushedBy(pushes: Push[], sha: string | undefined): string | undefined {
   return (named ?? pushes.at(-1))?.agent
 }
 
+/**
+ * The hand-off for a conflict on the head (#218), to whoever wrote the files
+ * that conflict, or `look-up` while the trial merge of the head is still to
+ * run. Before an agent at the after step has pushed, every conflict is in
+ * code: the worker's, with no trial merge. When the files cannot be worked
+ * out, the worker gets the usual line, and the hand-off says why.
+ */
+function conflictHandoff(
+  state: Pick<TeamState, 'trialMerge' | 'wikiFolder' | 'defaultBranch'>,
+  conflict: { pr: number; sha: string; worker: string; filer: string | undefined }
+): Omit<Handoff, 'sessionId'> | 'look-up' {
+  const { pr, sha, worker, filer } = conflict
+  const usual = {
+    source: `app conflict ${pr} ${sha}`,
+    to: worker,
+    line: fixLine('conflict', pr, state.defaultBranch),
+    conflict: 'code' as const
+  }
+  const trial = state.trialMerge
+  if (filer === undefined) return usual
+  if (trial?.sha !== sha) return 'look-up'
+  if ('error' in trial)
+    return { ...usual, why: `The trial merge could not be done: ${trial.error}` }
+  const side = conflictSide(trial.files, state.wikiFolder)
+  if (side === null) {
+    return { ...usual, why: 'The trial merge found no conflict, but GitHub shows one.' }
+  }
+  if (side === 'docs') {
+    return {
+      ...usual,
+      to: filer,
+      line: fixLine('docs-conflict', pr, state.defaultBranch),
+      conflict: side
+    }
+  }
+  if (side === 'both') {
+    return { ...usual, line: fixLine('both-conflict', pr, state.defaultBranch), conflict: side }
+  }
+  return usual
+}
+
 export function decideTeam(state: TeamState): TeamDecision {
   const ordered = state.events
     .map((event, index) => ({ event, index }))
     .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
     .map(({ event }) => event)
   const delivered = new Set<string>()
+  /** The sources delivered, to anyone: a conflict is handed off once per head commit (#218). */
+  const deliveredSources = new Set<string>()
   for (const event of ordered) {
     if (event.kind !== 'app' || event.line.type !== 'handoff-delivered') continue
     const { source, to } = event.line
-    if (typeof source === 'string' && typeof to === 'string') delivered.add(`${source}>${to}`)
+    if (typeof source !== 'string' || typeof to !== 'string') continue
+    delivered.add(`${source}>${to}`)
+    deliveredSources.add(source)
   }
   // Who reviews (#198): started on a pull request, handed pushes, and waited for before a fix.
   const reviewers = state.agents.filter((agent) => agent.step === 'review')
@@ -306,30 +376,35 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Fixes (#88): the head cannot merge, because its checks failed (with the
   // project's Checks gate on, #197) or it conflicts with the default branch.
   // Each is due once per head commit, to the agent that reported the pull
-  // request. Only once every agent at review has given its verdict on the
-  // head last handed over and none of them is at work: the team shares one
-  // checkout, in turns. With nobody at review, at once (#198). Never while an
-  // agent at the after step works (#217). At the round limit, nothing more is
+  // request, or a conflict to whoever wrote its files (#218). Only once every
+  // agent at review has given its verdict on the head last handed over, and
+  // no agent of the team is at work: the team shares one checkout, in turns.
+  // A conflict may go to another agent than the one that reported the pull
+  // request (#218), so that one must be at rest too. With nobody at review,
+  // as soon as nobody works (#198). At the round limit, nothing more is
   // handed off until a planning round is over (#207).
   let checksLimit = false
+  let lookUpConflict = false
   const head = state.head
   /** The head commit the latest pr-opened or pr-updated report named. */
   const pushed = pushes.at(-1)?.sha
+  /** The agent at the after step that pushed to the pull request last, if one has (#218). */
+  const filer = pushes.findLast((push) => filers.some((agent) => agent.id === push.agent))?.agent
   const settled =
     reviewers.every(
       (agent) =>
         pushed !== undefined && sameCommit(verdicts.get(agent.id)?.sha, pushed) && atRest(agent)
-    ) && filers.every(atRest)
+    ) && state.agents.every(atRest)
   if (opened && pr !== undefined && head?.open && head.number === pr && !roundLimit && settled) {
     const to = opened.line.agent
-    if (head.conflicting) {
-      handoffs.push({
-        source: `app conflict ${pr} ${head.sha}`,
-        to,
-        line: fixLine('conflict', pr, state.defaultBranch)
-      })
+    // A conflict comes before failed checks on the same head, since updating the branch may fix them.
+    const conflictDue = head.conflicting && !deliveredSources.has(`app conflict ${pr} ${head.sha}`)
+    if (conflictDue) {
+      const handoff = conflictHandoff(state, { pr, sha: head.sha, worker: to, filer })
+      if (handoff === 'look-up') lookUpConflict = true
+      else handoffs.push(handoff)
     }
-    if (head.checksFailed && state.gateSwitches.checks) {
+    if (head.checksFailed && state.gateSwitches.checks && !conflictDue) {
       const source = `app checks-failed ${pr} ${head.sha}`
       const earlier = new Set(
         [...delivered]
@@ -339,6 +414,45 @@ export function decideTeam(state: TeamState): TeamDecision {
       if (!earlier.has(source) && earlier.size >= CHECK_FIX_LIMIT) checksLimit = true
       else handoffs.push({ source, to, line: fixLine('checks-failed', pr, state.defaultBranch) })
     }
+  }
+
+  // Whether every agent whose approval counts has approved the head last pushed.
+  const approved =
+    pushed !== undefined &&
+    state.agents
+      .filter((agent) => agent.approvalCounts)
+      .every((agent) => {
+        const given = verdicts.get(agent.id)
+        return given?.verdict === 'approve' && sameCommit(given.sha, pushed)
+      })
+
+  // The redo (#218): after a conflict in code and in docs, once the push of
+  // the agent it went to is approved (in a team where no approval counts:
+  // once it has pushed), the agent at the after step that pushed last redoes
+  // its changes to the docs. Once per such hand-off, with nothing to fix
+  // first, nothing else to hand off and no agent at work: the team shares
+  // one checkout, in turns. Owed in the order of the log, as the hold reads it.
+  const owed = owedRedo(state.agents, state.events)
+  if (
+    owed?.pushed &&
+    filer !== undefined &&
+    opened &&
+    pr !== undefined &&
+    !roundLimit &&
+    approved &&
+    head?.open &&
+    head.number === pr &&
+    !head.checksFailed &&
+    !head.conflicting &&
+    state.agents.every(atRest) &&
+    handoffs.every((handoff) => delivered.has(`${handoff.source}>${handoff.to}`))
+  ) {
+    const sha = owed.source.split(' ').at(-1)
+    handoffs.push({
+      source: `app docs-redo ${pr} ${sha}`,
+      to: filer,
+      line: fixLine('docs-redo', pr, state.defaultBranch)
+    })
   }
 
   // Hand-offs: one per target per run, in order, each only once, and only into an idle session.
@@ -404,14 +518,6 @@ export function decideTeam(state: TeamState): TeamDecision {
   // the sign-off is enough.
   let after: TeamDecision['after'] = null
   const filersToStart = filers.filter((agent) => agent.sessionId === null)
-  const approved =
-    pushed !== undefined &&
-    state.agents
-      .filter((agent) => agent.approvalCounts)
-      .every((agent) => {
-        const given = verdicts.get(agent.id)
-        return given?.verdict === 'approve' && sameCommit(given.sha, pushed)
-      })
   if (
     opened &&
     pr !== undefined &&
@@ -470,6 +576,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     after,
     deliver,
     lookUpPullRequest,
+    lookUpConflict,
     attention,
     reported: pr ?? null,
     plan,
