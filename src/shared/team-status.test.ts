@@ -18,7 +18,7 @@ const WRITTEN = at(10, 32, 5)
 /** The team of the layout in #210: in review, with a pull request and its four gates. */
 function inReview(): TeamStatus {
   return {
-    version: 1,
+    version: 2,
     writtenAt: WRITTEN,
     issue: { key: 'fredsoe-io/app#12', title: 'Mirror figure' },
     team: { id: 'pair-7', status: 'running', standing: 'in review', round: { current: 1, max: 3 } },
@@ -26,7 +26,7 @@ function inReview(): TeamStatus {
       { id: 'worker-1', role: 'worker', step: 'build', state: 'waiting for reviewer' },
       { id: 'reviewer-1', role: 'reviewer', step: 'review', state: 'working' }
     ],
-    question: null,
+    questions: [],
     attention: null,
     stuck: null,
     pullRequest: {
@@ -96,7 +96,7 @@ describe('formatTeamStatus (#210)', () => {
         '  worker-1    worker    build   waiting for reviewer',
         '  reviewer-1  reviewer  review  working',
         '',
-        'Open question: none',
+        'Open questions: none',
         'Needs you: nothing',
         '',
         'Pull request',
@@ -128,12 +128,24 @@ describe('formatTeamStatus (#210)', () => {
     expect(print({ ...implementing(), events: [] })).toMatch(/\nEvents: none yet\n$/)
   })
 
-  it('says which agent asks the open question', () => {
+  it('lists every open question with the agent that asked it and where it stands (#213)', () => {
     const text = print({
       ...inReview(),
-      question: { agent: 'worker-1', text: 'Include archived rows?' }
+      questions: [
+        { agent: 'worker-1', text: 'Include archived rows?', state: 'with the taskmaster' },
+        { agent: 'reviewer-1', text: 'Squash or not?', state: 'passed to you' }
+      ]
     })
-    expect(text).toContain('\nOpen question: worker-1 asks: Include archived rows?\n')
+    expect(text).toContain(
+      [
+        '',
+        'Open questions',
+        '  worker-1 asks (with the taskmaster): Include archived rows?',
+        '  reviewer-1 asks (passed to you): Squash or not?',
+        'Needs you: nothing',
+        ''
+      ].join('\n')
+    )
   })
 
   it('says what needs you: what the reconciler found, and a stuck team since when', () => {
@@ -220,11 +232,11 @@ describe('formatTeamStatus (#210)', () => {
     const text = print({
       ...inReview(),
       issue: { key: 'fredsoe-io/app#12', title: 'Mirror\nfigure\u001b[2J; rm -rf ~' },
-      question: { agent: 'worker-1', text: 'Line one\r\nline two three' },
+      questions: [{ agent: 'worker-1', text: 'Line one\r\nline two three', state: 'with you' }],
       events: [{ time: 'not a time', agent: 'worker-1', text: 'asks: a\nb' }]
     })
     expect(text).toContain('Issue fredsoe-io/app#12: Mirror figure [2J; rm -rf ~\n')
-    expect(text).toContain('Open question: worker-1 asks: Line one line two three\n')
+    expect(text).toContain('  worker-1 asks (with you): Line one line two three\n')
     expect(text).toContain('  --:--:--  worker-1  asks: a b\n')
     expect(text).not.toContain('\u001b')
   })
@@ -258,10 +270,26 @@ describe('parseTeamStatus (#210)', () => {
     const status = inReview()
     expect(parseTeamStatus(JSON.parse(JSON.stringify(status)))).toEqual(status)
     expect(parseTeamStatus(JSON.parse(JSON.stringify(implementing())))).toEqual(implementing())
+    const asked = {
+      ...inReview(),
+      questions: [{ agent: 'worker-1', text: 'Include archived rows?', state: 'with you' }]
+    }
+    expect(parseTeamStatus(JSON.parse(JSON.stringify(asked)))).toEqual(asked)
   })
 
   it('refuses another version, a missing or wrong field, and what is not a status at all', () => {
-    expect(parseTeamStatus({ ...inReview(), version: 2 })).toBeNull()
+    // Version 1 had one question, not the list (#213).
+    const older: Partial<TeamStatus> & Record<string, unknown> = {
+      ...inReview(),
+      version: 1 as never,
+      question: null
+    }
+    delete older.questions
+    expect(parseTeamStatus(older)).toBeNull()
+    expect(parseTeamStatus({ ...inReview(), version: 3 })).toBeNull()
+    expect(
+      parseTeamStatus({ ...inReview(), questions: [{ agent: 'worker-1', text: 'Why?' }] })
+    ).toBeNull()
     const noEvents: Partial<TeamStatus> = inReview()
     delete noEvents.events
     expect(parseTeamStatus(noEvents)).toBeNull()

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import type { PairAgentsView } from '../../shared/agents'
-import type { MergeView, PairStatus } from '../../shared/pairs'
+import type { MergeView, PairStatus, TeamQuestion } from '../../shared/pairs'
 import { parseTeamStatus } from '../../shared/team-status'
 import {
   STATUS_REWRITE_MS,
@@ -70,7 +70,7 @@ function view(overrides: Partial<PairAgentsView> = {}): PairAgentsView {
         },
         { id: 'reviewer-1', role: 'reviewer', state: { kind: 'working' }, label: 'working' }
       ],
-      question: null,
+      questions: [],
       pullRequest: 12,
       round: { current: 1, max: 3 },
       timeline: [
@@ -92,7 +92,7 @@ const STEPS = { 'worker-1': 'build', 'reviewer-1': 'review' } as const
 describe('teamStatus (#210)', () => {
   it('holds what the window shows: the issue, where the team stands, its agents, pull request, gates and timeline', () => {
     expect(teamStatus({ view: view(), steps: STEPS })).toEqual({
-      version: 1,
+      version: 2,
       issue: { key: 'o/app#3', title: 'Mirror figure' },
       team: {
         id: 'pair-1',
@@ -104,7 +104,7 @@ describe('teamStatus (#210)', () => {
         { id: 'worker-1', role: 'worker', step: 'build', state: 'waiting for reviewer' },
         { id: 'reviewer-1', role: 'reviewer', step: 'review', state: 'working' }
       ],
-      question: null,
+      questions: [],
       attention: null,
       stuck: null,
       pullRequest: {
@@ -163,13 +163,29 @@ describe('teamStatus (#210)', () => {
     expect(status.pullRequest?.checks).toBeNull()
   })
 
-  it('says what needs you, the open question, a stuck team and the after step that holds the merge', () => {
+  it('says what needs you, the open questions, a stuck team and the after step that holds the merge', () => {
+    const asked = (agent: string, time: string, text: string, open: boolean): TeamQuestion => ({
+      agent,
+      role: agent.replace(/-\d+$/, ''),
+      time,
+      text,
+      open,
+      state: open ? 'with-lead' : 'answered',
+      label: open ? 'with the taskmaster' : 'answered',
+      lead: 'taskmaster',
+      note: null
+    })
     const status = teamStatus({
       view: view({
         attention: { kind: 'round-limit', message: 'Round limit reached.' },
         description: {
           ...view().description,
-          question: { agent: 'worker-1', text: 'Include archived rows?' }
+          // The newest first, as the window has them; the file has the oldest first (#213).
+          questions: [
+            asked('reviewer-1', '2026-12-14T10:20:00Z', 'Squash or not?', true),
+            asked('worker-1', '2026-12-14T10:10:00Z', 'Which branch?', false),
+            asked('worker-1', '2026-12-14T10:05:00Z', 'Include archived rows?', true)
+          ]
         },
         merge: {
           ...MERGE,
@@ -180,7 +196,10 @@ describe('teamStatus (#210)', () => {
       steps: STEPS
     })
     expect(status).toMatchObject({
-      question: { agent: 'worker-1', text: 'Include archived rows?' },
+      questions: [
+        { agent: 'worker-1', text: 'Include archived rows?', state: 'with the taskmaster' },
+        { agent: 'reviewer-1', text: 'Squash or not?', state: 'with the taskmaster' }
+      ],
       attention: 'Round limit reached.',
       stuck: { label: 'Checks', reason: 'A check failed.', since: 1000 },
       hold: { label: 'After step', reason: 'Waiting for the librarian.' }
@@ -262,7 +281,7 @@ describe('TeamStatusWriter (#210)', () => {
   it('writes a running team whole, readable by you only, in its folder', async () => {
     await writer.write('p')
     const status = read('pair-1')
-    expect(status).toMatchObject({ version: 1, writtenAt: clock, team: { standing: 'in review' } })
+    expect(status).toMatchObject({ version: 2, writtenAt: clock, team: { standing: 'in review' } })
     expect(Object.keys(status).slice(0, 2)).toEqual(['version', 'writtenAt'])
     expect(parseTeamStatus(status)).not.toBeNull()
     expect(statSync(file('pair-1')).mode & 0o777).toBe(0o600)

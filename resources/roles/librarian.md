@@ -178,8 +178,8 @@ If it fails, it says what to fix. Fix it and run it again.
 ## Rules
 
 - Report every change in what you are doing with the report command.
-- When you need the human, report `needs-you` with a one-line question and
-  stop.
+- When you have a question, report `needs-you` with a one-line question and
+  stop. {{whoAnswers}}
 - GitHub is the record. After a line from the app, re-read the pull request
   and act on what is there.
 - Change the wiki and the docs only, never code. Never push to

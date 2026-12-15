@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentsView, PairAgentsView } from '../../shared/agents'
-import type { AgentState, MergeView, PairDescription, PairStuck } from '../../shared/pairs'
+import type {
+  AgentState,
+  MergeView,
+  PairDescription,
+  PairStuck,
+  TeamQuestion
+} from '../../shared/pairs'
 import { listNeeds, newNeeds } from './needs'
 
 function pair(
@@ -60,7 +66,7 @@ function pair(
         { id: 'worker-1', role: 'worker', state: worker, label: '' },
         { id: 'reviewer-1', role: 'reviewer', state: reviewer, label: '' }
       ],
-      question: null,
+      questions: [],
       pullRequest: null,
       round: { current: 1, max: 3 },
       timeline: [],
@@ -112,6 +118,68 @@ describe('listNeeds', () => {
         body: 'Include archived rows?'
       }
     ])
+  })
+
+  describe('questions with a lead (#213)', () => {
+    const TIME = '2026-12-14T10:05:00.000Z'
+    const asked = (change: Partial<TeamQuestion>): TeamQuestion => ({
+      agent: 'worker-1',
+      role: 'worker',
+      time: TIME,
+      text: 'Include archived rows?',
+      open: true,
+      state: 'with-lead',
+      label: 'with the taskmaster',
+      lead: 'taskmaster',
+      note: null,
+      ...change
+    })
+    const listed = (state: AgentState, question: TeamQuestion) => {
+      const base = pair({ 'worker-1': state })
+      return listNeeds(
+        project(view([{ ...base, description: { ...base.description, questions: [question] } }]))
+      )
+    }
+
+    it('lists nothing while the question is with the taskmaster', () => {
+      expect(listed({ kind: 'asked', to: 'taskmaster' }, asked({}))).toEqual([])
+    })
+
+    it('lists a question the taskmaster passed on, with its note, once per question', () => {
+      const passed = asked({
+        state: 'passed-on',
+        label: 'passed to you',
+        note: { role: 'taskmaster', text: 'The issue does not say, and it is your call.' }
+      })
+      expect(listed({ kind: 'needs-you', question: 'Include archived rows?' }, passed)).toEqual([
+        {
+          key: `app pair-1 worker-1 needs-you ${TIME}`,
+          projectId: 'app',
+          kind: 'needs-you',
+          sessionId: 'w1',
+          title: '#3 Mirror figure: Worker asks, passed on by the taskmaster',
+          body: 'Include archived rows?\nTaskmaster: The issue does not say, and it is your call.'
+        }
+      ])
+    })
+
+    it('lists a question the taskmaster did not answer, and says so', () => {
+      const late = asked({
+        state: 'with-you',
+        label: 'with you',
+        note: { role: null, text: 'The taskmaster did not answer.' }
+      })
+      expect(listed({ kind: 'needs-you', question: 'Include archived rows?' }, late)).toEqual([
+        {
+          key: `app pair-1 worker-1 needs-you ${TIME}`,
+          projectId: 'app',
+          kind: 'needs-you',
+          sessionId: 'w1',
+          title: '#3 Mirror figure: Worker asks',
+          body: 'Include archived rows?\nThe taskmaster did not answer.'
+        }
+      ])
+    })
   })
 
   it("lists a planner's question, failure and gone session, and nothing once its team is done (#206)", () => {
@@ -358,7 +426,19 @@ describe('listNeeds', () => {
           ...pair({}).description,
           phase: 'needs you',
           label: 'needs you',
-          question: { agent: 'planner-1', text: 'Which colour?' },
+          questions: [
+            {
+              agent: 'planner-1',
+              role: 'planner',
+              time: '2026-12-14T10:00:00.000Z',
+              text: 'Which colour?',
+              open: true,
+              state: 'with-you',
+              label: 'with you',
+              lead: null,
+              note: null
+            }
+          ],
           agents: [
             ...pair({}).description.agents,
             {

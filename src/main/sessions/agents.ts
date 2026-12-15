@@ -227,6 +227,11 @@ export interface PairAgentsSource {
    * limit, the team then plans instead of needing you. Left out: off.
    */
   beforeStepOn?: boolean
+  /**
+   * How long its lead may sit idle after the line about a question before
+   * the question comes to you (#213). Left out: five minutes. Tests shorten it.
+   */
+  questionWaitMs?: number
   attention: PairAgentsView['attention']
   merge: PairAgentsView['merge']
   autoMerge: boolean
@@ -1316,6 +1321,7 @@ export class AgentService {
       events: pair.events,
       maxRounds: pair.maxRounds,
       beforeStepOn: pair.beforeStepOn,
+      ...(pair.questionWaitMs !== undefined ? { questionWaitMs: pair.questionWaitMs } : {}),
       now: this.now(),
       // Once approved, the badges say where it stands on its way to a merge (#89).
       merge:

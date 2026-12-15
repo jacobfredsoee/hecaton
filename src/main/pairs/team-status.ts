@@ -46,7 +46,11 @@ export function teamStatus({ view, steps }: TeamStatusSource): Omit<TeamStatus, 
       step: steps[agent.id] ?? null,
       state: agent.label
     })),
-    question: description.question,
+    // The open questions, the oldest first, so the lead knows whom to answer (#213).
+    questions: description.questions
+      .filter((question) => question.open)
+      .map(({ agent, text, label }) => ({ agent, text, state: label }))
+      .reverse(),
     attention: view.attention?.message ?? null,
     stuck: stuck ? { label: stuck.label, reason: stuck.reason, since: stuck.since } : null,
     pullRequest:

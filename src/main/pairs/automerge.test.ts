@@ -19,7 +19,7 @@ const description = (phase: PairDescription['phase']): PairDescription => ({
   phase,
   label: phase,
   agents: [],
-  question: null,
+  questions: [],
   pullRequest: 12,
   round: { current: 1, max: 3 },
   timeline: [],
@@ -53,6 +53,30 @@ describe('decideAutoMerge', () => {
 
   it('merges a running pair with auto-merge on when every gate is open', () => {
     expect(decideAutoMerge(state({}))).toEqual({ merge: true })
+  })
+
+  it('does not merge while a question is open, also one with the lead, and merges once it is closed (#213)', () => {
+    const asked = (open: boolean): PairDescription => ({
+      ...description('approved'),
+      questions: [
+        {
+          agent: 'reviewer-1',
+          role: 'reviewer',
+          time: '2026-12-15T10:00:00.000Z',
+          text: 'Squash or not?',
+          open,
+          state: open ? 'with-lead' : 'closed',
+          label: open ? 'with the taskmaster' : 'closed',
+          lead: 'taskmaster',
+          note: null
+        }
+      ]
+    })
+    expect(decideAutoMerge(state({ description: asked(true) }))).toEqual({
+      merge: false,
+      reason: 'An agent has an open question.'
+    })
+    expect(decideAutoMerge(state({ description: asked(false) }))).toEqual({ merge: true })
   })
 
   it('does not merge while the merge waits for the after step (#217)', () => {

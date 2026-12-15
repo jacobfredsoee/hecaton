@@ -29,7 +29,7 @@ function pair(
         state,
         label: ''
       })),
-      question: null,
+      questions: [],
       pullRequest: null,
       round: { current: 1, max: 3 },
       timeline: [],

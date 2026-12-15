@@ -15,6 +15,7 @@ import {
   librarianKickoff,
   librarianValues,
   plannedLine,
+  questionLine,
   plannerValues,
   planningKickoff,
   planningLine,
@@ -85,7 +86,8 @@ const context: PairBriefContext = {
   ),
   messages: '/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages',
   maxRounds: 3,
-  planning: false
+  planning: false,
+  lead: null
 }
 
 // The planner on an issue (#205): no checkout, branch or pull request.
@@ -220,6 +222,29 @@ describe('the worker brief', () => {
     // The lines about a verdict stay: they simply never arrive.
     expect(alone).toContain(
       '"The reviewer posted a verdict on PR #<number>. Read it and continue."'
+    )
+  })
+
+  it('says who gets its question, from the team and not from a name (#213)', () => {
+    const flat = (brief: string) => brief.replace(/\s+/g, ' ')
+    const rule = 'When you have a question, report `needs-you` with a one-line question and stop.'
+    const led = flat(
+      renderBrief(role('worker'), workerValues({ ...reviewed, lead: 'taskmaster' }), [])
+    )
+    expect(led).toContain(
+      `${rule} In this team your question goes to the taskmaster, which leads the issue: it answers it, sends the issue back to planning, or passes it to the human.`
+    )
+    const alone = flat(renderBrief(role('worker'), workerValues(reviewed), []))
+    expect(alone).toContain(
+      `${rule} Your question goes to the human, who answers in your terminal.`
+    )
+    const reviewer = renderBrief(
+      role('reviewer'),
+      reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' }, lead: 'chief' }),
+      []
+    )
+    expect(flat(reviewer)).toContain(
+      `${rule} In this team your question goes to the chief, which leads the issue:`
     )
   })
 
@@ -814,6 +839,12 @@ describe('the librarian', () => {
     )
   const flat = (text = brief()): string => text.replace(/\s+/g, ' ')
 
+  it('says who gets its question (#213)', () => {
+    expect(flat(brief({ lead: 'taskmaster' }))).toContain(
+      'When you have a question, report `needs-you` with a one-line question and stop. In this team your question goes to the taskmaster, which leads the issue:'
+    )
+  })
+
   it('has a title and a description', () => {
     expect(role('librarian').title).toBe('Librarian')
     expect(role('librarian').description).toBe('Keeps the wiki. Files what the issue taught.')
@@ -1240,6 +1271,34 @@ describe('the taskmaster', () => {
     expect(step7).toContain(
       'If the app refuses because this project has no planner on, report `needs-you` with what has to be decided, as in step 4.'
     )
+  })
+
+  // #213: the questions of its team come to it.
+  it('has a step for a question of its team: answer it, bring in the planner, or pass it on', () => {
+    const step8 = stepOf(brief(), 8)
+    expect(step8).toContain(
+      `"${questionLine('worker')}" Run the status command: it lists every open question with the id of the agent that asked it.`
+    )
+    expect(step8).toContain(
+      'the way the `hecaton:leading-an-issue` skill says under "Questions from your team"'
+    )
+    expect(step8).toContain(
+      `**Answer it,** when the answer can be looked up in the issue, the code or the wiki. Look it up first.`
+    )
+    expect(step8).toContain(
+      `${leadContext.request} answer --to <agent id> <<'EOF' <your answer> EOF`
+    )
+    expect(step8).toContain(
+      '**Bring in the planner,** when the answer changes what is built. Send the issue back to planning, as in step 7.'
+    )
+    expect(step8).toContain(
+      `**Pass it to the human,** when you cannot tell. Say in one line why you could not answer.`
+    )
+    expect(step8).toContain(
+      `${leadContext.report} needs-you --question "<why you could not answer>"`
+    )
+    // The status command it runs says whom to answer.
+    expect(flat()).toContain('the open questions with the id of the agent that asked each')
   })
 
   it('has the rules: no files, no approval or merge, no agent of its own, no model, effort or checkout', () => {
@@ -1716,6 +1775,13 @@ describe('kickoffs and hand-off lines', () => {
     expect(plannedLine('o/app#3', 'planner', null)).toBe(
       'The planner updated issue o/app#3. Read it again, and continue.'
     )
+  })
+
+  // #213: the line that tells the team's lead of a question.
+  it("tell the lead of a question with one fixed line, worded from the asker's role", () => {
+    const line = questionLine('worker')
+    expect(line).toBe('The worker has a question. Run the status command and decide.')
+    expect(line).toMatch(/^[\x20-\x7e]+$/)
   })
 
   // #208: the line for an agent the team's lead brought back with a request.

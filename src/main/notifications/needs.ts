@@ -68,13 +68,26 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         const sessionId = sessionOf(agent.id)
         const { state } = agent
         if (state.kind === 'needs-you') {
+          // A question with the role that leads the issue needs you only once
+          // it comes to you (#213): passed on with its note, or as today.
+          const asked = pair.description.questions.find(
+            (question) => question.open && question.agent === agent.id
+          )
+          const note = asked?.note ?? null
+          const passedOn = asked?.state === 'passed-on' && note?.role ? note.role : null
           add({
-            // A second question in a row is a new occurrence.
-            key: `${key} needs-you ${state.question}`,
+            // One key per question, by when it was asked: a second question
+            // in a row is a new occurrence, and a question that comes to you
+            // later is notified once.
+            key: `${key} needs-you ${asked?.time ?? state.question}`,
             kind: 'needs-you',
             sessionId,
-            title: `${heading}: ${role(agent.role)} asks`,
-            body: state.question
+            title: passedOn
+              ? `${heading}: ${role(agent.role)} asks, passed on by the ${passedOn}`
+              : `${heading}: ${role(agent.role)} asks`,
+            body: note
+              ? `${state.question}\n${note.role ? `${role(note.role)}: ` : ''}${note.text}`
+              : state.question
           })
         } else if (state.kind === 'permission-prompt') {
           add({

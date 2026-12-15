@@ -28,7 +28,10 @@
 // planning round its request began later on (#212) ends with the line to
 // read the issue again for the agents at build that were at work by then,
 // and the count of rounds goes on; once the round limit is reached in it, it
-// ends as a round at the limit does.
+// ends as a round at the limit does. The lead is also told once of each
+// question of another agent that goes to it (#213), as `teamQuestions` says,
+// and an agent whose question it sent to planning reads the issue again when
+// the planner is done, as the agents at build do.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -42,6 +45,7 @@ import {
   fixLine,
   handoffLine,
   plannedLine,
+  questionLine,
   sentBackLine
 } from '../roles/builtin'
 import { conflictSide, type ConflictSide } from './conflicts'
@@ -51,6 +55,7 @@ import { owedRedo } from './hold'
 import { beforeStep } from './lead'
 import { savedAnswer } from './messages'
 import { decidePlanning, type PlanningStep } from './planning'
+import { teamQuestions } from './questions'
 import { broughtBack } from './requests'
 import { NO_ROUNDS, nextRounds } from './rounds'
 
@@ -308,6 +313,16 @@ export function decideTeam(state: TeamState): TeamDecision {
   // files. So a lead at work holds no hand-off, fix or step back.
   const leads = state.agents.filter((agent) => agent.step === 'lead')
   const inTurns = state.agents.filter((agent) => agent.step !== 'lead')
+  // Where each question stands (#213), as describePair has it: by the report that asked it.
+  const { questions } = teamQuestions({
+    agents: state.agents.map((agent) => ({
+      ...agent,
+      session: state.sessionsKnown || agent.session === null ? agent.session : 'unknown'
+    })),
+    events: state.events,
+    now: state.now
+  })
+  const questionAsked = new Map(questions.map((question) => [question.source, question]))
 
   // Walk the log in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
@@ -415,6 +430,28 @@ export function decideTeam(state: TeamState): TeamDecision {
             to: agent.id,
             line: plannedLine(state.issueKey, line.role, null)
           })
+        }
+      }
+      // An agent whose question the lead sent to planning in this round
+      // (#213) reads the issue again too, with the same line, once.
+      for (const question of questions) {
+        const sent = question.sentToPlanningAt
+        if (!round || sent === null || sent < round.since || sent > line.time) continue
+        if (handoffs.some((handoff) => handoff.source === source && handoff.to === question.agent))
+          continue
+        handoffs.push({
+          source,
+          to: question.agent,
+          line: plannedLine(state.issueKey, line.role, null)
+        })
+      }
+    } else if (line.type === 'needs-you') {
+      // A question that goes to the lead (#213): it is told once, with
+      // nothing of the question, while the question is with it.
+      const question = questionAsked.get(source)
+      if (question?.open && question.state === 'with-lead') {
+        for (const lead of leads) {
+          handoffs.push({ source, to: lead.id, line: questionLine(line.role) })
         }
       }
     } else if (line.type === 'failed' && leads.every((lead) => lead.id !== line.agent)) {

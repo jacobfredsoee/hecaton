@@ -332,6 +332,13 @@ void app.whenReady().then(async () => {
   })
   services.issues = issues
 
+  // An end-to-end test shortens how long a pair waits before it counts as
+  // stuck (#88), and with it the waits for a silent lead (#212, #213).
+  const stuckAfterMs =
+    launchedByTest() && Number(process.env['HECATON_E2E_STUCK_MS']) > 0
+      ? Number(process.env['HECATON_E2E_STUCK_MS'])
+      : undefined
+
   // A team as the agents pane shows it, and as its status file holds it (#210).
   const pairSource = (projectId: string, pair: PairView): PairAgentsSource => ({
     pairId: pair.id,
@@ -353,6 +360,8 @@ void app.whenReady().then(async () => {
     // As the project has it now, like the reconciler (#207).
     beforeStepOn:
       clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !== null,
+    // The same wait for the lead on a question as the reconciler's (#213).
+    ...(stuckAfterMs !== undefined ? { questionWaitMs: stuckAfterMs } : {}),
     attention: pair.attention,
     merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
     autoMerge: pair.autoMerge,
@@ -465,10 +474,7 @@ void app.whenReady().then(async () => {
     events: (projectId, pairId) => follower.events(projectId, pairId),
     sessions: () => agentService.knownSessions(),
     typer: agentService,
-    // An end-to-end test shortens how long a pair waits before it counts as stuck (#88).
-    ...(launchedByTest() && Number(process.env['HECATON_E2E_STUCK_MS']) > 0
-      ? { stuckAfterMs: Number(process.env['HECATON_E2E_STUCK_MS']) }
-      : {}),
+    ...(stuckAfterMs !== undefined ? { stuckAfterMs } : {}),
     onGates: (projectId) => agentService.notify(projectId),
     writeStatus: (projectId) => statusWriter.write(projectId),
     resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),

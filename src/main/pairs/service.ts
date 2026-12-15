@@ -184,7 +184,11 @@ export interface PairServiceOptions {
     | 'getDefaultBranchPipeline'
     | 'merge'
   >
-  /** A pair's merge gates changed (docs/wiki/merge-gates.md). */
+  /**
+   * A pair's merge gates changed (docs/wiki/merge-gates.md), or with no new
+   * line in its log, whether it is stuck (#88) or where its questions stand
+   * (#213): the agents view is sent again.
+   */
   onGates?(projectId: string): void
   /**
    * Writes the status files of the project's teams that are due (#210). A
@@ -224,7 +228,8 @@ export interface PairServiceOptions {
   /**
    * How long a closed gate may go with nobody acting before the pair is
    * stuck, and a lead may sit idle without deciding whether its issue is
-   * planned first (#212). Tests shorten it.
+   * planned first (#212) or after the line about a question (#213). Tests
+   * shorten it.
    */
   stuckAfterMs?: number
 }
@@ -300,6 +305,8 @@ export class PairService {
   private readonly trialMerges = new Map<string, NonNullable<TeamState['trialMerge']>>()
   /** Per pair: when auto-merge last tried and GitHub refused. */
   private readonly autoMergeFailedAt = new Map<string, number>()
+  /** Per pair: where its questions stood in its last run (#213), to send the view again when that changes. */
+  private readonly questionsSeen = new Map<string, string>()
   /** Per repo: its default branch pipeline, and when it was read. */
   private readonly pipelines = new Map<string, { at: number; pipeline: Pipeline | null }>()
   /** Per project: its repos whose default branch failed after a merge, by `owner/name`. */
@@ -813,6 +820,9 @@ export class PairService {
     const starting = startingRoles(assignment, role)
     // Who reviews, from the team and not from a name (#198).
     const reviewed = assignment.roles.some(({ role: name }) => role(name)?.step === 'review')
+    // Who gets a question, from the team and not from a name (#213).
+    const leadRole =
+      assignment.roles.find(({ role: name }) => role(name)?.step === 'lead')?.role ?? null
     if (starting.length === 0) {
       return {
         started: false,
@@ -907,6 +917,7 @@ export class PairService {
                 messages: this.options.paths.messagesDir(projectId, pairId),
                 maxRounds: project.settings.maxRounds,
                 planning: clarifyRole(roles, project.settings.rolesOn) !== null,
+                lead: leadRole,
                 reviewed
               }),
           wiki,
@@ -1284,7 +1295,23 @@ export class PairService {
     }
 
     this.updateStuck(projectId, store.get(record.id) ?? record, state, now)
+    this.noteQuestions(projectId, record.id, state, now)
     await this.autoMerge(projectId, project, record.id, store, state, now)
+  }
+
+  /**
+   * Sends the agents view again when a question's standing changed with no
+   * new line in the log (#213): a lead that sat idle the wait after its line,
+   * or that stopped or is gone, lets the question come to you.
+   */
+  private noteQuestions(projectId: string, pairId: string, state: TeamState, now: number): void {
+    const key = `${projectId} ${pairId}`
+    const standing = JSON.stringify(
+      this.describe(state, now).questions.map((question) => question.state)
+    )
+    const seen = this.questionsSeen.get(key)
+    this.questionsSeen.set(key, standing)
+    if (seen !== undefined && seen !== standing) this.options.onGates?.(projectId)
   }
 
   /**
@@ -1408,7 +1435,11 @@ export class PairService {
       events: state.events,
       maxRounds: state.maxRounds,
       now,
-      beforeStepOn: state.beforeStepOn
+      beforeStepOn: state.beforeStepOn,
+      // The wait for the lead on a question, as the window has it (#213).
+      ...(this.options.stuckAfterMs !== undefined
+        ? { questionWaitMs: this.options.stuckAfterMs }
+        : {})
     })
   }
 
@@ -1693,7 +1724,9 @@ export class PairService {
       report: reportCommandLine(this.options.reportRuntime, identity),
       messages: this.options.paths.messagesDir(projectId, record.id),
       maxRounds: project.settings.maxRounds,
-      planning: state.beforeStepOn
+      planning: state.beforeStepOn,
+      // Who gets a question, from the team and not from a name (#213).
+      lead: state.agents.find((candidate) => candidate.step === 'lead')?.role ?? null
     }
     const reviewed = state.agents.some((candidate) => candidate.step === 'review')
     let values: Record<string, string>

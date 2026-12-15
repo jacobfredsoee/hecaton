@@ -63,7 +63,7 @@ test("the status command prints the team's agents, pull request, gates and event
       expect(inReview).toContain(`\nTeam ${record.id}: running. In review, round 1 of 3.\n`)
       expect(inReview).toMatch(/\nAs of [-\d]+ [:\d]+, (just now|\d+ seconds? ago)\.\n\n/)
       expect(inReview).toMatch(/\n {2}worker-1 +worker +build +waiting for reviewer\n/)
-      expect(inReview).toContain('\nOpen question: none\nNeeds you: nothing\n')
+      expect(inReview).toContain('\nOpen questions: none\nNeeds you: nothing\n')
       expect(inReview).toContain(
         '\nPull request\n  #12 https://github.com/fredsoe-io/app/pull/12\n  Checks: running. Conflicts: none.\n'
       )

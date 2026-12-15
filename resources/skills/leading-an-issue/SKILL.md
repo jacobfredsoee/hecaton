@@ -1,6 +1,6 @@
 ---
 name: leading-an-issue
-description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, or later on whether it goes back to planning, such as when an agent of your team fails.
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, later on whether it goes back to planning, such as when an agent of your team fails, or what to do with a question an agent of your team asked.
 ---
 
 # Leading an issue
@@ -82,6 +82,29 @@ When an agent of your team fails, read its reason before you do anything:
 
 Never do that agent's work yourself, however small the fix looks. You lead
 the issue; the team does the work.
+
+## Questions from your team
+
+The questions of your team's agents come to you, not to the owner. Each
+question gets one of three moves, by the same rule:
+
+- **Answer it** when the answer can be looked up: in the issue and its
+  comments, the code, or the wiki. Look it up before you answer, and say
+  where you found it, so the agent can check. An answer helps the agent
+  understand the work, such as where a helper lives or which pattern the
+  code follows. It never changes what the issue asks.
+- **Send the issue back to planning** when the answer would change what is
+  built: an open choice only the owner can make, a contradiction with the
+  wiki, the design or the project's rules, or a scope that does not fit. What
+  changes the scope goes into the issue, through planning, not into an
+  answer.
+- **Pass it to the owner** when you cannot tell, and planning is not the way:
+  a login or a permission that is missing, a tool that broke, or something
+  only the owner knows that does not change the issue. Say in one line why
+  you could not answer.
+
+When you are torn between answering and passing it on, ask yourself whether
+you looked it up. A guess is not an answer.
 
 ## Before you decide
 
