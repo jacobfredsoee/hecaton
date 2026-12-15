@@ -38,7 +38,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.
 - [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.
-- [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, the label filter, selecting an issue, and how a pair is matched to its row.
+- [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its row.
+- [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
@@ -47,7 +48,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
 - [[testing]]: the three kinds of tests, who runs the pre-PR checks and which files they read, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
-- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
+- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, why a test must not depend on the window's size, and how a test measures the window with no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
