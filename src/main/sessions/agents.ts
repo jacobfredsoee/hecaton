@@ -1355,6 +1355,7 @@ export class AgentService {
           {
             sessionId: agent.sessionId,
             agentId: agent.id,
+            step: agent.step,
             name: session?.name ?? agent.id,
             label,
             canRename: false,

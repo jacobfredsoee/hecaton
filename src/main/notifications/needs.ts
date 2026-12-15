@@ -1,7 +1,7 @@
 // What needs you across all projects (design section 17), and which of it is
 // new. Pure: built from the agents views the window also gets.
 
-import type { AgentsView } from '../../shared/agents'
+import type { AgentsView, PairAgentsView } from '../../shared/agents'
 import type { NeedItem } from '../../shared/notifications'
 
 export interface ProjectNeedsSource {
@@ -11,6 +11,15 @@ export interface ProjectNeedsSource {
 }
 
 const PERMISSION_BODY = 'Open its terminal to answer it.'
+
+/**
+ * The session to open for a pair as a whole: the agent that does the work,
+ * the one at the build step, also when the taskmaster that leads the issue or
+ * a planner is listed above it (#211); else its first agent.
+ */
+function workSession(pair: PairAgentsView): string | null {
+  return (pair.agents.find((agent) => agent.step === 'build') ?? pair.agents[0])?.sessionId ?? null
+}
 
 export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
   const items: NeedItem[] = []
@@ -41,7 +50,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             key: `${projectId} ${pair.pairId} cleanup-failed`,
             projectId,
             kind: 'failed',
-            sessionId: pair.agents[0]?.sessionId ?? null,
+            sessionId: workSession(pair),
             title: `${heading}: needs you`,
             body: pair.attention.message
           })
@@ -95,7 +104,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
 
       // The pair as a whole: the agent that does the work is the one to show.
-      const firstSession = pair.agents[0]?.sessionId ?? null
+      const firstSession = workSession(pair)
       if (pair.description.phase === 'round limit' || pair.attention?.kind === 'round-limit') {
         add({
           key: `${projectId} ${pair.pairId} round-limit`,

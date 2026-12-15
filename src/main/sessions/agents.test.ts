@@ -653,6 +653,7 @@ describe('AgentService', () => {
       ['Worker', 'worker'],
       ['Reviewer', 'reviewer']
     ])
+    expect(shown.map((one) => one.step)).toEqual(['lead', 'before', 'build', 'review'])
     // The worker waits for the reviewer; the taskmaster waits for nobody.
     expect(shown.map((one) => one.badge)).toEqual(['idle', 'idle', 'waiting for reviewer', 'idle'])
     service.stop()

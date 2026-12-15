@@ -56,6 +56,11 @@ export interface AgentView {
   /** For an agent of a pair: its id in the pair, for example `worker-1`. */
   agentId?: string
   /**
+   * For an agent of a pair: its role's step in the issue's path, for example
+   * `build`, or null for a role with none (#211).
+   */
+  step?: string | null
+  /**
    * The agent bar's type it is (#174), shown in front of its model line: a
    * chat or a talk (#123) is `general`, every one, including chats started
    * before the agent bar. Null for an agent of a role, started from the bar
