@@ -1,12 +1,15 @@
 // Which roles a project has on (#195, decisions 28 and 41). There is one
 // library of roles for all projects, and each project switches every role in
 // it on or off. Pure, so the settings, an issue's path (#198) and the agent bar
-// (#201) read the same rule and can never disagree.
+// (#201) read the same rule and can never disagree: the bar shows the roles
+// that are on, in the settings' order, and starts no other.
 //
 // The rule reads the roles' facts, never their names: a built-in role at the
 // build or the review step is on by default, every other role is off, and the
 // role at build is always on.
 
+import type { BarRole } from '../../shared/agent-types'
+import { roleEmblem } from '../../shared/emblems'
 import type { RoleRow, RoleSource } from '../../shared/projects'
 import { STEPS, type RoleFacts } from '../roles/format'
 
@@ -62,6 +65,44 @@ export function projectRoles(
     model: role.model,
     effort: role.effort
   }))
+}
+
+/**
+ * The roles in a project's agent bar, after Generalist (#201, decision 42):
+ * every role that is on, in the order of the settings' Roles part, each with
+ * its emblem (#200).
+ */
+export function barRoles(
+  roles: readonly LibraryRole[],
+  rolesOn: Readonly<Record<string, boolean>>
+): BarRole[] {
+  return [...roles]
+    .sort(byPlace)
+    .filter((role) => roleIsOn(role, rolesOn))
+    .map((role) => ({
+      name: role.name,
+      title: role.title,
+      description: role.description,
+      emblem: roleEmblem({
+        name: role.name,
+        title: role.title,
+        builtIn: role.source === 'built-in'
+      })
+    }))
+}
+
+/**
+ * Why a role cannot be started from a project's agent bar (#201): it is not
+ * in the library, or it is off in the project. Null when it can.
+ */
+export function barStartRefusal(
+  role: LibraryRole | undefined,
+  name: string,
+  rolesOn: Readonly<Record<string, boolean>>
+): string | null {
+  if (!role) return `There is no role "${name}" in the library.`
+  if (!roleIsOn(role, rolesOn)) return `The ${role.title} is switched off in this project.`
+  return null
 }
 
 /** The roles whose switch cannot be changed, by name, each with the reason. */

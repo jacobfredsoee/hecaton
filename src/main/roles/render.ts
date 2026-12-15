@@ -17,8 +17,14 @@ export class MissingValuesError extends Error {
   }
 }
 
-/** Fills the brief's placeholders. A missing value is an error, never an empty gap. */
-export function renderBrief(role: RoleFile, values: Readonly<Record<string, string>>): string {
+/**
+ * Fills the brief's placeholders. A missing value is an error, never an empty
+ * gap. Takes a role file, or a brief the app builds the same way (#201).
+ */
+export function renderBrief(
+  role: Pick<RoleFile, 'name' | 'brief' | 'placeholders' | 'skills'>,
+  values: Readonly<Record<string, string>>
+): string {
   const missing = role.placeholders.filter((name) => !Object.hasOwn(values, name))
   if (missing.length > 0) throw new MissingValuesError(role.name, missing)
 

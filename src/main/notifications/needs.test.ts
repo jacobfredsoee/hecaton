@@ -82,8 +82,7 @@ function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): Agent
     queued: [],
     trust: null,
     problems: [],
-    error: null,
-    roleChoices: { roles: [], invalid: [] }
+    error: null
   }
 }
 

@@ -4,7 +4,7 @@
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
-import type { AgentTypeId } from '../../shared/agent-types'
+import type { AgentChoiceKey, BarRole } from '../../shared/agent-types'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { LabelFilter } from '../../shared/issues'
 import type { ModelAndEffort } from '../../shared/models'
@@ -57,9 +57,10 @@ const projectSchema = z.object({
   settings: settingsSchema.prefault({}),
   labelFilter: labelFilterSchema.prefault({}),
   /**
-   * The model and effort chosen under each icon of the agent bar (#113). Not
-   * a setting: the bar sets them, one agent type at a time. Read through
-   * `agentChoice`, so a value it does not know is Default, never a broken file.
+   * The model and effort chosen under each icon of the agent bar (#113): by
+   * agent type, and by `role:<name>` for a role (#201). Not a setting: the
+   * bar sets them, one icon at a time. Read through `agentChoice`, so a value
+   * it does not know is Default, never a broken file.
    */
   agentChoices: z.record(z.string(), z.unknown()).catch({})
 })
@@ -97,6 +98,11 @@ export class ProjectIndexError extends Error {
 
 export interface ProjectStoreOptions {
   discover?: (baseFolder: string) => Promise<Discovery>
+  /**
+   * The roles a project with these settings has in its agent bar (#201): the
+   * pure `barRoles` over the role library. None when left out.
+   */
+  barRoles?: (settings: ProjectSettings) => BarRole[]
   /** Called with the new state after every change. */
   onChange?: (state: ProjectsState) => void
   log?: (message: string) => void
@@ -141,7 +147,7 @@ export class ProjectStore {
   state(): ProjectsState {
     return {
       selectedProjectId: this.registry.selectedProjectId,
-      projects: this.registry.projects.map(toView)
+      projects: this.registry.projects.map((project) => this.toView(project))
     }
   }
 
@@ -160,7 +166,7 @@ export class ProjectStore {
     if (existing) {
       this.registry.selectedProjectId = existing.id
       await this.save()
-      return toView(existing)
+      return this.toView(existing)
     }
     const discovery = await this.discover(folder)
     const name = basename(folder) || folder
@@ -176,7 +182,7 @@ export class ProjectStore {
     this.registry.projects.push(project)
     this.registry.selectedProjectId = project.id
     await this.save()
-    return toView(project)
+    return this.toView(project)
   }
 
   /** Forgets a project. Nothing in its folder is touched. */
@@ -205,12 +211,23 @@ export class ProjectStore {
     await this.save()
   }
 
-  /** Keeps the model and effort chosen under an agent type's icon in the agent bar (#113). */
-  async setAgentChoice(id: string, type: AgentTypeId, choice: ModelAndEffort): Promise<void> {
+  /**
+   * Keeps the model and effort chosen under an icon in the agent bar (#113):
+   * Generalist's, or a role's by `role:<name>` (#201).
+   */
+  async setAgentChoice(id: string, key: AgentChoiceKey, choice: ModelAndEffort): Promise<void> {
     const project = this.registry.projects.find((candidate) => candidate.id === id)
     if (!project) throw new UnknownProjectError(id)
-    project.agentChoices = withAgentChoice(project.agentChoices, type, choice)
+    project.agentChoices = withAgentChoice(project.agentChoices, key, choice)
     await this.save()
+  }
+
+  /**
+   * Announces the state again, with nothing changed on disk: when the role
+   * library changed, a project's agent bar may have (#201).
+   */
+  notify(): void {
+    this.options.onChange?.(this.state())
   }
 
   /**
@@ -278,15 +295,18 @@ export class ProjectStore {
     this.options.onChange?.(this.state())
     return write
   }
-}
 
-function toView(project: Project): ProjectView {
-  return {
-    id: project.id,
-    name: project.name,
-    baseFolder: project.baseFolder,
-    repos: structuredClone(project.repos),
-    unusable: structuredClone(project.unusable),
-    agentChoices: agentChoices(project.agentChoices)
+  /** A project as the window shows it, with the roles in its agent bar and the choices under each (#201). */
+  private toView(project: Project): ProjectView {
+    const barRoles = this.options.barRoles?.(project.settings) ?? []
+    return {
+      id: project.id,
+      name: project.name,
+      baseFolder: project.baseFolder,
+      repos: structuredClone(project.repos),
+      unusable: structuredClone(project.unusable),
+      barRoles,
+      agentChoices: agentChoices(project.agentChoices, barRoles)
+    }
   }
 }

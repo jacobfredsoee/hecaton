@@ -4,6 +4,7 @@ import {
   CHAT_NAME_MAX,
   chatName,
   firstCharacters,
+  trustStartLabel,
   type AgentsView,
   type AgentView,
   type PairAgentsView,
@@ -41,7 +42,8 @@ function NeedsMark(): JSX.Element {
 
 /**
  * The left pane: the selected project's agents with a state badge each. Chats
- * start from the agent bar (#113, #139), and a start that fails is said here.
+ * and agents of a role start from the agent bar (#113, #139, #201), and a
+ * start that fails is said here.
  * What runs and Done each scroll in their own area, so nothing is drawn
  * outside the pane (#150).
  */
@@ -136,7 +138,10 @@ export function AgentsPane({
   )
 }
 
-/** What to do about a folder Claude Code does not trust yet: the chat or the talk (#123) waits for it. */
+/**
+ * What to do about a folder Claude Code does not trust yet: the chat, the
+ * talk (#123) or the role's agent from the agent bar (#201) waits for it.
+ */
 function TrustActions({
   trust,
   starter
@@ -144,8 +149,8 @@ function TrustActions({
   trust: NonNullable<AgentsView['trust']>
   starter: AgentStarter
 }): JSX.Element {
-  const { talk } = trust
-  const action = talk ? 'Start talk' : 'Start chat'
+  const { talk, role } = trust
+  const action = trustStartLabel(trust)
   return (
     <div className="agent-actions">
       <p className="agent-hint">
@@ -155,7 +160,13 @@ function TrustActions({
       <button
         type="button"
         disabled={starter.starting}
-        onClick={() => (talk ? starter.startTalk(talk) : starter.startTrustedChat())}
+        onClick={() =>
+          talk
+            ? starter.startTalk(talk)
+            : role
+              ? starter.startTrustedRole(role.name)
+              : starter.startTrustedChat()
+        }
       >
         {action}
       </button>

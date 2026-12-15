@@ -58,8 +58,8 @@ export interface AgentView {
   /**
    * The agent bar's type it is (#174), shown in front of its model line: a
    * chat or a talk (#123) is `general`, every one, including chats started
-   * before the agent bar. Null for an agent of your own roles or of a pair,
-   * whose name already says its role.
+   * before the agent bar. Null for an agent of a role, started from the bar
+   * (#201) or in a pair, whose name already says its role.
    */
   agentType: AgentTypeId | null
   /**
@@ -102,6 +102,21 @@ export function agentLine(
   const typeAndModel = [type, agent.modelLine].filter(Boolean).join(' · ')
   const pending = agent.pendingChange ? pendingLine(agent.asked, agent.pendingChange) : null
   return [typeAndModel, pending].filter(Boolean).join('. ') || null
+}
+
+/**
+ * The button that starts what waits for a folder to be trusted, and the name
+ * the main process gives it in its messages: "Start chat", "Start talk" for a
+ * talk about an issue (#123), or "Start Worker" for an agent of a role from
+ * the agent bar (#201).
+ */
+export function trustStartLabel(waiting: {
+  talk: string | null
+  role: { title: string } | null
+}): string {
+  if (waiting.talk) return 'Start talk'
+  if (waiting.role) return `Start ${waiting.role.title}`
+  return 'Start chat'
 }
 
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
@@ -152,13 +167,13 @@ export interface QueuedPairView {
 export interface AgentsView {
   projectId: string
   /**
-   * Chats, talks (#123) and agents started with your own roles whose session
-   * runs, listed above the pairs.
+   * Chats, talks (#123) and agents started with a role from the agent bar
+   * (#201) whose session runs, listed above the pairs.
    */
   agents: AgentView[]
   /**
-   * Chats, talks and agents started with your own roles whose session is
-   * stopped (#102). The window lists them under Done, with Restart.
+   * Chats, talks and agents started with a role from the agent bar whose
+   * session is stopped (#102). The window lists them under Done, with Restart.
    */
   stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
@@ -175,19 +190,17 @@ export interface AgentsView {
   /**
    * An interactive `claude` asking to trust a folder, before a chat can start
    * there. `talk` is the issue key when what waits is a talk about it (#123),
-   * else null for a chat.
+   * and `role` the role when it is an agent started from the agent bar
+   * (#201); both are null for a chat.
    */
-  trust: { folder: string; terminalId: string; talk: string | null } | null
+  trust: {
+    folder: string
+    terminalId: string
+    talk: string | null
+    role: { name: string; title: string } | null
+  } | null
   /** What is missing for sessions to work. Null until checked. */
   problems: string[] | null
   /** The last thing that went wrong, such as a chat that could not start. */
   error: string | null
-  /**
-   * Your own roles, and the files that are not valid roles (#34). The window
-   * shows neither until the roles round puts roles in the agent bar (#139).
-   */
-  roleChoices: {
-    roles: { name: string; title: string; description: string }[]
-    invalid: { file: string; reason: string }[]
-  }
 }

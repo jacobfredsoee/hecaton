@@ -3,7 +3,7 @@
 // `Requests` or `Events` here, then add its handler in src/main/ipc/handlers.ts.
 // TypeScript reports a missing handler.
 
-import type { AgentTypeId } from './agent-types'
+import type { AgentChoiceKey } from './agent-types'
 import type { Appearance, AppearanceView } from './appearance'
 import type { Effort } from './effort'
 import type { KeepAwakeView } from './keep-awake'
@@ -97,11 +97,12 @@ export interface Requests {
     result: SettingsResult
   }
   /**
-   * Keeps the model and effort chosen under an agent type's icon in the agent
-   * bar (#113). Null is Default. It starts nothing.
+   * Keeps the model and effort chosen under an icon in the agent bar (#113):
+   * Generalist's by `general`, a role's by `role:<name>` (#201). Null is
+   * Default. It starts nothing.
    */
   'projects.setAgentChoice': {
-    arg: { id: string; agentType: AgentTypeId; model: string | null; effort: Effort | null }
+    arg: { id: string; agentType: AgentChoiceKey; model: string | null; effort: Effort | null }
     result: ProjectsState
   }
   /** The project's issue list as last fetched. Starts a fetch if there was none. */
@@ -146,10 +147,16 @@ export interface Requests {
     arg: { projectId: string; issueKey: string }
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
-  /** Starts an agent with one of your own roles (#34), on the model and effort chosen for it, if any (#39, #103). */
+  /**
+   * Starts an agent of a role the project has on, from the agent bar (#201):
+   * built-in or yours, with no issue, on the model and effort chosen under
+   * its icon, if any (#39, #103). A role that is off or not in the library is
+   * refused, with the reason. When Claude Code does not trust the folder,
+   * `trustTerminalId` is a terminal asking to trust it.
+   */
   'agents.newRole': {
     arg: { projectId: string; role: string; model?: string; effort?: Effort }
-    result: { sessionId: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
   }
   /**
    * Restarts an agent on another model or effort, on the same conversation

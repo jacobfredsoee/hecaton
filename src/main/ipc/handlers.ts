@@ -17,9 +17,10 @@ import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
 import type { InvalidRoleFile } from '../../shared/projects'
 import type { IssueListService } from '../forge/issue-list'
 import { EMPTY_LABEL_FILTER, MAX_FILTER_LABELS, setLabelState } from '../forge/label-filter'
-import { UnknownAgentError, type AgentService } from '../sessions/agents'
+import { RoleRefusedError, UnknownAgentError, type AgentService } from '../sessions/agents'
 import type { PairService } from '../pairs/service'
 import { CommandError } from '../platform/exec'
+import { ROLE_NAME } from '../roles/format'
 import { lockedRoles, projectRoles, type LibraryRole } from '../projects/roles'
 import { checkSettings, checkTokenFile } from '../projects/settings'
 import { ProjectIndexError, UnknownProjectError, type ProjectStore } from '../projects/store'
@@ -68,6 +69,13 @@ const projectArg = z.strictObject({ id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,6
 const modelArg = z.string().regex(MODEL_NAME)
 /** One of the effort levels (#103). */
 const effortArg = z.enum(EFFORT_LEVELS)
+/** A role's name, as a role file gives it. */
+const roleArg = z.string().max(64).regex(ROLE_NAME)
+/**
+ * The key of an icon's kept choices in the agent bar: an agent type's, or a
+ * role's as `role:<name>` (#201).
+ */
+const agentChoiceKeyArg = z.union([z.enum(AGENT_TYPE_IDS), z.templateLiteral(['role:', roleArg])])
 /** `owner/repo#number`, and nothing else. A GitHub owner starts with a letter or digit. */
 const issueKeyArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+#\d{1,9}$/)
 const paneWidthsArg = z.strictObject({
@@ -236,7 +244,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'projects.setAgentChoice': {
       arg: z.strictObject({
         id: projectArg.shape.id,
-        agentType: z.enum(AGENT_TYPE_IDS),
+        agentType: agentChoiceKeyArg,
         model: modelArg.nullable(),
         effort: effortArg.nullable()
       }),
@@ -323,7 +331,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
-        role: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+        role: roleArg,
         model: modelArg.optional(),
         effort: effortArg.optional()
       }),
@@ -495,6 +503,8 @@ async function withAgent<T>(action: () => Promise<T>): Promise<T> {
     return await action()
   } catch (error) {
     if (error instanceof UnknownAgentError) throw new IpcFailure('not-found', error.message)
+    // Off in the project, or not in the library (#201): the reason is the message.
+    if (error instanceof RoleRefusedError) throw new IpcFailure('not-available', error.message)
     throw error
   }
 }

@@ -1,14 +1,20 @@
 import { useState, type JSX } from 'react'
-import { AGENT_TYPES, type BarAgentType } from '../../../shared/agent-types'
+import {
+  AGENT_TYPES,
+  ROLE_CHOICE_EMPTY,
+  ROLE_STARTS_ON,
+  roleChoiceKey,
+  type AgentChoiceKey
+} from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
-import { EMBLEMS } from '../../../shared/emblems'
+import { EMBLEMS, type AgentEmblem } from '../../../shared/emblems'
 import type { ProjectView } from '../../../shared/projects'
 import { AppearanceSwitch } from '../appearance/AppearanceSwitch'
 import { KeepAwakeToggle } from '../keep-awake/KeepAwakeToggle'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import { EmblemButton } from './EmblemButton'
-import type { AgentStarter } from './useAgentStarter'
+import type { AgentStarter, StartChoice } from './useAgentStarter'
 
 interface AgentBarProps {
   /** The selected project. With none, the icons and their choices are disabled. */
@@ -17,26 +23,69 @@ interface AgentBarProps {
   starter: AgentStarter
 }
 
-/** What every icon's tooltip says on its last line, after what the type starts. */
+/** What Generalist's tooltip says on its last line, after what it starts. */
 const STARTS_ON = 'Starts on the model and effort chosen below.'
 
+/** One icon of the bar, with its model and effort under it. */
+interface BarColumn {
+  /** Its key in the kept choices: `general`, or `role:<name>` (#201). */
+  key: AgentChoiceKey
+  /** Written under its emblem, the button's accessible name, and the name of its column. */
+  name: string
+  /** Its tooltip, from its name on. */
+  title: string
+  emblem: AgentEmblem
+  /** Its Model and Effort fields' tooltips: their names, then what empty means, if they say. */
+  fieldNote: string | null
+  start(choice: StartChoice): void
+}
+
 /**
- * The bar under the project tabs (#113): an icon per agent type at its left,
- * each with its name in it (#141) and its model and effort under it, one
- * column of one width with no labels (#165). A click
- * on an icon starts a fresh agent of that type in the selected project. Its
- * right end holds the toggles for the whole app: keep awake (#114), with the
- * Light, System, Dark switch under it (#163).
+ * The bar under the project tabs (#113): Generalist, then every role the
+ * project has on (#201), each with its name in it (#141) and its model and
+ * effort under it, one column of one width with no labels (#165). A click on
+ * an icon starts a fresh agent of that type or role in the selected project.
+ * The main process sends the roles with the project, so the bar follows the
+ * settings' switches and your roles folder. More icons than fit scroll
+ * sideways in their part of the bar. Its right end holds the toggles for the
+ * whole app, always in view: keep awake (#114), with the Light, System, Dark
+ * switch under it (#163).
  */
 export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
+  const columns: BarColumn[] = [
+    ...AGENT_TYPES.map((type) => ({
+      key: type.id,
+      name: type.name,
+      title: `${type.name}\n${type.description}\n${STARTS_ON}`,
+      emblem: { id: type.emblem, letter: null, title: type.name },
+      fieldNote: null,
+      start: (choice: StartChoice) => {
+        switch (type.starts.kind) {
+          case 'chat':
+            starter.startChat(choice)
+            return
+        }
+      }
+    })),
+    ...(project?.barRoles ?? []).map((role) => ({
+      key: roleChoiceKey(role.name),
+      name: role.title,
+      title: `${role.title}\n${role.description}\n${ROLE_STARTS_ON}`,
+      emblem: role.emblem,
+      fieldNote: ROLE_CHOICE_EMPTY,
+      start: (choice: StartChoice) => {
+        starter.startRole(role.name, choice)
+      }
+    }))
+  ]
   return (
     <section className="agent-bar" aria-label="Agent bar">
       <div className="agent-types">
-        {AGENT_TYPES.map((type) => (
-          <AgentTypeColumn
+        {columns.map((column) => (
+          <AgentColumn
             // A fresh column per project, starting from that project's choices.
-            key={`${project?.id ?? ''} ${type.id}`}
-            type={type}
+            key={`${project?.id ?? ''} ${column.key}`}
+            column={column}
             project={project}
             starter={starter}
           />
@@ -50,57 +99,54 @@ export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
   )
 }
 
-function AgentTypeColumn({
-  type,
+function AgentColumn({
+  column,
   project,
   starter
 }: {
-  type: BarAgentType
+  column: BarColumn
   project: ProjectView | null
   starter: AgentStarter
 }): JSX.Element {
-  const stored = project?.agentChoices[type.id]
+  const stored = project?.agentChoices[column.key]
   /** The model as typed; empty for Default. Kept once it is a model. */
   const [model, setModel] = useState(stored?.model ?? '')
   const [effort, setEffort] = useState<Effort | null>(stored?.effort ?? null)
   const disabled = project === null
-  const id = `agent-bar-${type.id}`
+  const id = `agent-bar-${column.key.replace(':', '-')}`
+  const tooltip = (name: string): string =>
+    column.fieldNote ? `${name}\n${column.fieldNote}` : name
 
-  // Choosing starts nothing: it is kept for this project and type (#113).
+  // Choosing starts nothing: it is kept for this project and icon (#113, #201).
   const keep = (next: { model: string; effort: Effort | null }): void => {
     if (!project || modelProblem(next.model)) return
     void window.hecaton.request('projects.setAgentChoice', {
       id: project.id,
-      agentType: type.id,
+      agentType: column.key,
       model: next.model.trim() || null,
       effort: next.effort
     })
   }
 
-  const start = (): void => {
-    switch (type.starts.kind) {
-      case 'chat':
-        starter.startChat({ model, effort })
-        return
-    }
-  }
-
   return (
-    <div className="agent-type">
+    // Named by its icon, so each column's Model and Effort are told apart (#201).
+    <div className="agent-type" role="group" aria-label={column.name}>
       <EmblemButton
-        emblem={EMBLEMS[type.emblem].large}
-        name={type.name}
-        title={`${type.name}\n${type.description}\n${STARTS_ON}`}
+        emblem={EMBLEMS[column.emblem.id].large}
+        letter={column.emblem.letter}
+        name={column.name}
+        title={column.title}
         disabled={disabled}
-        // Busy while a start runs: a second click does nothing then.
-        busy={starter.starting}
-        onClick={start}
+        // Busy while it starts; meanwhile no icon starts anything (the starter ignores it).
+        busy={starter.starting && starter.startingKey === column.key}
+        onClick={() => column.start({ model, effort })}
       />
       {/* No visible labels (#165): each field says what it is when empty, and
           is named Model or Effort for a screen reader and in its tooltip. */}
       <ModelInput
         id={`${id}-model`}
         label="Model"
+        tooltip={tooltip('Model')}
         value={model}
         placeholder="Default model"
         disabled={disabled}
@@ -112,6 +158,7 @@ function AgentTypeColumn({
       <EffortSelect
         id={`${id}-effort`}
         label="Effort"
+        tooltip={tooltip('Effort')}
         value={effort}
         defaultLabel="Default effort"
         disabled={disabled}

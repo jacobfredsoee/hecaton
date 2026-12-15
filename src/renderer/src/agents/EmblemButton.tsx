@@ -4,6 +4,8 @@ import { EmblemImage } from './EmblemImage'
 
 interface EmblemButtonProps {
   emblem: Emblem
+  /** The letter on the emblem your own roles share (#200, #201); null or left out on the others. */
+  letter?: string | null
   /**
    * Written under the emblem, inside the button. It is the button's accessible
    * name too, so what you see and what a screen reader says match.
@@ -23,12 +25,14 @@ interface EmblemButtonProps {
 
 /**
  * A button of the agent bar drawn as an emblem with its name under it (#141):
- * an agent type's icon, and the keep-awake toggle, so the two look alike. The
+ * an agent type's or a role's icon (#201), and the keep-awake toggle, so they
+ * look alike. The
  * tile, the border, the hover, the busy ring and the name are in `.emblem-button`
  * in the stylesheet, for both.
  */
 export function EmblemButton({
   emblem,
+  letter = null,
   name,
   title,
   busy,
@@ -47,7 +51,7 @@ export function EmblemButton({
       onClick={onClick}
     >
       <span className="emblem-art">
-        <EmblemImage emblem={emblem} />
+        <EmblemImage emblem={emblem} letter={letter} />
       </span>
       <span className="emblem-name">{name}</span>
     </button>

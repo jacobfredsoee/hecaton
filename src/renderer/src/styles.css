@@ -436,22 +436,38 @@ body,
 }
 
 /*
- * The agent bar under the project tabs (#113): an icon per agent type at the
- * left, each with its model and effort under it in one small column. The
- * right end holds the toggles for the whole app.
+ * The agent bar under the project tabs (#113): Generalist and every role the
+ * project has on (#201) at the left, each with its model and effort under it
+ * in one small column. The right end holds the toggles for the whole app.
  */
 .agent-bar {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
+  /* As wide as the window, however many icons it holds: they scroll (#201). */
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-bar);
   border-bottom: 1px solid var(--border);
 }
 
+/*
+ * More icons than fit scroll sideways in their part of the bar (#201), as the
+ * project tabs do, and the toggles stay in view at its right end. Six fit at
+ * the window's smallest width. The part takes the bar's padding into itself,
+ * and 8 px on the right, so a hover glow or a focus ring is not cut off; the
+ * icons stay where they were.
+ */
 .agent-types {
   display: flex;
+  flex: 0 1 auto;
   gap: var(--space-4);
+  min-width: 0;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 /*
@@ -461,6 +477,7 @@ body,
  */
 .agent-type {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   width: var(--bar-icon-size);
@@ -620,6 +637,7 @@ body,
  */
 .bar-toggles {
   display: grid;
+  flex: none;
   grid-template-columns: var(--bar-icon-size);
   grid-template-rows: var(--bar-icon-size) auto;
   row-gap: var(--space-2);

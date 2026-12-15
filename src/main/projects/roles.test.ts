@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { ALWAYS_ON, lockedRoles, NOT_YET, projectRoles, roleIsOn, type LibraryRole } from './roles'
+import {
+  ALWAYS_ON,
+  barRoles,
+  barStartRefusal,
+  lockedRoles,
+  NOT_YET,
+  projectRoles,
+  roleIsOn,
+  type LibraryRole
+} from './roles'
 
 function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): LibraryRole {
   return {
@@ -165,5 +174,85 @@ describe('lockedRoles', () => {
       ['reviewer', NOT_YET],
       ['worker', ALWAYS_ON]
     ])
+  })
+})
+
+describe('barRoles (#201)', () => {
+  const names = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean> = {}) =>
+    barRoles(roles, rolesOn).map((bar) => bar.name)
+
+  it('has the worker and the reviewer in a new project, the roles that are on by default', () => {
+    expect(names([researcher, reviewer, worker])).toEqual(['worker', 'reviewer'])
+  })
+
+  it('has only the roles that are on, in the order of the Roles part', () => {
+    const library = [scribe, librarian, researcher, reviewer, planner, worker, taskmaster]
+    const rolesOn = { librarian: true, researcher: true, scribe: true, taskmaster: true }
+    expect(names(library, rolesOn)).toEqual(
+      projectRoles(library, rolesOn)
+        .filter((row) => row.on)
+        .map((row) => row.name)
+    )
+    expect(names(library, rolesOn)).toEqual([
+      'taskmaster',
+      'worker',
+      'reviewer',
+      'librarian',
+      'scribe',
+      'researcher'
+    ])
+  })
+
+  it('shows a role of yours while it is switched on, and not once it is off', () => {
+    const library = [worker, reviewer, researcher]
+    expect(names(library, { researcher: true })).toEqual(['worker', 'reviewer', 'researcher'])
+    expect(names(library, { researcher: false })).toEqual(['worker', 'reviewer'])
+    // A switch saved for a role whose file is gone shows nothing.
+    expect(names([worker, reviewer], { researcher: true })).toEqual(['worker', 'reviewer'])
+  })
+
+  it('keeps the worker whatever is saved, and reads the facts, not the names', () => {
+    const builder = role({ name: 'builder', title: 'Builder', step: 'build', source: 'built-in' })
+    const yoursNamedWorker = role({ name: 'worker', title: 'Worker' })
+    expect(names([builder, yoursNamedWorker], { builder: false })).toEqual(['builder'])
+  })
+
+  it("gives each its title, description and emblem: a built-in role's own, the shared one with a letter for yours", () => {
+    expect(barRoles([reviewer, researcher], { researcher: true })).toEqual([
+      {
+        name: 'reviewer',
+        title: 'Reviewer',
+        description: 'The reviewer',
+        emblem: { id: 'reviewer', letter: null, title: 'Reviewer' }
+      },
+      {
+        name: 'researcher',
+        title: 'Researcher',
+        description: 'The researcher',
+        emblem: { id: 'yours', letter: 'R', title: 'Researcher' }
+      }
+    ])
+  })
+})
+
+describe('barStartRefusal (#201)', () => {
+  it('lets a role that is on start', () => {
+    expect(barStartRefusal(worker, 'worker', {})).toBeNull()
+    expect(barStartRefusal(researcher, 'researcher', { researcher: true })).toBeNull()
+  })
+
+  it('refuses a role that is off in the project, with its title', () => {
+    expect(barStartRefusal(researcher, 'researcher', {})).toBe(
+      'The Researcher is switched off in this project.'
+    )
+    expect(barStartRefusal(planner, 'planner', { planner: false })).toBe(
+      'The Planner is switched off in this project.'
+    )
+  })
+
+  it('refuses a role that is not in the library', () => {
+    expect(barStartRefusal(undefined, 'ghost', { ghost: true })).toBe(
+      'There is no role "ghost" in the library.'
+    )
   })
 })

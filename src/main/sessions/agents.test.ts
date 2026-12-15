@@ -12,6 +12,7 @@ import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { UNLISTED_GRACE_MS } from '../pairs/describe'
 import {
   AgentService,
+  RoleRefusedError,
   agentGroup,
   badgeFor,
   chatNumber,
@@ -25,6 +26,13 @@ import { TerminalManager } from './terminals'
 
 /** The app's skills folder, which sessions with a role load (#202). */
 const SKILLS_DIR = '/Apps/Hecaton.app/Contents/Resources/app.asar.unpacked/resources/skills'
+
+/** The session of an agent started from the agent bar, in a folder Claude Code trusts. */
+async function started(start: Promise<{ sessionId: string | null }>): Promise<string> {
+  const { sessionId } = await start
+  if (!sessionId) throw new Error('It did not start.')
+  return sessionId
+}
 
 describe('badgeFor', () => {
   it.each([
@@ -250,7 +258,8 @@ describe('AgentService', () => {
     expect(service.view('app').trust).toEqual({
       folder: '/code/app',
       terminalId: result.trustTerminalId,
-      talk: null
+      talk: null,
+      role: null
     })
     expect(pty.started[0]?.options).toMatchObject({
       command: 'claude',
@@ -522,7 +531,7 @@ describe('AgentService', () => {
       merge: null,
       autoMerge: false
     }
-    const yours: { roles: LoadedRole[]; invalid: [] } = { roles: [], invalid: [] }
+    const yours: { roles: LoadedRole[] } = { roles: [] }
     const service = new AgentService({
       runner,
       terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
@@ -757,7 +766,9 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
               id: 'app',
               name: 'App',
               baseFolder: '/code/app',
-              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }]
+              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+              // A role of yours is off until you switch it on (#195).
+              settings: { rolesOn: { planner: true } }
             }
           : null,
       onChange: () => {},
@@ -765,8 +776,7 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
       roleAgents: {
         store,
         roles: () => ({
-          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
-          invalid: [{ source: 'yours', file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
+          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }]
         }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
       }
@@ -778,7 +788,7 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
     const { runner, service, store, folder } = roleSetup()
     try {
       await service.selectProject('app')
-      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      const sessionId = await started(service.newRoleAgent('app', 'planner'))
       expect(runner.started.at(-1)).toMatchObject({
         name: 'hecaton-app-planner-1',
         cwd: '/code/app',
@@ -806,10 +816,6 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
         { id: 'yours', letter: 'P', title: 'Planner' },
         { id: 'yours', letter: 'P', title: 'Planner' }
       ])
-      expect(service.view('app').roleChoices).toEqual({
-        roles: [{ name: 'planner', title: 'Planner', description: 'Turns ideas into issues.' }],
-        invalid: [{ file: 'chat.md', reason: 'chat.md: "chat" is reserved.' }]
-      })
     } finally {
       folder.cleanup()
     }
@@ -819,7 +825,7 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
     const { runner, service, store, folder } = roleSetup()
     try {
       await service.selectProject('app')
-      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      const sessionId = await started(service.newRoleAgent('app', 'planner'))
       await service.stopSession('app', sessionId)
       expect(runner.sessions[0]?.status).toBeNull()
       expect(service.view('app').agents).toEqual([])
@@ -851,10 +857,297 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
     }
   })
 
-  it('refuses a role that is not one of your valid roles', async () => {
+  it('refuses a role that is not in the library', async () => {
     const { service, folder } = roleSetup()
     try {
-      await expect(service.newRoleAgent('app', 'chat')).rejects.toThrow('No role chat')
+      await expect(service.newRoleAgent('app', 'chat')).rejects.toThrow(
+        'There is no role "chat" in the library.'
+      )
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
+describe('AgentService: a role started from the agent bar (#201)', () => {
+  const ROLES_DIR = join(__dirname, '..', '..', '..', 'resources', 'roles')
+
+  function library(): LoadedRole[] {
+    const role = (text: string, file: string, source: 'built-in' | 'yours'): LoadedRole => {
+      const parsed = parseRoleFile(text, file)
+      if (!parsed.ok) throw new Error(parsed.error)
+      return { ...parsed.role, source, file }
+    }
+    return [
+      role(readFileSync(join(ROLES_DIR, 'worker.md'), 'utf8'), 'worker.md', 'built-in'),
+      role(readFileSync(join(ROLES_DIR, 'reviewer.md'), 'utf8'), 'reviewer.md', 'built-in'),
+      // Made up: a built-in role at a step that is off by default.
+      role(
+        '---\nname: scout\ntitle: Scout\ndescription: Looks ahead.\nstep: before\nedits-files: false\napproval-counts: false\n---\nScout {{issue}}.\n',
+        'scout.md',
+        'built-in'
+      ),
+      // Made up: a role of yours, with no step.
+      role(
+        '---\nname: triage\ntitle: Triage\ndescription: Sorts the issues.\nedits-files: false\napproval-counts: false\n---\nYou sort issues for {{project}} in {{baseFolder}}: {{repos}}.\n',
+        'triage.md',
+        'yours'
+      )
+    ]
+  }
+
+  function barSetup() {
+    const runner = new FakeSessionRunner()
+    const pty = fakePtySpawner()
+    const folder = tempFolder('hecaton-bar-roles-')
+    const store = new RoleAgentStore(join(folder.path, 'agents'))
+    const holder: { service?: AgentService } = {}
+    const project = {
+      id: 'app',
+      name: 'App',
+      baseFolder: '/code/app',
+      repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+      settings: { rolesOn: {} as Record<string, boolean> }
+    }
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(pty.spawn, {
+        data: () => {},
+        exit: (id) => holder.service?.terminalExited(id)
+      }),
+      project: (id) => (id === 'app' ? project : null),
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      roleAgents: {
+        store,
+        roles: () => ({ roles: library() }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
+        skillsDir: SKILLS_DIR
+      }
+    })
+    holder.service = service
+    const brief = (name: string) =>
+      readFileSync(join(folder.path, 'briefs', 'app', `${name}.md`), 'utf8')
+    return { runner, pty, folder, store, service, project, brief }
+  }
+
+  it('names and numbers it per role, lists it as the role, and records it', async () => {
+    const { runner, folder, store, service } = barSetup()
+    try {
+      await service.selectProject('app')
+      const first = await started(service.newRoleAgent('app', 'worker'))
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-worker-1',
+        cwd: '/code/app',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-worker-1.md'),
+        skillsDir: SKILLS_DIR
+      })
+      // No issue: no first prompt, and no report command allowed.
+      expect(runner.started.at(-1)?.kickoff).toBeUndefined()
+      expect(runner.started.at(-1)?.allowedTools).toBeUndefined()
+
+      const second = await started(service.newRoleAgent('app', 'worker'))
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-worker-2')
+      // The number counts per role.
+      await service.newRoleAgent('app', 'reviewer')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-reviewer-1')
+
+      expect(store.list('app')).toMatchObject([
+        { sessionId: first, name: 'hecaton-app-worker-1', role: 'worker', title: 'Worker', n: 1 },
+        { sessionId: second, name: 'hecaton-app-worker-2', role: 'worker', title: 'Worker', n: 2 },
+        { name: 'hecaton-app-reviewer-1', role: 'reviewer', title: 'Reviewer', n: 1 }
+      ])
+      expect(
+        service.view('app').agents.map(({ label, agentType, emblem }) => ({
+          label,
+          agentType,
+          emblem
+        }))
+      ).toEqual([
+        {
+          label: 'Reviewer',
+          agentType: null,
+          emblem: { id: 'reviewer', letter: null, title: 'Reviewer' }
+        },
+        {
+          label: 'Worker',
+          agentType: null,
+          emblem: { id: 'worker', letter: null, title: 'Worker' }
+        },
+        {
+          label: 'Worker 2',
+          agentType: null,
+          emblem: { id: 'worker', letter: null, title: 'Worker' }
+        }
+      ])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('never uses a number again while an agent with it is listed', async () => {
+    const { runner, folder, service } = barSetup()
+    try {
+      await service.selectProject('app')
+      const first = await started(service.newRoleAgent('app', 'worker'))
+      await service.newRoleAgent('app', 'worker')
+      // Stopped, the first is listed under Done, and keeps its number.
+      await service.stopSession('app', first)
+      await service.newRoleAgent('app', 'worker')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-worker-3')
+      expect(service.view('app').stoppedAgents.map((agent) => agent.label)).toEqual(['Worker'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('gives a role with a step the brief the app builds, and one with none its own', async () => {
+    const { folder, service, project, brief } = barSetup()
+    try {
+      await service.newRoleAgent('app', 'worker')
+      expect(brief('hecaton-app-worker-1')).toContain('# You are the Worker')
+      expect(brief('hecaton-app-worker-1')).toContain('with no issue')
+      expect(brief('hecaton-app-worker-1')).toContain('You may change files in the project')
+      expect(brief('hecaton-app-worker-1')).not.toContain('{{')
+      await service.newRoleAgent('app', 'reviewer')
+      expect(brief('hecaton-app-reviewer-1')).toContain('You may not change files.')
+
+      project.settings.rolesOn.triage = true
+      await service.newRoleAgent('app', 'triage')
+      expect(brief('hecaton-app-triage-1')).toBe(
+        'You sort issues for App in /code/app: o/web at /code/app/web.\n'
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts on the model and effort chosen under its icon, else the project setting, else the role file', async () => {
+    const { runner, folder, store, service, project } = barSetup()
+    try {
+      Object.assign(project.settings, {
+        roleModels: { reviewer: 'haiku' },
+        roleEfforts: { reviewer: 'low' }
+      })
+      await service.newRoleAgent('app', 'reviewer')
+      expect(runner.started.at(-1)).toMatchObject({ model: 'haiku', effort: 'low' })
+      await service.newRoleAgent('app', 'reviewer', { model: 'opus', effort: 'max' })
+      expect(runner.started.at(-1)).toMatchObject({ model: 'opus', effort: 'max' })
+      // Nothing chosen, nothing set: your Claude Code default.
+      await service.newRoleAgent('app', 'worker')
+      expect(runner.started.at(-1)).not.toHaveProperty('model')
+      expect(runner.started.at(-1)).not.toHaveProperty('effort')
+      expect(store.list('app').map(({ model, effort }) => ({ model, effort }))).toEqual([
+        { model: 'haiku', effort: 'low' },
+        { model: 'opus', effort: 'max' },
+        { model: null, effort: null }
+      ])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('refuses a role that is off in the project, or not in the library, with the reason', async () => {
+    const { runner, folder, service, project } = barSetup()
+    try {
+      // A role of yours is off until it is switched on, and so is a built-in role at before.
+      await expect(service.newRoleAgent('app', 'triage')).rejects.toThrow(
+        new RoleRefusedError('The Triage is switched off in this project.')
+      )
+      await expect(service.newRoleAgent('app', 'scout')).rejects.toThrow(
+        'The Scout is switched off in this project.'
+      )
+      project.settings.rolesOn.triage = true
+      project.settings.rolesOn.scout = true
+      await service.newRoleAgent('app', 'triage')
+      await service.newRoleAgent('app', 'scout')
+      project.settings.rolesOn.triage = false
+      await expect(service.newRoleAgent('app', 'triage')).rejects.toThrow(
+        'The Triage is switched off in this project.'
+      )
+      await expect(service.newRoleAgent('app', 'ghost')).rejects.toThrow(
+        'There is no role "ghost" in the library.'
+      )
+      expect(runner.started.map((start) => start.name)).toEqual([
+        'hecaton-app-triage-1',
+        'hecaton-app-scout-1'
+      ])
+      // Switched off, its running agent stays listed.
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual(['Scout', 'Triage'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('asks to trust the folder as for a chat, and starts the agent on its choice when that ends', async () => {
+    const { runner, pty, folder, service } = barSetup()
+    try {
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      const result = await service.newRoleAgent('app', 'reviewer', { effort: 'high' })
+      expect(result.sessionId).toBeNull()
+      expect(service.view('app').trust).toEqual({
+        folder: '/code/app',
+        terminalId: result.trustTerminalId,
+        talk: null,
+        role: { name: 'reviewer', title: 'Reviewer' }
+      })
+      expect(pty.started[0]?.options).toMatchObject({
+        command: 'claude',
+        args: [],
+        cwd: '/code/app'
+      })
+
+      // Started again before trusting: the prompt stays, and says which button starts it.
+      expect((await service.newRoleAgent('app', 'reviewer')).sessionId).toBeNull()
+      expect(service.view('app').error).toBe(
+        'Claude Code does not trust /code/app yet. Choose Yes in the terminal, then press Start Reviewer.'
+      )
+
+      runner.untrusted.delete('/code/app')
+      pty.started[0]?.exit({ exitCode: 0, signal: null })
+      await vi.waitFor(() => expect(service.view('app').agents).toHaveLength(1))
+      expect(runner.started).toMatchObject([{ name: 'hecaton-app-reviewer-1', effort: 'high' }])
+      expect(service.view('app').agents[0]?.label).toBe('Reviewer')
+      expect(service.view('app').trust).toBeNull()
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('says how to be asked again when the trust prompt ends without trusting', async () => {
+    const { runner, pty, folder, service } = barSetup()
+    try {
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      await service.newRoleAgent('app', 'worker')
+      pty.started[0]?.exit({ exitCode: 1, signal: null })
+      await vi.waitFor(() =>
+        expect(service.view('app').error).toBe(
+          'Claude Code still does not trust /code/app. Choose Worker in the agent bar, to be asked again.'
+        )
+      )
+      expect(pty.started).toHaveLength(1)
+      expect(runner.sessions).toEqual([])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('says a failed start in the agents pane', async () => {
+    const { runner, folder, service } = barSetup()
+    try {
+      vi.spyOn(runner, 'start').mockRejectedValueOnce(new Error('Not logged in.'))
+      await expect(service.newRoleAgent('app', 'worker')).rejects.toThrow('Not logged in.')
+      expect(service.view('app').error).toBe('The Worker agent could not start: Not logged in.')
+      service.stop()
     } finally {
       folder.cleanup()
     }
@@ -892,7 +1185,8 @@ You plan for {{project}}.
       baseFolder: '/code/app',
       settings: {
         roleModels: {} as Record<string, string>,
-        roleEfforts: {} as Record<string, Effort>
+        roleEfforts: {} as Record<string, Effort>,
+        rolesOn: { planner: true }
       }
     }
     const service = new AgentService({
@@ -903,10 +1197,7 @@ You plan for {{project}}.
       checkEnvironment: async () => [],
       roleAgents: {
         store,
-        roles: () => ({
-          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
-          invalid: []
-        }),
+        roles: () => ({ roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }] }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
         skillsDir: SKILLS_DIR
       },
@@ -1074,7 +1365,7 @@ You plan for {{project}}.
   it('restarts a role agent with its brief given again, and keeps the model on its record', async () => {
     const { runner, service, store, folder } = modelSetup()
     try {
-      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      const sessionId = await started(service.newRoleAgent('app', 'planner'))
       await service.changeModel('app', sessionId, { model: 'opus', effort: null })
       const restarted = runner.sessions[0]?.id
       expect(runner.started.at(-1)).toEqual({
@@ -1096,7 +1387,7 @@ You plan for {{project}}.
     const { runner, service, folder } = modelSetup()
     try {
       await service.selectProject('app')
-      const { sessionId } = await service.newRoleAgent('app', 'planner')
+      const sessionId = await started(service.newRoleAgent('app', 'planner'))
       expect(runner.started.at(-1)).toMatchObject({
         name: 'hecaton-app-planner-1',
         skillsDir: SKILLS_DIR
@@ -1371,15 +1662,15 @@ You plan.
     const service = new AgentService({
       runner,
       terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      project: (id) =>
+        id === 'app'
+          ? { id: 'app', baseFolder: '/code/app', settings: { rolesOn: { planner: true } } }
+          : null,
       onChange: (view) => views.push(view),
       checkEnvironment: async () => [],
       roleAgents: {
         store,
-        roles: () => ({
-          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }],
-          invalid: []
-        }),
+        roles: () => ({ roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }] }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
       }
     })
@@ -1460,7 +1751,7 @@ You plan.
     const { runner, service, store, folder } = nameSetup()
     try {
       await service.selectProject('app')
-      const { sessionId: planner } = await service.newRoleAgent('app', 'planner')
+      const planner = await started(service.newRoleAgent('app', 'planner'))
       runner.add({ id: 'cccccccc', name: 'someone-else' })
       await service.refresh()
       expect(service.view('app').agents).toMatchObject([{ label: 'Planner', canRename: false }])
@@ -1495,7 +1786,7 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       checkEnvironment: async () => [],
       roleAgents: {
         store,
-        roles: () => ({ roles: [], invalid: [] }),
+        roles: () => ({ roles: [] }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
       },
       chatNaming: {
@@ -1669,7 +1960,7 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
         checkEnvironment: async () => [],
         roleAgents: {
           store: new RoleAgentStore(join(folder.path, 'agents')),
-          roles: () => ({ roles: [], invalid: [] }),
+          roles: () => ({ roles: [] }),
           briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
           // A talk has no role, so it gets none of the app's skills either (#202).
           skillsDir: SKILLS_DIR
@@ -1723,7 +2014,7 @@ describe('AgentService: talks about an issue (#123)', () => {
         checkEnvironment: async () => [],
         roleAgents: {
           store,
-          roles: () => ({ roles: [], invalid: [] }),
+          roles: () => ({ roles: [] }),
           briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
         }
       })
@@ -1969,7 +2260,8 @@ describe('AgentService: talks about an issue (#123)', () => {
       expect(service.view('app').trust).toEqual({
         folder: '/code/app',
         terminalId: result.trustTerminalId,
-        talk: KEY
+        talk: KEY,
+        role: null
       })
 
       // Start talk before trusting: the prompt stays.
@@ -2120,7 +2412,7 @@ describe('Done (#150)', () => {
       checkEnvironment: async () => [],
       now: () => clock.now,
       pairAgents: () => [pair('pair-1', 3, 2_500), pair('pair-2', 4, 500)],
-      roleAgents: { store, roles: () => ({ roles: [], invalid: [] }), briefFile: () => '' }
+      roleAgents: { store, roles: () => ({ roles: [] }), briefFile: () => '' }
     })
     return { runner, service, store, clock }
   }

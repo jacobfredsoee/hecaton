@@ -1,15 +1,16 @@
-// The agent types of the agent bar under the project tabs (#113). The bar
-// draws one icon per entry, with its name in it and a model and an effort
-// choice under it, so a new type is one more entry here. The roles round adds
-// the worker, the reviewer, your own roles and the others; for now there is
-// Generalist (#154), a chat with no role, the one way to start a chat from the
-// window (#139). The emblems themselves, large and small, are in `emblems.ts`.
+// The agent bar under the project tabs (#113): Generalist, then every role the
+// project has on (#201). Generalist is the one agent type, a chat with no role
+// (#154), and it is plain data here. The roles come from the main process,
+// which works out from the library and the project's switches which are on,
+// and sends them with the project as `barRoles`. The bar draws one icon for
+// each, with its name in it and a model and an effort choice under it. The
+// emblems themselves, large and small, are in `emblems.ts`.
 
 import type { AgentEmblem, EmblemId } from './emblems'
 
 /**
  * What a click on a type's icon starts. A chat is a session with no role. A
- * type with a role will add its own kind here.
+ * role in the bar starts an agent of that role (#201), from `barRoles`.
  */
 export type AgentStart = { kind: 'chat' }
 
@@ -28,7 +29,7 @@ export interface AgentType {
   starts: AgentStart
 }
 
-/** The types the bar shows, in order from the left. */
+/** The types the bar shows, in order from the left, before the roles. */
 export const AGENT_TYPES = [
   {
     // The key of its remembered choices, kept from before it was named Generalist (#154).
@@ -56,4 +57,42 @@ export const AGENT_TYPE_IDS = AGENT_TYPES.map((type) => type.id) as [AgentTypeId
 export function agentTypeEmblem(id: AgentTypeId): AgentEmblem {
   const type = AGENT_TYPES.find((candidate) => candidate.id === id) ?? AGENT_TYPES[0]
   return { id: type.emblem, letter: null, title: type.name }
+}
+
+/**
+ * A role in the agent bar (#201): one the project has on, after Generalist,
+ * in the order of the Roles part of its settings. The main process works the
+ * list out and sends it with the project; the window draws it.
+ */
+export interface BarRole {
+  /** The role's name: what a click asks the main process to start. */
+  name: string
+  /** Written under its emblem and the first line of its tooltip. */
+  title: string
+  /** The second line of its tooltip. */
+  description: string
+  /** Its emblem, drawn large on its button: the role's own, or the shared one with its letter (#200). */
+  emblem: AgentEmblem
+}
+
+/** The last line of a role's tooltip in the agent bar (#201). */
+export const ROLE_STARTS_ON = 'Starts with no issue, on the model and effort chosen below.'
+
+/**
+ * What a role's Model and Effort fields in the agent bar mean when they are
+ * empty (#201), said in their tooltips after their names. The order is
+ * `chooseModel`'s and `chooseEffort`'s.
+ */
+export const ROLE_CHOICE_EMPTY =
+  "Empty: the project's setting for this role, then the role file, then your Claude Code default."
+
+/**
+ * The key of an icon's kept model and effort (#113, #201): an agent type's id,
+ * or `role:<name>` for a role, so no role can take Generalist's key.
+ */
+export type AgentChoiceKey = AgentTypeId | `role:${string}`
+
+/** The key a role's model and effort under its icon are kept by (#201). */
+export function roleChoiceKey(role: string): `role:${string}` {
+  return `role:${role}`
 }

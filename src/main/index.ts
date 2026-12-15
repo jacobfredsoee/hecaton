@@ -45,6 +45,7 @@ import {
 } from './platform'
 import { sourceRunDataFolder } from './platform/paths'
 import { spawnPty } from './platform/pty'
+import { barRoles } from './projects/roles'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
 import { AgentService, type ModelRestart } from './sessions/agents'
@@ -145,7 +146,7 @@ void app.whenReady().then(async () => {
     .catch((error: unknown) => console.error('Loading the appearance failed:', error))
   showAppearance(appearance)
 
-  // Filled in once the agent service exists: its view carries your roles.
+  // Filled in once the agent service exists: its view carries the roles' emblems.
   const onRolesChanged: { agents?: AgentService } = {}
 
   // The skills that ship with the app (decision 40), one plugin folder that
@@ -159,6 +160,8 @@ void app.whenReady().then(async () => {
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
     onChange: () => {
+      // A role file added or removed changes every project's agent bar (#201).
+      registry.projects?.notify()
       const selected = registry.projects?.state().selectedProjectId
       if (selected) onRolesChanged.agents?.notify(selected)
     },
@@ -173,10 +176,6 @@ void app.whenReady().then(async () => {
   await ensurePrivateDir(join(paths.root, 'roles'))
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
   const roleAgentStore = new RoleAgentStore(paths.agentsDir)
-  const yourRoles = () => ({
-    roles: roleLibrary.roles.roles.filter((role) => role.source === 'yours'),
-    invalid: roleLibrary.roles.invalid.filter((role) => role.source === 'yours')
-  })
 
   // The report command agents run: plain node in development, the app's own
   // binary in Node mode when packaged (design section 12).
@@ -325,7 +324,8 @@ void app.whenReady().then(async () => {
     terminals,
     roleAgents: {
       store: roleAgentStore,
-      roles: yourRoles,
+      // The whole library: the agent bar starts any role a project has on (#201).
+      roles: () => ({ roles: roleLibrary.roles.roles }),
       briefFile: (projectId, name) => paths.agentBriefFile(projectId, name),
       skillsDir
     },
@@ -473,6 +473,8 @@ void app.whenReady().then(async () => {
   /** Each project's "Pairs at once", so a raised cap starts queued pairs at once (#100). */
   const caps = new Map<string, number>()
   const store = new ProjectStore(userDataPaths().projectsFile, {
+    // Every role a project has on is in its agent bar (#201).
+    barRoles: (settings) => barRoles(roleLibrary.roles.roles, settings.rolesOn),
     onChange: (state) => {
       emitEvent('projects.changed', state)
       for (const { id } of state.projects) {
