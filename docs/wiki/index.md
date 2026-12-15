@@ -23,7 +23,7 @@ truth for it until its part has moved. Its top says where each section goes.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[agent-start]]: how a team's agent gets its brief and its session, which start does what, and the one place to change it.
+- [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
