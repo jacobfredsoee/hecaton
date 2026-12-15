@@ -135,7 +135,7 @@ built after that point. The second design talk was the roles round
 | 35 | The taskmaster does not choose models, effort or the checkout. The project's settings hold. | Defaults are to be respected, and the default model on a small issue costs little. Narrows decision 23: the taskmaster's part of an assignment is which steps run. |
 | 36 | A repo's knowledge lives in a wiki in the repo, `docs/wiki/`: linked Markdown pages that Obsidian can open and that do not depend on it. `CLAUDE.md` holds the short rules and points at the wiki. Claude's memory is yours, per computer, and no part of it. | One home for knowledge, written for agents and people, reviewed like code and shared with whoever clones the repo. Refines decision 18. |
 | 37 | As part of an issue only the librarian writes the wiki, in the issue's own pull request, and the reviewer signs it off. An issue that is about the wiki is the worker's work like any other. | A wrong note spreads to every agent that reads it, so it is reviewed. Wiki and code never disagree on the default branch. |
-| 38 | Worker and reviewer end an approved issue with a sign-off on the pull request, and the librarian files it. Nits and debt go into the wiki as known debt, not into issues. | The setup gets better with every issue, and the list of open issues stays short. Clearing debt is a job you start. |
+| 38 | Worker and reviewer end an approved issue with a sign-off on the pull request, and the librarian files it. Nits and debt go into the wiki as known debt, not into issues. The one exception is duplication that meets the rule of three: a third copy is filed as an issue labelled `tech-debt` (#236). | The setup gets better with every issue, and the list of open issues stays short. Clearing debt is a job you start. A third copy is the moment to share the logic, and the sharing gets a review of its own instead of riding along in another issue's pull request. |
 | 39 | A conflict in code is the worker's to resolve, a conflict in the docs the librarian's. The app looks at which files conflict before it brings anyone back. | Each role resolves what it wrote. |
 | 40 | A brief is a role's identity and protocol, and names the skills to reach for. Skills hold the craft. The app ships the skills of its built-in roles and loads them into its own sessions only. | The protocol changes with the app; craft can be reused. Your own skills and your other sessions are not touched. |
 | 41 | There is one library of roles for all projects: the built-in roles and your own. A built-in role cannot be edited, but a project can give it more skills. | A copied and edited brief would keep an old protocol when the app changes. More skills give a project its tailoring without that risk. |
@@ -1376,7 +1376,8 @@ Side states, each of which needs you: `needs you` (a reported question),
    into the other session once it is `idle`:
    - worker reported `pr-updated`: tell each agent at review
      `The worker pushed new commits to PR #<n>. Review the new head.`
-   - reviewer reported `verdict`: tell the agent that reported the pull request
+   - reviewer reported `verdict`: tell the agent that pushed the head it
+     reviewed (#216), in a pair the worker
      `The reviewer posted a verdict on PR #<n>. Read it and continue.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
@@ -1520,8 +1521,9 @@ on the team's assignment and on role facts, never on a role's name.
   the role runs, and so who is handed what. The role at `build` is started at
   Start. The roles at `review` are started when the pull request is reported
   and GitHub confirms it, are handed each push, and their verdicts must be in
-  before a fix is handed off. A verdict, failed checks and a conflict are
-  handed to the agent that reported the pull request. `approval-counts`: whose
+  before a fix is handed off. A verdict is handed to the agent that pushed the
+  head it reviewed (#216); failed checks and a conflict are handed to the
+  agent that reported the pull request. `approval-counts`: whose
   verdict the Approved gate reads ([section 14](#14-whose-approval-counts)).
   `edits-files`: what the role may change. For the built-in roles, the agents
   at review and those whose approval counts are the same: the reviewer.
@@ -1560,6 +1562,18 @@ request as GitHub shows it after the team's latest report.
 - A pull request hand-off goes only to agents started before the push; one
   started after it reviews the new head anyway. Each session gets at most one
   hand-off per run, oldest first.
+- A verdict hand-off goes to the agent that pushed the head it reviewed
+  (#216). An agent pushes a head when it reports `pr-opened` or `pr-updated`
+  with that head's commit. The verdict's commit may be its first 7 or more
+  characters. If two agents reported it, the later report decides; if no push
+  report names it, the agent that pushed last before the verdict gets it.
+  This is worked out from the log alone, so a pair, where only the worker
+  pushes, runs as before, also across a restart, and a hand-off delivered
+  before keeps its record.
+- The two fix hand-offs, failed checks and a conflict, stay with the agent
+  that reported the pull request, whoever pushed the head: the app cannot
+  tell a failure in the docs from one in the code, and the worker can fix
+  both. #218 changes who gets a conflict.
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
 
@@ -2010,16 +2024,18 @@ hold the craft.
   rules, the wiki if there is one, where the instructions or `CLAUDE.md` say
   or else at `docs/wiki/index.md`, the issue with its comments, and the code
   around the change); match what is there, and follow a pattern that looks
-  wrong while saying so in the pull request; a test for every behaviour the
-  issue asks for, of what the code does and not how it is built; a failing
-  test first for a bug, seen to fail and then to pass; keep the docs the
-  change makes false up to date, unless the instructions say someone else
-  keeps them; and stay inside the issue. It names no report command, no
-  pull request marker and no role, so it would work in a repo that has never
-  heard of Hecaton, and it is kept under 80 lines, since every worker
-  session loads it. The worker's brief does not say yet who keeps the docs,
-  so the worker keeps them, as before; #217 adds the sentence that leaves
-  them to the librarian.
+  wrong while saying so in the pull request, with the rule of three of
+  [section 22](#what-the-worker-and-the-reviewer-do-well) (#236); a test for
+  every behaviour the issue asks for, of what the code does and not how it
+  is built; a failing test first for a bug, seen to fail and then to pass;
+  keep the docs the change makes false up to date, unless the instructions
+  say someone else keeps them; and stay inside the issue. It names no report
+  command, no pull request marker and no role, so it would work in a repo
+  that has never heard of Hecaton, and it is kept under 100 lines, since
+  every worker session loads it. The limit was 80 until the rule of three
+  (#236) needed the room. The worker's brief does not say yet who keeps the
+  docs, so the worker keeps them, as before; #217 adds the sentence that
+  leaves them to the librarian.
 - **The librarian's skill** `wiki` (#214), which the librarian names as
   `hecaton:wiki`, is the craft of keeping a wiki, in seven parts: what goes
   where (`CLAUDE.md`, the wiki, the other docs, and never Claude's memory);
@@ -2033,9 +2049,10 @@ hold the craft.
   a repo that has never heard of Hecaton. It is the section 22 rules of
   [the wiki](#the-wiki), written for the session.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
-  `hecaton:reviewing`, holds how to review: the two readings and the filing
-  bar of [section 22](#what-the-worker-and-the-reviewer-do-well), and how to
-  write a finding. It names no report command and no verdict marker, so it
+  `hecaton:reviewing`, holds how to review: the two readings, the rule of
+  three and the filing bar of
+  [section 22](#what-the-worker-and-the-reviewer-do-well), and how to write a
+  finding. It names no report command and no verdict marker, so it
   would work in a repo that has never heard of Hecaton. What the bar needs
   from this app is in the reviewer's brief (below).
 
@@ -2097,10 +2114,10 @@ Its brief opens by saying who reviews the pull request (#198), then:
    `hecaton:reviewing` skill says, in two readings kept apart. First: does the
    change do what the issue asks, point by point, judged against the issue and
    not against how the reviewer would have built it? Second: is it good work?
-   Tests, duplication and DRY, SOLID, KISS, the repo's conventions, and
-   correctness, error handling and security. Do the project's own
-   verification (for example simulator checks) when `CLAUDE.md` or memory
-   calls for it.
+   Tests, the rule of three (#236), SOLID with no god functions, KISS, the
+   repo's conventions, and correctness, error handling and security. Do the
+   project's own verification (for example simulator checks) when `CLAUDE.md`
+   or memory calls for it.
 3. Be decisive: `approve` or `request-changes`. Each finding goes through the
    skill's five rules, in place of the four the `duo` skill had:
    1. In scope: request changes.
@@ -2109,7 +2126,11 @@ Its brief opens by saying who reviews the pull request (#198), then:
    3. Out of scope and bigger: file an issue only if it affects a user, risks
       correctness or data, or blocks a release. Search for an existing issue
       first. A new one starts with the line "Follow-up of <repo>#<pull
-      request>." (the brief).
+      request>." (the brief). Duplication that meets the rule of three is
+      also filed here, whatever its size, labelled `tech-debt` (#236), and
+      never turns an approval into a change request. The brief needs no line
+      of its own for it: such an issue starts with the same "Follow-up of"
+      line.
    4. Everything else: no issue. The brief says to list it at the end of the
       verdict, under "Debt and nits", and with a Sign-off section to put it
       in the sign-off instead (#215).
@@ -3646,24 +3667,56 @@ Their briefs keep the protocol of [section 13](#13-roles). The craft moves
 into skills.
 
 **Worker:** read the wiki first. Match the code around the change: its
-names, structure and patterns. Write tests with the change, and for a bug a
-failing test first. Leave the docs to the librarian.
+names, structure and patterns, and the rule of three (below). Write tests
+with the change, and for a bug a failing test first. Leave the docs to the
+librarian.
 
 **Reviewer:** two readings, kept apart: does the change do what the issue
-asks, and is it good work (tests, duplication, DRY, SOLID, KISS, the repo's
-conventions). Then, for what it finds:
+asks, and is it good work (tests, the rule of three, SOLID with no god
+functions, KISS, the repo's conventions). Then, for what it finds:
 
 1. In scope: request changes.
 2. Out of scope but small, about 15 lines or fewer in or next to the changed
    files: ask for it in this pull request.
 3. Out of scope and bigger: file an issue only if it affects a user, risks
    correctness or data, or blocks a release. Search for an existing issue
-   first, and mark a new one as a follow-up of this pull request.
+   first, and mark a new one as a follow-up of this pull request. Duplication
+   that meets the rule of three is also filed, whatever its size, labelled
+   `tech-debt`. It never turns an approval into a change request.
 4. Everything else: no issue. It goes into the sign-off as debt and nits.
 5. If the pull request also fixes another open issue, or makes one obsolete,
    say so, so that issue is closed too.
 
 The aim is fewer open issues, not more.
+
+**The rule of three (#236),** in both skills. Decided with Jacob on
+2026-12-15, after the review of #235 found a third copy of the same
+file-exists check. The goal is a natural extension or reuse that lowers the
+amount of code someone has to read.
+
+- **A copy** is the same logic, doing the same thing for the same reason, so
+  that the copies would change together. Code that only looks alike, but
+  would change for different reasons, is not duplication and stays apart.
+- **Two copies** are fine. The second is noted: by the worker in its pull
+  request, by the reviewer under "Debt and nits" (rule 4).
+- **The third copy,** whether the change adds it or the agent finds it next
+  to the change, is filed as an issue labelled `tech-debt`, with the label
+  created if the repo has none. The open issues are searched first, and one
+  that covers the copies gets the new one added in place of a second issue.
+  The pull request does not do the sharing itself, carries on as it is, and
+  names the issue. For the reviewer this is rule 3 above, whatever its size
+  and even when the change adds the copy (an exception to decision 38).
+- **The issue says what a good fix looks like:** every copy as `path:line`;
+  what they share, and the one piece that would take their place, a small
+  function or module with one job or a natural extension of a helper the
+  project already has, and where it would live; and why it lowers the
+  amount of code to read.
+- **No god functions.** SOLID still holds. If the copies can only be shared
+  through a helper with flags, modes or a branch per caller, they are not the
+  same logic: they stay apart, and the note says so.
+
+The duplication there is today is swept once by #237, which files an issue
+for each piece.
 
 ### Briefs and skills
 

@@ -35,6 +35,22 @@ Why: the answers to most questions you will meet are already there.
   one way.
 - If the pattern there looks wrong, follow it anyway and say so in the pull
   request, with the file and why. Do not fix it on the side.
+- Follow the rule of three. Before you write logic, search for copies of it.
+  - A copy is the same logic for the same reason, so that the copies would
+    change together. Code that only looks alike, but would change for
+    different reasons, is not a copy: leave it apart.
+  - Two copies are fine. Name the second in the pull request.
+  - A third, added by your change or found next to it: write yours as the
+    code around it does, and do not share them in this change. File an
+    issue labelled `tech-debt` (create the label if the repo has none), or
+    add to an open one that covers it, and name it in the pull request.
+  - The issue lists every copy as `path:line`, what they share, the one
+    piece that would replace them (a small function or module with one job,
+    or a natural extension of a helper the project has) and where it would
+    live, and why that leaves less code to read.
+  - No god functions: copies that only a helper with flags, modes or a
+    branch per caller could share are not the same logic. Leave them apart,
+    and say so in the pull request.
 
 ## 3. Tests with the change
 

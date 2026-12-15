@@ -5,10 +5,11 @@
 // Stated by role facts and events, never by the names worker and reviewer
 // (#198): the agents started when a pull request is reported are those at
 // the review step; a pull request hand-off goes to each of them, and a fix
-// waits for their verdicts; a verdict hand-off, and a hand-off to fix failed
-// checks or a conflict (#88), goes to the agent that reported the pull
-// request. Whose approval counts is for the merge gates, not for this. A team
-// with no agent at review starts nobody, and its fixes go out at once.
+// waits for their verdicts; a verdict hand-off goes to the agent that pushed
+// the head it reviewed (#216), and a hand-off to fix failed checks or a
+// conflict (#88) to the agent that reported the pull request. Whose approval
+// counts is for the merge gates, not for this. A team with no agent at review
+// starts nobody, and its fixes go out at once.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -117,6 +118,21 @@ export interface TeamDecision {
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
 
+/** A pr-opened or pr-updated report: the head commit it named, and the agent that pushed it. */
+interface Push {
+  sha: string | undefined
+  agent: string
+}
+
+/**
+ * Who a verdict on this commit goes to (#216): the agent whose push report
+ * named it, the later one if two did, or else the agent that pushed last.
+ */
+function pushedBy(pushes: Push[], sha: string | undefined): string | undefined {
+  const named = pushes.findLast((push) => push.sha !== undefined && sameCommit(sha, push.sha))
+  return (named ?? pushes.at(-1))?.agent
+}
+
 export function decideTeam(state: TeamState): TeamDecision {
   const ordered = state.events
     .map((event, index) => ({ event, index }))
@@ -137,8 +153,8 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Walk the reports in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
   let pr: number | undefined
-  /** The head commit the latest pr-opened or pr-updated report named. */
-  let pushed: string | undefined
+  /** Every pr-opened or pr-updated report so far, in order. */
+  const pushes: Push[] = []
   /** Each agent's latest verdict, by the commit it names. */
   const verdicts = new Map<string, string | undefined>()
   let changesRequested = 0
@@ -150,10 +166,10 @@ export function decideTeam(state: TeamState): TeamDecision {
     if (line.type === 'pr-opened') {
       opened ??= event
       pr = line.pr
-      pushed = line.sha
+      pushes.push({ sha: line.sha, agent: line.agent })
     } else if (line.type === 'pr-updated' && line.pr !== undefined) {
       pr = line.pr
-      pushed = line.sha
+      pushes.push({ sha: line.sha, agent: line.agent })
       if (roundLimit) continue
       // An agent started after this report reviews the new head anyway.
       const at = Date.parse(line.time)
@@ -176,12 +192,10 @@ export function decideTeam(state: TeamState): TeamDecision {
           continue
         }
       }
-      if (opened && pr !== undefined) {
-        handoffs.push({
-          source,
-          to: opened.line.agent,
-          line: handoffLine('verdict', pr, line.role)
-        })
+      // Decided from the pushes reported before it, so a later push never moves it.
+      const to = pushedBy(pushes, line.sha)
+      if (opened && pr !== undefined && to !== undefined) {
+        handoffs.push({ source, to, line: handoffLine('verdict', pr, line.role) })
       }
     }
   }
@@ -195,6 +209,8 @@ export function decideTeam(state: TeamState): TeamDecision {
   // limit, nothing more is handed off.
   let checksLimit = false
   const head = state.head
+  /** The head commit the latest pr-opened or pr-updated report named. */
+  const pushed = pushes.at(-1)?.sha
   const settled = reviewers.every(
     (agent) =>
       pushed !== undefined &&

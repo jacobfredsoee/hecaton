@@ -652,7 +652,7 @@ describe('the reviewing skill', () => {
       'Does it do what the issue asks?',
       'Is it good work?'
     ])
-    for (const point of ['Tests.', 'Duplication and DRY.', 'SOLID.', 'KISS.']) {
+    for (const point of ['Tests.', 'The rule of three.', 'SOLID.', 'KISS.']) {
       expect(flat).toContain(`**${point}**`)
     }
     expect(flat).toContain('Judge against the issue, not against how you would have built it.')
@@ -665,7 +665,7 @@ describe('the reviewing skill', () => {
       [
         '1. In scope: request changes.',
         '2. Out of scope but small, about 15 lines or fewer in or next to the changed files: ask for it in this pull request.',
-        '3. Out of scope and bigger: file an issue only if it affects a user, risks correctness or data, or blocks a release. Search for an existing issue first, and mark a new one as a follow-up of this pull request.',
+        '3. Out of scope and bigger: file an issue only if it affects a user, risks correctness or data, or blocks a release. Search for an existing issue first, and mark a new one as a follow-up of this pull request. Duplication that meets the rule of three is also filed, whatever its size, labelled `tech-debt`. It never turns an approval into a change request.',
         '4. Everything else: no issue. It goes into the sign-off as debt and nits.',
         '5. If the pull request also fixes another open issue, or makes one obsolete, say so, so that issue is closed too.',
         'The aim is fewer open issues, not more.'
