@@ -2,7 +2,7 @@
 // GitHub as its origin but fetches from a local bare repository, so the app
 // runs real git with no network.
 
-import type { ElectronApplication, Locator, Page } from '@playwright/test'
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseRoleFile } from '../src/main/roles/format'
@@ -25,11 +25,12 @@ function issue(number: number, title: string, body = '') {
 /**
  * A project whose repo names GitHub as its origin but fetches from a local
  * bare repository, so the app runs real git with no network. `titles` gives an
- * issue another title, by its number.
+ * issue another title, by its number. `origin` is that bare repository.
  */
 export function setup(titles: Partial<Record<number, string>> = {}): {
   base: { path: string; cleanup(): void }
   work: string
+  origin: string
   scenario: FakeScenario
 } {
   const base = tempFolder('hecaton-pair-')
@@ -50,7 +51,7 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ]
   })
-  return { base, work: origin.work, scenario }
+  return { base, work: origin.work, origin: origin.origin, scenario }
 }
 
 export async function addProject(
@@ -65,6 +66,18 @@ export async function addProject(
     })) as typeof dialog.showOpenDialog
   }, folder)
   await page.getByRole('button', { name: 'Add project' }).click()
+}
+
+/** Switches the Librarian on in the project's settings (#217). */
+export async function switchLibrarianOn(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: 'Project settings' })
+  await settings
+    .getByRole('group', { name: 'Roles' })
+    .getByRole('switch', { name: 'Librarian' })
+    .check()
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(settings).toHaveCount(0)
 }
 
 /** The agent bar under the project tabs (#113). */

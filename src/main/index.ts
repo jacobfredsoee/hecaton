@@ -5,6 +5,7 @@ import { whoApproves } from '../shared/approval'
 import type { IssueRow } from '../shared/issues'
 import { ALL_GATES_ON } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
+import { trialMerge } from './checkouts/trial-merge'
 import {
   chatNameAllowRule,
   chatNameCommandLine,
@@ -416,6 +417,7 @@ void app.whenReady().then(async () => {
     paths,
     runner,
     slots: slotsFor,
+    trialMerge,
     roles: () => roleLibrary.roles.roles,
     project: (projectId) => {
       const project = findProject(projectId)

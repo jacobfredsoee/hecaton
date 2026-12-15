@@ -107,6 +107,7 @@ function setup(
     paths: appPaths(dataDir),
     runner,
     slots: () => new SlotManager({ file: join(dataDir, 'slots.json') }),
+    trialMerge: async () => ({ files: [] }),
     roles: () => [],
     project: (id) => {
       try {

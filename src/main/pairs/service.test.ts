@@ -11,6 +11,7 @@ import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
 import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/projects'
 import { SlotManager } from '../checkouts/slots'
+import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
@@ -43,6 +44,9 @@ let paths: AppPaths
 let clock: number
 /** What was typed into which session, and what the fake typer answers. */
 let typed: { sessionId: string; line: string }[]
+/** The trial merges asked for (#218), and what the fake one finds. */
+let trialMerges: { repoPath: string; defaultBranch: string; head: string }[]
+let trialMergeFinds: TrialMerge
 
 /** The pair's log, read as the app's follower would, with the record's tokens. */
 async function events(pairId: string): Promise<TeamEvent[]> {
@@ -104,6 +108,8 @@ beforeEach(async () => {
   forge = new FakeForge()
   clock = Date.UTC(2026, 11, 11, 18, 0, 0)
   typed = []
+  trialMerges = []
+  trialMergeFinds = { files: [] }
   eventCache = new Map<string, TeamEvent[]>()
   slots = new SlotManager({ file: paths.slotsFile('p') })
   changes = []
@@ -111,6 +117,10 @@ beforeEach(async () => {
     paths,
     runner,
     slots: () => slots,
+    trialMerge: async (repoPath, defaultBranch, head) => {
+      trialMerges.push({ repoPath, defaultBranch, head })
+      return trialMergeFinds
+    },
     roles: () => roles,
     project: () => ({ baseFolder: origin.work, repos: [repo], settings }),
     issues: () => issues,
@@ -2451,6 +2461,169 @@ describe('PairService: the after step (#217)', () => {
     expect(service.mergeView('p', 'pair-1')?.hold).toBeUndefined()
     expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
     expect(runner.started).toHaveLength(2)
+  })
+
+  describe('a conflict goes to the role that wrote the conflicting files (#218)', () => {
+    const USUAL = 'PR #12 conflicts with main. Update your branch and push.'
+    /** Approved and signed off; the librarian pushed ccc3333, approved too. Everyone is idle. */
+    async function filed(): Promise<void> {
+      await approved()
+      await report('worker-1', 'signed-off', { pr: 12 })
+      await idle('worker-1')
+      await service.reconcile('p')
+      await report('librarian-1', 'filing')
+      await headOnGitHub('ccc3333')
+      await report('librarian-1', 'pr-updated', { pr: 12, sha: 'ccc3333' })
+      await report('librarian-1', 'waiting')
+      await idle('librarian-1')
+      await service.reconcile('p')
+      await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'ccc3333' })
+      await report('reviewer-1', 'waiting')
+      await idle('reviewer-1')
+      await service.reconcile('p')
+      await idle('librarian-1')
+      typed.length = 0
+    }
+    /** What GitHub says about the pull request's conflicts. */
+    const conflicts = (value: 'none' | 'conflicting'): void => {
+      const [pr] = forge.pullRequestInfo.get('o/app') ?? []
+      if (pr) forge.pullRequestInfo.set('o/app', [{ ...pr, conflicts: value }])
+      clock += 30_000
+    }
+    const lastEvent = async () => (await events('pair-1')).at(-1)?.line
+
+    it('hands a conflict in a wiki page alone to the librarian, and the worker gets no line', async () => {
+      await filed()
+      trialMergeFinds = { files: ['docs/wiki/pairs.md'] }
+      conflicts('conflicting')
+      await service.reconcile('p')
+      // In the repo's own folder, for the head GitHub shows.
+      expect(trialMerges).toEqual([{ repoPath: repo.path, defaultBranch: 'main', head: 'ccc3333' }])
+      expect(typed).toEqual([
+        {
+          sessionId: await sessionOf('librarian-1'),
+          line: 'PR #12 conflicts with main in the docs. Update the branch and push.'
+        }
+      ])
+      expect(await lastEvent()).toMatchObject({
+        type: 'handoff-delivered',
+        source: 'app conflict 12 ccc3333',
+        to: 'librarian-1',
+        conflict: 'docs'
+      })
+      // Once per head commit: no second trial merge, and no second line.
+      await idle('librarian-1')
+      clock += 30_000
+      await service.reconcile('p')
+      expect(trialMerges).toHaveLength(1)
+      expect(typed).toHaveLength(1)
+    })
+
+    it("hands a conflict in code alone to the worker with today's line", async () => {
+      await filed()
+      trialMergeFinds = { files: ['src/app.ts'] }
+      conflicts('conflicting')
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: await sessionOf('worker-1'), line: USUAL }])
+      expect(await lastEvent()).toMatchObject({ to: 'worker-1', conflict: 'code' })
+    })
+
+    it('hands a conflict in both to the worker, then the redo to the librarian once its push is approved, and holds the merge until the librarian reports', async () => {
+      await filed()
+      trialMergeFinds = { files: ['docs/wiki/pairs.md', 'src/app.ts'] }
+      conflicts('conflicting')
+      await service.reconcile('p')
+      const worker = await sessionOf('worker-1')
+      expect(typed).toEqual([
+        {
+          sessionId: worker,
+          line: "PR #12 conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push."
+        }
+      ])
+      expect(await lastEvent()).toMatchObject({ to: 'worker-1', conflict: 'both' })
+
+      // The worker's merge, handed to the reviewer as usual. The merge waits for the librarian.
+      await report('worker-1', 'implementing')
+      await headOnGitHub('ddd4444')
+      conflicts('none')
+      await report('worker-1', 'pr-updated', { pr: 12, sha: 'ddd4444' })
+      await report('worker-1', 'waiting')
+      await idle('worker-1')
+      typed.length = 0
+      await service.reconcile('p')
+      expect(typed).toEqual([
+        {
+          sessionId: await sessionOf('reviewer-1'),
+          line: 'The worker pushed new commits to PR #12. Review the new head.'
+        }
+      ])
+      expect(service.mergeView('p', 'pair-1')?.hold).toEqual({
+        role: 'librarian',
+        reason: 'Waiting for the librarian.'
+      })
+
+      // Approved: the verdict goes to the worker, who pushed it, and then the redo to the librarian.
+      await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'ddd4444' })
+      await report('reviewer-1', 'waiting')
+      await idle('reviewer-1')
+      typed.length = 0
+      await service.reconcile('p')
+      expect(typed).toEqual([
+        {
+          sessionId: worker,
+          line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+        }
+      ])
+      expect(await service.merge('p', 'pair-1')).toEqual({
+        merged: false,
+        reason: 'Not ready to merge. Waiting for the librarian.'
+      })
+      await idle('worker-1')
+      await service.reconcile('p')
+      expect(typed.at(-1)).toEqual({
+        sessionId: await sessionOf('librarian-1'),
+        line: 'PR #12 was updated from main, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push.'
+      })
+      expect(await lastEvent()).toMatchObject({
+        source: 'app docs-redo 12 ccc3333',
+        to: 'librarian-1'
+      })
+      expect(service.mergeView('p', 'pair-1')?.hold).toBeDefined()
+
+      // Nothing was lost: once it says so, the approval there merges.
+      await report('librarian-1', 'filing')
+      await report('librarian-1', 'nothing-to-file')
+      await idle('librarian-1')
+      await service.reconcile('p')
+      expect(service.mergeView('p', 'pair-1')?.hold).toBeUndefined()
+      expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    })
+
+    it("hands a conflict before the librarian's push to the worker with today's line, and runs no trial merge", async () => {
+      await approved()
+      await idle('worker-1')
+      typed.length = 0
+      conflicts('conflicting')
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: await sessionOf('worker-1'), line: USUAL }])
+      expect(trialMerges).toEqual([])
+    })
+
+    it("tells the worker with today's line when the trial merge cannot be done, and the app's log says why", async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        await filed()
+        trialMergeFinds = { error: 'git merge-tree exited with code 129' }
+        conflicts('conflicting')
+        await service.reconcile('p')
+        expect(typed).toEqual([{ sessionId: await sessionOf('worker-1'), line: USUAL }])
+        const why = 'The trial merge could not be done: git merge-tree exited with code 129'
+        expect(await lastEvent()).toMatchObject({ to: 'worker-1', conflict: 'code', why })
+        expect(warn).toHaveBeenCalledWith(`o/app#3: ${why} worker-1 was told with the usual line.`)
+      } finally {
+        warn.mockRestore()
+      }
+    })
   })
 })
 

@@ -106,7 +106,9 @@ export function signOffParagraph(signOff: SignOff): string {
           '',
           'Sign off once per pull request. Told of an approval after you signed off, just stop.',
           '',
-          'The librarian keeps the wiki and the docs. Leave them to it, and say in your sign-off what they need. Only when this issue is itself about the docs or the wiki are they your work.'
+          'The librarian keeps the wiki and the docs. Leave them to it, and say in your sign-off what they need. Only when this issue is itself about the docs or the wiki are they your work.',
+          '',
+          ...conflictInBoth(signOff)
         ]
       : [
           '- An approving verdict ends with your sign-off, after your findings and "Also closes". The verdict\'s closing line stays the very last line, after the sign-off.',
@@ -133,6 +135,22 @@ export function signOffParagraph(signOff: SignOff): string {
     '',
     ...parts.map((part) => `- **${part.heading}:** ${part.what}`)
   ].join('\n')
+}
+
+/**
+ * What the role at build does with a conflict in code and in docs (#218),
+ * in a team with a librarian: it resolves the code, takes the default
+ * branch's side of each conflicting doc, and leaves the docs to the
+ * librarian, who redoes its changes on top.
+ */
+function conflictInBoth(signOff: Extract<SignOff, { kind: 'comment' }>): string[] {
+  const main = asData(signOff.defaultBranch)
+  const wiki = asData(signOff.wikiFolder)
+  return [
+    `Once the librarian has pushed to your pull request, a conflict with \`${main}\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 8. One in code and in docs comes to you with this line: "PR #<number> conflicts with ${main} in code and in docs. Update your branch, take ${main}'s side of the docs, and push."`,
+    '',
+    `Then merge \`origin/${main}\` into your branch as in step 8, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`${main}\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`${main}\` deleted it. A doc is a file in \`${wiki}/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 7. The librarian redoes its changes to the docs on top after that.`
+  ]
 }
 
 // One line, with no control characters.

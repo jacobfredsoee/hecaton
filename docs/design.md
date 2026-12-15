@@ -1365,6 +1365,17 @@ it asks you to confirm.
 Slots isolate files only. Simulators and local ports are shared by the whole
 machine, so a project whose checks need them should keep `pairsAtOnce` at 1.
 
+**The trial merge (#218)** runs in the repo's own folder, never in a slot:
+`git fetch --quiet origin`, a check that the head commit is there
+(`git cat-file -e <head>^{commit}`), then
+`git merge-tree --write-tree --name-only -z --no-messages origin/<default branch> <head>`,
+which prints the merged tree and the files that conflict. It writes objects
+to the repo's object store and the fetch moves `origin/` refs, which every
+worktree shares, but it touches no checkout: no branch, no index and no
+working file, the main checkout's included. Only a commit id is passed as the
+head, so nothing from GitHub reaches git as an option. It needs git 2.38 or
+later ([section 20](#20-stack-and-tooling)).
+
 ## 11. Pair lifecycle
 
 ```
@@ -1425,6 +1436,10 @@ Side states, each of which needs you: `needs you` (a reported question),
      `Checks failed on PR #<n>. Read them and fix.`
    - GitHub reports a conflict with the default branch:
      `PR #<n> conflicts with <default branch>. Update your branch and push.`
+
+   Once an agent at the after step has pushed, a conflict goes to whoever
+   wrote the conflicting files instead, with one of three lines, and the
+   librarian may be handed a fourth after it ("Conflicts" below, #218).
 
    A `signed-off` report (#215) is no hand-off: it types nothing, and the
    pair stays approved. In a team with a role at `after`, it is what the
@@ -1567,8 +1582,9 @@ on the team's assignment and on role facts, never on a role's name.
   before a fix is handed off. The roles at `after` are started once the pull
   request is approved and signed off, and the merge waits for their report
   (#217). A verdict is handed to the agent that pushed the
-  head it reviewed (#216); failed checks and a conflict are handed to the
-  agent that reported the pull request. `approval-counts`: whose
+  head it reviewed (#216); failed checks are handed to the agent that
+  reported the pull request, and a conflict to whoever wrote the files that
+  conflict (#218). `approval-counts`: whose
   verdict the Approved gate reads ([section 14](#14-whose-approval-counts)),
   and whose approval the after step waits for.
   `edits-files`: what the role may change. For the built-in roles, the agents
@@ -1624,16 +1640,17 @@ changes.
 - **The merge waits** from Start until it has reported its push or
   `nothing-to-file` ([section 15](#15-merging)). Then the gates decide as
   always: the Approved gate needs the approval on the final head.
-- **The rest of the team's life.** Failed checks and a conflict stay with the
-  agent that reported the pull request, the worker, also on a head the
-  librarian pushed. No fix is handed to the worker while the librarian is at
+- **The rest of the team's life.** Failed checks stay with the agent that
+  reported the pull request, the worker, also on a head the librarian
+  pushed. A conflict goes to whoever wrote the files that conflict
+  ("Conflicts" below, #218). No fix is handed to the worker while the librarian is at
   work: the team shares one checkout, in turns. A librarian that reports
   `needs-you` or `failed`, or whose session stopped or is gone, needs you
   like any other agent, with Restart; the merge waits meanwhile. After the
   merge its session is stopped with the others.
-- **Out of it:** the taskmaster skipping the step (#219), conflicts in the
-  docs going to the librarian (#218), and the step running again after a
-  later push by the worker. To merge without it, switch the role off before
+- **Out of it:** the taskmaster skipping the step (#219), and the step
+  running again after a later push by the worker, other than the redo after
+  a conflict in code and in docs (#218). To merge without it, switch the role off before
   Start, or merge on GitHub.
 - Pure functions decide: `decideTeam` says when to start it (its `after`),
   and `mergeHold` whether the merge still waits for it.
@@ -1691,9 +1708,10 @@ request as GitHub shows it after the team's latest report.
   verdicts of the whole team. The verdict that reaches `maxRounds` is not
   handed off.
 - Each delivery writes `handoff-delivered` with the report it passes on
-  (`<agent> <type> <time>`), or for a fix `app checks-failed <pr> <sha>` or
-  `app conflict <pr> <sha>`, and the agent it went to. A hand-off with that
-  record is never delivered again.
+  (`<agent> <type> <time>`), or for a fix `app checks-failed <pr> <sha>`,
+  `app conflict <pr> <sha>` or `app docs-redo <pr> <sha>` (#218), and the
+  agent it went to. A hand-off with that record is never delivered again. A
+  conflict is handed off once per head commit, whoever it went to.
 - A pull request hand-off goes only to agents started before the push; one
   started after it reviews the new head anyway. Each session gets at most one
   hand-off per run, oldest first.
@@ -1705,10 +1723,10 @@ request as GitHub shows it after the team's latest report.
   This is worked out from the log alone, so a pair, where only the worker
   pushes, runs as before, also across a restart, and a hand-off delivered
   before keeps its record.
-- The two fix hand-offs, failed checks and a conflict, stay with the agent
-  that reported the pull request, whoever pushed the head: the app cannot
-  tell a failure in the docs from one in the code, and the worker can fix
-  both. #218 changes who gets a conflict.
+- Failed checks stay with the agent that reported the pull request, whoever
+  pushed the head: the app cannot tell a failure in the docs from one in the
+  code, and the worker can fix both. A conflict goes to whoever wrote the
+  files that conflict ("Conflicts" below, #218).
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
 
@@ -1725,7 +1743,9 @@ stops, as its role says. So the app brings it back:
   (#198), a fix is due at once.
 - A verdict and a fix on the same head are both delivered, the verdict first.
   A conflict comes before failed checks on the same head, since updating the
-  branch may fix them.
+  branch may fix them: failed checks are not handed off while a conflict on
+  the same head is still to be, so two agents are never sent to the checkout
+  at once.
 - A fix is not a review round. The worker pushes and reports `pr-updated`, the
   reviewer is handed the new head as usual, and an approval of the old head no
   longer counts.
@@ -1737,6 +1757,54 @@ stops, as its role says. So the app brings it back:
 - With the project's Checks gate off (#197), a failed check does not stop the
   merge, so the worker is never told to fix one and there is no checks limit.
   The checks are not read at all. A conflict is handed off as before.
+
+**Conflicts (#218, decision 39).** Each role resolves what it wrote. A pull
+request has changes to the docs only once an agent at the after step, the
+librarian, has pushed to it, so before that every conflict is the worker's,
+with the usual line, and the app works nothing out.
+
+- **The trial merge.** Once the librarian has pushed, a conflict on a head
+  waits, when its hand-off is due, for a trial merge of that head with the
+  default branch, in the repo's own folder
+  ([section 10](#10-checkout-slots)). `decideTeam` asks for it
+  (`lookUpConflict`), the executor runs it, keeps what it found in memory by
+  head commit, and decides again: one trial merge per head commit, and one
+  more after a restart only if the hand-off is still due.
+- **Docs and code.** A doc is a file in the project's wiki folder
+  (`wikiFolder`, [section 6](#6-data-on-disk), `docs/wiki` by default), in
+  `docs/`, or a Markdown file in the repo's top folder, such as `README.md`.
+  Everything else is code, also Markdown in other folders, such as
+  `resources/roles/worker.md`. The pure `isDoc` decides a file and
+  `conflictSide` the conflict.
+- **Who gets which line.** The lines name no file.
+
+  | Conflicting files | To | Line |
+  | --- | --- | --- |
+  | Docs only | the librarian that pushed last | `PR #<n> conflicts with <default branch> in the docs. Update the branch and push.` |
+  | Code only | the worker | `PR #<n> conflicts with <default branch>. Update your branch and push.` |
+  | Both | the worker | `PR #<n> conflicts with <default branch> in code and in docs. Update your branch, take <default branch>'s side of the docs, and push.` |
+  | Both, afterwards | the librarian | `PR #<n> was updated from <default branch>, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push.` |
+
+- **The redo.** After the "both" line, once every agent whose approval counts
+  has approved the worker's push (in a team where no approval counts: once
+  the worker has reported its push), the librarian gets the redo line, once.
+  It waits, like any fix, until nothing is to be fixed on the head, nobody
+  of the team is at work and every other hand-off is delivered. The
+  librarian redoes its changes and pushes, or reports `nothing-to-file` when
+  nothing of its was lost. Its push is reviewed as any push of its.
+- **The merge is held** from the "both" line until an agent at the after
+  step reports again, `pr-updated` or `nothing-to-file`
+  ([section 15](#15-merging)).
+- **When the files cannot be worked out**: git older than 2.38, the head
+  commit not in the repo after the fetch, the command failing, or no
+  conflict found where GitHub shows one. Then the worker gets the usual
+  line, and the app's log says why, as does the event's `why`.
+- **After a restart.** The hand-off's event records which line it was,
+  `conflict`: `docs`, `code` or `both`. A "both" still owes the redo, and
+  holds the merge, until the librarian reports again, read from the log
+  alone in its order (`owedRedo`).
+- Like any fix, a conflict hand-off is not a review round and has no limit,
+  and nothing is handed off after the round limit.
 
 **Stuck (#88).** A running pair is stuck when its pull request is open, every
 agent's session that was started is idle, nothing else about it needs you,
@@ -1826,7 +1894,9 @@ whole lines.
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `after-step-started` (the agent at after, with the pull request, #217),
-`handoff-delivered` (also for a fix the app asks for, #88), `merged`,
+`handoff-delivered` (also for a fix the app asks for, #88; for a conflict
+with `conflict`, `docs`, `code` or `both`, and `why` when the files could not
+be worked out, #218), `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103).
 
@@ -2163,7 +2233,14 @@ sign-off, marked `role=worker`, has the first four parts.
   and the docs. Leave them to it, and say in your sign-off what they need.
   Only when this issue is itself about the docs or the wiki are they your
   work." In a team without the step there is no section, and the worker
-  keeps the docs, as before.
+  keeps the docs, as before. The section also has the line for a conflict
+  in code and in docs (#218), and what to do with it: merge as in step 8,
+  resolve the code, take the default branch's side of each conflicting doc
+  (`git checkout --theirs -- <file>` and `git add`, or `git rm` where it was
+  deleted), with what counts as a doc, then run the checks and push. The
+  librarian redoes its changes after that. It is in the section, not in the
+  worker's role file, so a worker in a team without a librarian reads
+  nothing about one.
 - **The reviewer's** sign-off is the last part of its approving verdict, just
   before the verdict's closing line, which stays the very last line. A verdict
   that requests changes has none. Debt and nits go under its "Debt and nits"
@@ -2344,7 +2421,9 @@ Its brief opens by saying who reviews the pull request (#198), then:
    fix them, run the pre-PR checks, push, report `pr-updated`, then `waiting`.
 8. After "PR #<n> conflicts with <branch>": merge the default branch into the
    branch (no rebase, no force-push), run the pre-PR checks, push, report
-   `pr-updated`, then `waiting`.
+   `pr-updated`, then `waiting`. With a Sign-off section, "... in code and in
+   docs" is handled the same way, taking the default branch's side of the
+   docs (#218).
 9. If something is needed from another repo: file an issue there, add a
    "Blocked by" line to this issue, report `needs-you`, and stop.
 
@@ -2417,8 +2496,17 @@ issue's checkout and pushes to the same pull request, and who reviews it
    `nothing-to-file` and stop.
 6. After a verdict hand-off on its push: approved, stop; changes requested,
    report `addressing-feedback`, fix the docs, push, reply, report
-   `pr-updated`, then `waiting`. Failed checks and conflicts go to the worker.
-7. Change the wiki and the docs only, never code. Never push to the default
+   `pr-updated`, then `waiting`.
+7. Once it has pushed, a conflict goes to whoever wrote the files (#218).
+   Brought back with either line, it checks the checkout as in step 1 and
+   reports `filing`. After "... conflicts with <branch> in the docs": merge
+   the default branch into the branch (fetch first, no rebase, no
+   force-push) and resolve. After "... your changes to the docs were dropped
+   where they conflicted": find its earlier changes with git and make them
+   again on top, or report `nothing-to-file` and stop if nothing was lost.
+   Then the checks, the push, `pr-updated`, `waiting`, as in step 5. Failed
+   checks, and every other conflict, go to the worker.
+8. Change the wiki and the docs only, never code. Never push to the default
    branch, never merge.
 
 ## 14. Whose approval counts
@@ -2539,7 +2627,9 @@ with its reason. Details:
 
 **The after step holds the merge (#217).** In a team with a role at `after`,
 the librarian, the merge waits for it from Start until it has reported its
-push (`pr-updated`) or `nothing-to-file`. The wait is not a gate: it has no
+push (`pr-updated`) or `nothing-to-file`, and again from a conflict in code
+and in docs handed to the worker until it reports again (#218, [section
+11](#11-pair-lifecycle)). The wait is not a gate: it has no
 switch, is not in the strip's list of gates and is never the Approved gate's
 business. It stands next to the gates: the Merge button is disabled with
 "Waiting for the librarian." next to it, Merge refuses with "Not ready to
@@ -3596,6 +3686,7 @@ The window contains terminals that run as you, so:
 | Packages | npm with a committed lockfile, Node version pinned |
 | Packaging | electron-builder, an unsigned local macOS build |
 | CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run locally before every push. `.github/workflows/ci.yml` (Linux) runs only when started by hand. |
+| Git | 2.38 or later, for the trial merge's `git merge-tree --write-tree` (#218). With an older git, a conflict goes to the worker with the usual line, and the app's log says why. |
 
 npm is used here, not Bun, because `node-pty` is a native module that must be
 built for Electron and the Electron tooling assumes npm.
@@ -3983,7 +4074,8 @@ out which files conflict, without touching the checkout (decision 39):
 
 The reviewer reviews the new head each time. A pull request has changes to the
 docs only after the librarian's step, so before it every conflict is the
-worker's.
+worker's. Built by #218; the lines, the trial merge and the redo are in
+[section 11](#11-pair-lifecycle).
 
 ### What the worker and the reviewer do well
 
