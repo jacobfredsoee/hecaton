@@ -1,5 +1,5 @@
-// "Blocked by" lines in issue bodies: design section 8. Pure, so the rules
-// are unit tested on their own.
+// "Blocked by" lines in issue bodies: docs/wiki/blocked-by.md. Pure, so the
+// rules are unit tested on their own.
 
 import { issueKey, type IssueKey } from '../../shared/issues'
 

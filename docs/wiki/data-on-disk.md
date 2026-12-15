@@ -9,9 +9,7 @@ updated: 2026-12-15
 Everything the app keeps lives in its data folder, under Electron's user data
 folder: `~/Library/Application Support/Hecaton/` on macOS. Nothing is written
 into a project except the worktrees in `.claude/worktrees/` and one line in
-the repo's local git exclude file that hides them, as
-[`docs/design.md`](../design.md#10-checkout-slots), section 10, says until
-#266 moves it.
+the repo's local git exclude file that hides them: see [[checkout-slots]].
 
 **Two data folders (#71).** The installed app uses `Hecaton/`. A run from the
 source folder, such as `npm run dev`, uses its own, `Hecaton Dev/`, next to

@@ -234,7 +234,7 @@ export interface Requests {
     arg: { projectId: string; pairId: string; agentId: string }
     result: RestartResult
   }
-  /** Turns a pair's auto-merge on or off (design section 15). */
+  /** Turns a pair's auto-merge on or off (docs/wiki/merging.md). */
   /**
    * Turns a pair's auto-merge on or off. Turning it on is refused, with the
    * reason, for a pair whose approval is your click on Merge (#197).

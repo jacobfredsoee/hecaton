@@ -38,14 +38,14 @@ its line.
 | 6 | After a restart, after a reload | [`restart-and-reload.md`](wiki/restart-and-reload.md) | Moved (#265) |
 | 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
 | 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
-| [7](#7-projects-and-repos) | All of it | `projects-and-repos.md` | Not moved yet (#266) |
-| [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | `issue-list.md` | Not moved yet (#266) |
-| 8 | "Blocked by" lines, start when unblocked | `blocked-by.md` | Not moved yet (#266) |
+| [7](#7-projects-and-repos) | All of it, with moving the tabs | [`projects-and-repos.md`](wiki/projects-and-repos.md) | Moved (#266) |
+| [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md) | Moved (#266) |
+| 8 | "Blocked by" lines, start when unblocked | [`blocked-by.md`](wiki/blocked-by.md) | Moved (#266) |
 | [9](#9-sessions) | Starting a session, names, state, terminal, environment | `sessions.md` | Not moved yet (#268) |
 | 9 | Stopped chats, chat names, talks | `chats-and-talks.md` | Not moved yet (#268) |
 | 9 | Typing into a session, an answer, sent back to you | `typing-into-sessions.md` | Not moved yet (#268) |
 | 9 | Models and effort | `models-and-effort.md` | Not moved yet (#268) |
-| [10](#10-checkout-slots) | All of it | `checkout-slots.md` | Not moved yet (#266) |
+| [10](#10-checkout-slots) | All of it, with the trial merge | [`checkout-slots.md`](wiki/checkout-slots.md) | Moved (#266) |
 | [11](#11-pair-lifecycle) | The reconciler, how step 7 runs, how steps 2 to 4 run | `reconciler.md` | Not moved yet (#269) |
 | 11 | The queue, waiting for blockers | `queue.md` | Not moved yet (#269) |
 | 11 | Built for teams, no reviewer, a team that clarifies | `teams.md` | Not moved yet (#269) |
@@ -70,9 +70,9 @@ its line.
 | 13 | The librarian | `librarian.md` | Not moved yet (#273) |
 | 13 | Sign-off | `sign-off.md` | Not moved yet (#273) |
 | 13 | The taskmaster, from #211 to #220 | `taskmaster.md` | Not moved yet (#273) |
-| [14](#14-whose-approval-counts) | All of it | `approval.md` | Not moved yet (#266) |
-| [15](#15-merging) | Gates and gate switches | `merge-gates.md` | Not moved yet (#266) |
-| 15 | The Merge button, after a merge, auto-merge | `merging.md` | Not moved yet (#266) |
+| [14](#14-whose-approval-counts) | All of it, with who approves | [`approval.md`](wiki/approval.md) | Moved (#266) |
+| [15](#15-merging) | Gates, a gate switched off, the after step holds the merge | [`merge-gates.md`](wiki/merge-gates.md) | Moved (#266) |
+| 15 | Merge, the Merge button, after a merge, auto-merge | [`merging.md`](wiki/merging.md) | Moved (#266) |
 | [16](#16-the-window) | The drawing, project tabs, status bar | `window.md` | Not moved yet (#274) |
 | 16 | The agent bar | `agent-bar.md` | Not moved yet (#274) |
 | 16 | Icons and emblems | `icons-and-emblems.md` | Not moved yet (#274) |
@@ -134,154 +134,12 @@ Moved to six pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md),
 
 ## 7. Projects and repos
 
-Adding a base folder creates a project.
-
-- If the base folder is a git repository, it is the project's only repo.
-- Otherwise every direct child folder that is a git repository is a repo.
-- A child whose `.git` is a file (a linked worktree) is skipped.
-- A repo needs a `github.com` origin. Others are listed as unsupported and
-  ignored.
-- Owner and name come from the origin URL (`https://` or `git@` form). The
-  default branch comes from git: what `origin/HEAD` points to, or else
-  `origin/main` or `origin/master`.
-- Folders that cannot be used (a linked worktree, no origin, another host, an
-  unknown default branch) are shown with the reason, never silently dropped.
-- Discovery runs again on every start and from "Rescan".
-
-Projects appear as tabs across the top. Each tab has its own issues, agents,
-pairs and settings.
-
-The tabs can be dragged into any order, as in Chrome, and the order is kept
-across restarts (#183). The main process keeps it, as the order of `projects`
-in `projects.json`, and changes it on `projects.move` with the project's id and
-its new place; the window shows the order it gets back and holds none of its
-own.
-
-- **Drag a tab** left or right along the strip. It follows the pointer, and
-  the other tabs slide aside in about 150 ms to show where it will land; with
-  reduced motion they jump instead. Only the way along the strip counts, so
-  moving the pointer up or down does not end the drag, and a tab is never
-  dragged out into a window of its own. Let go, and it stays there. It lands
-  in the place nearest to where it is drawn, so it passes a neighbour once it
-  is over half of it, and at either end it takes the end place. The pure
-  `dropIndex` decides, from the tabs' positions and the pointer's x.
-- **Escape** while dragging puts the tab back where it was.
-- **A click still selects.** A press that moves no more than 4 pixels along
-  the strip is a click. A drag does not change which project is selected, and
-  pressing × never starts one.
-- **From the keyboard**, Option+Shift+Left and Option+Shift+Right (Alt+Shift
-  on Windows) move the focused tab one place. The focus stays on it, and a
-  screen reader hears its new place, such as "hecaton, 3 of 7".
+Moved to [`docs/wiki/projects-and-repos.md`](wiki/projects-and-repos.md).
 
 ## 8. Issues and "Blocked by"
 
-The issue list shows the open issues of every repo in the project, each tagged
-with its repo when the project has more than one. Issues with a hidden label are
-left out. No label is hidden by default
-([`project-settings.md`](wiki/project-settings.md)), so an
-issue labelled `needs:jacob` is listed in the group its state puts it in, with
-its labels shown like any other. So you see it, and can ask an agent (with "New
-agent") to work out what it needs from you. The app reads no meaning into
-labels; only the colour of a label's pill depends on its name
-([section 16](#16-the-window), #125).
-
-**Groups**
-
-| Group | Rule |
-| --- | --- |
-| Running | A pair exists for the issue. A team that clarifies it (#206) says "Clarifying" where a pair says "Running". |
-| Queued | A pair waits its turn for it (#100), with its place in line ("1st in line"), the next one first. Then the pairs waiting for their blockers (#117), with "waits for #111, #103" (their open blockers) instead of a place. Not under Ready or Blocked. |
-| Ready | No open blockers and no open pull request for it. |
-| Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway" and "Start when unblocked" (#117), under its blockers. |
-| Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
-
-**Clarify** (#206). In a project with a role at the before step on (the
-planner, [section 13](#13-roles)), the rows under Ready, Blocked and Has open
-PR have **Clarify** next to their start buttons, with the tooltip "Starts the
-planner on this issue. It asks you until the issue is clear, then updates it."
-A row under Running or Queued has none. One click starts a team of one planner
-on the issue ([section 11](#11-pair-lifecycle)). Whether a row has it, and why
-it cannot be used, comes from the main process with the row (`clarify`, from
-the pure `clarifyAction`): none with no such role on, disabled while a team
-works on the issue ("A team is working on this issue.") or it is queued ("This
-issue is queued. Remove it from the queue first.").
-
-Each group is sorted by issue number, lowest first, apart from Queued, which
-keeps its line (#241). In a project with several repos, the same number in two
-repos follows the order of the project's repos. Issues are filed in the order
-they are built, so the next one to start is at the top, and an issue does not
-move when an agent comments on it or its labels change.
-
-**"Blocked by" lines.** A line in the issue body that starts with `Blocked by`
-(any letter case, optional leading list marker or bold) lists blockers as `#12`
-or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same
-repo. A blocker is open until its issue is closed. The `blocked` label is not
-read: the app works it out from the issues themselves.
-
-Each blocker shows as its own line, "Blocked by #12" and its state word, in
-every group and in the issue view. On a closed blocker's line, "Blocked by #12"
-is struck through and the green state word "closed" is not (#104), so the open
-ones stand out and a screen reader still hears the state. The number stays a
-link. Open blockers, and those that cannot be read ("unreadable, counted as
-open"), are not struck through.
-
-**Start when unblocked** (#117) queues a blocked issue to wait for its
-blockers, so a whole chain can be lined up in one go: #111, then #113 (blocked
-by #111 and #103), then #114 (blocked by #113).
-
-- It can be used when a pair works on every open blocker of the issue: one
-  that is running, queued, or itself waiting for its blockers, so a chain is
-  queued link by link. A closed blocker does not count, as for the group.
-- Otherwise the button is disabled, and the row says which open blockers no
-  pair works on: "Start when unblocked: #103 is not running or queued." So you
-  see what to start or queue first. A blocker in another repo is named in
-  full, `owner/name#7`.
-- The result says what happens: "#113 starts after #111 and #103 are closed."
-  An issue already queued or waiting is refused: "#113 is already queued."
-- What happens while it waits, and after, is in section 11, "The queue".
-
-**Filtering by label** (#76). A **Filter** control next to **Refresh** narrows
-the list. It lists every label on the project's listed open issues, by name,
-with how many issues carry it. Each label is off, **Only** or **Hide**.
-
-- The rule: an issue is shown when it carries every "only" label and none of
-  the "hide" labels. Names match exactly. A pure `passesLabelFilter` decides.
-- The Running and Queued groups are never filtered: the issue of a pair,
-  running or waiting its turn, stays in view whatever the filter says.
-- Group headings count what is shown. One line says how many issues the filter
-  leaves out.
-- The active filter is always in view, also with the control closed: a chip per
-  label ("only priority:must", "hide blocked"), each removable, and **Clear**.
-  A label in the filter that no open issue carries any more stays among the
-  chips, and in the control with 0, so it can be removed.
-- The filter is per project. The main process stores it with the project in
-  `projects.json`, so it is remembered across restarts, and applies it before
-  the list reaches the window. The window sends one label at a time.
-- It only narrows what the window shows. Pairs, their gates and auto-merge
-  always see every issue.
-- The `hiddenLabels` setting comes first: issues it hides never reach the list,
-  and their labels are not counted or offered.
-- Label names are text from GitHub. They are shown as text and never reach a
-  command.
-
-**Selecting an issue** (#85). Clicking an issue's row, or Enter on its title,
-selects it and shows it in the middle of the window
-([section 16](#16-the-window)) instead of opening GitHub. The selected row is
-marked. The title is a button, not a link: **Open on GitHub** is in the view.
-
-- The main process sends the selected issue when the window asks
-  (`issues.get`): its row, its group, and its description. It reads them from
-  the last fetch, before the label filter, so a selected issue stays shown
-  whatever the filter says.
-- The window asks again each time the list changes, so a refresh that changes
-  the issue changes the view. It keeps no copy of a description beyond the one
-  it shows: descriptions are not sent with the list.
-- An issue no longer in its repo's complete list is no longer open: the view
-  says so and keeps its title and link. One missing for another reason, such as
-  a label the project hides or a list that may be cut off, is "no longer in the
-  issue list".
-- A long unbroken word in a title wraps, so it never pushes **Start** out of the
-  pane or gives the list a sideways scrollbar.
+Moved to two pages of the wiki: [`issue-list.md`](wiki/issue-list.md) and
+[`blocked-by.md`](wiki/blocked-by.md).
 
 ## 9. Sessions
 
@@ -670,86 +528,7 @@ later.
 
 ## 10. Checkout slots
 
-A slot is a working copy that one pair uses at a time. Which kind a team gets
-comes from its assignment. In the beta the assignment takes it from the project
-setting.
-
-- **Worktree slot:** `<repo>/.claude/worktrees/hecaton-<n>`. The app adds
-  `.claude/worktrees/` to the repo's `.git/info/exclude`, which is local and
-  changes nothing in the repo.
-- **Main slot:** the repo's own checkout, only when the project has
-  `firstPairUsesMainCheckout` on.
-- A repo has at most `pairsAtOnce` slots. Worktree slots are created when a pair
-  first needs one and are kept afterwards, with their installed dependencies and
-  build caches.
-
-**Preparing a slot for an issue**
-
-1. `git fetch --prune origin`, so a branch deleted on GitHub, for example after
-   a merge, leaves no stale `origin/` ref to continue from.
-2. Find where branch `hecaton/<number>-<slug>` starts. If it exists, it is
-   **continued as it is**, never reset (decided by Jacob on 2026-12-12, #64):
-   - only here, or here and ahead of origin: the local branch
-   - only on origin, or here and behind origin: origin's tip (nothing here is
-     lost)
-   - moved on both sides: **refused**, naming the branch and how many commits
-     each side has that the other lacks. The app never picks a side.
-   - nowhere: the default branch on origin, as a new branch.
-3. Worktree slot: remove untracked files that are not ignored, then check the
-   branch out at that point.
-4. Main slot: refuse if there are uncommitted changes and say so; otherwise
-   check out the same.
-
-When an issue's branch already had work, the worker's kickoff says so: read
-the branch's commits and any open pull request from it, and carry on. If a pull
-request is open from it, the worker continues that one and reports `pr-opened`
-for it, so the reviewer starts as usual; it does not open a second one.
-
-**Releasing a slot** after a merge: a worktree slot is left detached on the
-default branch; a main slot is switched back to the default branch and
-fast-forwarded. The local branch is deleted only if its tip is the merged pull
-request's head commit, or comes before it. A branch with commits the merge did
-not have, or one whose merged commit is not known locally, is kept, and the
-`cleaned` event says so (`branchDeleted: false`).
-
-A slot whose team no longer exists is reclaimed: a worktree is detached, so
-another worktree can check that team's branch out. A new worktree never takes
-a folder already on disk, such as one left from before the slot registry was
-lost; its files are not the app's to change.
-
-A worktree slot whose folder is gone, for example after a clean-up by hand, is
-created again at the same path when a pair next needs it (#187). The app tells
-by the slot's `.git` file, not by the folder: in a folder that lost it, for
-example to an `rm -rf` stopped partway, git would find the repo's own checkout
-above it and switch that. Before preparing such a slot, the app runs
-`git worktree prune`, so git forgets a worktree whose folder was deleted
-without `git worktree remove`, and adds the worktree again, detached on the
-default branch on origin. The slot keeps its id and path. A folder that still
-has files in it is not replaced, and the pair fails saying it already exists;
-those files are not the app's to change. Releasing, freeing or reclaiming such
-a slot prunes the same way instead of checking out, so a merged branch can
-still be deleted and the slot is freed.
-
-**After a stop**, or a start that failed, the slot is freed without being
-reset: a worktree's HEAD is detached, with its files left as they are, and the
-main checkout is left exactly as it is. The branch is kept, since it may hold
-commits that were never pushed. Changes not committed in a worktree are
-discarded when the worktree is next prepared for an issue. Stop says this when
-it asks you to confirm.
-
-Slots isolate files only. Simulators and local ports are shared by the whole
-machine, so a project whose checks need them should keep `pairsAtOnce` at 1.
-
-**The trial merge (#218)** runs in the repo's own folder, never in a slot:
-`git fetch --quiet origin`, a check that the head commit is there
-(`git cat-file -e <head>^{commit}`), then
-`git merge-tree --write-tree --name-only -z --no-messages origin/<default branch> <head>`,
-which prints the merged tree and the files that conflict. It writes objects
-to the repo's object store and the fetch moves `origin/` refs, which every
-worktree shares, but it touches no checkout: no branch, no index and no
-working file, the main checkout's included. Only a commit id is passed as the
-head, so nothing from GitHub reaches git as an option. It needs git 2.38 or
-later ([section 20](#20-stack-and-tooling)).
+Moved to [`docs/wiki/checkout-slots.md`](wiki/checkout-slots.md).
 
 ## 11. Pair lifecycle
 
@@ -835,11 +614,12 @@ Side states, each of which needs you: `needs you` (a reported question),
    planning round (#207, below). Else mark the pair `round limit`: it needs
    you. A team with no review step has no rounds.
 5. **Gates.** Compute the merge gates the project has on
-   ([section 15](#15-merging)), from its settings as they are now (#197).
+   ([`merge-gates.md`](wiki/merge-gates.md)), from its settings as they are now
+   (#197).
 6. **Merge.** If auto-merge is on for the pair, its approval is not your click
-   on Merge ([section 14](#14-whose-approval-counts)), every gate it has on
+   on Merge ([`approval.md`](wiki/approval.md)), every gate it has on
    is open, and the merge does not wait for the after step (#217,
-   [section 15](#15-merging)), merge.
+   [`merge-gates.md`](wiki/merge-gates.md)), merge.
 7. **After merge.** Stop the team's sessions, the librarian's too, release
    the slot, mark the pair done, and watch the default branch's pipeline.
 
@@ -884,8 +664,9 @@ Start when they are all taken queues the issue instead of refusing it.
   queued pairs start), `nextFromQueue` (the next in line, with the checks run
   again) and `queueOrder`.
 
-**Waiting for blockers (#117).** "Start when unblocked" (section 8) queues a
-blocked issue to wait until its blockers are closed.
+**Waiting for blockers (#117).** "Start when unblocked"
+([`blocked-by.md`](wiki/blocked-by.md)) queues a blocked issue to wait until
+its blockers are closed.
 
 - A waiting pair is a queued pair with the open blockers it waits for
   ([`team-records.md`](wiki/team-records.md)): no slot, branch or sessions. It
@@ -897,8 +678,9 @@ blocked issue to wait until its blockers are closed.
   "Closes #N" names a little after the merge, not at once, so a list read just
   after the merge can still show it open. A merged or done pair counts until
   the issue list has been read in full five minutes after its merge
-  (`MERGED_ISSUE_CLOSES_WITHIN_MS`, the same five minutes after which section
-  15 flags an issue still open after its merge). The list knows when it was
+  (`MERGED_ISSUE_CLOSES_WITHIN_MS`, the same five minutes after which
+  [`merging.md`](wiki/merging.md) flags an issue still open after its merge).
+  The list knows when it was
   last read in full: the start of the oldest repo fetch behind it (`listedAt`).
   The merge time is taken once GitHub has merged. The list is fetched right
   after the merge and once a minute, so a waiting pair moves on within about a
@@ -975,7 +757,7 @@ on the team's assignment and on role facts, never on a role's name.
   head it reviewed (#216); failed checks are handed to the agent that
   reported the pull request, and a conflict to whoever wrote the files that
   conflict (#218). `approval-counts`: whose
-  verdict the Approved gate reads ([section 14](#14-whose-approval-counts)),
+  verdict the Approved gate reads ([`approval.md`](wiki/approval.md)),
   and whose approval the after step waits for.
   `edits-files`: what the role may change. For the built-in roles, the agents
   at review and those whose approval counts are the same: the reviewer.
@@ -986,7 +768,7 @@ off, an issue's team is the worker alone, from Start to merge.
 - Start starts the worker. Under the issue in the agents pane there is one
   agent.
 - When it reports its pull request, nobody is started. The merge follows
-  [section 14](#14-whose-approval-counts): with the Approved gate on, your
+  [`approval.md`](wiki/approval.md): with the Approved gate on, your
   click on Merge is the approval and there is no auto-merge; with it off,
   auto-merge merges once the other gates are open.
 - "Checks failed" and "conflicts" are handed to the worker as before, as soon
@@ -1028,7 +810,8 @@ changes.
   the reviewer off, nobody is handed its push. When it finds nothing to
   change, it reports `nothing-to-file` and the head does not move.
 - **The merge waits** from Start until it has reported its push or
-  `nothing-to-file` ([section 15](#15-merging)). Then the gates decide as
+  `nothing-to-file` ([`merge-gates.md`](wiki/merge-gates.md)). Then the gates
+  decide as
   always: the Approved gate needs the approval on the final head.
 - **The rest of the team's life.** Failed checks stay with the agent that
   reported the pull request, the worker, also on a head the librarian
@@ -1046,7 +829,8 @@ changes.
   and `mergeHold` whether the merge still waits for it.
 
 **A team that clarifies its issue (#206).** **Clarify** on an issue's row or
-view (sections 8 and 16) starts a team of one: the role at the before step
+view ([`issue-list.md`](wiki/issue-list.md) and section 16) starts a team of
+one: the role at the before step
 that the project has on, the planner ([section 13](#13-roles)), found by its
 step and never by its name, by the pure `clarifyRole`. The main process
 decides; two clicks at once start one team.
@@ -1246,7 +1030,7 @@ with the usual line, and the app works nothing out.
   waits, when its hand-off is due (nobody of the team at work, the worker
   included), for a trial merge of that head with the
   default branch, in the repo's own folder
-  ([section 10](#10-checkout-slots)). `decideTeam` asks for it
+  ([`checkout-slots.md`](wiki/checkout-slots.md)). `decideTeam` asks for it
   (`lookUpConflict`), the executor runs it, keeps what it found in memory by
   head commit, and decides again: one trial merge per head commit, and one
   more after a restart only if the hand-off is still due.
@@ -1275,7 +1059,7 @@ with the usual line, and the app works nothing out.
   nothing of its was lost. Its push is reviewed as any push of its.
 - **The merge is held** from the "both" line until an agent at the after
   step reports again, `pr-updated` or `nothing-to-file`
-  ([section 15](#15-merging)).
+  ([`merge-gates.md`](wiki/merge-gates.md)).
 - **When the files cannot be worked out**: git older than 2.38, the head
   commit not in the repo after the fetch, the command failing, or no
   conflict found where GitHub shows one. Then the worker gets the usual
@@ -1649,7 +1433,7 @@ version can put other roles in an issue's path. Each fact answers one question
 `build` is started at Start, the roles at `review` are started on a pull
 request, handed its pushes and alone may report a verdict
 ([section 11](#11-pair-lifecycle)). `approval-counts`: whose verdict the
-Approved gate reads ([section 14](#14-whose-approval-counts)). `edits-files`:
+Approved gate reads ([`approval.md`](wiki/approval.md)). `edits-files`:
 what the role may change.
 
 `step` took the place of the facts `belongs-to` and `started-by` (#194).
@@ -1745,7 +1529,7 @@ have said yes to the list of what was decided:
 5. If the issue is too big for one pull request, it proposes a split, files
    the new issues once you approve them, and says so in the Clarified block.
 6. The app reads a line that starts with the words "Blocked by" as a list of
-   blockers ([section 8](#8-issues-and-blocked-by)). The planner writes such
+   blockers ([`blocked-by.md`](wiki/blocked-by.md)). The planner writes such
    a line only when it means one.
 
 It edits the body and posts the comment with `gh`, passing the text on
@@ -2061,7 +1845,7 @@ hold the craft.
 checkout path, branch, default branch, pull request number (reviewer), the
 report command line, what the round limit does (`{{roundLimit}}`, #207),
 how to post the verdict
-([section 14](#14-whose-approval-counts)), and who reviews (worker,
+([`approval.md`](wiki/approval.md)), and who reviews (worker,
 `{{whoReviews}}`, #198). A brief has placeholders and no conditions, so who
 reviews is one more value, from the team and not from a name: "A reviewer
 reviews the pull request." when the team has a role at `review`, else "Nobody
@@ -2250,194 +2034,12 @@ issue's checkout and pushes to the same pull request, and who reviews it
 
 ## 14. Whose approval counts
 
-- **Project has a review account** (`reviewAccount` and `reviewTokenFile` set):
-  the reviewer posts a formal GitHub review as that account. The approval gate
-  reads GitHub: the latest review by that account must be `APPROVED` on the
-  pull request's current head commit.
-- **No review account:** the reviewer posts a comment as you. The approval gate
-  reads the event log: the latest `verdict` event with the reviewer's token must
-  be `approve` with the current head commit.
-
-The reviewer brief tells the session which of the two applies and gives the
-exact `gh` command.
-
-**Who approves (#197, decision 29).** One pure function, `whoApproves` in
-`src/shared/approval.ts`, says who approves a team's pull request. In: whether
-the project's Approved gate is on, and how many of the team's agents have a
-role whose approval counts. It reads no role name and not the review account.
-The merge gates, auto-merge, the strip and the settings all ask it, so they
-never disagree. `teamApprovers` counts for a running team and
-`newTeamApprovers` for one not started yet (#245):
-[`wiki/approval.md`](wiki/approval.md) says where each is asked.
-
-| Approved gate | Agents whose approval counts | Who approves |
-| --- | --- | --- |
-| off | any | nobody: the gate is left out ([section 15](#15-merging)) |
-| on | one or more | the team's agents, as above |
-| on | none | you: your click on **Merge** is the approval |
-
-When it is you:
-
-- The Approved gate is open, with "Nobody in this team gives approvals. Your
-  click on Merge is the approval.", with or without a review account, whose
-  reviews are then not read.
-- The button still says **Merge**, and is enabled once the other gates that
-  are on are open. While it waits for your click, the badges and the strip say
-  "ready to merge" ([section 16](#16-the-window), #198).
-- Auto-merge is not offered ([section 15](#15-merging)), and the settings say
-  why ([`project-settings.md`](wiki/project-settings.md)).
-
-A project with its reviewer switched off runs such a team (#198): the worker
-alone ([section 11](#11-pair-lifecycle)).
+Moved to [`docs/wiki/approval.md`](wiki/approval.md).
 
 ## 15. Merging
 
-**Gates.** Each project has a switch per gate, all on by default (#197,
-decision 29, [`project-settings.md`](wiki/project-settings.md)). Every gate that
-is on must be open,
-for the button and for auto-merge alike. A gate that is off is left out: it is
-not in the strip's list of gates, not named after "Not ready:" next to Merge,
-not waited for in a badge, not looked at by auto-merge, and never the gate a
-pair is stuck on. A gate that is on can still not be bypassed.
-
-| Gate | Open when |
-| --- | --- |
-| Approved | The approval rule in section 14 holds for the current head commit, for every role in the team whose approval counts. Or nobody in the team gives approvals, and your click on Merge is the approval ([section 14](#14-whose-approval-counts)). |
-| Checks | Every required check on the head commit passed, and the pull request has no conflicts. |
-| Conflicts | In place of Checks when the project has Checks off: the pull request is open, not a draft, and GitHub has worked out that it has no conflicts with the default branch. |
-| Blockers | Every "Blocked by" issue is closed. |
-| Main healthy | The default branch's latest pipeline is not failed and not still running. |
-
-When a repo has no required checks (no branch protection), every check on the
-head commit counts instead, so its CI still has to pass.
-
-A closed gate disables the button and names itself. A gate that something
-already under way will settle is marked so, for the stuck rule
-([section 11](#11-pair-lifecycle)), and Main healthy links the default branch's
-latest run when its address is a page on `https://github.com/`.
-
-A pure `computeGates` works them out, and the reconciler (step 5) gathers its
-inputs. It asks GitHub again when the team reports something, and otherwise
-every 20 seconds; the default branch's pipeline is read at most every 30 seconds
-per repo. The strip shows the pull request's checks and conflicts, and each gate
-with its reason. Details:
-
-- **Approved** without a review account needs the latest accepted `verdict` of
-  every agent whose role's approval counts to be `approve` on the head commit. A
-  verdict's commit may be the head commit's first 7 or more characters. With a
-  review account, only that account's latest approval or change request counts,
-  and comments are ignored. Every role posts as that one account.
-- **Checks** is closed while GitHub has not worked out whether there are
-  conflicts. When no check at all has reported on the head commit, it counts
-  as running until the app has known that head commit for five minutes, then
-  as passed ("No checks ran on the head commit, so there is nothing to wait
-  for."), so a repo with no CI can still be merged. The five minutes count from
-  when the app first saw the head commit, not from the commit's own date, and
-  start again after the app restarts. A check that appears in that time counts
-  as usual. Decided by Jacob on 2026-12-12 (#20, #62).
-- **Blockers**: a blocker that cannot be read counts as open. If the issue is
-  not in the issue list, its blockers are not known and the gate is closed.
-- **Main healthy** is open when the default branch has no runs at all. A
-  pipeline that cannot be read keeps it closed.
-
-**A gate switched off (#197):**
-
-- **Approved off:** nothing has to approve. A reviewer the project has on
-  still reviews, and its hand-offs and rounds go on as before, but no merge
-  waits for its verdict and a change request does not stop one. With
-  auto-merge on, the pull request merges as soon as the other gates are open,
-  so a worker-only project merges by itself on green checks.
-- **Checks off:** the checks are not read, for the merge or for the strip, so
-  there is no five-minute wait for a head commit with no checks, and the
-  worker is not told to fix a failed check ([section 11](#11-pair-lifecycle)).
-  What only GitHub decides still stops a merge: a conflict, GitHub still
-  working out whether there is one, a draft, and a pull request that is not
-  open. So **Conflicts** stands in place of Checks, open with "No conflicts
-  with <default branch>.", and the conflict hand-off to the worker stays.
-- **Blockers off:** open "Blocked by" issues do not stop the merge. How a
-  blocked issue starts does not change: Start anyway and Start when unblocked
-  stay ([section 8](#8-issues-and-blocked-by)).
-- **Main healthy off:** the default branch's latest run is not read for the
-  merge. The "main failed" mark on the repo's issues stays.
-- **They apply at once,** also to pairs that are running. The reconciler reads
-  the switches from the project's settings on every run, and a changed switch
-  is a changed input of the gates, so they are gathered again at once and the
-  strip follows within one reading of the gates. Merge always works them out
-  again from the settings as they are when you press it.
-- A conflict still stops a merge whatever the switches say, because GitHub
-  refuses it.
-
-**The after step holds the merge (#217).** In a team with a role at `after`,
-the librarian, the merge waits for it from Start until it has reported its
-push (`pr-updated`) or `nothing-to-file`, and again from a conflict in code
-and in docs handed to the worker until it reports again (#218, [section
-11](#11-pair-lifecycle)). The wait is not a gate: it has no
-switch, is not in the strip's list of gates and is never the Approved gate's
-business. It stands next to the gates: the Merge button is disabled with
-"Waiting for the librarian." next to it, Merge refuses with "Not ready to
-merge. Waiting for the librarian.", auto-merge holds back with the same
-reason, and the badges wait for the librarian by its role ([section
-16](#16-the-window)). Once it has reported, the gates decide as always: after
-its push the Approved gate needs an approval of the new head. A pure
-`mergeHold` decides, from the team's agents and its log, and the strip gets it
-with the gates as `hold`. To merge without it, switch the role off before
-Start, or merge on GitHub.
-
-**Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
-`--match-head-commit` makes GitHub refuse if the head moved after the gates were
-checked.
-
-**The Merge button** in the strip is disabled while any gate the project has
-on is closed, with the closed gates named next to it, and says "Merging" while a merge from the
-button or auto-merge runs (#89). Pressing it works the gates out again from
-fresh GitHub reads and the project's settings as they are, not from what was
-gathered before, and merges nothing if one is closed. `gh pr merge` runs outside any checkout, so `--delete-branch` deletes
-only the branch on GitHub and never switches or deletes the app's local
-branches. A merge writes a `merged` event with the pull request, the head
-commit, the method and `via: "button"`, and the pair's status becomes `merged`.
-It stays in view, with its sessions, until it is cleaned up (step 7). If GitHub
-refuses, for example because the head moved, the strip says why and the pair
-stays as it was. A draft pull request keeps the Checks gate, or Conflicts,
-closed.
-
-**After a merge** the app cleans up ([section 11](#11-pair-lifecycle), step 7)
-and watches the default branch's pipeline. If it fails, the repo is marked red
-and its "Main healthy" gate stays closed until a later run passes.
-
-A repo is watched for an hour after a merge, and for as long as it is red. Red
-shows on the project's issues: a notice for the repo, and "main failed" on each
-of its issues. The issue list is fetched again right after a merge (#117), and
-once a pair is cleaned up. An issue that is still open five minutes after its
-pull request was merged is flagged on its row.
-
-**Auto-merge.** Each pair has an Auto-merge switch in the strip. It starts from
-the project's "Auto-merge by default" setting, and you can turn it on or off at
-any time. A pure `decideAutoMerge` (step 6) merges a pair with the switch on
-only when it is running, every gate is open, the after step does not hold
-it (#217), and nothing about it needs you: no
-question, permission prompt, gone session, failed agent, round limit,
-planning round (#207) or reconciler alert. A failed or stopped pair is never
-merged. The merge takes the same path as the button: the gates are worked out
-again from fresh reads, and the merge is pinned to the head commit. The `merged` event records
-`via: "auto"`. Turning the switch on while every gate is open merges on the
-next run. If GitHub refuses, the strip says why and auto-merge tries again a
-minute later.
-
-A team whose approval is your click on Merge
-([section 14](#14-whose-approval-counts), #197) is never merged by the app,
-also when its record says auto-merge is on: `decideAutoMerge` holds it back,
-and an automatic merge checks again with the settings as they are. In the
-strip, "No auto-merge: your click on Merge is the approval." stands in place
-of the Auto-merge switch, and a request to turn it on is refused with that
-reason.
-
-A merge gate's inputs are gathered again at once when the team reports
-something or the issue's blockers change. A project in the background with a
-running pair has its issue list fetched once a minute, so its Blockers gate,
-and auto-merge, do not wait until you open it.
-
-There is no way to bypass a gate that is on in the app. To override one, merge
-on GitHub.
+Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
+[`merging.md`](wiki/merging.md).
 
 ## 16. The window
 
@@ -2483,7 +2085,8 @@ on GitHub.
   which gets a small round background under the pointer, and is as wide as
   these need, so a name is never cut off. When there are more tabs than room,
   the row scrolls. A tab can be dragged, or moved from the keyboard, into
-  another place, which is kept ([section 7](#7-projects-and-repos), #183).
+  another place, which is kept
+  ([`projects-and-repos.md`](wiki/projects-and-repos.md), #183).
   `+` comes right after the last tab; the usage bar and
   Settings stay at the strip's right end. Under them, across the window,
   the **agent bar** (#113): at its left Generalist, then every role the
@@ -2719,7 +2322,7 @@ on GitHub.
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
   While the after step holds the merge, Merge is disabled with "Waiting for
-  the librarian." next to it (#217, [section 15](#15-merging)).
+  the librarian." next to it (#217, [`merge-gates.md`](wiki/merge-gates.md)).
   During a planning round at the round limit (#207) the strip says
   "planning" where it would say "round limit", and the worker's and the
   reviewer's badges say "waiting for planner"; after `planned` the round is
@@ -2747,7 +2350,8 @@ on GitHub.
   lines. The box takes at most 40% of the pane's height and scrolls on its own
   past that, so a project with many repos leaves room for the list. With no
   project added, it says how to add one. Under it, the issue list in the groups
-  from section 8, with its label filter next to **Refresh**. Nothing in the
+  of [`issue-list.md`](wiki/issue-list.md), with its label filter next to
+  **Refresh**. Nothing in the
   pane scrolls sideways: long words, such as a URL in an error from `gh`, wrap.
   A queued issue is under **Queued** with its place in line, or with the
   blockers it waits for (#117). When Start queues an issue, its result says so
@@ -2901,7 +2505,7 @@ and in the strip next to the issue number:
 | Merged | "merged" until it is cleaned up |
 
 - With the Approved gate on, your click on Merge is the approval
-  ([section 14](#14-whose-approval-counts)): the Approved gate is open, and it
+  ([`approval.md`](wiki/approval.md)): the Approved gate is open, and it
   reaches "ready to merge", which needs you and notifies you as for an
   approved pair ([section 17](#17-notifications)). Auto-merge is not offered,
   so it never says "merging" by itself.
@@ -2915,7 +2519,8 @@ and in the strip next to the issue number:
   and the others for the roles at review.
 
 **Badges with the after step (#217).** While the after step holds the merge
-([section 15](#15-merging)), the badges and the strip wait for the librarian
+([`merge-gates.md`](wiki/merge-gates.md)), the badges and the strip wait for the
+librarian
 by its role, after any closed gate: "approved, waiting for librarian",
 "approved, waiting for checks and librarian", or "waiting for librarian" in a
 team with no review step. Never "ready to merge" or "merging" while it holds.
@@ -2925,7 +2530,7 @@ push "waiting for reviewer", with the pair "in review" again and the round
 unchanged.
 
 **The issue view (#85).** Selecting an issue in the list
-([section 8](#8-issues-and-blocked-by)) shows it in the middle instead of a
+([`issue-list.md`](wiki/issue-list.md)) shows it in the middle instead of a
 terminal. It is for reading: the description is enough, and everything else
 stays one link away on GitHub.
 
@@ -2945,7 +2550,7 @@ stays one link away on GitHub.
   a team of one planner on the issue ([section 11](#11-pair-lifecycle)), and
   its planner is selected, so its terminal shows in place of the issue. The
   same button is on the rows under Ready, Blocked and Has open PR
-  ([section 8](#8-issues-and-blocked-by)). In the view it stays, disabled,
+  ([`issue-list.md`](wiki/issue-list.md)). In the view it stays, disabled,
   while a team works on the issue or it is queued, with why under the
   actions: "Clarify: A team is working on this issue." or "Clarify: This
   issue is queued. Remove it from the queue first." A refused click says why
@@ -3808,7 +3413,7 @@ Built by #214: the role file, the `read-only-from-bar` fact and the
 read-only start from the agent bar, in [section 13](#13-roles). The after
 step by #217: its start, the hold on the merge and the librarian's steps, in
 [section 11](#11-pair-lifecycle), [section 13](#13-roles) and
-[section 15](#15-merging). The taskmaster skipping it is #219.
+[`merge-gates.md`](wiki/merge-gates.md). The taskmaster skipping it is #219.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
 (decision 38). The librarian files each under **Known debt** on the page of
@@ -3957,7 +3562,8 @@ library:
   [section 13](#13-roles) for the brief.
 
 **Gate switches (decision 29).** The project's settings get a switch for each
-merge gate of [section 15](#15-merging): Approved, Checks, Blockers and Main
+merge gate ([`merge-gates.md`](wiki/merge-gates.md)): Approved, Checks, Blockers
+and Main
 healthy. All are on by default. A gate that is off is left out for that
 project, for the button and for auto-merge alike. A conflict still stops a
 merge whatever the switches say, because GitHub refuses it.

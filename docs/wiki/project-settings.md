@@ -110,9 +110,8 @@ reader:
 - Main healthy: "Off: the default branch's latest run is not looked at."
 
 The part ends with "Gate switches apply at once, also to teams that are
-running.": the reconciler reads them on every run. The gates themselves are
-in [`docs/design.md`](../design.md#15-merging), section 15, until #266 moves
-them.
+running.": the reconciler reads them on every run. The gates themselves, and
+what each switch leaves out, are on [[merge-gates]].
 
 **Auto-merge by default is not offered** when the Approved gate is on and a
 new team would have nobody whose approval counts ([[approval]]). It is then

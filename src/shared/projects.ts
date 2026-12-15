@@ -51,9 +51,9 @@ import type { ModelAndEffort } from './models'
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
 /**
- * Whether each merge gate of design section 15 is on in a project (#197). A
- * gate that is off is left out, for the Merge button and for auto-merge alike;
- * a gate that is on can still not be bypassed.
+ * Whether each merge gate (docs/wiki/merge-gates.md) is on in a project
+ * (#197). A gate that is off is left out, for the Merge button and for
+ * auto-merge alike; a gate that is on can still not be bypassed.
  */
 export interface GateSwitches {
   approved: boolean
@@ -79,7 +79,10 @@ export interface ProjectSettings {
   autoMerge: boolean
   mergeMethod: MergeMethod
   firstPairUsesMainCheckout: boolean
-  /** The GitHub login whose review counts (section 14). Set together with the token file. */
+  /**
+   * The GitHub login whose review counts (docs/wiki/approval.md). Set together
+   * with the token file.
+   */
   reviewAccount?: string | undefined
   /** The path of a file holding that account's token. The app never reads it into the window. */
   reviewTokenFile?: string | undefined

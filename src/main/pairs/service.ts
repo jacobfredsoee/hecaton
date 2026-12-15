@@ -178,7 +178,7 @@ export interface PairServiceOptions {
     | 'getDefaultBranchPipeline'
     | 'merge'
   >
-  /** A pair's merge gates changed (design section 15). */
+  /** A pair's merge gates changed (docs/wiki/merge-gates.md). */
   onGates?(projectId: string): void
   /**
    * Writes the status files of the project's teams that are due (#210). A
@@ -366,7 +366,7 @@ export class PairService {
   }
 
   /**
-   * Merges a pair's pull request, from the Merge button (design section 15).
+   * Merges a pair's pull request, from the Merge button (docs/wiki/merging.md).
    * The gates are worked out again from fresh GitHub reads first, and nothing
    * is merged while one is closed.
    */
@@ -1286,7 +1286,10 @@ export class PairService {
     this.options.onGates?.(projectId)
   }
 
-  /** Step 6: merges a pair with auto-merge on once every gate is open (design section 15). */
+  /**
+   * Step 6: merges a pair with auto-merge on once every gate is open
+   * (docs/wiki/merging.md).
+   */
   private async autoMerge(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
@@ -1948,9 +1951,9 @@ export class PairService {
   }
 
   /**
-   * Step 5: gathers what the merge gates need and computes them again (design
-   * section 15). GitHub is asked again when the team reported something new,
-   * and otherwise every 20 seconds.
+   * Step 5: gathers what the merge gates need and computes them again
+   * (docs/wiki/merge-gates.md). GitHub is asked again when the team reported
+   * something new, and otherwise every 20 seconds.
    */
   private async updateGates(
     projectId: string,
@@ -2340,7 +2343,8 @@ export class PairService {
 
   /**
    * Watches the default branch of each repo with a merge in the last hour. A
-   * failed run marks the repo red until a later run passes (design section 15).
+   * failed run marks the repo red until a later run passes
+   * (docs/wiki/merging.md).
    */
   private async watchDefaultBranches(projectId: string, records: PairRecord[]): Promise<void> {
     const now = (this.options.now ?? Date.now)()
@@ -2678,7 +2682,10 @@ export class PairService {
     })
   }
 
-  /** The project's review identity, and whether its token file is there (design section 14). */
+  /**
+   * The project's review identity, and whether its token file is there
+   * (docs/wiki/approval.md).
+   */
   private async reviewIdentity(settings: ProjectSettings): Promise<ReviewIdentity> {
     const { reviewAccount: account, reviewTokenFile: tokenFile } = settings
     if (!account || !tokenFile) return { kind: 'comment' }

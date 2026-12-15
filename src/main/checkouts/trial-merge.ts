@@ -1,8 +1,8 @@
-// The trial merge (#218, design section 10): which files a pull request's
-// head conflicts in with the default branch on origin. It runs in the repo's
-// own folder, never in a team's checkout, and changes no working copy and no
-// index: `git merge-tree --write-tree` only writes objects into the repo's
-// object store. It needs git 2.38 or newer.
+// The trial merge (#218, docs/wiki/checkout-slots.md): which files a pull
+// request's head conflicts in with the default branch on origin. It runs in the
+// repo's own folder, never in a team's checkout, and changes no working copy
+// and no index: `git merge-tree --write-tree` only writes objects into the
+// repo's object store. It needs git 2.38 or newer.
 
 import { CommandError, run } from '../platform/exec'
 
