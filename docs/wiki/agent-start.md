@@ -42,7 +42,7 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
   folder, model and effort as start options.
 - `src/main/platform/paths.ts`: `briefFile(projectId, pairId, agentId)`,
   `briefs/<project-id>/<pair-id>-<agent-id>.md` in the app's data folder
-  (design section 6).
+  ([[data-on-disk]]).
 - `src/main/sessions/claude.ts`: turns the start options into flags:
   `--append-system-prompt-file` for the brief, `--plugin-dir` for the skills,
   `--allowed-tools`, `--model`, `--effort`, `--resume`.

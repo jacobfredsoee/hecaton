@@ -1,0 +1,113 @@
+---
+title: Architecture
+summary: The main process and the window, the modules of the main process, and the rules between them.
+updated: 2026-12-15
+---
+
+## What it does
+
+Hecaton is an Electron app with two sides. The **main process** does all the
+work: it keeps the projects, asks GitHub through `gh`, starts and watches
+Claude Code sessions through `claude`, runs git, keeps the event logs and the
+terminals, and decides each team's next step. The **window** (the renderer)
+only draws what the main process sends, and sends your actions back over one
+typed contract.
+
+```
++---------------------- main process ----------------------+
+|  projects   forge(gh)   sessions(claude)   checkouts(git)|
+|      \          |             |                 /        |
+|       +------ pairs: reconciler + gates -------+         |
+|                      |            |                      |
+|                 event log      terminals (pty)           |
++----------------------|-- typed IPC --|-------------------+
+                       |               |
++---------------------- window ----------------------------+
+|  project tabs | agents | terminal + strip | issues       |
++----------------------------------------------------------+
+```
+
+## Where the code is
+
+- `src/main/index.ts`: starts the app and wires the modules together.
+  `src/main/window.ts`: the one window and its security settings.
+- `src/main/<module>/`: one folder per module of the main process:
+
+| Module | What it holds |
+| --- | --- |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files, the login-shell environment, finding tools, keeping the Mac awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
+| `projects` | The project registry in `projects.json`, repo discovery, the settings and `checkSettings` ([[project-settings]]), which roles a project has on, the agent bar's choices, and what runs in each project for its tab. |
+| `forge` | The interface `Forge` for issues, pull requests, checks, reviews and merging, with one implementation, `GhCliForge`. Also "Blocked by" lines, the issue list and its label filter, and the watcher that keeps pull requests fresh. |
+| `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names and talks. |
+| `checkouts` | Checkout slots: created, prepared for an issue and released. Also branch names and the trial merge that finds conflicting files. |
+| `events` | The event log: reading, following and writing it, and the command lines a brief gives an agent. The commands themselves are in `src/cli/`. |
+| `roles` | The role library ([[roles]]): loading the built-in roles and yours, filling in briefs, skills, sign-offs and the wiki folder. |
+| `pairs` | Team records, the reconciler and its executor, gates, hand-offs, requests and answers, merge, cleanup, and each team's status file ([[status-command]]). |
+| `keep-awake` | The keep-awake toggle: whether its process runs, and `keep-awake.json` ([[keep-awake]]). |
+| `appearance` | Light or dark: the one choice that View > Appearance and the appearance switch set, kept in `appearance.json`, and the app's menu. |
+| `layout` | The window's layout in `layout.json`: pane widths and the project box. |
+| `notifications` | What needs you across all projects, and what of it becomes a system notification and the Dock badge's count. |
+| `usage` | The usage bars, from the rate limit snapshots the status line command writes. |
+| `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first. |
+
+- `src/shared/`: types and pure functions both sides use. The contract itself
+  is `src/shared/ipc.ts`: every request and event is declared there, and a
+  missing handler is a type error.
+- `src/preload/index.ts`: the small typed API the window gets, as
+  `window.hecaton`.
+- `src/renderer/`: the window, in React.
+- `src/cli/`: the programs agents and sessions run: the report, request,
+  status and chat-name commands, and the status line command.
+- `eslint.config.mjs`: only `src/main/platform/` may import `child_process`,
+  `node:child_process` or `node-pty`. `test/lint-rules.test.ts` checks the
+  rule.
+- `test/helpers/fake-forge.ts`, `fake-runner.ts`, `fake-pty.ts`: the in-memory
+  fakes. `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate`.
+
+## How it works
+
+`CLAUDE.md` states these as rules. Here is why each holds:
+
+- **Interfaces with fakes.** `Forge` and `SessionRunner` are interfaces, and
+  tests use `FakeForge` and `FakeSessionRunner`. Of `platform`, what other
+  modules are handed is an interface too, such as `PtySpawner` (faked by
+  `FakePty`) and `AwakeStarter`. So most logic is tested with no `gh`, no
+  `claude` and no network. Commands that do run in a test run against the
+  fake programs on `PATH`.
+- **Only `platform` spawns a process.** ESLint enforces it. Commands go
+  through `run` in `src/main/platform/exec.ts`, terminals through `pty.ts`
+  and `caffeinate` through `keep-awake.ts`, all with the environment of your
+  login shell, which an app started from the Dock would not have otherwise.
+- **An argument array, never a shell string.** `run` takes an executable and
+  its arguments. Text from GitHub, such as a title or a branch name, never
+  reaches a shell.
+- **The reconciler is idempotent.** Each run looks at the recorded state, the
+  event log, the session list and GitHub, and takes the next step. Running it
+  twice does nothing extra. That is what makes recovery after a restart work
+  ([[restart-and-reload]]). How it runs is in
+  [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
+  moves it.
+- **The window holds no truth.** It renders what the main process sends and
+  sends back what you did, so a reload of the window draws everything again
+  from the main process ([[restart-and-reload]]).
+- **Decisions as pure functions.** Gates, the reconciler's decisions, parsers
+  and rules such as `checkSettings` take data and return data, so they are
+  unit tested without Electron. The executors around them, such as
+  `PairService` in `src/main/pairs/service.ts`, carry the decisions out.
+
+## Decisions
+
+- The app is the controller (decision 6), opens no network port (decision 15)
+  and is Electron with TypeScript (decision 16). See [[decisions]].
+
+## Gotchas
+
+- `CLAUDE.md`'s layout table names nine of the modules. `appearance`,
+  `keep-awake`, `layout`, `notifications` and `usage` came later, each for
+  one part of the window.
+- The diagram is a sketch: modules such as `roles`, `keep-awake` and
+  `notifications` are left out of it.
+
+## Known debt
+
+Nothing yet.

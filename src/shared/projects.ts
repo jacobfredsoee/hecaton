@@ -73,7 +73,7 @@ export const ALL_GATES_ON: Readonly<GateSwitches> = {
 /** Where each repo of a project keeps its wiki, inside the repo, when nothing else is saved (#214). */
 export const DEFAULT_WIKI_FOLDER = 'docs/wiki'
 
-/** A project's settings: design section 6. */
+/** A project's settings: docs/wiki/project-settings.md. */
 export interface ProjectSettings {
   pairsAtOnce: number
   autoMerge: boolean

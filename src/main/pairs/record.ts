@@ -1,5 +1,5 @@
-// Pair records: design section 6. One file per project, pairs/<project>.json,
-// written atomically with mode 0600. A record holds a list of agents and the
+// Pair records (see docs/wiki/data-on-disk.md). One file per project,
+// pairs/<project>.json, written atomically with mode 0600. A record holds a list of agents and the
 // assignment it was started from, so it is not shaped for exactly two. A pair
 // that waits its turn is a record too (#100): queued, with no slot, branch or
 // agents until it starts, so the queue survives a restart in the same order.
