@@ -69,6 +69,20 @@ export function clarifyRole<Role extends TeamCandidate>(
 }
 
 /**
+ * The role the project has on at a step of an issue's path (#208), by role
+ * facts and never by name: at before the role of `clarifyRole`, at the other
+ * steps the first that `teamRoles` gives there. Null when it has none on.
+ */
+export function stepRole<Role extends TeamCandidate>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>,
+  step: Exclude<Step, 'lead'>
+): Role | null {
+  if (step === 'before') return clarifyRole(roles, rolesOn)
+  return teamRoles(roles, rolesOn).find((role) => role.step === step) ?? null
+}
+
+/**
  * The assignment of a team that clarifies an issue (#206): the role of
  * `clarifyRole` alone, on the model and effort the project or role file
  * gives, with no checkout. Null when the project has no such role on.

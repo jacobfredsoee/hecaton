@@ -27,16 +27,30 @@ const FLAGS = [
   'question',
   'reason'
 ] as const
-type Flag = (typeof FLAGS)[number]
 
 export const USAGE = `Usage: hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-changes]
                      [--question "<one line>"] [--reason "<one line>"]
                      --log <path> --agent <id> --role <role> --token <token>
 Types: ${AGENT_EVENT_TYPES.join(', ')}`
 
-/** Checks the arguments. Returns the report, or a message that says what to fix. */
-export function parseReportArgs(argv: readonly string[]): ParsedReport | { error: string } {
-  const values = new Map<Flag, string>()
+/** The four flags every agent command takes: the report command's, and the request command's (#208). */
+export interface AgentIdentity {
+  log: string
+  agent: string
+  role: string
+  token: string
+}
+
+/**
+ * Reads `--flag value` and `--flag=value` pairs of the given flags, and the
+ * words that are not flags. A flag not in the list, one with no value, or one
+ * given twice is a mistake.
+ */
+export function readFlags<F extends string>(
+  argv: readonly string[],
+  flags: readonly F[]
+): { values: Map<F, string>; positionals: string[] } | { error: string } {
+  const values = new Map<F, string>()
   const positionals: string[] = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? ''
@@ -45,28 +59,21 @@ export function parseReportArgs(argv: readonly string[]): ParsedReport | { error
       continue
     }
     const [name, inline] = splitFlag(arg.slice(2))
-    if (!(FLAGS as readonly string[]).includes(name)) {
+    if (!(flags as readonly string[]).includes(name)) {
       return { error: `Unknown flag --${name}.` }
     }
     const value = inline ?? argv[++i]
     if (value === undefined) return { error: `--${name} needs a value.` }
-    if (values.has(name as Flag)) return { error: `--${name} is given twice.` }
-    values.set(name as Flag, value)
+    if (values.has(name as F)) return { error: `--${name} is given twice.` }
+    values.set(name as F, value)
   }
+  return { values, positionals }
+}
 
-  if (positionals.length === 0)
-    return { error: `Give an event type first. Types: ${AGENT_EVENT_TYPES.join(', ')}.` }
-  if (positionals.length > 1) {
-    return {
-      error: `Give exactly one event type, not ${positionals.map((p) => JSON.stringify(p)).join(' ')}. Put text in quotes.`
-    }
-  }
-  const type = positionals[0] ?? ''
-  if (!(AGENT_EVENT_TYPES as readonly string[]).includes(type)) {
-    return { error: `Unknown event type "${type}". Types: ${AGENT_EVENT_TYPES.join(', ')}.` }
-  }
-  const eventType = type as AgentEventType
-
+/** Checks the four flags every agent command takes. */
+export function checkIdentity(
+  values: ReadonlyMap<string, string>
+): AgentIdentity | { error: string } {
   for (const flag of ['log', 'agent', 'role', 'token'] as const) {
     if (!values.get(flag)) return { error: `--${flag} is required.` }
   }
@@ -81,6 +88,31 @@ export function parseReportArgs(argv: readonly string[]): ParsedReport | { error
     return { error: `--role must be lower-case letters, digits and dashes, not "${role}".` }
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(token))
     return { error: '--token is not a valid token. Copy it exactly from your brief.' }
+  return { log, agent, role, token }
+}
+
+/** Checks the arguments. Returns the report, or a message that says what to fix. */
+export function parseReportArgs(argv: readonly string[]): ParsedReport | { error: string } {
+  const read = readFlags(argv, FLAGS)
+  if ('error' in read) return read
+  const { values, positionals } = read
+
+  if (positionals.length === 0)
+    return { error: `Give an event type first. Types: ${AGENT_EVENT_TYPES.join(', ')}.` }
+  if (positionals.length > 1) {
+    return {
+      error: `Give exactly one event type, not ${positionals.map((p) => JSON.stringify(p)).join(' ')}. Put text in quotes.`
+    }
+  }
+  const type = positionals[0] ?? ''
+  if (!(AGENT_EVENT_TYPES as readonly string[]).includes(type)) {
+    return { error: `Unknown event type "${type}". Types: ${AGENT_EVENT_TYPES.join(', ')}.` }
+  }
+  const eventType = type as AgentEventType
+
+  const identity = checkIdentity(values)
+  if ('error' in identity) return identity
+  const { log, agent, role, token } = identity
 
   const required = REQUIRED_FIELDS[eventType]
   for (const field of [

@@ -1,4 +1,5 @@
-// The exact report command line an agent is given in its brief.
+// The exact report command line an agent is given in its brief, and the
+// request command line a role at the lead step is given with it (#208).
 
 import { dirname, join } from 'node:path'
 
@@ -22,8 +23,12 @@ export interface ReportIdentity {
  * app's data folder has a space in it on macOS.
  */
 export function reportCommandLine(runtime: ReportRuntime, identity: ReportIdentity): string {
+  return [reportProgram(runtime), identityFlags(identity)].join(' ')
+}
+
+/** The four flags the report and request commands share, for a shell. */
+function identityFlags(identity: ReportIdentity): string {
   return [
-    reportProgram(runtime),
     '--log',
     quote(identity.log),
     '--agent',
@@ -83,6 +88,28 @@ function chatNameProgram(runtime: ReportRuntime): string {
  */
 export function reportAllowRule(runtime: ReportRuntime): string {
   return `Bash(${reportProgram(runtime)} *)`
+}
+
+/**
+ * The request command line (#208): the request script next to the report
+ * script, run the same way, with the same four flags and token as the
+ * agent's report command. The agent adds the request and its step, for
+ * example `<command> skip-step --step before`.
+ */
+export function requestCommandLine(runtime: ReportRuntime, identity: ReportIdentity): string {
+  return [requestProgram(runtime), identityFlags(identity)].join(' ')
+}
+
+/**
+ * The tool rule that lets a role at the lead step run the request command
+ * without a permission prompt (#208), as `reportAllowRule` does for reports.
+ */
+export function requestAllowRule(runtime: ReportRuntime): string {
+  return `Bash(${requestProgram(runtime)} *)`
+}
+
+function requestProgram(runtime: ReportRuntime): string {
+  return cliProgram(runtime, join(dirname(runtime.script), 'request.cjs'))
 }
 
 /** Quotes a value for a POSIX shell: single quotes, with any single quote escaped. */

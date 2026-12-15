@@ -1,5 +1,6 @@
-// The event log: design section 12. The report command and the app's reader
-// share these definitions, so a report the command accepts is one the app reads.
+// The event log: design section 12. The report command, the request command
+// (#208) and the app's reader share these definitions, so a line a command
+// accepts is one the app reads.
 
 /** Events agents report with `hecaton-report`. */
 export const AGENT_EVENT_TYPES = [
@@ -31,8 +32,21 @@ export const APP_EVENT_TYPES = [
   'stopped',
   'restarted',
   'model-changed',
-  'planning-started'
+  'planning-started',
+  'request-done',
+  'request-refused'
 ] as const
+
+/**
+ * What an agent asks the app with `hecaton-request` (#208): to start a step
+ * of the issue's path, or to skip one. A merge is never a request.
+ */
+export const REQUEST_KINDS = ['start-step', 'skip-step'] as const
+export type RequestKind = (typeof REQUEST_KINDS)[number]
+
+/** The steps a request names: the issue's path, in the order it runs. */
+export const REQUEST_STEPS = ['before', 'build', 'review', 'after'] as const
+export type RequestStep = (typeof REQUEST_STEPS)[number]
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number]
 export type AppEventType = (typeof APP_EVENT_TYPES)[number]
@@ -81,18 +95,49 @@ export const PR_REPORTER_EVENT_TYPES: readonly AgentEventType[] = ['signed-off']
 
 export type Verdict = 'approve' | 'request-changes'
 
-/** One agent's report, as one JSON line in the log. */
+/**
+ * One agent's line in the log: a report, or a request (#208), which has the
+ * type `request` and names what it asks for in `request` and `step`.
+ */
 export interface AgentEventLine {
   time: string
   agent: string
   role: string
-  type: AgentEventType
+  type: AgentEventType | 'request'
   pr?: number
   sha?: string
   verdict?: Verdict
   question?: string
   reason?: string
+  request?: RequestKind
+  step?: RequestStep
   token: string
+}
+
+/**
+ * How the app's answer names the request it answers (#208), as a hand-off
+ * names the report it passes on: `<agent> request <time>`.
+ */
+export function requestSource(line: Pick<AgentEventLine, 'agent' | 'time'>): string {
+  return `${line.agent} request ${line.time}`
+}
+
+/**
+ * What the app's answer to a request says (#208), as the request command
+ * prints it and the team's timeline shows it: "Done: started the before
+ * step." or "Refused: The build step cannot be skipped." Null for a line
+ * that is not an answer.
+ */
+export function requestAnswerText(line: {
+  type: string
+  text?: unknown
+  reason?: unknown
+}): string | null {
+  if (line.type === 'request-done' && typeof line.text === 'string') return `Done: ${line.text}`
+  if (line.type === 'request-refused' && typeof line.reason === 'string') {
+    return `Refused: ${line.reason}`
+  }
+  return null
 }
 
 /** One of the app's own events, as one JSON line in the log. */

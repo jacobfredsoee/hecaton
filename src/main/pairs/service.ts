@@ -12,13 +12,16 @@
 // (#117). A team that clarifies its issue (#206) is one planner with no
 // checkout: it starts at once, and ends when its planner reports `planned`.
 // At the round limit, a team that builds brings its planner in for a planning
-// round (#207), when the project has a role at the before step on.
+// round (#207), when the project has a role at the before step on. A team's
+// requests (#208) are answered first in its run, as decideRequests() says:
+// each is carried out or refused once, with its answer written to the log.
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { REQUEST_STEPS, type RequestStep } from '../../shared/events'
 import type { BlockerView } from '../../shared/issues'
 import type {
   ClarifyResult,
@@ -35,7 +38,13 @@ import type {
 import type { GateSwitches, ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
-import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
+import {
+  reportAllowRule,
+  reportCommandLine,
+  requestAllowRule,
+  requestCommandLine,
+  type ReportRuntime
+} from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
 import { newToken } from '../events/tokens'
@@ -51,18 +60,25 @@ import {
   restartKickoff,
   reviewerKickoff,
   reviewerValues,
+  stepKickoff,
   workerKickoff,
   workerValues,
   writeBrief
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
-import { chooseSkills } from '../roles/model'
+import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
-import { clarifyAssignment, clarifyRole, defaultAssignment, startingRoles } from './assignment'
+import {
+  clarifyAssignment,
+  clarifyRole,
+  defaultAssignment,
+  startingRoles,
+  stepRole
+} from './assignment'
 import { decideClarify } from './clarify'
 import {
   decide,
@@ -81,6 +97,7 @@ import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
 import { mergeHold } from './hold'
+import { decideRequests, requestDone, type RequestAnswer, type RequestDone } from './requests'
 import { decideStuck } from './stuck'
 import {
   checksFailedOnHead,
@@ -88,6 +105,7 @@ import {
   type PullRequestFact,
   type PullRequestHead,
   type ReviewIdentity,
+  type TeamAgentFacts,
   type TeamDecision,
   type TeamState
 } from './team'
@@ -443,14 +461,21 @@ export class PairService {
     if (!project) return
     for (const record of store.all()) {
       if (record.status === 'running' && isClarify(record)) {
-        await this.advanceClarify(projectId, record, store).catch((error: unknown) => {
+        await this.advanceClarify(projectId, project, record, store).catch((error: unknown) => {
           console.error(`Reconciling ${record.id} failed:`, error)
         })
       } else if (record.status === 'running') {
         await this.advance(projectId, project, record, store).catch((error: unknown) => {
           console.error(`Reconciling ${record.id} failed:`, error)
         })
-      } else if (record.status === 'merged' && mergedBefore.has(record.id)) {
+      } else if (record.status === 'merged') {
+        // Its log is read until it is cleaned up: a request to it is refused (#208).
+        await this.answerRequests(projectId, project, record, store, null).catch(
+          (error: unknown) => {
+            console.error(`Answering the requests of ${record.id} failed:`, error)
+          }
+        )
+        if (!mergedBefore.has(record.id)) continue
         await this.cleanUp(projectId, record, store).catch((error: unknown) => {
           console.error(`Cleaning up ${record.id} failed:`, error)
         })
@@ -848,6 +873,8 @@ export class PairService {
 
       const log = this.options.paths.eventLog(projectId, pairId)
       await ensurePrivateDir(dirname(log))
+      // The team's own folder (#208), readable by you only. It stays when the team ends.
+      await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
       await appendAppEvent(log, 'started', {
         issue: issue.key,
         agents: record.agents.map((agent) => agent.id)
@@ -899,7 +926,7 @@ export class PairService {
             model: agent.model,
             effort: agent.effort
           }),
-          allowedTools: [reportAllowRule(this.options.reportRuntime)]
+          allowedTools: this.allowedTools(roleFile)
         })
         agent.startedAt = now()
         await save({ agents: structuredClone(agents) })
@@ -1004,6 +1031,7 @@ export class PairService {
       if (!agent) throw new Error('The team has no agent.')
       const log = this.options.paths.eventLog(projectId, pairId)
       await ensurePrivateDir(dirname(log))
+      await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
       await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
       const brief = renderBrief(
         roleFile,
@@ -1034,7 +1062,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+        allowedTools: this.allowedTools(roleFile)
       })
       agent.startedAt = now()
       await save({ agents: [agent], status: 'running' })
@@ -1050,13 +1078,16 @@ export class PairService {
    * Moves a team that clarifies its issue on (#206): once its planner
    * reports `planned`, stops its session, keeping the conversation, marks the
    * team done and has the issue list fetched again. Until then there is
-   * nothing to hand off: you answer the planner in its terminal.
+   * nothing to hand off: you answer the planner in its terminal. It has no
+   * agent that leads, so each request to it is refused (#208).
    */
   private async advanceClarify(
     projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     record: PairRecord,
     store: PairStore
   ): Promise<void> {
+    await this.answerRequests(projectId, project, record, store, null)
     const sessions = this.options.sessions()
     const steps = decideClarify({
       events: this.options.events(projectId, record.id),
@@ -1103,6 +1134,13 @@ export class PairService {
     const cached = this.pullRequests.get(record.id)
     let state = await this.teamState(projectId, project, record, record.branch, now)
     let decision = decideTeam(state)
+    // Requests first (#208), before GitHub is asked anything, so the request
+    // command's wait is short. A start changes the team: it is read again.
+    if (await this.answerRequests(projectId, project, record, store, { state, decision })) {
+      const latest = store.get(record.id) ?? record
+      state = await this.teamState(projectId, project, latest, record.branch, now)
+      decision = decideTeam(state)
+    }
     if (decision.lookUpPullRequest && (!cached || now - cached.at >= PULL_REQUEST_RECHECK_MS)) {
       const answer: PullRequestFact = await this.options.forge
         .findPullRequest({ owner: record.repo.owner, name: record.repo.name }, record.branch)
@@ -1361,6 +1399,142 @@ export class PairService {
   }
 
   /**
+   * Answers a team's requests (#208): decideRequests says what, this carries
+   * out what it accepts and writes every answer to the log, `request-done`
+   * or `request-refused`, so each request is answered once, also across a
+   * restart of the app. A team that builds its issue gives `path`, what
+   * decideTeam says of it at the start of its run. A team that clarifies its
+   * issue, or a merged one, gives none: it has no agent that leads, or does
+   * not run, so each request to it is refused. Returns whether the team's
+   * record changed.
+   */
+  private async answerRequests(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    path: { state: TeamState; decision: TeamDecision } | null
+  ): Promise<boolean> {
+    const events = path?.state.events ?? this.options.events(projectId, record.id)
+    if (!events.some((event) => event.kind === 'agent' && event.line.type === 'request')) {
+      return false
+    }
+    const roles = this.options.roles()
+    const title = (name: string): string =>
+      roles.find((candidate) => candidate.name === name)?.title ?? name
+    const stepRoles: Partial<Record<RequestStep, string>> = {}
+    for (const step of REQUEST_STEPS) {
+      const role = stepRole(roles, project.settings.rolesOn, step)
+      if (role) stepRoles[step] = role.title
+    }
+    const answers = decideRequests({
+      running: record.status === 'running',
+      agents: (path?.state.agents ?? this.agentFacts(record)).map((agent) => ({
+        ...agent,
+        title: title(agent.role)
+      })),
+      events,
+      stepRoles,
+      reached: path?.decision.reached ?? { review: false, after: false },
+      sessionsKnown: this.options.sessions() !== null,
+      now: (this.options.now ?? Date.now)()
+    })
+    const log = this.options.paths.eventLog(projectId, record.id)
+    let changed = false
+    for (const answer of answers) {
+      // In case writing the answer fails: in this run of the app, never twice.
+      const key = `${record.id} ${answer.source}>answer`
+      if (this.typed.has(key)) continue
+      let result: { done: RequestDone } | { refused: string }
+      if (answer.type === 'refuse') {
+        result = { refused: answer.reason }
+      } else if (!path) {
+        // Only a team that builds its issue has an agent that leads it (#211).
+        continue
+      } else {
+        result = await this.carryOutRequest(projectId, project, record, store, answer, path).catch(
+          (error: unknown) => ({
+            refused: `Could not start the ${answer.step} step: ${error instanceof Error ? error.message : String(error)}`
+          })
+        )
+      }
+      this.typed.add(key)
+      if (answer.type === 'start') changed = true
+      if ('refused' in result) {
+        await appendAppEvent(log, 'request-refused', {
+          request: answer.source,
+          reason: result.refused
+        })
+      } else {
+        await appendAppEvent(log, 'request-done', { ...result.done })
+      }
+    }
+    if (changed) this.options.onChange(projectId)
+    return changed
+  }
+
+  /**
+   * Carries out a request decideRequests accepted (#208). A start adds the
+   * role the project has on at the step to the team when it has no agent
+   * there, then starts the agent with its brief and the step's first prompt,
+   * on the project's model, effort and checkout. Bringing an agent back
+   * resumes its session if it is stopped; the line that tells it so is a
+   * hand-off of decideTeam. A skip is only recorded.
+   */
+  private async carryOutRequest(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    answer: Exclude<RequestAnswer, { type: 'refuse' }>,
+    path: { state: TeamState; decision: TeamDecision }
+  ): Promise<{ done: RequestDone } | { refused: string }> {
+    if (answer.type === 'skip') return { done: requestDone(answer, null) }
+    if (answer.type === 'bring-back') {
+      if (answer.stopped && this.options.resume) {
+        // If it does not resume, the hand-off says the session is stopped.
+        await this.options.resume(projectId, answer.sessionId).catch(() => {})
+      }
+      return { done: requestDone(answer, null) }
+    }
+    const { state, decision } = path
+    let current = store.get(record.id) ?? record
+    let agent = current.agents.find((candidate) => candidate.id === answer.agentId)
+    if (!agent) {
+      ;({ current, agent } = await this.addStepAgent(
+        projectId,
+        project,
+        current,
+        store,
+        answer.step
+      ))
+    }
+    const name = agent.role
+    const roleFile = this.options.roles().find((candidate) => candidate.name === name)
+    if (!roleFile) return { refused: `The role ${name} is not loaded.` }
+    const kickoff = stepKickoff(
+      answer.step,
+      record.issueKey,
+      decision.reported,
+      state.agents.some((candidate) => candidate.approvalCounts)
+    )
+    if (kickoff === null) return { refused: `The turn of the ${answer.step} step has not come.` }
+    const started = await this.startFromBrief(
+      projectId,
+      project,
+      current,
+      agent,
+      roleFile,
+      store,
+      state,
+      decision.reported,
+      kickoff
+    )
+    if ('refused' in started) return started
+    return { done: requestDone(answer, { id: agent.id, title: roleFile.title }) }
+  }
+
+  /**
    * Restarts an agent whose session stopped or is gone (design section 11): a
    * stopped session is attached to, which resumes it with its conversation; a
    * removed one is started fresh with the same brief and a kickoff that tells
@@ -1403,20 +1577,73 @@ export class PairService {
     }
 
     // Removed: start it again with the same brief.
-    const now = (this.options.now ?? Date.now)()
     const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
     if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
     // A planner alone on its issue has no checkout or pull request (#206).
     if (isClarify(record) || !record.branch || !record.slot) {
-      return this.restartPlanner(projectId, project, record, agent, roleFile, store, null)
+      return this.restartPlanner(projectId, project, record, agent, roleFile, store)
     }
-    const log = this.options.paths.eventLog(projectId, record.id)
+    const now = (this.options.now ?? Date.now)()
     const state = await this.teamState(projectId, project, record, record.branch, now)
     const pr = decideTeam(state).reported
-    // A planner brought into the team at its round limit (#207) has no checkout of its own either.
+    const started = await this.startFromBrief(
+      projectId,
+      project,
+      record,
+      agent,
+      roleFile,
+      store,
+      state,
+      pr,
+      restartKickoff(record.issueKey, pr)
+    )
+    if ('refused' in started) return refuse(started.refused)
+    const log = this.options.paths.eventLog(projectId, record.id)
+    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId: started.sessionId }).catch(
+      () => {}
+    )
+    this.options.onChange(projectId)
+    return { restarted: true, how: 'started' }
+  }
+
+  /**
+   * Starts the session of an agent of a team that builds its issue, with its
+   * brief as filled in now and this first prompt, and keeps the session on
+   * the agent in the team's record. For Restart of an agent whose session was
+   * removed, and for a step a request of the team's lead starts (#208). By
+   * step (#198): an agent at before gets its brief for an issue and reads the
+   * repo's own folder (#207), an agent at review the reviewer's values, an
+   * agent at after the librarian's (#217), every other the worker's, told
+   * who reviews from its own team. A role at the lead step is given the
+   * request command too. Refused for review or after with no pull request.
+   */
+  private async startFromBrief(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    agent: PairRecord['agents'][number],
+    roleFile: LoadedRole,
+    store: PairStore,
+    state: TeamState,
+    pr: number | null,
+    kickoff: string
+  ): Promise<{ sessionId: string } | { refused: string }> {
     if (roleFile.step === 'before') {
-      return this.restartPlanner(projectId, project, record, agent, roleFile, store, pr)
+      const sessionId = await this.startPlannerSession(
+        projectId,
+        project,
+        record,
+        agent,
+        roleFile,
+        store,
+        kickoff
+      )
+      return { sessionId }
     }
+    if (!record.branch || !record.slot) return { refused: 'This team has no checkout.' }
+    const now = (this.options.now ?? Date.now)()
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const identity = { log, agent: agent.id, role: agent.role, token: agent.token }
     const context = {
       issue: {
         key: record.issueKey,
@@ -1431,22 +1658,14 @@ export class PairService {
       },
       checkout: record.slot.path,
       branch: record.branch,
-      report: reportCommandLine(this.options.reportRuntime, {
-        log,
-        agent: agent.id,
-        role: agent.role,
-        token: agent.token
-      }),
+      report: reportCommandLine(this.options.reportRuntime, identity),
       maxRounds: project.settings.maxRounds,
       planning: state.beforeStepOn
     }
-    // By step (#198): an agent at review gets the reviewer's values, an agent
-    // at after the librarian's (#217), every other the worker's, told who
-    // reviews from its own team.
     const reviewed = state.agents.some((candidate) => candidate.step === 'review')
     let values: Record<string, string>
     if (roleFile.step === 'after') {
-      if (pr === null) return refuse('No pull request has been reported for it to file in.')
+      if (pr === null) return { refused: 'No pull request has been reported for it to file in.' }
       values = librarianValues({
         ...context,
         pr,
@@ -1455,7 +1674,7 @@ export class PairService {
         wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
       })
     } else if (roleFile.step === 'review') {
-      if (pr === null) return refuse('No pull request has been reported for it to review.')
+      if (pr === null) return { refused: 'No pull request has been reported for it to review.' }
       const review = await this.reviewIdentity(project.settings)
       values = reviewerValues({
         ...context,
@@ -1467,6 +1686,9 @@ export class PairService {
       })
     } else {
       values = workerValues({ ...context, reviewed })
+    }
+    if (roleFile.step === 'lead') {
+      values = { ...values, request: requestCommandLine(this.options.reportRuntime, identity) }
     }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
     // The project's more skills as they are now (#196), and the wikis (#214).
@@ -1488,14 +1710,14 @@ export class PairService {
     const sessionId = await this.options.runner.start({
       name: agent.sessionName,
       cwd: project.baseFolder,
-      kickoff: restartKickoff(record.issueKey, pr),
+      kickoff,
       ...roleStartOptions({
         briefFile,
         skillsDir: this.options.skillsDir,
         model: agent.model,
         effort: agent.effort
       }),
-      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      allowedTools: this.allowedTools(roleFile)
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -1504,15 +1726,13 @@ export class PairService {
         candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now } : candidate
       )
     })
-    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
-    this.options.onChange(projectId)
-    return { restarted: true, how: 'started' }
+    return { sessionId }
   }
 
   /**
-   * Starts a removed planner again: in a team that clarifies its issue
-   * (#206), with a kickoff to go on clarifying it, and in a team that builds
-   * it (#207), with the kickoff of any agent started again there.
+   * Starts a removed planner of a team that clarifies its issue (#206) again,
+   * with a kickoff to go on clarifying it. One brought into a team that
+   * builds its issue (#207) is started again by `startFromBrief`.
    */
   private async restartPlanner(
     projectId: string,
@@ -1520,12 +1740,8 @@ export class PairService {
     record: PairRecord,
     agent: PairRecord['agents'][number],
     roleFile: LoadedRole,
-    store: PairStore,
-    pr: number | null
+    store: PairStore
   ): Promise<RestartResult> {
-    const kickoff = isClarify(record)
-      ? clarifyRestartKickoff(record.issueKey)
-      : restartKickoff(record.issueKey, pr)
     const sessionId = await this.startPlannerSession(
       projectId,
       project,
@@ -1533,7 +1749,7 @@ export class PairService {
       agent,
       roleFile,
       store,
-      kickoff
+      clarifyRestartKickoff(record.issueKey)
     )
     const log = this.options.paths.eventLog(projectId, record.id)
     await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
@@ -1593,7 +1809,7 @@ export class PairService {
         model: agent.model,
         effort: agent.effort
       }),
-      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      allowedTools: this.allowedTools(roleFile)
     })
     const latest = store.get(record.id) ?? record
     await store.put({
@@ -1653,34 +1869,8 @@ export class PairService {
     const roles = this.options.roles()
     let current = store.get(record.id) ?? record
     let agent = current.agents.find((candidate) => candidate.id === plan.agentId)
-    if (!agent) {
-      const role = clarifyAssignment({
-        roles,
-        rolesOn: project.settings.rolesOn,
-        roleModels: project.settings.roleModels,
-        roleEfforts: project.settings.roleEfforts
-      })?.roles[0]
-      if (!role) throw new Error('no role in this project plans issues')
-      const part = repoPart(
-        projectId,
-        record.repo.name,
-        project.repos.map((candidate) => candidate.name)
-      )
-      agent = {
-        id: agentId(role.role, 1),
-        role: role.role,
-        model: role.model,
-        effort: role.effort,
-        sessionName: pairSessionName(projectId, part, record.issueNumber, role.role),
-        sessionId: null,
-        startedAt: null,
-        token: newToken()
-      }
-      current = { ...current, agents: [...current.agents, agent] }
-      // Saved before its session starts, so its reports are checked against it.
-      await store.put(current)
-      this.options.onChange(projectId)
-    }
+    if (!agent)
+      ({ current, agent } = await this.addStepAgent(projectId, project, record, store, 'before'))
     const name = agent.role
     const roleFile = roles.find((candidate) => candidate.name === name)
     if (!roleFile) throw new Error(`the role ${name} is not loaded`)
@@ -1696,6 +1886,44 @@ export class PairService {
     this.typed.add(key)
     await appendAppEvent(log, 'planning-started', { ...details, agent: agent.id }, () => begun)
     this.options.onChange(projectId)
+  }
+
+  /**
+   * Adds the role the project has on at a step to a running team, as one
+   * more agent (#207, #208): `<role>-1`, with a fresh token, on the model and
+   * effort the project or its role file gives. Saved before its session
+   * starts, so its reports are checked against it.
+   */
+  private async addStepAgent(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    step: RequestStep
+  ): Promise<{ current: PairRecord; agent: PairRecord['agents'][number] }> {
+    const { settings } = project
+    const role = stepRole(this.options.roles(), settings.rolesOn, step)
+    if (!role) throw new Error(`no role in this project is on at the ${step} step`)
+    const part = repoPart(
+      projectId,
+      record.repo.name,
+      project.repos.map((candidate) => candidate.name)
+    )
+    const agent: PairRecord['agents'][number] = {
+      id: agentId(role.name, 1),
+      role: role.name,
+      model: chooseModel({ project: settings.roleModels[role.name], roleFile: role.model }),
+      effort: chooseEffort({ project: settings.roleEfforts[role.name], roleFile: role.effort }),
+      sessionName: pairSessionName(projectId, part, record.issueNumber, role.name),
+      sessionId: null,
+      startedAt: null,
+      token: newToken()
+    }
+    const latest = store.get(record.id) ?? record
+    const current = { ...latest, agents: [...latest.agents, agent] }
+    await store.put(current)
+    this.options.onChange(projectId)
+    return { current, agent }
   }
 
   /**
@@ -1753,7 +1981,9 @@ export class PairService {
         model: request.choice.model,
         effort: request.choice.effort
       }),
-      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      allowedTools: this.allowedTools(
+        this.options.roles().find((candidate) => candidate.name === agent.role)
+      )
     })
     const now = (this.options.now ?? Date.now)()
     const latest = store.get(record.id) ?? record
@@ -1964,20 +2194,7 @@ export class PairService {
     const cached = this.pullRequests.get(record.id)
     return {
       branch,
-      agents: record.agents.map((agent) => {
-        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
-        // Facts are read by name on every run, so a team keeps its roles (#198).
-        const facts = roles.find((candidate) => candidate.name === agent.role)
-        return {
-          id: agent.id,
-          role: agent.role,
-          step: facts?.step ?? null,
-          approvalCounts: facts?.approvalCounts ?? false,
-          sessionId: agent.sessionId,
-          startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
-          session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
-        }
-      }),
+      agents: this.agentFacts(record),
       events: this.options.events(projectId, record.id),
       maxRounds: project.settings.maxRounds,
       review: await this.reviewIdentity(project.settings),
@@ -1995,6 +2212,26 @@ export class PairService {
       // As the project has it now: switching it on at the round limit starts the round (#207).
       beforeStepOn: clarifyRole(roles, project.settings.rolesOn) !== null
     }
+  }
+
+  /** What decideTeam and the requests (#208) read about a team's agents. */
+  private agentFacts(record: PairRecord): TeamAgentFacts[] {
+    const roles = this.options.roles()
+    const sessions = this.options.sessions()
+    return record.agents.map((agent) => {
+      const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+      // Facts are read by name on every run, so a team keeps its roles (#198).
+      const facts = roles.find((candidate) => candidate.name === agent.role)
+      return {
+        id: agent.id,
+        role: agent.role,
+        step: facts?.step ?? null,
+        approvalCounts: facts?.approvalCounts ?? false,
+        sessionId: agent.sessionId,
+        startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
+        session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
+      }
+    })
   }
 
   /** Who approves a pair's pull request (#197), from the project's settings as they are now. */
@@ -2280,7 +2517,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+        allowedTools: this.allowedTools(roleFile)
       })
       const latest = store.get(record.id) ?? current
       await store.put({
@@ -2362,7 +2599,7 @@ export class PairService {
           model: agent.model,
           effort: agent.effort
         }),
-        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+        allowedTools: this.allowedTools(roleFile)
       })
       const latest = store.get(record.id) ?? current
       await store.put({
@@ -2374,6 +2611,17 @@ export class PairService {
       await appendAppEvent(log, 'after-step-started', { agent: agent.id, pr: start.pr })
       this.options.onChange(projectId)
     }
+  }
+
+  /**
+   * The tools a team's agent runs with no permission prompt: the report
+   * command, and for a role at the lead step the request command too (#208).
+   */
+  private allowedTools(role: Pick<LoadedRole, 'step'> | undefined): string[] {
+    const runtime = this.options.reportRuntime
+    return role?.step === 'lead'
+      ? [reportAllowRule(runtime), requestAllowRule(runtime)]
+      : [reportAllowRule(runtime)]
   }
 
   /**
