@@ -9,7 +9,9 @@ updated: 2026-12-15
 Everything the app keeps lives in its data folder, under Electron's user data
 folder: `~/Library/Application Support/Hecaton/` on macOS. Nothing is written
 into a project except the worktrees in `.claude/worktrees/` and one line in
-the repo's local git exclude file that hides them (design section 10).
+the repo's local git exclude file that hides them, as
+[`docs/design.md`](../design.md#10-checkout-slots), section 10, says until
+#266 moves it.
 
 **Two data folders (#71).** The installed app uses `Hecaton/`. A run from the
 source folder, such as `npm run dev`, uses its own, `Hecaton Dev/`, next to
@@ -88,8 +90,6 @@ Nothing yet.
 - Only the role that leads an issue can send an answer, with the request
   command. No built-in role leads yet, and your own roles cannot have a
   step, so no team writes message files until the taskmaster comes (#211).
-- `projects.json` is set aside by its own code in `ProjectStore.load`, not by
-  `readJsonOrSetAside`. The rule is the same.
 - A value that does not fit is not always a broken file: the agent bar's
   choices and the wiki folder read a bad value as Default
   ([[project-settings]]), and `layout.json` keeps its widths within the
@@ -97,4 +97,11 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#289): `ProjectStore.load` (`src/main/projects/store.ts:161`)
+  sets a broken `projects.json` aside with its own copy of what
+  `readJsonOrSetAside` does, so a change to the rule is made in both. Two
+  copies, so nothing is filed.
+- 2026-12-15 (#289): `logsDir` in `appPaths`
+  (`src/main/platform/paths.ts:61`) names `logs/`, which nothing writes.
+- 2026-12-15 (#289): the opening comment of `src/main/pairs/messages.ts`
+  runs to 82 characters on line 4, past the 80 it wraps at.

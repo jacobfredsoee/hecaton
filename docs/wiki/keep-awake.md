@@ -82,4 +82,6 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#289): line 7 of the opening comment of
+  `src/main/keep-awake/service.ts` is the one word "atomically.", left from
+  a rewrap.

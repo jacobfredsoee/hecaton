@@ -100,4 +100,7 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#289): the opening comments run past their width. Line 2 of
+  `src/shared/team-status.ts` is 110 characters, past Prettier's
+  `printWidth` of 100, which Prettier does not wrap in comments, and line 2
+  of `src/main/pairs/team-status.ts` is 85, past the 80 it wraps at.

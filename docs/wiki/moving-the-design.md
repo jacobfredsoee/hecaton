@@ -53,6 +53,12 @@ the search above finds them.
 
 ## Decisions
 
+- 2026-12-15 (#265): when the map sends a fact to one page and another page
+  already holds that topic, the fact goes onto the page that holds it, and
+  the map row names both pages, so one fact has one place. #265 put what a
+  team record holds on [[team-records]], which #286 added while the part was
+  open, not on [[data-on-disk]] as the map said. Ruled out: keeping it on the
+  map's page too, which put one fact in two places.
 - 2026-12-15 (#265): where a new link makes a line of `docs/design.md` run
   past the wrap width, that one line is split in two and the rest of its
   paragraph is left as it is, so the diff stays in the lines the part
@@ -77,7 +83,8 @@ the search above finds them.
 - A page that lands on `main` while a part is open can cite the section that
   part moves, and git merges it with no conflict. During #264, #282's
   "Shipped skill" glossary row and #284's [[agent-start]] both cited
-  section 4. Search `docs/wiki/` again after updating the branch from `main`.
+  section 4, and during #265, #286's [[team-records]] cited section 6.
+  Search `docs/wiki/` again after updating the branch from `main`.
 - A section's paragraph names are the bold words that open each paragraph, as
   they were on 2026-12-15. The map uses them to name a part.
 
@@ -87,3 +94,6 @@ the search above finds them.
   past the wrap width, where "(section 4)" became a link to a `claude-code-*`
   page. Prettier keeps prose as it is, so `format:check` passes. They can be
   rewrapped when #268 moves section 9.
+- 2026-12-15 (#289): the lines #265 split in `docs/design.md` leave short
+  tails, such as "really" in section 16 and "the" in section 11. They go
+  when those sections move.

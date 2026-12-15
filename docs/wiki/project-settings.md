@@ -95,16 +95,24 @@ own skills. The row says "Skills of the role: grill-me, tdd", or "none".
 - More skills for a role that is off, or whose file is gone, are kept.
 
 Under the rows, each file in your roles folder that is not a valid role is
-listed with its reason, and **Open roles folder** shows the folder.
+listed with its reason, and **Open roles folder** shows the folder. The
+dialog reads the rows when it opens.
 
-**Merge gates (#197, decision 29).** Above Roles, a switch per gate:
-Approved, Checks, Blockers and Main healthy, each a checkbox with the role
-`switch`. Under each, what off means, which is also its description for a
-screen reader, such as "Off: checks are not waited for. A conflict still
-stops the merge." The part ends with "Gate switches apply at once, also to
-teams that are running.": the reconciler reads them on every run. The gates
-themselves are in [`docs/design.md`](../design.md#15-merging), section 15,
-until #266 moves them.
+**Merge gates (#197, decision 29).** Above Roles, a switch per gate, each a
+checkbox with the role `switch`, saved with **Save** like the other settings.
+Under each, what off means, which is also its description for a screen
+reader:
+
+- Approved: "Off: a pull request can merge without an approval, also while a
+  reviewer still reviews it or has asked for changes."
+- Checks: "Off: checks are not waited for. A conflict still stops the merge."
+- Blockers: "Off: open "Blocked by" issues do not stop the merge."
+- Main healthy: "Off: the default branch's latest run is not looked at."
+
+The part ends with "Gate switches apply at once, also to teams that are
+running.": the reconciler reads them on every run. The gates themselves are
+in [`docs/design.md`](../design.md#15-merging), section 15, until #266 moves
+them.
 
 **Auto-merge by default is not offered** when the Approved gate is on and a
 new team would have nobody whose approval counts ([[approval]]). It is then
@@ -149,11 +157,12 @@ Generalist's key. A role's choice is kept while the role is off.
 
 ## Gotchas
 
-- `projects.json` accepts up to 20 teams at once and 20 review rounds, but
-  the dialog allows 8 and 10: a hand edit can go past them.
 - The settings in the file are read with their defaults filled in, and the
   file is only written again on a change.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#289): `settingsSchema` in `src/main/projects/store.ts`
+  accepts up to 20 teams at once and 20 review rounds from `projects.json`,
+  but `checkSettings` in `src/main/projects/settings.ts` allows 8 and 10: a
+  hand edit can go past them.
