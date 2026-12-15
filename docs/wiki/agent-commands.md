@@ -15,7 +15,7 @@ These are the agent commands ([[glossary]]):
   a step, or to give another agent its answer (#209), then waits for the
   app's answer;
 - the status command, `hecaton-status` (#210): reads where the team's issue
-  stands;
+  stands, from the team's status file ([[status-command]]);
 - the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
 
 What each one does, its flags and the lines it writes are in section 12 of

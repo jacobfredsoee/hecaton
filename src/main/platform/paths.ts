@@ -1,5 +1,5 @@
-// Where the app keeps its data: design section 6. Everything lives under the
-// user data folder (~/Library/Application Support/Hecaton on macOS).
+// Where the app keeps its data: docs/wiki/data-on-disk.md. Everything lives
+// under the user data folder (~/Library/Application Support/Hecaton on macOS).
 
 import { join } from 'node:path'
 import { TEAM_STATUS_FILE } from '../../shared/team-status'

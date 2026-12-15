@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Gate, GateName } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
-import { describePair, UNLISTED_GRACE_MS, type DescribeAgent, type DescribeMerge } from './describe'
+import {
+  describePair,
+  pastGrace,
+  UNLISTED_GRACE_MS,
+  type DescribeAgent,
+  type DescribeMerge
+} from './describe'
 
 const STARTED = Date.UTC(2026, 11, 11, 18, 0, 0)
 const NOW = STARTED + 5 * 60_000
@@ -1029,5 +1035,25 @@ describe('describePair: answers (#209)', () => {
     expect(JSON.stringify(d.timeline)).not.toContain('dates.ts')
     // The question stands until the worker reports again.
     expect(d.agents.find((agent) => agent.id === 'worker-1')?.state.kind).toBe('needs-you')
+  })
+})
+
+describe('pastGrace', () => {
+  it('counts a session with no start time as gone', () => {
+    expect(pastGrace(null, NOW)).toBe(true)
+  })
+
+  it('counts a session just started as not gone yet', () => {
+    expect(pastGrace(STARTED, STARTED)).toBe(false)
+    expect(pastGrace(STARTED, STARTED + UNLISTED_GRACE_MS - 1)).toBe(false)
+  })
+
+  it('counts a session missing for the whole grace as gone', () => {
+    expect(pastGrace(STARTED, STARTED + UNLISTED_GRACE_MS)).toBe(true)
+  })
+
+  it('counts a session missing for longer than the grace as gone', () => {
+    expect(pastGrace(STARTED, STARTED + UNLISTED_GRACE_MS + 1)).toBe(true)
+    expect(pastGrace(STARTED, NOW)).toBe(true)
   })
 })

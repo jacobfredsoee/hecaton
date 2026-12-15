@@ -11,6 +11,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | --- | --- |
 | Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
+| Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
@@ -18,6 +19,9 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[testing]]. |
 | Session | One Claude Code background session, started and owned by the app. |
+| Unlisted session | An agent's session that the app started, by its id, and that the session list does not have. The list includes stopped sessions, so the session was removed, has died, or was started a moment ago. See [[agent-session-state]]. |
+| Grace | How long an unlisted session counts as just started: `UNLISTED_GRACE_MS`, 45 seconds from its start. `pastGrace` says when it is over. See [[agent-session-state]]. |
+| Gone | An unlisted session past the grace. The window's agent state calls it `vanished`, and shows it as "session gone". See [[agent-session-state]]. |
 | Session marker | An environment variable that marks a process as running inside a Claude Code session, such as `CLAUDECODE` or any `CLAUDE_CODE_*`. The app removes them before it runs `claude`. See [[claude-code-sessions]]. |
 | Hand check | A check of how the real Claude Code behaves, made by hand with throwaway `hecaton-probe-*` sessions, as `CLAUDE.md` says. What it finds goes on the `claude-code-*` page it belongs to, with the Claude Code version and the date. |
 | Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
@@ -26,11 +30,12 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per team where agents and the app record what happened. |
+| Status file | A team's `status.json` in its folder: where its issue stands, written by the app for the status command. See [[status-command]]. |
 | Agent command | A command the app gives a session to run, built from `src/cli/`: the report, request, status and chat-name commands. They share one opening. See [[agent-commands]]. |
 | Mistake of shape | Arguments an agent command cannot take: a flag missing or unknown, or a value of the wrong form. The command says what to fix, writes nothing and exits 2. See [[agent-commands]]. |
 | Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
 | Gate | A condition that must hold before a merge. |
-| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |
+| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). See [[project-settings]]. |
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |

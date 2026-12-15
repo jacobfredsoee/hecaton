@@ -32,12 +32,12 @@ its line.
 | 4 | The report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules | [`claude-code-permissions.md`](wiki/claude-code-permissions.md) | Moved (#264) |
 | 4 | The app's skills as a plugin folder | [`claude-code-plugins.md`](wiki/claude-code-plugins.md) | Moved (#264) |
 | 4 | Not verified | Gotchas on [`claude-code-sessions.md`](wiki/claude-code-sessions.md), where both belong | Moved (#264) |
-| [5](#5-architecture) | Modules and rules | `architecture.md` | Not moved yet (#265) |
-| 5, 6 | Keep awake | `keep-awake.md` | Not moved yet (#265) |
-| [6](#6-data-on-disk) | Data folders and files | `data-on-disk.md` | Not moved yet (#265) |
-| 6 | After a restart, after a reload | `restart-and-reload.md` | Not moved yet (#265) |
-| 6 | The team's status file | `status-command.md` | Not moved yet (#265) |
-| 6 | Per-project settings, the agent bar's choices, the wiki folder | `project-settings.md` | Not moved yet (#265) |
+| [5](#5-architecture) | Modules and rules | [`architecture.md`](wiki/architecture.md) | Moved (#265) |
+| 5, 6 | Keep awake, keep awake across a restart | [`keep-awake.md`](wiki/keep-awake.md) | Moved (#265) |
+| [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md), and the team records in [`team-records.md`](wiki/team-records.md) | Moved (#265) |
+| 6 | After a restart, after a reload | [`restart-and-reload.md`](wiki/restart-and-reload.md) | Moved (#265) |
+| 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
+| 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
 | [7](#7-projects-and-repos) | All of it | `projects-and-repos.md` | Not moved yet (#266) |
 | [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | `issue-list.md` | Not moved yet (#266) |
 | 8 | "Blocked by" lines, start when unblocked | `blocked-by.md` | Not moved yet (#266) |
@@ -120,347 +120,17 @@ Moved to six pages of the wiki:
 
 ## 5. Architecture
 
-Electron has two sides. The **main process** does all the work. The **window**
-(renderer) only draws and sends user actions.
-
-```
-+---------------------- main process ----------------------+
-|  projects   forge(gh)   sessions(claude)   checkouts(git)|
-|      \          |             |                 /        |
-|       +------ pairs: reconciler + gates -------+         |
-|                      |            |                      |
-|                 event log      terminals (pty)           |
-+----------------------|-- typed IPC --|-------------------+
-                       |               |
-+---------------------- window ----------------------------+
-|  project tabs | agents | terminal + strip | issues       |
-+----------------------------------------------------------+
-```
-
-**Modules in the main process**
-
-| Module | Responsibility |
-| --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, paths, the login-shell environment, keeping the Mac awake, the menu bar's shape on each system. |
-| `projects` | The project registry, repo discovery, per-project settings. |
-| `forge` | Interface `Forge` for issues, pull requests, checks, reviews, merging. One implementation: `GhCliForge`. |
-| `sessions` | Interface `SessionRunner` to start, list, attach to, stop and remove sessions. One implementation: `ClaudeBackgroundRunner`. |
-| `checkouts` | Checkout slots: create, prepare for an issue, release. |
-| `events` | The event log: the report command, reading, following. |
-| `roles` | Role files: loading the built-in roles and your own, and filling in briefs. |
-| `pairs` | Pair records, the reconciler, gates, hand-offs, merge, cleanup. |
-| `keep-awake` | The keep-awake toggle (#114): whether its process runs, and what is kept in `keep-awake.json`. |
-| `appearance` | Light or dark (#157): the one choice that View > Appearance and the switch in the agent bar (#163) set, kept in `appearance.json`, and the app's menu. |
-| `ipc` | The typed contract between main process and window. |
-
-**Rules**
-
-- `forge`, `sessions` and `platform` are interfaces with a fake implementation
-  for tests. Nothing outside `platform` spawns a process.
-- Commands are run with an argument array, never through a shell string.
-- The reconciler is idempotent: it looks at recorded state, the event log, the
-  session list and GitHub, and takes the next step. Running it twice does
-  nothing extra. That is what makes restart recovery work.
-- The window holds no truth. It renders what the main process sends.
-
-**Keep awake (#114).** With the toggle on ([section 16](#16-the-window)),
-`platform` starts `caffeinate -i -w <the app's process id>`, found on the
-command PATH, with an argument array, and nothing else starts or stops it. `-i` stops the Mac from
-going to sleep when it is idle; the display can still turn off and lock. `-w`
-makes it end by itself when the app's process ends, so a crash or a forced
-quit never leaves the Mac kept awake. Off, or on a normal quit, the app stops
-it. `KeepAwakeService` in `keep-awake` holds the state: it reports on only
-once the process runs, and when the process ends without being stopped, the
-toggle turns off. The window sends on or off and draws what comes back.
+Moved to two pages of the wiki: [`architecture.md`](wiki/architecture.md) and
+[`keep-awake.md`](wiki/keep-awake.md).
 
 ## 6. Data on disk
 
-Everything lives under Electron's user data folder
-(`~/Library/Application Support/Hecaton/` on macOS). Nothing is written into a
-project except worktrees and one local git exclude line
-([section 10](#10-checkout-slots)).
-
-**Two data folders.** The installed app uses `Hecaton/`. A run from the source
-folder (`npm run dev`, or Electron started on the project folder) uses its own,
-`Hecaton Dev/`, set before anything reads it (#71). So while the installed app
-runs agents that build Hecaton itself, a run started from the source never
-sees its projects or pairs, and never takes its single-instance lock, which is
-per data folder. A folder given with `--user-data-dir` always wins, as the
-end-to-end tests do.
-
-| Path | Content |
-| --- | --- |
-| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type and per role (#113, #201), per project. The order of `projects` is the tab order (#183): a new project is added at the end, and removing one leaves the others in their order. |
-| `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
-| `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
-| `appearance.json` | The window's appearance from View > Appearance (#157) or the switch under Keep awake (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
-| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. A team that clarifies its issue (#206) is a record too: its assignment is the one role at the before step with checkout `none`, with no slot, no branch and auto-merge off, and its one agent `planner-1` with its session and token. A new team on an issue replaces its earlier failed or stopped records; a done or merged one stays, so Done keeps it. |
-| `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
-| `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started from the agent bar with a role (#201), built-in or yours, and those started with your own roles before it: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, the name you gave it (#115), and, for a chat started since #144, the key of its name file and the name it gave itself, kept apart from yours. And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
-| `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
-| `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
-| `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started from the agent bar with a role (#201), and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
-| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, with its `messages/` folder (#209), readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here too. It stays when the team ends, as its event log does. |
-| `teams/<project-id>/<pair-id>/messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer from one agent of the team to another's question, such as `001-taskmaster-1-to-worker-1.md`. Numbered per team from `001`, after the answers the log says were saved. It holds who it is from and to, with their roles, the time of the request that sent it and the question it answers, each on a line of its own, then a `---` line and the text as the agent gave it. The app writes it once, readable by you only, and never changes it; it stays when the team ends ([section 11](#11-pair-lifecycle)). |
-| `teams/<project-id>/<pair-id>/status.json` | Where the team's issue stands (#210), for the status command ([section 12](#12-event-log-and-the-report-command)): what the window shows of the team, written by the app, readable by you only (`0600`). See "The team's status file" below. |
-| `roles/` | Your own role files. |
-| `logs/` | The app's own log. |
-
-Files are created with mode `0600`. Review tokens are never stored: a project
-setting holds the path to a token file.
-
-Every JSON file is written atomically: to a temporary file, then renamed over
-the old one. A JSON file that cannot be read when the app starts is moved
-aside to `<file>.broken-<time>` and reported, never silently replaced. The app
-then starts with an empty one.
-
-**After a restart** nothing is lost. Quitting the app stops no session. On
-start the app loads the projects and pair records, lists the sessions, reads
-each pair's event log from the start, and the reconciler goes on: a hand-off
-with a `handoff-delivered` event is not delivered again. Terminals attach again
-when an agent's project is selected. That can happen before the window has
-loaded, so the main process holds its events for the window until the page has
-loaded and then sends them in order: a terminal attached at start keeps its
-first output (#92). The window then keeps each terminal's output until it has
-made that terminal's xterm, and writes it there. A terminal whose command ended
-meanwhile keeps its output too, followed by its exit line; the window keeps
-that for the 20 most recently ended terminals that have no xterm yet (#97). So
-a program that prints once and never draws again still shows what it printed
-when the window loaded after it.
-
-**After a reload of the window** (View > Reload) the window's xterms are gone,
-but the terminals and their programs are not, and a program is not told to
-draw again: the terminal keeps its size. So the main process keeps each
-terminal's latest output, at least half a MiB of characters, and the window
-asks for it whenever it makes a terminal's xterm and writes it first (#118).
-What is kept starts a line or an escape sequence, never inside one. Before it
-go the modes the program set in output no longer kept, such as bracketed
-paste, the alternate screen and mouse reports, so keys and pastes still reach
-the program as it expects. Each `terminal.data` event carries where its output
-starts in everything the terminal printed, so output that is in the replay and
-also comes as an event, such as output held while the page loaded, is written
-once. A terminal that is not on screen takes the size its program was last
-given, so the replay draws as the program drew it. A reload keeps no
-development terminal tab: those live in the window only.
-
-A program asks its terminal questions, such as Claude Code's device attributes
-query when it starts, and xterm answers each one it writes. So the replay also
-says how far the terminal's output already went into an xterm: from the replay
-a page's xterm asked for, until that page starts loading again. The new xterm
-drops what it answers while it writes the replay up to there, because the old
-one answered that already, and a stale answer can read as a key (#127). What
-no xterm had yet is answered: a terminal attached before the window first
-loads gets its answers from the first xterm, and so does output held while a
-reloaded page loads.
-
-**Keep awake across a restart (#114).** `keep-awake.json` says what the
-toggle shows, and changes when you turn it on or off, when `caffeinate` ends
-by itself, and when it cannot start. A quit is the exception: it ends the
-process and leaves the file as it is, so a toggle that was on when the app
-quit is turned on again when it starts. The pure `startsOnLaunch` decides,
-from the file and whether the computer can be kept awake.
-
-**The team's status file (#210).** `teams/<project-id>/<pair-id>/status.json`
-holds where the team's issue stands, for the status command that an agent of
-the team runs ([section 12](#12-event-log-and-the-report-command)). It is
-built from the view the window gets for the team, so the two never disagree,
-by the pure `teamStatus` in `src/main/pairs/team-status.ts`:
-
-```json
-{
-  "version": 1,
-  "writtenAt": 1797331715571,
-  "issue": { "key": "fredsoe-io/app#12", "title": "Mirror figure" },
-  "team": { "id": "pair-7", "status": "running", "standing": "in review",
-            "round": { "current": 1, "max": 3 } },
-  "agents": [{ "id": "worker-1", "role": "worker", "step": "build",
-               "state": "waiting for reviewer" }],
-  "question": null,
-  "attention": null,
-  "stuck": null,
-  "pullRequest": { "number": 571, "url": "https://github.com/fredsoe-io/app/pull/571",
-                   "checks": "running", "conflicts": "none" },
-  "gates": [{ "name": "checks", "label": "Checks", "open": false,
-              "reason": "2 checks are still running." }],
-  "hold": null,
-  "events": [{ "time": "...", "agent": "worker-1", "text": "opened PR #571" }]
-}
-```
-
-`standing` is the strip's line (`done` for a done team), `step` the role's
-step, `state` the agent's label in the team's block, `question` the open
-question, `attention` what the reconciler found that needs you, `stuck` the
-stuck gate while the team runs ([section 15](#15-merging)), `gates` the gates
-the project has on, in the merge view's order, or `null` before they are
-read, and `hold` the after step that holds the merge (#217). `events` is the
-team's whole timeline. `checks` and `conflicts` are `null` until read.
-
-The reconciler writes it in each run, for each team that has started: first
-before it types any line, so an agent that a hand-off wakes reads what woke
-it, then at the end of the run. A team that is stopped, marked done after a
-merge, or done clarifying its issue gets it once more, before the change that
-lets its event log go. The file is written whole, to a temporary file renamed
-over it, readable by you only, when what it says changed and at least once a
-minute while the team runs, so `writtenAt` shows the app is alive. A team that
-has ended keeps its last file: the app writes it once after the team ends and
-never again, and a team that ended before the app started is not written. The
-folder is never emptied. A file it cannot write is logged and tried again in
-the next run. The pure `statusWriteDue` decides when.
-
-**Per-project settings**
-
-| Setting | Default |
-| --- | --- |
-| `pairsAtOnce` | `1` |
-| `autoMerge` | `false` |
-| `mergeMethod` | `squash` |
-| `firstPairUsesMainCheckout` | `false` |
-| `reviewAccount` (GitHub login) and `reviewTokenFile` (path) | unset |
-| `hiddenLabels`: issues with one of these labels are left out of the list | `[]`: none (#77) |
-| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned`. With a role at `before` on, reaching it starts a planning round, else the pair stops at the round limit (#207, [section 11](#11-pair-lifecycle)) | `3` |
-| `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
-| `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
-| `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
-| `roleSkills`: more skills for each role in this project, by role name, added to the role's own in its brief (#196) | `{}`: none. Each role has its own skills alone |
-| `gates`: whether each merge gate of [section 15](#15-merging) is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
-| `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214, [section 22](#the-wiki)) | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
-
-The settings panel has a **Roles** part (#195), which took the place of
-**Models and effort**. It has a row per role in the library
-([section 13](#13-roles)): the roles of an issue's path first, in the order
-their steps run (the worker, then the reviewer), then the roles with no step,
-built-in before yours, each by title. A row shows the role's title, its
-description, "Built-in" or "Yours", a switch, its **Model** and **Effort**
-fields, named "Model for Worker" and "Effort for Worker", its own skills and
-its **More skills** field. Left at Default, a role runs on the model and
-effort its role file names, or on your Claude Code default when it names none.
-Only the five levels are accepted.
-
-- **The switch** says whether the role is on in this project. It is a
-  checkbox with the role `switch`, so a screen reader says "Reviewer, on". It
-  is saved with **Save**, with the rest of the settings. Switching a role off
-  keeps its model, its effort and whatever else is saved for it.
-- **The role at `build` is always on** (decision 28). Its switch is on and
-  cannot be changed, with "Always on. Every issue needs a worker." next to it.
-  It is the only role that is locked.
-- **The reviewer can be switched off** (#198). An issue started then has the
-  worker alone, from Start to merge ([section 11](#11-pair-lifecycle)). A pair
-  that is running keeps the reviewer it started with, and a queued issue gets
-  the team of the moment it starts. The agent bar follows the switches as
-  well (#201): it shows a role while it is on, so a reviewer switched off
-  leaves the bar too. Every other role can be switched on and off: a role
-  with no step is started from the agent bar and from nowhere else.
-- **What is on by default, and what is locked, is said by step.** A built-in
-  role at `build` or `review` is on until you switch it off, every other role
-  is off until you switch it on, and the locked role is the one at `build`. So
-  the librarian arrived switched off in every project (#214), and the planner
-  and the taskmaster will too.
-- **A role with nothing saved has its default.** So a role that joins the
-  library later, a new file of yours or a built-in role from a later issue,
-  shows up in every project with its default, and the app changes no
-  project's saved settings. A project saved before #195 has no `rolesOn` and
-  opens with the worker and the reviewer on. A switch saved for a role whose
-  file is gone is kept and shows nowhere, as a saved model is.
-- **The main process decides.** The pure `projectRoles` works out the rows
-  from the library and `rolesOn`: which roles there are, which are on, which
-  are locked and why. `roleIsOn` beside it answers for one role, so the
-  settings, an issue's team (`teamRoles`, #198) and the agent bar (#201) read
-  one rule.
-  The rule reads the roles' facts and where they come from, never their names.
-  The window draws the rows and sends back the switches you can change. A
-  request that switches a locked role off is refused by `checkSettings`, with
-  the role and the reason, and nothing is saved.
-- **More skills** (#196, decision 41). A built-in role cannot be edited, but
-  a project can give any role more skills. The row says which skills the
-  role's file names, "Skills of the role: grill-me, tdd", or "Skills of the
-  role: none", and has a field **More skills**, named "More skills for
-  Worker": skill names, comma-separated as in Hidden labels, added to the
-  role's own in its brief for this project only ([section 13](#13-roles)).
-  It is empty by default, in a new project and in one saved before. A project
-  only adds: it cannot change or remove a role's own skills.
-  - A name follows the rule of a role file's `skills`: a letter or digit,
-    then letters, digits, `:`, `_`, `.` and `-`. So
-    `ui-components-preference` and a plugin's `plugin:skill` both pass.
-  - `checkSettings` trims each name, and drops an empty one, a second copy
-    and a name the role's file already names, without a message. It refuses
-    a name that breaks the rule, `"ui components" is not a skill name.`, and
-    a 21st name, `At most 20 more skills per role.` The error comes with the
-    role it is about, so the window shows it next to the field in that role's
-    row, and nothing is saved.
-  - The app does not check that a skill of that name exists. It can be one
-    in your `~/.claude/skills`, in the project's `.claude/skills`, or one the
-    app ships (`hecaton:<name>`). Unlike a role file, a `hecaton:` name here
-    is not checked against the skills the app ships.
-  - More skills saved for a role that is switched off, or whose file is
-    gone, are kept and used again if the role comes back.
-- **Under the rows,** each file in your roles folder that is not a valid role
-  is listed with its reason, such as `planner.md: The fact "name" is
-  missing.`, and **Open roles folder** shows the folder with the example in
-  it. The dialog reads the rows when it opens.
-
-The settings panel has a **Merge gates** part (#197, decision 29), above
-**Roles**, with a switch per gate of [section 15](#15-merging): **Approved**,
-**Checks**, **Blockers** and **Main healthy**. Each is a checkbox with the role
-`switch`, all on in a new project and in one saved before #197, and saved with
-**Save**. Under each, what off means, which is also the switch's description
-for a screen reader:
-
-- Approved: "Off: a pull request can merge without an approval, also while a
-  reviewer still reviews it or has asked for changes."
-- Checks: "Off: checks are not waited for. A conflict still stops the merge."
-- Blockers: "Off: open "Blocked by" issues do not stop the merge."
-- Main healthy: "Off: the default branch's latest run is not looked at."
-
-The part ends with "Gate switches apply at once, also to teams that are
-running.": the reconciler reads them from the settings on every run
-([section 15](#15-merging)), where the other settings apply to pairs started
-afterwards.
-
-**Auto-merge by default is not offered** when the Approved gate is on and a
-new team of the project would have nobody whose approval counts
-([section 14](#14-whose-approval-counts)). It is then disabled and shown off,
-with "Not offered: no role in this project gives approvals, so your click on
-Merge is the approval. Switch the Approved gate off to let pull requests merge
-by themselves." under it. A saved "on" is kept and not used. A new team is what
-the default assignment gives ([section 11](#11-pair-lifecycle)), with the
-role switches as saved (#198): `projects.getSettings` sends how many of its
-roles have an approval that counts, and the dialog asks `whoApproves` with the
-Approved switch as it is in the dialog, saved or not. A project with its
-reviewer switched off is like this: the note shows once the switch is saved,
-the next time the dialog opens.
-
-**The agent bar's choices (#113)** are not settings: the bar sets them, one
-icon at a time, and choosing starts nothing. They are kept per project in
-`projects.json`, next to its settings, as `agentChoices`: by key, a `model`
-and an `effort`, each left out for Default. The keys are Generalist's agent
-type, `general`, and `role:<name>` for a role in the bar (#201), so no role
-can take Generalist's key. A role's choice is kept while the role is off, and
-is under its icon again when it is back on. Default under a role means the
-project's setting for the role, then its role file, then your Claude Code
-default ([section 9](#9-sessions)). A new project starts on
-Default and Default. A stored model that is not a model name, or an effort
-that is not one of the five levels, reads as Default, so a hand edit never
-sets the file aside. A key the app does not know is kept as it is. The pure
-`agentChoice` reads them and `withAgentChoice` changes one, and
-`agentChoices` gives the window Generalist's and each role's in the bar.
-
-**The wiki folder (#214).** The settings panel has a **Wiki folder** field,
-under Maximum review rounds and above Merge gates, with "Where each repo
-keeps its wiki. The librarian writes here, and every agent reads it." under
-it. `checkSettings` keeps a folder inside the repo: no leading `/` or `~`, no
-`..`, and only letters, digits, dots, dashes, underscores and slashes, with a
-slash at the end dropped. Anything else is refused with "Enter a folder
-inside the repo, such as docs/wiki." next to the field, and nothing is saved.
-An empty field saves the default. A saved folder that breaks the rule, from
-a hand edit of `projects.json`, is read as the default, so a brief never
-points outside a repo. One folder for every repo of a project; a folder per
-repo is not built.
-
-A new project hides no label (#77). Before, `hiddenLabels` defaulted to
-`["needs:jacob"]`, and a project saved then keeps that value: the app never
-changes a stored setting on its own. Clear the field in Settings to see those
-issues.
+Moved to six pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md),
+[`team-records.md`](wiki/team-records.md),
+[`restart-and-reload.md`](wiki/restart-and-reload.md),
+[`keep-awake.md`](wiki/keep-awake.md),
+[`status-command.md`](wiki/status-command.md) and
+[`project-settings.md`](wiki/project-settings.md).
 
 ## 7. Projects and repos
 
@@ -507,7 +177,8 @@ own.
 
 The issue list shows the open issues of every repo in the project, each tagged
 with its repo when the project has more than one. Issues with a hidden label are
-left out. No label is hidden by default ([section 6](#6-data-on-disk)), so an
+left out. No label is hidden by default
+([`project-settings.md`](wiki/project-settings.md)), so an
 issue labelled `needs:jacob` is listed in the group its state puts it in, with
 its labels shown like any other. So you see it, and can ask an agent (with "New
 agent") to work out what it needs from you. The app reads no meaning into
@@ -900,7 +571,7 @@ and with no `--model` for your Claude Code default. The model comes from, the
 strongest first: the choice made for this one agent (under an icon of the
 agent bar (#113), or when it was restarted on another model), the project's
 setting for its role
-([section 6](#6-data-on-disk)), the role file's `model`
+([`project-settings.md`](wiki/project-settings.md)), the role file's `model`
 ([section 13](#13-roles)), and else your default. The app keeps no list of
 model names: it offers Claude Code's aliases and takes a full name as text. A
 pair's agents get theirs in the team's assignment, which keeps one model per
@@ -1180,7 +851,8 @@ Start when they are all taken queues the issue instead of refusing it.
   anyway" nor "Start when unblocked" was used. An issue already queued, or
   waiting for its blockers, is refused: "#12 is already queued."
 - Each project has its own queue, first in, first out: by the time each was
-  queued. A queued pair has a record (section 6) but no slot, branch, tokens or
+  queued. A queued pair has a record ([`team-records.md`](wiki/team-records.md))
+  but no slot, branch, tokens or
   sessions. Its event log starts when it starts.
 - Starting with free places while others are in line queues the issue behind
   them: no one jumps the queue.
@@ -1216,7 +888,8 @@ Start when they are all taken queues the issue instead of refusing it.
 blocked issue to wait until its blockers are closed.
 
 - A waiting pair is a queued pair with the open blockers it waits for
-  (section 6): no slot, branch or sessions. It has no place in line: it takes
+  ([`team-records.md`](wiki/team-records.md)): no slot, branch or sessions. It
+  has no place in line: it takes
   none of the project's places, and holds no one up. Issues behind it that are
   ready start as usual.
 - A pair works on an issue when it is starting, running, queued or waiting. A
@@ -1275,7 +948,8 @@ on the team's assignment and on role facts, never on a role's name.
 
 - **Which roles run on an issue (#198).** When an issue starts, the pure
   `teamRoles` works out its team from two things: the facts of the loaded
-  roles and the project's role switches ([section 6](#6-data-on-disk)). In
+  roles and the project's role switches
+  ([`project-settings.md`](wiki/project-settings.md)). In
   the team: every role that has a step this team runs and is on in the
   project, the role at build first, then the roles at review, then the
   roles at after. This team runs three steps, build, review and after
@@ -1384,7 +1058,8 @@ decides; two clicks at once start one team.
 - **It starts at once.** It is never queued and takes no place under "Teams at
   once": a running planner does not count against the cap. It starts on a
   blocked issue with no "Start anyway", and on one with an open pull request.
-- **Its record** ([section 6](#6-data-on-disk)): its assignment is the one
+- **Its record** ([`team-records.md`](wiki/team-records.md)): its assignment is
+  the one
   role on the project's model and effort for it, with checkout `none`. No
   slot and no branch: it reads the repo's own folder and changes no files.
   Its one agent is `planner-1`, with a fresh token, and auto-merge is off. Its
@@ -1510,7 +1185,8 @@ refused with the same reason. An answer needs no session list, so it is
 decided at once. What it accepts, the app does:
 
 1. It saves the answer as a message file in the team's `messages/` folder
-   ([section 6](#6-data-on-disk)) and writes `request-done` with the
+   ([`data-on-disk.md`](wiki/data-on-disk.md)) and writes `request-done` with
+   the
    `outcome` `answered`, the `agent` it is for, the role of the agent that
    sent it as `fromRole`, and the file's name as `message`. The number comes
    from the log, so a run that stopped between the two saves the same file
@@ -1575,7 +1251,8 @@ with the usual line, and the app works nothing out.
   head commit, and decides again: one trial merge per head commit, and one
   more after a restart only if the hand-off is still due.
 - **Docs and code.** A doc is a file in the project's wiki folder
-  (`wikiFolder`, [section 6](#6-data-on-disk), `docs/wiki` by default), in
+  (`wikiFolder`, [`project-settings.md`](wiki/project-settings.md), `docs/wiki`
+  by default), in
   `docs/`, or a Markdown file in the repo's top folder, such as `README.md`.
   Everything else is code, also Markdown in other folders, such as
   `resources/roles/worker.md`. The pure `isDoc` decides a file and
@@ -1863,7 +1540,8 @@ Its brief gives the command line with `--file` filled in (`{{status}}`,
 [section 13](#13-roles)), and the session starts with
 `--allowed-tools "Bash(<program> *)"` for it when the brief uses it
 ([section 9](#9-sessions)). It only reads: it reads the team's status file
-([section 6](#6-data-on-disk)) and prints it as plain text, and changes
+([`status-command.md`](wiki/status-command.md)) and prints it as plain text, and
+changes
 nothing, whether or not the app is running. It has no token: it writes
 nothing, and the file is readable by you only.
 
@@ -1962,7 +1640,7 @@ You are the reviewer for {{issue}} ...
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
 | `read-only-from-bar` | `true` or `false` | Whether the role is read-only when it is started from the agent bar, whatever its `edits-files` says (#214). On an issue, `edits-files` holds. Left out: `false`. Any other value makes the role file invalid, with the reason shown. A role of yours may set it too. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
-| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [section 6](#6-data-on-disk)). |
+| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [`project-settings.md`](wiki/project-settings.md)). |
 | `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
@@ -2096,7 +1774,8 @@ chats.
 
 **Every project switches each role on or off** (#195, decision 41). The
 built-in roles and yours are one library, and a project's settings have a row
-per role in it, with a switch ([section 6](#6-data-on-disk)). The worker,
+per role in it, with a switch
+([`project-settings.md`](wiki/project-settings.md)). The worker,
 the role at `build`, is always on. The reviewer is on by default and can be
 switched off (#198), and every other role, yours among them, is off until you
 switch it on, in each project by itself. A file in your roles folder that is not a valid role is listed
@@ -2272,7 +1951,8 @@ a sign-off: it trusts the report, as it trusts a verdict posted as a comment.
 
 **Every brief points at the wiki (#214, decision 36).** When the app writes a
 brief, it looks for `index.md` in the wiki folder (`wikiFolder`,
-[section 6](#6-data-on-disk)) of each repo of the project. For the repo of
+[`project-settings.md`](wiki/project-settings.md)) of each repo of the project.
+For the repo of
 the agent's issue it looks in the team's checkout, the copy the agent works
 in; for the other repos, and for an agent started from the agent bar, in the
 repo's own folder. Where it finds one, the brief gets a paragraph before the
@@ -2410,7 +2090,8 @@ same three, and the role's title and description.
 
 **The messages folder as a value (#209).** Every brief of a team's agent
 that builds, reviews or files, and the lead's, gets `{{messages}}`: its
-team's messages folder ([section 6](#6-data-on-disk)), with the other values
+team's messages folder ([`data-on-disk.md`](wiki/data-on-disk.md)), with the
+other values
 of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
 librarian's briefs name it in a step of their own for the answer line
 ([section 9](#9-sessions)): read the file the line names in that folder,
@@ -2605,7 +2286,7 @@ When it is you:
   are on are open. While it waits for your click, the badges and the strip say
   "ready to merge" ([section 16](#16-the-window), #198).
 - Auto-merge is not offered ([section 15](#15-merging)), and the settings say
-  why ([section 6](#6-data-on-disk)).
+  why ([`project-settings.md`](wiki/project-settings.md)).
 
 A project with its reviewer switched off runs such a team (#198): the worker
 alone ([section 11](#11-pair-lifecycle)).
@@ -2613,7 +2294,8 @@ alone ([section 11](#11-pair-lifecycle)).
 ## 15. Merging
 
 **Gates.** Each project has a switch per gate, all on by default (#197,
-decision 29, [section 6](#6-data-on-disk)). Every gate that is on must be open,
+decision 29, [`project-settings.md`](wiki/project-settings.md)). Every gate that
+is on must be open,
 for the button and for auto-merge alike. A gate that is off is left out: it is
 not in the strip's list of gates, not named after "Not ready:" next to Merge,
 not waited for in a badge, not looked at by auto-merge, and never the gate a
@@ -2824,7 +2506,8 @@ on GitHub.
   project settings keep theirs. One click on an icon starts a fresh agent of
   that type or role in the selected project, on what is chosen under it.
   Choosing starts nothing; it is kept per project and icon
-  ([section 6](#6-data-on-disk)). Generalist comes from a list of agent types
+  ([`project-settings.md`](wiki/project-settings.md)). Generalist comes from a
+  list of agent types
   in `shared/agent-types.ts`, each with its icon, name and what it starts.
   The roles come from the main process, with the project (`barRoles`,
   [section 13](#13-roles)), and the window draws them. Each icon's name is
@@ -2860,7 +2543,7 @@ on GitHub.
   repo keeps its wiki. The librarian writes here, and every agent reads it."
   under it as its description. A folder outside the repo is refused next to
   it with "Enter a folder inside the repo, such as docs/wiki.", and the field
-  is marked invalid ([section 6](#6-data-on-disk)).
+  is marked invalid ([`project-settings.md`](wiki/project-settings.md)).
 - **Starting.** While one starts, its icon is busy and no icon starts
   anything until it is done; with no project, every icon and its choices are
   disabled, and the bar has Generalist alone. The bar's right end holds
@@ -3057,7 +2740,8 @@ on GitHub.
   `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
   Open or collapsed is one choice for the whole app, not one per project, like
   the pane widths: the main process keeps it in `layout.json`
-  ([section 6](#6-data-on-disk)), and with nothing saved the box is collapsed.
+  ([`data-on-disk.md`](wiki/data-on-disk.md)), and with nothing saved the box is
+  collapsed.
   It stays in place while the list scrolls under it. When the
   pane is narrow, a long path is cut at the start, so the project's own folder
   stays in sight (the full path is on hover), and the repos wrap onto more
@@ -3116,11 +2800,12 @@ doze off in the middle of a pair.
   then "Closing the lid still puts it to sleep.", and why it turned off or
   could not start, if it did.
 - On, the app runs `caffeinate -i -w <its process id>`; off, it stops it
-  ([section 5](#5-architecture)). The cup shows whether `caffeinate` really
+  ([`keep-awake.md`](wiki/keep-awake.md)). The cup shows whether `caffeinate`
+  really
   runs: if it ends by itself, the cup turns off.
 - It works for the whole app, not one project, and is enabled whether or not a
   project is selected. Off by default, and kept across restarts in
-  `keep-awake.json` ([section 6](#6-data-on-disk)).
+  `keep-awake.json` ([`keep-awake.md`](wiki/keep-awake.md)).
 - `caffeinate` exists only on macOS. Elsewhere the toggle is hidden. Windows
   support can come later through the same platform code.
 - What it cannot do: a MacBook still sleeps when you close the lid, unless it
@@ -3446,7 +3131,8 @@ switches at once when macOS does, also with Auto.
 
 - **View > Appearance** overrides that for the whole app, with three radio
   items: **System**, the default, **Light** and **Dark**. The choice is kept
-  across a restart in `appearance.json` ([section 6](#6-data-on-disk)). It is
+  across a restart in `appearance.json`
+  ([`data-on-disk.md`](wiki/data-on-disk.md)). It is
   not per project.
 - **The appearance switch (#163)** sets the same choice from the window, so it
   is not missed in the menu bar. It is under Keep awake at the right end of
@@ -3943,16 +3629,19 @@ rules and what the app does in "Requests" in
 [section 11](#11-pair-lifecycle), the "sent back to you" line and the allowed
 tool in [section 9](#9-sessions), the `{{request}}` value in
 [section 13](#13-roles), and the team's folder in
-[section 6](#6-data-on-disk). Answering an agent is built too (#209): the
+[`data-on-disk.md`](wiki/data-on-disk.md). Answering an agent is built too
+(#209): the
 `answer` request in section 12, its two rules and how it is delivered in
 "Answers" in section 11, the answer line and the rule to read the messages
-folder in section 9, the message files in section 6, and the `{{messages}}`
+folder in section 9, the message files in
+[`data-on-disk.md`](wiki/data-on-disk.md), and the `{{messages}}`
 value and the step for the line in section 13. The taskmaster itself (#211)
 and skipping the after step (#219) come in their own issues.
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file
-and when the app writes it in [section 6](#6-data-on-disk), the allowed tool
+and when the app writes it in [`status-command.md`](wiki/status-command.md), the
+allowed tool
 in [section 9](#9-sessions), and the `{{status}}` value in
 [section 13](#13-roles).
 
@@ -4081,7 +3770,8 @@ For Hecaton this document is the wiki that could not exist yet: once the
 librarian is built it is moved into `docs/wiki/`, and `CLAUDE.md` then points
 there.
 
-Built by #214: the `wikiFolder` setting in [section 6](#6-data-on-disk), the
+Built by #214: the `wikiFolder` setting in
+[`project-settings.md`](wiki/project-settings.md), the
 Wiki paragraph in every brief and the `wiki` skill, which holds these rules,
 in [section 13](#13-roles).
 
@@ -4264,7 +3954,7 @@ library:
 - **Model and effort,** as today.
 - **More skills:** skill names that are added to the role's own for this
   project, such as `ui-components-preference` for memini's worker. Built by
-  #196: [section 6](#6-data-on-disk) for the field and
+  #196: [`project-settings.md`](wiki/project-settings.md) for the field and
   [section 13](#13-roles) for the brief.
 
 **Gate switches (decision 29).** The project's settings get a switch for each
@@ -4280,7 +3970,8 @@ merge whatever the switches say, because GitHub refuses it.
   on merges by itself when its checks pass.
 - Checks off also drops the five-minute wait of a head commit with no checks.
 
-Built in #197: sections 6, 11, 14, 15 and 16 say what the app does.
+Built in #197: [`project-settings.md`](wiki/project-settings.md) and sections
+11, 14, 15 and 16 say what the app does.
 
 ### The agent bar and the emblems
 

@@ -1,0 +1,118 @@
+---
+title: An agent's session state
+summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, and which decision reads which state.
+updated: 2026-12-15
+---
+
+## What it does
+
+On every run the app reads the session list, and the pure decisions in
+`src/main/pairs/` see each agent's session in one of these states:
+
+- **Never started** (`null`): the agent has no session id.
+- **Unlisted** (`'unlisted'`): the agent has a session id, but the session
+  list does not have it.
+- **Stopped**: listed with no `status`.
+- **Listed with a status**: `busy`, `idle`, `waiting`, or a value not seen
+  before.
+
+`describePair` has one more, **unknown** (`'unknown'`), for before the session
+list has loaded once. The other decisions take a `sessionsKnown` flag instead.
+Until the list has loaded, no session counts as stopped or gone.
+
+The session list includes stopped sessions, so an unlisted session was
+removed, has died, or was started a moment ago and is not listed yet. It counts
+as just started for the grace, `UNLISTED_GRACE_MS` (45 seconds), after its
+start, and as gone after that. One function, `pastGrace`, decides which (#255).
+Each caller still decides what to do with the answer. Why the app does this is
+in [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
+moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
+
+## Where the code is
+
+- `src/main/pairs/describe.ts`: `UNLISTED_GRACE_MS`, and
+  `pastGrace(startedAt, now)`, true when the session counts as gone. Also
+  `DescribeAgent.session`, the states with `unknown`, and `agentState`.
+- `src/main/pairs/team.ts`: `TeamAgentFacts.session`, the states every other
+  decision reads. Also the hand-off loop of `decideTeam`, and `atRest`.
+- `src/main/pairs/planning.ts`: `decidePlanning`.
+- `src/main/pairs/requests.ts`: `atWork`, the request command's check.
+- `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
+  `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
+  `updateStuck` has an at-work check of its own. Clarify and clean-up get a
+  `SessionFact` per session (`running`, `stopped`, `gone`, `unknown`), from
+  `src/main/pairs/cleanup.ts`.
+- `src/main/sessions/agents.ts`: `pairView` builds the `DescribeAgent`s of the
+  window's agents view. `emitAfterGrace` sends the view again when a grace
+  ends.
+- `src/shared/pairs.ts`: `AgentState`, with `vanished`, which the window shows
+  as "session gone". `src/main/notifications/needs.ts` says a vanished agent
+  needs you.
+
+## How it works
+
+**The grace.** `pastGrace(startedAt, now)` is true when `startedAt` is `null`
+or `now - startedAt >= UNLISTED_GRACE_MS`. A session missing for exactly the
+grace counts as gone. Both builders fall back to the team record's
+`createdAt` for an agent that has a session id but no start time, so the
+`null` case does not reach `pastGrace` from the app. Tests send it.
+
+**Who reads an unlisted session, and what it does:**
+
+| Where | Within the grace | Past the grace |
+| --- | --- | --- |
+| `agentState` (`describe.ts`) | `working` | `vanished`, and the pair's phase is "session gone" |
+| `decideTeam`, its hand-offs (`team.ts`) | the hand-off waits | gone: the pair needs you, the hand-off cannot be delivered |
+| `decidePlanning` (`planning.ts`) | `wait` | `gone`: the planning round needs you, and Restart brings the agent back |
+| `atWork` (`requests.ts`) | at work: the request is refused | not at work: the agent can be brought back |
+
+Each of these four asks `pastGrace`. `atWork` asks the other way round:
+`!pastGrace(...)`.
+
+**Who reads it with no grace, on purpose:**
+
+- `atRest` (`team.ts`) counts any unlisted session as at rest, for the shared
+  checkout's turns.
+- `updateStuck` (`service.ts`) counts an unlisted session as neither at work
+  nor idle, so a team with one is not stuck.
+- Clarify and clean-up call a session that is not listed `gone`, and only
+  stop the sessions that are `running`.
+- `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the
+  window's view is sent again, so an agent shows as gone even if the session
+  list does not change. It decides when to look again, not whether a session
+  is gone.
+
+## Decisions
+
+- 2026-12-15 (#255): when an unlisted session counts as gone is one pure
+  function, `pastGrace`, next to `UNLISTED_GRACE_MS`. Four decisions had
+  written the arithmetic out, so a change to the grace, or to what a missing
+  start time means, had to be made four times. It answers "gone", which three
+  callers read as it is, and `atWork` negates it. It keeps the old `>=`, and a
+  test pins the boundary. Ruled out: a second function for "still starting",
+  which would be two ways to say one thing, and a module of its own, since the
+  issue placed it next to its constant.
+
+## Gotchas
+
+- "Gone" and "vanished" are the same thing. The window's agent state says
+  `vanished`, shown as "session gone". `decideTeam` and `decidePlanning` say
+  `gone`.
+- A new decision that reads an unlisted session asks `pastGrace`. It does not
+  compare with `UNLISTED_GRACE_MS` itself.
+- `emitAfterGrace` is not a copy of the rule, but it has to agree with it. A
+  change to what counts as the start, or to a missing start time, is checked
+  there too.
+
+## Known debt
+
+- 2026-12-15 (#288): two functions named "at work" disagree about an unlisted
+  session within the grace. `atWork` in `src/main/pairs/requests.ts` counts it
+  as at work, and the inline `atWork` in `updateStuck`
+  (`src/main/pairs/service.ts`) does not. `atRest` in `src/main/pairs/team.ts`
+  counts any unlisted session as at rest. They are different rules for
+  different jobs, not copies of the grace rule, but the shared name can
+  mislead a reader.
+- 2026-12-15 (#288): nit: `pastGrace` is true at exactly the grace, where
+  "past" reads like `>`. The doc comment ("missing for the whole grace") and
+  the test make it clear.

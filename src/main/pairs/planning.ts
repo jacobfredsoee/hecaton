@@ -7,7 +7,7 @@
 // own, use the same decision.
 
 import { planningKickoff, planningLine, type PlanningReason } from '../roles/builtin'
-import { UNLISTED_GRACE_MS } from './describe'
+import { pastGrace } from './describe'
 import type { TeamAgentFacts } from './team'
 
 export interface PlanningInput {
@@ -68,8 +68,9 @@ export function decidePlanning(input: PlanningInput): PlanningStep {
   if (!agent?.sessionId || !input.sessionsKnown || agent.session === null) return { type: 'wait' }
   if (agent.session === 'unlisted') {
     // Not listed yet, just after its start, it counts as working.
-    const missingFor = agent.startedAt === null ? Infinity : input.now - agent.startedAt
-    return missingFor >= UNLISTED_GRACE_MS ? { type: 'gone', role: agent.role } : { type: 'wait' }
+    return pastGrace(agent.startedAt, input.now)
+      ? { type: 'gone', role: agent.role }
+      : { type: 'wait' }
   }
   if (agent.session.status === null) return { type: 'stopped', role: agent.role }
   if (!input.begun && agent.session.status === 'idle') {

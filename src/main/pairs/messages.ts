@@ -1,7 +1,7 @@
-// Message files (#209, design section 6): an answer from one agent of a team
-// to another's question, saved in the team's messages folder. Pure: the
-// file's name, its number and its text are worked out here from the log, and
-// the executor in service.ts writes it. The file's name is made from a number
+// Message files (#209, docs/wiki/data-on-disk.md): an answer from one agent
+// of a team to another's question, saved in the team's messages folder. Pure:
+// the file's name, its number and its text are worked out here from the log,
+// and the executor in service.ts writes it. The file's name is made from a number
 // and two agent ids alone, so the line that points at it is plain text.
 
 import { NAME, type AppEventLine } from '../../shared/events'

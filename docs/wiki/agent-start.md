@@ -52,7 +52,7 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
   folder, model and effort as start options.
 - `src/main/platform/paths.ts`: `briefFile(projectId, pairId, agentId)`,
   `briefs/<project-id>/<pair-id>-<agent-id>.md` in the app's data folder
-  (design section 6).
+  ([[data-on-disk]]).
 - `src/main/sessions/claude.ts`: turns the start options into flags:
   `--append-system-prompt-file` for the brief, `--plugin-dir` for the skills,
   `--allowed-tools`, `--model`, `--effort`, `--resume`.
@@ -191,7 +191,7 @@ through none of these: the session keeps the options it had.
   `{ kickoff: ... }` wrapped over three lines, as Prettier formats it. Only
   how it looks.
 - 2026-12-15 (#287): each caller of `newTeamAgent` maps `project.repos` to
-  names itself (`src/main/pairs/service.ts:820`, `:1002`, `:1897`), and a
+  names itself (`src/main/pairs/service.ts:811`, `:964`, `:1854`), and a
   talk does the same for `repoPart` in `src/main/sessions/agents.ts:767`. A
   one-line projection the compiler checks, and the issue chose names as the
   input, so it was let go.
@@ -200,3 +200,5 @@ through none of these: the session keeps the options it had.
 - 2026-12-15 (#287): `newTeamAgent`'s parameter named `role` holds
   `{ role, model, effort }`, so its body reads `role.role`. It follows the
   issue's name and the assignment's schema.
+- 2026-12-15 (#289): this page is past 200 lines since #287 grew it. Split
+  it the next time it grows.

@@ -31,7 +31,7 @@ export default defineConfig(
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
   {
-    // Only the platform module spawns processes (CLAUDE.md, design section 5).
+    // Only the platform module spawns processes (CLAUDE.md, docs/wiki/architecture.md).
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/main/platform/**'],
     rules: {

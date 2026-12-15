@@ -4,7 +4,7 @@ import { appPaths, safeId, sourceRunDataFolder } from './paths'
 describe('appPaths', () => {
   const paths = appPaths('/data')
 
-  it('lays out the data folder as in design section 6', () => {
+  it('lays out the data folder as in docs/wiki/data-on-disk.md', () => {
     expect(paths.projectsFile).toBe('/data/projects.json')
     expect(paths.layoutFile).toBe('/data/layout.json')
     expect(paths.keepAwakeFile).toBe('/data/keep-awake.json')
