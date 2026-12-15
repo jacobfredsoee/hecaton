@@ -17,6 +17,8 @@ How this page is kept:
   Decisions on its topic page, with its issue.
 - A decision made after the move into this wiki (#221) gets no number. It goes
   under Decisions on its topic page, dated, with its issue.
+- While the move has not written that topic page yet, the dated entry waits in
+  [[moving-the-design]], and the part that writes the page takes it there.
 
 | # | Decision | Why |
 | --- | --- | --- |
