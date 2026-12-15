@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, where the helpers the specs share are, why a test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, the variables for tests, how the fake `claude` plays the agents, which spec covers what, and where the helpers the specs share are.
 updated: 2026-12-15
 ---
 
@@ -23,9 +23,8 @@ a project to a cleaned-up merge.
   bare repository, so the app runs real git with no network. The file also
   holds most of the helpers that only the specs share: `addProject` and
   `newChat`, finders such as `agentBar`, `item`, `teamBlock` and `gate`, and
-  the measuring helpers `boxOf`, `textEdges`, `textOverflow` and
-  `fieldShape`. A spec imports a helper from here instead of writing its own
-  copy (#314).
+  the measuring helpers ([[measuring-the-window]]). A spec imports a helper
+  from here instead of writing its own copy (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request's head, checks, conflict and
   default branch run the test sets (#88).
 - `e2e/colours.ts`: the window's colours as tests read them, and View >
@@ -35,8 +34,8 @@ a project to a cleaned-up merge.
 - `test/fakes/shell/fake-login-shell.sh`: the login shell a launched app
   reads its environment from.
 - `src/main/window.ts`: `launchedByTest`, and `testLoadDelayMs`.
-  `src/main/index.ts`: the stuck wait and keep awake's availability for
-  tests.
+  `src/main/index.ts`: the stuck wait, which a silent taskmaster's shares,
+  and keep awake's availability for tests.
 
 ## How it works
 
@@ -68,7 +67,10 @@ function.
 
 **Variables for tests**, read only with `HECATON_E2E=1`:
 
-- `HECATON_E2E_STUCK_MS`: how long a team waits before it counts as stuck.
+- `HECATON_E2E_STUCK_MS`: how long a team waits before it counts as stuck,
+  and a taskmaster may sit idle without deciding before it needs you
+  (#212). It becomes `PairService`'s `stuckAfterMs`, in place of
+  `STUCK_AFTER_MS` and `SILENT_AFTER_MS`.
 - `HECATON_E2E_LOAD_DELAY_MS`: holds the window's page back, so a terminal
   can print before the window listens (#97).
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
@@ -107,12 +109,12 @@ cover the flow and the cases a unit test cannot show:
 | `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
-| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline |
+| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212) |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is in
 [`docs/design.md`](../design.md#16-the-window), section 16, until #274 and
-#275 move it.
+#275 move it. How a spec measures it is on [[measuring-the-window]].
 
 ## Decisions
 
@@ -124,25 +126,6 @@ How the window should look, which these specs check, is in
   one worker. Ruled out: spreading one file's tests over workers
   (`fullyParallel`), which broke the files that share one app, and more than
   three workers, since several teams run the suite on one Mac at once.
-- 2026-12-15 (#280): the test of Done keeping its place (#170), in
-  `e2e/agents-scroll.spec.ts`, checks that each row that was in view is still
-  in view at the same pixel, and ignores a row that comes into view above
-  them. When a running chat finishes, its row leaves what runs, so Done starts
-  higher by that row's height and can show one more row on top. The pane is
-  right to do that ([`docs/design.md`](../design.md#16-the-window), section
-  16), and whether it happens depends on the window's height. Ruled out:
-  checking that exactly the same rows are in view, which passed on one Mac and
-  failed on another; and pinning the test to one window size, since the
-  comment on #280 asks for a check that gives the same result on any screen,
-  without depending on how many rows fit.
-- 2026-12-15 (#314): a test reads an element's box through one `boxOf` in
-  `e2e/pair-setup.ts`, which returns Playwright's box or throws
-  `Not on screen`. It has no option or mode: a test that wants other numbers,
-  such as `x + width` for a right edge or a rounded width, works them out
-  where it uses them. Ruled out: the eleven copies it replaced (seven
-  `boxOf`, `width` in `layout.spec.ts`, `box` in `agents-scroll.spec.ts`,
-  `span` in `clarify.spec.ts` and the check in `fieldShape`), which changed
-  together; and keeping them as thin wrappers over `boxOf`.
 
 ## Gotchas
 
@@ -153,59 +136,11 @@ How the window should look, which these specs check, is in
   the keyboard from you.
 - `npm run e2e` tests the build in `out/`. A spec run alone with
   `npx playwright test` tests whatever was built last, so build first.
-- **The window may not be 1400 x 900.** The app asks for that size
-  (`createMainWindow` in `src/main/window.ts`), and macOS shrinks a window
-  created taller than the work area of the screen it opens on, even one a
-  test never shows. So a test that counts how many rows or lines fit, or
-  which ones are in view, can pass on one Mac and fail on another, or on the
-  same Mac with another display as the main one (#280). Check where the
-  elements you care about are instead, as the Done test in
-  `e2e/agents-scroll.spec.ts` does (see Decisions). Or set the size with
-  `setSize` before you measure, as the second test in that file does and
-  `e2e/agent-bar.spec.ts` does (the window's minimum size). On the hidden
-  window of a test, macOS keeps a size set this way, even one past the work
-  area, but never one below the window's minimum of 900 x 600: the second
-  test asks for 1200 x 560 and gets 1200 x 600. Checked with Electron 45.7.0
-  on 2026-12-15 (#296).
-- **The e2e files have no DOM types.** They are typechecked with
-  `tsconfig.node.json`, whose `lib` is `ES2023` alone, so code that runs in
-  the window through `evaluate`, such as `getComputedStyle`, does not
-  typecheck as it is. A file that needs it declares a local `StyleWindow`
-  with only what it reads and casts `globalThis` to it, as `e2e/colours.ts`
-  does. To measure where elements sit, read their boxes with `boxOf` from
-  `e2e/pair-setup.ts` (see Decisions), which calls Playwright's
-  `boundingBox()` and needs no DOM types, and take a length such as a gap
-  from the layout instead of a style: the row test in `e2e/clarify.spec.ts`
-  reads the row's gap as the space between the issue's number and its title.
+- A test must not depend on the window's size, which is not the same on
+  every Mac: see [[measuring-the-window]].
 
 ## Known debt
 
-- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts` finds
-  Done's rows in view the same way as `placeOf` in
-  `src/renderer/src/agents/DoneArea.tsx`. Two copies, and the test's is the
-  independent measure the app is checked against, so it was let go.
-- 2026-12-15 (#296): a scratch copy of the Done test in
-  `e2e/agents-scroll.spec.ts` that took Chat 40 from idle straight to done,
-  without the "working" step the spec has, sometimes did not show
-  "Done (33)" within 20 s: 5 of 12 runs, run one at a time. With the step, 6
-  of 6 passed. Not chased: it may come from the fake `claude` or from how the
-  app lists sessions.
-- 2026-12-15 (#312): six files declare their own `StyleWindow`, each with
-  only the part of the window it reads: `e2e/colours.ts`,
-  `e2e/appearance.spec.ts`, `e2e/keep-awake.spec.ts`, `e2e/pair-setup.ts`,
-  `e2e/pairs.spec.ts` and `e2e/project-tabs.spec.ts`. Whether they count as
-  copies is left to the sweep in #237.
-- 2026-12-15 (#316): some tests still read `boundingBox()` themselves and
-  allow for no box with `?.` or `&&` inside an `expect`, so a missing box
-  fails as something like `expected null to be true` instead of
-  `Not on screen`: the wrapping test in `e2e/issue-view.spec.ts`, the Model
-  list test in `e2e/model-list.spec.ts`, and the pair block and emblem tests
-  in `e2e/pairs.spec.ts`. `boxOf` would fail more clearly. Let go: they are
-  not copies of it. `inside` in `e2e/pairs.spec.ts` returns `false` for no
-  box on purpose.
-- 2026-12-15 (#316): `e2e/layout.spec.ts` writes
-  `Math.round((await boxOf(...)).width)` 8 times. It is what #314 asks, the
-  numbers worked out where they are used, so only a nit.
-- 2026-12-15 (#316): `interface Box` in `e2e/scrollbar.spec.ts`, which
-  `scrollbar()` returns, repeats the shape of what `boxOf` returns. Two
-  copies are fine.
+- 2026-12-15 (#321): `appLines` in `e2e/taskmaster.spec.ts` is another copy
+  of the typed lines by role of `e2e/round-limit.spec.ts`. Filed as #320,
+  labelled `tech-debt`.

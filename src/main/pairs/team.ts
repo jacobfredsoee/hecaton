@@ -22,8 +22,13 @@
 // is told the issue was sent back to it, and an agent whose question another
 // answered (#209) to read the answer's message file, as more hand-offs. In a
 // team with an agent at the lead step (#211), the agents at build are started
-// once the lead has settled the before step; the lead is handed nothing, and
-// works in no checkout, so it never holds a hand-off, a fix or a step back.
+// once the lead has settled the before step. The lead is handed one line
+// only, once per `failed` report of another agent of its team (#212), and
+// works in no checkout, so it never holds a hand-off, a fix or a step back. A
+// planning round its request began later on (#212) ends with the line to
+// read the issue again for the agents at build that were at work by then,
+// and the count of rounds goes on; once the round limit is reached in it, it
+// ends as a round at the limit does.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -31,7 +36,14 @@ import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
-import { answerLine, fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
+import {
+  answerLine,
+  failedLine,
+  fixLine,
+  handoffLine,
+  plannedLine,
+  sentBackLine
+} from '../roles/builtin'
 import { conflictSide, type ConflictSide } from './conflicts'
 import { pastGrace } from './describe'
 import { sameCommit } from './gates'
@@ -294,6 +306,7 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Who takes turns in the team's checkout: every agent but the one that
   // leads the issue (#211), which works in the base folder and changes no
   // files. So a lead at work holds no hand-off, fix or step back.
+  const leads = state.agents.filter((agent) => agent.step === 'lead')
   const inTurns = state.agents.filter((agent) => agent.step !== 'lead')
 
   // Walk the log in order: the pull request, the rounds, and the hand-offs they call for.
@@ -314,7 +327,7 @@ export function decideTeam(state: TeamState): TeamDecision {
   const handoffs: Omit<Handoff, 'sessionId'>[] = []
   for (const event of ordered) {
     const before = rounds
-    rounds = nextRounds(rounds, event)
+    rounds = nextRounds(rounds, event, state.maxRounds)
     if (event.kind === 'app') {
       // An agent a request brought back (#208): told so once its session is idle.
       const sentBack = broughtBack(event.line)
@@ -376,17 +389,40 @@ export function decideTeam(state: TeamState): TeamDecision {
         handoffs.push({ source, to, line: handoffLine('verdict', pr, line.role) })
       }
     } else if (line.type === 'planned') {
-      // The planning round is over, and the count starts over (#207). The
-      // agent that reported the pull request reads the issue again, and at
-      // the round limit the review whose verdict was held back.
+      // The planning round is over (#207). At the round limit, also one a
+      // request began and the limit reached (#212), the count starts over,
+      // and the agent that reported the pull request reads the issue again,
+      // then the review whose verdict was held back.
       roundLimit = false
-      if (before.planning && opened && pr !== undefined) {
-        const review = before.planning.reason === 'round-limit'
+      const round = before.planning
+      if (round?.reason === 'round-limit' && opened && pr !== undefined) {
         handoffs.push({
           source,
           to: opened.line.agent,
-          line: plannedLine(state.issueKey, pr, line.role, review)
+          line: plannedLine(state.issueKey, line.role, pr)
         })
+      } else if (round?.reason === 'request') {
+        // A round a request of the lead began (#212): the agents at build
+        // that were started by then read the issue again, with or without a
+        // pull request. One started after it, as at the lead's first
+        // decision, reads the planned issue anyway.
+        const began = Date.parse(round.since)
+        for (const agent of state.agents) {
+          if (agent.step !== 'build' || agent.startedAt === null || agent.startedAt > began)
+            continue
+          handoffs.push({
+            source,
+            to: agent.id,
+            line: plannedLine(state.issueKey, line.role, null)
+          })
+        }
+      }
+    } else if (line.type === 'failed' && leads.every((lead) => lead.id !== line.agent)) {
+      // Another agent of a led team failed (#212): its lead is woken to
+      // decide what to do, once per report. The lead's own failure wakes
+      // nobody.
+      for (const lead of leads) {
+        handoffs.push({ source, to: lead.id, line: failedLine(line.role) })
       }
     }
   }

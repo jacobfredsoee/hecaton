@@ -98,7 +98,7 @@ Nothing yet.
   scratch worktree of its own:
   `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
   An end-to-end test can pass on `main` on one screen and fail on another
-  ([[end-to-end-tests]], the window's size), so say which display the run
+  ([[measuring-the-window]]), so say which display the run
   used, such as an external 1920 x 1080 monitor, and do not take a pass on
   your screen as proof that `main` is green.
 - **When your brief makes every other folder read-only**, as a worker's does

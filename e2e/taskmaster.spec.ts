@@ -2,9 +2,11 @@
 // the taskmaster, and the strip says "deciding" until it settles the before
 // step: a skip starts the worker, a start brings in the planner, and the
 // worker starts once the planner has planned. The team's block lists the
-// taskmaster first, then the others in the order of the path. The fake
-// `claude` plays every role, and runs the real request command from the
-// taskmaster's brief; the fake `gh` is GitHub.
+// taskmaster first, then the others in the order of the path. #212: a worker
+// that fails wakes the taskmaster, which can send the issue back to planning,
+// and a taskmaster that makes no request needs you. The fake `claude` plays
+// every role, and runs the real request command from the taskmaster's brief;
+// the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -217,6 +219,141 @@ test('the taskmaster plans first: the planner settles it with you, then the work
     // The taskmaster first, then the planner and the worker, as the path runs.
     await expect.poll(() => shown(page), SLOW).toEqual(['Taskmaster', 'Planner', 'Worker'])
     await expect(team.getByRole('button', { name: /^Taskmaster/ })).not.toContainText('waiting for')
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+/** The lines the app typed into the team's sessions, by role: not what you typed. */
+function appLines(scenario: FakeScenario): string[][] {
+  return scenario
+    .typed()
+    .map(({ name, line }) => [name.split('-').pop() ?? '', line])
+    .filter(([role]) => role !== 'planner')
+}
+
+// #212: a worker that fails wakes the taskmaster, which sends the issue back to planning.
+test('a worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again', async () => {
+  test.setTimeout(120_000)
+  const { base, work, scenario } = setup()
+  try {
+    scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
+    script(scenario, [
+      {
+        role: 'taskmaster',
+        on: 'start',
+        reports: [],
+        requests: [['skip-step', '--step', 'before']]
+      },
+      {
+        role: 'worker',
+        on: 'start',
+        reports: [
+          ['implementing'],
+          ['failed', '--reason', 'The issue asks for round and square corners.']
+        ]
+      },
+      {
+        role: 'taskmaster',
+        on: 'The worker failed',
+        reports: [],
+        requests: [['start-step', '--step', 'before']]
+      },
+      {
+        role: 'planner',
+        on: 'start',
+        reports: [['planning'], ['needs-you', '--question', QUESTION]]
+      },
+      { role: 'planner', on: 'Square', reports: [['planning'], ['planned']] },
+      { role: 'worker', on: 'updated issue', reports: [['implementing']] }
+    ])
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await settings(page, true)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // The worker fails: the taskmaster is told once, with nothing of the reason, and asks for planning.
+    const team = teamBlock(page, 3)
+    const planner = team.getByRole('button', { name: /^Planner/ })
+    await expect(planner).toBeVisible(SLOW)
+    expect(appLines(scenario)).toEqual([
+      ['taskmaster', 'The worker failed. Run the status command and decide what to do.']
+    ])
+    await expect
+      .poll(() => requests(scenario).map(({ stdout }) => stdout), SLOW)
+      .toEqual(['Done: skipped the before step.\n', 'Done: started the before step.\n'])
+
+    // The planner asks you in its terminal, as it does at the start.
+    await planner.click()
+    const strip = teamStrip(page)
+    await expect(strip.getByRole('alert')).toHaveText(`Planner asks: ${QUESTION}`, SLOW)
+    const timeline = strip.getByRole('list', { name: 'Timeline' })
+    await expect(timeline).toContainText('Taskmaster asked to start the before step')
+    await page.locator('[data-terminal-id]:visible').click()
+    await page.keyboard.type('Square')
+    await page.keyboard.press('Enter')
+
+    // Once it planned, the worker is told to read the issue again, once, and goes on.
+    await expect
+      .poll(() => appLines(scenario), SLOW)
+      .toEqual([
+        ['taskmaster', 'The worker failed. Run the status command and decide what to do.'],
+        ['worker', 'The planner updated issue fredsoe-io/app#3. Read it again, and continue.']
+      ])
+    const worker = team.getByRole('button', { name: /^Worker/ })
+    await worker.click()
+    await expect(strip.locator('.pair-phase')).toHaveText('#3: implementing', SLOW)
+    await expect(worker).not.toContainText('failed')
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('a taskmaster that makes no request needs you, until it decides', async () => {
+  test.setTimeout(90_000)
+  const { base, work, scenario } = setup()
+  try {
+    scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
+    script(scenario, [
+      { role: 'taskmaster', on: 'start', reports: [] },
+      {
+        role: 'taskmaster',
+        on: 'Go ahead',
+        reports: [],
+        requests: [['skip-step', '--step', 'before']]
+      },
+      { role: 'worker', on: 'start', reports: [['implementing']] }
+    ])
+    // The wait is shortened for the test.
+    const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_STUCK_MS: '1500' } })
+    await addProject(app, page, work)
+    await settings(page, false)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // It reads the issue and stops without a request: the team needs you, and nothing is typed into it.
+    const team = teamBlock(page, 3)
+    const taskmaster = team.getByRole('button', { name: /^Taskmaster/ })
+    await taskmaster.click()
+    const strip = teamStrip(page)
+    await expect(strip.getByRole('alert')).toHaveText(
+      'The taskmaster has not decided whether #3 is planned first. Ask it in its terminal, or stop the team.',
+      SLOW
+    )
+    const tab = page.getByRole('tab', { selected: true })
+    await expect(tab.getByLabel('1 need you')).toHaveText('1')
+    expect(appLines(scenario)).toEqual([])
+
+    // You ask it in its terminal; it skips the before step, and the team no longer needs you.
+    await page.locator('[data-terminal-id]:visible').click()
+    await page.keyboard.type('Go ahead')
+    await page.keyboard.press('Enter')
+    await expect(team.getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
+    await expect(strip.getByRole('alert')).toHaveCount(0, SLOW)
+    await expect(tab.getByLabel('1 need you')).toHaveCount(0)
     await app.close()
   } finally {
     base.cleanup()

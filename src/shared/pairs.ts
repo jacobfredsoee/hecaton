@@ -38,7 +38,9 @@ export interface PairAgentView {
 
 /**
  * Something about a running pair that needs you, set by the reconciler. The
- * pair keeps its place while it waits (design section 11).
+ * pair keeps its place while it waits (design section 11). `lead-silent`: the
+ * agent that leads the issue sits idle and has not decided whether it is
+ * planned first (#212).
  */
 export interface PairAttention {
   kind:
@@ -49,6 +51,7 @@ export interface PairAttention {
     | 'session-stopped'
     | 'start-failed'
     | 'cleanup-failed'
+    | 'lead-silent'
   message: string
 }
 

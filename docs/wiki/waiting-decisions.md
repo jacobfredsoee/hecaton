@@ -79,6 +79,44 @@ writes what the app does into the design section it belongs to.
     until the before step is settled, "then what it says today"; "planning"
     is what the strip says while a planner works. Ruled out: "deciding" until
     the planner is done, since the decision has been made by then.
+  - 2026-12-15 (#212): when another agent of a led team fails, you are
+    notified as before and the taskmaster is woken too. The issue chose
+    this as the default, and Jacob may change it so that a failure goes to
+    the taskmaster first, as a question does in #213. Ruled out, for now:
+    the failure going to the taskmaster alone.
+  - 2026-12-15 (#212): a silent taskmaster needs you after five minutes
+    from its session's start, only while the before step is still
+    deciding, and nothing is typed into it. A refused request does not end
+    the silence, since it still has to decide. The wait reuses the
+    service's `stuckAfterMs`, so `HECATON_E2E_STUCK_MS` shortens both.
+    Ruled out: a test variable of its own.
+  - 2026-12-15 (#212): a failed worker during a planning round still shows
+    the team as `failed`, which ranks above `planning`, and still needs you,
+    as the issue said to leave it.
+- For `round-limit.md` (#270):
+  - 2026-12-15 (#212): after a planning round the taskmaster began, every
+    agent at build that was started before the round began reads the issue
+    again, chosen by the `step` fact and its `startedAt`
+    ([[team-agent-starts]]). Ruled out: #207's rule, the agent that
+    reported the pull request, which would leave a worker that failed
+    before opening one waiting for ever.
+  - 2026-12-15 (#212): the line it gets is #207's `plannedLine` without the
+    review, which #207 left for this issue; its signature became
+    `plannedLine(issueKey, fromRole, reviewOn)`, since there may be no pull
+    request. Ruled out: a new line, and a change to the worker's brief.
+  - 2026-12-15 (#212): after such a round the count of rounds goes on, as
+    the issue said, unless the count reaches the round limit during the
+    round or already when it begins: the round is then one at the round
+    limit, so the review held back at the limit reaches the worker, the
+    count starts over, and `describePair` agrees with `decideTeam`
+    (`nextRounds` takes `maxRounds`). Found in review: the first version
+    kept the round's `request` reason to its end and lost the held-back
+    review. Ruled out: writing `planning-started` when the limit is reached
+    during the round, which would have typed the round-limit line into a
+    planner that is already planning.
+  - 2026-12-15 (#212): a round at the round limit stays one when the
+    taskmaster asks for planning during it, so the held-back review is never
+    lost.
 - For `requests.md` (#270):
   - 2026-12-15 (#211): a request to skip the before step is accepted when
     the project has no role on at that step; only a start needs one. A step

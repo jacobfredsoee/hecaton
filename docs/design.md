@@ -53,7 +53,7 @@ its line.
 | 11 | Requests | `requests.md` | Not moved yet (#270) |
 | 11 | Answers | `answers.md` | Not moved yet (#270) |
 | 11 | Fixes and conflicts | `fixes-and-conflicts.md` | Not moved yet (#270) |
-| 11 | A planning round at the round limit | `round-limit.md` | Not moved yet (#270) |
+| 11 | A planning round at the round limit, a planning round the taskmaster began | `round-limit.md` | Not moved yet (#270) |
 | 11 | Stuck | `stuck.md` | Not moved yet (#270) |
 | [12](#12-event-log-and-the-report-command) | The log and its event types | `event-log.md` | Not moved yet (#271) |
 | 12 | The report command | `report-command.md` | Not moved yet (#271) |
@@ -86,7 +86,7 @@ its line.
 | 16 | The usage bar | `usage-bar.md` | Not moved yet (#275) |
 | [17](#17-notifications) | All of it | `notifications.md` | Not moved yet (#275) |
 | [18](#18-security) | All of it | [`security.md`](wiki/security.md) | Moved (#267) |
-| [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), its helpers in [`test-helpers.md`](wiki/test-helpers.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md) | Moved (#267) |
+| [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), its helpers in [`test-helpers.md`](wiki/test-helpers.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md), with how they measure the window in [`measuring-the-window.md`](wiki/measuring-the-window.md) | Moved (#267) |
 | [20](#20-stack-and-tooling) | All of it | [`stack-and-tooling.md`](wiki/stack-and-tooling.md) | Moved (#267) |
 | [21](#21-after-the-beta) | All of it | Not the wiki: each item not built is an issue labelled `idea` | Moved (#267) |
 | [22](#22-the-roles-round) | The five roles, the path | `path.md` | Not moved yet (#276) |
@@ -612,6 +612,12 @@ Side states, each of which needs you: `needs you` (a reported question),
    - the planner reported `planned` at the end of a planning round (#207):
      tell the agent that reported the pull request
      `The planner updated issue <key>. Read it again, then the latest review on PR #<n>, and continue.`
+     At the end of a planning round the taskmaster began (#212), below the
+     round limit: tell each agent at build started before the round began
+     `The planner updated issue <key>. Read it again, and continue.`
+   - in a led team, another agent reported `failed` (#212): tell the
+     taskmaster, worded from the failed agent's role
+     `The worker failed. Run the status command and decide what to do.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
    reported the pull request, once per head commit:
@@ -635,7 +641,8 @@ Side states, each of which needs you: `needs you` (a reported question),
    "Answers" below), tell that agent
    `The <role> answered your question. Read <file> in your messages folder and continue.`
 4. **Round limit.** When the number of `request-changes` verdicts since the
-   start, or since the latest `planned`, reaches `maxRounds`, deliver no
+   start, or since the latest `planned` that ended a round at the round limit
+   (#212), reaches `maxRounds`, deliver no
    further hand-off. With a role at `before` on in the project, start a
    planning round (#207, below). Else mark the pair `round limit`: it needs
    you. A team with no review step has no rounds.
@@ -818,10 +825,45 @@ on the team's assignment and on role facts, never on a role's name.
     start that fails says "Could not start the build step: `<why>`. Trying
     again in a minute." and is tried again after a minute. From there the
     path runs as without a taskmaster.
-  - **It is woken for nothing else** (decision 25). It is handed no hand-off:
-    the app delivers each one. It works in the base folder and changes no
-    files, so it takes no turns in the team's checkout: a taskmaster at work
-    holds back no fix, no after step and no docs redo.
+  - **Woken when an agent fails (#212).** When another agent of its team
+    reports `failed`, the taskmaster is handed one fixed line, worded from
+    that agent's role and holding nothing of its reason: "The worker failed.
+    Run the status command and decide what to do." (`failedLine` in
+    `src/main/roles/builtin.ts`). It is a hand-off in `decideTeam`: typed
+    once per `failed` report, only when the taskmaster is idle, and recorded
+    with `handoff-delivered`; while its session is stopped the team shows "A
+    hand-off is waiting". The taskmaster's own failure wakes nobody, and a
+    rejected report wakes nobody. You are still notified of the failure as
+    before. A failed worker during a planning round still makes the phase
+    `failed`, which ranks above `planning`, and needs you.
+  - **Back to planning, later on (#212).** The taskmaster may ask to start
+    the before step again at any time before the merge, with the same
+    request. The app checks and carries it out as any request ("Requests"
+    below): it starts the planner, or brings it back. Its answer begins a
+    planning round that the team shows as one at the round limit ("A
+    planning round the taskmaster began" below). With no
+    role on at `before` the request is refused, and the taskmaster asks you
+    with `needs-you`.
+  - **When it stays silent (#212).** The decision at the start is the one
+    place a led team waits for its taskmaster (decision 25). When the
+    taskmaster's session is idle, it was started at least five minutes ago
+    (`SILENT_AFTER_MS`), and the before step is still `deciding`, the team
+    needs you with the attention `lead-silent`: "The taskmaster has not
+    decided whether #12 is planned first. Ask it in its terminal, or stop
+    the team." The pure `decideSilentLead` in `src/main/pairs/lead.ts`
+    decides; the executor sets it only when nothing else about the team
+    needs you. It goes away when the app carries out a request of the
+    taskmaster's about the before step, when its latest report is
+    `needs-you` or `failed` (which need you already), or when the team is
+    stopped. A refused request does not end it: the taskmaster still has to
+    decide. A taskmaster at work, on a permission prompt, stopped or gone is
+    not silent. Nothing is typed into it: you decide what to say. The five
+    minutes are the service's `stuckAfterMs`, shortened with the stuck wait
+    ("Stuck" below).
+  - **It is woken for nothing else** (decision 25). It is handed no other
+    hand-off: the app delivers each one. It works in the base folder and
+    changes no files, so it takes no turns in the team's checkout: a
+    taskmaster at work holds back no fix, no after step and no docs redo.
   - **When it fails or stops,** it needs you as any agent of a team, with
     Restart ([section 9](#9-sessions) has its first prompt then). Until the
     before step is settled, a failed or gone taskmaster holds the team. After
@@ -1173,14 +1215,15 @@ at the round limit starts one. The taskmaster is not asked to rule.
   "The planning round waits for the planner, but its session is stopped.
   Restart it to go on.", and Restart brings it back as for any agent.
 - **When it reports `planned`**, the round is over and the count starts
-  again at zero: only `request-changes` verdicts after the latest `planned`
-  count, so the strip says "round 1 of 3" again. The agent that reported the
-  pull request is typed, once, when it is idle: "The planner updated issue
-  `<key>`. Read it again, then the latest review on PR #`<n>`, and continue."
-  It is a hand-off, recorded with `handoff-delivered`, so it is never typed
-  again after a restart of the app. One function, `plannedLine`, builds it
-  and the variant without the review that #212 types after a question. From
-  then on hand-offs run as before, a fix for failed checks included.
+  again at zero, so the strip says "round 1 of 3" again. The agent that
+  reported the pull request is typed, once, when it is idle: "The planner
+  updated issue `<key>`. Read it again, then the latest review on PR
+  #`<n>`, and continue." It is a hand-off, recorded with
+  `handoff-delivered`, so it is never typed again after a restart of the
+  app. One function, `plannedLine(issueKey, fromRole, reviewOn)`, builds it,
+  and with `reviewOn` null the variant without the review, typed after a
+  round the taskmaster began (below). From then on hand-offs run as before,
+  a fix for failed checks included.
 - **Its session stays,** idle, until the team is cleaned up. When `maxRounds`
   more changes are requested, the same planner is brought back with the line
   "Changes were requested `<N>` more times on PR #`<n>`. Read the issue and
@@ -1193,6 +1236,41 @@ at the round limit starts one. The taskmaster is not asked to rule.
   line, wait, or say its session stopped or is gone. `decideTeam` gives it as
   `plan`, and the executor does it once per reason, guarded like a hand-off.
 
+**A planning round the taskmaster began (#212).** In a led team, the
+taskmaster's request to start the before step after its first decision
+("Back to planning, later on" above) brings the planner in, with Clarify's
+first prompt as any step a request starts. The app's answer, `request-done`
+with the step `before` and the outcome `started` or `brought-back`
+([section 12](#12-event-log-and-the-report-command)), begins the round; the
+app writes no `planning-started`.
+
+- **While it runs**, the team shows it as a round at the round limit: the
+  strip says "planning", and the badges of the agents at rest, but the
+  taskmaster's, say "waiting for planner". A verdict that does not reach the
+  limit is still handed off.
+- **When the planner reports `planned`**, every agent at build that was
+  started before the round began, by the `step` fact and its `startedAt`, is
+  typed once, when it is idle: "The planner updated issue `<key>`. Read it
+  again, and continue." That covers a worker that failed before it opened a
+  pull request. One started after the round began, as at the taskmaster's
+  first decision, reads the planned issue anyway. The count of rounds goes
+  on: it does not start over, and a push that follows is reviewed as usual.
+- **The round limit in it.** Once the count reaches `maxRounds`, during the
+  round or already when it begins, the round is one at the round limit: the
+  verdict that reached it is held back, nothing more is handed off, and at
+  `planned` the agent that reported the pull request gets the line with the
+  review, and the count starts over. The planner is not typed the
+  round-limit line: it is planning already. A round at the round limit that
+  runs stays one when the taskmaster asks for planning during it.
+
+The pure `nextRounds` in `src/main/pairs/rounds.ts` reads the rounds from
+the log, given the team's `maxRounds`: `count`, the accepted
+`request-changes` verdicts since the count last started over, and
+`planning`, the round that runs, with its reason (`round-limit` or
+`request`) and `since`, the time of the line that began it. `decideTeam`,
+which hands off, and `describePair`, which shows the round, both walk the
+log with it, so they always agree.
+
 **Stuck (#88).** A running pair is stuck when its pull request is open, every
 agent's session that was started is idle, nothing else about it needs you,
 and the first closed merge gate the project has on has been closed for five
@@ -1204,7 +1282,11 @@ such as a librarian waiting for its start, is not at work. The strip says so, wi
 gate's reason, the pair's heading in the agents pane says "stuck", and it needs
 you ([section 17](#17-notifications)). A pure `decideStuck` decides; the
 executor keeps, per pair, when each gate was first seen closed and when an
-agent was last seen at work, in memory.
+agent was last seen at work, in memory. The five minutes are
+`STUCK_AFTER_MS` in `src/main/pairs/stuck.ts`. `PairService` takes
+`stuckAfterMs` in their place, and uses it for a silent taskmaster too
+(#212); only the end-to-end tests set it, through `HECATON_E2E_STUCK_MS`,
+which `src/main/index.ts` reads.
 
 - A gate that something under way will settle (checks or the default branch's
   run still running, GitHub still working out conflicts, no checks registered
@@ -1223,7 +1305,8 @@ terminal: the review token file is missing, the reported pull request is not
 the open one from the pair's branch, the round limit or the checks limit is
 reached, a hand-off waits for a stopped or gone session, the build step
 (#211), the reviewer or a planning round could not be started, a planning
-round waits for a stopped or gone planner, or the pair is stuck.
+round waits for a stopped or gone planner, its taskmaster stays silent at
+its decision (#212), or the pair is stuck.
 
 A stopped or vanished session is shown as such with a "Restart" action. For a
 stopped session it attaches, which resumes the session with its conversation.
@@ -1571,6 +1654,17 @@ file, which holds the protocol:
   terminal.
 - After any line from the app, it runs the status command first and acts on
   what that shows, not on the line. The app delivers every hand-off itself.
+- Step 6 (#212): when the app types that another agent of its team failed,
+  it runs the status command and reads that agent's reason. When the reason
+  is about what the issue asks, going on would mean guessing what the owner
+  wants, so it sends the issue back to planning as in step 7. Otherwise it
+  reports `needs-you` with one line that says what failed and what it
+  suggests. It never does that agent's work.
+- Step 7 (#212): it may send the issue back to planning at any time before
+  the merge, when going on would mean guessing what the owner wants and not
+  when something can be looked up, with the request to start the before
+  step, and stop. When the app refuses because the project has no planner
+  on, it reports `needs-you` with what has to be decided, as in step 4.
 - Its rules: change no files and never commit or push; never approve or
   merge; never start another agent itself, but ask the app; never choose a
   model, an effort or a checkout (decision 35).
@@ -1968,7 +2062,15 @@ hold the craft.
   a small gap with one obvious answer goes to the build, with the
   assumption written in one comment on the issue that starts with
   "Assumption:"; an issue labelled `needs:jacob` is always planned first;
-  and planning is rare. It names no command of the app and no role, so it
+  and planning is rare. Its part "Going back later" (#212) says the first
+  decision is not the last: until the merge the same rule sends an issue
+  back to planning. When an agent fails, read its reason first: plan when it
+  is about what the issue asks (an open choice only the owner can make, a
+  contradiction with the wiki, the design or the project's rules, a scope
+  that does not fit one pull request); ask the owner, in one line with what
+  failed and a suggestion, for anything else, such as a broken tool, a
+  missing login or permission, or checks that keep failing; and never do
+  that agent's work. It names no command of the app and no role, so it
   would work in a repo that has never heard of Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings, the rule of
@@ -2510,8 +2612,11 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   1 again. A team led by a taskmaster (#211) says "deciding" until the app
   has carried out the taskmaster's request about the before step, then
   "planning" while a planner it brought in plans, and after that what any
-  team says. The timeline shows each request, the app's answer, and "Build
-  step started".
+  team says. A planner the taskmaster brings in later on (#212) shows as at
+  the round limit: "planning", with "waiting for planner" on the others'
+  badges, and below the limit the round number goes on after it
+  ([section 11](#11-pair-lifecycle)). The timeline shows each
+  request, the app's answer, and "Build step started".
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -3069,6 +3174,8 @@ agent are raised when:
   are notified as any agent's
 - a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
   failed run holds pairs back (once per failed run, for the project)
+- a team's taskmaster stays silent at its decision for five minutes (#212,
+  [section 11](#11-pair-lifecycle))
 - a pair is ready to merge: approved, or in a team with no review step
   (#198), every gate the project has on open, and auto-merge off or not
   offered, so it waits for your click on Merge (#89). For a team with no
@@ -3082,7 +3189,8 @@ Clicking a notification focuses the app on that agent's terminal. An item
 about a team as a whole, such as a stuck team, a round limit or a team ready
 to merge, opens its agent at build, the worker, also when a taskmaster or a
 planner is listed above it (#211). The pure `workSession` finds it by its
-step, and falls back to the team's first agent.
+step, and falls back to the team's first agent. A silent taskmaster's item
+(#212) opens the taskmaster's terminal instead: you talk to it.
 
 What needs you is worked out across all projects from the same agents views the
 window gets, by a pure function, every few seconds and whenever sessions or
@@ -3100,6 +3208,10 @@ reports change:
   hand-off or planning round waits for a stopped session. A planning round
   (#207) is not the round limit: it needs you only when its planner asks
 - a stuck pair, on its worker
+- a led team whose taskmaster stays silent at its decision, the attention
+  `lead-silent` (#212), on its taskmaster: one item, `listNeeds` in
+  `src/main/notifications/needs.ts`, of the kind `lead-silent`. A failed
+  agent of a led team needs you as before, and its taskmaster is woken too
 - a pair that is ready to merge ([section 16](#16-the-window)), on its worker.
   A new push ends it; ready again later, it is a new item
 - a failed run on a repo's default branch that holds a stuck pair back: one
@@ -3123,9 +3235,10 @@ Moved to [`docs/wiki/security.md`](wiki/security.md).
 
 ## 19. Testing
 
-Moved to three pages of the wiki: [`testing.md`](wiki/testing.md),
-[`test-helpers.md`](wiki/test-helpers.md) and
-[`end-to-end-tests.md`](wiki/end-to-end-tests.md).
+Moved to four pages of the wiki: [`testing.md`](wiki/testing.md),
+[`test-helpers.md`](wiki/test-helpers.md),
+[`end-to-end-tests.md`](wiki/end-to-end-tests.md) and
+[`measuring-the-window.md`](wiki/measuring-the-window.md).
 
 ## 20. Stack and tooling
 
@@ -3246,9 +3359,15 @@ waiting for it and the skip with no planner on in "Built for teams" and
 [section 12](#12-event-log-and-the-report-command); the role, its brief, its
 values and its skill in [section 13](#13-roles); and the pane in path
 order, its badge and "deciding" in [section 16](#16-the-window). Being woken
-when an agent fails and going back to planning later (#212), the team's
-questions (#213) and skipping the after step (#219) come in their own
-issues.
+when an agent fails, going back to planning later and the silent taskmaster
+are built (#212): the failed line, going back to planning with a round the
+taskmaster began, and the silent taskmaster in "Built for teams" and "A
+planning round the taskmaster began" in [section 11](#11-pair-lifecycle);
+the brief's steps 6 and 7 and the skill's "Going back later" in
+[section 13](#13-roles); "planning" in [section 16](#16-the-window); and
+the `lead-silent` need, which opens the taskmaster's terminal, in
+[section 17](#17-notifications). The team's questions (#213) and skipping
+the after step (#219) come in their own issues.
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file

@@ -1,6 +1,6 @@
 ---
 title: Which start does what
-summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, Restart and a change of model.
+summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, Restart and a change of model, and which rules read when an agent was started.
 updated: 2026-12-15
 ---
 
@@ -66,6 +66,21 @@ after a minute, keyed by `<pair> build`, the team's id (review),
 Restart of a stopped session attaches to it (`options.resume`) and goes
 through none of these: the session keeps the options it had.
 
+**An agent's `startedAt`.** Every start in the table sets the agent's
+`startedAt` in its record to now: `startPair` and `startClarify` themselves,
+the others through `saveAgentSession`, `restartAgentOnModel` and the Restart
+of a removed session included. Restart of a stopped session keeps it. An
+agent of an older record with a session and no `startedAt` counts from the
+record's `createdAt` (`agentFacts`). Three rules read it:
+
+- the grace of an unlisted session, `pastGrace` ([[agent-session-state]]);
+- the reviewer's `pr-updated` hand-off in `decideTeam`: only an agent at
+  review started at or before the push is told, since one started after it
+  reviews the new head anyway;
+- the line after a planning round the taskmaster began (#212), in
+  `decideTeam`: only the agents at build started at or before the round
+  began are told to read the issue again.
+
 ## Decisions
 
 - 2026-12-15 (#283): the agents at review and after start with
@@ -91,9 +106,22 @@ through none of these: the session keeps the options it had.
 - `startFromBrief` asks the sign-off with the agents of the record it is
   given, so the step starts pass the record as it is in the store now
   (`current`), not the one their run began with.
+- A change of model and a Restart of a removed session count as a new start
+  for the rules that read `startedAt`: to them the agent was not at work
+  before. See Known debt.
 
 ## Known debt
 
+- 2026-12-15 (#321): a worker whose model is changed during a planning round
+  the taskmaster began gets a new `startedAt` (`restartAgentOnModel`), so it
+  is not told to read the issue again when the planner is done. An agent at
+  review whose model is changed after a push is not told of that push
+  either.
+- 2026-12-15 (#321): when the round limit was already reached as the
+  taskmaster's request began a planning round, the planner starts with the
+  request's first prompt (`stepKickoff`, Clarify's), not the round-limit one
+  that names the change requests. The line to the worker when it is done is
+  right.
 - 2026-12-15 (#319): `startBuildStep` in `src/main/pairs/service.ts` is a
   third copy of the loop of `startReviewers` and `startAfterStep`, and its
   retry block in `advance` a fourth, next to those of review, after and the

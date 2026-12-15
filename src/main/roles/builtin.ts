@@ -3,8 +3,9 @@
 // for the after step (#217) and the taskmaster's, which leads the issue
 // (#211), their kickoff prompts, the planner's from Clarify (#206) and in a
 // running team (#207), and the lines the app types from design section 11,
-// the one for an agent a request brought back (#208) and the one for an
-// agent another answered (#209) among them.
+// the one for an agent a request brought back (#208), the one for an agent
+// another answered (#209) and the one that wakes the lead when an agent of
+// its team failed (#212) among them.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -285,6 +286,17 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
 }
 
 /**
+ * The fixed line typed into the role that leads the issue when another agent
+ * of its team reported that it failed (#212), worded from that agent's role.
+ * It holds nothing of the reason, which the lead reads with the status
+ * command: a role name is printable text already, so the line is one line of
+ * plain text.
+ */
+export function failedLine(fromRole: string): string {
+  return `The ${fromRole} failed. Run the status command and decide what to do.`
+}
+
+/**
  * The fixed line typed into an agent whose question another agent of its
  * team answered (#209), worded from the role of the agent that answered. It
  * names the message file, never its full path, and holds nothing of the
@@ -337,19 +349,16 @@ function times(count: number): string {
 }
 
 /**
- * The line typed to the agent that reported the pull request once a planning
- * round is over (#207), worded from the role whose `planned` report it passes
- * on. With `review`, after a round at the round limit, it also reads the
- * latest review, whose verdict was held back; #212 types it without.
+ * The line typed to the agent that builds once a planning round is over
+ * (#207), worded from the role whose `planned` report it passes on. With
+ * `reviewOn`, after a round at the round limit, it also reads the latest
+ * review on that pull request, whose verdict was held back. After a round a
+ * request of the lead began (#212) it is typed without, and there may be no
+ * pull request yet.
  */
-export function plannedLine(
-  issueKey: string,
-  pr: number,
-  fromRole: string,
-  review: boolean
-): string {
-  return review
-    ? `The ${fromRole} updated issue ${issueKey}. Read it again, then the latest review on PR #${pr}, and continue.`
+export function plannedLine(issueKey: string, fromRole: string, reviewOn: number | null): string {
+  return reviewOn !== null
+    ? `The ${fromRole} updated issue ${issueKey}. Read it again, then the latest review on PR #${reviewOn}, and continue.`
     : `The ${fromRole} updated issue ${issueKey}. Read it again, and continue.`
 }
 

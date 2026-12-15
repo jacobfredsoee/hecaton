@@ -6,6 +6,7 @@ import { shippedSkill } from '../../../test/helpers/skills'
 import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '../events/command'
 import {
   answerLine,
+  failedLine,
   fixLine,
   handoffLine,
   leadKickoff,
@@ -234,7 +235,7 @@ describe('the worker brief', () => {
     // The lines as the app types them, with "<number>" for the pull request.
     const typed = [
       handoffLine('verdict', 0, 'reviewer'),
-      plannedLine(context.issue.key, 0, 'planner', true),
+      plannedLine(context.issue.key, 'planner', 0),
       fixLine('checks-failed', 0, 'main'),
       fixLine('conflict', 0, 'main')
     ].map((line) => line.replace('#0', '#<number>'))
@@ -1213,6 +1214,34 @@ describe('the taskmaster', () => {
     )
   })
 
+  // #212: the line that wakes it when an agent of its team failed, and going back to planning later.
+  it('has a step for a failed agent: read the reason, then plan or ask, and never do its work', () => {
+    const step6 = stepOf(brief(), 6)
+    expect(step6).toContain(
+      `"${failedLine('worker')}" Run the status command and read the reason that agent gave.`
+    )
+    expect(step6).toContain("Never do that agent's work yourself.")
+    expect(step6).toContain(
+      '**The reason is about what the issue asks:** going on would mean guessing what the owner wants. Send the issue back to planning, as in step 7.'
+    )
+    expect(step6).toContain(
+      `**Anything else:** tell the human in one line what failed and what you suggest, and stop: \`\`\`sh ${leadContext.report} needs-you --question "The <role> failed: <what failed>. I suggest <what to do>." \`\`\``
+    )
+  })
+
+  it('says when to send the issue back to planning later on, and what to do with the planner off', () => {
+    const step7 = stepOf(brief(), 7)
+    expect(step7).toContain('You may send the issue back to planning at any time before the merge.')
+    expect(step7).toContain(
+      'Do it when going on would mean guessing what the owner wants, not when something can be looked up, as the skill says.'
+    )
+    expect(step7).toContain(`${leadContext.request} start-step --step before`)
+    expect(step7).toContain('When it is done, the app tells the worker to read the issue again.')
+    expect(step7).toContain(
+      'If the app refuses because this project has no planner on, report `needs-you` with what has to be decided, as in step 4.'
+    )
+  })
+
   it('has the rules: no files, no approval or merge, no agent of its own, no model, effort or checkout', () => {
     expect(flat()).toContain('Change no files, and never commit or push.')
     expect(flat()).toContain('Never approve, and never merge. The app merges.')
@@ -1314,6 +1343,27 @@ describe('the leading-an-issue skill', () => {
     expect(flat).toContain('An issue labelled `needs:jacob` is always planned first.')
     expect(flat).toContain("Planning costs the owner's time.")
     expect(flat).toContain('Most issues go straight to the build.')
+  })
+
+  // #212: the same rule later on, and what a failure of an agent of the team calls for.
+  it('holds the judgement for going back to planning later, when an agent of the team fails', () => {
+    expect(flat).toContain(
+      'Until the issue is merged, you can send it back to planning with its owner.'
+    )
+    expect(flat).toContain(
+      'go back when going on would mean guessing what the owner wants, not when something can be looked up.'
+    )
+    expect(flat).toContain(
+      'When an agent of your team fails, read its reason before you do anything:'
+    )
+    expect(flat).toContain(
+      'Send the issue back to planning when the reason is about what the issue asks:'
+    )
+    expect(flat).toContain(
+      'Ask the owner instead when it is anything else, such as a tool that broke, a login or permission that is missing, or checks that keep failing. Say in one line what failed and what you suggest.'
+    )
+    expect(flat).toContain("Never do that agent's work yourself, however small the fix looks.")
+    expect(facts).toMatch(/later on whether it goes back to planning/)
   })
 })
 
@@ -1659,11 +1709,11 @@ describe('kickoffs and hand-off lines', () => {
     expect(planningLine({ ...reason, rounds: 1 })).toMatch(
       /^Changes were requested 1 more time on PR #12\. /
     )
-    expect(plannedLine('o/app#3', 12, 'planner', true)).toBe(
+    expect(plannedLine('o/app#3', 'planner', 12)).toBe(
       'The planner updated issue o/app#3. Read it again, then the latest review on PR #12, and continue.'
     )
-    // #212 types it without the review, when the planner came in for another reason.
-    expect(plannedLine('o/app#3', 12, 'planner', false)).toBe(
+    // #212 types it without the review, when the lead brought the planner in.
+    expect(plannedLine('o/app#3', 'planner', null)).toBe(
       'The planner updated issue o/app#3. Read it again, and continue.'
     )
   })
@@ -1695,6 +1745,20 @@ describe('kickoffs and hand-off lines', () => {
           expect(line).toMatch(/^[\x20-\x7e]+$/)
         }
       }
+    }
+  })
+
+  // #212: the line that wakes the lead when another agent of its team failed.
+  it('wake the lead with one fixed line worded from the role that failed, holding nothing of its reason', () => {
+    expect(failedLine('worker')).toBe(
+      'The worker failed. Run the status command and decide what to do.'
+    )
+    expect(failedLine('librarian')).toBe(
+      'The librarian failed. Run the status command and decide what to do.'
+    )
+    // Role names are what NAME allows: lower-case letters, digits and dashes, up to 64.
+    for (const role of ['worker', 'a', '0', 'my-builder-2', 'x'.repeat(64), `9${'-'.repeat(63)}`]) {
+      expect(failedLine(role)).toMatch(/^[\x20-\x7e]+$/)
     }
   })
 })

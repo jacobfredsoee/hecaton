@@ -37,6 +37,8 @@ moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
   decision reads. Also the hand-off loop of `decideTeam`, and `atRest`.
 - `src/main/pairs/planning.ts`: `decidePlanning`.
 - `src/main/pairs/requests.ts`: `atWork`, the request command's check.
+- `src/main/pairs/lead.ts`: `decideSilentLead`, a lead that sits idle
+  without deciding (#212).
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
   `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
   `updateStuck` has an at-work check of its own. Clarify and clean-up get a
@@ -78,6 +80,10 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
   docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work
   nor idle, so a team with one is not stuck.
+- `decideSilentLead` (`lead.ts`, #212) counts only a listed lead whose
+  status is `idle` as silent, and none before the session list has loaded
+  (`sessionsKnown`). An unlisted lead is not silent, in the grace or past
+  it: past it, it is gone and needs you as any agent.
 - Clarify and clean-up call a session that is not listed `gone`, and only
   stop the sessions that are `running`.
 - `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the

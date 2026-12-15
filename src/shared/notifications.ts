@@ -12,6 +12,7 @@ export type NeedKind =
   | 'session-gone'
   | 'session-stopped'
   | 'review-token-missing'
+  | 'lead-silent'
 
 /** One thing that needs you, open until it is resolved. */
 export interface NeedItem {

@@ -4065,4 +4065,94 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     const again = (await record())?.agents[0]?.sessionId
     expect(runner.sessions.find((candidate) => candidate.id === again)?.status).toBeNull()
   })
+
+  // #212: woken when an agent failed, back to planning later on, and silent at its decision.
+  describe('after its first decision (#212)', () => {
+    const sessionOf = async (agentId: string) =>
+      (await record())?.agents.find((agent) => agent.id === agentId)?.sessionId ?? ''
+    /** The taskmaster skips the before step, and the worker starts. */
+    async function building(): Promise<void> {
+      await service.start('p', 'o/app#3')
+      await report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      runner.update(await sessionOf('taskmaster-1'), { status: 'idle' })
+    }
+
+    it('types the failed line into the idle taskmaster once, and records it as a hand-off', async () => {
+      await building()
+      await report('worker-1', 'failed', { reason: 'The issue says both A and B.' })
+      runner.update(await sessionOf('worker-1'), { status: 'idle' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(typed).toEqual([
+        {
+          sessionId: await sessionOf('taskmaster-1'),
+          line: 'The worker failed. Run the status command and decide what to do.'
+        }
+      ])
+      expect(
+        (await events('pair-1')).filter(
+          (event) => event.kind === 'app' && event.line.type === 'handoff-delivered'
+        )
+      ).toMatchObject([
+        { line: { to: 'taskmaster-1', source: expect.stringMatching(/^worker-1 failed /) } }
+      ])
+    })
+
+    it('sends the issue back to planning: the planner joins, and the worker reads the issue again once it planned', async () => {
+      settings.rolesOn = { taskmaster: true, planner: true }
+      await building()
+      await report('worker-1', 'failed', { reason: 'The issue says both A and B.' })
+      await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+      runner.update(await sessionOf('worker-1'), { status: 'idle' })
+      await service.reconcile('p')
+      expect(await answers()).toMatchObject([
+        { type: 'request-done', step: 'before', outcome: 'skipped' },
+        { type: 'request-done', step: 'before', outcome: 'started', agent: 'planner-1' }
+      ])
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-p-3-planner',
+        kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.'
+      })
+
+      // The app stamps its answer with the real time: the planner reports after it.
+      clock = Date.now() + 1000
+      await report('planner-1', 'planned')
+      typed = []
+      await service.reconcile('p')
+      await service.reconcile('p')
+      const worker = await sessionOf('worker-1')
+      expect(typed.filter((line) => line.sessionId === worker)).toEqual([
+        {
+          sessionId: worker,
+          line: 'The planner updated issue o/app#3. Read it again, and continue.'
+        }
+      ])
+    })
+
+    it('needs you when the taskmaster sits idle without deciding, types nothing into it, and stops once it decides', async () => {
+      serviceOptions.stuckAfterMs = 60_000
+      service = followed(new PairService(serviceOptions), eventCache)
+      await service.start('p', 'o/app#3')
+      runner.update(await sessionOf('taskmaster-1'), { status: 'idle' })
+      clock += 30_000
+      await service.reconcile('p')
+      expect((await record())?.attention).toBeNull()
+
+      clock += 31_000
+      await service.reconcile('p')
+      expect((await record())?.attention).toEqual({
+        kind: 'lead-silent',
+        message:
+          'The taskmaster has not decided whether #3 is planned first. Ask it in its terminal, or stop the team.'
+      })
+      expect(typed).toEqual([])
+
+      await report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect((await record())?.attention).toBeNull()
+    })
+  })
 })

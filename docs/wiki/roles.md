@@ -74,6 +74,11 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
 
 ## Known debt
 
+- 2026-12-15 (#321): step 7 of the worker's brief,
+  `resources/roles/worker.md`, quotes only the round-limit form of the
+  planner's line, with the latest review. The form without it, which the
+  worker gets after a planning round the taskmaster began (#212), explains
+  itself.
 - 2026-12-15 (#313): when the pre-PR checks fail after the librarian merges
   the default branch, in step 7 of `resources/roles/librarian.md`, its brief
   says nothing specific, only the Rules' `failed`, and the librarian changes

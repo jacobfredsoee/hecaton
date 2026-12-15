@@ -112,6 +112,11 @@ typed contract.
 
 ## Known debt
 
+- 2026-12-15 (#321): `bringsInBefore` in `src/main/pairs/rounds.ts` checks
+  the same fields of the app's `request-done` answer (the step `before`, the
+  outcome `started` or `brought-back`) as `nextBeforeStep` in
+  `src/main/pairs/lead.ts`. Two copies are fine; a third goes to a
+  `tech-debt` issue.
 - 2026-12-15 (#292): the pure decisions in `src/main/pairs/` (`describe.ts`,
   `gates.ts`, `team.ts` and `requests.ts`) import `inTimeOrder` as a value
   from `src/main/events/log.ts`, which also holds the log's file reader and
