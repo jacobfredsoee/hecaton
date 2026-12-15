@@ -1,5 +1,5 @@
-// The issue list of a project: design section 8. Fetches every repo's open
-// issues and pull requests through the Forge, groups them, and refreshes.
+// The issue list of a project: docs/wiki/issue-list.md. Fetches every repo's
+// open issues and pull requests through the Forge, groups them, and refreshes.
 
 import {
   issueKey,

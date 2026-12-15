@@ -1,8 +1,8 @@
-// Step 6 of the reconciler (design sections 11 and 15). Pure: whether a pair
-// with auto-merge on is to be merged now. Never past a closed gate or while
-// the merge waits for the after step (#217), never a pair whose approval is
-// your click on Merge (#197), and never a pair that needs you, hit the round
-// limit or plans at it (#207), failed or was stopped.
+// Step 6 of the reconciler (design section 11, docs/wiki/merging.md). Pure:
+// whether a pair with auto-merge on is to be merged now. Never past a closed
+// gate or while the merge waits for the after step (#217), never a pair whose
+// approval is your click on Merge (#197), and never a pair that needs you, hit
+// the round limit or plans at it (#207), failed or was stopped.
 
 import type { Approver } from '../../shared/approval'
 import type {

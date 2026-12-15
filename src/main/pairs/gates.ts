@@ -1,4 +1,4 @@
-// The merge gates: design section 15. Pure: it takes what GitHub and the
+// The merge gates: docs/wiki/merge-gates.md. Pure: it takes what GitHub and the
 // team's log say and returns each gate the project has on, open or closed,
 // with a one-line reason. A gate switched off is left out (#197); with Checks
 // off, Conflicts stands in its place, since GitHub still refuses a conflict.
@@ -24,7 +24,7 @@ export interface GatesInput {
   reviews: Review[] | null
   events: TeamEvent[]
   agents: { id: string; role: string; approvalCounts: boolean }[]
-  /** How approvals are given (design section 14). */
+  /** How approvals are given (docs/wiki/approval.md). */
   review: { kind: 'comment' } | { kind: 'review-account'; account: string }
   /** The issue's "Blocked by" issues. Null when the issue is not in the issue list. */
   blockers: BlockerView[] | null

@@ -97,7 +97,7 @@ export interface Forge {
   getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline>
   /**
    * Merges a pull request and deletes its branch on GitHub. GitHub refuses if
-   * the head commit is no longer `headSha` (design section 15).
+   * the head commit is no longer `headSha` (docs/wiki/merging.md).
    */
   merge(
     repo: RepoRef,

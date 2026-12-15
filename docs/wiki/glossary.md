@@ -14,6 +14,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
+| Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
 | Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
@@ -28,14 +29,15 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
 | Team record | What the app keeps about one team, a `PairRecord`: its issue, repo, assignment, agents, slot, branch and status. A project's records are one file, `pairs/<project-id>.json`. Every new one starts from `newTeamRecord`. See [[team-records]]. |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
-| Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
+| Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. See [[checkout-slots]]. |
 | Event log | An append-only file per team where agents and the app record what happened. |
 | Status file | A team's `status.json` in its folder: where its issue stands, written by the app for the status command. See [[status-command]]. |
 | Agent command | A command the app gives a session to run, built from `src/cli/`: the report, request, status and chat-name commands. They share one opening. See [[agent-commands]]. |
 | Allow rule | A tool rule a session is started with, in `--allowed-tools`, so it runs one of the app's commands, or reads its messages folder, with no permission prompt. Built in `src/main/events/command.ts`. See [[claude-code-permissions]]. |
 | Mistake of shape | Arguments an agent command cannot take: a flag missing or unknown, or a value of the wrong form. The command says what to fix, writes nothing and exits 2. See [[agent-commands]]. |
 | Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
-| Gate | A condition that must hold before a merge. |
+| Gate | A condition that must hold before a merge. See [[merge-gates]]. |
+| Merge hold | The wait of a team's merge for its role at the after step, the librarian, to report (#217). It stands next to the gates but is not one: it has no switch. See [[merge-gates]]. |
 | Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). See [[project-settings]]. |
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |

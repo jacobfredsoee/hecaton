@@ -1,6 +1,6 @@
-// Checkout slots: design section 10. Every running team gets its own working
-// copy, created only when needed and kept afterwards, and the repo's own
-// checkout is never switched under unsaved work.
+// Checkout slots: docs/wiki/checkout-slots.md. Every running team gets its own
+// working copy, created only when needed and kept afterwards, and the repo's
+// own checkout is never switched under unsaved work.
 
 import { access, appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'

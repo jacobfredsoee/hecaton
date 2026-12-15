@@ -1,21 +1,24 @@
 ---
 title: Approval
-summary: Who approves a team's pull request, and where the count of agents whose approval counts is worked out.
+summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
 updated: 2026-12-15
 ---
 
 ## What it does
 
-Says who approves a team's pull request: `nobody` (the project's Approved gate
-is off), `team` (the team's agents whose approval counts) or `you` (the gate
-is on and nobody in the team gives approvals, so your click on **Merge** is
-the approval). The merge gates, auto-merge, the agents pane, the team's status
-file and the settings all get the answer from one function, so they never
-disagree (#197, decision 29).
+Says how a team's pull request is approved, and by whom.
 
-The rules of the approval itself, the review account or the event log, the
-table of who approves and what "you" changes in the window, are in
-[`docs/design.md`](../design.md), section 14, until #266 moves them here.
+- **How.** With a review account, the reviewer posts a formal GitHub review
+  as that account, and the Approved gate reads GitHub. Without one, the
+  reviewer posts a comment as you, and the gate reads its verdict from the
+  event log, where its report is bound to its token (decision 13, see
+  [[decisions]]). The gate itself is on [[merge-gates]].
+- **Who.** `nobody` (the project's Approved gate is off), `team` (the team's
+  agents whose approval counts) or `you` (the gate is on and nobody in the
+  team gives approvals, so your click on **Merge** is the approval). The
+  merge gates, auto-merge, the agents pane, the team's status file and the
+  settings all get the answer from one function, so they never disagree
+  (#197, decision 29).
 
 ## Where the code is
 
@@ -34,8 +37,14 @@ table of who approves and what "you" changes in the window, are in
   - `autoMerge`: gives `decideAutoMerge` its approver.
   - `gatherGates`: whether to read the review account's reviews at all.
   - `mergePair`: an automatic merge of a team you approve is refused.
-- `src/main/pairs/service.ts`: `signOff()` asks `teamApprovers(...) > 0` to
-  know whether an approval will come, and so when the role at build signs off.
+- `src/main/pairs/service.ts`: `reviewIdentity(settings)`, the project's
+  `ReviewIdentity` (in `src/main/pairs/team.ts`), and whether its token file
+  is there. `signOff()` asks `teamApprovers(...) > 0` to know whether an
+  approval will come, and so when the role at build signs off.
+- `src/main/roles/builtin.ts`: `VerdictMode`, and `reviewerValues`, which fills
+  the reviewer's brief with how to post its verdict
+  (`resources/roles/reviewer.md`).
+- `src/main/forge/gh.ts`: `listReviews`, the pull request's reviews.
 - `src/main/index.ts`: `pairSource`, the team as the agents pane shows it and
   its status file holds it, calls `whoApproves` over `teamApprovers`.
 - `src/main/ipc/handlers.ts`: `projects.getSettings` sends `newTeamApprovers`.
@@ -43,9 +52,63 @@ table of who approves and what "you" changes in the window, are in
   offer auto-merge, or to say why not.
 - `src/main/pairs/gates.ts`: `computeGates` counts the `approvalCounts` of its
   `agents` input itself, and the Approved gate reads the verdict of each of
-  those agents. `PairService.agentFacts(record)` builds that input.
+  those agents, or the review account's reviews. `YOUR_CLICK` is the gate's
+  reason when it is you. `PairService.agentFacts(record)` builds the input.
+- Tests: `src/main/roles/builtin.test.ts`, the Approved tests of
+  `src/main/pairs/gates.test.ts`, and `e2e/worker-only.spec.ts`.
 
 ## How it works
+
+**How an approval is given.** A project has a review account when both
+`reviewAccount` and `reviewTokenFile` are set ([[project-settings]]).
+
+- **With a review account,** the reviewer posts a formal review as that
+  account. The Approved gate reads the pull request's reviews on GitHub: the
+  latest `APPROVED` or `CHANGES_REQUESTED` review by that account (its login
+  in any letter case) must be `APPROVED` on the current head commit. Comments
+  are ignored.
+- **Without one,** the reviewer posts a comment as you. The Approved gate reads
+  the event log: the latest accepted `verdict` of every agent whose role's
+  approval counts must be `approve` on the current head commit. A report with
+  a wrong token is rejected, and does not count. "Latest" is by the line's
+  time, then by order in the log. A verdict's commit may be the head commit's
+  first 7 or more characters.
+
+**The reviewer's brief** says which of the two applies and gives the exact
+commands. With a review account:
+`GH_TOKEN="$(cat '<token file>')" gh pr review <pr> --repo <owner/name> --approve --body-file -`,
+or `--request-changes`. The token is read inside the command, is never in the
+brief, and is never printed. Without one: `gh pr comment <pr> --repo
+<owner/name> --body-file -` for both. Either way the text ends with
+`<!-- hecaton:verdict approve sha=<head commit> -->`, and the reviewer then
+reports the same verdict and commit with the report command.
+
+**Who approves (#197, decision 29).** `whoApproves` takes whether the
+project's Approved gate is on, and how many of the team's agents have a role
+whose approval counts. It reads no role name and not the review account.
+
+| Approved gate | Agents whose approval counts | Who approves |
+| --- | --- | --- |
+| off | any | `nobody`: the gate is left out ([[merge-gates]]) |
+| on | one or more | `team`: the team's agents, as above |
+| on | none | `you`: your click on **Merge** is the approval |
+
+**When it is you:**
+
+- The Approved gate is open, with "Nobody in this team gives approvals. Your
+  click on Merge is the approval.", with or without a review account, whose
+  reviews are then not read.
+- The button still says **Merge**, and is enabled once the other gates that
+  are on are open. While it waits for your click, the badges and the strip say
+  "ready to merge" (design section 16, #198).
+- Auto-merge is not offered ([[merging]]), and the settings say why
+  ([[project-settings]]).
+
+A project with its reviewer switched off runs such a team (#198): the worker
+alone, with the librarian if the project has it on, since the reviewer is the
+only built-in role whose approval counts (design section 11).
+
+**The counts.**
 
 - A role's approval counts when its file says `approval-counts: true`. Of the
   built-in roles only the reviewer has it. Your own roles never do (decision
@@ -58,9 +121,8 @@ table of who approves and what "you" changes in the window, are in
   invalid, does not count.
 - `newTeamApprovers` counts roles, before there are agents: the roles at build,
   review and after that the project has on.
-- `whoApproves` reads neither a role name nor the review account. With the
-  Approved gate off it says `nobody`; with it on, `team` for one approver or
-  more, `you` for none.
+- `whoApproves` with the Approved gate off says `nobody`; with it on, `team`
+  for one approver or more, `you` for none.
 - `computeGates` does not take the count. It takes each agent's facts, counts
   those whose approval counts, and asks `whoApproves`. The same facts give the
   Approved gate the agents whose verdicts it reads.
@@ -87,6 +149,19 @@ table of who approves and what "you" changes in the window, are in
 - "Approver" names two things. The type `Approver` is who approves (`nobody`,
   `team`, `you`). The number `approvers`, and `teamApprovers` and
   `newTeamApprovers`, are the agents or roles whose approval counts.
+- With a review account the gate looks at no agent: one `APPROVED` review from
+  the account on the head opens it, however many agents' approval counts.
+- With a review account, only the gate reads GitHub. The start of the after
+  step, the hand-offs and the badges' "approved" still come from the
+  `verdict` reports in the log.
+- Only the agents at the review step get the review account's commands. The
+  worker and the librarian do not post as it.
+- The Approved gate's reason "No one in this team gives approvals." in
+  `src/main/pairs/gates.ts` is never reached: the gate's own check runs only
+  when `whoApproves` says `team`.
+- A review account whose token file does not exist stops the reviewer from
+  starting: "The review token file <path> does not exist, so the reviewer was
+  not started. Create it, or change the review account in Settings."
 - `PairService.approver()` reads the role library again at each call. Code
   that already holds the team's facts, `state.agents` from `agentFacts`, can
   get a different answer if a role file changed in between: see [[roles]].

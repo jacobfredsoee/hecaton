@@ -1,4 +1,4 @@
-// Branch names for issues: `hecaton/<number>-<slug>` (design section 10).
+// Branch names for issues: `hecaton/<number>-<slug>` (docs/wiki/checkout-slots.md).
 
 import { slugify } from '../../shared/slug'
 

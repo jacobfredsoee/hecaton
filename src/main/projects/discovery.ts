@@ -1,4 +1,4 @@
-// Finding the repos in a project's base folder: design section 7.
+// Finding the repos in a project's base folder: docs/wiki/projects-and-repos.md.
 
 import { lstat, readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
