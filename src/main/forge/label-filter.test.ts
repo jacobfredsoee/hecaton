@@ -25,10 +25,12 @@ function row(number: number, labels: string[], running = false): IssueRow {
           error: null,
           stillOpenAfterMerge: false,
           place: null,
-          waitsFor: null
+          waitsFor: null,
+          clarify: false
         }
       : null,
-    startWhenUnblocked: null
+    startWhenUnblocked: null,
+    clarify: null
   }
 }
 
@@ -121,7 +123,8 @@ describe('filterIssues', () => {
           error: null,
           stillOpenAfterMerge: false,
           place: 1,
-          waitsFor: null
+          waitsFor: null,
+          clarify: false
         }
       }
     ],

@@ -1,6 +1,7 @@
 // What the pair flow fills into the built-in worker and reviewer briefs
 // (resources/roles/), and the planner's for an issue (#205), their kickoff
-// prompts, and the two hand-off lines from design section 11.
+// prompts, the planner's from Clarify (#206), and the two hand-off lines from
+// design section 11.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -126,6 +127,19 @@ export function reviewerKickoff(pr: number, issueKey: string): string {
  */
 export function continueKickoff(issueKey: string, branch: string): string {
   return `Continue on issue ${issueKey}. Its branch ${branch} already has work: read its commits and any open pull request from it, and carry on from there. If a pull request is open from it, continue that one and report pr-opened for it; do not open another. Your brief has the steps.`
+}
+
+/** The planner's first prompt on an issue, from Clarify (#206). Its brief has the steps. */
+export function clarifyKickoff(issueKey: string): string {
+  return `Clarify issue ${issueKey} with the human. Your brief has the steps.`
+}
+
+/**
+ * The planner's first prompt when it is started again after its session was
+ * removed (#206): it has no branch or pull request to read.
+ */
+export function clarifyRestartKickoff(issueKey: string): string {
+  return `You were started again. Re-read issue ${issueKey} and its comments, and go on clarifying it with the human. Your brief has the steps.`
 }
 
 /** The first prompt of a session started again after the old one was removed. */

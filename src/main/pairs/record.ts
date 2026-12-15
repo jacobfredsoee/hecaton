@@ -4,7 +4,8 @@
 // that waits its turn is a record too (#100): queued, with no slot, branch or
 // agents until it starts, so the queue survives a restart in the same order.
 // So is one that waits for its blockers (#117): queued, with the blockers it
-// waits for.
+// waits for. A team that clarifies its issue (#206) is a record too: one
+// planner, with the checkout kind `none`, so no slot and no branch.
 
 import { z } from 'zod'
 import { EFFORT_LEVELS } from '../../shared/effort'
@@ -35,7 +36,12 @@ const assignmentSchema = z.object({
       effort: z.enum(EFFORT_LEVELS).nullable().default(null)
     })
   ),
-  checkout: z.enum(['worktree', 'main'])
+  /**
+   * The kind of checkout the team works in. `none` for a team that
+   * clarifies its issue (#206): one planner, which changes no files, with no
+   * slot, branch or pull request.
+   */
+  checkout: z.enum(['worktree', 'main', 'none'])
 })
 
 const attentionSchema = z.object({
@@ -106,11 +112,21 @@ export function isActive(pair: Pick<PairRecord, 'status'>): boolean {
   return pair.status === 'starting' || pair.status === 'running'
 }
 
+/**
+ * A team of one planner on its issue, from Clarify (#206): its assignment has
+ * no checkout. It takes no place under the cap, never has a branch, a
+ * reviewer or a merge, and ends when its planner reports that it planned.
+ */
+export function isClarify(pair: Pick<PairRecord, 'assignment'>): boolean {
+  return pair.assignment.checkout === 'none'
+}
+
 /** The pair as the window shows it. `place` is its place in line while it is queued. */
 export function toPairView(pair: PairRecord, place: number | null = null): PairView {
   return {
     id: pair.id,
     issueKey: pair.issueKey,
+    clarify: isClarify(pair),
     issueNumber: pair.issueNumber,
     title: pair.issueTitle,
     repo: `${pair.repo.owner}/${pair.repo.name}`,
@@ -180,10 +196,16 @@ export class PairStore {
     const index = this.file_.pairs.findIndex((pair) => pair.id === record.id)
     if (index === -1) this.file_.pairs.push(structuredClone(record))
     else this.file_.pairs[index] = structuredClone(record)
-    // A new start, or a pair queued, replaces any earlier failed or stopped pair on the same issue.
+    // A new start, or a pair queued, replaces any earlier failed or stopped
+    // pair on the same issue. A done team stays under Done, such as the
+    // planner that clarified the issue before Start (#206), and so does a
+    // merged one until it is cleaned up.
     if (record.status === 'starting' || record.status === 'queued') {
       this.file_.pairs = this.file_.pairs.filter(
-        (pair) => pair.id === record.id || pair.issueKey !== record.issueKey || isActive(pair)
+        (pair) =>
+          pair.id === record.id ||
+          pair.issueKey !== record.issueKey ||
+          (pair.status !== 'failed' && pair.status !== 'stopped')
       )
     }
     await this.write()

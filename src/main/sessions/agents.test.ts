@@ -368,6 +368,7 @@ describe('AgentService', () => {
           {
             pairId: 'pair-1',
             issueKey: 'o/app#3',
+            clarify: false,
             repo: 'o/app',
             issueNumber: 3,
             title: 'X',
@@ -439,6 +440,7 @@ describe('AgentService', () => {
     const source: PairAgentsSource = {
       pairId: 'pair-1',
       issueKey: 'o/app#3',
+      clarify: false,
       repo: 'o/app',
       issueNumber: 3,
       title: 'X',
@@ -526,6 +528,7 @@ describe('AgentService', () => {
     const source: PairAgentsSource = {
       pairId: 'pair-1',
       issueKey: 'o/app#3',
+      clarify: false,
       repo: 'o/app',
       issueNumber: 3,
       title: 'X',
@@ -590,6 +593,7 @@ describe('AgentService', () => {
           {
             pairId: 'pair-1',
             issueKey: 'o/app#3',
+            clarify: false,
             repo: 'o/app',
             issueNumber: 3,
             title: 'X',
@@ -1587,6 +1591,7 @@ You plan for {{project}}.
       pairs.push({
         pairId: 'pair-1',
         issueKey: 'o/app#3',
+        clarify: false,
         repo: 'o/app',
         issueNumber: 3,
         title: 'X',
@@ -2558,6 +2563,7 @@ describe('Done (#150)', () => {
     const pair = (pairId: string, issueNumber: number, endedAt: number): PairAgentsSource => ({
       pairId,
       issueKey: `o/app#${issueNumber}`,
+      clarify: false,
       repo: 'o/app',
       issueNumber,
       title: 'X',

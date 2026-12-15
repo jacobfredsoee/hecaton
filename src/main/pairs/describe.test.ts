@@ -134,6 +134,28 @@ describe('describePair', () => {
     ])
   })
 
+  it('says a planner alone on its issue is planning, then planned, with no pull request or round (#206)', () => {
+    const planner: DescribeAgent[] = [
+      { id: 'planner-1', role: 'planner', step: 'before', startedAt: STARTED, session: idle }
+    ]
+    const events = [app('started'), report('planner-1', 'planning')]
+    let d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d).toMatchObject({
+      phase: 'planning',
+      label: 'planning',
+      pullRequest: null,
+      round: null
+    })
+
+    events.push(report('planner-1', 'needs-you', { question: 'Archive or delete?' }))
+    d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d.phase).toBe('needs you')
+
+    events.push(report('planner-1', 'planned'))
+    d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d).toMatchObject({ phase: 'planned', pullRequest: null, round: null })
+  })
+
   it('shows the question when an agent needs you', () => {
     const d = describePair({
       now: NOW,

@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type JSX } from 'react'
 import { parseIssueKey, type IssueDetail, type IssueRow } from '../../../shared/issues'
 import {
+  ClarifyAction,
+  ClarifyNote,
   GROUP_TITLES,
   IssueBlockers,
   StartAction,
@@ -29,6 +31,8 @@ interface IssueViewProps {
   projectId: string
   issueKey: string
   talk: IssueTalk
+  /** Clarify started the planner (#206): show its terminal. */
+  onClarified(sessionId: string): void
   /** Goes back to the terminal shown before. */
   onClose(): void
 }
@@ -37,10 +41,17 @@ interface IssueViewProps {
  * The selected issue, in the middle of the window (#85): for reading. The
  * description is text from GitHub, drawn by `Markdown` (design section 18).
  */
-export function IssueView({ projectId, issueKey, talk, onClose }: IssueViewProps): JSX.Element {
+export function IssueView({
+  projectId,
+  issueKey,
+  talk,
+  onClarified,
+  onClose
+}: IssueViewProps): JSX.Element {
   const { detail, shown } = useIssueDetail(projectId, issueKey)
-  const start = useIssueStart(projectId, issueKey)
+  const start = useIssueStart(projectId, issueKey, onClarified)
   const whyId = useId()
+  const clarifyWhyId = useId()
   const parsed = parseIssueKey(issueKey)
   const row = detail?.state === 'open' ? detail.row : shown
   const url =
@@ -57,7 +68,17 @@ export function IssueView({ projectId, issueKey, talk, onClose }: IssueViewProps
           {detail?.state === 'open' ? (
             <StartAction group={detail.group} row={detail.row} start={start} whyId={whyId} />
           ) : null}
-          {detail?.state === 'open' || talk.exists ? <TalkAction talk={talk} /> : null}
+          {/* With a role at the before step on, Clarify takes the place of Talk about it (#206). */}
+          {detail?.state === 'open' && detail.row.clarify !== null ? (
+            <ClarifyAction
+              row={detail.row}
+              start={start}
+              className="issue-view-action"
+              whyId={clarifyWhyId}
+            />
+          ) : detail?.state === 'open' || talk.exists ? (
+            <TalkAction talk={talk} />
+          ) : null}
           {url ? (
             // Opened in the system browser, like every other link (design section 18).
             <a className="issue-view-action" href={url} target="_blank" rel="noreferrer">
@@ -80,7 +101,9 @@ export function IssueView({ projectId, issueKey, talk, onClose }: IssueViewProps
           This issue is no longer in the issue list.
         </p>
       ) : null}
-      {detail?.state === 'open' ? <OpenIssue detail={detail} start={start} whyId={whyId} /> : null}
+      {detail?.state === 'open' ? (
+        <OpenIssue detail={detail} start={start} whyId={whyId} clarifyWhyId={clarifyWhyId} />
+      ) : null}
     </article>
   )
 }
@@ -112,11 +135,13 @@ function TalkAction({ talk }: { talk: IssueTalk }): JSX.Element {
 function OpenIssue({
   detail,
   start,
-  whyId
+  whyId,
+  clarifyWhyId
 }: {
   detail: Extract<IssueDetail, { state: 'open' }>
   start: IssueStart
   whyId: string
+  clarifyWhyId: string
 }): JSX.Element {
   const { row } = detail
   return (
@@ -135,6 +160,7 @@ function OpenIssue({
       </div>
       <IssueBlockers row={row} />
       {detail.group === 'blocked' ? <WhenUnblockedNote row={row} id={whyId} /> : null}
+      <ClarifyNote row={row} id={clarifyWhyId} />
       <StartConfirm row={row} start={start} />
       <StartError row={row} start={start} />
       <section className="issue-view-body" aria-label="Description">

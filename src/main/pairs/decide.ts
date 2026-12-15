@@ -3,7 +3,9 @@
 // covers step 1, starting a pair, or queueing it when every place is taken
 // (#100); queueing a blocked issue to wait for its blockers, with "Start when
 // unblocked" (#117); starting queued pairs as places free up; and stopping or
-// removing one.
+// removing one. And Clarify (#206): a team of one planner on an issue, with
+// no checkout, which takes no place, is never queued and works on no issue
+// for a pair that waits for it.
 
 import { issueRef, parseIssueKey, STILL_OPEN_AFTER_MERGE_MS } from '../../shared/issues'
 import { joinAnd, type PairStatus } from '../../shared/pairs'
@@ -29,6 +31,11 @@ export interface PairFacts {
   waitsFor?: string[] | null
   /** When it stopped, failed or merged; null or left out until then. */
   endedAt?: number | null
+  /**
+   * A team of one planner on its issue, from Clarify (#206). It takes no
+   * place under the cap and works on no issue for #117. Left out: false.
+   */
+  clarify?: boolean
 }
 
 export interface ReconcileState {
@@ -52,9 +59,16 @@ export interface ReconcileState {
   listedAt?: number | null
   /**
    * Start requests in the order they came. `force` is "Start anyway", and
-   * `whenUnblocked` is "Start when unblocked" (#117).
+   * `whenUnblocked` is "Start when unblocked" (#117). `clarify` is Clarify
+   * (#206): a team of one planner on the issue.
    */
-  starts: { requestId: string; issueKey: string; force: boolean; whenUnblocked?: boolean }[]
+  starts: {
+    requestId: string
+    issueKey: string
+    force: boolean
+    whenUnblocked?: boolean
+    clarify?: boolean
+  }[]
   stops: { requestId: string; pairId: string }[]
   /** Remove requests for queued pairs. */
   removes: { requestId: string; pairId: string }[]
@@ -62,6 +76,8 @@ export interface ReconcileState {
 
 export type Action =
   | { type: 'start-pair'; requestId: string; issueKey: string }
+  /** Clarify (#206): a team of one planner on the issue, with no checkout. */
+  | { type: 'start-clarify'; requestId: string; issueKey: string }
   /** Every place is taken: the issue waits its turn, at `place` in line (1 is next). */
   | { type: 'queue-pair'; requestId: string; issueKey: string; force: boolean; place: number }
   /** "Start when unblocked" (#117): the issue waits for its open blockers, with no place in line. */
@@ -92,6 +108,14 @@ const ACTIVE: readonly PairStatus[] = ['starting', 'running']
 const HOLDS_A_PLACE: readonly PairStatus[] = [...ACTIVE, 'merged']
 /** A pair with one of these works on its issue, so an issue it blocks can wait for it (#117). */
 const WORKS_ON: readonly PairStatus[] = [...ACTIVE, 'queued']
+
+/**
+ * Whether a pair takes a place under "Teams at once". A team that clarifies
+ * its issue (#206) takes none: it has no checkout.
+ */
+function holdsAPlace(pair: Pick<PairFacts, 'status' | 'clarify'>): boolean {
+  return HOLDS_A_PLACE.includes(pair.status) && pair.clarify !== true
+}
 /**
  * How long after a merge its issue may take to close (#117). GitHub closes the
  * issue that "Closes #N" names a little after the merge, not at once, so a
@@ -128,9 +152,7 @@ export function decide(state: ReconcileState): Action[] {
 
   const pairs = state.pairs.filter((pair) => !removing.has(pair.id))
   const active = pairs.filter((pair) => ACTIVE.includes(pair.status) && !stopping.has(pair.id))
-  let running = pairs.filter(
-    (pair) => HOLDS_A_PLACE.includes(pair.status) && !stopping.has(pair.id)
-  ).length
+  let running = pairs.filter((pair) => holdsAPlace(pair) && !stopping.has(pair.id)).length
   const busy = new Set(active.map((pair) => pair.issueKey))
   const listedAt = state.listedAt ?? null
   // What works on each issue once this run's stops and removes are done.
@@ -197,7 +219,7 @@ export function decide(state: ReconcileState): Action[] {
   const queued = new Set(line.map((pair) => pair.issueKey))
   const waitingFor = new Set(waiting.map((pair) => pair.issueKey))
 
-  for (const { requestId, issueKey, force, whenUnblocked } of state.starts) {
+  for (const { requestId, issueKey, force, whenUnblocked, clarify } of state.starts) {
     const refuse = (reason: string): void => {
       actions.push({ type: 'refuse-start', requestId, issueKey, reason })
     }
@@ -211,7 +233,18 @@ export function decide(state: ReconcileState): Action[] {
       continue
     }
     if (queued.has(issueKey) || waitingFor.has(issueKey)) {
-      refuse(`#${parseIssueKey(issueKey)?.number ?? issueKey} is already queued.`)
+      const ref = `#${parseIssueKey(issueKey)?.number ?? issueKey}`
+      refuse(
+        clarify ? `${ref} is queued. Remove it from the queue first.` : `${ref} is already queued.`
+      )
+      continue
+    }
+    if (clarify) {
+      // A team of one planner with no checkout (#206): it takes no place, is
+      // never queued, and starts on a blocked issue or one with an open pull
+      // request as well. It works on nothing a waiting pair could wait for.
+      busy.add(issueKey)
+      actions.push({ type: 'start-clarify', requestId, issueKey })
       continue
     }
     // "Start when unblocked" waits for the open blockers instead (#117).
@@ -249,13 +282,15 @@ export function decide(state: ReconcileState): Action[] {
  * read in full `MERGED_ISSUE_CLOSES_WITHIN_MS` after the merge, since GitHub
  * closes its issue a little after it. An issue still open in a list read
  * after that has no pair working on it: it was merged without "Closes #N".
+ * A team that clarifies its issue (#206) never counts: it closes nothing.
  */
 export function workedOn(
-  pairs: readonly Pick<PairFacts, 'issueKey' | 'status' | 'endedAt'>[],
+  pairs: readonly Pick<PairFacts, 'issueKey' | 'status' | 'endedAt' | 'clarify'>[],
   listedAt: number | null
 ): Set<string> {
   const worked = new Set<string>()
   for (const pair of pairs) {
+    if (pair.clarify === true) continue
     const endedAt = pair.endedAt ?? null
     const mayStillClose =
       (pair.status === 'merged' || pair.status === 'done') &&

@@ -9,6 +9,7 @@ function pair(change: Partial<PairAgentsView> = {}): PairAgentsView {
   return {
     pairId: 'pair-1',
     issueKey: 'o/app#3',
+    clarify: false,
     repo: 'o/app',
     issueNumber: 3,
     title: 'Mirror figure',
@@ -89,5 +90,30 @@ describe('the pair strip (#197)', () => {
     expect(markup).toContain('#3: waiting for checks')
     expect(markup).not.toContain('round')
     expect(markup).not.toContain('in review')
+  })
+
+  it('shows a planner team its question, phase and timeline, with no pull request, round or merge (#206)', () => {
+    const alone = pair()
+    for (const approver of ['team', 'you'] as const) {
+      const markup = html({
+        clarify: true,
+        approver,
+        branch: null,
+        description: {
+          ...alone.description,
+          phase: 'needs you',
+          label: 'needs you',
+          agents: [{ id: 'planner-1', role: 'planner', state: { kind: 'working' }, label: '' }],
+          question: { agent: 'planner-1', text: 'Archive or delete?' },
+          pullRequest: null,
+          round: null,
+          timeline: [{ time: '2026-12-15T10:00:00Z', agent: 'planner-1', text: 'is planning' }]
+        }
+      })
+      expect(markup).toContain('Planner asks: Archive or delete?')
+      expect(markup).toContain('#3: needs you')
+      expect(markup).toContain('is planning')
+      expect(markup).not.toMatch(/PR #|round|uto-merge|type="checkbox"/)
+    }
   })
 })

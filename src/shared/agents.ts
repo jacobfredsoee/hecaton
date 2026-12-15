@@ -126,6 +126,11 @@ import type { MergeView, PairAttention, PairDescription, PairStatus } from './pa
 export interface PairAgentsView {
   pairId: string
   issueKey: string
+  /**
+   * A team of one planner on its issue, from Clarify (#206): no branch, pull
+   * request, round, gates, Merge or auto-merge.
+   */
+  clarify: boolean
   /** `owner/name`. */
   repo: string
   issueNumber: number

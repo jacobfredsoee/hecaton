@@ -59,7 +59,12 @@ async function events(pairId: string): Promise<TeamEvent[]> {
       {
         role: agent.role,
         token: agent.token,
-        step: agent.role === 'reviewer' ? ('review' as const) : ('build' as const)
+        step:
+          agent.role === 'reviewer'
+            ? ('review' as const)
+            : agent.role === 'planner'
+              ? ('before' as const)
+              : ('build' as const)
       }
     ])
   )
@@ -2450,5 +2455,268 @@ describe('PairService: when the pull request cannot merge (#88)', () => {
     runner.update(record?.agents[0]?.sessionId ?? '', { status: 'busy' })
     await service.reconcile('p')
     expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()
+  })
+})
+
+describe('PairService.clarify (#206)', () => {
+  let planned: string[]
+
+  beforeEach(() => {
+    settings.rolesOn = { planner: true }
+    planned = []
+    service = followed(
+      new PairService({ ...serviceOptions, onPlanned: (projectId) => planned.push(projectId) }),
+      eventCache
+    )
+  })
+
+  it('starts a team of one planner in the base folder, with no checkout, branch or pull request', async () => {
+    const result = await service.clarify('p', 'o/app#3')
+    expect(result).toEqual({ started: true, pairId: 'pair-1', sessionId: expect.any(String) })
+
+    const [record] = await service.records('p')
+    expect(record).toMatchObject({
+      id: 'pair-1',
+      issueKey: 'o/app#3',
+      status: 'running',
+      assignment: { roles: [{ role: 'planner' }], checkout: 'none' },
+      slot: null,
+      branch: null,
+      autoMerge: false
+    })
+    expect(record?.agents.map(({ id, role, sessionName }) => ({ id, role, sessionName }))).toEqual([
+      { id: 'planner-1', role: 'planner', sessionName: 'hecaton-p-3-planner' }
+    ])
+    expect(record?.agents[0]?.token).toMatch(/^[0-9a-f]{32}$/)
+    expect(record?.agents[0]?.sessionId).toBe(result.started ? result.sessionId : null)
+    // No slot is taken: it reads the repo's own folder and changes no files.
+    expect(await slots.slots(repo)).toEqual([])
+
+    expect(JSON.parse(readFileSync(paths.eventLog('p', 'pair-1'), 'utf8'))).toMatchObject({
+      by: 'app',
+      type: 'started',
+      issue: 'o/app#3',
+      agents: ['planner-1']
+    })
+    expect(runner.started).toHaveLength(1)
+    const started = runner.started[0]
+    expect(started).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      cwd: repo.path,
+      kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      skillsDir: SKILLS
+    })
+    const brief = readFileSync(started?.briefFile ?? '', 'utf8')
+    expect(brief).toContain(`--agent planner-1 --role planner --token ${record?.agents[0]?.token}`)
+    expect(brief).toContain('o/app#3')
+    expect(brief).toContain(`\`${repo.path}\``)
+  })
+
+  it('puts the planner on the model and effort the project gives the role', async () => {
+    settings.roleModels = { planner: 'sonnet' }
+    settings.roleEfforts = { planner: 'low' }
+    await service.clarify('p', 'o/app#3')
+    expect((await service.records('p'))[0]?.agents[0]).toMatchObject({
+      model: 'sonnet',
+      effort: 'low'
+    })
+    expect(runner.started[0]).toMatchObject({ model: 'sonnet', effort: 'low' })
+  })
+
+  it('takes no place under Pairs at once, and is never queued', async () => {
+    expect(await service.start('p', 'o/app#1')).toEqual({ started: true, pairId: 'pair-1' })
+    expect(await service.clarify('p', 'o/app#3')).toMatchObject({ started: true, pairId: 'pair-2' })
+    // The one place is the pair's: the next start queues, the planner did not take it.
+    expect(await service.start('p', 'o/app#2')).toMatchObject({ started: false, queued: true })
+    expect((await service.records('p')).map((pair) => [pair.issueKey, pair.status])).toEqual([
+      ['o/app#1', 'running'],
+      ['o/app#3', 'running'],
+      ['o/app#2', 'queued']
+    ])
+  })
+
+  it('starts on a blocked issue, with no Start anyway', async () => {
+    issues.set('o/app#3', issue(3, { openBlockers: ['o/app#9'] }))
+    try {
+      expect(await service.clarify('p', 'o/app#3')).toMatchObject({ started: true })
+    } finally {
+      issues.set('o/app#3', issue(3))
+    }
+  })
+
+  it('refuses an issue not in the list, one a team works on, and one that is queued', async () => {
+    expect(await service.clarify('p', 'o/app#77')).toEqual({
+      started: false,
+      reason: 'o/app#77 is not in the issue list. Refresh it and try again.'
+    })
+    await service.start('p', 'o/app#1')
+    expect(await service.clarify('p', 'o/app#1')).toEqual({
+      started: false,
+      reason: 'A team is already working on o/app#1.'
+    })
+    await service.start('p', 'o/app#2')
+    expect(await service.clarify('p', 'o/app#2')).toEqual({
+      started: false,
+      reason: '#2 is queued. Remove it from the queue first.'
+    })
+    await service.clarify('p', 'o/app#3')
+    expect(await service.clarify('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: 'A team is already working on o/app#3.'
+    })
+    // And Start on the issue the planner works on.
+    expect(await service.start('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: 'A team is already working on o/app#3.'
+    })
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-1-worker',
+      'hecaton-p-3-planner'
+    ])
+  })
+
+  it('starts one team for two clicks at once', async () => {
+    const [first, second] = await Promise.all([
+      service.clarify('p', 'o/app#3'),
+      service.clarify('p', 'o/app#3')
+    ])
+    expect(first).toMatchObject({ started: true })
+    expect(second).toEqual({ started: false, reason: 'A team is already working on o/app#3.' })
+    expect(runner.started).toHaveLength(1)
+  })
+
+  it('refuses when the project has no role at the before step on', async () => {
+    settings.rolesOn = {}
+    expect(await service.clarify('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: 'No role in this project clarifies issues. Switch the Planner on in Settings.'
+    })
+    expect(await service.records('p')).toEqual([])
+    expect(runner.started).toEqual([])
+  })
+
+  it('marks the team failed with the reason when the planner cannot start', async () => {
+    runner.untrusted.add(repo.path)
+    expect(await service.clarify('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: new WorkspaceNotTrustedError(repo.path).message
+    })
+    expect(await service.records('p')).toMatchObject([
+      { status: 'failed', error: new WorkspaceNotTrustedError(repo.path).message }
+    ])
+    runner.untrusted.clear()
+    expect(await service.clarify('p', 'o/app#3')).toMatchObject({ started: true })
+  })
+
+  it('is not a pair working on its issue: no pair can wait for it (#117)', async () => {
+    await service.clarify('p', 'o/app#3')
+    expect(service.whenUnblockedRefusal('p', 'o/app#2', ['o/app#3'])).toBe(
+      '#3 is not running or queued.'
+    )
+  })
+
+  it('never starts a reviewer, gathers gates or merges, and has no auto-merge', async () => {
+    await service.clarify('p', 'o/app#3')
+    await report('planner-1', 'planning')
+    await report('planner-1', 'needs-you', { question: 'Archive or delete?' })
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(1)
+    expect(service.mergeView('p', 'pair-1')).toBeNull()
+    expect(forge.merged).toEqual([])
+    expect(await service.setAutoMerge('p', 'pair-1', true)).toEqual({
+      changed: false,
+      reason: 'A team that clarifies an issue never merges.'
+    })
+    expect(await service.merge('p', 'pair-1')).toMatchObject({ merged: false })
+    // The app types nothing: you answer the planner in its terminal.
+    expect(typed).toEqual([])
+    expect((await service.records('p'))[0]?.status).toBe('running')
+  })
+
+  it('on planned, stops the session, keeping it, marks the team done and has the list fetched again', async () => {
+    const result = await service.clarify('p', 'o/app#3')
+    const sessionId = result.started ? result.sessionId : ''
+    await report('planner-1', 'planning')
+    await report('planner-1', 'planned')
+    clock += 1000
+    await service.reconcile('p')
+
+    expect(runner.sessions.find((session) => session.id === sessionId)).toMatchObject({
+      status: null
+    })
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done', endedAt: clock })
+    expect(planned).toEqual(['p'])
+
+    // The issue is free again: Start puts a worker on it, and the planner's team stays done.
+    expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-2' })
+    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'done'],
+      ['pair-2', 'running']
+    ])
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-planner',
+      'hecaton-p-3-worker'
+    ])
+  })
+
+  it('starts a new team when Clarify is clicked again after it is done', async () => {
+    await service.clarify('p', 'o/app#3')
+    await report('planner-1', 'planned')
+    await service.reconcile('p')
+    expect(await service.clarify('p', 'o/app#3')).toMatchObject({ started: true, pairId: 'pair-2' })
+    expect((await service.records('p')).map((pair) => [pair.id, pair.status])).toEqual([
+      ['pair-1', 'done'],
+      ['pair-2', 'running']
+    ])
+  })
+
+  it('does nothing on planned until the session list has loaded', async () => {
+    const lists = followed(new PairService({ ...serviceOptions, sessions: () => null }), eventCache)
+    await lists.clarify('p', 'o/app#3')
+    await report('planner-1', 'planned')
+    await lists.reconcile('p')
+    expect((await lists.records('p'))[0]?.status).toBe('running')
+  })
+
+  it('resumes a stopped planner, and starts a removed one again with its brief', async () => {
+    const result = await service.clarify('p', 'o/app#3')
+    const sessionId = result.started ? result.sessionId : ''
+    await runner.stop(sessionId)
+    expect(await service.restart('p', 'pair-1', 'planner-1')).toEqual({
+      restarted: true,
+      how: 'resumed'
+    })
+    expect(resumed).toEqual([sessionId])
+
+    await runner.remove(sessionId)
+    clock += 60_000
+    expect(await service.restart('p', 'pair-1', 'planner-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started[1]).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      cwd: repo.path,
+      kickoff:
+        'You were started again. Re-read issue o/app#3 and its comments, and go on clarifying it with the human. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`]
+    })
+    const record = (await service.records('p'))[0]
+    expect(record?.agents[0]).toMatchObject({ startedAt: clock })
+    expect(record?.agents[0]?.sessionId).not.toBe(sessionId)
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')).toContain(
+      `--agent planner-1 --role planner --token ${record?.agents[0]?.token}`
+    )
+  })
+
+  it('stops like any team: its session stops and its record says stopped', async () => {
+    const result = await service.clarify('p', 'o/app#3')
+    expect(await service.stop('p', 'pair-1')).toEqual({ stopped: true })
+    expect(
+      runner.sessions.find((session) => session.id === (result.started ? result.sessionId : ''))
+    ).toMatchObject({ status: null })
+    expect((await service.records('p'))[0]?.status).toBe('stopped')
   })
 })

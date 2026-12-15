@@ -1250,6 +1250,23 @@ describe('pair requests', () => {
     })
   })
 
+  it('passes Clarify on to the pairs, and refuses an issue not in the list, with the reason (#206)', async () => {
+    const { request, pairs } = setup()
+    await request('projects.add')
+    const clarify = vi.spyOn(pairs, 'clarify')
+    expect(await request('pairs.clarify', { projectId: 'app', issueKey: 'o/app#5' })).toEqual({
+      ok: true,
+      value: {
+        started: false,
+        reason: 'o/app#5 is not in the issue list. Refresh it and try again.'
+      }
+    })
+    expect(clarify.mock.calls).toEqual([['app', 'o/app#5']])
+    expect(
+      await request('pairs.clarify', { projectId: 'app', issueKey: 'o/app#5', force: true })
+    ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+  })
+
   it('refuses to stop a pair that is not running', async () => {
     const { request } = setup()
     await request('projects.add')
@@ -1279,6 +1296,11 @@ describe('pair requests', () => {
 
   it.each([
     ['an issue key with a path', 'pairs.start', { projectId: 'app', issueKey: '../x#1' }],
+    [
+      'an issue key with a path to clarify',
+      'pairs.clarify',
+      { projectId: 'app', issueKey: '../x#1' }
+    ],
     ['a made-up pair id', 'pairs.stop', { projectId: 'app', pairId: '../pair' }],
     ['a made-up pair id to remove', 'pairs.remove', { projectId: 'app', pairId: '../pair' }],
     ['a made-up pair id to merge', 'pairs.merge', { projectId: 'app', pairId: 'pair-1 --admin' }]

@@ -51,11 +51,52 @@ export function teamRoles<Role extends TeamCandidate>(
 }
 
 /**
+ * The role that clarifies an issue (#206): the role at the before step that
+ * the project has on, by role facts and never by name. With several, the
+ * first by name, as `teamRoles` orders a step's roles. Null when the project
+ * has none on, so there is no Clarify.
+ */
+export function clarifyRole<Role extends TeamCandidate>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>
+): Role | null {
+  return (
+    roles
+      .filter((role) => role.step === 'before' && roleIsOn(role, rolesOn))
+      .sort((a, b) => a.name.localeCompare(b.name))[0] ?? null
+  )
+}
+
+/**
+ * The assignment of a team that clarifies an issue (#206): the role of
+ * `clarifyRole` alone, on the model and effort the project or role file
+ * gives, with no checkout. Null when the project has no such role on.
+ */
+export function clarifyAssignment(
+  input: Pick<AssignmentInput, 'roles' | 'rolesOn' | 'roleModels' | 'roleEfforts'>
+): Assignment | null {
+  const role = clarifyRole(input.roles, input.rolesOn)
+  if (!role) return null
+  return {
+    roles: [
+      {
+        role: role.name,
+        model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model }),
+        effort: chooseEffort({ project: input.roleEfforts?.[role.name], roleFile: role.effort })
+      }
+    ],
+    checkout: 'none'
+  }
+}
+
+/**
  * The default assignment: the roles of `teamRoles`, on the model and effort
  * the project or role file gives, else the default. The main checkout when
  * the project allows it and no other team has it; otherwise a worktree.
  */
-export function defaultAssignment(input: AssignmentInput): Assignment {
+export function defaultAssignment(
+  input: AssignmentInput
+): Assignment & { checkout: 'worktree' | 'main' } {
   const roles = teamRoles(input.roles, input.rolesOn)
     // The project's setting for the role, then the role file; null for the default.
     .map((role) => ({
