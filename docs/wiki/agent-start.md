@@ -15,6 +15,10 @@ on the agent in the team's record.
 Each of those three parts is one method of `PairService` (#250). A new start
 option for team agents, or a new place for briefs, is one change there.
 
+What a brief says, and each of its values, are in
+[`docs/design.md`](../design.md), section 13, until #272 moves them to a page
+of their own.
+
 An agent you start from the agent bar with a role (#201) is not in a team.
 `AgentService` in `src/main/sessions/agents.ts` writes its brief (`barBrief`)
 and starts it. The two paths share `chooseSkills` and `roleStartOptions`.

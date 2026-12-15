@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { shippedSkill } from '../../../test/helpers/skills'
 import { reportCommandLine } from '../events/command'
 import {
   answerLine,
@@ -998,13 +999,6 @@ describe('the planner', () => {
   })
 })
 
-/** A shipped skill's facts and body, read from its SKILL.md. */
-function shippedSkill(name: string): { text: string; facts: string; body: string; flat: string } {
-  const text = readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8')
-  const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
-  return { text, facts, body, flat: body.replace(/\s+/g, ' ') }
-}
-
 // #205: the planner's two skills hold the craft, and know nothing of the app.
 describe.each(['interviewing', 'writing-issues'])('the %s skill', (name) => {
   const { text, facts } = shippedSkill(name)
@@ -1096,9 +1090,7 @@ describe('the writing-issues skill', () => {
 
 // #214: how a wiki is kept. It holds the craft and names nothing of the app.
 describe('the wiki skill', () => {
-  const text = readFileSync(join(SKILLS, 'wiki', 'SKILL.md'), 'utf8')
-  const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
-  const flat = body.replace(/\s+/g, ' ')
+  const { text, facts, body, flat } = shippedSkill('wiki')
 
   it('has a name and a description', () => {
     expect(facts).toMatch(/^name: wiki$/m)
@@ -1170,10 +1162,7 @@ describe('the wiki skill', () => {
 })
 
 describe('the reviewing skill', () => {
-  const text = readFileSync(join(SKILLS, 'reviewing', 'SKILL.md'), 'utf8')
-  const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
-  // Line breaks do not count: the rules are wrapped to fit the file.
-  const flat = body.replace(/\s+/g, ' ')
+  const { text, facts, body, flat } = shippedSkill('reviewing')
 
   it('has a name and a description', () => {
     expect(facts).toMatch(/^name: reviewing$/m)
