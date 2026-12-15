@@ -509,6 +509,25 @@ describe('describePair', () => {
       }
     })
 
+    // #215: the worker posts its sign-off on the approval, reports it and stops.
+    it('shows a sign-off as "signed off", and leaves the pair approved', () => {
+      const events = [...approvedEvents(), report('worker-1', 'signed-off', { pr: 12 })]
+      const before = describeWith(null, events)
+      expect(before).toMatchObject({ phase: 'approved', label: 'approved', rejected: 0 })
+      expect(before.timeline.at(-1)).toMatchObject({ agent: 'worker-1', text: 'signed off' })
+      // Done with the pull request: idle, as a worker that stops on an approval is.
+      expect(labels(before)).toEqual(['idle', 'waiting for worker'])
+      const unknown = describeWith(null, events, agents({ 'worker-1': { session: 'unknown' } }))
+      expect(labels(unknown)).toEqual(['idle', 'waiting for worker'])
+      // The approved pair's own badges take over, as before.
+      const gathered = describeWith({ gates: gates({ checks: ['checks'] }) }, events)
+      expect(gathered).toMatchObject({ phase: 'approved', label: 'approved, waiting for checks' })
+      expect(labels(gathered)).toEqual([
+        'approved, waiting for checks',
+        'approved, waiting for checks'
+      ])
+    })
+
     it('leaves an agent at work, or on a permission prompt, as it is', () => {
       const team = agents({
         'worker-1': { session: busy },

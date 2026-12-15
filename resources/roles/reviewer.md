@@ -58,17 +58,19 @@ If it fails, it says what to fix. Fix it and run it again.
 
    - Rule 3: a new issue you file starts with the line
      "Follow-up of {{repo}}#{{pr}}."
-   - Rule 4: your sign-off is the end of the verdict. List debt and nits
-     there under the heading "Debt and nits", and let them go. No issue.
+   - Rule 4: list debt and nits at the end of the verdict, under the heading
+     "Debt and nits", and let them go. No issue. If your brief has a Sign-off
+     section, they go in your sign-off instead, as it says.
    - Rule 5: name the other issue in the verdict under the heading "Also
      closes", as fixed or as obsolete, and leave a comment on that issue that
      links this pull request.
 
 4. Post the verdict. {{verdictMode}} Write the findings under the skill's two
    headings, one per reading, then "Debt and nits" and "Also closes" when
-   there is something to say under them. Pass your text on standard input,
-   and end it with this line, with `approve` or `request-changes` and the head
-   commit you reviewed:
+   there is something to say under them. If your brief has a Sign-off
+   section, an approving verdict ends with your sign-off, as it says. Pass
+   your text on standard input, and end it with this line, with `approve` or
+   `request-changes` and the head commit you reviewed:
 
    ```text
    <!-- hecaton:verdict approve sha=<head commit> -->

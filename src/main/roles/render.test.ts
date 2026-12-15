@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { RoleFile } from './format'
 import { chooseSkills } from './model'
-import { MissingValuesError, renderBrief, skillsParagraph } from './render'
+import {
+  MissingValuesError,
+  renderBrief,
+  signOffParagraph,
+  skillsParagraph,
+  wikiParagraph
+} from './render'
+import type { SignOff } from './sign-off'
 
 function role(brief: string, skills: string[] = []): RoleFile {
   const placeholders = [
@@ -103,6 +110,22 @@ describe('renderBrief', () => {
     expect(out).toContain('`grill-me`, `plugin:review`')
     expect(out).toContain('Load each of them with the Skill tool')
     expect(renderBrief(role('Brief.'), {}, [])).toBe('Brief.')
+  })
+
+  it('puts the Sign-off section right after the brief, before the Wiki and Skills paragraphs (#215)', () => {
+    const signOff: SignOff = { kind: 'in-verdict', role: 'reviewer' }
+    const wiki = [{ repo: 'o/app', path: '/code/app/docs/wiki/index.md' }]
+    expect(renderBrief(role('Brief.'), {}, ['grill-me'], wiki, signOff)).toBe(
+      [
+        'Brief.',
+        signOffParagraph(signOff),
+        wikiParagraph(wiki),
+        skillsParagraph(['grill-me'])
+      ].join('\n\n')
+    )
+    expect(signOffParagraph(signOff).startsWith('## Sign-off\n\n')).toBe(true)
+    // None asked for: the brief is as it was.
+    expect(renderBrief(role('Brief.'), {}, [], [], null)).toBe('Brief.')
   })
 
   describe("with the project's more skills (#196)", () => {

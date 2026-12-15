@@ -44,8 +44,10 @@ import {
   writeBrief
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
+import { stepIsOn } from '../projects/roles'
 import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
+import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
@@ -812,7 +814,13 @@ export class PairService {
             reviewed
           }),
           chooseSkills(roleFile, project.settings),
-          wiki
+          wiki,
+          this.signOff(
+            project,
+            roleFile,
+            assignment.roles.map((member) => member.role),
+            { repo, report }
+          )
         )
         const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
         await writeBrief(briefFile, brief)
@@ -1134,9 +1142,16 @@ export class PairService {
       repoPath: record.repo.path,
       path: record.slot.path
     })
+    // Sign-offs as the project's roles are now (#215).
+    const signOff = this.signOff(
+      project,
+      roleFile,
+      record.agents.map((member) => member.role),
+      context
+    )
     await writeBrief(
       briefFile,
-      renderBrief(roleFile, values, chooseSkills(roleFile, project.settings), wiki)
+      renderBrief(roleFile, values, chooseSkills(roleFile, project.settings), wiki, signOff)
     )
     const sessionId = await this.options.runner.start({
       name: agent.sessionName,
@@ -1708,7 +1723,13 @@ export class PairService {
               : { kind: 'comment' }
         }),
         chooseSkills(roleFile, project.settings),
-        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path })
+        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path }),
+        this.signOff(
+          project,
+          roleFile,
+          current.agents.map((member) => member.role),
+          { repo: record.repo, report }
+        )
       )
       const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
       await writeBrief(briefFile, brief)
@@ -1752,6 +1773,30 @@ export class PairService {
       }),
       this.options.fileExists ?? defaultFileExists
     )
+  }
+
+  /**
+   * The sign-off an agent's brief asks for (#215): only while the project has
+   * a role at the after step on, as it is when the agent starts, and by the
+   * agent's step. The role at build signs off on the approval, or right after
+   * it reports the pull request in a team where no agent's approval counts.
+   */
+  private signOff(
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    role: LoadedRole,
+    team: readonly string[],
+    context: { repo: { owner: string; name: string }; report: string }
+  ): SignOff | null {
+    const roles = this.options.roles()
+    return chooseSignOff({
+      role,
+      librarian: stepIsOn(roles, project.settings.rolesOn, 'after'),
+      approval: team.some(
+        (name) => roles.find((candidate) => candidate.name === name)?.approvalCounts === true
+      ),
+      repo: `${context.repo.owner}/${context.repo.name}`,
+      report: context.report
+    })
   }
 
   /** The project's review identity, and whether its token file is there (design section 14). */

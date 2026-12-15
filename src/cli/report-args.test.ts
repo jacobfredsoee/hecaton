@@ -33,6 +33,7 @@ describe('parseReportArgs: every event type', () => {
     ['pr-updated', ['--pr', '12', '--sha', 'abc1234def5678abc1234def5678abc1234def56']],
     ['reviewing', []],
     ['verdict', ['--verdict', 'request-changes', '--sha', 'abc1234']],
+    ['signed-off', ['--pr', '12']],
     // #205: the planner's, with no flags.
     ['planning', []],
     ['planned', []],
@@ -55,6 +56,7 @@ describe('parseReportArgs: every event type', () => {
     ['pr-updated', ['--pr', '12'], 'pr-updated needs --sha.'],
     ['verdict', ['--sha', 'abc1234'], 'verdict needs --verdict.'],
     ['verdict', ['--verdict', 'approve'], 'verdict needs --sha.'],
+    ['signed-off', [], 'signed-off needs --pr.'],
     ['needs-you', [], 'needs-you needs --question.'],
     ['failed', [], 'failed needs --reason.']
   ])('refuses %s without a flag it needs', (type, flags, message) => {
@@ -64,6 +66,7 @@ describe('parseReportArgs: every event type', () => {
   it.each([
     ['implementing', ['--pr', '3'], 'implementing does not take --pr.'],
     ['waiting', ['--question', 'Hi?'], 'waiting does not take --question.'],
+    ['signed-off', ['--pr', '12', '--sha', 'abc1234'], 'signed-off does not take --sha.'],
     ['planning', ['--question', 'Hi?'], 'planning does not take --question.'],
     ['planned', ['--pr', '3'], 'planned does not take --pr.'],
     [
@@ -82,6 +85,13 @@ describe('parseReportArgs: every event type', () => {
     })
     expect(ok(['verdict', '--verdict=approve', '--sha=abc1234', ...ID]).line).toMatchObject({
       verdict: 'approve'
+    })
+    expect(ok(['signed-off', '--pr', '12', ...ID]).line).toEqual({
+      agent: 'worker-1',
+      role: 'worker',
+      type: 'signed-off',
+      pr: 12,
+      token: 'a1b2c3d4e5f6a7b8'
     })
   })
 })

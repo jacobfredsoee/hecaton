@@ -10,6 +10,7 @@ export const AGENT_EVENT_TYPES = [
   'pr-updated',
   'reviewing',
   'verdict',
+  'signed-off',
   'planning',
   'planned',
   'waiting',
@@ -43,6 +44,7 @@ export const REQUIRED_FIELDS: Record<AgentEventType, readonly ReportField[]> = {
   'pr-updated': ['pr', 'sha'],
   reviewing: [],
   verdict: ['verdict', 'sha'],
+  'signed-off': ['pr'],
   planning: [],
   planned: [],
   waiting: [],
@@ -60,6 +62,12 @@ export const ONLY_AT_STEP: Readonly<Partial<Record<AgentEventType, 'review' | 'b
   verdict: 'review',
   planned: 'before'
 }
+
+/**
+ * Event types only the agent that reported the pull request may report: its
+ * sign-off (design section 12, #215).
+ */
+export const PR_REPORTER_EVENT_TYPES: readonly AgentEventType[] = ['signed-off']
 
 export type Verdict = 'approve' | 'request-changes'
 

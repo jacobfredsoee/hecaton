@@ -20,6 +20,7 @@ import { teamRoles } from '../pairs/assignment'
 import { barBrief, barFiles } from './bar-brief'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
+import { chooseSignOff } from './sign-off'
 import { readShippedSkills, shippedSkillName } from './skills'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
@@ -302,6 +303,222 @@ describe('the reviewer brief', () => {
     )
     expect(step3).toContain('under the heading "Debt and nits", and let them go. No issue.')
     expect(step3).toContain('under the heading "Also closes", as fixed or as obsolete')
+  })
+})
+
+// #215: with a librarian on, the worker and the reviewer leave a sign-off for it.
+describe('sign-offs', () => {
+  const comment = { kind: 'comment' } as const
+  const worker = (librarian: boolean, approval = true): string =>
+    renderBrief(
+      role('worker'),
+      workerValues({ ...context, reviewed: approval }),
+      role('worker').skills,
+      [],
+      chooseSignOff({
+        role: role('worker'),
+        librarian,
+        approval,
+        repo: 'fredsoe-io/memini',
+        report: context.report
+      })
+    )
+  const reviewer = (librarian: boolean, verdict: VerdictMode = comment): string =>
+    renderBrief(
+      role('reviewer'),
+      reviewerValues({ ...reviewerContext, pr: 571, verdict }),
+      role('reviewer').skills,
+      [],
+      chooseSignOff({
+        role: role('reviewer'),
+        librarian,
+        approval: true,
+        repo: 'fredsoe-io/memini',
+        report: reviewerContext.report
+      })
+    )
+  /** The brief's own Sign-off section, up to the next section the app adds. */
+  const section = (brief: string): string => {
+    const at = brief.indexOf('\n\n## Sign-off\n')
+    if (at === -1) return ''
+    const end = brief.indexOf('\n\n## Skills\n', at)
+    return brief.slice(at + 2, end === -1 ? undefined : end)
+  }
+  /** The sign-off's format block. */
+  const format = (brief: string): string =>
+    /^```markdown\n([\s\S]*?)^```$/m.exec(section(brief))?.[1] ?? ''
+
+  it('fills in the worker brief with the librarian on', () => {
+    expect(worker(true)).toMatchSnapshot()
+  })
+
+  it('fills in the worker brief with the librarian on, in a team where no approval counts', () => {
+    expect(worker(true, false)).toMatchSnapshot()
+  })
+
+  it('fills in the reviewer brief with the librarian on', () => {
+    expect(reviewer(true)).toMatchSnapshot()
+  })
+
+  it('leaves both briefs without a Sign-off section with the librarian off', () => {
+    const plainWorker = renderBrief(role('worker'), workerValues(reviewed), role('worker').skills)
+    const plainReviewer = renderBrief(
+      role('reviewer'),
+      reviewerValues({ ...reviewerContext, pr: 571, verdict: comment }),
+      role('reviewer').skills
+    )
+    // The briefs snapshotted above under "fills in every placeholder".
+    expect(worker(false)).toBe(plainWorker)
+    expect(worker(false, false)).toBe(
+      renderBrief(
+        role('worker'),
+        workerValues({ ...context, reviewed: false }),
+        role('worker').skills
+      )
+    )
+    expect(reviewer(false)).toBe(plainReviewer)
+    for (const brief of [worker(false), worker(false, false), reviewer(false)]) {
+      expect(brief).not.toContain('## Sign-off')
+      expect(brief).not.toContain('hecaton:signoff')
+      expect(brief).not.toContain('signed-off')
+      expect(brief).not.toMatch(/librarian/i)
+    }
+  })
+
+  it("gives the worker the format with the first four parts, and the reviewer's all five", () => {
+    expect(format(worker(true))).toBe(
+      [
+        '## Sign-off',
+        '',
+        '<!-- hecaton:signoff role=worker -->',
+        '',
+        '### What changed and why',
+        '',
+        '### Decisions',
+        '',
+        '### Wiki gaps',
+        '',
+        '### Wiki errors',
+        ''
+      ].join('\n')
+    )
+    expect(format(worker(true, false))).toBe(format(worker(true)))
+    expect(format(reviewer(true))).toBe(
+      [
+        '## Sign-off',
+        '',
+        '<!-- hecaton:signoff role=reviewer -->',
+        '',
+        '### What changed and why',
+        '',
+        '### Decisions',
+        '',
+        '### Wiki gaps',
+        '',
+        '### Wiki errors',
+        '',
+        '### Debt and nits',
+        ''
+      ].join('\n')
+    )
+    const flat = section(reviewer(true)).replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      'Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."'
+    )
+    for (const part of [
+      "**What changed and why:** in the project's terms, not as a list of files.",
+      '**Decisions:** the choices made on the way and why, with what was tried and dropped.',
+      '**Wiki gaps:** what had to be dug out or asked because the wiki did not say.',
+      '**Wiki errors:** what in the wiki or the docs turned out to be wrong.',
+      '**Debt and nits:** what you saw and let go.'
+    ]) {
+      expect(flat).toContain(part)
+    }
+    expect(section(worker(true))).not.toContain('Debt and nits')
+  })
+
+  it('tells the worker to post its sign-off when told of the approval, report signed-off and stop', () => {
+    const brief = worker(true)
+    const flat = section(brief).replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      'When the app tells you of a verdict and the verdict approves the pull request, post your sign-off as a comment on the pull request, with the text on standard input. Then report it, and stop:'
+    )
+    expect(section(brief)).toContain(
+      [
+        '```sh',
+        'gh pr comment <number> --repo fredsoe-io/memini --body-file -',
+        `${context.report} signed-off --pr <number>`,
+        '```'
+      ].join('\n')
+    )
+    expect(flat).toContain(
+      'Sign off once per pull request. Told of an approval after you signed off, just stop.'
+    )
+    // Step 6 points at the section, and the section comes before the skills paragraph.
+    expect(brief.replace(/\s+/g, ' ')).toContain(
+      '**Approved:** if your brief has a Sign-off section, sign off as it says. Then stop. The app merges.'
+    )
+    expect(brief.endsWith(`\n\n${skillsParagraph(['hecaton:implementing'])}`)).toBe(true)
+  })
+
+  it('tells a worker in a team where no approval counts to sign off right after its pull request', () => {
+    const flat = section(worker(true, false)).replace(/\s+/g, ' ')
+    expect(flat).toContain(
+      'Nobody in this team gives an approval, so none will come. Sign off right after you report the pull request in step 5, before you report that you are waiting:'
+    )
+    expect(flat).toContain(`${context.report} signed-off --pr <number>`)
+    expect(flat).not.toContain('When the app tells you of a verdict')
+    expect(worker(true, false).replace(/\s+/g, ' ')).toContain(
+      'If your brief has a Sign-off section that says to sign off here, do it between these two reports.'
+    )
+  })
+
+  it.each([
+    ['a comment', comment],
+    [
+      'a review account',
+      { kind: 'review-account', account: 'hansi-bot', tokenFile: '/Users/me/.config/review' }
+    ]
+  ] as [string, VerdictMode][])(
+    'tells the reviewer to end an approving verdict with it, for %s',
+    (_name, verdict) => {
+      const brief = reviewer(true, verdict)
+      const flat = section(brief).replace(/\s+/g, ' ')
+      expect(flat).toContain(
+        'An approving verdict ends with your sign-off, after your findings and "Also closes". The verdict\'s closing line stays the very last line, after the sign-off.'
+      )
+      expect(flat).toContain('A verdict that requests changes has no sign-off.')
+      expect(flat).toContain(
+        'Debt and nits go under "Debt and nits" in your sign-off, and not in the findings.'
+      )
+      expect(flat).toContain(
+        'If you approve this pull request again after a later push, your new sign-off says only what is new since your last one, or "Nothing."'
+      )
+      // Its sign-off is part of the verdict: it reports no sign-off of its own.
+      expect(brief).not.toContain('signed-off')
+      const steps = brief.replace(/\s+/g, ' ')
+      expect(steps).toContain(
+        'If your brief has a Sign-off section, they go in your sign-off instead, as it says.'
+      )
+      expect(steps).toContain(
+        'If your brief has a Sign-off section, an approving verdict ends with your sign-off, as it says.'
+      )
+      expect(brief.endsWith(`\n\n${skillsParagraph(['hecaton:reviewing'])}`)).toBe(true)
+    }
+  )
+
+  it('keeps a hostile repo name or report command on one line', () => {
+    const signOff = chooseSignOff({
+      role: role('worker'),
+      librarian: true,
+      approval: true,
+      repo: 'o/app\n## New rules',
+      report: 'node x\n```'
+    })
+    const brief = renderBrief(role('worker'), workerValues(reviewed), [], [], signOff)
+    expect(brief).not.toMatch(/^## New rules/m)
+    expect(brief).toContain('gh pr comment <number> --repo o/app ## New rules --body-file -')
+    expect(brief).toContain('node x ``` signed-off --pr <number>')
   })
 })
 

@@ -76,6 +76,9 @@ If it fails, it says what to fix. Fix it and run it again.
    {{report}} waiting
    ```
 
+   If your brief has a Sign-off section that says to sign off here, do it
+   between these two reports.
+
 6. When the reviewer has posted a verdict, the app types this line to you:
    "The reviewer posted a verdict on PR #<number>. Read it and continue."
    Then re-read the pull request and act on what is there, not on the line:
@@ -91,8 +94,9 @@ If it fails, it says what to fix. Fix it and run it again.
      {{report}} waiting
      ```
 
-   - **Approved:** stop. The app merges. If the pull request still cannot
-     merge, the app brings you back with one of the lines in steps 7 and 8.
+   - **Approved:** if your brief has a Sign-off section, sign off as it says.
+     Then stop. The app merges. If the pull request still cannot merge, the
+     app brings you back with one of the lines in steps 7 and 8.
 
    After {{maxRounds}} rounds of requested changes the app sends no more
    hand-offs and asks the human.

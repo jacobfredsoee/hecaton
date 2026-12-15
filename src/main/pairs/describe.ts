@@ -290,6 +290,10 @@ function reportedState(
   if (line.type === 'failed') return { kind: 'failed', reason: line.reason ?? '' }
   if (line.type === 'waiting' || HANDOFF.has(line.type)) return { kind: 'waiting', for: waitsFor }
   if (WORKING.has(line.type)) return { kind: 'working' }
+  // Signed off (#215): done with the pull request, and waiting for nobody, as
+  // a worker that stops on an approval is. An approved pair's own badges take
+  // over from idle.
+  if (line.type === 'signed-off') return { kind: 'idle' }
   return null
 }
 
@@ -342,6 +346,8 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       return 'started reviewing'
     case 'verdict':
       return line.verdict === 'approve' ? 'approved' : 'requested changes'
+    case 'signed-off':
+      return 'signed off'
     case 'planning':
       return 'is planning'
     case 'planned':
