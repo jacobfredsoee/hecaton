@@ -43,6 +43,8 @@ import {
   reportCommandLine,
   requestAllowRule,
   requestCommandLine,
+  teamStatusAllowRule,
+  teamStatusCommandLine,
   type ReportRuntime
 } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
@@ -167,6 +169,14 @@ export interface PairServiceOptions {
   >
   /** A pair's merge gates changed (design section 15). */
   onGates?(projectId: string): void
+  /**
+   * Writes the status files of the project's teams that are due (#210). A
+   * run calls it before it types a line to a team, so an agent the line wakes
+   * reads the state that woke it; right after a team ends, while its log is
+   * still followed, so its last file says how it ended; and at its end. It
+   * never throws.
+   */
+  writeStatus?(projectId: string): Promise<void>
   /** A repo's default branch went red or green again, or a merged pair was cleaned up. */
   onRepoHealth?(projectId: string): void
   /**
@@ -486,6 +496,7 @@ export class PairService {
       console.error(`Starting the next queued pair of ${projectId} failed:`, error)
     })
     await this.watchDefaultBranches(projectId, store.all())
+    await this.options.writeStatus?.(projectId)
   }
 
   private async handleRequests(
@@ -894,16 +905,19 @@ export class PairService {
         })
         const brief = renderBrief(
           roleFile,
-          workerValues({
-            issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
-            repo: { owner: repo.owner, name: repo.name, defaultBranch: repo.defaultBranch },
-            checkout: slot.path,
-            branch,
-            report,
-            maxRounds: project.settings.maxRounds,
-            planning: clarifyRole(roles, project.settings.rolesOn) !== null,
-            reviewed
-          }),
+          {
+            ...this.teamValues(projectId, pairId),
+            ...workerValues({
+              issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
+              repo: { owner: repo.owner, name: repo.name, defaultBranch: repo.defaultBranch },
+              checkout: slot.path,
+              branch,
+              report,
+              maxRounds: project.settings.maxRounds,
+              planning: clarifyRole(roles, project.settings.rolesOn) !== null,
+              reviewed
+            })
+          },
           chooseSkills(roleFile, project.settings),
           wiki,
           this.signOff(
@@ -1035,17 +1049,20 @@ export class PairService {
       await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
       const brief = renderBrief(
         roleFile,
-        plannerValues({
-          issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
-          repo: { owner: repo.owner, name: repo.name },
-          folder: repo.path,
-          report: reportCommandLine(this.options.reportRuntime, {
-            log,
-            agent: agent.id,
-            role: agent.role,
-            token: agent.token
+        {
+          ...this.teamValues(projectId, pairId),
+          ...plannerValues({
+            issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
+            repo: { owner: repo.owner, name: repo.name },
+            folder: repo.path,
+            report: reportCommandLine(this.options.reportRuntime, {
+              log,
+              agent: agent.id,
+              role: agent.role,
+              token: agent.token
+            })
           })
-        }),
+        },
         chooseSkills(roleFile, project.settings),
         // It reads the repo's own folder: it has no checkout.
         await this.wikiIndexes(project, { repoPath: repo.path, path: repo.path })
@@ -1116,6 +1133,8 @@ export class PairService {
           attention: null,
           endedAt: (this.options.now ?? Date.now)()
         })
+        // Its last status file, before its log is let go (#210).
+        await this.options.writeStatus?.(projectId)
         this.options.onChange(projectId)
         this.options.onPlanned?.(projectId)
       }
@@ -1214,6 +1233,10 @@ export class PairService {
         attention = store.get(record.id)?.attention ?? attention
       }
     }
+
+    // The team's status file says what this run found before any line is
+    // typed, so an agent the line wakes reads the state that woke it (#210).
+    await this.options.writeStatus?.(projectId)
 
     // A planning round at the round limit (#207). A start that fails is
     // tried again after a minute, as for the agents at review.
@@ -1690,6 +1713,7 @@ export class PairService {
     if (roleFile.step === 'lead') {
       values = { ...values, request: requestCommandLine(this.options.reportRuntime, identity) }
     }
+    values = { ...this.teamValues(projectId, record.id), ...values }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
     // The project's more skills as they are now (#196), and the wikis (#214).
     const wiki = await this.wikiIndexes(project, {
@@ -1779,22 +1803,25 @@ export class PairService {
       briefFile,
       renderBrief(
         roleFile,
-        plannerValues({
-          issue: {
-            key: record.issueKey,
-            number: record.issueNumber,
-            title: record.issueTitle,
-            url: record.issueUrl
-          },
-          repo: { owner: record.repo.owner, name: record.repo.name },
-          folder: record.repo.path,
-          report: reportCommandLine(this.options.reportRuntime, {
-            log,
-            agent: agent.id,
-            role: agent.role,
-            token: agent.token
+        {
+          ...this.teamValues(projectId, record.id),
+          ...plannerValues({
+            issue: {
+              key: record.issueKey,
+              number: record.issueNumber,
+              title: record.issueTitle,
+              url: record.issueUrl
+            },
+            repo: { owner: record.repo.owner, name: record.repo.name },
+            folder: record.repo.path,
+            report: reportCommandLine(this.options.reportRuntime, {
+              log,
+              agent: agent.id,
+              role: agent.role,
+              token: agent.token
+            })
           })
-        }),
+        },
         chooseSkills(roleFile, project.settings),
         await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.repo.path })
       )
@@ -2398,6 +2425,8 @@ export class PairService {
         } else if (step.type === 'mark-done') {
           const latest = store.get(record.id) ?? record
           await store.put({ ...latest, status: 'done', attention: null })
+          // Its last status file, before its log is let go (#210).
+          await this.options.writeStatus?.(projectId)
           this.options.onChange(projectId)
           this.options.onRepoHealth?.(projectId)
         }
@@ -2473,29 +2502,32 @@ export class PairService {
       })
       const brief = renderBrief(
         roleFile,
-        reviewerValues({
-          issue: {
-            key: record.issueKey,
-            number: record.issueNumber,
-            title: record.issueTitle,
-            url: record.issueUrl
-          },
-          repo: {
-            owner: record.repo.owner,
-            name: record.repo.name,
-            defaultBranch: record.repo.defaultBranch
-          },
-          checkout: record.slot.path,
-          branch: record.branch,
-          report,
-          maxRounds: project.settings.maxRounds,
-          planning: clarifyRole(this.options.roles(), project.settings.rolesOn) !== null,
-          pr: start.pr,
-          verdict:
-            review.kind === 'review-account'
-              ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
-              : { kind: 'comment' }
-        }),
+        {
+          ...this.teamValues(projectId, record.id),
+          ...reviewerValues({
+            issue: {
+              key: record.issueKey,
+              number: record.issueNumber,
+              title: record.issueTitle,
+              url: record.issueUrl
+            },
+            repo: {
+              owner: record.repo.owner,
+              name: record.repo.name,
+              defaultBranch: record.repo.defaultBranch
+            },
+            checkout: record.slot.path,
+            branch: record.branch,
+            report,
+            maxRounds: project.settings.maxRounds,
+            planning: clarifyRole(this.options.roles(), project.settings.rolesOn) !== null,
+            pr: start.pr,
+            verdict:
+              review.kind === 'review-account'
+                ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
+                : { kind: 'comment' }
+          })
+        },
         chooseSkills(roleFile, project.settings),
         await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path }),
         this.signOff(
@@ -2562,28 +2594,31 @@ export class PairService {
       })
       const brief = renderBrief(
         roleFile,
-        librarianValues({
-          issue: {
-            key: record.issueKey,
-            number: record.issueNumber,
-            title: record.issueTitle,
-            url: record.issueUrl
-          },
-          repo: {
-            owner: record.repo.owner,
-            name: record.repo.name,
-            defaultBranch: record.repo.defaultBranch
-          },
-          checkout: record.slot.path,
-          branch: record.branch,
-          report,
-          maxRounds: project.settings.maxRounds,
-          planning: state.beforeStepOn,
-          pr: start.pr,
-          reviewed,
-          log,
-          wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
-        }),
+        {
+          ...this.teamValues(projectId, record.id),
+          ...librarianValues({
+            issue: {
+              key: record.issueKey,
+              number: record.issueNumber,
+              title: record.issueTitle,
+              url: record.issueUrl
+            },
+            repo: {
+              owner: record.repo.owner,
+              name: record.repo.name,
+              defaultBranch: record.repo.defaultBranch
+            },
+            checkout: record.slot.path,
+            branch: record.branch,
+            report,
+            maxRounds: project.settings.maxRounds,
+            planning: state.beforeStepOn,
+            pr: start.pr,
+            reviewed,
+            log,
+            wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
+          })
+        },
         chooseSkills(roleFile, project.settings),
         await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path })
       )
@@ -2615,13 +2650,30 @@ export class PairService {
 
   /**
    * The tools a team's agent runs with no permission prompt: the report
-   * command, and for a role at the lead step the request command too (#208).
+   * command, for a role at the lead step the request command too (#208), and
+   * for a role whose brief has the status command, that one (#210).
    */
-  private allowedTools(role: Pick<LoadedRole, 'step'> | undefined): string[] {
+  private allowedTools(role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined): string[] {
     const runtime = this.options.reportRuntime
-    return role?.step === 'lead'
-      ? [reportAllowRule(runtime), requestAllowRule(runtime)]
-      : [reportAllowRule(runtime)]
+    return [
+      reportAllowRule(runtime),
+      ...(role?.step === 'lead' ? [requestAllowRule(runtime)] : []),
+      ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : [])
+    ]
+  }
+
+  /**
+   * What every brief of a team's agent may use besides its role's own values
+   * (#210): `{{status}}`, the status command line with the team's status
+   * file, as `{{report}}` is the report command line.
+   */
+  private teamValues(projectId: string, pairId: string): { status: string } {
+    return {
+      status: teamStatusCommandLine(
+        this.options.reportRuntime,
+        this.options.paths.teamStatusFile(projectId, pairId)
+      )
+    }
   }
 
   /**
@@ -2700,6 +2752,8 @@ export class PairService {
     const log = this.options.paths.eventLog(projectId, pairId)
     await appendAppEvent(log, 'stopped', {}).catch(() => {})
     await store.put({ ...record, status: 'stopped', endedAt: (this.options.now ?? Date.now)() })
+    // Its last status file, before its log is let go (#210).
+    await this.options.writeStatus?.(projectId)
     this.options.onChange(projectId)
     return problems.length > 0
       ? { stopped: true, reason: `Some sessions did not stop: ${problems.join('; ')}` }

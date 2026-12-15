@@ -595,7 +595,8 @@ end-to-end tests do.
 | `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started from the agent bar with a role (#201), and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
-| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here; nothing else writes to it yet. It stays when the team ends, as its event log does. |
+| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here. It stays when the team ends, as its event log does. |
+| `teams/<project-id>/<pair-id>/status.json` | Where the team's issue stands (#210), for the status command ([section 12](#12-event-log-and-the-report-command)): what the window shows of the team, written by the app, readable by you only (`0600`). See "The team's status file" below. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
@@ -652,6 +653,53 @@ by itself, and when it cannot start. A quit is the exception: it ends the
 process and leaves the file as it is, so a toggle that was on when the app
 quit is turned on again when it starts. The pure `startsOnLaunch` decides,
 from the file and whether the computer can be kept awake.
+
+**The team's status file (#210).** `teams/<project-id>/<pair-id>/status.json`
+holds where the team's issue stands, for the status command that an agent of
+the team runs ([section 12](#12-event-log-and-the-report-command)). It is
+built from the view the window gets for the team, so the two never disagree,
+by the pure `teamStatus` in `src/main/pairs/team-status.ts`:
+
+```json
+{
+  "version": 1,
+  "writtenAt": 1797331715571,
+  "issue": { "key": "fredsoe-io/app#12", "title": "Mirror figure" },
+  "team": { "id": "pair-7", "status": "running", "standing": "in review",
+            "round": { "current": 1, "max": 3 } },
+  "agents": [{ "id": "worker-1", "role": "worker", "step": "build",
+               "state": "waiting for reviewer" }],
+  "question": null,
+  "attention": null,
+  "stuck": null,
+  "pullRequest": { "number": 571, "url": "https://github.com/fredsoe-io/app/pull/571",
+                   "checks": "running", "conflicts": "none" },
+  "gates": [{ "name": "checks", "label": "Checks", "open": false,
+              "reason": "2 checks are still running." }],
+  "hold": null,
+  "events": [{ "time": "...", "agent": "worker-1", "text": "opened PR #571" }]
+}
+```
+
+`standing` is the strip's line (`done` for a done team), `step` the role's
+step, `state` the agent's label in the team's block, `question` the open
+question, `attention` what the reconciler found that needs you, `stuck` the
+stuck gate while the team runs ([section 15](#15-merging)), `gates` the gates
+the project has on, in the merge view's order, or `null` before they are
+read, and `hold` the after step that holds the merge (#217). `events` is the
+team's whole timeline. `checks` and `conflicts` are `null` until read.
+
+The reconciler writes it in each run, for each team that has started: first
+before it types any line, so an agent that a hand-off wakes reads what woke
+it, then at the end of the run. A team that is stopped, marked done after a
+merge, or done clarifying its issue gets it once more, before the change that
+lets its event log go. The file is written whole, to a temporary file renamed
+over it, readable by you only, when what it says changed and at least once a
+minute while the team runs, so `writtenAt` shows the app is alive. A team that
+has ended keeps its last file: the app writes it once after the team ends and
+never again, and a team that ended before the app started is not written. The
+folder is never emptied. A file it cannot write is logged and tried again in
+the next run. The pure `statusWriteDue` decides when.
 
 **Per-project settings**
 
@@ -1036,7 +1084,10 @@ there for a session with a role only (below).
   (#208) gets the request command too, `Bash(<request program> *)` next to
   the report command's rule, at every start: the first, after its session was
   removed, and on another model. No other role gets it
-  ([section 12](#12-event-log-and-the-report-command)).
+  ([section 12](#12-event-log-and-the-report-command)). An agent of a team
+  whose role's brief uses `{{status}}` (#210) gets the status command's rule,
+  `Bash(<status program> *)`, the same way, so it reads where its issue
+  stands with no permission prompt. A brief without it gets no rule for it.
 - **The skills that ship with the app (#202, decision 40):** a session with a
   role, that is a pair's agent and an agent started from the agent bar with a
   role (#201), starts with `--plugin-dir` set to the app's skills folder,
@@ -2093,6 +2144,71 @@ can, and exits 0: the app answers it once it runs. The team's history shows a
 request as "asked to start the before step" or "asked to skip the before
 step", and the answer as `Done: ...` or `Refused: ...`.
 
+**The status command (#210).** An agent of a team reads where its issue
+stands with a command of its own, built like the report command to one file,
+`out/cli/status.cjs`, next to `report.cjs`, and run the same way:
+
+```
+hecaton-status --file <the team's status file> [--all]
+```
+
+Its brief gives the command line with `--file` filled in (`{{status}}`,
+[section 13](#13-roles)), and the session starts with
+`--allowed-tools "Bash(<program> *)"` for it when the brief uses it
+([section 9](#9-sessions)). It only reads: it reads the team's status file
+([section 6](#6-data-on-disk)) and prints it as plain text, and changes
+nothing, whether or not the app is running. It has no token: it writes
+nothing, and the file is readable by you only.
+
+```
+Issue fredsoe-io/app#12: Mirror figure
+Team pair-7: running. In review, round 1 of 3.
+As of 2026-12-14 10:32:05, 4 seconds ago.
+
+Agents
+  worker-1    worker    build   waiting for reviewer
+  reviewer-1  reviewer  review  working
+
+Open question: none
+Needs you: nothing
+
+Pull request
+  #571 https://github.com/fredsoe-io/app/pull/571
+  Checks: running. Conflicts: none.
+
+Gates
+  open    Approved: reviewer-1 approved abc1234.
+  closed  Checks: 2 checks are still running.
+  open    Blockers: No open blockers.
+  open    Main healthy: The latest run on main passed.
+
+Events (the latest 40 of 52, oldest first)
+  10:14:03  worker-1    opened PR #571
+  ...
+```
+
+The team line adds where the team stands when it says more than its status,
+and the round while there are rounds. "Needs you" is what the reconciler
+found and a stuck gate, as the strip shows them. Before a pull request it
+prints `Pull request: none yet` and `Gates: not read yet`, a gate the project
+has off is not printed, and the after step that holds the merge (#217) is one
+more closed row. It prints the latest 40 events, and every event with
+`--all`. When a running team's file is more than two minutes old it adds
+`This is old. The app may not be running.` under the time; a team that has
+ended keeps its last file, so its age says nothing. Every text from outside,
+such as the issue's title, is printed as one line with no control
+characters. The pure `formatTeamStatus` in `src/shared/team-status.ts` prints
+it, and `parseTeamStatus` checks the file first.
+
+It exits 0 when it printed. With no file yet in the team's folder it prints
+`No status yet. The app writes it within a few seconds. Try again.` and exits
+1. With no such folder, or a file that is not a status file, it says to
+check `--file` against the brief and exits 1, and a file it cannot read it
+names with the error and exits 1. A
+mistake of shape exits 2 and says what to fix: no `--file`, an unknown flag,
+any other argument, or a `--file` that is not an absolute path to a
+`status.json` in a folder under `teams/`.
+
 **The chat-name command (#144).** A chat names itself with a command of its
 own, built like the report command to one file, `out/cli/chat-name.cjs`, and
 run the same way (`node` in development, the app's binary in Node mode when
@@ -2591,6 +2707,13 @@ with its log, agent, role and token filled in, as `{{report}}` is
 other role is given it, so a placeholder `{{request}}` in another role's
 brief is a missing value. No built-in role is at `lead` yet: the taskmaster
 (#211) is the first to use it.
+
+**The status command as a value (#210).** Every brief of an issue's team,
+whatever its role, also gets `{{status}}`: the status command line with the
+team's status file filled in
+([section 12](#12-event-log-and-the-report-command)). A brief may use it, and
+the agent is then allowed to run it with no permission prompt. No built-in
+brief uses it yet: the taskmaster (#211) is the first.
 
 **Rules for both roles**
 
@@ -3844,7 +3967,10 @@ The window contains terminals that run as you, so:
   step can have it name itself with the real chat-name command from its
   brief: `e2e/chat-name.spec.ts` types a first request into a new chat and
   sees its name in the agents pane and above the terminal, then that a name
-  from **Rename** wins over it (#144).
+  from **Rename** wins over it (#144). `e2e/status.spec.ts` runs the built
+  status command on a team's status file while the team is in review, and
+  again after the reviewer approves, and sees the agents, the pull request,
+  the gates and the events change with it (#210).
   `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
   `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
   real one with `-w`, ends when the app does (#114). Since the CI workflow,
@@ -4087,9 +4213,14 @@ rules and what the app does in "Requests" in
 [section 11](#11-pair-lifecycle), the "sent back to you" line and the allowed
 tool in [section 9](#9-sessions), the `{{request}}` value in
 [section 13](#13-roles), and the team's folder in
-[section 6](#6-data-on-disk). Answering an agent (#209), the status command
-(#210), the taskmaster itself (#211) and skipping the after step (#219) come
-in their own issues.
+[section 6](#6-data-on-disk). Answering an agent (#209), the taskmaster
+itself (#211) and skipping the after step (#219) come in their own issues.
+
+The status command is built (#210): the command and what it prints are in
+[section 12](#12-event-log-and-the-report-command), the team's status file
+and when the app writes it in [section 6](#6-data-on-disk), the allowed tool
+in [section 9](#9-sessions), and the `{{status}}` value in
+[section 13](#13-roles).
 
 **When it plans (decision 34).** It sends the issue to the planner when it
 would have to guess what you want, and not when something can only be looked

@@ -538,8 +538,7 @@ export class AgentService {
           }
         : null
     const pairs = this.pairs(projectId).map((source) => {
-      // The path's roles are built-in, the worker and the reviewer; yours may join it with #222.
-      const pair = this.pairView(source, (role) => sourceOf(role) !== 'yours')
+      const pair = this.teamView(source)
       if (pair.status === 'done') {
         done.push({
           entry: { kind: 'pair', pairId: pair.pairId },
@@ -1354,6 +1353,19 @@ export class AgentService {
         ]
       })
     }
+  }
+
+  /**
+   * A team as the agents pane shows it, from its source: also one that has
+   * ended and is no longer listed. Its status file holds this (#210).
+   */
+  teamView(source: PairAgentsSource): PairAgentsView {
+    const library = this.options.roleAgents?.roles().roles ?? []
+    // The path's roles are built-in, the worker and the reviewer; yours may join it with #222.
+    return this.pairView(
+      source,
+      (role) => library.find((candidate) => candidate.name === role)?.source !== 'yours'
+    )
   }
 
   /** Sends the project's agents again, for example when a pair's event log grew. */
