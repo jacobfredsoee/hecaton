@@ -15,7 +15,7 @@ section if it has not moved yet, in the same pull request.
 
 | Path | What |
 | --- | --- |
-| `docs/wiki/` | The wiki: how the app works and why, its words and its numbered decisions. Start at `index.md` |
+| `docs/wiki/` | The wiki: how the app works and why, where it is, what to watch out for, its words and its numbered decisions. Start at `index.md` |
 | `docs/design.md` | The design, being moved into the wiki (#221): what has not moved yet |
 | `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `roles`, `pairs`, `ipc` |
 | `src/preload/` | The small typed API exposed to the window |

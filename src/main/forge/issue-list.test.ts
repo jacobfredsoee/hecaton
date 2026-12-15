@@ -22,6 +22,22 @@ function issue(number: number, updatedAt: string, labels: string[] = []): ForgeI
   }
 }
 
+/** A running pair on issue o/app#<number>, with only the fields a test is about overridden. */
+function pairOf(number: number, fields: Partial<PairOfIssue> = {}): PairOfIssue {
+  return {
+    id: `pair-${number}`,
+    issueKey: `o/app#${number}`,
+    status: 'running',
+    error: null,
+    mergedAt: null,
+    place: null,
+    queuedAt: null,
+    waitsFor: null,
+    clarify: false,
+    ...fields
+  }
+}
+
 const app = { owner: 'o', name: 'app' }
 const lib = { owner: 'o', name: 'lib' }
 
@@ -51,17 +67,7 @@ describe('groupIssues', () => {
   })
 
   it('flags an issue still open five minutes after its pull request was merged', () => {
-    const merged = (mergedAt: number) => ({
-      id: 'pair-1',
-      issueKey: 'o/app#1',
-      status: 'done' as const,
-      error: null,
-      mergedAt,
-      place: null,
-      queuedAt: null,
-      waitsFor: null,
-      clarify: false
-    })
+    const merged = (mergedAt: number) => pairOf(1, { status: 'done', mergedAt })
     const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 11, 18, 10)
     const at = (mergedAt: number) =>
@@ -71,25 +77,20 @@ describe('groupIssues', () => {
   })
 
   it('lists an issue a planner clarifies under Running, and its own again once it is done (#206)', () => {
-    const planner = (status: 'running' | 'done', mergedAt: number | null): PairOfIssue => ({
-      id: 'pair-1',
-      issueKey: 'o/app#1',
-      status,
-      error: null,
-      mergedAt,
-      place: null,
-      queuedAt: null,
-      waitsFor: null,
-      clarify: true
-    })
     const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 15, 10, 0)
-    const running = groupIssues(repos, [], new Map(), [planner('running', null)], now)
+    const running = groupIssues(repos, [], new Map(), [pairOf(1, { clarify: true })], now)
     expect(running.running).toMatchObject([
       { key: 'o/app#1', pair: { status: 'running', clarify: true } }
     ])
     // It merged nothing, so the issue is not flagged as still open after a merge.
-    const done = groupIssues(repos, [], new Map(), [planner('done', now - 60 * 60_000)], now)
+    const done = groupIssues(
+      repos,
+      [],
+      new Map(),
+      [pairOf(1, { status: 'done', mergedAt: now - 60 * 60_000, clarify: true })],
+      now
+    )
     expect(done.running).toEqual([])
     expect(done.ready).toMatchObject([
       { key: 'o/app#1', pair: { status: 'done', stillOpenAfterMerge: false } }
@@ -97,22 +98,6 @@ describe('groupIssues', () => {
   })
 
   it('puts the issue of a queued pair under Queued, in line, and not under Ready (#100)', () => {
-    const pair = (
-      id: string,
-      number: number,
-      status: 'queued' | 'failed',
-      place: number | null
-    ) => ({
-      id,
-      issueKey: `o/app#${number}`,
-      status,
-      error: status === 'failed' ? 'An open pull request already closes it.' : null,
-      mergedAt: null,
-      place,
-      queuedAt: null,
-      waitsFor: null,
-      clarify: false
-    })
     const { queued, ready } = groupIssues(
       [
         {
@@ -128,9 +113,9 @@ describe('groupIssues', () => {
       [],
       new Map(),
       [
-        pair('pair-2', 1, 'queued', 2),
-        pair('pair-3', 2, 'queued', 1),
-        pair('pair-4', 3, 'failed', 5)
+        pairOf(1, { status: 'queued', place: 2 }),
+        pairOf(2, { status: 'queued', place: 1 }),
+        pairOf(3, { status: 'failed', error: 'An open pull request already closes it.', place: 5 })
       ]
     )
     // In line, the next one first, whatever their dates.
@@ -145,23 +130,6 @@ describe('groupIssues', () => {
   })
 
   it('lists a pair waiting for its blockers under Queued, after those in line (#117)', () => {
-    const pair = (
-      id: string,
-      number: number,
-      place: number | null,
-      queuedAt: number,
-      waitsFor: string[] | null
-    ) => ({
-      id,
-      issueKey: `o/app#${number}`,
-      status: 'queued' as const,
-      error: null,
-      mergedAt: null,
-      place,
-      queuedAt,
-      waitsFor,
-      clarify: false
-    })
     const { queued, blocked } = groupIssues(
       [
         {
@@ -173,10 +141,10 @@ describe('groupIssues', () => {
       [],
       new Map(),
       [
-        pair('pair-1', 1, null, 30, ['o/app#9']),
-        pair('pair-2', 2, 1, 40, null),
-        pair('pair-3', 3, null, 10, ['o/app#8', 'o/app#9']),
-        pair('pair-4', 4, 2, 50, null)
+        pairOf(1, { status: 'queued', queuedAt: 30, waitsFor: ['o/app#9'] }),
+        pairOf(2, { status: 'queued', place: 1, queuedAt: 40 }),
+        pairOf(3, { status: 'queued', queuedAt: 10, waitsFor: ['o/app#8', 'o/app#9'] }),
+        pairOf(4, { status: 'queued', place: 2, queuedAt: 50 })
       ]
     )
     expect(queued.map((row) => [row.key, row.pair?.place, row.pair?.waitsFor])).toEqual([
@@ -189,17 +157,6 @@ describe('groupIssues', () => {
   })
 
   it('lists each group but Queued by number, lowest first, however recently each was updated (#241)', () => {
-    const pair = (number: number, status: 'running' | 'queued', place: number | null) => ({
-      id: `pair-${number}`,
-      issueKey: `o/app#${number}`,
-      status,
-      error: null,
-      mergedAt: null,
-      place,
-      queuedAt: null,
-      waitsFor: null,
-      clarify: false
-    })
     // As gh lists them, newest first. In each group but Queued, the higher number was updated last.
     const issues = [
       issue(10, '2026-12-01T00:00:00Z'),
@@ -224,10 +181,10 @@ describe('groupIssues', () => {
       [],
       new Map(),
       [
-        pair(5, 'running', null),
-        pair(3, 'running', null),
-        pair(9, 'queued', 2),
-        pair(10, 'queued', 1)
+        pairOf(5),
+        pairOf(3),
+        pairOf(9, { status: 'queued', place: 2 }),
+        pairOf(10, { status: 'queued', place: 1 })
       ]
     )
     const numbers = (rows: { number: number }[]) => rows.map((row) => row.number)
@@ -372,19 +329,7 @@ describe('IssueListService', () => {
         hiddenLabels: ['needs:jacob'],
         labelFilter: { only: [], hide: ['blocked'] }
       }),
-      pairs: () => [
-        {
-          id: 'pair-1',
-          issueKey: 'o/app#1',
-          status: 'running',
-          error: null,
-          mergedAt: null,
-          place: null,
-          queuedAt: null,
-          waitsFor: null,
-          clarify: false
-        }
-      ],
+      pairs: () => [pairOf(1)],
       onChange: vi.fn(),
       now: () => 1000
     })
@@ -502,19 +447,7 @@ describe('IssueListService', () => {
     const service = new IssueListService({
       forge,
       project: () => ({ repos: [repo('app')], hiddenLabels: [] }),
-      pairs: () => [
-        {
-          id: 'pair-1',
-          issueKey: 'o/app#3',
-          status: 'running',
-          error: null,
-          mergedAt: null,
-          place: null,
-          queuedAt: null,
-          waitsFor: null,
-          clarify: false
-        }
-      ],
+      pairs: () => [pairOf(3)],
       clarifies: (projectId) => projectId === 'p' && clarifies,
       onChange: () => {}
     })
@@ -867,19 +800,7 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
     const service = new IssueListService({
       forge,
       project: () => ({ repos: [repo('app')], hiddenLabels: [] }),
-      pairs: () => [
-        {
-          id: 'pair-2',
-          issueKey: 'o/app#1',
-          status: 'queued',
-          error: null,
-          mergedAt: null,
-          place: 1,
-          queuedAt: 1,
-          waitsFor: null,
-          clarify: false
-        }
-      ],
+      pairs: () => [pairOf(1, { status: 'queued', place: 1, queuedAt: 1 })],
       onChange: () => {}
     })
     forge.issues.set('o/app', [withBody(1, 'Text')])

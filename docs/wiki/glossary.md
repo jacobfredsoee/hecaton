@@ -12,6 +12,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
+| Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
@@ -27,6 +28,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
+| Pre-PR checks | The checks in `CLAUDE.md` that run before every push. With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
 | Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
