@@ -42,6 +42,7 @@ function worker(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
   return {
     id: 'worker-1',
     role: 'worker',
+    step: 'build',
     approvalCounts: false,
     sessionId: 'w1',
     startedAt: T0,
@@ -54,6 +55,7 @@ function reviewer(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
   return {
     id: 'reviewer-1',
     role: 'reviewer',
+    step: 'review',
     approvalCounts: true,
     sessionId: null,
     startedAt: null,
@@ -85,7 +87,7 @@ function state(change: Partial<TeamState>): TeamState {
 
 const opened = () => report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
 
-describe('decideTeam: starting the agents whose approval counts', () => {
+describe('decideTeam: starting the agents at review', () => {
   it('asks for the pull request first, then starts the reviewer once GitHub confirms it', () => {
     clock = 0
     const events = [opened()]
@@ -163,7 +165,7 @@ describe('decideTeam: starting the agents whose approval counts', () => {
     })
   })
 
-  it('starts every agent whose approval counts, for a team of any size', () => {
+  it('starts every agent at review, for a team of any size', () => {
     clock = 0
     const tester: TeamAgentFacts = { ...reviewer(), id: 'tester-1', role: 'tester' }
     const d = decideTeam(
@@ -237,7 +239,7 @@ describe('decideTeam: hand-offs', () => {
     expect(decideTeam(state({ events: after, agents: agents(idle) })).deliver).toEqual([])
   })
 
-  it('tells every agent whose approval counts about new commits, if it was started before them', () => {
+  it('tells every agent at review about new commits, if it was started before them', () => {
     clock = 0
     const tester: TeamAgentFacts = {
       ...started(),
@@ -596,6 +598,157 @@ describe('decideTeam: fixes the app asks for (#88)', () => {
     )
     expect(fixes(d)).toEqual([])
     expect(d.attention?.kind).toBe('round-limit')
+  })
+})
+
+describe('decideTeam: a team with no role at review (#198)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  // A made-up name: nothing passes by being called worker.
+  const builder = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
+    worker({ id: 'zebra-1', role: 'zebra', sessionId: 'z1', session: idle, ...change })
+  const openedBy = () => report('zebra-1', 'pr-opened', { pr: 12, sha: SHA1 })
+  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
+    number: 12,
+    open: true,
+    sha: SHA1,
+    checksFailed: false,
+    conflicting: false,
+    ...change
+  })
+
+  it('starts nobody when the pull request is reported, and does not look it up for that', () => {
+    clock = 0
+    const events = [openedBy(), report('zebra-1', 'waiting')]
+    for (const pullRequest of ['unavailable', null, { number: 12, open: true }] as const) {
+      expect(decideTeam(state({ agents: [builder()], events, pullRequest }))).toEqual({
+        start: null,
+        deliver: [],
+        lookUpPullRequest: false,
+        attention: null,
+        reported: 12
+      })
+    }
+  })
+
+  it('hands failed checks and a conflict to the agent that reported the pull request at once', () => {
+    clock = 0
+    const events = [openedBy(), report('zebra-1', 'waiting')]
+    const d = decideTeam(
+      state({
+        agents: [builder()],
+        events,
+        head: head({ checksFailed: true, conflicting: true })
+      })
+    )
+    expect(d.deliver).toEqual([
+      {
+        source: `app conflict 12 ${SHA1}`,
+        to: 'zebra-1',
+        sessionId: 'z1',
+        line: 'PR #12 conflicts with main. Update your branch and push.'
+      }
+    ])
+    const after = [
+      ...events,
+      app('handoff-delivered', { source: d.deliver[0]?.source, to: 'zebra-1' })
+    ]
+    expect(
+      decideTeam(state({ agents: [builder()], events: after, head: head({ checksFailed: true }) }))
+        .deliver
+    ).toEqual([
+      {
+        source: `app checks-failed 12 ${SHA1}`,
+        to: 'zebra-1',
+        sessionId: 'z1',
+        line: 'Checks failed on PR #12. Read them and fix.'
+      }
+    ])
+  })
+
+  it('waits for the agent to be idle, not for a verdict', () => {
+    clock = 0
+    const events = [openedBy()]
+    expect(
+      decideTeam(
+        state({
+          agents: [builder({ session: busy })],
+          events,
+          head: head({ checksFailed: true })
+        })
+      ).deliver
+    ).toEqual([])
+  })
+
+  it('has no round limit: nothing counts as a round', () => {
+    clock = 0
+    const events = [openedBy()]
+    for (let push = 2; push <= 6; push++) {
+      events.push(report('zebra-1', 'pr-updated', { pr: 12, sha: `${push}`.repeat(40) }))
+    }
+    const d = decideTeam(state({ agents: [builder()], events, maxRounds: 1 }))
+    expect(d.attention).toBeNull()
+    expect(d.deliver).toEqual([])
+  })
+})
+
+describe('decideTeam: a role at review whose approval does not count (#198)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const mole = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
+    reviewer({ id: 'mole-1', role: 'mole', approvalCounts: false, ...change })
+
+  it('is started when the pull request is reported', () => {
+    clock = 0
+    expect(
+      decideTeam(
+        state({
+          agents: [worker(), mole()],
+          events: [opened()],
+          pullRequest: { number: 12, open: true }
+        })
+      ).start
+    ).toEqual({ agentIds: ['mole-1'], pr: 12 })
+  })
+
+  it('is handed the pushes', () => {
+    clock = 0
+    const events = [opened(), report('worker-1', 'pr-updated', { pr: 12, sha: SHA2 })]
+    const started = mole({ sessionId: 'm1', startedAt: T0 + 1500, session: idle })
+    expect(
+      decideTeam(state({ agents: [worker(), started], events })).deliver.map(({ to, line }) => [
+        to,
+        line
+      ])
+    ).toEqual([['mole-1', 'The worker pushed new commits to PR #12. Review the new head.']])
+  })
+
+  it('is waited for before a fix, like any agent at review', () => {
+    clock = 0
+    const events = [report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+    const started = mole({ sessionId: 'm1', startedAt: T0 + 1500, session: idle })
+    const head: PullRequestHead = {
+      number: 12,
+      open: true,
+      sha: SHA1,
+      checksFailed: true,
+      conflicting: false
+    }
+    expect(
+      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver
+    ).toEqual([])
+    events.push(report('mole-1', 'verdict', { verdict: 'approve', sha: SHA1 }))
+    // The verdict goes first; once it is delivered, the fix follows.
+    events.push(
+      app('handoff-delivered', {
+        source: `mole-1 verdict ${events.at(-1)?.line.time}`,
+        to: 'worker-1'
+      })
+    )
+    expect(
+      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver.map(
+        ({ source }) => source
+      )
+    ).toContain(`app checks-failed 12 ${SHA1}`)
   })
 })
 

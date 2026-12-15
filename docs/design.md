@@ -79,7 +79,7 @@ built after that point. The second design talk was the roles round
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
 | Team | The agents working on one issue, plus their checkout and event log. |
-| Pair | A team of one worker and one reviewer. The only kind of team in the beta. |
+| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The window says "pair" for either (#199). |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
@@ -686,12 +686,18 @@ Only the five levels are accepted.
   keeps its model, its effort and whatever else is saved for it.
 - **The role at `build` is always on** (decision 28). Its switch is on and
   cannot be changed, with "Always on. Every issue needs a worker." next to it.
-- **The reviewer is locked on too, for now.** Nothing reads the switches yet:
-  #198 makes an issue's path follow them and #201 the agent bar. So that no
-  switch says something the app does not do, the built-in role at `review` is
-  on and locked, with "Cannot be switched off yet.", until #198 unlocks it. A
-  role of yours can be switched on and off now: nothing starts one from the
-  window until #201, so nothing disagrees with its switch.
+  It is the only role that is locked.
+- **The reviewer can be switched off** (#198). An issue started then has the
+  worker alone, from Start to merge ([section 11](#11-pair-lifecycle)). A pair
+  that is running keeps the reviewer it started with, and a queued issue gets
+  the team of the moment it starts. A role of yours can be switched on and
+  off too: nothing starts one from the window until #201, so nothing
+  disagrees with its switch.
+- **What is on by default, and what is locked, is said by step.** A built-in
+  role at `build` or `review` is on until you switch it off, every other role
+  is off until you switch it on, and the locked role is the one at `build`. So
+  the planner, the taskmaster and the librarian will arrive switched off in
+  every project.
 - **A role with nothing saved has its default.** So a role that joins the
   library later, a new file of yours or a built-in role from a later issue,
   shows up in every project with its default, and the app changes no
@@ -701,7 +707,8 @@ Only the five levels are accepted.
 - **The main process decides.** The pure `projectRoles` works out the rows
   from the library and `rolesOn`: which roles there are, which are on, which
   are locked and why. `roleIsOn` beside it answers for one role, so the
-  settings, an issue's path (#198) and the agent bar (#201) read one rule.
+  settings, an issue's team (`teamRoles`, #198) and the agent bar (#201) read
+  one rule.
   The rule reads the roles' facts and where they come from, never their names.
   The window draws the rows and sends back the switches you can change. A
   request that switches a locked role off is refused by `checkSettings`, with
@@ -758,11 +765,12 @@ new team of the project would have nobody whose approval counts
 with "Not offered: no role in this project gives approvals, so your click on
 Merge is the approval. Switch the Approved gate off to let pull requests merge
 by themselves." under it. A saved "on" is kept and not used. A new team is what
-the default assignment gives ([section 11](#11-pair-lifecycle)):
-`projects.getSettings` sends how many of its roles have an approval that
-counts, and the dialog asks `whoApproves` with the Approved switch as it is in
-the dialog, saved or not. No project is like this until #198 lets a project
-switch its reviewer off; a test of the handler shows it.
+the default assignment gives ([section 11](#11-pair-lifecycle)), with the
+role switches as saved (#198): `projects.getSettings` sends how many of its
+roles have an approval that counts, and the dialog asks `whoApproves` with the
+Approved switch as it is in the dialog, saved or not. A project with its
+reviewer switched off is like this: the note shows once the switch is saved,
+the next time the dialog opens.
 
 **The agent bar's choices (#113)** are not settings: the bar sets them, one
 agent type at a time, and choosing starts nothing. They are kept per project in
@@ -1313,6 +1321,12 @@ machine, so a project whose checks need them should keep `pairsAtOnce` at 1.
                                  changes requested (rounds, max 3)
 ```
 
+A team with no role at review (#198), such as the worker alone:
+
+```
+(queued) -> start -> implementing -> waiting to merge -> ready to merge -> merged -> cleaned up
+```
+
 Side states, each of which needs you: `needs you` (a reported question),
 `permission prompt` (from the session list), `round limit`, `checks limit`,
 `stuck`, `failed`, `stopped`.
@@ -1320,19 +1334,21 @@ Side states, each of which needs you: `needs you` (a reported question),
 **What the reconciler does, in order, for each pair**
 
 1. **Start.** On "Start": check the cap, prepare a slot, create the pair record
-   with two fresh tokens, render the worker brief, start the worker session.
+   with a fresh token per agent, render the brief of the role at `build` (the
+   worker) and start its session.
    When every place under the cap is taken, the issue is queued instead
    (status `queued`) and starts by itself when its turn comes (#100, "The
    queue" below). A blocked issue can instead wait for its blockers, with
    "Start when unblocked" (#117, "Waiting for blockers" below).
 2. **Reviewer start.** When the worker reports `pr-opened` and GitHub confirms
-   an open pull request from the pair's branch, start the reviewer session with
-   the reviewer brief.
+   an open pull request from the pair's branch, start the agents at `review`
+   (the reviewer) with the reviewer brief. A team with no role at review has
+   no review step: nobody is started, and GitHub is not asked for it.
 3. **Hand-offs.** When one role reports a hand-off event, type one fixed line
    into the other session once it is `idle`:
-   - worker reported `pr-updated`: tell the reviewer
+   - worker reported `pr-updated`: tell each agent at review
      `The worker pushed new commits to PR #<n>. Review the new head.`
-   - reviewer reported `verdict`: tell the worker
+   - reviewer reported `verdict`: tell the agent that reported the pull request
      `The reviewer posted a verdict on PR #<n>. Read it and continue.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
@@ -1344,6 +1360,7 @@ Side states, each of which needs you: `needs you` (a reported question),
      `PR #<n> conflicts with <default branch>. Update your branch and push.`
 4. **Round limit.** When the number of `request-changes` verdicts reaches
    `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
+   A team with no review step has no rounds.
 5. **Gates.** Compute the merge gates the project has on
    ([section 15](#15-merging)), from its settings as they are now (#197).
 6. **Merge.** If auto-merge is on for the pair, its approval is not your click
@@ -1451,15 +1468,49 @@ step is tried again on the next run. Done pairs are listed under a collapsed
 "Done" in the Agents pane, with their stopped sessions.
 
 **Built for teams.** The steps above describe a pair, but the reconciler works
-on the team's assignment and on role facts. The default assignment finds the
-team's roles by their `step` ([section 13](#13-roles)): the role at build,
-then the roles at review, which gives the worker and the reviewer. A role with
-no step, or at `lead`, `before` or `after`, is in no team yet. A pair's record
-holds role names, and the facts are read from the role files each time, so a
-pair keeps running across an update of the role files. The agents started
-when a pull request is reported are the roles whose approval counts. A pull
-request hand-off goes to every agent whose role's approval counts, and a
-verdict hand-off goes to the agent that reported the pull request.
+on the team's assignment and on role facts, never on a role's name.
+
+- **Which roles run on an issue (#198).** When an issue starts, the pure
+  `teamRoles` works out its team from two things: the facts of the loaded
+  roles and the project's role switches ([section 6](#6-data-on-disk)). In
+  the team: every role that has a step this team runs and is on in the
+  project, the role at build first, then the roles at review. This team runs
+  two steps, build and then review. A role with no step, or at `lead`,
+  `before` or `after`, is left out until the issue that builds its step
+  (#211, #206, #217). The default assignment puts each on the model and
+  effort of [section 9](#9-sessions), which gives the worker and the reviewer,
+  or the worker alone with the reviewer switched off.
+- **A team keeps the roles it started with.** A pair's record holds role
+  names, and the facts are read from the role files on every run, so a pair
+  keeps running across an update of the role files. Switching a role off
+  changes the issues started afterwards; a queued issue gets its team when it
+  starts.
+- **Each fact answers one question** ([section 13](#13-roles)). `step`: when
+  the role runs, and so who is handed what. The role at `build` is started at
+  Start. The roles at `review` are started when the pull request is reported
+  and GitHub confirms it, are handed each push, and their verdicts must be in
+  before a fix is handed off. A verdict, failed checks and a conflict are
+  handed to the agent that reported the pull request. `approval-counts`: whose
+  verdict the Approved gate reads ([section 14](#14-whose-approval-counts)).
+  `edits-files`: what the role may change. For the built-in roles, the agents
+  at review and those whose approval counts are the same: the reviewer.
+
+**A team with no reviewer (#198).** In a project with the reviewer switched
+off, an issue's team is the worker alone, from Start to merge.
+
+- Start starts the worker. Under the issue in the agents pane there is one
+  agent.
+- When it reports its pull request, nobody is started. The merge follows
+  [section 14](#14-whose-approval-counts): with the Approved gate on, your
+  click on Merge is the approval and there is no auto-merge; with it off,
+  auto-merge merges once the other gates are open.
+- "Checks failed" and "conflicts" are handed to the worker as before, as soon
+  as it is idle, with no verdict to wait for first. There are no rounds, so
+  there is no round limit.
+- Its brief says "Nobody reviews this pull request." The lines about a
+  verdict stay in it; they never arrive ([section 13](#13-roles)).
+- Its badges and strip never say "in review", "approved" or "waiting for
+  reviewer", and show no round ([section 16](#16-the-window)).
 
 **How steps 2 to 4 run.** A pure `decideTeam` reads the team's log, session
 states and the pull request's head as the merge gates last read it, and the
@@ -1485,11 +1536,12 @@ request as GitHub shows it after the team's latest report.
 fail its checks or conflict with the default branch, and an approved worker
 stops, as its role says. So the app brings it back:
 
-- A fix hand-off is due once every agent whose approval counts has given its
-  verdict on the head last reported with `pr-opened` or `pr-updated`, and none
-  of them is at work. The team shares one checkout, in turns (decision 12), so
-  a worker is never sent to change files while a reviewer reviews them. Failed
-  checks found during a review wait for its verdict.
+- A fix hand-off is due once every agent at review has given its verdict on
+  the head last reported with `pr-opened` or `pr-updated`, and none of them is
+  at work. The team shares one checkout, in turns (decision 12), so a worker
+  is never sent to change files while a reviewer reviews them. Failed checks
+  found during a review wait for its verdict. In a team with nobody at review
+  (#198), a fix is due at once.
 - A verdict and a fix on the same head are both delivered, the verdict first.
   A conflict comes before failed checks on the same head, since updating the
   branch may fix them.
@@ -1590,7 +1642,8 @@ session, model and effort, #103).
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
-role whose approval counts may report a `verdict`. The command itself checks
+role at the `review` step may report a `verdict` (#198). Whether the Approved
+gate reads it is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
@@ -1644,7 +1697,13 @@ You are the reviewer for {{issue}} ...
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
 The controller reads these facts and never a role's name, so that a later
-version can put other roles in an issue's path.
+version can put other roles in an issue's path. Each fact answers one question
+(#198). `step`: when the role runs, and so who is handed what: the role at
+`build` is started at Start, the roles at `review` are started on a pull
+request, handed its pushes and alone may report a verdict
+([section 11](#11-pair-lifecycle)). `approval-counts`: whose verdict the
+Approved gate reads ([section 14](#14-whose-approval-counts)). `edits-files`:
+what the role may change.
 
 `step` took the place of the facts `belongs-to` and `started-by` (#194).
 Whether an agent belongs to an issue, and who started it, is a matter of how
@@ -1663,9 +1722,9 @@ a code block of its own.
 **Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
 `skills: [hecaton:implementing]`, and `reviewer` at `step: review`, with
 `skills: [hecaton:reviewing]`. They replace the `duo` skill. An issue's path is
-still fixed: the role at build, then the roles at review, then merge, which
-gives worker, reviewer, merge ([section 11](#11-pair-lifecycle)). #198 makes it
-follow the project's role switches.
+the role at build, then the roles at review the project has on, then merge,
+which gives worker, reviewer, merge, or worker, merge with the reviewer
+switched off ([section 11](#11-pair-lifecycle), #198).
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1689,9 +1748,9 @@ Remove and Restart as for chats.
 **Every project switches each role on or off** (#195, decision 41). The
 built-in roles and yours are one library, and a project's settings have a row
 per role in it, with a switch ([section 6](#6-data-on-disk)). The worker,
-the role at `build`, is always on. The reviewer is on by default, and every
-other role, yours among them, is off until you switch it on, in each project
-by itself. A file in your roles folder that is not a valid role is listed
+the role at `build`, is always on. The reviewer is on by default and can be
+switched off (#198), and every other role, yours among them, is off until you
+switch it on, in each project by itself. A file in your roles folder that is not a valid role is listed
 under the rows with its reason, where the New agent menu listed it until #139.
 
 **Open roles folder,** under the rows, puts `example.md.txt` in the folder
@@ -1779,8 +1838,15 @@ hold the craft.
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
-report command line, `maxRounds`, and how to post the verdict
-([section 14](#14-whose-approval-counts)). Your own roles get the project name
+report command line, `maxRounds`, how to post the verdict
+([section 14](#14-whose-approval-counts)), and who reviews (worker,
+`{{whoReviews}}`, #198). A brief has placeholders and no conditions, so who
+reviews is one more value, from the team and not from a name: "A reviewer
+reviews the pull request." when the team has a role at `review`, else "Nobody
+reviews this pull request." The worker's lines about a verdict stay in its
+brief either way; in a team with nobody at review they never arrive. A worker
+started again after its session was removed is told the same, from its own
+team. Your own roles get the project name
 (`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
 folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 
@@ -1793,6 +1859,8 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
 - Never push to the default branch. Never merge. The app merges.
 
 **Worker**
+
+Its brief opens by saying who reviews the pull request (#198), then:
 
 1. Read the issue. If the scope is unclear, report `needs-you`.
 2. Work only inside the given checkout. Every other folder is read-only.
@@ -1884,13 +1952,13 @@ When it is you:
   click on Merge is the approval.", with or without a review account, whose
   reviews are then not read.
 - The button still says **Merge**, and is enabled once the other gates that
-  are on are open. What the badges of such a team say while it waits for your
-  click comes with #198.
+  are on are open. While it waits for your click, the badges and the strip say
+  "ready to merge" ([section 16](#16-the-window), #198).
 - Auto-merge is not offered ([section 15](#15-merging)), and the settings say
   why ([section 6](#6-data-on-disk)).
 
-No team is like this until #198 lets a project run without a reviewer. It is
-built and tested with a team made for the test: a worker alone.
+A project with its reviewer switched off runs such a team (#198): the worker
+alone ([section 11](#11-pair-lifecycle)).
 
 ## 15. Merging
 
@@ -2255,7 +2323,8 @@ on GitHub.
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
   name. Under it, a strip with the pair's question if any, whether it is stuck
-  and on which gate, pull request state, round, timeline, the merge gates the
+  and on which gate, pull request state, round (left out for a team with no
+  review step, which has no rounds, #198), timeline, the merge gates the
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
   Or the selected issue, in its place (#85).
@@ -2414,6 +2483,33 @@ next to the issue number:
 - The pure `describePair` decides, from the log, the sessions, the merge gates,
   the Auto-merge switch and whether a merge is under way. Each closed gate
   carries what it waits for, from `computeGates`.
+
+**Badges of a team with no review step (#198).** A team with no agent at
+`review`, such as the worker alone, is never "in review", "approved" or
+"waiting for reviewer", and its strip shows no round. Its words, in the badges
+and in the strip next to the issue number:
+
+| State of the pair | Badge |
+| --- | --- |
+| Before the pull request | "implementing", and the worker's own badge as usual, such as "working" |
+| Pull request reported, a gate it has on still closed | "waiting for", and the closed gates as above: "waiting for checks", "waiting for checks and main" |
+| Pull request reported, the gates not read yet | "waiting to merge" in the strip, "waiting" on the worker |
+| Every gate it has on open, and auto-merge off or not offered | "ready to merge" |
+| The app is merging | "merging" |
+| Merged | "merged" until it is cleaned up |
+
+- With the Approved gate on, your click on Merge is the approval
+  ([section 14](#14-whose-approval-counts)): the Approved gate is open, and it
+  reaches "ready to merge", which needs you and notifies you as for an
+  approved pair ([section 17](#17-notifications)). Auto-merge is not offered,
+  so it never says "merging" by itself.
+- With the Approved gate off and auto-merge on, it goes from "waiting for" to
+  "merging" by itself once every gate it has on is open.
+- As for an approved pair, only a badge that would say "waiting" or "idle"
+  changes: a worker at work says "working".
+- `describePair` reads the step of each agent: a team with none at `review`
+  has no review step. An agent at review waits for the roles at build, and
+  the others for the roles at review.
 
 **The issue view (#85).** Selecting an issue in the list
 ([section 8](#8-issues-and-blocked-by)) shows it in the middle instead of a
@@ -2743,8 +2839,11 @@ agent are raised when:
   vanishes
 - a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
   failed run holds pairs back (once per failed run, for the project)
-- a pair is ready to merge: approved, every gate the project has on open, and
-  auto-merge off, so it waits for your click on Merge (#89)
+- a pair is ready to merge: approved, or in a team with no review step
+  (#198), every gate the project has on open, and auto-merge off or not
+  offered, so it waits for your click on Merge (#89). For a team with no
+  review step it says "Nobody reviews PR #12, and every merge gate is open.
+  Press Merge to merge it."
 - a queued pair could not start when its turn came (#100), or a pair waiting
   for its blockers left the queue because one of them has no pair working on
   it any more (#117)
@@ -2835,6 +2934,8 @@ The window contains terminals that run as you, so:
   session's own brief, then finishes its turn. `e2e/flow.spec.ts` uses this
   for the whole flow: the button path through a round of changes, the auto
   path held back by a blocker in another repo, and a question that needs you.
+  `e2e/worker-only.spec.ts` switches the reviewer off, starts an issue, sees
+  one agent and merges it through the button (#198).
   `e2e/fixes.spec.ts` and `e2e/stuck.spec.ts` cover failed checks after an
   approval and a stuck pair; an end-to-end run can shorten the stuck wait with
   `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise

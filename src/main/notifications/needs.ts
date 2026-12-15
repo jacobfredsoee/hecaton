@@ -105,7 +105,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           body:
             pair.attention?.kind === 'round-limit'
               ? pair.attention.message
-              : `Changes were requested ${pair.description.round.max} times. Read the pull request and decide how to go on.`
+              : `Changes were requested ${pair.description.round?.max ?? 'too many'} times. Read the pull request and decide how to go on.`
         })
       }
       // A hand-off waiting for a stopped session. The same attention is used for
@@ -143,15 +143,21 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         })
       }
 
-      // Approved with every gate open and auto-merge off: it waits for your click (#89).
+      // Approved, or in a team with no review step (#198), with every gate
+      // open and auto-merge off: it waits for your click (#89).
       if (pair.description.phase === 'ready to merge') {
         const number = pair.merge?.pullRequest?.number ?? pair.description.pullRequest
+        const pr = number !== null ? `PR #${number}` : null
+        // A team with no review step has no rounds.
+        const reviewed = pair.description.round !== null
         add({
           key: `${projectId} ${pair.pairId} ready-to-merge`,
           kind: 'ready-to-merge',
           sessionId: firstSession,
           title: `${heading}: ready to merge`,
-          body: `${number !== null ? `PR #${number}` : 'The pull request'} is approved and every merge gate is open. Press Merge to merge it.`
+          body: reviewed
+            ? `${pr ?? 'The pull request'} is approved and every merge gate is open. Press Merge to merge it.`
+            : `Nobody reviews ${pr ?? 'the pull request'}, and every merge gate is open. Press Merge to merge it.`
         })
       }
 

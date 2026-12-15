@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   ALWAYS_ON,
   lockedRoles,
-  NOT_YET,
   ownSkills,
   projectRoles,
   roleIsOn,
@@ -44,7 +43,7 @@ describe('projectRoles', () => {
   it('has the built-in roles at build and review on and your own off by default', () => {
     expect(summary([worker, reviewer, researcher])).toEqual([
       { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'reviewer', on: true, locked: null },
       { name: 'researcher', on: false, locked: null }
     ])
   })
@@ -66,7 +65,7 @@ describe('projectRoles', () => {
     ]
     expect(summary(renamed)).toEqual([
       { name: 'builder', on: true, locked: ALWAYS_ON },
-      { name: 'checker', on: true, locked: NOT_YET },
+      { name: 'checker', on: true, locked: null },
       { name: 'worker', on: false, locked: null }
     ])
   })
@@ -77,7 +76,7 @@ describe('projectRoles', () => {
     ).toEqual([
       { name: 'planner', on: true, locked: null },
       { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'reviewer', on: true, locked: null },
       { name: 'researcher', on: true, locked: null }
     ])
     expect(summary([researcher], { researcher: false })).toEqual([
@@ -85,10 +84,30 @@ describe('projectRoles', () => {
     ])
   })
 
-  it('keeps the worker on whatever is saved, and the reviewer until #198', () => {
+  it('keeps the worker on whatever is saved, and switches the reviewer off (#198)', () => {
     expect(summary([worker, reviewer], { worker: false, reviewer: false })).toEqual([
       { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: NOT_YET }
+      { name: 'reviewer', on: false, locked: null }
+    ])
+  })
+
+  it('says by step what is on with nothing saved and what is locked (#198)', () => {
+    // Made-up names, so nothing passes by being called worker or reviewer.
+    const made = [
+      role({ name: 'zebra', title: 'Zebra', step: 'build', source: 'built-in' }),
+      role({ name: 'aardvark', title: 'Aardvark', step: 'review', source: 'built-in' }),
+      role({ name: 'lookout', title: 'Lookout', step: 'lead', source: 'built-in' }),
+      role({ name: 'scout', title: 'Scout', step: 'before', source: 'built-in' }),
+      role({ name: 'archivist', title: 'Archivist', step: 'after', source: 'built-in' }),
+      role({ name: 'helper', title: 'Helper', source: 'built-in' })
+    ]
+    expect(summary(made)).toEqual([
+      { name: 'lookout', on: false, locked: null },
+      { name: 'scout', on: false, locked: null },
+      { name: 'zebra', on: true, locked: ALWAYS_ON },
+      { name: 'aardvark', on: true, locked: null },
+      { name: 'archivist', on: false, locked: null },
+      { name: 'helper', on: false, locked: null }
     ])
   })
 
@@ -117,14 +136,14 @@ describe('projectRoles', () => {
     const rolesOn = { researcher: true }
     expect(summary([worker, reviewer, researcher], rolesOn)).toEqual([
       { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'reviewer', on: true, locked: null },
       { name: 'researcher', on: true, locked: null }
     ])
     // A new file of yours and a built-in role from a later issue.
     expect(summary([worker, reviewer, researcher, scribe, planner], rolesOn)).toEqual([
       { name: 'planner', on: false, locked: null },
       { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: NOT_YET },
+      { name: 'reviewer', on: true, locked: null },
       { name: 'scribe', on: false, locked: null },
       { name: 'researcher', on: true, locked: null }
     ])
@@ -174,7 +193,6 @@ describe('roleIsOn', () => {
 describe('lockedRoles', () => {
   it('names the locked roles with the reason', () => {
     expect([...lockedRoles([researcher, reviewer, worker, planner])]).toEqual([
-      ['reviewer', NOT_YET],
       ['worker', ALWAYS_ON]
     ])
   })

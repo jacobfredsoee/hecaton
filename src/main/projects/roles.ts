@@ -5,7 +5,7 @@
 //
 // The rule reads the roles' facts, never their names: a built-in role at the
 // build or the review step is on by default, every other role is off, and the
-// role at build is always on.
+// role at build is always on. An issue's team follows it (#198).
 
 import type { RoleRow, RoleSource } from '../../shared/projects'
 import { STEPS, type RoleFacts } from '../roles/format'
@@ -21,27 +21,26 @@ export type LibraryRole = Pick<
 
 /** Next to the switch of the role at build, which every project has (decision 28). */
 export const ALWAYS_ON = 'Always on. Every issue needs a worker.'
-/**
- * Next to the reviewer's switch until an issue's path follows the switches
- * (#198), so that no switch says something the app does not do.
- */
-export const NOT_YET = 'Cannot be switched off yet.'
 
-/** Why a role's switch cannot be changed in any project. Null when it can. */
-export function roleLock(role: LibraryRole): string | null {
-  if (role.source !== 'built-in') return null
-  if (role.step === 'build') return ALWAYS_ON
-  if (role.step === 'review') return NOT_YET
-  return null
+/** What the switch rule reads of a role: its name, its step and where it comes from. */
+export type SwitchFacts = Pick<LibraryRole, 'name' | 'step' | 'source'>
+
+/**
+ * Why a role's switch cannot be changed in any project. Null when it can:
+ * only the built-in role at build is locked, every other role can be
+ * switched off, the reviewer too (#198).
+ */
+export function roleLock(role: SwitchFacts): string | null {
+  return role.source === 'built-in' && role.step === 'build' ? ALWAYS_ON : null
 }
 
 /** Whether a role is on in a project that has nothing saved for it. */
-export function roleOnByDefault(role: LibraryRole): boolean {
+export function roleOnByDefault(role: SwitchFacts): boolean {
   return role.source === 'built-in' && (role.step === 'build' || role.step === 'review')
 }
 
 /** Whether a role is on in a project: locked on, else what is saved, else its default. */
-export function roleIsOn(role: LibraryRole, rolesOn: Readonly<Record<string, boolean>>): boolean {
+export function roleIsOn(role: SwitchFacts, rolesOn: Readonly<Record<string, boolean>>): boolean {
   if (roleLock(role) !== null) return true
   return saved(rolesOn, role.name) ?? roleOnByDefault(role)
 }

@@ -8,20 +8,21 @@ import { z } from 'zod'
 import {
   AGENT_EVENT_TYPES,
   APP_EVENT_TYPES,
-  APPROVAL_EVENT_TYPES,
+  REVIEW_EVENT_TYPES,
   type AgentEventLine,
   type AppEventLine,
   type AppEventType
 } from '../../shared/events'
 import { appendPrivateFile } from '../platform/files'
+import type { Step } from '../roles/format'
 
 /** The agents of a team, as the team record lists them. */
 export interface TeamAgents {
   [agentId: string]: {
     role: string
     token: string
-    /** Whether this agent's role is one whose approval counts (a role fact). */
-    approvalCounts: boolean
+    /** This agent's role's step (a role fact). Only an agent at review may report a verdict (#198). */
+    step: Step | null
   }
 }
 
@@ -83,7 +84,7 @@ function checkAgentLine(
   if (!agent) return 'unknown-agent'
   if (agent.token !== token) return 'wrong-token'
   if (agent.role !== line.role) return 'wrong-role'
-  if (APPROVAL_EVENT_TYPES.includes(line.type) && !agent.approvalCounts) return 'not-allowed'
+  if (REVIEW_EVENT_TYPES.includes(line.type) && agent.step !== 'review') return 'not-allowed'
   return null
 }
 

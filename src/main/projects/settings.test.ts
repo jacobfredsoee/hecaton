@@ -135,10 +135,7 @@ describe('checkSettings', () => {
   })
 
   describe('the switch per role (#195)', () => {
-    const locked = new Map([
-      ['worker', 'Always on. Every issue needs a worker.'],
-      ['reviewer', 'Cannot be switched off yet.']
-    ])
+    const locked = new Map([['worker', 'Always on. Every issue needs a worker.']])
 
     it('keeps a switch per role, on or off', () => {
       const rolesOn = { researcher: true, scribe: false, worker: true }
@@ -171,9 +168,10 @@ describe('checkSettings', () => {
         warnings: {},
         errors: { rolesOn: 'worker: Always on. Every issue needs a worker.' }
       })
+      // The reviewer can be switched off (#198).
       expect(
         checkSettings({ ...DEFAULTS, rolesOn: { reviewer: false } }, privateFile, locked)
-      ).toMatchObject({ ok: false, errors: { rolesOn: 'reviewer: Cannot be switched off yet.' } })
+      ).toMatchObject({ ok: true, settings: { rolesOn: { reviewer: false } } })
     })
 
     it('refuses a key that is not a role name', () => {

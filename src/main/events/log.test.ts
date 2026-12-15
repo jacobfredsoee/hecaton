@@ -6,8 +6,8 @@ import { appendAppEvent, followEventLog, parseEventLog, type TeamAgents } from '
 import { newToken } from './tokens'
 
 const agents: TeamAgents = {
-  'worker-1': { role: 'worker', token: 'w0rkert0ken00000', approvalCounts: false },
-  'reviewer-1': { role: 'reviewer', token: 'rev1ewert0ken000', approvalCounts: true }
+  'worker-1': { role: 'worker', token: 'w0rkert0ken00000', step: 'build' },
+  'reviewer-1': { role: 'reviewer', token: 'rev1ewert0ken000', step: 'review' }
 }
 
 function line(fields: Record<string, unknown>): string {
@@ -105,7 +105,7 @@ describe('parseEventLog', () => {
       'wrong-role'
     ],
     [
-      'a verdict from a role whose approval does not count',
+      'a verdict from a role that is not at the review step',
       {
         agent: 'worker-1',
         role: 'worker',

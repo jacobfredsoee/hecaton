@@ -2,16 +2,19 @@
 // 2, 3 and 4 of the reconciler in design section 11. Pure: it takes what is
 // known and returns what to do; the executor in service.ts does it.
 //
-// Stated by role facts and events, never by the names worker and reviewer:
-// the agents started when a pull request is reported are those whose
-// approval counts; a pull request hand-off goes to each of them; a verdict
-// hand-off, and a hand-off to fix failed checks or a conflict (#88), goes to
-// the agent that reported the pull request.
+// Stated by role facts and events, never by the names worker and reviewer
+// (#198): the agents started when a pull request is reported are those at
+// the review step; a pull request hand-off goes to each of them, and a fix
+// waits for their verdicts; a verdict hand-off, and a hand-off to fix failed
+// checks or a conflict (#88), goes to the agent that reported the pull
+// request. Whose approval counts is for the merge gates, not for this. A team
+// with no agent at review starts nobody, and its fixes go out at once.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary } from '../forge/forge'
+import type { Step } from '../roles/format'
 import { fixLine, handoffLine } from '../roles/builtin'
 import { UNLISTED_GRACE_MS } from './describe'
 import { sameCommit } from './gates'
@@ -22,6 +25,9 @@ export const CHECK_FIX_LIMIT = 3
 export interface TeamAgentFacts {
   id: string
   role: string
+  /** Its role's step (#198): an agent at review is started on a pull request and handed pushes. */
+  step: Step | null
+  /** Whether its role's verdict is what the Approved gate reads. */
   approvalCounts: boolean
   sessionId: string | null
   /** When its session was started, in milliseconds. */
@@ -125,7 +131,8 @@ export function decideTeam(state: TeamState): TeamDecision {
   const reports = ordered.filter(
     (event): event is AgentEvent => event.kind === 'agent' && event.rejected === null
   )
-  const approvers = state.agents.filter((agent) => agent.approvalCounts)
+  // Who reviews (#198): started on a pull request, handed pushes, and waited for before a fix.
+  const reviewers = state.agents.filter((agent) => agent.step === 'review')
 
   // Walk the reports in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
@@ -150,7 +157,7 @@ export function decideTeam(state: TeamState): TeamDecision {
       if (roundLimit) continue
       // An agent started after this report reviews the new head anyway.
       const at = Date.parse(line.time)
-      for (const agent of approvers) {
+      for (const agent of reviewers) {
         if (agent.startedAt !== null && agent.startedAt <= at) {
           handoffs.push({
             source,
@@ -180,14 +187,15 @@ export function decideTeam(state: TeamState): TeamDecision {
   }
 
   // Fixes (#88): the head cannot merge, because its checks failed (with the
-  // project's Checks gate on, #197) or it conflicts with the default branch. Each is due once per head commit, to the
-  // agent that reported the pull request. Only once every agent whose approval
-  // counts has given its verdict on the head last handed over and none of them
-  // is at work: the team shares one checkout, in turns. After the round limit,
-  // nothing more is handed off.
+  // project's Checks gate on, #197) or it conflicts with the default branch.
+  // Each is due once per head commit, to the agent that reported the pull
+  // request. Only once every agent at review has given its verdict on the
+  // head last handed over and none of them is at work: the team shares one
+  // checkout, in turns. With nobody at review, at once (#198). After the round
+  // limit, nothing more is handed off.
   let checksLimit = false
   const head = state.head
-  const settled = approvers.every(
+  const settled = reviewers.every(
     (agent) =>
       pushed !== undefined &&
       sameCommit(verdicts.get(agent.id), pushed) &&
@@ -238,11 +246,11 @@ export function decideTeam(state: TeamState): TeamDecision {
     else if (session.status === 'idle') deliver.push({ ...handoff, sessionId: target.sessionId })
   }
 
-  // Starting the agents whose approval counts, once a pull request is reported.
+  // Starting the agents at review, once a pull request is reported (#198).
   let start: TeamDecision['start'] = null
   let lookUpPullRequest = false
   let attention: PairAttention | null = null
-  const toStart = approvers.filter((agent) => agent.sessionId === null)
+  const toStart = reviewers.filter((agent) => agent.sessionId === null)
   if (opened && pr !== undefined && toStart.length > 0 && !roundLimit) {
     // The latest number reported: the worker may have opened another pull request since.
     const reported = pr

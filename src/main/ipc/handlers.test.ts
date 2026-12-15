@@ -970,7 +970,7 @@ describe('settings requests', () => {
               description: 'Reviews',
               source: 'built-in',
               on: true,
-              locked: 'Cannot be switched off yet.',
+              locked: null,
               model: null,
               effort: null,
               skills: []
@@ -1015,6 +1015,23 @@ describe('settings requests', () => {
       })
       expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
         value: { settings: { pairsAtOnce: 1, rolesOn: {} } }
+      })
+    })
+
+    it('counts nobody who approves a new team once the reviewer is switched off (#198)', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, rolesOn: { reviewer: false } }
+        })
+      ).toMatchObject({ value: { saved: true, settings: { rolesOn: { reviewer: false } } } })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: {
+          roles: [{ name: 'worker', on: true }, { name: 'reviewer', on: false, locked: null }, {}],
+          newTeamApprovers: 0
+        }
       })
     })
 

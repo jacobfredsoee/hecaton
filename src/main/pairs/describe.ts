@@ -1,7 +1,9 @@
 // Where a pair stands: a pure function over its event log and its sessions,
 // and once it is approved, its merge gates (design sections 11, 12 and 16,
 // decision 8). Built over the team's list of agents, however many there are,
-// and worded from roles, never from names.
+// and worded from roles and their steps, never from names. A team with no
+// agent at the review step (#198) is never in review or approved: once its
+// pull request is reported, it waits for its merge gates.
 
 import type {
   AgentState,
@@ -11,6 +13,7 @@ import type {
   TimelineEntry
 } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
+import type { Step } from '../roles/format'
 
 /**
  * How long a session may be missing from the session list after it was
@@ -23,8 +26,8 @@ export const UNLISTED_GRACE_MS = 45_000
 export interface DescribeAgent {
   id: string
   role: string
-  /** Whether this agent's role is one whose approval counts. */
-  approvalCounts: boolean
+  /** Its role's step (#198). A team with no agent at review has no review step. */
+  step: Step | null
   /**
    * The agent's session as the session list reports it; `unlisted` when it was
    * started but is not in the list; `unknown` while the list has not loaded
@@ -62,14 +65,19 @@ export interface DescribeInput {
   merge?: DescribeMerge | null
 }
 
-/** What an approved pair's badges say instead of "waiting for" the other agent (#89). */
+/**
+ * What an approved pair's badges say instead of "waiting for" the other agent
+ * (#89), and those of a team with no review step once its pull request is
+ * reported (#198): "waiting for" its closed gates.
+ */
 type MergeStage = Extract<
   AgentState,
-  { kind: 'approved' | 'ready-to-merge' | 'merging' | 'merged' }
+  { kind: 'approved' | 'waiting' | 'ready-to-merge' | 'merging' | 'merged' }
 >
 
 const STAGE_PHASE: Record<MergeStage['kind'], PairPhase> = {
   approved: 'approved',
+  waiting: 'waiting to merge',
   'ready-to-merge': 'ready to merge',
   merging: 'merging',
   merged: 'merged'
@@ -98,13 +106,15 @@ export function describePair({
   const accepted = ordered.filter((event) => event.kind === 'app' || event.rejected === null)
   const rejected = ordered.length - accepted.length
 
-  // Who each agent waits for: those that do the work wait for those whose
-  // approval counts, and the other way round.
-  const rolesWhere = (approvalCounts: boolean): string[] => [
-    ...new Set(
-      agents.filter((agent) => agent.approvalCounts === approvalCounts).map((agent) => agent.role)
-    )
+  // Who each agent waits for, by step (#198): an agent at review waits for
+  // the roles at build, and the others for the roles at review. With nobody
+  // at review, there is no review step: no rounds, and no one to wait for.
+  const rolesAt = (step: Step): string[] => [
+    ...new Set(agents.filter((agent) => agent.step === step).map((agent) => agent.role))
   ]
+  const review = agents.some((agent) => agent.step === 'review')
+  const waitsFor = (agent: DescribeAgent): string[] =>
+    rolesAt(agent.step === 'review' ? 'build' : 'review')
 
   let pullRequest: number | null = null
   let requestedChanges = 0
@@ -141,12 +151,7 @@ export function describePair({
     const last = lastByAgent.get(agent.id)
     // A hand-off since it reported that it waits is what it waited for (#88).
     const answered = handedOff.has(agent.id) && last !== undefined && WAITS.has(last.line.type)
-    const state = agentState(
-      agent,
-      answered ? undefined : last,
-      rolesWhere(!agent.approvalCounts),
-      now
-    )
+    const state = agentState(agent, answered ? undefined : last, waitsFor(agent), now)
     // A question or a failure it reported stands for the pair while its
     // session finishes its turn, so nothing merges meanwhile. Its badge says
     // working all the same.
@@ -169,12 +174,20 @@ export function describePair({
   else if (described.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (requestedChanges >= maxRounds && lastVerdict === 'request-changes') phase = 'round limit'
   else if (pullRequest === null) phase = 'implementing'
+  // Nobody reviews it (#198): it waits for its merge gates.
+  else if (!review) phase = 'waiting to merge'
   else if (!reviewedSinceUpdate) phase = 'in review'
   else phase = lastVerdict === 'approve' ? 'approved' : 'changes requested'
 
-  // Approved: the badges say where the pair stands, not that each agent
-  // waits for the other (#89). A new push or a change request ends it.
-  const stage = phase === 'approved' ? mergeStage(merge) : null
+  // Approved, or with no review step past its pull request: the badges say
+  // where the pair stands, not that each agent waits for the other (#89,
+  // #198). A new push or a change request ends an approval.
+  const stage =
+    phase === 'approved'
+      ? mergeStage(merge, 'approved')
+      : phase === 'waiting to merge'
+        ? mergeStage(merge, 'unreviewed')
+        : null
   if (stage) {
     phase = STAGE_PHASE[stage.kind]
     for (const agent of described) {
@@ -190,27 +203,44 @@ export function describePair({
     agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
     question,
     pullRequest,
-    round: { current: Math.min(requestedChanges + 1, Math.max(maxRounds, 1)), max: maxRounds },
+    // A team with no review step has no rounds (#198).
+    round: review
+      ? { current: Math.min(requestedChanges + 1, Math.max(maxRounds, 1)), max: maxRounds }
+      : null,
     timeline,
     rejected
   }
 }
 
 /**
- * Where a pair approved by its log stands on its way to a merge, or null when
- * its Approved gate does not agree that the head commit is approved (or the
- * gates are not gathered yet), so the badges keep their usual wording. With
- * the project's Approved gate off there is no such gate to agree (#197).
+ * Where a pair stands on its way to a merge, or null while the gates are not
+ * gathered yet, so the badges keep their usual wording.
+ *
+ * approved: the pair is approved by its log. Null too when its Approved gate
+ * does not agree that the head commit is approved. With the project's
+ * Approved gate off there is no such gate to agree (#197).
+ *
+ * unreviewed: the team has no review step (#198), so nothing waits for an
+ * approval, and what is closed is said as "waiting for" it.
  */
-function mergeStage(merge: DescribeMerge | null): MergeStage | null {
+function mergeStage(
+  merge: DescribeMerge | null,
+  way: 'approved' | 'unreviewed'
+): MergeStage | null {
   if (merge?.merged) return { kind: 'merged' }
   if (!merge?.gates) return null
-  if (merge.gates.some((gate) => gate.name === 'approved' && !gate.open)) return null
+  if (way === 'approved' && merge.gates.some((gate) => gate.name === 'approved' && !gate.open)) {
+    return null
+  }
   if (merge.merging) return { kind: 'merging' }
   const closed = merge.gates.filter((gate) => !gate.open)
   if (closed.length > 0) {
-    const waitingFor = closed.flatMap((gate) => gate.waitingFor ?? [gate.label.toLowerCase()])
-    return { kind: 'approved', waitingFor: [...new Set(waitingFor)] }
+    const waitingFor = [
+      ...new Set(closed.flatMap((gate) => gate.waitingFor ?? [gate.label.toLowerCase()]))
+    ]
+    return way === 'approved'
+      ? { kind: 'approved', waitingFor }
+      : { kind: 'waiting', for: waitingFor }
   }
   // Auto-merge merges it on the next run, unless something holds it back.
   return merge.autoMerge && !merge.held ? { kind: 'merging' } : { kind: 'ready-to-merge' }

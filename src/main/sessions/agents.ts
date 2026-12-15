@@ -21,6 +21,7 @@ import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
+import type { Step } from '../roles/format'
 import type { InvalidRole, LoadedRole } from '../roles/loader'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
@@ -169,7 +170,8 @@ export interface PairAgentsSource {
     sessionId: string | null
     /** When the session was started; the pair's own start for records that do not say. */
     startedAt: number | null
-    approvalCounts: boolean
+    /** Its role's step (#198), which says whether the team has a review step. */
+    step: Step | null
     /** The model it was started on; null for your default (#39). */
     model: string | null
     /** The effort it was started at; null for your default (#103). */
@@ -1226,7 +1228,7 @@ export class AgentService {
         return {
           id: agent.id,
           role: agent.role,
-          approvalCounts: agent.approvalCounts,
+          step: agent.step,
           startedAt: agent.startedAt ?? pair.createdAt,
           session: agent.sessionId
             ? session

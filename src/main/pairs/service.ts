@@ -3,7 +3,7 @@
 // a time: decide() says what to do, this does it. If a start fails at any
 // step, nothing is left half-made: the slot is freed and the record is marked
 // failed with the reason. Each run then moves every running team on, as
-// decideTeam() says: starting the agents whose approval counts once the pull
+// decideTeam() says: starting the agents at the review step once the pull
 // request is confirmed, and delivering hand-offs. Last, queued pairs start
 // while there are free places (#100), and pairs waiting for their blockers
 // move on, or leave the queue, as those blockers close or lose their pair
@@ -656,7 +656,11 @@ export class PairService {
     this.options.onChange(projectId)
   }
 
-  /** The team's make-up for an issue in this repo, from the project's settings and what runs. */
+  /**
+   * The team's make-up for an issue in this repo, from the project's settings
+   * and what runs: the roles it has on as they are now (#198). A running team
+   * keeps the roles it started with.
+   */
   private assignment(
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     repo: Repo,
@@ -664,6 +668,7 @@ export class PairService {
   ): PairRecord['assignment'] {
     return defaultAssignment({
       roles: this.options.roles(),
+      rolesOn: project.settings.rolesOn,
       firstPairUsesMainCheckout: project.settings.firstPairUsesMainCheckout,
       roleModels: project.settings.roleModels,
       roleEfforts: project.settings.roleEfforts,
@@ -676,8 +681,9 @@ export class PairService {
   }
 
   /**
-   * Step 1: makes the pair and starts its worker. A queued pair (#100) keeps
-   * its id; everything else is made now, as for a pair started at once.
+   * Step 1: makes the pair and starts its roles at build. A queued pair
+   * (#100) keeps its id, and gets the team of the moment it starts (#198);
+   * everything else is made now, as for a pair started at once.
    */
   private async startPair(
     projectId: string,
@@ -696,6 +702,8 @@ export class PairService {
       roles.find((candidate) => candidate.name === name)
     const assignment = this.assignment(project, repo, store)
     const starting = startingRoles(assignment, role)
+    // Who reviews, from the team and not from a name (#198).
+    const reviewed = assignment.roles.some(({ role: name }) => role(name)?.step === 'review')
     if (starting.length === 0) {
       return {
         started: false,
@@ -798,7 +806,8 @@ export class PairService {
             checkout: slot.path,
             branch,
             report,
-            maxRounds: project.settings.maxRounds
+            maxRounds: project.settings.maxRounds,
+            reviewed
           }),
           chooseSkills(roleFile, project.settings)
         )
@@ -871,7 +880,7 @@ export class PairService {
       const failedAt = this.startFailedAt.get(record.id)
       if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
         try {
-          await this.startApprovers(projectId, project, record, store, decision.start, state.review)
+          await this.startReviewers(projectId, project, record, store, decision.start, state.review)
           this.startFailedAt.delete(record.id)
           this.pullRequests.delete(record.id)
         } catch (error) {
@@ -1013,7 +1022,7 @@ export class PairService {
         return {
           id: agent.id,
           role: agent.role,
-          approvalCounts: agent.approvalCounts,
+          step: agent.step,
           startedAt: agent.startedAt,
           session: agent.sessionId
             ? session
@@ -1096,8 +1105,10 @@ export class PairService {
       }),
       maxRounds: project.settings.maxRounds
     }
+    // By step (#198): an agent at review gets the reviewer's values, every
+    // other the worker's, told who reviews from its own team.
     let values: Record<string, string>
-    if (roleFile.approvalCounts) {
+    if (roleFile.step === 'review') {
       if (pr === null) return refuse('No pull request has been reported for it to review.')
       const review = await this.reviewIdentity(project.settings)
       values = reviewerValues({
@@ -1109,7 +1120,10 @@ export class PairService {
             : { kind: 'comment' }
       })
     } else {
-      values = workerValues(context)
+      values = workerValues({
+        ...context,
+        reviewed: state.agents.some((candidate) => candidate.step === 'review')
+      })
     }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
     // The project's more skills as they are now (#196).
@@ -1403,11 +1417,13 @@ export class PairService {
       branch,
       agents: record.agents.map((agent) => {
         const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        // Facts are read by name on every run, so a team keeps its roles (#198).
+        const facts = roles.find((candidate) => candidate.name === agent.role)
         return {
           id: agent.id,
           role: agent.role,
-          approvalCounts:
-            roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false,
+          step: facts?.step ?? null,
+          approvalCounts: facts?.approvalCounts ?? false,
           sessionId: agent.sessionId,
           startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
           session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
@@ -1637,8 +1653,8 @@ export class PairService {
     if (changed) this.options.onRepoHealth?.(projectId)
   }
 
-  /** Starts the agents whose approval counts, to review the confirmed pull request. */
-  private async startApprovers(
+  /** Starts the agents at the review step, to review the confirmed pull request (#198). */
+  private async startReviewers(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     record: PairRecord,

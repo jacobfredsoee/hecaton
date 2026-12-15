@@ -35,8 +35,23 @@ function common(context: PairBriefContext): Record<string, string> {
   }
 }
 
-export function workerValues(context: PairBriefContext): Record<string, string> {
-  return common(context)
+/** Who reviews the worker's pull request, said from its team and not from a name (#198). */
+export const WHO_REVIEWS = {
+  reviewed: 'A reviewer reviews the pull request.',
+  unreviewed: 'Nobody reviews this pull request.'
+} as const
+
+/**
+ * The worker's values. `reviewed` says whether its team has a role at the
+ * review step (#198): its brief then says who reviews, with `{{whoReviews}}`.
+ */
+export function workerValues(
+  context: PairBriefContext & { reviewed: boolean }
+): Record<string, string> {
+  return {
+    ...common(context),
+    whoReviews: context.reviewed ? WHO_REVIEWS.reviewed : WHO_REVIEWS.unreviewed
+  }
 }
 
 export function reviewerValues(
