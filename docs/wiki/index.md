@@ -15,11 +15,13 @@ The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
 
 The design is being moved into this wiki, one part at a time (#221). What has
-not moved yet is still in [`docs/design.md`](../design.md), whose top says
-where each section goes.
+not moved yet is still in [`docs/design.md`](../design.md), the source of
+truth for it until its part has moved. Its top says where each section goes.
 
 ## Pages
 
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
+- [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
+- [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.

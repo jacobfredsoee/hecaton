@@ -139,6 +139,21 @@ export function newTeamApprovers(
 }
 
 /**
+ * How many of a running team's agents have a role whose approval counts
+ * (#197, #245): each agent's role read from the loaded roles by name, as it
+ * is now, so a team keeps its roles (#198). An agent whose role is not
+ * loaded does not count. `whoApproves` takes this number.
+ */
+export function teamApprovers(
+  roles: readonly Pick<RoleFacts, 'name' | 'approvalCounts'>[],
+  roleNames: readonly string[]
+): number {
+  return roleNames.filter(
+    (name) => roles.find((role) => role.name === name)?.approvalCounts === true
+  ).length
+}
+
+/**
  * The roles started when the team starts (#198): those at build. The roles
  * at review are started once a pull request is reported, and the roles at
  * after once it is approved and signed off (#217).
