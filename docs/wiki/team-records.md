@@ -1,0 +1,110 @@
+---
+title: Team records
+summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
+updated: 2026-12-15
+---
+
+## What it does
+
+The app keeps one team record per team: what the team works on, what it is
+made of, and where it stands. The records of a project are one file,
+`pairs/<project-id>.json` in the app's data folder, so the teams and the queue
+survive a restart. What the file holds, and how a queued team, a team waiting
+for its blockers and a team that clarifies look in it, is in
+[`docs/design.md`](../design.md#6-data-on-disk), section 6, until #265 moves
+it.
+
+## Where the code is
+
+- `src/main/pairs/record.ts`: the record's zod schema and its type
+  `PairRecord`; `newTeamRecord`, the fields every new record shares;
+  `isActive` and `isClarify`; `toPairView`, the record as the window shows
+  it; and `PairStore`, the file of one project.
+- `src/main/pairs/service.ts`: the three places a new record is built, each
+  in `PairService`:
+  - `queuePair`: a queued team, status `queued`.
+  - `startPair`: a pair, status `starting`, started at once or when a queued
+    team's turn comes.
+  - `startClarify`: a team that clarifies, one planner from **Clarify**,
+    status `starting`.
+- `src/main/pairs/service.ts`: `PairIssue`, the issue as `PairService` is
+  given it, built by `src/main/index.ts` from the issue list.
+- Tests: `src/main/pairs/record.test.ts`.
+
+## How it works
+
+- **Every new record starts from `newTeamRecord({ id, issue, repo, createdAt })`.**
+  It is pure and gives the fields that are the same for every new team: the
+  issue's key, number, title and url; the repo's owner, name, path and
+  default branch; the id and the creation time; and the empty fields of a
+  team that has not run yet (`slot`, `branch`, `error`, `attention`,
+  `mergedHead` and `endedAt`, all `null`).
+- Each of the three callers spreads it and sets only what makes its kind of
+  team different:
+
+  | | `queuePair` | `startPair` | `startClarify` |
+  | --- | --- | --- | --- |
+  | `assignment` | the project's, worked out again when it starts | the project's, as it is now | the planner alone, checkout `none` |
+  | `agents` | none | one per role of the assignment | `planner-1` |
+  | `autoMerge` | the project's setting | the project's setting | `false`: it never merges |
+  | `status` | `queued` | `starting` | `starting` |
+  | `queuedAt` | now | the queued team's, or `null` | `null` |
+  | `startAnyway` | from **Start anyway** | the queued team's, or `false` | `false` |
+  | `waitsFor` | its open blockers, from **Start when unblocked**, or `null` | `null` | `null` |
+
+- A queued team that starts keeps its id, and `startPair` builds its record
+  again from `newTeamRecord`, so `createdAt` becomes the time it started. Its
+  `queuedAt` and `startAnyway` are carried over.
+- The builder copies the four repo fields one by one, so a `Repo`'s `folder`
+  never reaches the record.
+- Its return type is an explicit `Pick<PairRecord, ...>` of the fields it
+  sets. A caller's record literal is typed `PairRecord`, so a new required
+  field on the record fails to compile in each caller until it is set there.
+- `PairStore.put` writes the whole file atomically, readable by you only
+  (`0600`). A record
+  put with status `starting` or `queued` replaces the earlier failed or
+  stopped records of its issue.
+- The store reads the file with zod, so the order of a record's keys in the
+  file means nothing.
+
+## Decisions
+
+- 2026-12-15 (#251): one builder, `newTeamRecord`, gives every new record
+  the fields it shares with the others, so one more fact about the issue or
+  the repo on a record is added in one place, not three. It takes no flags:
+  what differs between a queued team, a pair and a team that clarifies stays
+  with each caller. Ruled out: the three record literals of about 30 lines it
+  replaced, which had to change together.
+- 2026-12-15 (#251): the builder takes the issue as
+  `{ key, number, title, url }` and the repo as
+  `Pick<Repo, 'owner' | 'name' | 'path' | 'defaultBranch'>`. A `PairIssue`
+  and a `Repo` fit them, so the callers pass theirs as they are. Ruled out:
+  importing `PairIssue` (see Gotchas), and moving it out of `service.ts`,
+  which was outside the issue.
+
+## Gotchas
+
+- `PairIssue` is declared in `src/main/pairs/service.ts`, which imports
+  `record.ts`. Code in `record.ts` cannot import it back without a circular
+  import, so it takes the fields it needs as a plain type.
+- A new field on `PairRecord` that every new team has the same way goes in
+  `newTeamRecord` and its return type. One that differs by kind of team goes
+  in each of the three callers.
+- The schema gives some fields a default (`attention`, `mergedHead`,
+  `queuedAt`, `startAnyway`, `waitsFor`, and an agent's `effort` and
+  `startedAt`), so a file written before they were kept still reads. The type
+  still requires them on a record the app builds.
+- The code and the file say "pair" for any team, a team that clarifies too;
+  the window says "team" (see [[glossary]]).
+
+## Known debt
+
+- 2026-12-15 (#286): two test builders still write a whole `PairRecord` by
+  hand: `queued()` at `src/main/pairs/record.test.ts:15` and `record()` at
+  `src/main/pairs/events.test.ts:34`. Either could spread `newTeamRecord`.
+  Two copies, so it was let go.
+- 2026-12-15 (#286): the return type of `newTeamRecord`
+  (`src/main/pairs/record.ts:117`) lists its 13 keys a second time, next to
+  the body. It buys the compiler's check, so this is taste.
+- 2026-12-15 (#286): the record's agent literal is still written out in both
+  `startPair` and `startClarify`. Filed as #254.

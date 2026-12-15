@@ -26,4 +26,5 @@ truth for it until its part has moved. Its top says where each section goes.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
+- [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[testing]]: where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
