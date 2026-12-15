@@ -12,10 +12,13 @@ default, they take the issue to an approved pull request, and the app merges
 it. You watch and talk to every session in a terminal inside the app.
 
 The design is being moved into this wiki, one part at a time (#221). What has
-not moved yet is still in [`docs/design.md`](../design.md).
+not moved yet is still in [`docs/design.md`](../design.md), the source of
+truth for what the app does and why until its part has moved.
 
 ## Pages
 
 - [[glossary]]: the project's words, one term for one thing.
+- [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
+- [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
 - [[testing]]: where the tests and their helpers are, and how to tell a red `main` from your own failure.

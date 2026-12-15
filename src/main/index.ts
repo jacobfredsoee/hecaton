@@ -25,7 +25,7 @@ import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { TeamStatusWriter } from './pairs/team-status'
-import { clarifyRole } from './pairs/assignment'
+import { clarifyRole, teamApprovers } from './pairs/assignment'
 import { isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
@@ -224,7 +224,6 @@ void app.whenReady().then(async () => {
 
   const roleFacts = (role: string) =>
     roleLibrary.roles.roles.find((candidate) => candidate.name === role)
-  const approvalCounts = (role: string): boolean => roleFacts(role)?.approvalCounts ?? false
   // A role's step (#198): who is started and handed what, and who may report a verdict.
   const step = (role: string): Step | null => roleFacts(role)?.step ?? null
   const services: {
@@ -360,7 +359,10 @@ void app.whenReady().then(async () => {
     // From the settings as they are now, like the gates (#197).
     approver: whoApproves({
       approvedGate: (findProject(projectId)?.settings.gates ?? ALL_GATES_ON).approved,
-      approvers: pair.agents.filter((agent) => approvalCounts(agent.role)).length
+      approvers: teamApprovers(
+        roleLibrary.roles.roles,
+        pair.agents.map((agent) => agent.role)
+      )
     })
   })
 

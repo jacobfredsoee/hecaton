@@ -8,6 +8,7 @@ import {
   newTeamApprovers,
   startingRoles,
   stepRole,
+  teamApprovers,
   teamRoles
 } from './assignment'
 
@@ -242,6 +243,30 @@ describe('newTeamApprovers (#197)', () => {
 
   it('leaves out a role whose approval counts but that is in no team', () => {
     expect(newTeamApprovers([builder, role('judge', { approvalCounts: true })], {})).toBe(0)
+  })
+})
+
+describe('teamApprovers (#245)', () => {
+  it("counts the team's agents whose role's approval counts", () => {
+    expect(teamApprovers(roles, ['zebra', 'aardvark'])).toBe(1)
+  })
+
+  it('counts each agent, also two of the same role', () => {
+    expect(teamApprovers(roles, ['zebra', 'aardvark', 'aardvark'])).toBe(2)
+  })
+
+  it("goes by the role's approval alone, whatever its step", () => {
+    const judge = role('judge', { approvalCounts: true })
+    expect(teamApprovers([...roles, judge], ['judge', 'scout'])).toBe(1)
+  })
+
+  it('is none for a team with nobody whose approval counts', () => {
+    expect(teamApprovers(roles, ['zebra', 'scout'])).toBe(0)
+    expect(teamApprovers(roles, [])).toBe(0)
+  })
+
+  it('does not count an agent whose role is not loaded', () => {
+    expect(teamApprovers(roles, ['zebra', 'heron'])).toBe(0)
   })
 })
 
