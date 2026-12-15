@@ -268,6 +268,30 @@ describe('the worker brief', () => {
     expect(step3).toContain(`${context.report} checks`)
     expect(step3).not.toMatch(/convention|CLAUDE\.md|memory|\btests?\b/i)
   })
+
+  // #311: only the worker runs the checks, and it says on the pull request that they passed.
+  it('runs the pre-PR checks before every push, and names them and the head they passed on', () => {
+    const brief = renderBrief(role('worker'), workerValues(reviewed), [])
+    const step = (n: number) =>
+      (new RegExp(`^${n}\\. ([\\s\\S]*?)^${n + 1}\\. `, 'm').exec(brief)?.[1] ?? '').replace(
+        /\s+/g,
+        ' '
+      )
+    expect(step(3)).toContain("Before every push, run the repo's pre-PR checks, and report it:")
+    expect(step(4)).toContain(
+      'Name the pre-PR checks you ran and say that they passed, on which head commit: the reviewer does not run them, and looks for your word that they passed on the head it reviews. Say it again in your reply on the pull request after each later push, with the new head.'
+    )
+    // Each later push: after a verdict, after failed checks, after a conflict.
+    expect(step(6)).toContain(
+      'run the pre-PR checks, push, reply on the pull request with what you changed and which checks passed on the new head, report the new head'
+    )
+    expect(step(8)).toContain(
+      'run the pre-PR checks and push. Reply on the pull request with what you fixed and which checks passed on the new head.'
+    )
+    expect(step(9)).toContain(
+      'run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head'
+    )
+  })
 })
 
 describe('the reviewer brief', () => {
@@ -402,6 +426,30 @@ describe('the reviewer brief', () => {
     )
     expect(step3).toContain('under the heading "Debt and nits", and let them go. No issue.')
     expect(step3).toContain('under the heading "Also closes", as fixed or as obsolete')
+  })
+
+  // #311: the worker runs the checks; the reviewer checks the worker's word that they passed.
+  it("runs no pre-PR checks, and requests changes when the worker's word does not show they passed on the head", () => {
+    const brief = renderBrief(
+      role('reviewer'),
+      reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
+      []
+    )
+    const step2 = (/^2\. ([\s\S]*?)^3\. /m.exec(brief)?.[1] ?? '').replace(/\s+/g, ' ')
+    expect(step2).toContain(
+      "Do not run the project's pre-PR checks: the worker runs them before every push, and says on the pull request which checks ran and that they passed, on which head commit."
+    )
+    expect(step2).toContain(
+      "Check that the worker's latest word, in the pull request's body or a later reply, says they passed on the head you review. If it does not, or a check failed, that is a finding in scope: request changes."
+    )
+    expect(step2).toContain(
+      'Running one test to see that it fails without the change is still fine: that is reading the change, not running the checks.'
+    )
+    // The verification a project asks of its reviewer stays.
+    expect(step2).toContain(
+      "Do the project's own verification that its `CLAUDE.md` or your memory asks of a reviewer, such as simulator checks."
+    )
+    expect(step2).not.toContain('calls for it')
   })
 })
 
@@ -585,6 +633,10 @@ describe('sign-offs', () => {
         'Then merge `origin/main` into your branch as in step 9, and resolve the conflicts in code.'
       )
       expect(flat).toContain('then wait and stop, as in step 8.')
+      // It names the checks and the head they passed on, as after every push (#311).
+      expect(flat).toContain(
+        'Then run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head, then wait and stop, as in step 8.'
+      )
       // The steps it names are the ones for a conflict and for failed checks.
       expect(brief).toMatch(/^9\. When your pull request conflicts with `main`/m)
       expect(brief).toMatch(/^8\. When the checks on your pull request's head commit have failed/m)
@@ -657,6 +709,13 @@ describe('sign-offs', () => {
       // A head the librarian pushed (#217).
       expect(flat).toContain(
         'Then the app types "The librarian pushed new commits to PR #<number>. Review the new head." Start again at step 1, on the new head: check that what the wiki and the docs now say is true of the code in this pull request, and give a verdict as usual. Approving the librarian\'s push needs no sign-off.'
+      )
+      // Whose word on the checks counts for a head the librarian pushed (#311).
+      expect(flat).toContain(
+        "The librarian runs no checks on a push that changes only the wiki and the docs, so the worker's word that the checks passed on the head before it still holds."
+      )
+      expect(flat).toContain(
+        "A push of the librarian's that merges the default branch brings code in, so it runs the checks first and says on the pull request which passed on the new head: look for that word as you would for the worker's."
       )
       // Its sign-off is part of the verdict: it reports no sign-off of its own.
       expect(brief).not.toContain('signed-off')
@@ -802,10 +861,35 @@ describe('the librarian', () => {
       'Merge `origin/main` into `hecaton/556-mirror-figure-in-the-editor` (fetch first, and do not rebase or force-push), and resolve the conflicts.'
     )
     expect(flat7).toContain("the worker took `main`'s side of each conflicting doc")
-    expect(flat7).toContain(
-      'Then run the checks, push, report the new head, then wait and stop, as in step 5.'
-    )
+    expect(flat7).toContain('Then push, report the new head, then wait and stop, as in step 5.')
     expect(flat7).toContain('Failed checks, and every other conflict, go to the worker.')
+  })
+
+  // #311: it changes no code, so only a push that merges the default branch needs the checks.
+  it('runs no checks before a push of the wiki and the docs, only before one that merges the default branch', () => {
+    const { report } = librarianContext
+    const step5 = /^5\. ([\s\S]*?)^6\. /m.exec(brief())?.[1] ?? ''
+    expect(step5).not.toContain(`${report} checks`)
+    expect(step5.replace(/\s+/g, ' ')).toContain(
+      "You change only the wiki and the docs, so run none of the repo's pre-PR checks before this push: they are for code, and the worker runs them."
+    )
+    const step7 = /^7\. ([\s\S]*?)^## Rules/m.exec(brief())?.[1] ?? ''
+    const merge = step7.slice(step7.indexOf(fixLine('docs-conflict', 571, 'main')))
+    const redo = step7.slice(step7.indexOf(fixLine('docs-redo', 571, 'main')))
+    // The merge comes first in the step: it reports checks, and the redo after it does not.
+    expect(merge.slice(0, merge.indexOf(redo))).toContain(`${report} checks`)
+    expect(redo).not.toContain(`${report} checks`)
+    expect(merge.replace(/\s+/g, ' ')).toContain(
+      "The merge brings code in from `main`, so run the repo's pre-PR checks before this push, and report it:"
+    )
+    expect(merge.replace(/\s+/g, ' ')).toContain(
+      'After the push, reply on the pull request with which checks passed on the new head, so the reviewer can see it.'
+    )
+    expect(redo.replace(/\s+/g, ' ')).toContain(
+      'They change only the docs, so this push needs no checks.'
+    )
+    // The one place in the brief that runs them.
+    expect(brief().split(`${report} checks`)).toHaveLength(2)
   })
 
   it('reads the questions from the event log, and nothing else there', () => {

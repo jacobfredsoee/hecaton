@@ -32,8 +32,8 @@ This layout is created by the first issues. Keep to it.
 
 ## Pre-PR checks
 
-There is no CI on GitHub (#158), so these checks are the only gate. Run them
-before pushing:
+There is no CI on GitHub (#158), so these checks are the only gate. The worker
+runs them before every push:
 
 ```sh
 npm ci
@@ -42,6 +42,20 @@ npm run typecheck && npm run lint && npm run format:check && npm run test && npm
 
 If `format:check` fails, run `npm run format` and check again. The scripts are
 created by the scaffold issue; keep this section exact when they change.
+
+Who runs them (#311):
+
+- **The worker**, before every push: it writes the code. Its pull request
+  body, and its reply after each later push, name the checks and say that they
+  passed, on which head commit.
+- **Not the reviewer, the librarian or the planner:** they change no code. The
+  reviewer checks that the worker's latest word says the checks passed on the
+  head it reviews, and requests changes when it does not.
+- **A push that changes only files in `docs/`, `README.md` or `CLAUDE.md`
+  needs no checks:** no check reads them, and Prettier skips Markdown. The
+  Markdown in `resources/` is code: the tests read it. A push that merges
+  `main` into a pull request brings code with it, so it needs the checks, also
+  when the librarian makes it.
 
 ## Conventions
 
@@ -109,4 +123,5 @@ Some issues ask for a hand check of real Claude Code behaviour.
 ## Guardrails
 
 - Never `git push` to `main`. Push a branch and open a pull request.
-- Do not bypass hooks (`--no-verify`) or skip the pre-PR checks.
+- Do not bypass hooks (`--no-verify`) or skip the pre-PR checks before a push
+  that needs them.

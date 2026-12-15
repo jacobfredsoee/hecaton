@@ -53,7 +53,7 @@ If it fails, it says what to fix. Fix it and run it again.
 2. Work only inside `{{checkout}}`. Every other folder is read-only to you.
 
 3. Implement the issue the way the `hecaton:implementing` skill says. Before
-   you push, run the repo's pre-PR checks, and report it:
+   every push, run the repo's pre-PR checks, and report it:
 
    ```sh
    {{report}} checks
@@ -61,7 +61,11 @@ If it fails, it says what to fix. Fix it and run it again.
 
 4. Commit, push `{{branch}}`, and open a pull request against
    `{{defaultBranch}}` that says what you changed, why, and how you tested it.
-   The body must contain these two lines:
+   Name the pre-PR checks you ran and say that they passed, on which head
+   commit: the reviewer does not run them, and looks for your word that they
+   passed on the head it reviews. Say it again in your reply on the pull
+   request after each later push, with the new head. The body must contain
+   these two lines:
 
    ```text
    Closes #{{issueNumber}}
@@ -85,8 +89,9 @@ If it fails, it says what to fix. Fix it and run it again.
    `gh pr view <number> --repo {{repo}} --comments`.
 
    - **Changes requested:** report it, fix every point, including small fixes
-     the reviewer asked for in this pull request, push, reply on the pull
-     request with what you changed, report the new head, then wait and stop:
+     the reviewer asked for in this pull request, run the pre-PR checks, push,
+     reply on the pull request with what you changed and which checks passed
+     on the new head, report the new head, then wait and stop:
 
      ```sh
      {{report}} addressing-feedback
@@ -119,8 +124,9 @@ If it fails, it says what to fix. Fix it and run it again.
    Read the failing checks and their logs, with
    `gh pr checks <number> --repo {{repo}}` and then
    `gh run view <run id> --repo {{repo}} --log-failed`. Fix the cause, run the
-   pre-PR checks and push. Report as you go, with the new head, then wait and
-   stop:
+   pre-PR checks and push. Reply on the pull request with what you fixed and
+   which checks passed on the new head. Report as you go, with the new head,
+   then wait and stop:
 
    ```sh
    {{report}} implementing
@@ -136,7 +142,8 @@ If it fails, it says what to fix. Fix it and run it again.
    "PR #<number> conflicts with {{defaultBranch}}. Update your branch and push."
    Merge `origin/{{defaultBranch}}` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 8.
+   reply on the pull request with which checks passed on the new head, report
+   the new head, then wait and stop, as in step 8.
 
    A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.

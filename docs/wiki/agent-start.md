@@ -195,6 +195,8 @@ through none of these: the session keeps the options it had.
   run began with, then hand `current`, read again from the store, to
   `startFromBrief`, which checks them again. Both are the same team within
   one serialized run, so they cannot disagree today. Taste.
-- 2026-12-15 (#309): one line of the doc comment on `signOffParagraph` in
-  `src/main/roles/render.ts` runs past the width of the others since #290.
-  Prettier does not reflow comments, so nothing catches it.
+- 2026-12-15 (#313): in `signOffParagraph`, the reviewer's bullet on the
+  checks for a head the librarian pushed says the worker's word on the head
+  before a push of only the docs still holds. After the librarian's own merge
+  of the default branch, the word that holds is the librarian's. A reader
+  can work it out.

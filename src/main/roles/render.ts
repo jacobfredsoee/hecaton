@@ -88,8 +88,9 @@ export function wikiParagraph(indexes: readonly WikiIndex[]): string | null {
  * and leaves the wiki and the docs to the librarian (#217); the role at
  * review ends an approving verdict with it, puts a finding about the wiki or
  * the docs in it instead of requesting changes of the worker (#290), and is
- * told what to do with a head the librarian pushed (#217). A format block is more than one
- * line, so it comes in here and never through a placeholder.
+ * told what to do with a head the librarian pushed (#217), and whose word on
+ * the checks counts for it (#311). A format block is more than one line, so
+ * it comes in here and never through a placeholder.
  */
 export function signOffParagraph(signOff: SignOff): string {
   const parts = signOff.kind === 'comment' ? SIGN_OFF_PARTS.slice(0, 4) : SIGN_OFF_PARTS
@@ -117,7 +118,8 @@ export function signOffParagraph(signOff: SignOff): string {
           '- Debt and nits go under "Debt and nits" in your sign-off, and not in the findings. A verdict that requests changes leaves them out: they wait for your sign-off.',
           '- A finding about the wiki or the docs never requests changes of the worker, also one that this change made untrue. It goes under "Wiki errors" in your sign-off, and the librarian fixes it before the merge. A verdict that requests changes for something else leaves it out: it waits for your sign-off. Only when this issue is itself about the wiki or the docs are they the worker\'s work, and the filing bar applies to them as usual. On a head the librarian pushed they are its work, and a finding about them requests changes as usual.',
           '- If you approve this pull request again after a later push by the worker, your new sign-off says only what is new since your last one, or "Nothing."',
-          '- After the approval and the sign-offs, the librarian files what the issue taught and may push to the pull request. Then the app types "The librarian pushed new commits to PR #<number>. Review the new head." Start again at step 1, on the new head: check that what the wiki and the docs now say is true of the code in this pull request, and give a verdict as usual. Approving the librarian\'s push needs no sign-off.'
+          '- After the approval and the sign-offs, the librarian files what the issue taught and may push to the pull request. Then the app types "The librarian pushed new commits to PR #<number>. Review the new head." Start again at step 1, on the new head: check that what the wiki and the docs now say is true of the code in this pull request, and give a verdict as usual. Approving the librarian\'s push needs no sign-off.',
+          "- The librarian runs no checks on a push that changes only the wiki and the docs, so the worker's word that the checks passed on the head before it still holds. A push of the librarian's that merges the default branch brings code in, so it runs the checks first and says on the pull request which passed on the new head: look for that word as you would for the worker's."
         ]
   return [
     '## Sign-off',
@@ -151,7 +153,7 @@ function conflictInBoth(signOff: Extract<SignOff, { kind: 'comment' }>): string[
   return [
     `Once the librarian has pushed to your pull request, a conflict with \`${main}\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 9. One in code and in docs comes to you with this line: "PR #<number> conflicts with ${main} in code and in docs. Update your branch, take ${main}'s side of the docs, and push."`,
     '',
-    `Then merge \`origin/${main}\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`${main}\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`${main}\` deleted it. A doc is a file in \`${wiki}/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.`
+    `Then merge \`origin/${main}\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`${main}\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`${main}\` deleted it. A doc is a file in \`${wiki}/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.`
   ]
 }
 
