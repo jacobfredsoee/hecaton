@@ -43,7 +43,7 @@ single-instance lock, which is per data folder. A folder given with
 | `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
-| `pairs/<project-id>.json` | The project's team records. See "A team's record" below. |
+| `pairs/<project-id>.json` | The project's team records, queued teams and teams that clarify among them. See [[team-records]]. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per team. |
 | `slots/<project-id>.json` | The checkout slots of each repo: path, kind, the team that holds it and its branch. |
 | `agents/<project-id>.json` | What the app started outside a team: the agents started from the agent bar with a role (#201), with session, role, title, number, model and effort; each chat, by session, with the model and effort it was started on, the name you gave it (#115), and since #144 the key of its name file and the name it gave itself, kept apart from yours; the talks about issues (#123), with session, name, issue, start, model and effort; and when the app saw each of them stop (#150), since Claude Code's listing has no stop time and Done is sorted by it. |
@@ -55,21 +55,6 @@ single-instance lock, which is per data folder. A folder given with
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |
 | `roles/` | Your own role files, with the example the app puts there ([[roles]]). |
 | `logs/` | Named in `appPaths`, but nothing writes it: the app logs to the console. |
-
-**A team's record.** It holds the issue, the repo, the assignment, the slot,
-the branch, the list of agents (role, model, effort, session, token), the
-auto-merge switch, the status and what needs you.
-
-- A queued team is a record too (#100): status `queued`, the time it was
-  queued and whether with "Start anyway", with no slot, branch or agents
-  until it starts. So the queue survives a restart in the same order.
-- A team waiting for its blockers (#117) is a queued record with the open
-  blockers it waits for, `waitsFor`, so it is still waiting after a restart.
-- A team that clarifies its issue (#206) has one role at the before step with
-  checkout `none`: no slot, no branch, auto-merge off, and its one agent
-  `planner-1`.
-- A new team on an issue replaces the issue's failed or stopped records. A
-  done or merged one stays, so Done keeps it.
 
 **Message files.** An answer from one agent of a team to another's question,
 such as `001-taskmaster-1-to-worker-1.md`. They are numbered per team from
@@ -83,8 +68,8 @@ moves it.
 
 **Written for you only.** Files are created with mode `0600` and folders with
 `0700`. Review tokens are never stored: a project setting holds the path to
-a token file. An agent's report token is in its team's record: it guards
-against mistakes and is not a secret.
+a token file. An agent's report token is in its team's record
+([[team-records]]): it guards against mistakes and is not a secret.
 
 **Written atomically.** Every JSON file is written whole to a temporary file,
 then renamed over the old one, so a reader sees the old content or the new.

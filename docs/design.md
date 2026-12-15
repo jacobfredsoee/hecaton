@@ -34,7 +34,7 @@ its line.
 | 4 | Not verified | Gotchas on [`claude-code-sessions.md`](wiki/claude-code-sessions.md), where both belong | Moved (#264) |
 | [5](#5-architecture) | Modules and rules | [`architecture.md`](wiki/architecture.md) | Moved (#265) |
 | 5, 6 | Keep awake, keep awake across a restart | [`keep-awake.md`](wiki/keep-awake.md) | Moved (#265) |
-| [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md) | Moved (#265) |
+| [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md), and the team records in [`team-records.md`](wiki/team-records.md) | Moved (#265) |
 | 6 | After a restart, after a reload | [`restart-and-reload.md`](wiki/restart-and-reload.md) | Moved (#265) |
 | 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
 | 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
@@ -125,7 +125,8 @@ Moved to two pages of the wiki: [`architecture.md`](wiki/architecture.md) and
 
 ## 6. Data on disk
 
-Moved to five pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md),
+Moved to six pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md),
+[`team-records.md`](wiki/team-records.md),
 [`restart-and-reload.md`](wiki/restart-and-reload.md),
 [`keep-awake.md`](wiki/keep-awake.md),
 [`status-command.md`](wiki/status-command.md) and
@@ -850,7 +851,7 @@ Start when they are all taken queues the issue instead of refusing it.
   anyway" nor "Start when unblocked" was used. An issue already queued, or
   waiting for its blockers, is refused: "#12 is already queued."
 - Each project has its own queue, first in, first out: by the time each was
-  queued. A queued pair has a record ([`data-on-disk.md`](wiki/data-on-disk.md))
+  queued. A queued pair has a record ([`team-records.md`](wiki/team-records.md))
   but no slot, branch, tokens or
   sessions. Its event log starts when it starts.
 - Starting with free places while others are in line queues the issue behind
@@ -887,7 +888,7 @@ Start when they are all taken queues the issue instead of refusing it.
 blocked issue to wait until its blockers are closed.
 
 - A waiting pair is a queued pair with the open blockers it waits for
-  ([`data-on-disk.md`](wiki/data-on-disk.md)): no slot, branch or sessions. It
+  ([`team-records.md`](wiki/team-records.md)): no slot, branch or sessions. It
   has no place in line: it takes
   none of the project's places, and holds no one up. Issues behind it that are
   ready start as usual.
@@ -1057,7 +1058,7 @@ decides; two clicks at once start one team.
 - **It starts at once.** It is never queued and takes no place under "Teams at
   once": a running planner does not count against the cap. It starts on a
   blocked issue with no "Start anyway", and on one with an open pull request.
-- **Its record** ([`data-on-disk.md`](wiki/data-on-disk.md)): its assignment is
+- **Its record** ([`team-records.md`](wiki/team-records.md)): its assignment is
   the one
   role on the project's model and effort for it, with checkout `none`. No
   slot and no branch: it reads the repo's own folder and changes no files.

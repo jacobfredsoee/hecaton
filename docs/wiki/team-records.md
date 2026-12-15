@@ -8,11 +8,24 @@ updated: 2026-12-15
 
 The app keeps one team record per team: what the team works on, what it is
 made of, and where it stands. The records of a project are one file,
-`pairs/<project-id>.json` in the app's data folder, so the teams and the queue
-survive a restart. What the file holds, and how a queued team, a team waiting
-for its blockers and a team that clarifies look in it, is in
-[`docs/design.md`](../design.md#6-data-on-disk), section 6, until #265 moves
-it.
+`pairs/<project-id>.json` in the app's data folder ([[data-on-disk]]), so
+the teams and the queue survive a restart.
+
+A record holds the issue, the repo, the assignment, the slot, the branch, the
+list of agents (role, model, effort, session, report token), the auto-merge
+switch, the status, an error and what needs you, and when it was created and
+ended.
+
+- A queued team is a record too (#100): status `queued`, the time it was
+  queued and whether with **Start anyway**, with no slot, branch or agents
+  until it starts. So the queue survives a restart in the same order.
+- A team waiting for its blockers (#117) is a queued record with the open
+  blockers it waits for, `waitsFor`, so it is still waiting after a restart.
+  How the queue uses them is in
+  [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
+  moves it.
+- A team that clarifies its issue (#206) is a record with one agent, at the
+  before step, and checkout `none`: no slot and no branch.
 
 ## Where the code is
 
@@ -65,7 +78,7 @@ it.
 - `PairStore.put` writes the whole file atomically, readable by you only
   (`0600`). A record
   put with status `starting` or `queued` replaces the earlier failed or
-  stopped records of its issue.
+  stopped records of its issue. A done or merged one stays, so Done keeps it.
 - The store reads the file with zod, so the order of a record's keys in the
   file means nothing.
 
