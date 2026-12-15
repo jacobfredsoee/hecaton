@@ -44,9 +44,9 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
     `signOff` and `allowedTools`.
 - `src/main/roles/builtin.ts`: `workerValues`, `plannerValues`,
   `reviewerValues` and `librarianValues`, the values of each step, and
-  `writeBrief`. `src/main/roles/render.ts`: `renderBrief`.
-  `src/main/roles/model.ts`: `chooseSkills`. `src/main/roles/sign-off.ts`:
-  `chooseSignOff`.
+  `writeBrief`. `src/main/roles/render.ts`: `renderBrief`, and
+  `signOffParagraph`, the Sign-off section. `src/main/roles/model.ts`:
+  `chooseSkills`. `src/main/roles/sign-off.ts`: `chooseSignOff`.
 - `src/main/roles/skills.ts`: `roleStartOptions`, the brief file, skills
   folder, model and effort as start options.
 - `src/main/platform/paths.ts`: `briefFile(projectId, pairId, agentId)`,
@@ -187,11 +187,14 @@ through none of these: the session keeps the options it had.
   Both use `paths.briefFile`, so they cannot drift apart today.
 - 2026-12-15 (#308): the context of a team agent's brief (issue, repo,
   checkout, branch, report line, messages, rounds, planning) is written out in
-  two places: `startFromBrief` (`src/main/pairs/service.ts:1620`) and
-  `startPair` (`:880`), which builds it from the issue and slot it is
-  starting. Two copies are fine; a third goes to a `tech-debt` issue.
-- 2026-12-15 (#308): `startReviewers` and `startAfterStep`
-  (`src/main/pairs/service.ts:2394`, `:2433`) check `branch` and `slot` on the
-  record their run began with, then hand `current`, read again from the
-  store, to `startFromBrief`, which checks them again. Both are the same team
-  within one serialized run, so they cannot disagree today. Taste.
+  two places in `src/main/pairs/service.ts`: `startFromBrief`, and
+  `startPair`, which builds it from the issue and slot it is starting. Two
+  copies are fine; a third goes to a `tech-debt` issue.
+- 2026-12-15 (#308): `startReviewers` and `startAfterStep` in
+  `src/main/pairs/service.ts` check `branch` and `slot` on the record their
+  run began with, then hand `current`, read again from the store, to
+  `startFromBrief`, which checks them again. Both are the same team within
+  one serialized run, so they cannot disagree today. Taste.
+- 2026-12-15 (#309): one line of the doc comment on `signOffParagraph` in
+  `src/main/roles/render.ts` runs past the width of the others since #290.
+  Prettier does not reflow comments, so nothing catches it.

@@ -730,6 +730,25 @@ describe('sign-offs', () => {
     }
   )
 
+  it('tells the reviewer that a finding about the wiki or the docs goes to the librarian, unless the issue is about them (#290)', () => {
+    const rule =
+      'A finding about the wiki or the docs never requests changes of the worker, also one that this change made untrue. It goes under "Wiki errors" in your sign-off, and the librarian fixes it before the merge. A verdict that requests changes for something else leaves it out: it waits for your sign-off. Only when this issue is itself about the wiki or the docs are they the worker\'s work, and the filing bar applies to them as usual.'
+    // The review of the librarian's push still requests changes of the librarian.
+    const librarianHead =
+      'On a head the librarian pushed they are its work, and a finding about them requests changes as usual.'
+    for (const verdict of [
+      comment,
+      { kind: 'review-account', account: 'hansi-bot', tokenFile: '/Users/me/.config/review' }
+    ] as VerdictMode[]) {
+      const flat = section(reviewer(true, verdict)).replace(/\s+/g, ' ')
+      expect(flat).toContain(`${rule} ${librarianHead}`)
+    }
+    // Only the reviewer in a team with a librarian: no other brief gets it.
+    for (const brief of [reviewer(false), worker(true), worker(true, false), worker(false)]) {
+      expect(brief).not.toContain('A finding about the wiki or the docs')
+    }
+  })
+
   it('keeps a hostile repo name or report command on one line', () => {
     const signOff = chooseSignOff({
       role: role('worker'),
@@ -1242,6 +1261,16 @@ describe('the wiki skill', () => {
     ]) {
       expect(flat).toContain(rule)
     }
+  })
+
+  it('points at code by file and name, never by line number (#290)', () => {
+    const rules = flat.slice(
+      flat.indexOf('## The rules that keep it small and true'),
+      flat.indexOf('## How it starts')
+    )
+    expect(rules).toContain(
+      'Point at code by name. "Where the code is" and the rest of a page name the file and the function, type or constant, never a line number. A line number goes stale with any change to the file.'
+    )
   })
 })
 
