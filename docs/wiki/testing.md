@@ -15,7 +15,8 @@ are the only gate. How each kind of test works is in section 19 of
 ## Where the code is
 
 - `src/**/*.test.ts(x)`: unit and integration tests, next to the code they
-  test. `test/*.test.ts` holds a few more, such as the report command's.
+  test. `test/*.test.ts` holds a few more, such as the tests of the built agent
+  commands ([[agent-commands]]).
 - `test/helpers/`: what more than one test file uses, one file per kind:
   - `fakes.ts`: the fake programs in `test/fakes/`. `FAKES_BIN`,
     `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder that says what

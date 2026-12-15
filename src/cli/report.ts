@@ -2,30 +2,14 @@
 // appends one JSON line to the team's event log and exits. On a mistake it
 // says what to fix, exits non-zero and writes nothing. It never creates folders.
 
-import { closeSync, constants, openSync, statSync, writeSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { closeSync, constants, openSync, writeSync } from 'node:fs'
+import { folderExists, parseOrExit } from './command'
 import { parseReportArgs, USAGE } from './report-args'
 
 function main(argv: string[]): number {
-  if (argv.length === 0 || argv.includes('--help')) {
-    process.stdout.write(`${USAGE}\n`)
-    return argv.length === 0 ? 2 : 0
-  }
-  const parsed = parseReportArgs(argv)
-  if ('error' in parsed) {
-    process.stderr.write(`hecaton-report: ${parsed.error}\n\n${USAGE}\n`)
-    return 2
-  }
-
-  const folder = dirname(parsed.log)
-  try {
-    if (!statSync(folder).isDirectory()) throw new Error('not a folder')
-  } catch {
-    process.stderr.write(
-      `hecaton-report: the log's folder does not exist: ${folder}\nCheck --log against your brief.\n`
-    )
-    return 1
-  }
+  const parsed = parseOrExit(argv, { name: 'hecaton-report', usage: USAGE, parse: parseReportArgs })
+  if (typeof parsed === 'number') return parsed
+  if (!folderExists(parsed.log, { name: 'hecaton-report', flag: '--log', what: "log's" })) return 1
 
   // time, agent, role, type, the type's fields, and the token last.
   const { token, ...rest } = parsed.line

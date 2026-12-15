@@ -1181,7 +1181,9 @@ and fails loudly on a mistake so the agent can correct itself.
 
 A report line holds `time`, `agent`, `role`, `type`, the type's fields and
 `token`, in that order. The app's own lines hold `time`, `"by": "app"`, `type`
-and any details. The command is built to one file, `out/cli/report.cjs`. A brief
+and any details. The command is built to `out/cli/report.cjs`, and the code
+it shares with the other agent commands to chunks in `out/cli/assets/`, which
+ship and run with it ([`agent-commands.md`](wiki/agent-commands.md)). A brief
 runs it with `node` in development and with the app's own binary in Node mode
 (`ELECTRON_RUN_AS_NODE=1`) in a packaged app. It never creates folders, and it
 writes each report with one append, so reports written at the same moment stay
@@ -1240,8 +1242,7 @@ reporting a verdict. It is not a security boundary: everything runs as one user.
 **The request command (#208).** The agent that leads the issue, the role at
 step `lead`, asks the app to start or skip a step, or to give another agent
 its answer (#209), with a command of its own, built like the report command
-to one file, `out/cli/request.cjs`, next to `report.cjs`, and run the same
-way:
+to `out/cli/request.cjs`, next to `report.cjs`, and run the same way:
 
 ```
 hecaton-request start-step|skip-step --step before|build|review|after
@@ -1312,7 +1313,7 @@ step", an answer as "answered worker-1" (#209), and the app's answer as
 `Done: ...` or `Refused: ...`.
 
 **The status command (#210).** An agent of a team reads where its issue
-stands with a command of its own, built like the report command to one file,
+stands with a command of its own, built like the report command to
 `out/cli/status.cjs`, next to `report.cjs`, and run the same way:
 
 ```
@@ -1378,8 +1379,8 @@ any other argument, or a `--file` that is not an absolute path to a
 `status.json` in a folder under `teams/`.
 
 **The chat-name command (#144).** A chat names itself with a command of its
-own, built like the report command to one file, `out/cli/chat-name.cjs`, and
-run the same way (`node` in development, the app's binary in Node mode when
+own, built like the report command to `out/cli/chat-name.cjs`, and run the
+same way (`node` in development, the app's binary in Node mode when
 packaged):
 
 ```

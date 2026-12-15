@@ -1,0 +1,147 @@
+---
+title: Agent commands
+summary: The commands an agent or a chat runs, the opening they share in src/cli/command.ts, and how they are built, shipped and tested.
+updated: 2026-12-15
+---
+
+## What it does
+
+The app gives its sessions small Node commands to run, built from `src/cli/`.
+These are the agent commands ([[glossary]]):
+
+- the report command, `hecaton-report`: appends a report to the team's event
+  log;
+- the request command, `hecaton-request` (#208): asks the app to start or skip
+  a step, or to give another agent its answer (#209), then waits for the
+  app's answer;
+- the status command, `hecaton-status` (#210): reads where the team's issue
+  stands, from the team's status file ([[status-command]]);
+- the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
+
+What each one does, its flags and the lines it writes are in section 12 of
+[`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
+#271 moves it here. The status line command, `statusline.cjs`, is built with
+them but is not an agent command: Claude Code runs it, see
+[[claude-code-status-line]].
+
+The four agent commands open the same way, from one place:
+
+1. With no arguments a command prints its usage on standard output and exits
+   2. With `--help` anywhere it prints its usage and exits 0, before it
+   checks anything else.
+2. On a mistake of shape ([[glossary]]) it prints `<name>: <what to fix>`, a
+   blank line and its usage on standard error, writes nothing, and exits 2.
+3. The folder of the file it reads or writes must exist. If it does not, or
+   is a file, the command prints
+   `<name>: the <log's|file's|team's> folder does not exist: <folder>` and
+   `Check <flag> against your brief.` on standard error, and exits 1. It never
+   makes the folder.
+
+After the opening each does its own work: one append (report, request), a
+write and a rename (chat-name), a read (status), and the request command's
+wait for its answer.
+
+## Where the code is
+
+- `src/cli/command.ts`: the opening. `parseOrExit(argv, { name, usage, parse })`
+  does steps 1 and 2; `folderExists(file, { name, flag, what })` does step 3.
+  Its unit test is `src/cli/command.test.ts`.
+- `src/cli/report.ts`, `request.ts`, `team-status.ts` and `chat-name.ts`: each
+  command's `main`. `team-status.ts` is built to `status.cjs`.
+- `src/cli/*-args.ts`: each command's usage text and its parser, which returns
+  the arguments or `{ error }`. `src/cli/request-answer.ts`: the request
+  command's wait.
+- `src/cli/statusline.ts`: the status line command.
+- `vite.cli.config.mts`: the build, one entry per command, into `out/cli/`.
+  `npm run build` runs it after `electron-vite build`.
+- `electron-builder.yml`: `asarUnpack` keeps `out/cli/**` as real files in the
+  packaged app.
+- `src/main/index.ts`: where the app finds `report.cjs`, and how it runs it in
+  development and when packaged (`ReportRuntime`).
+- `src/main/events/command.ts`: the command lines and allow rules the app puts
+  in the briefs. Every script is found next to `report.cjs`.
+- `test/report-cli.test.ts`, `test/request-cli.test.ts` and
+  `test/team-status-cli.test.ts`: build the commands and run them.
+  `e2e/chat-name.spec.ts`: the fake `claude` runs the real chat-name command.
+
+## How it works
+
+- **A command's opening** is three lines:
+
+  ```ts
+  const parsed = parseOrExit(argv, { name: 'hecaton-report', usage: USAGE, parse: parseReportArgs })
+  if (typeof parsed === 'number') return parsed
+  if (!folderExists(parsed.log, { name: 'hecaton-report', flag: '--log', what: "log's" })) return 1
+  ```
+
+  `parseOrExit` returns the parsed arguments, or the exit code once it has
+  printed. `folderExists` returns whether the folder is there, once it has
+  printed when it is not. `name` and `flag` are the text that is printed, and
+  `what` is the word before "folder".
+- `parseOrExit` tells a mistake from the arguments by `'error' in parsed`, so
+  the arguments a parser returns must have no `error` field.
+- A parser that needs more than `argv` is wrapped. The request command passes
+  `(args) => parseRequestArgs(args, readStandardInput)`, so it reads standard
+  input only after the `--help` check.
+- **The build.** Vite builds each command to an entry file,
+  `out/cli/<name>.cjs`, as CommonJS for Node 22, with every dependency bundled
+  in. Code that two or more commands import goes to a shared chunk in
+  `out/cli/assets/`, which the entry files `require`: `command-<hash>.js` for
+  all four agent commands (#258), and `report-args-<hash>.js` for the report
+  and request commands (#208). A command is its entry file and its chunks,
+  and they ship and run together. The status line command loads no chunk.
+- **The tests of the built commands** call Vite's `build` with
+  `vite.cli.config.mts` and a temporary `outDir` in `beforeAll`, then run the
+  scripts there. So they test the source as it is, with no `npm run build`
+  first. `e2e/chat-name.spec.ts` runs the app, which runs `out/cli/`, so it
+  needs `npm run build` first.
+
+## Decisions
+
+- 2026-12-15 (#258): the four agent commands share one opening: two functions
+  in `src/cli/command.ts`, each with one job and no flags, with what differs
+  between the commands passed in as data. What a command does after the
+  opening stays its own. So a change to an exit code, to the text an agent
+  reads, or to the rule that a command never makes folders is made once and
+  cannot miss a command. The output, its streams and the exit codes stayed
+  byte for byte what they were. Ruled out: a copy of the opening in each
+  command's `main`, four copies that had to change together.
+- 2026-12-15 (#258): `name` and `flag` are passed as the whole text that is
+  printed, such as `hecaton-report` and `--log`, and each call writes them
+  out, so a search for a command's name finds every message it prints. Each
+  command writes its name twice, once for each function, and that is on
+  purpose. Ruled out: `<name>` and `<flag>` pieces joined in the functions,
+  and a `NAME` constant in each command, which the rest of each file does not
+  use and which already means something else in `src/shared/events.ts`.
+- 2026-12-15 (#258): the status line command does not share the opening. It
+  has no usage, always exits 0 and has no shape to check, so a status line
+  never disturbs a session.
+
+## Gotchas
+
+- **A command is more than its `.cjs` file.** `out/cli/report.cjs` alone does
+  not run: it loads `./assets/command-*.js` and `./assets/report-args-*.js`.
+  Ship, copy or unpack `out/cli/` whole. The header comment of
+  `vite.cli.config.mts` still says one file with no dependencies: see Known
+  debt.
+- A new command in `src/cli/` is built only once it has an entry under
+  `rollupOptions.input` in `vite.cli.config.mts`. A session gets it only
+  through a command line in `src/main/events/command.ts`, with an allow rule
+  so it runs with no permission prompt.
+- What a command prints is what an agent reads to correct itself, so a change
+  to a message changes what every agent sees. The tests of the built commands
+  pin the text down.
+
+## Known debt
+
+- 2026-12-15 (#291): `vite.cli.config.mts:3-4` says each command is "built to
+  one CommonJS file with no dependencies". It has been untrue since #208, and
+  is now untrue for every agent command: each loads shared chunks from
+  `out/cli/assets/`. Only the comment is wrong.
+- 2026-12-15 (#291): `src/cli/command.test.ts:75`, the test "is true and
+  prints nothing when the folder is there, whether or not the file is", only
+  checks a folder whose file is not there.
+- 2026-12-15 (#291): `src/main/events/command.ts` writes the program next to
+  the report script, and its allow rule, once per command. These are the
+  command lines the app gives, not the opening above. #262 makes each of the
+  two one function.
