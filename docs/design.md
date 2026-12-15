@@ -1742,12 +1742,14 @@ fail its checks or conflict with the default branch, and an approved worker
 stops, as its role says. So the app brings it back:
 
 - A fix hand-off is due once every agent at review has given its verdict on
-  the head last reported with `pr-opened` or `pr-updated`, and none of them is
-  at work, nor an agent at the after step (#217). The team shares one
-  checkout, in turns (decision 12), so a worker is never sent to change files
-  while a reviewer reviews them or the librarian writes. Failed checks
-  found during a review wait for its verdict. In a team with nobody at review
-  (#198), a fix is due at once.
+  the head last reported with `pr-opened` or `pr-updated`, and no agent of the
+  team is at work: not one at review, not one at the after step (#217), and
+  not the worker either, since a conflict may go to the librarian (#218). A
+  stopped session is not at work. The team shares one checkout, in turns
+  (decision 12), so no agent is ever sent to change files while another
+  reviews them or writes. Failed checks found during a review wait for its
+  verdict. In a team with nobody at review (#198), a fix is due as soon as
+  nobody works.
 - A verdict and a fix on the same head are both delivered, the verdict first.
   A conflict comes before failed checks on the same head, since updating the
   branch may fix them: failed checks are not handed off while a conflict on
@@ -1772,7 +1774,8 @@ librarian, has pushed to it, so before that every conflict is the worker's,
 with the usual line, and the app works nothing out.
 
 - **The trial merge.** Once the librarian has pushed, a conflict on a head
-  waits, when its hand-off is due, for a trial merge of that head with the
+  waits, when its hand-off is due (nobody of the team at work, the worker
+  included), for a trial merge of that head with the
   default branch, in the repo's own folder
   ([section 10](#10-checkout-slots)). `decideTeam` asks for it
   (`lookUpConflict`), the executor runs it, keeps what it found in memory by

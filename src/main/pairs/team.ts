@@ -355,10 +355,12 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Fixes (#88): the head cannot merge, because its checks failed (with the
   // project's Checks gate on, #197) or it conflicts with the default branch.
   // Each is due once per head commit, to the agent that reported the pull
-  // request, or a conflict to whoever wrote its files (#218). Only once every agent at review has given its verdict on the
-  // head last handed over and none of them is at work: the team shares one
-  // checkout, in turns. With nobody at review, at once (#198). Never while an
-  // agent at the after step works (#217). At the round limit, nothing more is
+  // request, or a conflict to whoever wrote its files (#218). Only once every
+  // agent at review has given its verdict on the head last handed over, and
+  // no agent of the team is at work: the team shares one checkout, in turns.
+  // A conflict may go to another agent than the one that reported the pull
+  // request (#218), so that one must be at rest too. With nobody at review,
+  // as soon as nobody works (#198). At the round limit, nothing more is
   // handed off until a planning round is over (#207).
   let checksLimit = false
   let lookUpConflict = false
@@ -371,7 +373,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     reviewers.every(
       (agent) =>
         pushed !== undefined && sameCommit(verdicts.get(agent.id)?.sha, pushed) && atRest(agent)
-    ) && filers.every(atRest)
+    ) && state.agents.every(atRest)
   if (opened && pr !== undefined && head?.open && head.number === pr && !roundLimit && settled) {
     const to = opened.line.agent
     // A conflict comes before failed checks on the same head, since updating the branch may fix them.

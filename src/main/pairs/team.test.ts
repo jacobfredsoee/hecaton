@@ -1246,11 +1246,14 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
     expect(decideTeam(state({ ...again, head: head({ sha: SHA3 }) })).lookUpConflict).toBe(true)
   })
 
-  it('asks for nothing while an agent works', () => {
+  it('asks for nothing while an agent works, the worker included', () => {
     const trialMerge = found(['docs/wiki/pairs.md'])
     for (const agents of [
       [otter, owl, { ...heron, session: busy }],
-      [otter, { ...owl, session: busy }, heron]
+      [otter, { ...owl, session: busy }, heron],
+      // The docs line would go to the heron, into the checkout the otter works in.
+      [{ ...otter, session: busy }, owl, heron],
+      [{ ...otter, session: { status: 'waiting' } }, owl, heron]
     ]) {
       expect(run({ agents, trialMerge })).toMatchObject({ deliver: [], lookUpConflict: false })
       expect(run({ agents })).toMatchObject({ deliver: [], lookUpConflict: false })
