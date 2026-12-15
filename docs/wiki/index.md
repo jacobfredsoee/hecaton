@@ -46,7 +46,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
 - [[testing]]: the three kinds of tests, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
-- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, and which spec covers what.
+- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.

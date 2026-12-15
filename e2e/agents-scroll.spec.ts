@@ -141,7 +141,10 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
     expect((await scrolling(done)).scrollTop).toBe(middle)
 
     // One that finishes while Done is scrolled down goes on top, and the
-    // rows in view stay where they are.
+    // rows in view stay where they are. Done can show more rows than before,
+    // above them: its row leaves what runs, so Done starts higher. Whether a
+    // row comes into view there depends on the height macOS gave the window
+    // on this screen (#280), so only the rows that were in view are checked.
     const inView = await rowsInView(done)
     expect(inView.length).toBeGreaterThan(2)
     expect(inView[0]?.label).not.toBe('Chat 1')
@@ -149,8 +152,9 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
     await expect(summary).toHaveText('Done (33)')
     expect((await labels())[0]).toBe('Chat 40')
     const after = await rowsInView(done)
-    expect(after.map((row) => row.label)).toEqual(inView.map((row) => row.label))
-    after.forEach((row, i) => expect(row.top).toBeCloseTo(inView[i]!.top, 0))
+    const stayed = inView.map(({ label }) => after.find((row) => row.label === label))
+    expect(stayed.map((row) => row?.label)).toEqual(inView.map((row) => row.label))
+    stayed.forEach((row, i) => expect(row?.top).toBeCloseTo(inView[i]!.top, 0))
     await expect(list.getByRole('button', { name: /^Chat 40/ })).not.toBeInViewport()
 
     // At the top of Done, one that finishes shows on top.

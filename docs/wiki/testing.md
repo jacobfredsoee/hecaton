@@ -108,6 +108,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   red test is there. If it is not, run it alone on `origin/main`, in a
   scratch worktree of its own:
   `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
+  An end-to-end test can pass on `main` on one screen and fail on another
+  ([[end-to-end-tests]], the window's size), so say which display the run
+  used, such as an external 1920 x 1080 monitor, and do not take a pass on
+  your screen as proof that `main` is green.
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your
@@ -138,13 +142,6 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Known debt
 
-- 2026-12-15 (#277): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
-  own, newest first, and keeps its place while the list updates", can fail on
-  `main` since 7f9cf66, the emblems of #200 (#225). Whether it fails depends
-  on the screen the window opens on, not only on the code: the same commit
-  passed in the morning and failed in the afternoon on the same Mac (#280).
-  Until #280 is fixed, a failure of this test alone in `npm run e2e` is not
-  yours.
 - 2026-12-15 (#295): a pair as the agents pane shows it, `PairAgentsView`,
   has a test builder in three files that would change together when it gains a
   field, as `clarify` did: `pair()` at
