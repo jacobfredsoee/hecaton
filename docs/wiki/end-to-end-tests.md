@@ -21,10 +21,11 @@ a project to a cleaned-up merge.
 - `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
   pair tests. The repo names GitHub as its origin but fetches from a local
   bare repository, so the app runs real git with no network. The file also
-  holds what more than one spec uses: `addProject` and `newChat`, finders
-  such as `agentBar`, `item`, `teamBlock` and `gate`, and the measuring
-  helpers `boxOf`, `textEdges`, `textOverflow` and `fieldShape`. A spec
-  imports a helper from here instead of writing its own copy (#314).
+  holds most of the helpers that only the specs share: `addProject` and
+  `newChat`, finders such as `agentBar`, `item`, `teamBlock` and `gate`, and
+  the measuring helpers `boxOf`, `textEdges`, `textOverflow` and
+  `fieldShape`. A spec imports a helper from here instead of writing its own
+  copy (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request's head, checks, conflict and
   default branch run the test sets (#88).
 - `e2e/colours.ts`: the window's colours as tests read them, and View >
