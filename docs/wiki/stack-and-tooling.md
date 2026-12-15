@@ -48,7 +48,7 @@ so you can tell which build you are running.
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node pinned in `.tool-versions` |
 | Packaging | electron-builder, an app for this Mac, ad hoc signed |
-| CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run before every push |
+| CI | None on GitHub (#158): the worker runs the pre-PR checks in `CLAUDE.md` before every push ([[testing]]) |
 | Git | 2.38 or later, for the trial merge ([[checkout-slots]]) |
 
 **The macOS app.** `npm run package` builds `Hecaton.app` for the Mac's own

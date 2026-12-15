@@ -60,6 +60,11 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
 
 ## Known debt
 
+- 2026-12-15 (#313): when the pre-PR checks fail after the librarian merges
+  the default branch, in step 7 of `resources/roles/librarian.md`, its brief
+  says nothing specific, only the Rules' `failed`, and the librarian changes
+  no code. That was so before #311, which made this the one push where it
+  runs the checks.
 - 2026-12-15 (#278): a loaded role is looked up by name with the same one-line
   `roles.find((candidate) => candidate.name === name)` about a dozen times in
   `src/main/pairs/service.ts`, and again in `src/main/index.ts`,

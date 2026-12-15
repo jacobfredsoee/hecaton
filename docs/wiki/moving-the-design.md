@@ -92,6 +92,30 @@ page's Decisions as it stands, and takes it off this list:
     usual. Ruled out: "never requests changes" alone, which also stopped the
     review of the librarian's push; and a change to the filing bar of the
     `reviewing` skill, which would have reached teams without a librarian.
+  - 2026-12-15 (#311): the reviewer's rule for the checks on a head the
+    librarian pushed is a bullet of its Sign-off section, not of its role
+    file, so a reviewer in a team without a librarian reads nothing about
+    one. Without it, a reviewer would request changes on every push of only
+    the docs, since no checks ran on that head. Ruled out: "no check reads
+    them" in that bullet, since the built-in roles serve every project and
+    another repo's checks may read its docs.
+  - 2026-12-15 (#311): an issue whose "What to build" names a doc outside
+    the wiki, such as `CLAUDE.md` or a section of `docs/design.md` not moved
+    yet, is about that doc, so the worker changes it in its pull request. The
+    wiki stays the librarian's. #311 named both, and the reviewer approved
+    the worker's change to them. Ruled out: leaving them to the librarian, as
+    the worker's brief does with the docs of an issue not about them.
+- For `worker.md` (#273), which `reviewer.md` and `librarian.md` link:
+  - 2026-12-15 (#311): only the worker runs the pre-PR checks, before every
+    push, and names on the pull request the checks and the head commit they
+    passed on. The reviewer checks that word for the head it reviews and
+    requests changes when it is missing or a check failed. The librarian runs
+    them only before a push that merges the default branch, which brings code
+    in, and says which passed. Jacob decided it: the worker writes the code,
+    and the reviewer and the librarian running the full checks, end-to-end
+    tests included, slowed every team and added no gate. Ruled out: the
+    reviewer and the librarian running them too, and the librarian running
+    none at all, which left the code of its merge unchecked.
 - For `wiki.md` (#276):
   - 2026-12-15 (#290): a page points at code by file and by function, type
     or constant, never by line number. A line number goes stale with any

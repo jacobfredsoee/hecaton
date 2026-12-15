@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
+summary: The three kinds of tests and what each covers, who runs the pre-PR checks and which files they read, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
 updated: 2026-12-15
 ---
 
@@ -56,6 +56,21 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## How it works
 
+- **Who runs the pre-PR checks (#311):** the worker, which says on the pull
+  request which passed on which head commit, for the reviewer to check. The
+  librarian runs them only before a push that merges `main`. The rule is in
+  [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks), and each role's steps in
+  [`docs/design.md`](../design.md#13-roles), section 13, until #273 moves
+  them.
+- **What the checks read.** A push that changes only files in `docs/`,
+  `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
+  files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),
+  ESLint and TypeScript read only code, and the tests that name such paths,
+  such as `src/main/pairs/conflicts.test.ts` and
+  `src/main/checkouts/trial-merge.test.ts`, use them as strings or in
+  temporary repositories. The Markdown in `resources/` is code: the tests read
+  the role files and each `SKILL.md`, and the snapshots in
+  `src/main/roles/__snapshots__/` hold the briefs rendered from them.
 - **The fake programs** read a scenario folder, which `createFakeScenario`
   makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
   what it prints for which arguments, and every call is written down for the
@@ -127,6 +142,9 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   from `main` and stays. Only the files you changed get `main`'s side, so if
   `main` has moved on since your branch, the rest are still your branch's.
   If your branch changed `package.json`, run `npm ci` after each restore.
+- **A test that reads the repo's own `docs/`, `README.md` or `CLAUDE.md`**
+  would make a push of only those files need the checks after all. Add one
+  only with a change to "Pre-PR checks" in `CLAUDE.md`.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
@@ -142,6 +160,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Known debt
 
+- 2026-12-15 (#313): "Pre-PR checks" in `CLAUDE.md` says the worker runs
+  them "before every push", next to "a push that changes only files in
+  `docs/` ... needs no checks", which reads a little at odds for the worker.
+  Its brief always runs them, which costs only time.
 - 2026-12-15 (#295): a pair as the agents pane shows it, `PairAgentsView`,
   has a test builder in three files that would change together when it gains a
   field, as `clarify` did: `pair()` at

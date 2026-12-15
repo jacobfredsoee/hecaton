@@ -64,7 +64,7 @@ its line.
 | [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | `roles.md` | Not moved yet (#272) |
 | 13 | Briefs, their values, the wiki paragraph | `briefs.md` | Not moved yet (#272) |
 | 13 | Skills | `skills.md` | Not moved yet (#272) |
-| 13 | Rules for both roles, worker | `worker.md` | Not moved yet (#273) |
+| 13 | Who runs the pre-PR checks, rules for both roles, worker | `worker.md` | Not moved yet (#273) |
 | 13 | Reviewer | `reviewer.md` | Not moved yet (#273) |
 | 13 | The planner | `planner.md` | Not moved yet (#273) |
 | 13 | The librarian | `librarian.md` | Not moved yet (#273) |
@@ -1194,7 +1194,7 @@ whole lines.
 | Type | Who | Meaning |
 | --- | --- | --- |
 | `implementing` | worker | Working on the issue. |
-| `checks` | worker, librarian | Running the repo's checks. |
+| `checks` | worker, librarian | Running the repo's pre-PR checks: the worker before every push, the librarian only before a push that merges the default branch (#311). Working. The app only shows it: no gate or hand-off reads it. |
 | `pr-opened` (`--pr`, `--sha`) | worker | Pull request exists. Hand-off. |
 | `addressing-feedback` | worker, librarian | Working on requested changes. |
 | `pr-updated` (`--pr`, `--sha`) | worker, librarian | New commits pushed. Hand-off. The librarian's also ends the merge's wait for it (#217). |
