@@ -87,6 +87,8 @@ most of them in a trusted folder that is not a git repository.
 - A session just started can be listed for a moment with no `status`, so it
   reads as stopped until the next poll. (2.1.332, 2026-12-11, #10)
 
+So the app lists with `--all` (design section 9).
+
 **Attaching, stopping and removing**
 
 - `claude attach <id>` run inside a pseudo-terminal shows the session's
@@ -168,10 +170,7 @@ on [[claude-code-models-and-effort]].
 
 ## Decisions
 
-- 2026-12-11 (#7): the app lists sessions with `claude agents --json --all`,
-  so a stopped session, which attaching resumes, is told from one that is
-  gone. Ruled out: the plain list, where a stopped session vanishes as a
-  removed one does.
+Nothing yet.
 
 ## Gotchas
 
