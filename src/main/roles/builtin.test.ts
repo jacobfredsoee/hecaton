@@ -51,6 +51,14 @@ function role(name: string): LoadedRole {
   return found
 }
 
+// Step n of a rendered brief, up to step n + 1 or, for the last step, the next
+// heading, with each run of white space as one space.
+function stepOf(brief: string, n: number): string {
+  const step = new RegExp(`^${n}\\. ([\\s\\S]*?)^(?:${n + 1}\\. |## )`, 'm').exec(brief)?.[1]
+  if (step === undefined) throw new Error(`No step ${n}`)
+  return step.replace(/\s+/g, ' ')
+}
+
 const context: PairBriefContext = {
   issue: {
     key: 'fredsoe-io/memini#556',
@@ -216,8 +224,7 @@ describe('the worker brief', () => {
 
   // #209: an answer from another agent of the team, as a message file.
   it('names the messages folder, and has a step for the line that points at an answer', () => {
-    const flat = renderBrief(role('worker'), workerValues(reviewed), []).replace(/\s+/g, ' ')
-    const step = flat.slice(flat.indexOf('11. When another agent of your team has answered'))
+    const step = stepOf(renderBrief(role('worker'), workerValues(reviewed), []), 11)
     expect(step).toContain(
       '"The <role> answered your question. Read <file> in your messages folder and continue."'
     )
@@ -245,7 +252,7 @@ describe('the worker brief', () => {
 
   it('has a step for the line after a planning round: read the issue and the review again, then carry on', () => {
     const brief = renderBrief(role('worker'), workerValues(reviewed), [])
-    const step7 = (/^7\. ([\s\S]*?)^8\. /m.exec(brief)?.[1] ?? '').replace(/\s+/g, ' ')
+    const step7 = stepOf(brief, 7)
     expect(step7).toContain(
       '"The planner updated issue fredsoe-io/memini#556. Read it again, then the latest review on PR #<number>, and continue."'
     )
@@ -263,7 +270,7 @@ describe('the worker brief', () => {
 
   it('points step 3 at the skill, with no craft of its own', () => {
     const brief = renderBrief(role('worker'), workerValues(reviewed), role('worker').skills)
-    const step3 = /^3\. ([\s\S]*?)^4\. /m.exec(brief)?.[1] ?? ''
+    const step3 = stepOf(brief, 3)
     expect(step3).toContain('the way the `hecaton:implementing` skill says')
     expect(step3).toContain(`${context.report} checks`)
     expect(step3).not.toMatch(/convention|CLAUDE\.md|memory|\btests?\b/i)
@@ -272,23 +279,20 @@ describe('the worker brief', () => {
   // #311: only the worker runs the checks, and it says on the pull request that they passed.
   it('runs the pre-PR checks before every push, and names them and the head they passed on', () => {
     const brief = renderBrief(role('worker'), workerValues(reviewed), [])
-    const step = (n: number) =>
-      (new RegExp(`^${n}\\. ([\\s\\S]*?)^${n + 1}\\. `, 'm').exec(brief)?.[1] ?? '').replace(
-        /\s+/g,
-        ' '
-      )
-    expect(step(3)).toContain("Before every push, run the repo's pre-PR checks, and report it:")
-    expect(step(4)).toContain(
+    expect(stepOf(brief, 3)).toContain(
+      "Before every push, run the repo's pre-PR checks, and report it:"
+    )
+    expect(stepOf(brief, 4)).toContain(
       'Name the pre-PR checks you ran and say that they passed, on which head commit: the reviewer does not run them, and looks for your word that they passed on the head it reviews. Say it again in your reply on the pull request after each later push, with the new head.'
     )
     // Each later push: after a verdict, after failed checks, after a conflict.
-    expect(step(6)).toContain(
+    expect(stepOf(brief, 6)).toContain(
       'run the pre-PR checks, push, reply on the pull request with what you changed and which checks passed on the new head, report the new head'
     )
-    expect(step(8)).toContain(
+    expect(stepOf(brief, 8)).toContain(
       'run the pre-PR checks and push. Reply on the pull request with what you fixed and which checks passed on the new head.'
     )
-    expect(step(9)).toContain(
+    expect(stepOf(brief, 9)).toContain(
       'run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head'
     )
   })
@@ -314,13 +318,14 @@ describe('the reviewer brief', () => {
 
   // #207: the issue may have been clarified in a planning round since the last review.
   it('reads the issue again on new commits, and says what the round limit does', () => {
-    const flat = (planning: boolean) =>
+    const brief = (planning: boolean) =>
       renderBrief(
         role('reviewer'),
         reviewerValues({ ...reviewerContext, planning, pr: 571, verdict: { kind: 'comment' } }),
         []
-      ).replace(/\s+/g, ' ')
-    const step6 = flat(true).slice(flat(true).indexOf('6. When the worker has pushed'))
+      )
+    const flat = (planning: boolean) => brief(planning).replace(/\s+/g, ' ')
+    const step6 = stepOf(brief(true), 6)
     expect(step6).toContain(
       'Then read the issue again, with its comments, since it may have been clarified since: `gh issue view 556 --repo fredsoe-io/memini --comments`. Start again at step 1, on the new head.'
     )
@@ -334,12 +339,12 @@ describe('the reviewer brief', () => {
 
   // #209: an answer from another agent of the team, as a message file.
   it('names the messages folder, and has a step for the line that points at an answer', () => {
-    const flat = renderBrief(
+    const brief = renderBrief(
       role('reviewer'),
       reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
       []
-    ).replace(/\s+/g, ' ')
-    const step = flat.slice(flat.indexOf('7. When another agent of your team has answered'))
+    )
+    const step = stepOf(brief, 7)
     expect(step).toContain(
       '"The <role> answered your question. Read <file> in your messages folder and continue."'
     )
@@ -411,11 +416,8 @@ describe('the reviewer brief', () => {
       reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
       role('reviewer').skills
     )
-    // One step, with its line breaks as spaces.
-    const step = (from: string, to: string) =>
-      brief.slice(brief.indexOf(from), brief.indexOf(to)).replace(/\s+/g, ' ')
-    const step2 = step('2. Report that you are reviewing', '3. Be decisive')
-    const step3 = step('3. Be decisive', '4. Post the verdict')
+    const step2 = stepOf(brief, 2)
+    const step3 = stepOf(brief, 3)
     expect(step2).toContain('the way the `hecaton:reviewing` skill says, in two readings.')
     expect(step2).not.toMatch(/correctness|error handling|security|simplicity/)
     expect(step3).not.toMatch(/trivial|real bug|A blocker in scope|Nits:/)
@@ -435,7 +437,7 @@ describe('the reviewer brief', () => {
       reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
       []
     )
-    const step2 = (/^2\. ([\s\S]*?)^3\. /m.exec(brief)?.[1] ?? '').replace(/\s+/g, ' ')
+    const step2 = stepOf(brief, 2)
     expect(step2).toContain(
       "Do not run the project's pre-PR checks: the worker runs them before every push, and says on the pull request which checks ran and that they passed, on which head commit."
     )
@@ -803,7 +805,7 @@ describe('the librarian', () => {
 
   // #209: an answer from another agent of the team, as a message file.
   it('names the messages folder, and has a step for the line that points at an answer', () => {
-    const step = flat().slice(flat().indexOf('8. When another agent of your team has answered'))
+    const step = stepOf(brief(), 8)
     expect(step).toContain(
       '"The <role> answered your question. Read <file> in your messages folder and continue." Your messages folder is `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`.'
     )
@@ -851,43 +853,40 @@ describe('the librarian', () => {
 
   it('has the two lines a conflict brings it back with, and leaves every other fix to the worker (#218)', () => {
     const { report } = librarianContext
-    const step7 = /^7\. ([\s\S]*?)^## Rules/m.exec(brief())?.[1] ?? ''
+    const step7 = stepOf(brief(), 7)
     expect(step7).toContain(`"${fixLine('docs-conflict', 571, 'main')}"`)
     expect(step7).toContain(`"${fixLine('docs-redo', 571, 'main')}"`)
     expect(step7).toContain(`${report} filing`)
     expect(step7).toContain(`${report} nothing-to-file`)
-    const flat7 = step7.replace(/\s+/g, ' ')
-    expect(flat7).toContain(
+    expect(step7).toContain(
       'Merge `origin/main` into `hecaton/556-mirror-figure-in-the-editor` (fetch first, and do not rebase or force-push), and resolve the conflicts.'
     )
-    expect(flat7).toContain("the worker took `main`'s side of each conflicting doc")
-    expect(flat7).toContain('Then push, report the new head, then wait and stop, as in step 5.')
-    expect(flat7).toContain('Failed checks, and every other conflict, go to the worker.')
+    expect(step7).toContain("the worker took `main`'s side of each conflicting doc")
+    expect(step7).toContain('Then push, report the new head, then wait and stop, as in step 5.')
+    expect(step7).toContain('Failed checks, and every other conflict, go to the worker.')
   })
 
   // #311: it changes no code, so only a push that merges the default branch needs the checks.
   it('runs no checks before a push of the wiki and the docs, only before one that merges the default branch', () => {
     const { report } = librarianContext
-    const step5 = /^5\. ([\s\S]*?)^6\. /m.exec(brief())?.[1] ?? ''
+    const step5 = stepOf(brief(), 5)
     expect(step5).not.toContain(`${report} checks`)
-    expect(step5.replace(/\s+/g, ' ')).toContain(
+    expect(step5).toContain(
       "You change only the wiki and the docs, so run none of the repo's pre-PR checks before this push: they are for code, and the worker runs them."
     )
-    const step7 = /^7\. ([\s\S]*?)^## Rules/m.exec(brief())?.[1] ?? ''
+    const step7 = stepOf(brief(), 7)
     const merge = step7.slice(step7.indexOf(fixLine('docs-conflict', 571, 'main')))
     const redo = step7.slice(step7.indexOf(fixLine('docs-redo', 571, 'main')))
     // The merge comes first in the step: it reports checks, and the redo after it does not.
     expect(merge.slice(0, merge.indexOf(redo))).toContain(`${report} checks`)
     expect(redo).not.toContain(`${report} checks`)
-    expect(merge.replace(/\s+/g, ' ')).toContain(
+    expect(merge).toContain(
       "The merge brings code in from `main`, so run the repo's pre-PR checks before this push, and report it:"
     )
-    expect(merge.replace(/\s+/g, ' ')).toContain(
+    expect(merge).toContain(
       'After the push, reply on the pull request with which checks passed on the new head, so the reviewer can see it.'
     )
-    expect(redo.replace(/\s+/g, ' ')).toContain(
-      'They change only the docs, so this push needs no checks.'
-    )
+    expect(redo).toContain('They change only the docs, so this push needs no checks.')
     // The one place in the brief that runs them.
     expect(brief().split(`${report} checks`)).toHaveLength(2)
   })
@@ -980,7 +979,7 @@ describe('the planner', () => {
       expect(brief()).toContain(`${plannerContext.report} ${event}`)
     }
     // A question is reported each time it is asked, and planning again once it is answered.
-    const step3 = flat().slice(flat().indexOf('3. Ask in this terminal'), flat().indexOf('4. '))
+    const step3 = stepOf(brief(), 3)
     expect(step3).toContain('Each time, report the question in one line first')
     expect(step3).toContain(`${plannerContext.report} needs-you --question`)
     expect(step3).toContain(
