@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
-import { addProject, agentBar, textEdges } from './pair-setup'
+import { addProject, agentBar, boxOf, textEdges } from './pair-setup'
 
 const NAMES = ['memini', 'finansberegner', 'website'] as const
 
@@ -54,14 +54,6 @@ function styleOf(locator: Locator, pseudo?: '::before' | '::after'): Promise<Loo
       boxShadow: style.boxShadow
     }
   }, pseudo)
-}
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 const CLEAR = 'rgba(0, 0, 0, 0)'

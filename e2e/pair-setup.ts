@@ -142,6 +142,18 @@ export async function textEdges(locator: Locator): Promise<{ left: number; right
 }
 
 /**
+ * Where an element is drawn in the window, as Playwright's box, or throws
+ * when it is not on screen.
+ */
+export async function boxOf(
+  locator: Locator
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Not on screen')
+  return box
+}
+
+/**
  * How much wider an element's text is, on one line, than the room it has in
  * the element, in pixels: 0 or less when it fits without being cut (#154).
  */
@@ -211,8 +223,7 @@ export async function fieldShape(
   borderLeftWidth: string
   arrow: { width: number; height: number; right: number; middle: number; colour: string }
 }> {
-  const [box, drawn] = await Promise.all([field.boundingBox(), arrow.locator('svg').boundingBox()])
-  if (!box || !drawn) throw new Error('Not on screen')
+  const [box, drawn] = await Promise.all([boxOf(field), boxOf(arrow.locator('svg'))])
   const { paddingLeft, paddingRight, borderLeftWidth } = await field.evaluate((element) =>
     (globalThis as unknown as StyleWindow).getComputedStyle(element)
   )

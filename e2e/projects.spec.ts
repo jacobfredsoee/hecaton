@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { boxOf } from './pair-setup'
 
 const GH_URL =
   'https://api.github.com/graphql?owner=fredsoe-io&name=finans-api&states=OPEN&first=100&after=Y3Vyc29yOnYyOpHOAAAAAA'
@@ -36,14 +37,6 @@ interface PageGlobals {
       getBoundingClientRect(): Rect
     }
   }
-}
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 /** Makes the system folder picker answer with `folder`, or be cancelled with null. */

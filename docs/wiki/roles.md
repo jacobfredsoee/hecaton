@@ -1,6 +1,6 @@
 ---
 title: Roles
-summary: The role library: where roles are loaded from, when they reload, and how code finds a role.
+summary: The role library: where roles are loaded from, when they reload, how code finds a role, and the layout of a role's brief.
 updated: 2026-12-15
 ---
 
@@ -41,6 +41,19 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
   A role that is not in the list, because its file was removed or is invalid,
   is not found, and each caller says what that means: for example, its
   approval does not count ([[approval]]).
+- **The layout of a brief.** A built-in role's brief opens with
+  `# You are the <role>`, who the agent is and the issue's facts. Then come
+  `## Reporting`, with the report command, `## Steps` and `## Rules`. The
+  librarian has `## What you may change` and `## How` before `## Reporting`,
+  and the planner has `## At the round limit` between its steps and its
+  rules. The steps are numbered from 1 at column 0, one after another, and
+  every other line of a step, code blocks included, is indented three spaces.
+  A value goes in as one line of plain text, so text from GitHub cannot start
+  a step ([`docs/design.md`](../design.md#13-roles), section 13). After the
+  brief's own text, `renderBrief` in `src/main/roles/render.ts` adds
+  `## Sign-off`, `## Wiki` and `## Skills`, in that order, each only when it
+  applies ([[agent-start]]). A test reads one step of a brief with `stepOf`
+  ([[test-helpers]]).
 
 ## Decisions
 
