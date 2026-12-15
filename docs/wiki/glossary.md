@@ -25,7 +25,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
 | Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
-| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. |
+| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. It is designed but not built yet: it comes with #211. |
 | Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
 | Librarian | The role that keeps the wiki. |
 | Wiki | A repo's knowledge as linked Markdown pages in the repo, in `docs/wiki/` unless the project's settings name another folder (#214). The librarian keeps it and every agent reads it. |
