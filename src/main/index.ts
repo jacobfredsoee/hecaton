@@ -49,7 +49,7 @@ import {
 } from './platform'
 import { sourceRunDataFolder } from './platform/paths'
 import { spawnPty } from './platform/pty'
-import { barRoles, stepIsOn } from './projects/roles'
+import { barRoles } from './projects/roles'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
 import { AgentService, type ModelRestart } from './sessions/agents'
@@ -381,11 +381,9 @@ void app.whenReady().then(async () => {
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
           // As the project has it now, like the reconciler (#207).
-          beforeStepOn: stepIsOn(
-            roleLibrary.roles.roles,
-            findProject(projectId)?.settings.rolesOn ?? {},
-            'before'
-          ),
+          beforeStepOn:
+            clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !==
+            null,
           attention: pair.attention,
           merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
           autoMerge: pair.autoMerge,

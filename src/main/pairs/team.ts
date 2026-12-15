@@ -7,13 +7,16 @@
 // the review step; a pull request hand-off goes to each of them, and a fix
 // waits for their verdicts; a verdict hand-off goes to the agent that pushed
 // the head it reviewed (#216), and a hand-off to fix failed checks or a
-// conflict (#88) to the agent that reported the pull request. Whose approval
-// counts is for the merge gates, not for this. A team with no agent at review
-// starts nobody, and its fixes go out at once. At the round limit, with a role
-// at the before step on in the project, the issue goes back to a planning
-// round (#207): the team's agent at before is started or brought back, and
-// once it reports `planned` the count starts over and the agent that reported
-// the pull request is told to read the issue again.
+// conflict (#88) to the agent that reported the pull request. The agents at
+// the after step (#217) are started once the pull request is approved and
+// signed off, and no fix goes out while one of them works. Whose approval
+// counts is read for that start; for the merge it is the gates'. A team with
+// no agent at review starts nobody on its pull request, and its fixes go out
+// at once. At the round limit, with a role at the before step on in the
+// project, the issue goes back to a planning round (#207): the team's agent
+// at before is started or brought back, and once it reports `planned` the
+// count starts over and the agent that reported the pull request is told to
+// read the issue again.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -117,8 +120,14 @@ export interface Handoff {
 }
 
 export interface TeamDecision {
-  /** Agents to start now, and the pull request they are to review. */
+  /** Agents at review to start now, and the pull request they are to review. */
   start: { agentIds: string[]; pr: number } | null
+  /**
+   * Agents at the after step to start now (#217), and the pull request they
+   * file what the issue taught in: approved, signed off, and with nothing to
+   * fix first.
+   */
+  after: { agentIds: string[]; pr: number } | null
   /** Hand-offs to type now. Each target session is idle as far as is known. */
   deliver: Handoff[]
   /**
@@ -145,6 +154,19 @@ interface Push {
 }
 
 /**
+ * Whether an agent is not at work: never started, not listed, stopped or
+ * idle. The team shares one checkout, in turns.
+ */
+function atRest(agent: TeamAgentFacts): boolean {
+  return (
+    agent.session === null ||
+    agent.session === 'unlisted' ||
+    agent.session.status === null ||
+    agent.session.status === 'idle'
+  )
+}
+
+/**
  * Who a verdict on this commit goes to (#216): the agent whose push report
  * named it, the later one if two did, or else the agent that pushed last.
  */
@@ -166,14 +188,18 @@ export function decideTeam(state: TeamState): TeamDecision {
   }
   // Who reviews (#198): started on a pull request, handed pushes, and waited for before a fix.
   const reviewers = state.agents.filter((agent) => agent.step === 'review')
+  // Who files what the issue taught (#217): started on an approved, signed-off pull request.
+  const filers = state.agents.filter((agent) => agent.step === 'after')
 
   // Walk the log in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
   let pr: number | undefined
   /** Every pr-opened or pr-updated report so far, in order. */
   const pushes: Push[] = []
-  /** Each agent's latest verdict, by the commit it names. */
-  const verdicts = new Map<string, string | undefined>()
+  /** Each agent's latest verdict, and the commit it names. */
+  const verdicts = new Map<string, { verdict: AgentEvent['line']['verdict']; sha?: string }>()
+  /** Whether the agent that reported the pull request has signed off (#215). */
+  let signedOff = false
   /** The rounds since the latest planned report, and the planning round that runs (#207). */
   let rounds = NO_ROUNDS
   let roundLimit = false
@@ -206,8 +232,10 @@ export function decideTeam(state: TeamState): TeamDecision {
           })
         }
       }
+    } else if (line.type === 'signed-off') {
+      signedOff ||= opened?.line.agent === line.agent
     } else if (line.type === 'verdict') {
-      verdicts.set(line.agent, line.sha)
+      verdicts.set(line.agent, { verdict: line.verdict, sha: line.sha })
       if (roundLimit) continue
       if (line.verdict === 'request-changes' && rounds.count >= state.maxRounds) {
         roundLimit = true
@@ -259,21 +287,18 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Each is due once per head commit, to the agent that reported the pull
   // request. Only once every agent at review has given its verdict on the
   // head last handed over and none of them is at work: the team shares one
-  // checkout, in turns. With nobody at review, at once (#198). At the round
-  // limit, nothing more is handed off until a planning round is over (#207).
+  // checkout, in turns. With nobody at review, at once (#198). Never while an
+  // agent at the after step works (#217). At the round limit, nothing more is
+  // handed off until a planning round is over (#207).
   let checksLimit = false
   const head = state.head
   /** The head commit the latest pr-opened or pr-updated report named. */
   const pushed = pushes.at(-1)?.sha
-  const settled = reviewers.every(
-    (agent) =>
-      pushed !== undefined &&
-      sameCommit(verdicts.get(agent.id), pushed) &&
-      (agent.session === null ||
-        agent.session === 'unlisted' ||
-        agent.session.status === null ||
-        agent.session.status === 'idle')
-  )
+  const settled =
+    reviewers.every(
+      (agent) =>
+        pushed !== undefined && sameCommit(verdicts.get(agent.id)?.sha, pushed) && atRest(agent)
+    ) && filers.every(atRest)
   if (opened && pr !== undefined && head?.open && head.number === pr && !roundLimit && settled) {
     const to = opened.line.agent
     if (head.conflicting) {
@@ -349,6 +374,39 @@ export function decideTeam(state: TeamState): TeamDecision {
     }
   }
 
+  // The after step (#217): once every agent whose approval counts has
+  // approved the head last pushed, the agent that reported the pull request
+  // has signed off, the head as GitHub shows it is open with no failed check
+  // and no conflict to fix first, and no agent is at work. Checks still
+  // running do not hold it back. Once per pull request: an agent at after is
+  // started only while it has no session. With nobody whose approval counts,
+  // the sign-off is enough.
+  let after: TeamDecision['after'] = null
+  const filersToStart = filers.filter((agent) => agent.sessionId === null)
+  const approved =
+    pushed !== undefined &&
+    state.agents
+      .filter((agent) => agent.approvalCounts)
+      .every((agent) => {
+        const given = verdicts.get(agent.id)
+        return given?.verdict === 'approve' && sameCommit(given.sha, pushed)
+      })
+  if (
+    opened &&
+    pr !== undefined &&
+    filersToStart.length > 0 &&
+    !roundLimit &&
+    approved &&
+    signedOff &&
+    head?.open &&
+    head.number === pr &&
+    !head.checksFailed &&
+    !head.conflicting &&
+    state.agents.every(atRest)
+  ) {
+    after = { agentIds: filersToStart.map((agent) => agent.id), pr }
+  }
+
   if (!attention && roundLimit && !planning) {
     attention = {
       kind: 'round-limit',
@@ -386,5 +444,5 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
-  return { start, deliver, lookUpPullRequest, attention, reported: pr ?? null, plan }
+  return { start, after, deliver, lookUpPullRequest, attention, reported: pr ?? null, plan }
 }

@@ -34,6 +34,7 @@ function state(change: Partial<AutoMergeState>): AutoMergeState {
     attention: null,
     description: description('approved'),
     gates,
+    hold: null,
     ...change
   }
 }
@@ -52,6 +53,14 @@ describe('decideAutoMerge', () => {
 
   it('merges a running pair with auto-merge on when every gate is open', () => {
     expect(decideAutoMerge(state({}))).toEqual({ merge: true })
+  })
+
+  it('does not merge while the merge waits for the after step (#217)', () => {
+    const hold = { role: 'librarian', reason: 'Waiting for the librarian.' }
+    expect(decideAutoMerge(state({ hold }))).toEqual({
+      merge: false,
+      reason: 'Not ready to merge. Waiting for the librarian.'
+    })
   })
 
   it('does not merge with a closed gate, and says which', () => {

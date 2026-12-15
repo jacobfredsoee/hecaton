@@ -1,6 +1,6 @@
 // #214: the librarian, the wiki folder and the Wiki paragraph in every brief.
 // The librarian is off in a new project; switched on it is in the agent bar
-// and starts read-only from there, and an issue's team is as before. The
+// and starts read-only from there, and an issue's team has it (#217). The
 // Wiki folder field refuses a folder outside the repo. A worker on an issue
 // in a repo with a wiki is pointed at its index in the team's checkout. The
 // fake `claude` and `gh` only.
@@ -38,7 +38,7 @@ function stored(userDataDir: string) {
   return { projectId, record }
 }
 
-test('lists the Librarian off, puts it in the bar when on, starts it read-only, and leaves Start as it was', async () => {
+test('lists the Librarian off, puts it in the bar when on, starts it read-only, and puts it in the team at Start', async () => {
   test.setTimeout(90_000)
   const { base, work, scenario } = setup()
   try {
@@ -95,17 +95,20 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
       'This role uses these Claude Code skills: `hecaton:wiki`.\nLoad each of them with the Skill tool before you start'
     )
 
-    // Start runs as before: the worker, then the reviewer on a pull request.
+    // Start starts the worker. The librarian is in the team (#217), and is
+    // started only once the pull request is approved and signed off.
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const team = teamBlock(page, 3)
     await expect(team.getByRole('button', { name: /^Worker/ })).toContainText('working', SLOW)
     expect(record().assignment.roles.map((role: { role: string }) => role.role)).toEqual([
       'worker',
-      'reviewer'
+      'reviewer',
+      'librarian'
     ])
     expect(record().agents.map((agent: { role: string }) => agent.role)).toEqual([
       'worker',
-      'reviewer'
+      'reviewer',
+      'librarian'
     ])
     await expect(team.getByRole('button', { name: /^Librarian/ })).toHaveCount(0)
     await app.close()

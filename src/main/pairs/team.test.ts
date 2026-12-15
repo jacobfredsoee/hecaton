@@ -625,6 +625,7 @@ describe('decideTeam: a team with no role at review (#198)', () => {
     for (const pullRequest of ['unavailable', null, { number: 12, open: true }] as const) {
       expect(decideTeam(state({ agents: [builder()], events, pullRequest }))).toEqual({
         start: null,
+        after: null,
         deliver: [],
         lookUpPullRequest: false,
         attention: null,
@@ -898,6 +899,168 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
         [sourceOf(events[index]), 'otter-1']
       ])
     }
+  })
+})
+
+// #217: the after step. Made-up names: the otter builds and reports the pull
+// request, the owl reviews, and the heron, at the after step, files.
+describe('decideTeam: the after step (#217)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
+  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
+  const heron = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
+    reviewer({
+      id: 'heron-1',
+      role: 'heron',
+      step: 'after',
+      approvalCounts: false,
+      ...change
+    })
+  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
+    number: 12,
+    open: true,
+    sha: SHA1,
+    checksFailed: false,
+    conflicting: false,
+    ...change
+  })
+  /** Opened, approved on its head by the owl, that hand-off delivered, and signed off by the otter. */
+  function signedOff(): TeamEvent[] {
+    clock = 0
+    const verdict = report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1.slice(0, 7) })
+    return [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      verdict,
+      app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+  }
+  const due = (change: Partial<TeamState> = {}) =>
+    decideTeam(
+      state({ agents: [otter, owl, heron()], events: signedOff(), head: head(), ...change })
+    ).after
+
+  it('starts the agent at after once the pull request is approved and signed off', () => {
+    expect(due()).toEqual({ agentIds: ['heron-1'], pr: 12 })
+  })
+
+  it('does not start it before the sign-off', () => {
+    expect(due({ events: signedOff().slice(0, 3) })).toBeNull()
+    // Only the sign-off of the agent that reported the pull request counts.
+    const events = [...signedOff().slice(0, 3), report('owl-1', 'signed-off', { pr: 12 })]
+    expect(due({ events })).toBeNull()
+  })
+
+  it('does not start it without the approval of the head last pushed', () => {
+    clock = 0
+    const unapproved = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('owl-1', 'verdict', { verdict: 'request-changes', sha: SHA1 }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+    expect(due({ events: unapproved })).toBeNull()
+    // Approved, then pushed again: the approval was of an older head.
+    const pushed = [...signedOff(), report('otter-1', 'pr-updated', { pr: 12, sha: SHA2 })]
+    expect(due({ events: pushed, head: head({ sha: SHA2 }) })).toBeNull()
+  })
+
+  it('does not start it while a check has failed on the head or it conflicts', () => {
+    expect(due({ head: head({ checksFailed: true }) })).toBeNull()
+    expect(due({ head: head({ conflicting: true }) })).toBeNull()
+  })
+
+  it('does not start it before the gates have read the head, or with the pull request closed', () => {
+    expect(due({ head: null })).toBeNull()
+    expect(due({ head: head({ open: false }) })).toBeNull()
+    expect(due({ head: head({ number: 13 }) })).toBeNull()
+  })
+
+  it('does not start it while an agent of the team is at work', () => {
+    const atWork = { ...otter, session: busy }
+    expect(due({ agents: [atWork, owl, heron()] })).toBeNull()
+    expect(due({ agents: [otter, { ...owl, session: busy }, heron()] })).toBeNull()
+    // Stopped or idle is not at work.
+    expect(due({ agents: [{ ...otter, session: { status: null } }, owl, heron()] })).toEqual({
+      agentIds: ['heron-1'],
+      pr: 12
+    })
+  })
+
+  it('does not start it after the round limit', () => {
+    clock = 0
+    const events = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('owl-1', 'verdict', { verdict: 'request-changes', sha: SHA1 }),
+      report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1 }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+    expect(due({ events, maxRounds: 1 })).toBeNull()
+    expect(due({ events, maxRounds: 2 })).toEqual({ agentIds: ['heron-1'], pr: 12 })
+  })
+
+  it('starts it once: never again once it has a session', () => {
+    expect(due({ agents: [otter, owl, heron({ sessionId: 'h1', session: idle })] })).toBeNull()
+  })
+
+  it('does not wait for checks that are still running', () => {
+    // A running check is neither failed nor a conflict.
+    expect(due({ head: head({ checksFailed: false }) })).toEqual({ agentIds: ['heron-1'], pr: 12 })
+  })
+
+  it('starts it on the sign-off alone in a team with no agent whose approval counts', () => {
+    clock = 0
+    const events = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+    expect(due({ agents: [otter, heron()], events })).toEqual({ agentIds: ['heron-1'], pr: 12 })
+    expect(due({ agents: [otter, heron()], events: events.slice(0, 1) })).toBeNull()
+    expect(due({ agents: [otter, heron()], events, head: head({ checksFailed: true }) })).toBeNull()
+  })
+
+  it('starts nobody in a team with no agent at after', () => {
+    expect(due({ agents: [otter, owl] })).toBeNull()
+  })
+
+  it('hands its push to the agents at review, worded for its role, and counts no round', () => {
+    const events = [
+      ...signedOff(),
+      app('after-step-started', { agent: 'heron-1', pr: 12 }),
+      report('heron-1', 'filing'),
+      report('heron-1', 'pr-updated', { pr: 12, sha: SHA2 })
+    ]
+    const d = decideTeam(
+      state({
+        agents: [otter, owl, heron({ sessionId: 'h1', startedAt: T0 + 2500, session: idle })],
+        events,
+        head: head({ sha: SHA2 }),
+        maxRounds: 1
+      })
+    )
+    expect(d.deliver).toEqual([
+      {
+        source: `heron-1 pr-updated ${events[6]?.line.time}`,
+        to: 'owl-1',
+        sessionId: 'b1',
+        line: 'The heron pushed new commits to PR #12. Review the new head.'
+      }
+    ])
+    expect(d.attention).toBeNull()
+  })
+
+  it('hands no fix to the agent that reported the pull request while the agent at after works', () => {
+    const events = [...signedOff(), app('after-step-started', { agent: 'heron-1', pr: 12 })]
+    const working = heron({ sessionId: 'h1', startedAt: T0 + 2500, session: busy })
+    const failing = head({ checksFailed: true })
+    expect(
+      decideTeam(state({ agents: [otter, owl, working], events, head: failing })).deliver
+    ).toEqual([])
+    // Once it rests, the fix goes to the agent that reported the pull request.
+    const resting = { ...working, session: idle }
+    expect(
+      decideTeam(state({ agents: [otter, owl, resting], events, head: failing })).deliver
+    ).toMatchObject([{ to: 'otter-1', line: 'Checks failed on PR #12. Read them and fix.' }])
   })
 })
 

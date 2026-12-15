@@ -59,12 +59,7 @@ async function events(pairId: string): Promise<TeamEvent[]> {
       {
         role: agent.role,
         token: agent.token,
-        step:
-          agent.role === 'reviewer'
-            ? ('review' as const)
-            : agent.role === 'planner'
-              ? ('before' as const)
-              : ('build' as const)
+        step: roles.find((candidate) => candidate.name === agent.role)?.step ?? null
       }
     ])
   )
@@ -2130,7 +2125,7 @@ describe('PairService: sign-offs (#215)', () => {
   it('asks the worker and the reviewer, each for its own, with the librarian on', async () => {
     settings.rolesOn = { librarian: true }
     await inReview()
-    // The team is as before: the librarian's step does not run yet (#217).
+    // The librarian waits for the approval and the sign-off (#217).
     expect(runner.started.map((start) => start.name)).toEqual([
       'hecaton-p-3-worker',
       'hecaton-p-3-reviewer'
@@ -2161,66 +2156,301 @@ describe('PairService: sign-offs (#215)', () => {
     expect(brief('worker-1')).not.toContain('When the app tells you of a verdict and the verdict')
   })
 
-  it('writes each brief with the switches as they are when its agent starts', async () => {
+  it('writes each brief from the team as it started, whatever the switch says later (#217)', async () => {
     await service.start('p', 'o/app#3')
     expect(brief('worker-1')).not.toContain('## Sign-off')
 
-    // Switched on: the reviewer started after it is asked, the running worker is not.
+    // Switched on after the start: the team has no librarian, so nobody is asked.
     settings.rolesOn = { librarian: true }
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
-    expect(brief('reviewer-1')).toContain('<!-- hecaton:signoff role=reviewer -->')
-    expect(brief('worker-1')).not.toContain('## Sign-off')
-
-    // A worker started again after its session was removed is asked.
+    expect(brief('reviewer-1')).not.toContain('## Sign-off')
     const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
     await runner.remove(worker)
     expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
       restarted: true,
       how: 'started'
     })
-    expect(brief('worker-1')).toContain('<!-- hecaton:signoff role=worker -->')
-    expect(brief('worker-1')).toContain('When the app tells you of a verdict')
-
-    // Switched off again: the next one started is not.
-    settings.rolesOn = { librarian: false }
-    await runner.remove((await service.records('p'))[0]?.agents[0]?.sessionId ?? '')
-    await service.restart('p', 'pair-1', 'worker-1')
     expect(brief('worker-1')).not.toContain('## Sign-off')
   })
 
-  it('starts nothing and types nothing on a sign-off, and the pull request merges as before', async () => {
+  it('keeps asking a team that started with the librarian, after it is switched off', async () => {
     settings.rolesOn = { librarian: true }
+    await service.start('p', 'o/app#3')
+    settings.rolesOn = { librarian: false }
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(brief('reviewer-1')).toContain('<!-- hecaton:signoff role=reviewer -->')
+    await runner.remove((await service.records('p'))[0]?.agents[0]?.sessionId ?? '')
+    await service.restart('p', 'pair-1', 'worker-1')
+    expect(brief('worker-1')).toContain('<!-- hecaton:signoff role=worker -->')
+    expect(brief('worker-1')).toContain('When the app tells you of a verdict')
+  })
+})
+
+// #217: the after step. The librarian is started on an approved, signed-off
+// pull request, its push goes to the reviewer, and the merge waits for it.
+describe('PairService: the after step (#217)', () => {
+  const brief = (agent: string): string =>
+    readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
+  const agents = async () => (await service.records('p'))[0]?.agents ?? []
+  const sessionOf = async (id: string): Promise<string> =>
+    (await agents()).find((agent) => agent.id === id)?.sessionId ?? ''
+  const idle = async (...ids: string[]): Promise<void> => {
+    for (const id of ids) runner.update(await sessionOf(id), { status: 'idle' })
+  }
+  const greenChecks = (): void => {
     forge.checks.set('o/app#12', {
       summary: 'passed',
       requiredOnly: true,
       checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
     })
     forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
-    await inReview()
-    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+  }
+  /** Moves the pull request's head on GitHub, as a push does. */
+  const headOnGitHub = async (sha: string): Promise<void> => {
+    const [pr] = forge.pullRequestInfo.get('o/app') ?? []
+    if (pr) forge.pullRequestInfo.set('o/app', [{ ...pr, headSha: sha }])
+    clock += 30_000
+  }
+
+  /** The librarian on, the pull request approved, and the worker told of it. */
+  async function approved(): Promise<void> {
+    settings.rolesOn = { librarian: true }
+    greenChecks()
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await report('reviewer-1', 'waiting')
-    runner.update(worker?.sessionId ?? '', { status: 'idle' })
-    runner.update(reviewer?.sessionId ?? '', { status: 'idle' })
+    await idle('worker-1', 'reviewer-1')
     await service.reconcile('p')
-    const verdictLine = {
-      sessionId: worker?.sessionId,
-      line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
-    }
-    expect(typed).toEqual([verdictLine])
+  }
+
+  it('has the librarian in the team from the start, not started until the sign-off', async () => {
+    await approved()
+    expect((await agents()).map((agent) => [agent.id, agent.sessionId !== null])).toEqual([
+      ['worker-1', true],
+      ['reviewer-1', true],
+      ['librarian-1', false]
+    ])
+    expect(runner.started).toHaveLength(2)
 
     await report('worker-1', 'signed-off', { pr: 12 })
-    runner.update(worker?.sessionId ?? '', { status: 'idle' })
+    await idle('worker-1')
     await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer',
+      'hecaton-p-3-librarian'
+    ])
+    const [, , librarian] = runner.started
+    const record = (await service.records('p'))[0]
+    const checkout = record?.slot?.path ?? ''
+    expect(librarian).toMatchObject({
+      cwd: repo.path,
+      kickoff:
+        'File what issue o/app#3 taught. Pull request #12 is approved and signed off. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      skillsDir: SKILLS
+    })
+    const text = brief('librarian-1')
+    expect(text).toContain(`- Pull request: #12, from \`${record?.branch}\``)
+    expect(text).toContain(`- The wiki's folder: \`${join(checkout, 'docs', 'wiki')}\``)
+    expect(text).toContain(`grep -F '"type":"needs-you"' ${paths.eventLog('p', 'pair-1')}`)
+    expect(text).toContain(
+      `--agent librarian-1 --role librarian --token ${(await agents())[2]?.token} filing`
+    )
+    expect(text).toContain('A reviewer reviews the pull request.')
+    expect(text).not.toContain('## Sign-off')
+    const started = (await events('pair-1')).find(
+      (event) => event.kind === 'app' && event.line.type === 'after-step-started'
+    )
+    expect(started?.line).toMatchObject({ agent: 'librarian-1', pr: 12 })
+
+    // Once per pull request.
+    await idle('librarian-1')
     await service.reconcile('p')
-    const signedOff = (await events('pair-1')).filter((event) => event.line.type === 'signed-off')
-    expect(signedOff).toMatchObject([{ kind: 'agent', rejected: null }])
-    expect(runner.started).toHaveLength(2)
-    expect(typed).toEqual([verdictLine])
+    expect(runner.started).toHaveLength(3)
+  })
+
+  it('holds the merge until the librarian has pushed, then needs the approval of the new head', async () => {
+    await approved()
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.hold).toEqual({
+      role: 'librarian',
+      reason: 'Waiting for the librarian.'
+    })
     expect(service.mergeView('p', 'pair-1')?.gates.every((gate) => gate.open)).toBe(true)
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason: 'Not ready to merge. Waiting for the librarian.'
+    })
+
+    // Its push: handed to the reviewer, worded for the librarian, and no round.
+    await report('librarian-1', 'filing')
+    await headOnGitHub('ccc3333')
+    await report('librarian-1', 'pr-updated', { pr: 12, sha: 'ccc3333' })
+    await report('librarian-1', 'waiting')
+    await idle('librarian-1')
+    typed.length = 0
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      {
+        sessionId: await sessionOf('reviewer-1'),
+        line: 'The librarian pushed new commits to PR #12. Review the new head.'
+      }
+    ])
+    expect(service.mergeView('p', 'pair-1')?.hold).toBeUndefined()
+    expect(
+      service.mergeView('p', 'pair-1')?.gates.find((gate) => gate.name === 'approved')?.open
+    ).toBe(false)
+    expect(await service.merge('p', 'pair-1')).toMatchObject({ merged: false })
+
+    // Its verdict goes to the librarian, not to the worker.
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'ccc3333' })
+    await report('reviewer-1', 'waiting')
+    await idle('reviewer-1')
+    typed.length = 0
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      {
+        sessionId: await sessionOf('librarian-1'),
+        line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+      }
+    ])
     expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('merges on the approval already there after nothing-to-file, also by auto-merge', async () => {
+    settings.autoMerge = true
+    await approved()
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([])
+    expect(service.mergeView('p', 'pair-1')?.hold?.reason).toBe('Waiting for the librarian.')
+
+    await report('librarian-1', 'filing')
+    await report('librarian-1', 'nothing-to-file')
+    await idle('librarian-1')
+    typed.length = 0
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+    expect(forge.merged).toHaveLength(1)
+    expect((await service.records('p'))[0]?.status).toBe('merged')
+  })
+
+  it('stops the three sessions in the clean-up', async () => {
+    await approved()
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    await service.reconcile('p')
+    await report('librarian-1', 'nothing-to-file')
+    await idle('librarian-1')
+    await service.reconcile('p')
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    await service.reconcile('p')
+    const sessions = await Promise.all(['worker-1', 'reviewer-1', 'librarian-1'].map(sessionOf))
+    expect(sessions.every((id) => id !== '')).toBe(true)
+    for (const id of sessions) {
+      expect(runner.sessions.find((session) => session.id === id)?.status).toBeNull()
+    }
+  })
+
+  it('starts the librarian on the sign-off in a team with the reviewer off, and hands its push to no one', async () => {
+    settings.rolesOn = { librarian: true, reviewer: false }
+    greenChecks()
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await report('worker-1', 'waiting')
+    await idle('worker-1')
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-librarian'
+    ])
+    expect(runner.started[1]?.kickoff).toBe(
+      'File what issue o/app#3 taught. Pull request #12 is signed off. Your brief has the steps.'
+    )
+    expect(brief('librarian-1')).toContain('Nobody reviews this pull request.')
+    // Your click on Merge is the approval, once the librarian has reported.
+    expect(await service.merge('p', 'pair-1')).toEqual({
+      merged: false,
+      reason: 'Not ready to merge. Waiting for the librarian.'
+    })
+
+    await headOnGitHub('ccc3333')
+    await report('librarian-1', 'pr-updated', { pr: 12, sha: 'ccc3333' })
+    await report('librarian-1', 'waiting')
+    await idle('librarian-1')
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('gives a librarian started again its own brief, and refuses before a pull request', async () => {
+    await approved()
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    await service.reconcile('p')
+    const before = brief('librarian-1')
+    await runner.remove(await sessionOf('librarian-1'))
+    expect(await service.restart('p', 'pair-1', 'librarian-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started.at(-1)?.kickoff).toBe(
+      'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.'
+    )
+    expect(brief('librarian-1')).toBe(before)
+  })
+
+  it('shows the team as stuck on the after step when the librarian stops without a report', async () => {
+    serviceOptions.stuckAfterMs = 60_000
+    service = followed(new PairService(serviceOptions), eventCache)
+    // The app stamps its own events with the real time: this test's clock starts there.
+    clock = Date.now()
+    await approved()
+    // Before the librarian starts, it is not at work, and the team waits for its start.
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    await service.reconcile('p')
+    await report('librarian-1', 'filing')
+    await idle('librarian-1')
+    clock += 30_000
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()
+
+    clock += 61_000
+    await service.reconcile('p')
+    expect(service.mergeView('p', 'pair-1')?.stuck).toMatchObject({
+      gate: 'after-step',
+      label: 'After step',
+      reason: 'Waiting for the librarian.'
+    })
+  })
+
+  it('starts nothing with the librarian off, and merges as before', async () => {
+    greenChecks()
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await idle('worker-1', 'reviewer-1')
+    await service.reconcile('p')
+    expect((await agents()).map((agent) => agent.id)).toEqual(['worker-1', 'reviewer-1'])
+    expect(service.mergeView('p', 'pair-1')?.hold).toBeUndefined()
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    expect(runner.started).toHaveLength(2)
   })
 })
 

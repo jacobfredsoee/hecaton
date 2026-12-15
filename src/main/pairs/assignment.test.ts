@@ -49,15 +49,24 @@ describe('teamRoles (#198)', () => {
     expect(names(teamRoles(roles, { zebra: false, aardvark: false }))).toEqual(['zebra'])
   })
 
-  it('leaves out a role at lead, before or after, also when it is on', () => {
+  it('leaves out a role at lead or before, also when it is on', () => {
     const made = [
       ...roles,
       role('lookout', { step: 'lead' }),
-      role('planner-ish', { step: 'before' }),
-      role('archivist', { step: 'after' })
+      role('planner-ish', { step: 'before' })
     ]
-    const on = { lookout: true, 'planner-ish': true, archivist: true }
+    const on = { lookout: true, 'planner-ish': true }
     expect(names(teamRoles(made, on))).toEqual(['zebra', 'aardvark'])
+  })
+
+  it('takes a role at after that is on, last (#217)', () => {
+    const made = [role('archivist', { step: 'after' }), ...roles]
+    expect(names(teamRoles(made, { archivist: true }))).toEqual(['zebra', 'aardvark', 'archivist'])
+    expect(names(teamRoles(made, {}))).toEqual(['zebra', 'aardvark'])
+    expect(names(teamRoles(made, { archivist: true, aardvark: false }))).toEqual([
+      'zebra',
+      'archivist'
+    ])
   })
 
   it('leaves out a role with no step, also when it is on', () => {

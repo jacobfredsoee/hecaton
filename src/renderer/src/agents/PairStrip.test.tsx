@@ -92,6 +92,23 @@ describe('the pair strip (#197)', () => {
     expect(markup).not.toContain('in review')
   })
 
+  it('disables Merge and says why while the merge waits for the after step (#217)', () => {
+    const open: MergeView = {
+      pullRequest: { number: 12, url: 'u', conflicts: 'none' },
+      gates: [{ name: 'approved', label: 'Approved', open: true, reason: 'Approved.' }]
+    }
+    const held = html({
+      merge: { ...open, hold: { role: 'librarian', reason: 'Waiting for the librarian.' } }
+    })
+    expect(held).toMatch(/<button type="button" disabled="">Merge<\/button>/)
+    expect(held).toContain('Waiting for the librarian.')
+    expect(held).not.toContain('Not ready')
+
+    const ready = html({ merge: open })
+    expect(ready).toMatch(/<button type="button">Merge<\/button>/)
+    expect(ready).not.toContain('Waiting for the librarian.')
+  })
+
   it('shows a planner team its question, phase and timeline, with no pull request, round or merge (#206)', () => {
     const alone = pair()
     for (const approver of ['team', 'you'] as const) {
