@@ -1380,6 +1380,15 @@ A team with no role at review (#198), such as the worker alone:
 (queued) -> start -> implementing -> waiting to merge -> ready to merge -> merged -> cleaned up
 ```
 
+A team with a role at after (#217), such as the librarian: once approved and
+signed off, the librarian files what the issue taught. Its push goes back to
+review, and is not a round; with nothing to file, the approval there stands.
+
+```
+... -> approved -> signed off -> filing -> pushed -> in review -> approved -> merged -> cleaned up
+                                        -> nothing to file -----------------> merged -> cleaned up
+```
+
 Side states, each of which needs you: `needs you` (a reported question),
 `permission prompt` (from the session list), `round limit`, `checks limit`,
 `stuck`, `failed`, `stopped`.
@@ -1397,9 +1406,13 @@ Side states, each of which needs you: `needs you` (a reported question),
    an open pull request from the pair's branch, start the agents at `review`
    (the reviewer) with the reviewer brief. A team with no role at review has
    no review step: nobody is started, and GitHub is not asked for it.
+   **After step start (#217):** in a team with a role at `after` (the
+   librarian), start it once the pull request is approved and signed off,
+   with nothing to fix first ("The after step" below).
 3. **Hand-offs.** When one role reports a hand-off event, type one fixed line
    into the other session once it is `idle`:
-   - worker reported `pr-updated`: tell each agent at review
+   - an agent reported `pr-updated`: tell each agent at review, worded from
+     the role that pushed, the worker or the librarian (#217)
      `The worker pushed new commits to PR #<n>. Review the new head.`
    - reviewer reported `verdict`: tell the agent that pushed the head it
      reviewed (#216), in a pair the worker
@@ -1413,18 +1426,20 @@ Side states, each of which needs you: `needs you` (a reported question),
    - GitHub reports a conflict with the default branch:
      `PR #<n> conflicts with <default branch>. Update your branch and push.`
 
-   A `signed-off` report (#215) is no hand-off: it starts nothing and types
-   nothing, and the pair stays approved. #217 starts the librarian on it.
+   A `signed-off` report (#215) is no hand-off: it types nothing, and the
+   pair stays approved. In a team with a role at `after`, it is what the
+   after step waits for (step 2, #217).
 4. **Round limit.** When the number of `request-changes` verdicts reaches
    `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
    A team with no review step has no rounds.
 5. **Gates.** Compute the merge gates the project has on
    ([section 15](#15-merging)), from its settings as they are now (#197).
 6. **Merge.** If auto-merge is on for the pair, its approval is not your click
-   on Merge ([section 14](#14-whose-approval-counts)), and every gate it has on
-   is open, merge.
-7. **After merge.** Stop both sessions, release the slot, mark the pair done,
-   and watch the default branch's pipeline.
+   on Merge ([section 14](#14-whose-approval-counts)), every gate it has on
+   is open, and the merge does not wait for the after step (#217,
+   [section 15](#15-merging)), merge.
+7. **After merge.** Stop the team's sessions, the librarian's too, release
+   the slot, mark the pair done, and watch the default branch's pipeline.
 
 **The queue (#100).** A project runs at most `pairsAtOnce` pairs. Pressing
 Start when they are all taken queues the issue instead of refusing it.
@@ -1531,26 +1546,31 @@ on the team's assignment and on role facts, never on a role's name.
   `teamRoles` works out its team from two things: the facts of the loaded
   roles and the project's role switches ([section 6](#6-data-on-disk)). In
   the team: every role that has a step this team runs and is on in the
-  project, the role at build first, then the roles at review. This team runs
-  two steps, build and then review. A role with no step, or at `lead`,
-  `before` or `after`, is left out until the issue that builds its step
-  (#211, #217). The role at `before` runs alone on the issue, from Clarify
-  (#206, "A team that clarifies its issue" below). The default assignment puts each on the model and
-  effort of [section 9](#9-sessions), which gives the worker and the reviewer,
-  or the worker alone with the reviewer switched off.
+  project, the role at build first, then the roles at review, then the
+  roles at after. This team runs three steps, build, review and after
+  (#217). A role with no step, or at `lead` or `before`, is left out until
+  the issue that builds its step (#211). The role at `before` runs alone on
+  the issue, from Clarify (#206, "A team that clarifies its issue" below).
+  The default assignment puts each on the model and effort of
+  [section 9](#9-sessions), which gives the worker and the reviewer, the
+  worker alone with the reviewer switched off, and the librarian after
+  them when it is switched on.
 - **A team keeps the roles it started with.** A pair's record holds role
   names, and the facts are read from the role files on every run, so a pair
   keeps running across an update of the role files. Switching a role off
   changes the issues started afterwards; a queued issue gets its team when it
-  starts.
+  starts. So whether a team has the after step is settled at Start (#217).
 - **Each fact answers one question** ([section 13](#13-roles)). `step`: when
   the role runs, and so who is handed what. The role at `build` is started at
   Start. The roles at `review` are started when the pull request is reported
   and GitHub confirms it, are handed each push, and their verdicts must be in
-  before a fix is handed off. A verdict is handed to the agent that pushed the
+  before a fix is handed off. The roles at `after` are started once the pull
+  request is approved and signed off, and the merge waits for their report
+  (#217). A verdict is handed to the agent that pushed the
   head it reviewed (#216); failed checks and a conflict are handed to the
   agent that reported the pull request. `approval-counts`: whose
-  verdict the Approved gate reads ([section 14](#14-whose-approval-counts)).
+  verdict the Approved gate reads ([section 14](#14-whose-approval-counts)),
+  and whose approval the after step waits for.
   `edits-files`: what the role may change. For the built-in roles, the agents
   at review and those whose approval counts are the same: the reviewer.
 
@@ -1570,6 +1590,53 @@ off, an issue's team is the worker alone, from Start to merge.
   verdict stay in it; they never arrive ([section 13](#13-roles)).
 - Its badges and strip never say "in review", "approved" or "waiting for
   reviewer", and show no round ([section 16](#16-the-window)).
+
+**The after step (#217).** In a team with a role at `after`, the librarian,
+the merge does not end at the approval: the librarian files what the issue
+taught in the same pull request first, so the wiki and the code never
+disagree on the default branch (decision 37). In any other team nothing
+changes.
+
+- **When it starts.** As one more agent of the team, once all of this holds:
+  the pull request is open, as the gates last read it; every agent whose
+  approval counts has approved the head last pushed; the agent that reported
+  the pull request has reported `signed-off`; no check on the head has failed
+  and it has no conflict, so nothing waits to be fixed first; no agent of the
+  team is at work; and the round limit is not reached. Checks still running
+  do not hold it back. It is started once per pull request: only while it
+  has no session. In a team where no agent's approval counts, such as the
+  worker and the librarian with the reviewer off, the sign-off is enough.
+- **Its session** starts in the project's base folder like the team's
+  others, on the model and effort the project gives the role, with the
+  librarian's brief ([section 13](#13-roles)) and the kickoff "File what issue
+  <key> taught. Pull request #<n> is approved and signed off. Your brief has
+  the steps." ("is signed off" when no agent's approval counts). The start is
+  written to the log as `after-step-started`, with the agent and the pull
+  request, and the agents pane lists it as the team's third agent.
+- **Its push** is reported with `pr-updated`, as the worker's is, and handed
+  to the agents at review with "The librarian pushed new commits to PR #<n>.
+  Review the new head." It is not a round: it counts nothing toward
+  `maxRounds`, as a fix for failed checks does not. A verdict on its head goes
+  to the librarian (#216); one that requests changes counts as a round like
+  any other, so the librarian and the reviewer cannot go round forever. With
+  the reviewer off, nobody is handed its push. When it finds nothing to
+  change, it reports `nothing-to-file` and the head does not move.
+- **The merge waits** from Start until it has reported its push or
+  `nothing-to-file` ([section 15](#15-merging)). Then the gates decide as
+  always: the Approved gate needs the approval on the final head.
+- **The rest of the team's life.** Failed checks and a conflict stay with the
+  agent that reported the pull request, the worker, also on a head the
+  librarian pushed. No fix is handed to the worker while the librarian is at
+  work: the team shares one checkout, in turns. A librarian that reports
+  `needs-you` or `failed`, or whose session stopped or is gone, needs you
+  like any other agent, with Restart; the merge waits meanwhile. After the
+  merge its session is stopped with the others.
+- **Out of it:** the taskmaster skipping the step (#219), conflicts in the
+  docs going to the librarian (#218), and the step running again after a
+  later push by the worker. To merge without it, switch the role off before
+  Start, or merge on GitHub.
+- Pure functions decide: `decideTeam` says when to start it (its `after`),
+  and `mergeHold` whether the merge still waits for it.
 
 **A team that clarifies its issue (#206).** **Clarify** on an issue's row or
 view (sections 8 and 16) starts a team of one: the role at the before step
@@ -1651,8 +1718,9 @@ stops, as its role says. So the app brings it back:
 
 - A fix hand-off is due once every agent at review has given its verdict on
   the head last reported with `pr-opened` or `pr-updated`, and none of them is
-  at work. The team shares one checkout, in turns (decision 12), so a worker
-  is never sent to change files while a reviewer reviews them. Failed checks
+  at work, nor an agent at the after step (#217). The team shares one
+  checkout, in turns (decision 12), so a worker is never sent to change files
+  while a reviewer reviews them or the librarian writes. Failed checks
   found during a review wait for its verdict. In a team with nobody at review
   (#198), a fix is due at once.
 - A verdict and a fix on the same head are both delivered, the verdict first.
@@ -1671,10 +1739,13 @@ stops, as its role says. So the app brings it back:
   The checks are not read at all. A conflict is handed off as before.
 
 **Stuck (#88).** A running pair is stuck when its pull request is open, every
-agent's session is idle, nothing else about it needs you, and the first closed
-merge gate the project has on has been closed for five minutes with nobody
-acting on it: no report,
-no hand-off, and no agent seen at work in that time. The strip says so, with the
+agent's session that was started is idle, nothing else about it needs you,
+and the first closed merge gate the project has on has been closed for five
+minutes with nobody acting on it: no report,
+no hand-off, and no agent seen at work in that time. With every gate open,
+the after step's hold counts as a closed gate, named "After step", so a
+librarian that never reports is noticed (#217). An agent not started yet,
+such as a librarian waiting for its start, is not at work. The strip says so, with the
 gate's reason, the pair's heading in the agents pane says "stuck", and it needs
 you ([section 17](#17-notifications)). A pure `decideStuck` decides; the
 executor keeps, per pair, when each gate was first seen closed and when an
@@ -1738,32 +1809,38 @@ whole lines.
 | Type | Who | Meaning |
 | --- | --- | --- |
 | `implementing` | worker | Working on the issue. |
-| `checks` | worker | Running the repo's checks. |
+| `checks` | worker, librarian | Running the repo's checks. |
 | `pr-opened` (`--pr`, `--sha`) | worker | Pull request exists. Hand-off. |
-| `addressing-feedback` | worker | Working on requested changes. |
-| `pr-updated` (`--pr`, `--sha`) | worker | New commits pushed. Hand-off. |
+| `addressing-feedback` | worker, librarian | Working on requested changes. |
+| `pr-updated` (`--pr`, `--sha`) | worker, librarian | New commits pushed. Hand-off. The librarian's also ends the merge's wait for it (#217). |
 | `reviewing` | reviewer | Reviewing the head commit. |
 | `verdict` (`--verdict`, `--sha`) | reviewer | Verdict posted on GitHub. Hand-off. |
-| `signed-off` (`--pr`) | the agent that reported the pull request | Sign-off posted on the pull request (#215). Starts nothing yet. |
+| `signed-off` (`--pr`) | the agent that reported the pull request | Sign-off posted on the pull request (#215). In a team with a role at after, what the after step waits for (#217). |
 | `planning` | planner | Reading, or writing the issue's update (#205). Working. |
 | `planned` | planner | The issue is updated (#205). |
-| `waiting` | worker, reviewer | Done for now, waiting for the other role. |
+| `filing` | a role at after, the librarian | Started on the wiki (#217). Working. |
+| `nothing-to-file` | a role at after, the librarian | Found nothing to change (#217). Ends the merge's wait for it; the head does not move. |
+| `waiting` | worker, reviewer, librarian | Done for now, waiting for the other role. |
 | `needs-you` (`--question`) | any role | Blocked on a question for you. The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
 | `failed` (`--reason`) | any role | Cannot continue. |
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
+`after-step-started` (the agent at after, with the pull request, #217),
 `handoff-delivered` (also for a fix the app asks for, #88), `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103).
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
-role at the `review` step may report a `verdict` (#198), and only a role at the
-`before` step that an issue is `planned` (#205). One table, `ONLY_AT_STEP`,
-holds both, and the check reads the agent's step, never its role's name. Only
+role at the `review` step may report a `verdict` (#198), only a role at the
+`before` step that an issue is `planned` (#205), and only a role at the
+`after` step `filing` and `nothing-to-file` (#217). One table, `ONLY_AT_STEP`,
+holds them, and the check reads the agent's step, never its role's name. Only
 the agent that reported the pull request, by the first accepted `pr-opened` in
 the log, may report `signed-off` (#215). The team's history shows a
-`signed-off` as "signed off", and where the pair stands does not change.
+`signed-off` as "signed off", and where the pair stands does not change. It
+shows `filing` as "started on the wiki", `nothing-to-file` as "found nothing
+to file", and the app's `after-step-started` as "After step started" (#217).
 Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
@@ -1849,24 +1926,27 @@ a code block of its own.
 `step: after` (#214), with `edits-files: true`, `read-only-from-bar: true`,
 `approval-counts: false` and `skills: [hecaton:wiki]`. The worker and the
 reviewer replace the `duo` skill. An issue's path is the role at build, then
-the roles at review the project has on, then merge, which gives worker,
-reviewer, merge, or worker, merge with the reviewer switched off
-([section 11](#11-pair-lifecycle), #198). The before and after steps are not
-run in the path yet (#211, #217): a planner or a librarian switched on is in
-the agent bar, and an issue's team at Start is the same as with it off. Start
-never starts a planner, since `teamRoles` takes the roles at build and review
+the roles at review the project has on, then the roles at after it has on,
+then merge, which gives worker, reviewer, merge, or worker, merge with the
+reviewer switched off ([section 11](#11-pair-lifecycle), #198), and the
+librarian before the merge when it is switched on (#217). The before step is
+not run in the path yet (#211): a planner switched on is in the agent bar,
+and an issue's team at Start is the same as with it off. Start never starts
+a planner, since `teamRoles` takes the roles at build, review and after
 only. The role at before runs alone, by **Clarify** (#206).
 
 **The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
 "Keeps the wiki. Files what the issue taught.", is off in every project until
 you switch it on, like every role but the worker and the reviewer. Its one
-brief is the brief for the after step. #214 writes its first part: who it is,
-what it may change (the wiki, the other docs the change made false, and a
-rule in `CLAUDE.md` only when the pull request made it false, never Claude's
-memory), and that it keeps the wiki the way the `hecaton:wiki` skill says.
-#217 adds the steps and the reports. Started from the agent bar it is
-read-only, by its `read-only-from-bar` fact, and answers questions the way
-the wiki skill says under "Answering a question".
+brief is the brief for the after step ([section 11](#11-pair-lifecycle)):
+who it is; what it may change (the wiki, the other docs the change made
+false, and a rule in `CLAUDE.md` only when the pull request made it false,
+never Claude's memory, #214); that it keeps the wiki the way the
+`hecaton:wiki` skill says; and its steps and reports (#217, below). Started
+from the agent bar it is read-only, by its `read-only-from-bar` fact, and
+answers questions the way the wiki skill says under "Answering a question",
+on the brief the app builds for the bar, so none of the after step's steps
+reach it.
 
 **The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
 you until an issue is clear, or turns an idea into issues", is off in every
@@ -2027,21 +2107,23 @@ starting.
   the rule for a name allows no backtick, space or line break. A saved name
   that breaks the rule, from a hand edit of `projects.json`, is left out.
 
-**Sign-off (#215, decision 38).** In a project that has a role at the `after`
-step switched on, a librarian, the brief of the role at `build` and of each
-role at `review` gets a section "## Sign-off" right after the brief's own
-text, before the Wiki and Skills paragraphs. The app adds it, as it adds the
-Skills paragraph: a format block is more than one line, so it cannot come in
-through a placeholder. With no role at `after` on, no brief has it and nobody
-is asked for a sign-off. Whether a role at `after` is on is read from the
-roles' facts and the project's switches (`stepIsOn`), never from the name
-`librarian`, and which section a brief gets from the agent's step
-(`chooseSignOff`); `signOffParagraph`, next to `skillsParagraph`, writes it.
-A brief is written when its agent starts, so switching the librarian on or
-off changes the agents started after that: the worker at Start, the agents at
-review on the pull request, and an agent started again after its session was
-removed. Roles at other steps, and every role started from the agent bar, get
-none.
+**Sign-off (#215, decision 38).** In a team with a role at the `after` step,
+a librarian, the brief of the role at `build` and of each role at `review`
+gets a section "## Sign-off" right after the brief's own text, before the
+Wiki and Skills paragraphs. The app adds it, as it adds the Skills
+paragraph: a format block is more than one line, so it cannot come in
+through a placeholder. In a team with no role at `after`, no brief has it
+and nobody is asked for a sign-off. Whether the team has one is read from
+its roles' facts, never from the name `librarian`, and which section a
+brief gets from the agent's step (`chooseSignOff`); `signOffParagraph`, next
+to `skillsParagraph`, writes it. A team keeps the roles it started with
+(#198), so since #217 it is the team that decides, and no longer the
+project's switch at the time each agent starts: switching the librarian on
+or off changes the teams started after that, for the worker at Start, the
+agents at review on the pull request and an agent started again after its
+session was removed alike. Then a team that asks for sign-offs always has a
+librarian to read them. Roles at other steps, and every role started from
+the agent bar, get none.
 
 A sign-off is this, exactly, with the role's name in the marker, here the
 reviewer's:
@@ -2076,14 +2158,24 @@ sign-off, marked `role=worker`, has the first four parts.
   line tells it of a verdict and the verdict approves. It signs off once per
   pull request: told of a later approval, it stops, as before. In a team where
   no agent's approval counts, no approval comes, so it signs off right after
-  it reports the pull request, before it reports `waiting`.
+  it reports the pull request, before it reports `waiting`. Its section also
+  says who keeps the docs (#217, decision 37): "The librarian keeps the wiki
+  and the docs. Leave them to it, and say in your sign-off what they need.
+  Only when this issue is itself about the docs or the wiki are they your
+  work." In a team without the step there is no section, and the worker
+  keeps the docs, as before.
 - **The reviewer's** sign-off is the last part of its approving verdict, just
   before the verdict's closing line, which stays the very last line. A verdict
   that requests changes has none. Debt and nits go under its "Debt and nits"
   and are not listed as findings; a verdict that requests changes leaves them
   out until the sign-off. Approving the same pull request again after a later
-  push, its new sign-off says only what is new since its last one, or
-  "Nothing."
+  push by the worker, its new sign-off says only what is new since its last
+  one, or "Nothing." Its section also says what to do with a head the
+  librarian pushed (#217): told "The librarian pushed new commits to PR
+  #<n>. Review the new head.", it starts again at step 1 on the new head,
+  checks that what the wiki and the docs now say is true of the code in this
+  pull request, and gives a verdict as usual. Approving the librarian's push
+  needs no sign-off.
 
 The steps in the role files say "if your brief has a Sign-off section", so a
 brief without one reads as before. The app does not read or check the text of
@@ -2155,9 +2247,9 @@ hold the craft.
   command, no pull request marker and no role, so it would work in a repo
   that has never heard of Hecaton, and it is kept under 100 lines, since
   every worker session loads it. The limit was 80 until the rule of three
-  (#236) needed the room. The worker's brief does not say yet who keeps the
-  docs, so the worker keeps them, as before; #217 adds the sentence that
-  leaves them to the librarian.
+  (#236) needed the room. Who keeps the docs is the brief's to say: in a team
+  with a librarian, the worker's Sign-off section leaves them to it (#217),
+  and otherwise the worker keeps them.
 - **The librarian's skill** `wiki` (#214), which the librarian names as
   `hecaton:wiki`, is the craft of keeping a wiki, in seven parts: what goes
   where (`CLAUDE.md`, the wiki, the other docs, and never Claude's memory);
@@ -2207,7 +2299,13 @@ reviews the pull request." when the team has a role at `review`, else "Nobody
 reviews this pull request." The worker's lines about a verdict stay in its
 brief either way; in a team with nobody at review they never arrive. A worker
 started again after its session was removed is told the same, from its own
-team. The planner on an issue (#205, `plannerValues`) gets the issue key,
+team. The librarian at the after step (#217, `librarianValues`) gets the
+worker's values with who reviews, the pull request number, the wiki's
+folder in the team's checkout (`{{wikiFolder}}`, from the project's
+`wikiFolder` setting), and a fixed command that prints the `needs-you` lines
+of the team's event log and nothing else (`{{questionsCommand}}`, a
+`grep -F` with the log's path quoted). The planner on an issue (#205,
+`plannerValues`) gets the issue key,
 number, link and title, the repo, the repo's own folder (`{{folder}}`) and
 its report command: it has no checkout, branch or pull request, and no
 rounds, so its brief has none of those placeholders. Your own roles get the project name
@@ -2292,6 +2390,36 @@ Its brief opens by saying who reviews the pull request (#198), then:
    with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
 5. Report `verdict`, then `waiting`, and stop.
 6. Never edit files, push or merge.
+
+In a team with a librarian, the Sign-off section adds what to do with a head
+it pushed (above): review it again from step 1, checking that the wiki and
+the docs are true of the code, with no sign-off on that approval (#217).
+
+**Librarian** (#217)
+
+Its brief opens by saying who it is, that it works after the approval in the
+issue's checkout and pushes to the same pull request, and who reviews it
+(`{{whoReviews}}`), then:
+
+1. Check that the checkout is clean and at the pull request's head commit. If
+   not, report `needs-you`. Then report `filing`.
+2. Read the sign-offs on the pull request (the comments and the review with
+   `<!-- hecaton:signoff role=<role> -->`), the issue and the diff.
+3. Read the team's questions: the `needs-you` lines of the event log, with
+   the command its brief gives, and nothing else there. A question the wiki
+   could not answer is a gap to fill.
+4. Update the wiki in its folder, and the other docs the change made false,
+   the way the `hecaton:wiki` skill says, creating the wiki if it is not
+   there. File the reviewer's debt and nits under Known debt. Change no code.
+5. If it changed something: follow the repo's own rules for a push, such as
+   its pre-PR checks, and report `checks`; commit, push the branch, report
+   `pr-updated` with the new head, then `waiting`, and stop. If not: report
+   `nothing-to-file` and stop.
+6. After a verdict hand-off on its push: approved, stop; changes requested,
+   report `addressing-feedback`, fix the docs, push, reply, report
+   `pr-updated`, then `waiting`. Failed checks and conflicts go to the worker.
+7. Change the wiki and the docs only, never code. Never push to the default
+   branch, never merge.
 
 ## 14. Whose approval counts
 
@@ -2409,6 +2537,20 @@ with its reason. Details:
 - A conflict still stops a merge whatever the switches say, because GitHub
   refuses it.
 
+**The after step holds the merge (#217).** In a team with a role at `after`,
+the librarian, the merge waits for it from Start until it has reported its
+push (`pr-updated`) or `nothing-to-file`. The wait is not a gate: it has no
+switch, is not in the strip's list of gates and is never the Approved gate's
+business. It stands next to the gates: the Merge button is disabled with
+"Waiting for the librarian." next to it, Merge refuses with "Not ready to
+merge. Waiting for the librarian.", auto-merge holds back with the same
+reason, and the badges wait for the librarian by its role ([section
+16](#16-the-window)). Once it has reported, the gates decide as always: after
+its push the Approved gate needs an approval of the new head. A pure
+`mergeHold` decides, from the team's agents and its log, and the strip gets it
+with the gates as `hold`. To merge without it, switch the role off before
+Start, or merge on GitHub.
+
 **Merge.** `gh pr merge <n> --<method> --delete-branch --match-head-commit <sha>`.
 `--match-head-commit` makes GitHub refuse if the head moved after the gates were
 checked.
@@ -2439,7 +2581,8 @@ pull request was merged is flagged on its row.
 **Auto-merge.** Each pair has an Auto-merge switch in the strip. It starts from
 the project's "Auto-merge by default" setting, and you can turn it on or off at
 any time. A pure `decideAutoMerge` (step 6) merges a pair with the switch on
-only when it is running, every gate is open, and nothing about it needs you: no
+only when it is running, every gate is open, the after step does not hold
+it (#217), and nothing about it needs you: no
 question, permission prompt, gone session, failed agent, round limit or
 reconciler alert. A failed or stopped pair is never merged. The merge takes the
 same path as the button: the gates are worked out again from fresh reads, and
@@ -2664,7 +2807,9 @@ on GitHub.
   with its letter; a chat or a talk has
   Generalist's bubble, so every row starts with an emblem and the names line
   up. The taskmaster's, the planner's and the librarian's agents get theirs
-  when those roles arrive (#211, #205, #214), with nothing drawn again. The
+  when those roles arrive (#211, #205, #214), with nothing drawn again. A
+  team's librarian is listed under its issue as its third agent, with the
+  open book, once the after step has started it (#217). The
   emblem adds no words for a screen reader, since the name already says the
   role; its tooltip is the role's title, or "Generalist". When the name and
   the badge do not fit on one line, as at the pane's smallest width
@@ -2740,6 +2885,8 @@ on GitHub.
   review step, which has no rounds, #198), timeline, the merge gates the
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
+  While the after step holds the merge, Merge is disabled with "Waiting for
+  the librarian." next to it (#217, [section 15](#15-merging)).
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -2924,8 +3071,19 @@ and in the strip next to the issue number:
 - As for an approved pair, only a badge that would say "waiting" or "idle"
   changes: a worker at work says "working".
 - `describePair` reads the step of each agent: a team with none at `review`
-  has no review step. An agent at review waits for the roles at build, and
-  the others for the roles at review.
+  has no review step. An agent at review waits for the role that pushed the
+  head last, the worker or the librarian (#217), or else the roles at build,
+  and the others for the roles at review.
+
+**Badges with the after step (#217).** While the after step holds the merge
+([section 15](#15-merging)), the badges and the strip wait for the librarian
+by its role, after any closed gate: "approved, waiting for librarian",
+"approved, waiting for checks and librarian", or "waiting for librarian" in a
+team with no review step. Never "ready to merge" or "merging" while it holds.
+Before it starts, the librarian has no session, so it is not listed. Working
+on the wiki it says "working", after `nothing-to-file` "idle", and after its
+push "waiting for reviewer", with the pair "in review" again and the round
+unchanged.
 
 **The issue view (#85).** Selecting an issue in the list
 ([section 8](#8-issues-and-blocked-by)) shows it in the middle instead of a
@@ -3777,7 +3935,9 @@ issue, so the wiki only changes through a reviewed pull request.
 
 Built by #214: the role file, the `read-only-from-bar` fact and the
 read-only start from the agent bar, in [section 13](#13-roles). The after
-step is #217.
+step by #217: its start, the hold on the merge and the librarian's steps, in
+[section 11](#11-pair-lifecycle), [section 13](#13-roles) and
+[section 15](#15-merging). The taskmaster skipping it is #219.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
 (decision 38). The librarian files each under **Known debt** on the page of
@@ -3801,8 +3961,8 @@ librarian on the pull request, under a fixed heading and with a marker,
 The reviewer's sign-off is the last part of its approving verdict. The worker
 posts its own when the app tells it of the approval, reports `signed-off`, and
 stops. In a team with no reviewer it signs off right after it has reported the
-pull request. Sign-offs are only asked for in a project that has a librarian
-on.
+pull request. Sign-offs are only asked for in a team that has a librarian
+(#217: the team as it started, not the project's switch later on).
 
 Built by #215: the Sign-off section of the briefs, its format and the rules
 for the worker and the reviewer, in [section 13](#13-roles), and the

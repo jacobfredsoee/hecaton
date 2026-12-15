@@ -4,7 +4,8 @@
 // step, nothing is left half-made: the slot is freed and the record is marked
 // failed with the reason. Each run then moves every running team on, as
 // decideTeam() says: starting the agents at the review step once the pull
-// request is confirmed, and delivering hand-offs. Last, queued pairs start
+// request is confirmed, the agents at the after step once it is approved and
+// signed off (#217), and delivering hand-offs. Last, queued pairs start
 // while there are free places (#100), and pairs waiting for their blockers
 // move on, or leave the queue, as those blockers close or lose their pair
 // (#117). A team that clarifies its issue (#206) is one planner with no
@@ -14,15 +15,15 @@ import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
 import type {
   ClarifyResult,
-  GateName,
   MergeResult,
   MergeView,
   PairAttention,
   PairDescription,
+  PairStuck,
   PairsView,
   RemoveResult,
   RestartResult,
@@ -40,6 +41,8 @@ import {
   clarifyKickoff,
   clarifyRestartKickoff,
   continueKickoff,
+  librarianKickoff,
+  librarianValues,
   plannerValues,
   restartKickoff,
   reviewerKickoff,
@@ -49,7 +52,6 @@ import {
   writeBrief
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
-import { stepIsOn } from '../projects/roles'
 import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { chooseSignOff, type SignOff } from '../roles/sign-off'
@@ -74,6 +76,7 @@ import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
+import { mergeHold } from './hold'
 import { decideStuck } from './stuck'
 import {
   checksFailedOnHead,
@@ -224,8 +227,11 @@ export class PairService {
     string,
     { at: number; inputs: string; view: MergeView; head: PullRequestHead | null }
   >()
-  /** Per pair: since when each closed gate has been seen closed (#88). */
-  private readonly closedSince = new Map<string, Map<GateName, number>>()
+  /**
+   * Per pair: since when each closed gate has been seen closed (#88), and the
+   * after step's hold seen on (#217).
+   */
+  private readonly closedSince = new Map<string, Map<PairStuck['gate'], number>>()
   /** Per pair: when one of its agents was last seen at work, or handed something (#88). */
   private readonly activeAt = new Map<string, number>()
   /** Per pair: its pull request's head commit, and when the app first saw it. */
@@ -860,7 +866,6 @@ export class PairService {
           chooseSkills(roleFile, project.settings),
           wiki,
           this.signOff(
-            project,
             roleFile,
             assignment.roles.map((member) => member.role),
             { repo, report }
@@ -1126,6 +1131,24 @@ export class PairService {
         attention = store.get(record.id)?.attention ?? attention
       }
     }
+    if (decision.after) {
+      const key = `${record.id} after`
+      const failedAt = this.startFailedAt.get(key)
+      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
+        try {
+          await this.startAfterStep(projectId, project, record, store, decision.after, state)
+          this.startFailedAt.delete(key)
+        } catch (error) {
+          this.startFailedAt.set(key, now)
+          attention = {
+            kind: 'start-failed',
+            message: `Could not start the after step: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+          }
+        }
+      } else {
+        attention = store.get(record.id)?.attention ?? attention
+      }
+    }
 
     for (const handoff of decision.deliver) {
       const key = `${record.id} ${handoff.source}>${handoff.to}`
@@ -1172,12 +1195,13 @@ export class PairService {
     if (atWork) this.activeAt.set(key, now)
     const entry = this.merges.get(key)
     if (!entry) return
+    // An agent never started is not at work: the agent at the after step
+    // waits for its start (#217), and the pair may be stuck on its hold.
+    const started = state.agents.filter((agent) => agent.session !== null)
     const allIdle =
       state.sessionsKnown &&
-      state.agents.every(
-        (agent) =>
-          agent.session !== null && agent.session !== 'unlisted' && agent.session.status === 'idle'
-      )
+      started.length > 0 &&
+      started.every((agent) => agent.session !== 'unlisted' && agent.session?.status === 'idle')
     const lastEvent = Math.max(
       ...state.events
         .filter((event) => event.kind === 'app' || event.rejected === null)
@@ -1193,6 +1217,9 @@ export class PairService {
         gate,
         closedSince: closed?.get(gate.name) ?? null
       })),
+      hold: entry.view.hold
+        ? { hold: entry.view.hold, since: closed?.get('after-step') ?? null }
+        : null,
       lastActivityAt: Math.max(record.createdAt, lastEvent, this.activeAt.get(key) ?? 0),
       now,
       ...(this.options.stuckAfterMs !== undefined
@@ -1226,7 +1253,8 @@ export class PairService {
       status: record.status,
       attention: record.attention,
       description: this.describe(state, now),
-      gates: merge?.view.gates ?? null
+      gates: merge?.view.gates ?? null,
+      hold: merge?.view.hold ?? null
     })
     if (!decision.merge) return
     const failedAt = this.autoMergeFailedAt.get(key)
@@ -1346,10 +1374,21 @@ export class PairService {
       }),
       maxRounds: project.settings.maxRounds
     }
-    // By step (#198): an agent at review gets the reviewer's values, every
-    // other the worker's, told who reviews from its own team.
+    // By step (#198): an agent at review gets the reviewer's values, an agent
+    // at after the librarian's (#217), every other the worker's, told who
+    // reviews from its own team.
+    const reviewed = state.agents.some((candidate) => candidate.step === 'review')
     let values: Record<string, string>
-    if (roleFile.step === 'review') {
+    if (roleFile.step === 'after') {
+      if (pr === null) return refuse('No pull request has been reported for it to file in.')
+      values = librarianValues({
+        ...context,
+        pr,
+        reviewed,
+        log,
+        wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
+      })
+    } else if (roleFile.step === 'review') {
       if (pr === null) return refuse('No pull request has been reported for it to review.')
       const review = await this.reviewIdentity(project.settings)
       values = reviewerValues({
@@ -1361,10 +1400,7 @@ export class PairService {
             : { kind: 'comment' }
       })
     } else {
-      values = workerValues({
-        ...context,
-        reviewed: state.agents.some((candidate) => candidate.step === 'review')
-      })
+      values = workerValues({ ...context, reviewed })
     }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
     // The project's more skills as they are now (#196), and the wikis (#214).
@@ -1372,9 +1408,8 @@ export class PairService {
       repoPath: record.repo.path,
       path: record.slot.path
     })
-    // Sign-offs as the project's roles are now (#215).
+    // Sign-offs as the team's roles are (#215).
     const signOff = this.signOff(
-      project,
       roleFile,
       record.agents.map((member) => member.role),
       context
@@ -1670,13 +1705,17 @@ export class PairService {
       repo: `${record.repo.owner}/${record.repo.name}`,
       switches
     })
-    // Since when each closed gate has been closed, for the stuck rule (#88). A
-    // gate switched off is forgotten, so it starts afresh if switched on again.
+    // The merge waits for the after step (#217), for the button and auto-merge alike.
+    const hold = mergeHold(state.agents, state.events)
+    // Since when each closed gate has been closed, and the hold on, for the
+    // stuck rule (#88). A gate switched off is forgotten, so it starts afresh
+    // if switched on again.
     const before = this.closedSince.get(seenKey)
-    const closedSince = new Map<GateName, number>()
+    const closedSince = new Map<PairStuck['gate'], number>()
     for (const gate of gates) {
       if (!gate.open) closedSince.set(gate.name, before?.get(gate.name) ?? now)
     }
+    if (hold) closedSince.set('after-step', before?.get('after-step') ?? now)
     this.closedSince.set(seenKey, closedSince)
     const view: MergeView = {
       pullRequest: {
@@ -1685,7 +1724,8 @@ export class PairService {
         ...(switches.checks ? { checks: checks?.summary ?? 'unknown' } : {}),
         conflicts: pullRequest?.conflicts ?? 'unknown'
       },
-      gates
+      gates,
+      ...(hold ? { hold } : {})
     }
     const head: PullRequestHead | null = pullRequest
       ? {
@@ -1819,6 +1859,8 @@ export class PairService {
           : 'The pull request could not be read.'
       )
     }
+    // Not before the agent at the after step has reported (#217).
+    if (view.hold) return refuse(`Not ready to merge. ${view.hold.reason}`)
 
     // The badges say "merging" while GitHub merges it (#89).
     const merging = (on: boolean, tell = true): void => {
@@ -2022,7 +2064,6 @@ export class PairService {
         chooseSkills(roleFile, project.settings),
         await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path }),
         this.signOff(
-          project,
           roleFile,
           current.agents.map((member) => member.role),
           { repo: record.repo, report }
@@ -2055,6 +2096,87 @@ export class PairService {
   }
 
   /**
+   * Starts the agents at the after step (#217), in the team's checkout, to
+   * file what the issue taught in its approved, signed-off pull request.
+   */
+  private async startAfterStep(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    start: { agentIds: string[]; pr: number },
+    state: TeamState
+  ): Promise<void> {
+    const now = this.options.now ?? Date.now
+    const log = this.options.paths.eventLog(projectId, record.id)
+    // Who reviews its push, and whether its pull request is approved: from the team.
+    const reviewed = state.agents.some((agent) => agent.step === 'review')
+    const approved = state.agents.some((agent) => agent.approvalCounts)
+    for (const agentId of start.agentIds) {
+      const current = store.get(record.id)
+      const agent = current?.agents.find((candidate) => candidate.id === agentId)
+      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
+      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
+      const report = reportCommandLine(this.options.reportRuntime, {
+        log,
+        agent: agent.id,
+        role: agent.role,
+        token: agent.token
+      })
+      const brief = renderBrief(
+        roleFile,
+        librarianValues({
+          issue: {
+            key: record.issueKey,
+            number: record.issueNumber,
+            title: record.issueTitle,
+            url: record.issueUrl
+          },
+          repo: {
+            owner: record.repo.owner,
+            name: record.repo.name,
+            defaultBranch: record.repo.defaultBranch
+          },
+          checkout: record.slot.path,
+          branch: record.branch,
+          report,
+          maxRounds: project.settings.maxRounds,
+          pr: start.pr,
+          reviewed,
+          log,
+          wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
+        }),
+        chooseSkills(roleFile, project.settings),
+        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path })
+      )
+      const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
+      await writeBrief(briefFile, brief)
+      const sessionId = await this.options.runner.start({
+        name: agent.sessionName,
+        cwd: project.baseFolder,
+        kickoff: librarianKickoff(record.issueKey, start.pr, approved),
+        ...roleStartOptions({
+          briefFile,
+          skillsDir: this.options.skillsDir,
+          model: agent.model,
+          effort: agent.effort
+        }),
+        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      })
+      const latest = store.get(record.id) ?? current
+      await store.put({
+        ...latest,
+        agents: latest.agents.map((candidate) =>
+          candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now() } : candidate
+        )
+      })
+      await appendAppEvent(log, 'after-step-started', { agent: agent.id, pr: start.pr })
+      this.options.onChange(projectId)
+    }
+  }
+
+  /**
    * The wiki indexes for a brief of a team's agent (#214): the issue's repo
    * in the team's checkout, the project's other repos in their own folders.
    */
@@ -2073,24 +2195,23 @@ export class PairService {
   }
 
   /**
-   * The sign-off an agent's brief asks for (#215): only while the project has
-   * a role at the after step on, as it is when the agent starts, and by the
-   * agent's step. The role at build signs off on the approval, or right after
-   * it reports the pull request in a team where no agent's approval counts.
+   * The sign-off an agent's brief asks for (#215): only in a team with a role
+   * at the after step, which the project had on when the team started
+   * (#217), and by the agent's step. The role at build signs off on the
+   * approval, or right after it reports the pull request in a team where no
+   * agent's approval counts.
    */
   private signOff(
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     role: LoadedRole,
     team: readonly string[],
     context: { repo: { owner: string; name: string }; report: string }
   ): SignOff | null {
     const roles = this.options.roles()
+    const facts = (name: string) => roles.find((candidate) => candidate.name === name)
     return chooseSignOff({
       role,
-      librarian: stepIsOn(roles, project.settings.rolesOn, 'after'),
-      approval: team.some(
-        (name) => roles.find((candidate) => candidate.name === name)?.approvalCounts === true
-      ),
+      librarian: team.some((name) => facts(name)?.step === 'after'),
+      approval: team.some((name) => facts(name)?.approvalCounts === true),
       repo: `${context.repo.owner}/${context.repo.name}`,
       report: context.report
     })

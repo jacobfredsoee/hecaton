@@ -11,7 +11,7 @@
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
 import type { RoleRow, RoleSource } from '../../shared/projects'
-import { STEPS, type RoleFacts, type Step } from '../roles/format'
+import { STEPS, type RoleFacts } from '../roles/format'
 
 /**
  * What the rule needs to know of a role in the library. Whether its approval
@@ -46,19 +46,6 @@ export function roleOnByDefault(role: SwitchFacts): boolean {
 export function roleIsOn(role: SwitchFacts, rolesOn: Readonly<Record<string, boolean>>): boolean {
   if (roleLock(role) !== null) return true
   return saved(rolesOn, role.name) ?? roleOnByDefault(role)
-}
-
-/**
- * Whether a project has a role at a step switched on, from the roles' facts
- * and never their names. A role at `after` on, a librarian, is what turns
- * sign-offs on (#215).
- */
-export function stepIsOn(
-  roles: readonly SwitchFacts[],
-  rolesOn: Readonly<Record<string, boolean>>,
-  step: Step
-): boolean {
-  return roles.some((role) => role.step === step && roleIsOn(role, rolesOn))
 }
 
 /**

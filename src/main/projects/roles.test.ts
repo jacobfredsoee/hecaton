@@ -7,7 +7,6 @@ import {
   ownSkills,
   projectRoles,
   roleIsOn,
-  stepIsOn,
   type LibraryRole
 } from './roles'
 
@@ -190,25 +189,6 @@ describe('roleIsOn', () => {
       const row = projectRoles([candidate], rolesOn)[0]
       expect(roleIsOn(candidate, rolesOn)).toBe(row?.on)
     }
-  })
-})
-
-describe('stepIsOn (#215)', () => {
-  it('says whether a role at the step is on, as the switches say', () => {
-    const roles = [worker, reviewer, librarian]
-    expect(stepIsOn(roles, {}, 'after')).toBe(false)
-    expect(stepIsOn(roles, { librarian: true }, 'after')).toBe(true)
-    expect(stepIsOn(roles, { librarian: false }, 'after')).toBe(false)
-    expect(stepIsOn(roles, {}, 'review')).toBe(true)
-    expect(stepIsOn(roles, { reviewer: false }, 'review')).toBe(false)
-    expect(stepIsOn([worker, reviewer], { librarian: true }, 'after')).toBe(false)
-  })
-
-  it('reads the facts, not the names', () => {
-    const keeper = role({ name: 'keeper', title: 'Keeper', step: 'after', source: 'built-in' })
-    const named = role({ name: 'librarian', title: 'Librarian', step: null, source: 'built-in' })
-    expect(stepIsOn([worker, keeper], { keeper: true }, 'after')).toBe(true)
-    expect(stepIsOn([worker, named], { librarian: true }, 'after')).toBe(false)
   })
 })
 

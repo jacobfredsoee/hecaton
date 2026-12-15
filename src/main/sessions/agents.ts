@@ -1301,7 +1301,9 @@ export class AgentService {
               autoMerge: pair.autoMerge && pair.approver !== 'you',
               held: pair.attention !== null,
               merging: pair.merge?.merging === true,
-              merged: pair.status === 'merged'
+              merged: pair.status === 'merged',
+              // The merge waits for the after step (#217).
+              hold: pair.merge?.hold ?? null
             }
           : null
     })

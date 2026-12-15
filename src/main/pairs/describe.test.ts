@@ -704,3 +704,143 @@ describe('describePair', () => {
     })
   })
 })
+
+// #217: the after step. A made-up name at after: nothing passes by being called librarian.
+describe('describePair: the after step (#217)', () => {
+  const heron = (change: Partial<DescribeAgent> = {}): DescribeAgent => ({
+    id: 'heron-1',
+    role: 'heron',
+    step: 'after',
+    startedAt: null,
+    session: null,
+    ...change
+  })
+  const open: Gate[] = [
+    { name: 'approved', label: 'Approved', open: true, reason: 'Open.' },
+    { name: 'checks', label: 'Checks', open: true, reason: 'Open.' }
+  ]
+  const hold = { role: 'heron', reason: 'Waiting for the heron.' }
+  const merge = (change: Partial<DescribeMerge> = {}): DescribeMerge => ({
+    gates: open,
+    autoMerge: true,
+    held: false,
+    merging: false,
+    merged: false,
+    hold,
+    ...change
+  })
+  function signedOff(): TeamEvent[] {
+    return [
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting'),
+      report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }),
+      report('reviewer-1', 'waiting'),
+      app('handoff-delivered', { source: 'reviewer-1 verdict x', to: 'worker-1' }),
+      report('worker-1', 'signed-off', { pr: 12 })
+    ]
+  }
+  const labels = (d: ReturnType<typeof describePair>) => d.agents.map((agent) => agent.label)
+
+  it('waits for the agent at after, by its role, while the merge is held', () => {
+    const d = describePair({
+      now: NOW,
+      agents: [...agents(), heron()],
+      events: signedOff(),
+      maxRounds: 3,
+      merge: merge()
+    })
+    expect(d).toMatchObject({ phase: 'approved', label: 'approved, waiting for heron' })
+    expect(labels(d)).toEqual([
+      'approved, waiting for heron',
+      'approved, waiting for heron',
+      'not started'
+    ])
+    // Never "merging" while it is held, even with auto-merge on.
+    expect(
+      labels(
+        describePair({
+          now: NOW,
+          agents: agents(),
+          events: signedOff(),
+          maxRounds: 3,
+          merge: merge({ hold: null })
+        })
+      )
+    ).toEqual(['merging', 'merging'])
+  })
+
+  it('names the hold after the closed gates', () => {
+    const closed: Gate[] = [
+      open[0] as Gate,
+      { name: 'checks', label: 'Checks', open: false, reason: 'Running.', waitingFor: ['checks'] }
+    ]
+    const d = describePair({
+      now: NOW,
+      agents: [...agents(), heron()],
+      events: signedOff(),
+      maxRounds: 3,
+      merge: merge({ gates: closed })
+    })
+    expect(d.label).toBe('approved, waiting for checks and heron')
+  })
+
+  it('shows its reports in the history, with the app starting it', () => {
+    const events = [
+      ...signedOff(),
+      app('after-step-started', { agent: 'heron-1', pr: 12 }),
+      report('heron-1', 'filing'),
+      report('heron-1', 'nothing-to-file')
+    ]
+    const d = describePair({
+      now: NOW,
+      agents: [...agents(), heron({ startedAt: STARTED, session: busy })],
+      events,
+      maxRounds: 3
+    })
+    expect(d.timeline.slice(-3).map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'After step started'],
+      ['heron-1', 'started on the wiki'],
+      ['heron-1', 'found nothing to file']
+    ])
+    expect(d.rejected).toBe(0)
+  })
+
+  it('says working while it files, and idle once it found nothing to file', () => {
+    const filing = [...signedOff(), report('heron-1', 'filing')]
+    const agentsNow = [...agents(), heron({ startedAt: STARTED, session: idle })]
+    expect(
+      describePair({ now: NOW, agents: agentsNow, events: filing, maxRounds: 3 }).agents[2]?.label
+    ).toBe('working')
+    const nothing = [...filing, report('heron-1', 'nothing-to-file')]
+    expect(
+      describePair({ now: NOW, agents: agentsNow, events: nothing, maxRounds: 3 }).agents[2]?.label
+    ).toBe('idle')
+  })
+
+  it('puts the pair back in review on its push, and the reviewer waits for it, with no new round', () => {
+    const events = [
+      ...signedOff(),
+      report('heron-1', 'filing'),
+      report('heron-1', 'pr-updated', { pr: 12, sha: 'ccc3333' }),
+      report('heron-1', 'waiting'),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'ccc3333' }),
+      report('reviewer-1', 'waiting')
+    ]
+    const d = describePair({
+      now: NOW,
+      agents: [...agents(), heron({ startedAt: STARTED, session: idle })],
+      events: events.slice(0, -2),
+      maxRounds: 3
+    })
+    expect(d).toMatchObject({ phase: 'in review', round: { current: 1, max: 3 } })
+    expect(d.agents[2]?.label).toBe('waiting for reviewer')
+    const asked = describePair({
+      now: NOW,
+      agents: [...agents(), heron({ startedAt: STARTED, session: idle })],
+      events,
+      maxRounds: 3
+    })
+    expect(asked).toMatchObject({ phase: 'changes requested', round: { current: 2, max: 3 } })
+    expect(asked.agents[1]?.label).toBe('waiting for heron')
+  })
+})

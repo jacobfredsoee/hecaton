@@ -252,11 +252,25 @@ export interface Gate {
 }
 
 /**
+ * The merge waiting for the after step (#217): from Start until each agent at
+ * that step has reported its push or that it found nothing to file. Not a
+ * gate: it has no switch of its own, since the role's switch at Start decides
+ * whether a team has the step.
+ */
+export interface MergeHold {
+  /** The role it waits for, as the badges name it after "waiting for": `librarian`. */
+  role: string
+  /** What the strip says next to Merge: `Waiting for the librarian.` */
+  reason: string
+}
+
+/**
  * A pair whose pull request cannot merge while every agent is idle and nobody
- * acts on it (#88): the gate that holds it, with its reason.
+ * acts on it (#88): the gate that holds it, with its reason, or the after
+ * step's hold (#217), which the stuck rule reads like a closed gate.
  */
 export interface PairStuck {
-  gate: GateName
+  gate: GateName | 'after-step'
   label: string
   reason: string
   /** Since when nobody has acted on it, in milliseconds. */
@@ -280,6 +294,8 @@ export interface MergeView {
   } | null
   /** The gates the project has on, in order (#197): a gate that is off is not in the list. */
   gates: Gate[]
+  /** Set while the merge waits for the after step (#217), for the button and auto-merge alike. */
+  hold?: MergeHold
   /** Why the last automatic merge did not go through, when GitHub refused it. */
   autoMergeProblem?: string
   /** Set while the app is merging the pull request, from the button or auto-merge (#89). */
