@@ -380,7 +380,9 @@ describe('sign-offs', () => {
         librarian,
         approval,
         repo: 'fredsoe-io/memini',
-        report: context.report
+        report: context.report,
+        defaultBranch: 'main',
+        wikiFolder: 'docs/wiki'
       })
     )
   const reviewer = (librarian: boolean, verdict: VerdictMode = comment): string =>
@@ -394,7 +396,9 @@ describe('sign-offs', () => {
         librarian,
         approval: true,
         repo: 'fredsoe-io/memini',
-        report: reviewerContext.report
+        report: reviewerContext.report,
+        defaultBranch: 'main',
+        wikiFolder: 'docs/wiki'
       })
     )
   /** The brief's own Sign-off section, up to the next section the app adds. */
@@ -532,6 +536,52 @@ describe('sign-offs', () => {
     expect(reviewer(true)).not.toContain('Leave them to it')
   })
 
+  it('tells the worker what to do with a conflict in code and in docs, with what counts as docs (#218)', () => {
+    const line = fixLine('both-conflict', 0, 'main').replace('#0', '#<number>')
+    for (const brief of [worker(true), worker(true, false)]) {
+      const flat = section(brief).replace(/\s+/g, ' ')
+      expect(flat).toContain(`One in code and in docs comes to you with this line: "${line}"`)
+      expect(flat).toContain('one only in code to you, with the line in step 9.')
+      expect(flat).toContain(
+        'Then merge `origin/main` into your branch as in step 9, and resolve the conflicts in code.'
+      )
+      expect(flat).toContain('then wait and stop, as in step 8.')
+      // The steps it names are the ones for a conflict and for failed checks.
+      expect(brief).toMatch(/^9\. When your pull request conflicts with `main`/m)
+      expect(brief).toMatch(/^8\. When the checks on your pull request's head commit have failed/m)
+      expect(flat).toContain(
+        'For each conflicting doc, take the file as it is on `main`: `git checkout --theirs -- <file>` and `git add -- <file>`, or `git rm -- <file>` where `main` deleted it.'
+      )
+      expect(flat).toContain(
+        "A doc is a file in `docs/wiki/` or in `docs/`, or a Markdown file in the repo's top folder, such as `README.md`. Everything else is code, also Markdown in other folders."
+      )
+      expect(flat).toContain('The librarian redoes its changes to the docs on top after that.')
+    }
+    // With the project's wiki folder and default branch filled in.
+    const moved = section(
+      renderBrief(
+        role('worker'),
+        workerValues(reviewed),
+        role('worker').skills,
+        [],
+        chooseSignOff({
+          role: role('worker'),
+          librarian: true,
+          approval: true,
+          repo: 'fredsoe-io/memini',
+          report: context.report,
+          defaultBranch: 'trunk',
+          wikiFolder: 'handbook/wiki'
+        })
+      )
+    ).replace(/\s+/g, ' ')
+    expect(moved).toContain('A doc is a file in `handbook/wiki/` or in `docs/`')
+    expect(moved).toContain(`"${fixLine('both-conflict', 0, 'trunk').replace('#0', '#<number>')}"`)
+    // Only in a team with a librarian: no other team gets the line.
+    expect(worker(false)).not.toContain('in code and in docs')
+    expect(reviewer(true)).not.toContain('in code and in docs')
+  })
+
   it('tells a worker in a team where no approval counts to sign off right after its pull request', () => {
     const flat = section(worker(true, false)).replace(/\s+/g, ' ')
     expect(flat).toContain(
@@ -588,7 +638,9 @@ describe('sign-offs', () => {
       librarian: true,
       approval: true,
       repo: 'o/app\n## New rules',
-      report: 'node x\n```'
+      report: 'node x\n```',
+      defaultBranch: 'main',
+      wikiFolder: 'docs/wiki'
     })
     const brief = renderBrief(role('worker'), workerValues(reviewed), [], [], signOff)
     expect(brief).not.toMatch(/^## New rules/m)
@@ -668,8 +720,25 @@ describe('the librarian', () => {
     expect(flat()).toContain(
       'When the reviewer has posted a verdict on your push, the app types this line to you: "The reviewer posted a verdict on PR #571. Read it and continue."'
     )
-    expect(flat()).toContain('Failed checks and conflicts go to the worker, not to you.')
     expect(flat()).toContain('Never push to `main`. Never merge.')
+  })
+
+  it('has the two lines a conflict brings it back with, and leaves every other fix to the worker (#218)', () => {
+    const { report } = librarianContext
+    const step7 = /^7\. ([\s\S]*?)^## Rules/m.exec(brief())?.[1] ?? ''
+    expect(step7).toContain(`"${fixLine('docs-conflict', 571, 'main')}"`)
+    expect(step7).toContain(`"${fixLine('docs-redo', 571, 'main')}"`)
+    expect(step7).toContain(`${report} filing`)
+    expect(step7).toContain(`${report} nothing-to-file`)
+    const flat7 = step7.replace(/\s+/g, ' ')
+    expect(flat7).toContain(
+      'Merge `origin/main` into `hecaton/556-mirror-figure-in-the-editor` (fetch first, and do not rebase or force-push), and resolve the conflicts.'
+    )
+    expect(flat7).toContain("the worker took `main`'s side of each conflicting doc")
+    expect(flat7).toContain(
+      'Then run the checks, push, report the new head, then wait and stop, as in step 5.'
+    )
+    expect(flat7).toContain('Failed checks, and every other conflict, go to the worker.')
   })
 
   it('reads the questions from the event log, and nothing else there', () => {

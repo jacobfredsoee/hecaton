@@ -269,18 +269,33 @@ export function plannedLine(
 }
 
 /**
- * The fixed line typed to the agent that reported the pull request when its
- * head cannot merge (#88): its checks failed, or it conflicts with the
- * default branch. Nothing in it comes from GitHub or from another agent.
+ * The fixes the app asks for when the head cannot merge (#88): its checks
+ * failed, or it conflicts with the default branch. A conflict is worded by
+ * who wrote the conflicting files (#218): `conflict` in code, or any
+ * conflict before the librarian has pushed, to the worker; `docs-conflict`
+ * to the librarian; `both-conflict` to the worker; and `docs-redo` to the
+ * librarian once the worker's push for a conflict in both is approved.
  */
-export function fixLine(
-  kind: 'checks-failed' | 'conflict',
-  pr: number,
-  defaultBranch: string
-): string {
-  return kind === 'checks-failed'
-    ? `Checks failed on PR #${pr}. Read them and fix.`
-    : `PR #${pr} conflicts with ${defaultBranch}. Update your branch and push.`
+export type FixKind = 'checks-failed' | 'conflict' | 'docs-conflict' | 'both-conflict' | 'docs-redo'
+
+/**
+ * The fixed line typed for a fix the app asks for. Nothing in it comes from
+ * GitHub or from another agent, and it names no file: the agent finds the
+ * files with git.
+ */
+export function fixLine(kind: FixKind, pr: number, defaultBranch: string): string {
+  switch (kind) {
+    case 'checks-failed':
+      return `Checks failed on PR #${pr}. Read them and fix.`
+    case 'conflict':
+      return `PR #${pr} conflicts with ${defaultBranch}. Update your branch and push.`
+    case 'docs-conflict':
+      return `PR #${pr} conflicts with ${defaultBranch} in the docs. Update the branch and push.`
+    case 'both-conflict':
+      return `PR #${pr} conflicts with ${defaultBranch} in code and in docs. Update your branch, take ${defaultBranch}'s side of the docs, and push.`
+    case 'docs-redo':
+      return `PR #${pr} was updated from ${defaultBranch}, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push.`
+  }
 }
 
 /** Writes a filled-in brief for `--append-system-prompt-file`. Readable by you only. */

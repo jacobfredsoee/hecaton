@@ -12,6 +12,8 @@ function input(step: Step | null, change: Partial<SignOffInput> = {}): SignOffIn
     approval: true,
     repo: 'o/app',
     report: REPORT,
+    defaultBranch: 'trunk',
+    wikiFolder: 'handbook',
     ...change
   }
 }
@@ -23,7 +25,9 @@ describe('chooseSignOff (#215)', () => {
       role: 'zebra',
       when: 'approved',
       repo: 'o/app',
-      report: REPORT
+      report: REPORT,
+      defaultBranch: 'trunk',
+      wikiFolder: 'handbook'
     })
   })
 

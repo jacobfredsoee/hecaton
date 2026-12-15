@@ -2,7 +2,9 @@
 // approved pull request for the librarian. Only a project with a role at the
 // after step on asks for them, and only of the roles at build and review.
 // Pure, and decided from role facts, never from a role's name. `render.ts`
-// writes the Sign-off section of a brief from what this decides.
+// writes the Sign-off section of a brief from what this decides. The role at
+// build's section also says what to do with a conflict in code and in docs
+// (#218), which only a team with a librarian hands off.
 
 import type { RoleFacts } from './format'
 
@@ -38,6 +40,10 @@ export type SignOff =
       repo: string
       /** The agent's report command line. */
       report: string
+      /** The repo's default branch, whose side of the docs it takes in a conflict in both (#218). */
+      defaultBranch: string
+      /** The project's wiki folder in the repo, such as `docs/wiki`: its files are docs (#218). */
+      wikiFolder: string
     }
 
 export interface SignOffInput {
@@ -48,6 +54,8 @@ export interface SignOffInput {
   approval: boolean
   repo: string
   report: string
+  defaultBranch: string
+  wikiFolder: string
 }
 
 /** The sign-off an agent's brief asks for, or null for none. */
@@ -60,6 +68,8 @@ export function chooseSignOff(input: SignOffInput): SignOff | null {
     role: input.role.name,
     when: input.approval ? 'approved' : 'pr-reported',
     repo: input.repo,
-    report: input.report
+    report: input.report,
+    defaultBranch: input.defaultBranch,
+    wikiFolder: input.wikiFolder
   }
 }

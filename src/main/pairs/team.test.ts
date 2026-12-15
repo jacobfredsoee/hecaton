@@ -82,6 +82,8 @@ function state(change: Partial<TeamState>): TeamState {
     defaultBranch: 'main',
     head: null,
     gateSwitches: ALL_GATES_ON,
+    wikiFolder: 'docs/wiki',
+    trialMerge: null,
     issueKey: 'fredsoe-io/app#3',
     beforeStepOn: false,
     ...change
@@ -628,6 +630,7 @@ describe('decideTeam: a team with no role at review (#198)', () => {
         after: null,
         deliver: [],
         lookUpPullRequest: false,
+        lookUpConflict: false,
         attention: null,
         reported: 12,
         plan: null
@@ -650,7 +653,8 @@ describe('decideTeam: a team with no role at review (#198)', () => {
         source: `app conflict 12 ${SHA1}`,
         to: 'zebra-1',
         sessionId: 'z1',
-        line: 'PR #12 conflicts with main. Update your branch and push.'
+        line: 'PR #12 conflicts with main. Update your branch and push.',
+        conflict: 'code'
       }
     ])
     const after = [
@@ -827,7 +831,7 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
     ])
   })
 
-  it('hands failed checks and a conflict on its head to the agent that reported the pull request', () => {
+  it('hands failed checks, and a conflict in code, on its head to the agent that reported the pull request', () => {
     clock = 0
     const events = [openedBy(), push('heron-1', SHA2)]
     events.push(delivered(events[1], 'owl-1'))
@@ -840,17 +844,24 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
       checksFailed: true,
       conflicting: true
     }
-    const conflict = decideTeam(state({ agents: team, events, head }))
+    // The heron, at after, pushed: which files conflict decides whose it is (#218).
+    expect(decideTeam(state({ agents: team, events, head }))).toMatchObject({
+      lookUpConflict: true,
+      deliver: []
+    })
+    const trialMerge = { sha: SHA2, files: ['src/app.ts'] }
+    const conflict = decideTeam(state({ agents: team, events, head, trialMerge }))
     expect(conflict.deliver).toEqual([
       {
         source: `app conflict 12 ${SHA2}`,
         to: 'otter-1',
         sessionId: 'o1',
-        line: 'PR #12 conflicts with main. Update your branch and push.'
+        line: 'PR #12 conflicts with main. Update your branch and push.',
+        conflict: 'code'
       }
     ])
     events.push(app('handoff-delivered', { source: conflict.deliver[0]?.source, to: 'otter-1' }))
-    expect(decideTeam(state({ agents: team, events, head })).deliver).toEqual([
+    expect(decideTeam(state({ agents: team, events, head, trialMerge })).deliver).toEqual([
       {
         source: `app checks-failed 12 ${SHA2}`,
         to: 'otter-1',
@@ -1061,6 +1072,297 @@ describe('decideTeam: the after step (#217)', () => {
     expect(
       decideTeam(state({ agents: [otter, owl, resting], events, head: failing })).deliver
     ).toMatchObject([{ to: 'otter-1', line: 'Checks failed on PR #12. Read them and fix.' }])
+  })
+})
+
+describe('decideTeam: a conflict goes to the role that wrote the conflicting files (#218)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const SHA3 = 'ccc3333333333333333333333333333333333333'
+  const SHA4 = 'ddd4444444444444444444444444444444444444'
+  // Made-up names: the otter builds, the owl reviews, the heron files at after.
+  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
+  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
+  const heron = reviewer({
+    id: 'heron-1',
+    role: 'heron',
+    step: 'after',
+    approvalCounts: false,
+    sessionId: 'h1',
+    startedAt: T0 + 2500,
+    session: idle
+  })
+  const team = [otter, owl, heron]
+  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
+    number: 12,
+    open: true,
+    sha: SHA2,
+    checksFailed: false,
+    conflicting: true,
+    ...change
+  })
+  const source = (event: TeamEvent | undefined) =>
+    event?.kind === 'agent' ? `${event.line.agent} ${event.line.type} ${event.line.time}` : ''
+  const delivered = (from: string, to: string, fields: Record<string, unknown> = {}) =>
+    app('handoff-delivered', { source: from, to, ...fields })
+  /** A push by an agent, handed to the owl. */
+  function push(events: TeamEvent[], agent: string, sha: string): void {
+    events.push(report(agent, 'pr-updated', { pr: 12, sha }))
+    events.push(delivered(source(events.at(-1)), 'owl-1'))
+  }
+  /** A verdict by the owl, handed to the agent that pushed the head. */
+  function review(events: TeamEvent[], sha: string, to: string, verdict = 'approve'): void {
+    events.push(report('owl-1', 'verdict', { verdict, sha }))
+    events.push(delivered(source(events.at(-1)), to))
+  }
+  /** Approved and signed off on SHA1; the heron then pushed SHA2, which the owl approved. */
+  function filed(): TeamEvent[] {
+    clock = 0
+    const events = [report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+    review(events, SHA1, 'otter-1')
+    events.push(report('otter-1', 'signed-off', { pr: 12 }))
+    events.push(app('after-step-started', { agent: 'heron-1', pr: 12 }))
+    events.push(report('heron-1', 'filing'))
+    push(events, 'heron-1', SHA2)
+    review(events, SHA2, 'heron-1')
+    return events
+  }
+  const found = (files: string[], sha = SHA2) => ({ sha, files })
+  const run = (change: Partial<TeamState>) =>
+    decideTeam(state({ agents: team, events: filed(), head: head(), ...change }))
+  const lines = (d: { deliver: Handoff[] }) =>
+    d.deliver.map(({ to, line, conflict, why }) => ({ to, line, conflict, why }))
+
+  it('hands every conflict to the worker before the agent at after has pushed, with no trial merge', () => {
+    clock = 0
+    const events = [report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+    review(events, SHA1, 'otter-1')
+    const d = decideTeam(
+      state({
+        agents: team,
+        events,
+        head: head({ sha: SHA1 }),
+        trialMerge: found(['docs/wiki/pairs.md'], SHA1)
+      })
+    )
+    expect(d.lookUpConflict).toBe(false)
+    expect(lines(d)).toEqual([
+      {
+        to: 'otter-1',
+        line: 'PR #12 conflicts with main. Update your branch and push.',
+        conflict: 'code',
+        why: undefined
+      }
+    ])
+  })
+
+  it('asks for the trial merge of the head once the agent at after has pushed', () => {
+    expect(run({})).toMatchObject({ lookUpConflict: true, deliver: [] })
+    // One of another head does not count.
+    expect(run({ trialMerge: found(['src/team.ts'], SHA1) })).toMatchObject({
+      lookUpConflict: true,
+      deliver: []
+    })
+    expect(run({ trialMerge: found(['src/team.ts']) }).lookUpConflict).toBe(false)
+  })
+
+  it('hands a conflict in the docs alone to the agent at after, and the worker gets no line', () => {
+    const d = run({
+      trialMerge: found(['docs/wiki/pairs.md', 'README.md']),
+      defaultBranch: 'trunk'
+    })
+    expect(d.deliver).toEqual([
+      {
+        source: `app conflict 12 ${SHA2}`,
+        to: 'heron-1',
+        sessionId: 'h1',
+        line: 'PR #12 conflicts with trunk in the docs. Update the branch and push.',
+        conflict: 'docs'
+      }
+    ])
+  })
+
+  it('reads the docs by the wiki folder the project has', () => {
+    const moved = found(['handbook/wiki/pairs.md'])
+    expect(lines(run({ trialMerge: moved, wikiFolder: 'handbook/wiki' }))[0]?.conflict).toBe('docs')
+    expect(lines(run({ trialMerge: moved }))[0]?.conflict).toBe('code')
+  })
+
+  it("hands a conflict in code alone to the worker with today's line", () => {
+    expect(lines(run({ trialMerge: found(['src/team.ts', 'resources/roles/worker.md']) }))).toEqual(
+      [
+        {
+          to: 'otter-1',
+          line: 'PR #12 conflicts with main. Update your branch and push.',
+          conflict: 'code',
+          why: undefined
+        }
+      ]
+    )
+  })
+
+  it('hands a conflict in both to the worker with the line that says so', () => {
+    expect(lines(run({ trialMerge: found(['docs/wiki/pairs.md', 'src/team.ts']) }))).toEqual([
+      {
+        to: 'otter-1',
+        line: "PR #12 conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push.",
+        conflict: 'both',
+        why: undefined
+      }
+    ])
+  })
+
+  it("tells the worker with today's line, and why, when the files cannot be worked out", () => {
+    const usual = 'PR #12 conflicts with main. Update your branch and push.'
+    expect(lines(run({ trialMerge: { sha: SHA2, error: 'git is too old' } }))).toEqual([
+      {
+        to: 'otter-1',
+        line: usual,
+        conflict: 'code',
+        why: 'The trial merge could not be done: git is too old'
+      }
+    ])
+    expect(lines(run({ trialMerge: found([]) }))).toEqual([
+      {
+        to: 'otter-1',
+        line: usual,
+        conflict: 'code',
+        why: 'The trial merge found no conflict, but GitHub shows one.'
+      }
+    ])
+  })
+
+  it('hands it off once per head commit, whoever it went to', () => {
+    const events = filed()
+    const docs = found(['docs/wiki/pairs.md'])
+    const d = decideTeam(state({ agents: team, events, head: head(), trialMerge: docs }))
+    events.push(delivered(d.deliver[0]?.source ?? '', 'heron-1', { conflict: 'docs' }))
+    // Asked again, for example after a restart once the default branch moved on.
+    const again = { agents: team, events, head: head(), trialMerge: found(['src/team.ts']) }
+    expect(decideTeam(state(again))).toMatchObject({ deliver: [], lookUpConflict: false })
+    // The heron's push of its fix conflicts again: a new head, a new hand-off.
+    push(events, 'heron-1', SHA3)
+    review(events, SHA3, 'heron-1')
+    expect(decideTeam(state({ ...again, head: head({ sha: SHA3 }) })).lookUpConflict).toBe(true)
+  })
+
+  it('asks for nothing while an agent works, the worker included', () => {
+    const trialMerge = found(['docs/wiki/pairs.md'])
+    for (const agents of [
+      [otter, owl, { ...heron, session: busy }],
+      [otter, { ...owl, session: busy }, heron],
+      // The docs line would go to the heron, into the checkout the otter works in.
+      [{ ...otter, session: busy }, owl, heron],
+      [{ ...otter, session: { status: 'waiting' } }, owl, heron]
+    ]) {
+      expect(run({ agents, trialMerge })).toMatchObject({ deliver: [], lookUpConflict: false })
+      expect(run({ agents })).toMatchObject({ deliver: [], lookUpConflict: false })
+    }
+    // Nor before the agents at review have given their verdict on the head.
+    const events = filed().slice(0, -2)
+    expect(decideTeam(state({ agents: team, events, head: head(), trialMerge }))).toMatchObject({
+      deliver: [],
+      lookUpConflict: false
+    })
+  })
+
+  it('hands off no failed checks while a conflict on the same head is to be handed off', () => {
+    const failing = head({ checksFailed: true })
+    const docs = found(['docs/wiki/pairs.md'])
+    expect(lines(run({ head: failing, trialMerge: docs })).map(({ to }) => to)).toEqual(['heron-1'])
+    expect(run({ head: failing }).deliver).toEqual([])
+  })
+
+  describe('the redo after a conflict in both', () => {
+    const REDO =
+      'PR #12 was updated from main, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push.'
+    /** The conflict in both on SHA2, handed to the otter, which pushed SHA3. */
+    function both(): TeamEvent[] {
+      const events = filed()
+      events.push(delivered(`app conflict 12 ${SHA2}`, 'otter-1', { conflict: 'both' }))
+      push(events, 'otter-1', SHA3)
+      return events
+    }
+    const decide = (events: TeamEvent[], change: Partial<TeamState> = {}) =>
+      decideTeam(
+        state({ agents: team, events, head: head({ sha: SHA3, conflicting: false }), ...change })
+      )
+    const redo = (d: { deliver: Handoff[] }) =>
+      d.deliver.filter(({ source }) => source.startsWith('app docs-redo'))
+
+    it("is handed to the agent at after once the worker's push is approved", () => {
+      const events = both()
+      expect(redo(decide(events))).toEqual([])
+      review(events, SHA3, 'otter-1')
+      expect(redo(decide(events))).toEqual([
+        {
+          source: `app docs-redo 12 ${SHA2}`,
+          to: 'heron-1',
+          sessionId: 'h1',
+          line: REDO
+        }
+      ])
+      events.push(delivered(`app docs-redo 12 ${SHA2}`, 'heron-1'))
+      expect(redo(decide(events))).toEqual([])
+    })
+
+    it('waits through a round of changes, for the approval of the head last pushed', () => {
+      const events = both()
+      review(events, SHA3, 'otter-1', 'request-changes')
+      expect(redo(decide(events))).toEqual([])
+      push(events, 'otter-1', SHA4)
+      expect(redo(decide(events, { head: head({ sha: SHA4, conflicting: false }) }))).toEqual([])
+      review(events, SHA4, 'otter-1')
+      expect(
+        redo(decide(events, { head: head({ sha: SHA4, conflicting: false }) })).map(({ to }) => to)
+      ).toEqual(['heron-1'])
+    })
+
+    it('waits until the worker was told of the approval, and while anything is to fix or anyone works', () => {
+      const events = both()
+      events.push(report('owl-1', 'verdict', { verdict: 'approve', sha: SHA3 }))
+      // The verdict goes to the otter first; the redo waits for its turn.
+      const told = decide(events)
+      expect(told.deliver.map(({ to }) => to)).toEqual(['otter-1'])
+      events.push(delivered(source(events.at(-1)), 'otter-1'))
+      expect(redo(decide(events))).toHaveLength(1)
+      for (const change of [
+        { head: head({ sha: SHA3, conflicting: true }), trialMerge: found(['src/a.ts'], SHA3) },
+        { head: head({ sha: SHA3, conflicting: false, checksFailed: true }) },
+        { agents: [{ ...otter, session: busy }, owl, heron] },
+        { head: head({ sha: SHA3, conflicting: false, open: false }) }
+      ]) {
+        expect(redo(decide(events, change))).toEqual([])
+      }
+    })
+
+    it('is not owed once the agent at after has reported again', () => {
+      const events = both()
+      review(events, SHA3, 'otter-1')
+      events.push(report('heron-1', 'nothing-to-file'))
+      expect(redo(decide(events))).toEqual([])
+    })
+
+    it('comes once the worker has pushed, in a team where no approval counts', () => {
+      clock = 0
+      const events = [report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+      events.push(report('otter-1', 'signed-off', { pr: 12 }))
+      events.push(report('heron-1', 'pr-updated', { pr: 12, sha: SHA2 }))
+      events.push(delivered(`app conflict 12 ${SHA2}`, 'otter-1', { conflict: 'both' }))
+      const pair = [otter, heron]
+      const decidePair = () =>
+        decideTeam(state({ agents: pair, events, head: head({ sha: SHA3, conflicting: false }) }))
+      expect(redo(decidePair())).toEqual([])
+      events.push(report('otter-1', 'pr-updated', { pr: 12, sha: SHA3 }))
+      expect(redo(decidePair()).map(({ to, line }) => [to, line])).toEqual([['heron-1', REDO]])
+    })
+
+    it('is owed from the log alone, so a restart keeps it', () => {
+      const events = both()
+      review(events, SHA3, 'otter-1')
+      // The same log read again, with nothing in memory.
+      expect(redo(decide([...events]))).toHaveLength(1)
+    })
   })
 })
 

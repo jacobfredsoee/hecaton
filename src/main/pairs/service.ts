@@ -5,7 +5,8 @@
 // failed with the reason. Each run then moves every running team on, as
 // decideTeam() says: starting the agents at the review step once the pull
 // request is confirmed, the agents at the after step once it is approved and
-// signed off (#217), and delivering hand-offs. Last, queued pairs start
+// signed off (#217), and delivering hand-offs, with the trial merge that says
+// who a conflict goes to (#218). Last, queued pairs start
 // while there are free places (#100), and pairs waiting for their blockers
 // move on, or leave the queue, as those blockers close or lose their pair
 // (#117). A team that clarifies its issue (#206) is one planner with no
@@ -33,6 +34,7 @@ import type {
 } from '../../shared/pairs'
 import type { GateSwitches, ProjectSettings, Repo } from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
+import type { TrialMerge } from '../checkouts/trial-merge'
 import { reportAllowRule, reportCommandLine, type ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
@@ -106,6 +108,12 @@ export interface PairServiceOptions {
   paths: AppPaths
   runner: SessionRunner
   slots(projectId: string): SlotManager
+  /**
+   * Which files a pull request's head conflicts in with the default branch
+   * on origin (#218), worked out in the repo's own folder without touching a
+   * checkout: `trialMerge` in checkouts/trial-merge.ts.
+   */
+  trialMerge(repoPath: string, defaultBranch: string, head: string): Promise<TrialMerge>
   roles(): LoadedRole[]
   project(
     projectId: string
@@ -239,6 +247,8 @@ export class PairService {
   private readonly activeAt = new Map<string, number>()
   /** Per pair: its pull request's head commit, and when the app first saw it. */
   private readonly headsSeen = new Map<string, { sha: string; at: number }>()
+  /** Per pair: what the trial merge of a head commit found (#218), once per head commit. */
+  private readonly trialMerges = new Map<string, NonNullable<TeamState['trialMerge']>>()
   /** Per pair: when auto-merge last tried and GitHub refused. */
   private readonly autoMergeFailedAt = new Map<string, number>()
   /** Per repo: its default branch pipeline, and when it was read. */
@@ -872,7 +882,8 @@ export class PairService {
           this.signOff(
             roleFile,
             assignment.roles.map((member) => member.role),
-            { repo, report }
+            { repo, report },
+            wikiFolderOf(project.settings)
           )
         )
         const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
@@ -1114,6 +1125,18 @@ export class PairService {
       state = { ...state, head }
       decision = decideTeam(state)
     }
+    // Who a conflict goes to (#218): the trial merge of the head, once per head commit.
+    if (decision.lookUpConflict && head) {
+      const key = `${projectId} ${record.id}`
+      const result = await this.options
+        .trialMerge(record.repo.path, record.repo.defaultBranch, head.sha)
+        .catch((error: unknown) => ({
+          error: error instanceof Error ? error.message : String(error)
+        }))
+      this.trialMerges.set(key, { sha: head.sha, ...result })
+      state = { ...state, trialMerge: this.trialMerges.get(key) ?? null }
+      decision = decideTeam(state)
+    }
 
     let attention = decision.attention
     const log = this.options.paths.eventLog(projectId, record.id)
@@ -1190,10 +1213,18 @@ export class PairService {
       if (result !== 'typed') continue
       this.typed.add(key)
       this.activeAt.set(`${projectId} ${record.id}`, now)
+      // Why the files of a conflict could not be worked out goes to the app's log (#218).
+      if (handoff.why) {
+        console.warn(
+          `${record.issueKey}: ${handoff.why} ${handoff.to} was told with the usual line.`
+        )
+      }
       await appendAppEvent(log, 'handoff-delivered', {
         source: handoff.source,
         to: handoff.to,
-        text: handoff.line
+        text: handoff.line,
+        ...(handoff.conflict ? { conflict: handoff.conflict } : {}),
+        ...(handoff.why ? { why: handoff.why } : {})
       })
     }
 
@@ -1447,7 +1478,8 @@ export class PairService {
     const signOff = this.signOff(
       roleFile,
       record.agents.map((member) => member.role),
-      context
+      context,
+      wikiFolderOf(project.settings)
     )
     await writeBrief(
       briefFile,
@@ -1957,6 +1989,8 @@ export class PairService {
       head: this.merges.get(`${projectId} ${record.id}`)?.head ?? null,
       // Read on every run, so a switch applies at once, also to a running pair (#197).
       gateSwitches: project.settings.gates,
+      wikiFolder: wikiFolderOf(project.settings),
+      trialMerge: this.trialMerges.get(`${projectId} ${record.id}`) ?? null,
       issueKey: record.issueKey,
       // As the project has it now: switching it on at the round limit starts the round (#207).
       beforeStepOn: clarifyRole(roles, project.settings.rolesOn) !== null
@@ -2230,7 +2264,8 @@ export class PairService {
         this.signOff(
           roleFile,
           current.agents.map((member) => member.role),
-          { repo: record.repo, report }
+          { repo: record.repo, report },
+          wikiFolderOf(project.settings)
         )
       )
       const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
@@ -2369,7 +2404,8 @@ export class PairService {
   private signOff(
     role: LoadedRole,
     team: readonly string[],
-    context: { repo: { owner: string; name: string }; report: string }
+    context: { repo: { owner: string; name: string; defaultBranch: string }; report: string },
+    wikiFolder: string
   ): SignOff | null {
     const roles = this.options.roles()
     const facts = (name: string) => roles.find((candidate) => candidate.name === name)
@@ -2378,7 +2414,9 @@ export class PairService {
       librarian: team.some((name) => facts(name)?.step === 'after'),
       approval: team.some((name) => facts(name)?.approvalCounts === true),
       repo: `${context.repo.owner}/${context.repo.name}`,
-      report: context.report
+      report: context.report,
+      defaultBranch: context.repo.defaultBranch,
+      wikiFolder
     })
   }
 

@@ -1,17 +1,18 @@
 // A pair whose pull request #12 is on GitHub as the fake `gh` shows it, with
-// its head, its checks and the default branch's latest run set by the test
-// (#88). The fake `claude` plays the agents from a script.
+// its head, its checks, whether it conflicts and the default branch's latest
+// run set by the test (#88). The fake `claude` plays the agents from a script.
 
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
+import { git } from '../test/helpers/git'
 
 export const SHA1 = 'aaa1111111111111111111111111111111111111'
 export const SHA2 = 'bbb2222222222222222222222222222222222222'
 export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
 
 export interface Step {
-  role: 'worker' | 'reviewer' | 'planner'
+  role: 'worker' | 'reviewer' | 'librarian' | 'planner'
   on: string
   reports: string[][]
 }
@@ -20,6 +21,8 @@ export interface GitHub {
   head: string
   checks: 'pending' | 'pass' | 'fail'
   main: 'success' | 'failure'
+  /** GitHub says it conflicts with the default branch. */
+  conflicting?: boolean
 }
 
 function issue(number: number, title: string) {
@@ -34,14 +37,14 @@ function issue(number: number, title: string) {
 }
 
 /** The fake `gh`'s rules for issue #3 and its pull request #12. */
-export function github({ head, checks, main }: GitHub): FakeRule[] {
+export function github({ head, checks, main, conflicting = false }: GitHub): FakeRule[] {
   const pullRequest = {
     number: 12,
     state: 'OPEN',
     headRefName: 'hecaton/3-mirror-figure',
     headRefOid: head,
     isDraft: false,
-    mergeable: 'MERGEABLE',
+    mergeable: conflicting ? 'CONFLICTING' : 'MERGEABLE',
     url: 'https://github.com/fredsoe-io/app/pull/12'
   }
   const state = { pending: 'IN_PROGRESS', pass: 'SUCCESS', fail: 'FAILURE' }[checks]
@@ -72,6 +75,34 @@ export function github({ head, checks, main }: GitHub): FakeRule[] {
       ])
     }
   ]
+}
+
+/**
+ * A real commit on `origin` that conflicts with its main in one wiki page
+ * alone (#218), as a librarian's push does once main has moved on: its id.
+ * It is pushed to a branch of its own, so the team's branch is left alone,
+ * and the app's trial merge finds it after its fetch.
+ */
+export function wikiConflict(base: string, origin: string): string {
+  const author = join(base, 'author')
+  git(base, 'clone', '--quiet', origin, author)
+  const commit = (file: string, content: string, message: string): void => {
+    mkdirSync(dirname(join(author, file)), { recursive: true })
+    writeFileSync(join(author, file), content)
+    git(author, 'add', file)
+    git(author, 'commit', '--quiet', '-m', message)
+  }
+  commit('docs/wiki/index.md', '# Wiki\n', 'A wiki')
+  git(author, 'push', '--quiet', 'origin', 'main')
+  git(author, 'checkout', '--quiet', '-b', 'librarian-push')
+  commit('docs/wiki/index.md', '# Wiki, by the librarian\n', 'The librarian files')
+  git(author, 'push', '--quiet', 'origin', 'librarian-push')
+  const head = git(author, 'rev-parse', 'HEAD')
+  git(author, 'checkout', '--quiet', 'main')
+  commit('docs/wiki/index.md', '# Wiki, on main\n', 'Main moves on')
+  commit('src/app.ts', 'export const app = 1\n', 'Code on main')
+  git(author, 'push', '--quiet', 'origin', 'main')
+  return head
 }
 
 export function script(scenario: FakeScenario, steps: Step[]): void {
