@@ -1,5 +1,5 @@
 // Pure security rules for the window. No Electron imports here, so they can be
-// unit tested and used by the build config. See docs/design.md, section 18.
+// unit tested and used by the build config. See docs/wiki/security.md.
 
 import { fileURLToPath } from 'node:url'
 

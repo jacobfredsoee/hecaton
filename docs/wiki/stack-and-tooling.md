@@ -1,0 +1,133 @@
+---
+title: Stack and tooling
+summary: The tools the app is built with, how the macOS app is packaged and installed, and how its version `1.0.<n>` is worked out from git.
+updated: 2026-12-15
+---
+
+## What it does
+
+Hecaton is an Electron app in TypeScript (decision 16, see [[decisions]]),
+built with electron-vite and packaged with electron-builder as an app for
+the Mac that builds it. Its version goes up by one on every merge to `main`,
+so you can tell which build you are running.
+
+## Where the code is
+
+- `package.json`: the scripts, the dependencies, the Node version range
+  (`engines`) and the base version. `package-lock.json` is committed.
+- `.tool-versions`: the Node version. `.npmrc`: peer dependencies are
+  installed and locked.
+- `tsconfig.base.json`, `tsconfig.node.json`, `tsconfig.web.json`:
+  TypeScript, strict.
+- `eslint.config.mjs`, `.prettierrc.yaml`, `.prettierignore`,
+  `.editorconfig`: lint and format.
+- `electron.vite.config.ts`: the build of the main process, the preload
+  script and the window, with the Content Security Policy ([[security]]) and
+  the version.
+- `vite.cli.config.mts`: the build of the agent commands ([[agent-commands]]).
+- `vitest.config.mts`, `playwright.config.ts`: the tests ([[testing]]).
+- `electron-builder.yml`: the macOS app. `build/icon.png`: its icon.
+- `scripts/install-mac.sh`: builds the latest `main` and installs it.
+- `scripts/version.mjs`: works out the version. `scripts/version.d.mts`: its
+  types. `test/version.test.ts`: its tests, against temporary repositories.
+- `src/main/env.d.ts`: declares `__APP_VERSION__`.
+- `.github/workflows/ci.yml`: runs only when started by hand (#158).
+
+## How it works
+
+| Area | Choice |
+| --- | --- |
+| App shell | Electron |
+| Language | TypeScript, strict |
+| Build | electron-vite, and Vite for the agent commands |
+| Window | React. Each part keeps its state in React hooks, from the main process's events and requests ([[architecture]]). |
+| Terminal | `@xterm/xterm` in the window, `node-pty` in the main process |
+| Markdown | `mdast-util-from-markdown` with GFM, drawn by the app's own renderer ([[security]]) |
+| Validation | zod, for what the app reads: requests from the window, its own files, the event log and `gh`'s output |
+| Tests | Vitest for unit and integration, Playwright for end-to-end ([[testing]]) |
+| Lint and format | ESLint, Prettier |
+| Packages | npm with a committed lockfile, Node pinned in `.tool-versions` |
+| Packaging | electron-builder, an app for this Mac, ad hoc signed |
+| CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run before every push |
+| Git | 2.38 or later, for the trial merge ([[checkout-slots]]) |
+
+**The macOS app.** `npm run package` builds `Hecaton.app` for the Mac's own
+processor into `dist/`: `dist/mac-arm64/` on Apple silicon, `dist/mac/` on
+Intel. It is ad hoc signed, not signed with a developer identity or
+notarised, so it runs on the Mac that built it. Four things are unpacked next
+to the app archive, `app.asar.unpacked`, so they are real files:
+
+- `out/cli/`, the agent commands. A brief's report command line runs
+  `ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`.
+- `resources/roles/`, the built-in roles, read and watched as files.
+- `resources/skills/`, the skills that ship with the app. A session with a
+  role gets
+  `--plugin-dir <app>/Contents/Resources/app.asar.unpacked/resources/skills`
+  ([[claude-code-plugins]], #202). A run from the source folder gets the
+  checkout's own `resources/skills/`.
+- `node-pty`, whose `spawn-helper` must be a real executable. Its prebuilt
+  binaries work in Electron as they are, so nothing is rebuilt.
+
+Only one Hecaton runs at a time: starting it again brings the window that is
+open to the front. The README says how to install it. `scripts/install-mac.sh`
+does it in one step: it builds a detached `origin/main` in a full clone of
+its own, in `~/Library/Caches/hecaton-build`, and swaps the app into
+`/Applications`, closing Hecaton for the swap if it is open and opening it
+again afterwards. Its sessions keep running. It does nothing when that commit
+is already installed.
+
+**The version (#142)** is `1.0.<n>`. `package.json` holds the base, `1.0.0`.
+`<n>` counts the commits on `main`'s first-parent history since the commit
+that last changed the version in `package.json`, and is added to the base's
+last number. `main` takes only squash merges, so each merge is one commit:
+the merge that set `1.0.0` is `1.0.0`, the next merge `1.0.1`.
+
+- **To change the base**, to `1.1.0` or `2.0.0`, change the version in
+  `package.json`. The count starts again from the merge that lands it. Only
+  the top-level `"version"` line counts, indented by two spaces as Prettier
+  writes it, so a `"version"` key nested deeper never resets the count.
+- **A commit on `main`**, with no changes to the files git tracks, gets
+  `1.0.<n>`. `main` is `origin/main`, or the local `main` in a repo without
+  an origin.
+- **A build off `main`**, such as a branch, a worktree or a run from source
+  with changes to tracked files, gets the version of the newest commit on
+  `main` in its history, then `-dev`: `1.0.12-dev`. The base is read at that
+  commit too, so a branch that changes the base still shows `main`'s version
+  until it is merged.
+- **No history**, such as a shallow checkout, a folder that is not a repo or
+  no `main`: the base from `package.json` with `-dev`, `1.0.0-dev`. The
+  build does not fail.
+
+`scripts/version.mjs` prints the version and nothing else. It runs in the
+build tooling, never in the app, so it runs `git` itself, with an argument
+array. `electron.vite.config.ts` gives the version to the main process as the
+build constant `__APP_VERSION__`, which `app.getInfo` returns instead of
+`app.getVersion()`, so a run from source and the end-to-end tests have it
+too. `npm run package` passes it to electron-builder
+(`-c.extraMetadata.version=...`), so the installed app's version in Finder,
+in `Info.plist` (`CFBundleShortVersionString`) and from `app.getVersion()` is
+the same number.
+
+## Decisions
+
+- Electron with TypeScript throughout (decision 16). See [[decisions]].
+- 2026-12-11 (#1): npm, not Bun, because `node-pty` is a native module that
+  must work in Electron, and the Electron tooling assumes npm.
+- 2026-12-12 (#142): the version is worked out from git when the app is
+  built, so nothing but a change of the base in `package.json` is needed.
+  Ruled out: tags, and a bot that pushes to `main`.
+- 2026-12-13 (#158): no CI on GitHub. The pre-PR checks run before every
+  push, and running them again on GitHub only used up Actions minutes. The
+  workflow stays, started by hand, and runs on Linux.
+
+## Gotchas
+
+- `scripts/install-mac.sh` builds `origin/main` in its own clone, so it
+  never builds what you have in a checkout, and the installed app gets a
+  clean number, not `-dev`.
+- A shallow checkout, as CI makes, has no history to count, so its build is
+  `1.0.0-dev` whatever `main` is.
+
+## Known debt
+
+Nothing yet.

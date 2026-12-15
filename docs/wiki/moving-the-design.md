@@ -1,6 +1,6 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, and what to search for so nothing still cites the section it moved.
+summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, and what to search for so nothing still cites the section it moved.
 updated: 2026-12-15
 ---
 
@@ -34,10 +34,11 @@ three places:
   the page, such as `// See docs/wiki/merge-gates.md.` Only comments change.
 - **The design itself.** Links and "(section N)" in the sections not moved
   yet. #263 repointed those to section 3, #264 the 16 to section 4, #265 the
-  27 to sections 5 and 6, and #266 the 23 to sections 7, 8, 10, 14 and 15. A
-  plain citation, such as "(section 8)" or "section 15" wrapped over two
-  lines, has no link to repoint: rewrite it to link the page that holds the
-  fact, as #266 did with four in sections 11 and 16.
+  27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15, and
+  #267 the 3 to sections 18 and 20. A plain citation, such as "(section 8)"
+  or "section 15" wrapped over two lines, has no link to repoint: rewrite it
+  to link the page that holds the fact, as #266 did with four in sections 11
+  and 16.
 - **The wiki.** Pages that cite "design section N", such as a glossary row or
   a librarian's page made from another issue.
 
@@ -45,17 +46,41 @@ To find them all, search every file in the repo with
 `git grep -nE "design sections?|sections? [0-9]+"`, then once more for lines
 that end with "design" or "section", since the number is often on the next
 line. "decision N" stays as it is: the numbers do not change, and
-[[decisions]] keeps them.
+[[decisions]] keeps them. To check that a part is done, search for its own
+numbers, allowing for a list such as "sections 11 and 19": #267 used
+`git grep -nE "sections? [0-9, and]*(18|19|20|21)([^0-9]|$)"`.
 
 **What a moved section concludes about the app.** When a moved paragraph ends
 with what the app does about it ("So the app ...") and a section not moved yet
 decides that, the new page keeps one line that points there, such as "So the
 app lists with `--all` (design section 9)." The `claude-code-*` pages have
-such lines for section 9. The part that moves that section repoints them, and
-the search above finds them.
+such lines for section 9. A fact a new page needs from a section not moved
+yet is linked the same way, with the part that moves it: [[security]] links
+section 9 for the rules of a name from **Rename** (#268), and
+[[end-to-end-tests]] links section 16 for how the window should look (#274,
+#275). The part that moves that section repoints them, and the search above
+finds them.
+
+**A list of what is not built** becomes issues, not a page, since the wiki
+describes the present. #267 did this with section 21. What of an item is
+built is already on the page of the code that builds it, so nothing of it
+moves. What is not built becomes an issue labelled `idea`, after a search of
+open and closed issues by title and by text, and the pull request body lists
+each item with its issue. Each issue opens with "From section 21 of
+`docs/design.md`, moved by #267.", has the item as its title and its text,
+and says what of it is built already. The design did not say that: it was
+found in the code and in the issues that built part of an item, such as #88
+and #100. The section keeps its heading, with one line that links the issues
+labelled `idea`. Its opening, which only pointed at section 22, was dropped,
+since section 22 says that itself.
 
 ## Decisions
 
+- 2026-12-15 (#267): one `idea` issue for each item of section 21, even where
+  an item names two things, such as "Start a fix" with "rebuild from
+  scratch", or other forges with Windows and a signed build. Splitting an
+  idea is the planner's work when it is planned (decision 32, see
+  [[decisions]]). Ruled out: splitting the items during the move.
 - 2026-12-15 (#266): where the design and the code disagree, the page says
   what the code does, and the pull request body lists each correction. A
   mismatch that looks unintended, such as a method only tests call, goes
@@ -85,7 +110,10 @@ the search above finds them.
   `resources` and `electron-builder.yml` only. `docs/design.md`,
   `docs/wiki/` and the repo's top folder cite sections too, so search them as
   well: `eslint.config.mjs` cited section 5 (#265), and
-  `electron.vite.config.ts` cites section 20.
+  `electron.vite.config.ts` cited section 20 (#267).
+- A comment can cite two sections, of which the part moves only one:
+  `e2e/flow.spec.ts` cited "design sections 11 and 19", and #267 kept
+  "design section 11" next to the new pages.
 - A test's name can cite a section, such as the data folder test in
   `src/main/platform/paths.test.ts`. It is a string, not a comment, and #265
   renamed it with the comments, since it changes no behaviour.

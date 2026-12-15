@@ -1,16 +1,31 @@
 ---
 title: Testing
-summary: Where the tests and their helpers are, how a test reads a shipped skill, how to tell a red main from your own failure, and why an end-to-end test must not depend on the window's size.
+summary: The three kinds of tests and what each covers, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
 updated: 2026-12-15
 ---
 
 ## What it does
 
-Unit and integration tests run with Vitest; end-to-end tests launch the app
-with Playwright. No test calls the real `claude` or `gh`. There is no CI on
-GitHub (#158): the pre-PR checks in [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks)
-are the only gate. How each kind of test works is in section 19 of
-[`docs/design.md`](../design.md#19-testing) until it moves here (#267).
+- **Unit tests** cover the pure logic, such as repo discovery, "Blocked by"
+  parsing, the gates, the reconciler's decisions, filling in briefs and
+  reading the event log.
+- **Integration tests** run the real `GhCliForge`, `ClaudeBackgroundRunner`
+  and checkout code against fake `claude` and `gh` programs on the `PATH`
+  and temporary git repositories.
+- **End-to-end tests** launch the real app with Playwright and the same
+  fakes: see [[end-to-end-tests]].
+
+Unit and integration tests run with Vitest. **No test calls the real
+`claude` or `gh`**, so tests need no login, no network and no tokens. There
+is no CI on GitHub (#158): the pre-PR checks in
+[`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks) are the only gate, and the CI
+workflow runs them on Linux only when started by hand.
+
+What only the real Claude Code can show is checked by hand once, and written
+on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
+[[claude-code-terminal]], [[claude-code-models-and-effort]],
+[[claude-code-status-line]], [[claude-code-permissions]] and
+[[claude-code-plugins]].
 
 ## Where the code is
 
@@ -31,12 +46,28 @@ are the only gate. How each kind of test works is in section 19 of
     check it.
   - `issues.ts`: `rowPair(fields)`, the row's view of a pair
     (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
-- `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs.
-- `e2e/`: the Playwright tests. They launch the app through `e2e/launch.ts`.
+- `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each
+  runs `test/fakes/fake-program.cjs`, whose top says what they answer.
+  `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
+  `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
+- `vitest.config.mts`: which files are tests, and the `git` tag.
+- `e2e/`: the Playwright tests ([[end-to-end-tests]]).
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works
 
+- **The fake programs** read a scenario folder, which `createFakeScenario`
+  makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
+  what it prints for which arguments, and every call is written down for the
+  test to read. A call no rule matches prints its arguments and exits 99, so
+  a test that forgot a rule fails loudly. With no rule the fake `claude`
+  also keeps background sessions, as Claude Code does, and can play a team's
+  agents from a script ([[end-to-end-tests]]).
+- **A test file that runs many git commands**, such as
+  `test/version.test.ts`, opts into the `git` tag with a
+  `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
+  unit run is about eight times slower when the Mac is busy with other
+  teams' end-to-end tests (#177).
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. What several files share goes in
   `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
@@ -67,17 +98,6 @@ are the only gate. How each kind of test works is in section 19 of
   it, so the tests already using it did not change. Ruled out: the five
   copies of the split in `skills.test.ts` and `builtin.test.ts`, which had to
   change together.
-- 2026-12-15 (#280): the test of Done keeping its place (#170), in
-  `e2e/agents-scroll.spec.ts`, checks that each row that was in view is still
-  in view at the same pixel, and ignores a row that comes into view above
-  them. When a running chat finishes, its row leaves what runs, so Done starts
-  higher by that row's height and can show one more row on top. The pane is
-  right to do that ([`docs/design.md`](../design.md#16-the-window), section
-  16), and whether it happens depends on the window's height. Ruled out:
-  checking that exactly the same rows are in view, which passed on one Mac and
-  failed on another; and pinning the test to one window size, since the
-  comment on #280 asks for a check that gives the same result on any screen,
-  without depending on how many rows fit.
 
 ## Gotchas
 
@@ -88,10 +108,10 @@ are the only gate. How each kind of test works is in section 19 of
   red test is there. If it is not, run it alone on `origin/main`, in a
   scratch worktree of its own:
   `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
-  An end-to-end test can pass on `main` on one screen and fail on another (see
-  the window's size below), so say which display the run used, such as an
-  external 1920 x 1080 monitor, and do not take a pass on your screen as proof
-  that `main` is green.
+  An end-to-end test can pass on `main` on one screen and fail on another
+  ([[end-to-end-tests]], the window's size), so say which display the run
+  used, such as an external 1920 x 1080 monitor, and do not take a pass on
+  your screen as proof that `main` is green.
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your
@@ -107,18 +127,6 @@ are the only gate. How each kind of test works is in section 19 of
   from `main` and stays. Only the files you changed get `main`'s side, so if
   `main` has moved on since your branch, the rest are still your branch's.
   If your branch changed `package.json`, run `npm ci` after each restore.
-- **The window in an end-to-end test may not be 1400 x 900.** The app asks
-  for that size (`createMainWindow` in `src/main/window.ts`), and macOS
-  shrinks a window created taller than the work area of the screen it opens
-  on, even one a test never shows. So a test that counts how many rows or
-  lines fit, or which ones are in view, can pass on one Mac and fail on
-  another, or on the same Mac with another display as the main one (#280).
-  Check where the elements you care about are instead, as the Done test in
-  `e2e/agents-scroll.spec.ts` does (see Decisions). Or set the size with
-  `setSize` before you measure, as the second test in that file does
-  (1200 x 560) and `e2e/agent-bar.spec.ts` does (the window's minimum size).
-  On the hidden window of a test, macOS keeps a size set this way, even one
-  past the work area: checked with Electron 45.7.0 on 2026-12-15 (#296).
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
@@ -151,13 +159,3 @@ are the only gate. How each kind of test works is in section 19 of
   `src/main/roles/skills.test.ts:16`, `src/main/roles/builtin.test.ts:38` and
   `src/main/pairs/service.test.ts:34`. `test/helpers/skills.ts` could export
   it. One line in each, so it was let go.
-- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts:54` finds
-  Done's rows in view the same way as `placeOf` in
-  `src/renderer/src/agents/DoneArea.tsx:10`. Two copies, and the test's is the
-  independent measure the app is checked against, so it was let go.
-- 2026-12-15 (#296): a scratch copy of the Done test in
-  `e2e/agents-scroll.spec.ts` that took Chat 40 from idle straight to done,
-  without the "working" step the spec has, sometimes did not show
-  "Done (33)" within 20 s: 5 of 12 runs, run one at a time. With the step, 6
-  of 6 passed. Not chased: it may come from the fake `claude` or from how the
-  app lists sessions.

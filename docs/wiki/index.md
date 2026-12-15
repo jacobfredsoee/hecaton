@@ -24,7 +24,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, and what to search for so nothing still cites the section it moved.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, and what to search for so nothing still cites the section it moved.
 - [[architecture]]: the main process and the window, the modules of the main process, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
@@ -43,7 +43,10 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
-- [[testing]]: where the tests and their helpers are, how a test reads a shipped skill, how to tell a red `main` from your own failure, and why an end-to-end test must not depend on the window's size.
+- [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
+- [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
+- [[testing]]: the three kinds of tests, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
+- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.

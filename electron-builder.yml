@@ -1,5 +1,5 @@
 # Packaging: `npm run package` builds Hecaton.app for this Mac's own
-# architecture into dist/ (design section 20). It is not signed yet.
+# architecture into dist/ (docs/wiki/stack-and-tooling.md). It is not signed yet.
 appId: io.fredsoe.hecaton
 productName: Hecaton
 directories:
@@ -16,7 +16,7 @@ asarUnpack:
   # The built-in roles are read and watched as real files.
   - resources/roles/**
   # The shipped skills reach claude as a plugin folder (--plugin-dir), which
-  # it reads as real files (design section 20).
+  # it reads as real files (docs/wiki/stack-and-tooling.md).
   - resources/skills/**
   # node-pty's spawn-helper must be a real executable.
   - node_modules/node-pty/**

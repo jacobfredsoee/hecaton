@@ -5,7 +5,7 @@ import type { FakeCall } from '../test/helpers/fakes'
 import { launchApp } from './launch'
 import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
 
-/** The app's skills folder in a run from the source folder (design section 20). */
+/** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
 
 /** The folder a `claude --bg` call loads with --plugin-dir, or null when it has none. */
