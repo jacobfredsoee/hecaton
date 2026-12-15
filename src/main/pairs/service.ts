@@ -1131,7 +1131,7 @@ export class PairService {
       const failedAt = this.startFailedAt.get(record.id)
       if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
         try {
-          await this.startReviewers(projectId, project, record, store, decision.start, state.review)
+          await this.startReviewers(projectId, project, record, store, decision.start, state)
           this.startFailedAt.delete(record.id)
           this.pullRequests.delete(record.id)
         } catch (error) {
@@ -1582,7 +1582,8 @@ export class PairService {
    * Starts the session of an agent of a team that builds its issue, with its
    * brief as filled in now and this first prompt, and keeps the session on
    * the agent in the team's record. For Restart of an agent whose session was
-   * removed, and for a step a request of the team's lead starts (#208). By
+   * removed, for a step a request of the team's lead starts (#208), and for
+   * the agents at review and after when their step comes (#283). By
    * step (#198): an agent at before gets its brief for an issue and reads the
    * repo's own folder (#207), an agent at review the reviewer's values, an
    * agent at after the librarian's (#217), every other the worker's, told
@@ -1648,7 +1649,7 @@ export class PairService {
       })
     } else if (roleFile.step === 'review') {
       if (pr === null) return { refused: 'No pull request has been reported for it to review.' }
-      const review = await this.reviewIdentity(project.settings)
+      const review = state.review
       values = reviewerValues({
         ...context,
         pr,
@@ -2374,16 +2375,18 @@ export class PairService {
     if (changed) this.options.onRepoHealth?.(projectId)
   }
 
-  /** Starts the agents at the review step, to review the confirmed pull request (#198). */
+  /**
+   * Starts the agents at the review step, to review the confirmed pull
+   * request (#198), each with `startFromBrief`.
+   */
   private async startReviewers(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     record: PairRecord,
     store: PairStore,
     start: { agentIds: string[]; pr: number },
-    review: ReviewIdentity
+    state: TeamState
   ): Promise<void> {
-    const now = this.options.now ?? Date.now
     const log = this.options.paths.eventLog(projectId, record.id)
     for (const agentId of start.agentIds) {
       const current = store.get(record.id)
@@ -2391,61 +2394,18 @@ export class PairService {
       if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
       const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
       if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const report = reportCommandLine(this.options.reportRuntime, {
-        log,
-        agent: agent.id,
-        role: agent.role,
-        token: agent.token
-      })
-      await this.writeAgentBrief(
+      const started = await this.startFromBrief(
         projectId,
         project,
-        record.id,
-        agent.id,
-        roleFile,
-        reviewerValues({
-          issue: {
-            key: record.issueKey,
-            number: record.issueNumber,
-            title: record.issueTitle,
-            url: record.issueUrl
-          },
-          repo: {
-            owner: record.repo.owner,
-            name: record.repo.name,
-            defaultBranch: record.repo.defaultBranch
-          },
-          checkout: record.slot.path,
-          branch: record.branch,
-          report,
-          messages: this.options.paths.messagesDir(projectId, record.id),
-          maxRounds: project.settings.maxRounds,
-          planning: clarifyRole(this.options.roles(), project.settings.rolesOn) !== null,
-          pr: start.pr,
-          verdict:
-            review.kind === 'review-account'
-              ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
-              : { kind: 'comment' }
-        }),
-        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path }),
-        this.signOff(
-          roleFile,
-          current.agents.map((member) => member.role),
-          { repo: record.repo, report },
-          wikiFolderOf(project.settings)
-        )
-      )
-      const sessionId = await this.startAgentSession(
-        projectId,
-        project,
-        record.id,
+        current,
         agent,
         roleFile,
-        {
-          kickoff: reviewerKickoff(start.pr, record.issueKey)
-        }
+        store,
+        state,
+        start.pr,
+        reviewerKickoff(start.pr, record.issueKey)
       )
-      await this.saveAgentSession(store, current, agent.id, { sessionId, startedAt: now() })
+      if ('refused' in started) throw new Error(started.refused)
       await appendAppEvent(log, 'reviewer-started', { agent: agent.id, pr: start.pr })
       this.options.onChange(projectId)
     }
@@ -2453,7 +2413,8 @@ export class PairService {
 
   /**
    * Starts the agents at the after step (#217), in the team's checkout, to
-   * file what the issue taught in its approved, signed-off pull request.
+   * file what the issue taught in its approved, signed-off pull request, each
+   * with `startFromBrief`.
    */
   private async startAfterStep(
     projectId: string,
@@ -2463,10 +2424,8 @@ export class PairService {
     start: { agentIds: string[]; pr: number },
     state: TeamState
   ): Promise<void> {
-    const now = this.options.now ?? Date.now
     const log = this.options.paths.eventLog(projectId, record.id)
-    // Who reviews its push, and whether its pull request is approved: from the team.
-    const reviewed = state.agents.some((agent) => agent.step === 'review')
+    // Whether its pull request is approved: from the team.
     const approved = state.agents.some((agent) => agent.approvalCounts)
     for (const agentId of start.agentIds) {
       const current = store.get(record.id)
@@ -2474,54 +2433,18 @@ export class PairService {
       if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
       const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
       if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const report = reportCommandLine(this.options.reportRuntime, {
-        log,
-        agent: agent.id,
-        role: agent.role,
-        token: agent.token
-      })
-      await this.writeAgentBrief(
+      const started = await this.startFromBrief(
         projectId,
         project,
-        record.id,
-        agent.id,
-        roleFile,
-        librarianValues({
-          issue: {
-            key: record.issueKey,
-            number: record.issueNumber,
-            title: record.issueTitle,
-            url: record.issueUrl
-          },
-          repo: {
-            owner: record.repo.owner,
-            name: record.repo.name,
-            defaultBranch: record.repo.defaultBranch
-          },
-          checkout: record.slot.path,
-          branch: record.branch,
-          report,
-          messages: this.options.paths.messagesDir(projectId, record.id),
-          maxRounds: project.settings.maxRounds,
-          planning: state.beforeStepOn,
-          pr: start.pr,
-          reviewed,
-          log,
-          wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
-        }),
-        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path })
-      )
-      const sessionId = await this.startAgentSession(
-        projectId,
-        project,
-        record.id,
+        current,
         agent,
         roleFile,
-        {
-          kickoff: librarianKickoff(record.issueKey, start.pr, approved)
-        }
+        store,
+        state,
+        start.pr,
+        librarianKickoff(record.issueKey, start.pr, approved)
       )
-      await this.saveAgentSession(store, current, agent.id, { sessionId, startedAt: now() })
+      if ('refused' in started) throw new Error(started.refused)
       await appendAppEvent(log, 'after-step-started', { agent: agent.id, pr: start.pr })
       this.options.onChange(projectId)
     }

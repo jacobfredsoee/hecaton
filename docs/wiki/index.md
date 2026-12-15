@@ -32,7 +32,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
-- [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
+- [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the three places that call it.
+- [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, which start does what, and the one place to change each.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.
