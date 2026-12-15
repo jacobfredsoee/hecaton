@@ -5,6 +5,7 @@ import {
   CHECK_FIX_LIMIT,
   checksFailedOnHead,
   decideTeam,
+  type Handoff,
   type PullRequestHead,
   type TeamAgentFacts,
   type TeamState
@@ -749,6 +750,151 @@ describe('decideTeam: a role at review whose approval does not count (#198)', ()
         ({ source }) => source
       )
     ).toContain(`app checks-failed 12 ${SHA1}`)
+  })
+})
+
+describe('decideTeam: a verdict goes to the agent that pushed the reviewed head (#216)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const SHA3 = 'ccc3333333333333333333333333333333333333'
+  // Made-up names: nothing passes by being called worker or reviewer. The otter
+  // builds and reports the pull request, the heron pushes to it after, and the
+  // owl reviews.
+  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
+  const heron = worker({
+    id: 'heron-1',
+    role: 'heron',
+    step: 'after',
+    sessionId: 'h1',
+    session: idle
+  })
+  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
+  const team = [otter, heron, owl]
+  const openedBy = () => report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })
+  const push = (agent: string, sha: string) => report(agent, 'pr-updated', { pr: 12, sha })
+  const verdict = (sha: string, kind = 'request-changes') =>
+    report('owl-1', 'verdict', { verdict: kind, sha })
+  /** The source a hand-off of this report is recorded by. */
+  const sourceOf = (event: TeamEvent | undefined) =>
+    event?.kind === 'agent' ? `${event.line.agent} ${event.line.type} ${event.line.time}` : ''
+  const delivered = (event: TeamEvent | undefined, to: string) =>
+    app('handoff-delivered', { source: sourceOf(event), to })
+  /** The verdict hand-offs only, as [source, to]. */
+  const verdicts = (d: { deliver: Handoff[] }) =>
+    d.deliver
+      .filter(({ source }) => source.split(' ')[1] === 'verdict')
+      .map(({ source, to }) => [source, to])
+
+  it('hands each verdict to the agent that pushed the commit it names', () => {
+    clock = 0
+    const events = [openedBy(), push('heron-1', SHA2), verdict(SHA2), verdict(SHA1, 'approve')]
+    const d = decideTeam(state({ agents: team, events }))
+    expect(verdicts(d)).toEqual([
+      [sourceOf(events[2]), 'heron-1'],
+      [sourceOf(events[3]), 'otter-1']
+    ])
+    expect(d.deliver.find(({ to }) => to === 'heron-1')?.line).toBe(
+      'The owl posted a verdict on PR #12. Read it and continue.'
+    )
+  })
+
+  it('finds the agent from the first 7 characters of the commit', () => {
+    clock = 0
+    const events = [openedBy(), push('heron-1', SHA2), verdict(SHA2.slice(0, 7))]
+    expect(verdicts(decideTeam(state({ agents: team, events })))).toEqual([
+      [sourceOf(events[2]), 'heron-1']
+    ])
+  })
+
+  it('hands it to the later report when two agents reported the same commit', () => {
+    clock = 0
+    const events = [openedBy(), push('heron-1', SHA1), verdict(SHA1)]
+    expect(verdicts(decideTeam(state({ agents: team, events })))).toEqual([
+      [sourceOf(events[2]), 'heron-1']
+    ])
+  })
+
+  it('hands a verdict on a commit nobody reported to the agent that pushed last before it', () => {
+    clock = 0
+    // A push after the verdict does not change who gets it.
+    const events = [openedBy(), push('heron-1', SHA2), verdict('ddd4444'), push('otter-1', SHA3)]
+    expect(verdicts(decideTeam(state({ agents: team, events })))).toEqual([
+      [sourceOf(events[2]), 'heron-1']
+    ])
+  })
+
+  it('hands failed checks and a conflict on its head to the agent that reported the pull request', () => {
+    clock = 0
+    const events = [openedBy(), push('heron-1', SHA2)]
+    events.push(delivered(events[1], 'owl-1'))
+    events.push(verdict(SHA2, 'approve'))
+    events.push(delivered(events[3], 'heron-1'))
+    const head: PullRequestHead = {
+      number: 12,
+      open: true,
+      sha: SHA2,
+      checksFailed: true,
+      conflicting: true
+    }
+    const conflict = decideTeam(state({ agents: team, events, head }))
+    expect(conflict.deliver).toEqual([
+      {
+        source: `app conflict 12 ${SHA2}`,
+        to: 'otter-1',
+        sessionId: 'o1',
+        line: 'PR #12 conflicts with main. Update your branch and push.'
+      }
+    ])
+    events.push(app('handoff-delivered', { source: conflict.deliver[0]?.source, to: 'otter-1' }))
+    expect(decideTeam(state({ agents: team, events, head })).deliver).toEqual([
+      {
+        source: `app checks-failed 12 ${SHA2}`,
+        to: 'otter-1',
+        sessionId: 'o1',
+        line: 'Checks failed on PR #12. Read them and fix.'
+      }
+    ])
+  })
+
+  it('counts every verdict that requests changes as a round, and hands off none at the limit', () => {
+    clock = 0
+    const events = [openedBy(), verdict(SHA1), push('heron-1', SHA2), verdict(SHA2)]
+    const d = decideTeam(state({ maxRounds: 2, agents: team, events }))
+    expect(verdicts(d)).toEqual([[sourceOf(events[1]), 'otter-1']])
+    expect(d.attention).toEqual({
+      kind: 'round-limit',
+      message:
+        'Changes were requested 2 times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.'
+    })
+    // Below the limit, the same verdict is handed to the agent that pushed.
+    expect(verdicts(decideTeam(state({ maxRounds: 3, agents: team, events })))).toEqual([
+      [sourceOf(events[1]), 'otter-1'],
+      [sourceOf(events[3]), 'heron-1']
+    ])
+  })
+
+  it('does not deliver again a verdict a pair was handed before this change', () => {
+    clock = 0
+    // A pair's log as the app wrote it before: each verdict went to the agent
+    // that reported the pull request, the only one that pushes.
+    const pair = [otter, owl]
+    const events = [openedBy(), verdict(SHA1)]
+    events.push(delivered(events[1], 'otter-1'))
+    events.push(push('otter-1', SHA2))
+    events.push(delivered(events[3], 'owl-1'))
+    events.push(verdict(SHA2.slice(0, 7)))
+    events.push(delivered(events[5], 'otter-1'))
+    events.push(verdict('ddd4444', 'approve'))
+    events.push(delivered(events[7], 'otter-1'))
+    expect(decideTeam(state({ agents: pair, events })).deliver).toEqual([])
+    // Each record is what keeps its verdict from going out again: without it,
+    // the verdict goes to the agent it went to before.
+    for (const index of [1, 5, 7]) {
+      const without = events.filter((_, at) => at !== index + 1)
+      expect(verdicts(decideTeam(state({ agents: pair, events: without })))).toEqual([
+        [sourceOf(events[index]), 'otter-1']
+      ])
+    }
   })
 })
 
