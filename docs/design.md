@@ -1386,6 +1386,9 @@ Side states, each of which needs you: `needs you` (a reported question),
      `Checks failed on PR #<n>. Read them and fix.`
    - GitHub reports a conflict with the default branch:
      `PR #<n> conflicts with <default branch>. Update your branch and push.`
+
+   A `signed-off` report (#215) is no hand-off: it starts nothing and types
+   nothing, and the pair stays approved. #217 starts the librarian on it.
 4. **Round limit.** When the number of `request-changes` verdicts reaches
    `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
    A team with no review step has no rounds.
@@ -1659,6 +1662,7 @@ whole lines.
 | `pr-updated` (`--pr`, `--sha`) | worker | New commits pushed. Hand-off. |
 | `reviewing` | reviewer | Reviewing the head commit. |
 | `verdict` (`--verdict`, `--sha`) | reviewer | Verdict posted on GitHub. Hand-off. |
+| `signed-off` (`--pr`) | the agent that reported the pull request | Sign-off posted on the pull request (#215). Starts nothing yet. |
 | `waiting` | both | Done for now, waiting for the other role. |
 | `needs-you` (`--question`) | both | Blocked on a question for you. |
 | `failed` (`--reason`) | both | Cannot continue. |
@@ -1670,7 +1674,10 @@ session, model and effort, #103).
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
-role at the `review` step may report a `verdict` (#198). Whether the Approved
+role at the `review` step may report a `verdict` (#198), and only the agent
+that reported the pull request, by the first accepted `pr-opened` in the log,
+may report `signed-off` (#215). The team's history shows a `signed-off` as
+"signed off", and where the pair stands does not change. Whether the Approved
 gate reads it is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
@@ -1884,6 +1891,68 @@ starting.
   the rule for a name allows no backtick, space or line break. A saved name
   that breaks the rule, from a hand edit of `projects.json`, is left out.
 
+**Sign-off (#215, decision 38).** In a project that has a role at the `after`
+step switched on, a librarian, the brief of the role at `build` and of each
+role at `review` gets a section "## Sign-off" right after the brief's own
+text, before the Wiki and Skills paragraphs. The app adds it, as it adds the
+Skills paragraph: a format block is more than one line, so it cannot come in
+through a placeholder. With no role at `after` on, no brief has it and nobody
+is asked for a sign-off. Whether a role at `after` is on is read from the
+roles' facts and the project's switches (`stepIsOn`), never from the name
+`librarian`, and which section a brief gets from the agent's step
+(`chooseSignOff`); `signOffParagraph`, next to `skillsParagraph`, writes it.
+A brief is written when its agent starts, so switching the librarian on or
+off changes the agents started after that: the worker at Start, the agents at
+review on the pull request, and an agent started again after its session was
+removed. Roles at other steps, and every role started from the agent bar, get
+none.
+
+A sign-off is this, exactly, with the role's name in the marker, here the
+reviewer's:
+
+```markdown
+## Sign-off
+
+<!-- hecaton:signoff role=reviewer -->
+
+### What changed and why
+
+### Decisions
+
+### Wiki gaps
+
+### Wiki errors
+
+### Debt and nits
+```
+
+The headings are always there, in this order, and one with nothing to say
+says "Nothing." Under them go what changed and why, in the project's terms and
+not as a list of files; the choices made on the way and why, with what was
+tried and dropped; what had to be dug out or asked because the wiki did not
+say; and what in the wiki or the docs turned out to be wrong. "Debt and nits",
+what the reviewer saw and let go, is the reviewer's only: the worker's
+sign-off, marked `role=worker`, has the first four parts.
+
+- **The worker** posts its sign-off as a comment on the pull request, with
+  `gh pr comment <n> --repo <repo> --body-file -` and the text on standard
+  input, reports `signed-off --pr <n>`, and stops. It does so when the app's
+  line tells it of a verdict and the verdict approves. It signs off once per
+  pull request: told of a later approval, it stops, as before. In a team where
+  no agent's approval counts, no approval comes, so it signs off right after
+  it reports the pull request, before it reports `waiting`.
+- **The reviewer's** sign-off is the last part of its approving verdict, just
+  before the verdict's closing line, which stays the very last line. A verdict
+  that requests changes has none. Debt and nits go under its "Debt and nits"
+  and are not listed as findings; a verdict that requests changes leaves them
+  out until the sign-off. Approving the same pull request again after a later
+  push, its new sign-off says only what is new since its last one, or
+  "Nothing."
+
+The steps in the role files say "if your brief has a Sign-off section", so a
+brief without one reads as before. The app does not read or check the text of
+a sign-off: it trusts the report, as it trusts a verdict posted as a comment.
+
 **Every brief points at the wiki (#214, decision 36).** When the app writes a
 brief, it looks for `index.md` in the wiki folder (`wikiFolder`,
 [section 6](#6-data-on-disk)) of each repo of the project. For the repo of
@@ -2005,11 +2074,13 @@ Its brief opens by saying who reviews the pull request (#198), then:
 4. Commit, push the branch, and open a pull request with what, why and how it
    was tested. The body contains `Closes #<n>` and
    `<!-- hecaton:pr issue=<issue key> -->`.
-5. Report `pr-opened`, then `waiting`, and stop.
+5. Report `pr-opened`, then `waiting`, and stop. With a Sign-off section
+   that says so (no approval counts in its team), sign off between the two.
 6. After a verdict hand-off: if changes were requested, report
    `addressing-feedback`, fix, push, reply on the pull request, report
-   `pr-updated`, then `waiting`. If approved, stop: the app brings the worker
-   back if the pull request still cannot merge.
+   `pr-updated`, then `waiting`. If approved, sign off when the brief has a
+   Sign-off section, then stop: the app brings the worker back if the pull
+   request still cannot merge.
 7. After "Checks failed on PR #<n>": read the failing checks and their logs,
    fix them, run the pre-PR checks, push, report `pr-updated`, then `waiting`.
 8. After "PR #<n> conflicts with <branch>": merge the default branch into the
@@ -2039,9 +2110,9 @@ Its brief opens by saying who reviews the pull request (#198), then:
       correctness or data, or blocks a release. Search for an existing issue
       first. A new one starts with the line "Follow-up of <repo>#<pull
       request>." (the brief).
-   4. Everything else: no issue. Until sign-offs exist (#215), the brief says
-      the sign-off is the end of the verdict, under "Debt and nits". When they
-      do, this one line of the brief changes.
+   4. Everything else: no issue. The brief says to list it at the end of the
+      verdict, under "Debt and nits", and with a Sign-off section to put it
+      in the sign-off instead (#215).
    5. If the pull request also fixes another open issue, or makes one
       obsolete: the verdict names it under "Also closes", as fixed or as
       obsolete, and the reviewer comments on that issue with a link to the
@@ -2051,7 +2122,8 @@ Its brief opens by saying who reviews the pull request (#198), then:
    into a change request.
 4. Post the verdict on GitHub: the findings under two headings, one per
    reading ("Does it do what the issue asks?" and "Is it good work?"), then
-   "Debt and nits" and "Also closes" when there is something to say, ending
+   "Debt and nits" and "Also closes" when there is something to say, and with
+   a Sign-off section an approving verdict ends with the sign-off, ending
    with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
 5. Report `verdict`, then `waiting`, and stop.
 6. Never edit files, push or merge.
@@ -3546,6 +3618,11 @@ posts its own when the app tells it of the approval, reports `signed-off`, and
 stops. In a team with no reviewer it signs off right after it has reported the
 pull request. Sign-offs are only asked for in a project that has a librarian
 on.
+
+Built by #215: the Sign-off section of the briefs, its format and the rules
+for the worker and the reviewer, in [section 13](#13-roles), and the
+`signed-off` report, in [section 12](#12-event-log-and-the-report-command).
+The librarian is started on the sign-offs by #217.
 
 ### Conflicts
 

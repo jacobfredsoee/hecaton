@@ -125,6 +125,61 @@ describe('parseEventLog', () => {
     const { events } = parseEventLog(line(fields), agents)
     expect(events).toMatchObject([{ kind: 'agent', rejected: reason }])
   })
+
+  // #215: only the agent that reported the pull request may sign off.
+  describe('signed-off', () => {
+    const worker = { agent: 'worker-1', role: 'worker', token: 'w0rkert0ken00000' }
+    const reviewer = { agent: 'reviewer-1', role: 'reviewer', token: 'rev1ewert0ken000' }
+    const opened = (by: Record<string, string>) =>
+      line({ ...by, type: 'pr-opened', pr: 12, sha: 'abc1234' })
+    const signedOff = (by: Record<string, string>) => line({ ...by, type: 'signed-off', pr: 12 })
+    const outcome = (...lines: string[]) =>
+      parseEventLog(lines.join('\n'), agents).events.map((event) =>
+        event.kind === 'agent' ? [event.line.agent, event.line.type, event.rejected] : null
+      )
+
+    it('accepts it from the agent that reported the pull request', () => {
+      expect(outcome(opened(worker), signedOff(worker))).toEqual([
+        ['worker-1', 'pr-opened', null],
+        ['worker-1', 'signed-off', null]
+      ])
+      const [, event] = parseEventLog([opened(worker), signedOff(worker)].join('\n'), agents).events
+      expect(event).toEqual({
+        kind: 'agent',
+        line: {
+          time: '2026-12-11T18:00:00.000Z',
+          agent: 'worker-1',
+          role: 'worker',
+          type: 'signed-off',
+          pr: 12
+        },
+        rejected: null
+      })
+    })
+
+    it('rejects it from another agent of the team', () => {
+      expect(outcome(opened(worker), signedOff(reviewer))).toEqual([
+        ['worker-1', 'pr-opened', null],
+        ['reviewer-1', 'signed-off', 'not-allowed']
+      ])
+    })
+
+    it('rejects it before a pull request is reported, and after one that was rejected', () => {
+      expect(outcome(signedOff(worker))).toEqual([['worker-1', 'signed-off', 'not-allowed']])
+      expect(outcome(opened({ ...worker, token: 'someoneelse00000' }), signedOff(worker))).toEqual([
+        ['worker-1', 'pr-opened', 'wrong-token'],
+        ['worker-1', 'signed-off', 'not-allowed']
+      ])
+    })
+
+    it('goes by the first agent that reported the pull request', () => {
+      expect(outcome(opened(worker), opened(reviewer), signedOff(reviewer))).toEqual([
+        ['worker-1', 'pr-opened', null],
+        ['reviewer-1', 'pr-opened', null],
+        ['reviewer-1', 'signed-off', 'not-allowed']
+      ])
+    })
+  })
 })
 
 describe('appendAppEvent', () => {
@@ -200,6 +255,33 @@ describe('followEventLog', () => {
     await new Promise((done) => setTimeout(done, 200))
     appendFileSync(path, bytes.subarray(cut))
     await vi.waitFor(() => expect(questions).toEqual(['Skal rækkerne med på side ø?']))
+    stop()
+  })
+
+  it('remembers who reported the pull request from one read to the next (#215)', async () => {
+    const path = join(dir.path, 'sign-off.jsonl')
+    const worker = { agent: 'worker-1', role: 'worker', token: 'w0rkert0ken00000' }
+    writeFileSync(path, `${line({ ...worker, type: 'pr-opened', pr: 12, sha: 'abc1234' })}\n`)
+    const seen: [string, string | null][] = []
+    const stop = followEventLog(path, {
+      agents,
+      pollMs: 50,
+      onEvents: (events) =>
+        seen.push(
+          ...events.map((event): [string, string | null] => [
+            event.line.type,
+            event.kind === 'agent' ? event.rejected : null
+          ])
+        )
+    })
+    await vi.waitFor(() => expect(seen).toEqual([['pr-opened', null]]))
+    appendFileSync(path, `${line({ ...worker, type: 'signed-off', pr: 12 })}\n`)
+    await vi.waitFor(() =>
+      expect(seen).toEqual([
+        ['pr-opened', null],
+        ['signed-off', null]
+      ])
+    )
     stop()
   })
 

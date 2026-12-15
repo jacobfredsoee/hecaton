@@ -2096,6 +2096,129 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
   })
 })
 
+describe('PairService: sign-offs (#215)', () => {
+  const brief = (agent: string): string =>
+    readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
+  const token = async (agent: string): Promise<string> =>
+    (await service.records('p'))[0]?.agents.find((candidate) => candidate.id === agent)?.token ?? ''
+
+  /** Started, with its pull request reported and its reviewer started on it. */
+  async function inReview(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+  }
+
+  it('asks neither the worker nor the reviewer for one with the librarian off', async () => {
+    await inReview()
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
+    ])
+    for (const agent of ['worker-1', 'reviewer-1']) {
+      expect(brief(agent)).not.toContain('## Sign-off')
+      expect(brief(agent)).not.toContain('signed-off')
+    }
+  })
+
+  it('asks the worker and the reviewer, each for its own, with the librarian on', async () => {
+    settings.rolesOn = { librarian: true }
+    await inReview()
+    // The team is as before: the librarian's step does not run yet (#217).
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
+    ])
+    const worker = brief('worker-1')
+    expect(worker).toContain('\n\n## Sign-off\n')
+    expect(worker).toContain('<!-- hecaton:signoff role=worker -->')
+    expect(worker).toContain(
+      'When the app tells you of a verdict and the verdict approves the pull request'
+    )
+    expect(worker).toContain('gh pr comment <number> --repo o/app --body-file -')
+    expect(worker).toContain(
+      `--agent worker-1 --role worker --token ${await token('worker-1')} signed-off --pr <number>`
+    )
+    const reviewer = brief('reviewer-1')
+    expect(reviewer).toContain('\n\n## Sign-off\n')
+    expect(reviewer).toContain('<!-- hecaton:signoff role=reviewer -->')
+    expect(reviewer).toContain('### Debt and nits')
+    expect(reviewer).not.toContain('signed-off')
+  })
+
+  it('asks a worker whose team has no approval to sign off right after its pull request', async () => {
+    settings.rolesOn = { librarian: true, reviewer: false }
+    await service.start('p', 'o/app#3')
+    expect(brief('worker-1')).toContain(
+      'Nobody in this team gives an approval, so none will come. Sign off right after you report the pull request in step 5'
+    )
+    expect(brief('worker-1')).not.toContain('When the app tells you of a verdict and the verdict')
+  })
+
+  it('writes each brief with the switches as they are when its agent starts', async () => {
+    await service.start('p', 'o/app#3')
+    expect(brief('worker-1')).not.toContain('## Sign-off')
+
+    // Switched on: the reviewer started after it is asked, the running worker is not.
+    settings.rolesOn = { librarian: true }
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(brief('reviewer-1')).toContain('<!-- hecaton:signoff role=reviewer -->')
+    expect(brief('worker-1')).not.toContain('## Sign-off')
+
+    // A worker started again after its session was removed is asked.
+    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await runner.remove(worker)
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(brief('worker-1')).toContain('<!-- hecaton:signoff role=worker -->')
+    expect(brief('worker-1')).toContain('When the app tells you of a verdict')
+
+    // Switched off again: the next one started is not.
+    settings.rolesOn = { librarian: false }
+    await runner.remove((await service.records('p'))[0]?.agents[0]?.sessionId ?? '')
+    await service.restart('p', 'pair-1', 'worker-1')
+    expect(brief('worker-1')).not.toContain('## Sign-off')
+  })
+
+  it('starts nothing and types nothing on a sign-off, and the pull request merges as before', async () => {
+    settings.rolesOn = { librarian: true }
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await inReview()
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await report('reviewer-1', 'waiting')
+    runner.update(worker?.sessionId ?? '', { status: 'idle' })
+    runner.update(reviewer?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    const verdictLine = {
+      sessionId: worker?.sessionId,
+      line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+    }
+    expect(typed).toEqual([verdictLine])
+
+    await report('worker-1', 'signed-off', { pr: 12 })
+    runner.update(worker?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    await service.reconcile('p')
+    const signedOff = (await events('pair-1')).filter((event) => event.line.type === 'signed-off')
+    expect(signedOff).toMatchObject([{ kind: 'agent', rejected: null }])
+    expect(runner.started).toHaveLength(2)
+    expect(typed).toEqual([verdictLine])
+    expect(service.mergeView('p', 'pair-1')?.gates.every((gate) => gate.open)).toBe(true)
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+})
+
 describe('PairService: models (#39) and efforts (#103)', () => {
   async function inReview(): Promise<{ worker: string; reviewer: string }> {
     await service.start('p', 'o/app#3')

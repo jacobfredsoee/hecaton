@@ -4,6 +4,7 @@
 // block of its own.
 
 import { PLACEHOLDER, type RoleFile } from './format'
+import { SIGN_OFF_PARTS, type SignOff } from './sign-off'
 import type { WikiIndex } from './wiki'
 
 export class MissingValuesError extends Error {
@@ -25,12 +26,15 @@ export class MissingValuesError extends Error {
  * (#196): the role's own, then the project's more skills. With any, the brief
  * ends with the skills paragraph. `wiki` is the wiki indexes found in the
  * project's repos (#214): with any, the Wiki paragraph comes before it.
+ * `signOff` is the sign-off the brief asks for, from `chooseSignOff` (#215):
+ * with one, the Sign-off section comes right after the brief's own text.
  */
 export function renderBrief(
   role: Pick<RoleFile, 'name' | 'brief' | 'placeholders'>,
   values: Readonly<Record<string, string>>,
   skills: readonly string[],
-  wiki: readonly WikiIndex[] = []
+  wiki: readonly WikiIndex[] = [],
+  signOff: SignOff | null = null
 ): string {
   const missing = role.placeholders.filter((name) => !Object.hasOwn(values, name))
   if (missing.length > 0) throw new MissingValuesError(role.name, missing)
@@ -43,7 +47,11 @@ export function renderBrief(
     return atLineStart && /^([#>*+=|~`-]|\d+[.)])/.test(value) ? `\\${value}` : value
   })
 
-  const paragraphs = [wikiParagraph(wiki), skills.length > 0 ? skillsParagraph(skills) : null]
+  const paragraphs = [
+    signOff ? signOffParagraph(signOff) : null,
+    wikiParagraph(wiki),
+    skills.length > 0 ? skillsParagraph(skills) : null
+  ]
   return [filled, ...paragraphs.filter((paragraph) => paragraph !== null)].join('\n\n')
 }
 
@@ -71,6 +79,54 @@ export function wikiParagraph(indexes: readonly WikiIndex[]): string | null {
     'This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.',
     '',
     ...indexes.map((index) => `- ${asData(index.repo)}: \`${asData(index.path)}\``)
+  ].join('\n')
+}
+
+/**
+ * The Sign-off section (#215): when and how the agent signs off, and the
+ * sign-off's exact format. The role at build posts its own and reports it;
+ * the role at review ends an approving verdict with it. A format block is
+ * more than one line, so it comes in here and never through a placeholder.
+ */
+export function signOffParagraph(signOff: SignOff): string {
+  const parts = signOff.kind === 'comment' ? SIGN_OFF_PARTS.slice(0, 4) : SIGN_OFF_PARTS
+  const steps =
+    signOff.kind === 'comment'
+      ? [
+          signOff.when === 'approved'
+            ? 'When the app tells you of a verdict and the verdict approves the pull request, post your sign-off as a comment on the pull request, with the text on standard input. Then report it, and stop:'
+            : 'Nobody in this team gives an approval, so none will come. Sign off right after you report the pull request in step 5, before you report that you are waiting: post your sign-off as a comment on the pull request, with the text on standard input, and report it:',
+          '',
+          '```sh',
+          `gh pr comment <number> --repo ${asData(signOff.repo)} --body-file -`,
+          `${asData(signOff.report)} signed-off --pr <number>`,
+          '```',
+          '',
+          'Sign off once per pull request. Told of an approval after you signed off, just stop.'
+        ]
+      : [
+          '- An approving verdict ends with your sign-off, after your findings and "Also closes". The verdict\'s closing line stays the very last line, after the sign-off.',
+          '- A verdict that requests changes has no sign-off.',
+          '- Debt and nits go under "Debt and nits" in your sign-off, and not in the findings. A verdict that requests changes leaves them out: they wait for your sign-off.',
+          '- If you approve this pull request again after a later push, your new sign-off says only what is new since your last one, or "Nothing."'
+        ]
+  return [
+    '## Sign-off',
+    '',
+    'This project has a librarian. It keeps the wiki and files what this issue taught, from the sign-offs on the pull request. Yours is one of them.',
+    '',
+    ...steps,
+    '',
+    'Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."',
+    '',
+    '```markdown',
+    '## Sign-off',
+    '',
+    `<!-- hecaton:signoff role=${asData(signOff.role)} -->`,
+    ...parts.flatMap((part) => ['', `### ${part.heading}`]),
+    '```',
+    '',
+    ...parts.map((part) => `- **${part.heading}:** ${part.what}`)
   ].join('\n')
 }
 

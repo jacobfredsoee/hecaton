@@ -8,6 +8,7 @@ import { z } from 'zod'
 import {
   AGENT_EVENT_TYPES,
   APP_EVENT_TYPES,
+  PR_REPORTER_EVENT_TYPES,
   REVIEW_EVENT_TYPES,
   type AgentEventLine,
   type AppEventLine,
@@ -31,6 +32,15 @@ export type RejectReason = 'unknown-agent' | 'wrong-token' | 'wrong-role' | 'not
 export type TeamEvent =
   | { kind: 'agent'; line: Omit<AgentEventLine, 'token'>; rejected: RejectReason | null }
   | { kind: 'app'; line: AppEventLine }
+
+/**
+ * What the reader has learnt from the lines it read so far (#215): the agent
+ * that reported the pull request, by the first accepted `pr-opened`. Only that
+ * agent may report `signed-off`.
+ */
+export interface LogState {
+  prReporter: string | null
+}
 
 export interface ParsedLog {
   events: TeamEvent[]
@@ -57,8 +67,15 @@ const appLineSchema = z.looseObject({
   type: z.enum(APP_EVENT_TYPES)
 })
 
-/** Parses one line. Null for a line that is not a valid event. */
-export function parseEventLine(text: string, agents: TeamAgents): TeamEvent | null {
+/**
+ * Parses one line. Null for a line that is not a valid event. `state` is what
+ * the lines before it told, and an accepted line adds to it.
+ */
+export function parseEventLine(
+  text: string,
+  agents: TeamAgents,
+  state: LogState = { prReporter: null }
+): TeamEvent | null {
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -70,7 +87,9 @@ export function parseEventLine(text: string, agents: TeamAgents): TeamEvent | nu
   const agent = agentLineSchema.safeParse(json)
   if (!agent.success) return null
   const { token, ...line } = agent.data
-  return { kind: 'agent', line, rejected: checkAgentLine(agent.data, token, agents) }
+  const rejected = checkAgentLine(agent.data, token, agents, state)
+  if (rejected === null && line.type === 'pr-opened') state.prReporter ??= line.agent
+  return { kind: 'agent', line, rejected }
 }
 
 // The token guards against mistakes, such as a worker reporting a verdict. It
@@ -78,23 +97,34 @@ export function parseEventLine(text: string, agents: TeamAgents): TeamEvent | nu
 function checkAgentLine(
   line: AgentEventLine,
   token: string,
-  agents: TeamAgents
+  agents: TeamAgents,
+  state: LogState
 ): RejectReason | null {
   const agent = Object.hasOwn(agents, line.agent) ? agents[line.agent] : undefined
   if (!agent) return 'unknown-agent'
   if (agent.token !== token) return 'wrong-token'
   if (agent.role !== line.role) return 'wrong-role'
   if (REVIEW_EVENT_TYPES.includes(line.type) && agent.step !== 'review') return 'not-allowed'
+  if (PR_REPORTER_EVENT_TYPES.includes(line.type) && line.agent !== state.prReporter) {
+    return 'not-allowed'
+  }
   return null
 }
 
-/** Parses a whole log. Bad lines are counted and skipped. */
-export function parseEventLog(text: string, agents: TeamAgents): ParsedLog {
+/**
+ * Parses a whole log, or the next part of one with the `state` the parts
+ * before it left. Bad lines are counted and skipped.
+ */
+export function parseEventLog(
+  text: string,
+  agents: TeamAgents,
+  state: LogState = { prReporter: null }
+): ParsedLog {
   const events: TeamEvent[] = []
   let badLines = 0
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue
-    const event = parseEventLine(line, agents)
+    const event = parseEventLine(line, agents, state)
     if (event) events.push(event)
     else badLines++
   }
@@ -129,6 +159,8 @@ export function followEventLog(path: string, options: FollowOptions): () => void
   // The bytes after the last newline: a line not finished yet. Kept as bytes,
   // since a write can stop in the middle of a multi-byte character.
   let partial: Buffer = Buffer.alloc(0)
+  // What the lines read so far told, such as who reported the pull request.
+  let state: LogState = { prReporter: null }
   let reading: Promise<void> | null = null
   let again = false
   let stopped = false
@@ -146,6 +178,7 @@ export function followEventLog(path: string, options: FollowOptions): () => void
       // The file was replaced or cut. Start over.
       offset = 0
       partial = Buffer.alloc(0)
+      state = { prReporter: null }
     }
     if (size === offset) return
     const handle = await open(path, 'r')
@@ -160,7 +193,7 @@ export function followEventLog(path: string, options: FollowOptions): () => void
         return
       }
       partial = bytes.subarray(end + 1)
-      const parsed = parseEventLog(bytes.subarray(0, end).toString('utf8'), agents())
+      const parsed = parseEventLog(bytes.subarray(0, end).toString('utf8'), agents(), state)
       if (!stopped && parsed.events.length > 0) options.onEvents(parsed.events)
       if (!stopped && parsed.badLines > 0) options.onBadLines?.(parsed.badLines)
     } finally {
