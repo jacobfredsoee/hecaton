@@ -16,7 +16,7 @@ import {
   type AppEventLine,
   type RequestStep
 } from '../../shared/events'
-import type { TeamEvent } from '../events/log'
+import { inTimeOrder, type TeamEvent } from '../events/log'
 import { pastGrace } from './describe'
 import { messageFileName, nextMessageNumber, type MessageFile } from './messages'
 import type { TeamAgentFacts } from './team'
@@ -92,16 +92,12 @@ export function decideRequests(state: RequestState): RequestAnswer[] {
       answered.add(request)
     }
   }
-  const requests = state.events
-    .map((event, index) => ({ event, index }))
-    .filter(
-      (entry): entry is { event: AgentEvent; index: number } =>
-        entry.event.kind === 'agent' &&
-        entry.event.line.type === 'request' &&
-        !answered.has(requestSource(entry.event.line))
-    )
-    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
-    .map(({ event }) => event)
+  const requests = inTimeOrder(state.events).filter(
+    (event): event is AgentEvent =>
+      event.kind === 'agent' &&
+      event.line.type === 'request' &&
+      !answered.has(requestSource(event.line))
+  )
 
   const answers: RequestAnswer[] = []
   /** The steps started or brought back in this run, and the title of their agent. */
@@ -203,17 +199,15 @@ function openQuestion(
   agentId: string,
   sentAt: string
 ): string | null {
-  const latest = events
-    .map((event, index) => ({ event, index }))
+  const latest = inTimeOrder(events)
     .filter(
-      (entry): entry is { event: AgentEvent; index: number } =>
-        entry.event.kind === 'agent' &&
-        entry.event.rejected === null &&
-        entry.event.line.agent === agentId &&
-        entry.event.line.type !== 'request'
+      (event): event is AgentEvent =>
+        event.kind === 'agent' &&
+        event.rejected === null &&
+        event.line.agent === agentId &&
+        event.line.type !== 'request'
     )
-    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
-    .at(-1)?.event.line
+    .at(-1)?.line
   if (latest?.type !== 'needs-you' || latest.time > sentAt) return null
   return latest.question ?? ''
 }

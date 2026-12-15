@@ -111,4 +111,8 @@ typed contract.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#292): the pure decisions in `src/main/pairs/` (`describe.ts`,
+  `gates.ts`, `team.ts` and `requests.ts`) import `inTimeOrder` as a value
+  from `src/main/events/log.ts`, which also holds the log's file reader and
+  writer. So that module mixes pure code and code that reads and writes
+  files.

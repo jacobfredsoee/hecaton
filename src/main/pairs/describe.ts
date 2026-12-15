@@ -20,7 +20,7 @@ import type {
   TimelineEntry
 } from '../../shared/pairs'
 import { requestAnswerText, type AppEventLine } from '../../shared/events'
-import type { TeamEvent } from '../events/log'
+import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { NO_ROUNDS, nextRounds } from './rounds'
 
@@ -132,11 +132,7 @@ export function describePair({
   merge = null,
   beforeStepOn = false
 }: DescribeInput): PairDescription {
-  // Reports can arrive out of order; the time each was made decides.
-  const ordered = events
-    .map((event, index) => ({ event, index }))
-    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
-    .map(({ event }) => event)
+  const ordered = inTimeOrder(events)
   const accepted = ordered.filter((event) => event.kind === 'app' || event.rejected === null)
   const rejected = ordered.length - accepted.length
 
