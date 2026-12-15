@@ -4,16 +4,19 @@ Hecaton is a desktop app (Electron, TypeScript) that runs worker and reviewer
 Claude Code sessions on GitHub issues, from start to merge, and shows every
 session in a terminal inside the app.
 
-**Read [`docs/design.md`](docs/design.md) before working on any issue.** It is
-the source of truth for what the app does and why. If an issue and the design
-disagree, say so on the issue instead of guessing. If your change alters a
-decision, update the design in the same pull request.
+**Read [`docs/wiki/index.md`](docs/wiki/index.md) before working on any
+issue.** The design is being moved into the wiki (#221): what has not moved yet
+is in [`docs/design.md`](docs/design.md), whose top says where each section is.
+If an issue and the wiki or the design disagree, say so on the issue instead of
+guessing. If your change alters a decision, update its wiki page, or the design
+section if it has not moved yet, in the same pull request.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `docs/design.md` | The design: decisions, architecture, protocol |
+| `docs/wiki/` | The wiki: how the app works and why, its words and its numbered decisions. Start at `index.md` |
+| `docs/design.md` | The design, being moved into the wiki (#221): what has not moved yet |
 | `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `roles`, `pairs`, `ipc` |
 | `src/preload/` | The small typed API exposed to the window |
 | `src/renderer/` | The window: React |

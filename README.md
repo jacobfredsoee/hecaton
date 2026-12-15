@@ -15,7 +15,8 @@ through itself. Progress is in the issues.
 
 ## Documents
 
-- [`docs/design.md`](docs/design.md): what the app does and why
+- [`docs/wiki/index.md`](docs/wiki/index.md): the wiki, what the app does and why
+- [`docs/design.md`](docs/design.md): the design, being moved into the wiki
 - [`CLAUDE.md`](CLAUDE.md): conventions and checks for working in this repo
 
 ## Requirements
