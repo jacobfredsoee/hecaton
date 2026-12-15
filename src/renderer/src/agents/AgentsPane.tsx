@@ -273,7 +273,10 @@ function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | nul
   )
 }
 
-/** A pair's agents, under its issue, with Stop for the whole pair. */
+/**
+ * A pair's agents, under its issue, with Stop for the whole pair. A team that
+ * clarifies its issue (#206) is drawn the same, with its one planner.
+ */
 function PairGroup({
   pair,
   projectId,
@@ -330,12 +333,20 @@ function PairGroup({
           role="dialog"
           aria-label={`Stop the team on #${pair.issueNumber}`}
         >
-          <p>
-            Stop the team on #{pair.issueNumber}? Its sessions stop.
-            {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
-            kept. Changes not committed in its worktree are discarded when the worktree is used
-            again.
-          </p>
+          {pair.clarify ? (
+            // A planner alone has no branch, checkout or pull request (#206).
+            <p>
+              Stop the team on #{pair.issueNumber}? Its planner stops. What it already changed in
+              the issue stays.
+            </p>
+          ) : (
+            <p>
+              Stop the team on #{pair.issueNumber}? Its sessions stop.
+              {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
+              kept. Changes not committed in its worktree are discarded when the worktree is used
+              again.
+            </p>
+          )}
           <button type="button" onClick={() => void stop()}>
             Stop
           </button>

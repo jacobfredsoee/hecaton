@@ -55,6 +55,11 @@ export interface PairAttention {
 export interface PairView {
   id: string
   issueKey: string
+  /**
+   * A team of one planner on its issue, started by Clarify (#206): no
+   * checkout, branch or pull request. It ends when the issue is clear.
+   */
+  clarify: boolean
   issueNumber: number
   title: string
   /** `owner/name`. */
@@ -97,6 +102,13 @@ export type StartResult =
   | { started: false; queued: true; pairId: string; place: number; waitsFor?: undefined }
   | { started: false; queued: true; pairId: string; place: null; waitsFor: string[] }
   | { started: false; queued?: false; reason: string }
+
+/**
+ * What pressing Clarify gave (#206): the team of one planner started, with
+ * its session to show, or why it was refused. It is never queued.
+ */
+export type ClarifyResult =
+  { started: true; pairId: string; sessionId: string } | { started: false; reason: string }
 
 /** A place in line as the window says it (#100): `1st in line`, `2nd in line`, `11th in line`. */
 export function placeInLine(place: number): string {
@@ -161,9 +173,12 @@ export type AgentState =
 /**
  * Where a pair stands. A team with no review step (#198) goes from
  * implementing to waiting to merge once its pull request is reported, and is
- * never in review, approved or asked for changes.
+ * never in review, approved or asked for changes. A team that clarifies its
+ * issue (#206) is planning until its planner reports that it planned.
  */
 export type PairPhase =
+  | 'planning'
+  | 'planned'
   | 'implementing'
   | 'in review'
   | 'changes requested'

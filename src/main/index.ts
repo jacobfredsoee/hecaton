@@ -22,6 +22,7 @@ import { ActivityService } from './projects/activity'
 import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
+import { clarifyRole } from './pairs/assignment'
 import { isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
@@ -309,7 +310,8 @@ void app.whenReady().then(async () => {
         mergedAt: pair.status === 'merged' || pair.status === 'done' ? pair.endedAt : null,
         place: pair.place,
         queuedAt: pair.queuedAt,
-        waitsFor: pair.waitsFor
+        waitsFor: pair.waitsFor,
+        clarify: pair.clarify
       })),
     redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
     // Whether a blocked issue can wait for its blockers: a pair must work on each (#117).
@@ -317,6 +319,9 @@ void app.whenReady().then(async () => {
       services.pairs
         ? services.pairs.whenUnblockedRefusal(projectId, issueKey, openBlockers)
         : 'Teams are not ready yet.',
+    // Clarify is on the issues of a project with a role at the before step on (#206).
+    clarifies: (projectId) =>
+      clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !== null,
     onChange: (view) => {
       emitEvent('issues.changed', view)
       // Blockers may have closed: the merge gates, and auto-merge, look again.
@@ -361,6 +366,7 @@ void app.whenReady().then(async () => {
         .map((pair) => ({
           pairId: pair.id,
           issueKey: pair.issueKey,
+          clarify: pair.clarify,
           repo: pair.repo,
           issueNumber: pair.issueNumber,
           title: pair.title,
@@ -437,6 +443,8 @@ void app.whenReady().then(async () => {
     onRepoHealth: (projectId) => void issues.refresh(projectId),
     // So does a merged pair's, at once, so the next link in a chain does not wait (#117).
     onMerged: (projectId) => void issues.refresh(projectId),
+    // The planner updated the issue: the issue view shows it at once (#206).
+    onPlanned: (projectId) => void issues.refresh(projectId),
     onChange: (projectId) => {
       emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)

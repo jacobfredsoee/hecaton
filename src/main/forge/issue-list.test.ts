@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import type { Repo } from '../../shared/projects'
 import { ForgeError, type ForgeIssue } from './forge'
-import { externalBlockers, groupIssues, IssueListService, type RepoIssues } from './issue-list'
+import {
+  clarifyAction,
+  externalBlockers,
+  groupIssues,
+  IssueListService,
+  type PairOfIssue,
+  type RepoIssues
+} from './issue-list'
 
 function issue(number: number, updatedAt: string, labels: string[] = []): ForgeIssue {
   return {
@@ -52,7 +59,8 @@ describe('groupIssues', () => {
       mergedAt,
       place: null,
       queuedAt: null,
-      waitsFor: null
+      waitsFor: null,
+      clarify: false
     })
     const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 11, 18, 10)
@@ -60,6 +68,32 @@ describe('groupIssues', () => {
       groupIssues(repos, [], new Map(), [merged(mergedAt)], now).ready[0]?.pair
     expect(at(now - 4 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: false })
     expect(at(now - 5 * 60_000)).toMatchObject({ status: 'done', stillOpenAfterMerge: true })
+  })
+
+  it('lists an issue a planner clarifies under Running, and its own again once it is done (#206)', () => {
+    const planner = (status: 'running' | 'done', mergedAt: number | null): PairOfIssue => ({
+      id: 'pair-1',
+      issueKey: 'o/app#1',
+      status,
+      error: null,
+      mergedAt,
+      place: null,
+      queuedAt: null,
+      waitsFor: null,
+      clarify: true
+    })
+    const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
+    const now = Date.UTC(2026, 11, 15, 10, 0)
+    const running = groupIssues(repos, [], new Map(), [planner('running', null)], now)
+    expect(running.running).toMatchObject([
+      { key: 'o/app#1', pair: { status: 'running', clarify: true } }
+    ])
+    // It merged nothing, so the issue is not flagged as still open after a merge.
+    const done = groupIssues(repos, [], new Map(), [planner('done', now - 60 * 60_000)], now)
+    expect(done.running).toEqual([])
+    expect(done.ready).toMatchObject([
+      { key: 'o/app#1', pair: { status: 'done', stillOpenAfterMerge: false } }
+    ])
   })
 
   it('puts the issue of a queued pair under Queued, in line, and not under Ready (#100)', () => {
@@ -76,7 +110,8 @@ describe('groupIssues', () => {
       mergedAt: null,
       place,
       queuedAt: null,
-      waitsFor: null
+      waitsFor: null,
+      clarify: false
     })
     const { queued, ready } = groupIssues(
       [
@@ -124,7 +159,8 @@ describe('groupIssues', () => {
       mergedAt: null,
       place,
       queuedAt,
-      waitsFor
+      waitsFor,
+      clarify: false
     })
     const { queued, blocked } = groupIssues(
       [
@@ -161,7 +197,8 @@ describe('groupIssues', () => {
       mergedAt: null,
       place,
       queuedAt: null,
-      waitsFor: null
+      waitsFor: null,
+      clarify: false
     })
     // As gh lists them, newest first. In each group but Queued, the higher number was updated last.
     const issues = [
@@ -344,7 +381,8 @@ describe('IssueListService', () => {
           mergedAt: null,
           place: null,
           queuedAt: null,
-          waitsFor: null
+          waitsFor: null,
+          clarify: false
         }
       ],
       onChange: vi.fn(),
@@ -456,6 +494,51 @@ describe('IssueListService', () => {
       group: 'blocked',
       row: { startWhenUnblocked: { allowed: false } }
     })
+  })
+
+  it('puts Clarify on every row of a project with a role at the before step on (#206)', async () => {
+    const forge = new FakeForge()
+    let clarifies = true
+    const service = new IssueListService({
+      forge,
+      project: () => ({ repos: [repo('app')], hiddenLabels: [] }),
+      pairs: () => [
+        {
+          id: 'pair-1',
+          issueKey: 'o/app#3',
+          status: 'running',
+          error: null,
+          mergedAt: null,
+          place: null,
+          queuedAt: null,
+          waitsFor: null,
+          clarify: false
+        }
+      ],
+      clarifies: (projectId) => projectId === 'p' && clarifies,
+      onChange: () => {}
+    })
+    forge.issues.set('o/app', [
+      issue(1, '2026-12-01T00:00:00Z'),
+      { ...issue(2, '2026-12-02T00:00:00Z'), body: 'Blocked by #1' },
+      issue(3, '2026-12-03T00:00:00Z')
+    ])
+    await service.refresh('p')
+    const groups = service.groups('p')
+    expect(groups.ready.map((row) => [row.key, row.clarify])).toEqual([
+      ['o/app#1', { allowed: true }]
+    ])
+    expect(groups.blocked.map((row) => [row.key, row.clarify])).toEqual([
+      ['o/app#2', { allowed: true }]
+    ])
+    expect(groups.running.map((row) => [row.key, row.clarify])).toEqual([
+      ['o/app#3', { allowed: false, reason: 'A team is working on this issue.' }]
+    ])
+    expect(service.detail('p', 'o/app#1')).toMatchObject({ row: { clarify: { allowed: true } } })
+
+    // With the role off, the issue view has Talk about it instead.
+    clarifies = false
+    expect(service.detail('p', 'o/app#1')).toMatchObject({ row: { clarify: null } })
   })
 
   it('knows when the list was last read in full: the oldest fetch behind it (#117)', async () => {
@@ -793,7 +876,8 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
           mergedAt: null,
           place: 1,
           queuedAt: 1,
-          waitsFor: null
+          waitsFor: null,
+          clarify: false
         }
       ],
       onChange: () => {}
@@ -823,5 +907,45 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
     )
     await service.refresh('p')
     expect(service.detail('p', 'o/app#999').state).toBe('not-listed')
+  })
+})
+
+describe('clarifyAction (#206)', () => {
+  const pair = (status: 'starting' | 'running' | 'queued' | 'done' | 'failed' | 'stopped') => ({
+    id: 'pair-1',
+    status,
+    error: null,
+    stillOpenAfterMerge: false,
+    place: null,
+    waitsFor: null,
+    clarify: false
+  })
+
+  it('is none without a role at the before step on: the view has Talk about it', () => {
+    expect(clarifyAction(false, null)).toBeNull()
+    expect(clarifyAction(false, pair('running'))).toBeNull()
+  })
+
+  it('can be used on an issue no team works on or is queued for', () => {
+    expect(clarifyAction(true, null)).toEqual({ allowed: true })
+    for (const status of ['done', 'failed', 'stopped'] as const) {
+      expect(clarifyAction(true, pair(status))).toEqual({ allowed: true })
+    }
+  })
+
+  it('cannot while a team works on the issue', () => {
+    for (const status of ['starting', 'running'] as const) {
+      expect(clarifyAction(true, pair(status))).toEqual({
+        allowed: false,
+        reason: 'A team is working on this issue.'
+      })
+    }
+  })
+
+  it('cannot while the issue is queued', () => {
+    expect(clarifyAction(true, pair('queued'))).toEqual({
+      allowed: false,
+      reason: 'This issue is queued. Remove it from the queue first.'
+    })
   })
 })

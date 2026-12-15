@@ -1,6 +1,7 @@
 import { useId, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
 import type { IssueGroupName, IssueListView, IssueRow } from '../../../shared/issues'
 import {
+  ClarifyAction,
   GROUP_TITLES,
   IssueBlockers,
   StartAction,
@@ -20,6 +21,8 @@ interface IssuesPaneProps {
   /** The issue shown in the middle (#85), marked in the list. */
   selectedIssueKey: string | null
   onSelectIssue(issueKey: string): void
+  /** Clarify started the planner on an issue (#206): show its terminal. */
+  onClarified(sessionId: string): void
 }
 
 /** The right pane: the selected project's open issues, in groups. */
@@ -27,7 +30,8 @@ export function IssuesPane({
   projectId,
   projectBox,
   selectedIssueKey,
-  onSelectIssue
+  onSelectIssue,
+  onClarified
 }: IssuesPaneProps): JSX.Element {
   const view = useIssues(projectId)
   const loading = view?.repos.some((repo) => repo.loading) ?? false
@@ -71,6 +75,7 @@ export function IssuesPane({
         view={view}
         selectedIssueKey={selectedIssueKey}
         onSelectIssue={onSelectIssue}
+        onClarified={onClarified}
       />
     </section>
   )
@@ -80,12 +85,14 @@ function IssuesBody({
   projectId,
   view,
   selectedIssueKey,
-  onSelectIssue
+  onSelectIssue,
+  onClarified
 }: {
   projectId: string | null
   view: IssueListView | null
   selectedIssueKey: string | null
   onSelectIssue(issueKey: string): void
+  onClarified(sessionId: string): void
 }): JSX.Element {
   if (!projectId) return <p className="placeholder">No project selected.</p>
   if (!view) return <p className="placeholder">Loading issues.</p>
@@ -133,6 +140,7 @@ function IssuesBody({
           redRepos={redRepos}
           selectedIssueKey={selectedIssueKey}
           onSelectIssue={onSelectIssue}
+          onClarified={onClarified}
         />
       ))}
     </div>
@@ -154,7 +162,8 @@ function IssueGroup({
   showRepo,
   redRepos,
   selectedIssueKey,
-  onSelectIssue
+  onSelectIssue,
+  onClarified
 }: {
   group: IssueGroupName
   projectId: string
@@ -163,6 +172,7 @@ function IssueGroup({
   redRepos: ReadonlySet<string>
   selectedIssueKey: string | null
   onSelectIssue(issueKey: string): void
+  onClarified(sessionId: string): void
 }): JSX.Element | null {
   if (rows.length === 0) return null
   const title = GROUP_TITLES[group]
@@ -182,6 +192,7 @@ function IssueGroup({
             mainFailed={redRepos.has(row.repo)}
             selected={row.key === selectedIssueKey}
             onSelect={() => onSelectIssue(row.key)}
+            onClarified={onClarified}
           />
         ))}
       </ul>
@@ -196,7 +207,8 @@ function IssueItem({
   showRepo,
   mainFailed,
   selected,
-  onSelect
+  onSelect,
+  onClarified
 }: {
   row: IssueRow
   group: IssueGroupName
@@ -205,8 +217,9 @@ function IssueItem({
   mainFailed: boolean
   selected: boolean
   onSelect(): void
+  onClarified(sessionId: string): void
 }): JSX.Element {
-  const start = useIssueStart(projectId, row.key)
+  const start = useIssueStart(projectId, row.key, onClarified)
   const whyId = useId()
   // A click anywhere on the row selects it, except on its own links and buttons.
   const clickRow = (event: MouseEvent<HTMLLIElement>): void => {
@@ -228,6 +241,9 @@ function IssueItem({
         </button>
         {/* A blocked issue's two starts go under its blockers, so its title keeps its width. */}
         {group === 'blocked' ? null : <StartAction group={group} row={row} start={start} />}
+        {group === 'blocked' ? null : (
+          <ClarifyAction row={row} start={start} className="issue-start" />
+        )}
         {mainFailed ? (
           <span className="issue-main-failed" title="The default branch failed after a merge">
             main failed
@@ -249,6 +265,7 @@ function IssueItem({
       {group === 'blocked' ? (
         <div className="issue-actions">
           <StartAction group={group} row={row} start={start} whyId={whyId} />
+          <ClarifyAction row={row} start={start} className="issue-start" />
         </div>
       ) : null}
       <WhenUnblockedNote row={row} id={whyId} />

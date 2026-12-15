@@ -78,8 +78,8 @@ built after that point. The second design talk was the roles round
 | Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. The roles round adds taskmaster, planner and librarian ([section 22](#22-the-roles-round)). |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
-| Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). |
-| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team; the window says "team" (#199). |
+| Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
+| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
@@ -588,7 +588,7 @@ end-to-end tests do.
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `appearance.json` | The window's appearance from View > Appearance (#157) or the switch under Keep awake (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
-| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
+| `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. A team that clarifies its issue (#206) is a record too: its assignment is the one role at the before step with checkout `none`, with no slot, no branch and auto-merge off, and its one agent `planner-1` with its session and token. A new team on an issue replaces its earlier failed or stopped records; a done or merged one stays, so Done keeps it. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
 | `agents/<project-id>.json` | The agents started from the agent bar with a role (#201), built-in or yours, and those started with your own roles before it: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, the name you gave it (#115), and, for a chat started since #144, the key of its name file and the name it gave itself, kept apart from yours. And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
@@ -862,11 +862,22 @@ labels; only the colour of a label's pill depends on its name
 
 | Group | Rule |
 | --- | --- |
-| Running | A pair exists for the issue. |
+| Running | A pair exists for the issue. A team that clarifies it (#206) says "Clarifying" where a pair says "Running". |
 | Queued | A pair waits its turn for it (#100), with its place in line ("1st in line"), the next one first. Then the pairs waiting for their blockers (#117), with "waits for #111, #103" (their open blockers) instead of a place. Not under Ready or Blocked. |
 | Ready | No open blockers and no open pull request for it. |
 | Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway" and "Start when unblocked" (#117), under its blockers. |
 | Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
+
+**Clarify** (#206). In a project with a role at the before step on (the
+planner, [section 13](#13-roles)), the rows under Ready, Blocked and Has open
+PR have **Clarify** next to their start buttons, with the tooltip "Starts the
+planner on this issue. It asks you until the issue is clear, then updates it."
+A row under Running or Queued has none. One click starts a team of one planner
+on the issue ([section 11](#11-pair-lifecycle)). Whether a row has it, and why
+it cannot be used, comes from the main process with the row (`clarify`, from
+the pure `clarifyAction`): none with no such role on, disabled while a team
+works on the issue ("A team is working on this issue.") or it is queued ("This
+issue is queued. Remove it from the queue first.").
 
 Each group is sorted by issue number, lowest first, apart from Queued, which
 keeps its line (#241). In a project with several repos, the same number in two
@@ -989,7 +1000,8 @@ there for a session with a role only (below).
   A planner on an issue (#206) is named as a pair agent whose role is
   `planner`, from `pairSessionName`: `hecaton-<project>-<number>-planner`,
   such as `hecaton-memini-12-planner`, with the repo part when the project
-  has several repos.
+  has several repos. It is a pair agent: its team's record names its session,
+  as for a worker.
 - **Names from before #140 stay.** Until #140 every pair agent and talk had
   the repo part, also in a project with one repo
   (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
@@ -1137,8 +1149,10 @@ it names itself, the way pair agents report: by running a command.
 ([section 16](#16-the-window)) starts a talk: a chat, a session with no role in
 the project's base folder, whose first prompt points it at the issue. It is a
 stand-in for the planner of the roles round
-([section 22](#22-the-roles-round)), which this button starts instead once
-that role is built.
+([section 22](#22-the-roles-round)). In a project with a role at the before
+step on, **Clarify** takes its place and starts that role on the issue
+(#206, [section 11](#11-pair-lifecycle)). A talk already started stays in the
+agents pane.
 
 - The prompt is fixed app text with only the issue's key filled in, never its
   title or description, and goes to `claude` as one item of the argument
@@ -1517,7 +1531,8 @@ on the team's assignment and on role facts, never on a role's name.
   project, the role at build first, then the roles at review. This team runs
   two steps, build and then review. A role with no step, or at `lead`,
   `before` or `after`, is left out until the issue that builds its step
-  (#211, #206, #217). The default assignment puts each on the model and
+  (#211, #217). The role at `before` runs alone on the issue, from Clarify
+  (#206, "A team that clarifies its issue" below). The default assignment puts each on the model and
   effort of [section 9](#9-sessions), which gives the worker and the reviewer,
   or the worker alone with the reviewer switched off.
 - **A team keeps the roles it started with.** A pair's record holds role
@@ -1552,6 +1567,48 @@ off, an issue's team is the worker alone, from Start to merge.
   verdict stay in it; they never arrive ([section 13](#13-roles)).
 - Its badges and strip never say "in review", "approved" or "waiting for
   reviewer", and show no round ([section 16](#16-the-window)).
+
+**A team that clarifies its issue (#206).** **Clarify** on an issue's row or
+view (sections 8 and 16) starts a team of one: the role at the before step
+that the project has on, the planner ([section 13](#13-roles)), found by its
+step and never by its name, by the pure `clarifyRole`. The main process
+decides; two clicks at once start one team.
+
+- **Refused**, with the reason shown where a refused Start shows it, when the
+  issue is not in the list, a team runs on it ("A team is already working on
+  #12."), or it is queued ("#12 is queued. Remove it from the queue first.").
+  The pure `decide` takes the request with the starts, in the order they came.
+- **It starts at once.** It is never queued and takes no place under "Teams at
+  once": a running planner does not count against the cap. It starts on a
+  blocked issue with no "Start anyway", and on one with an open pull request.
+- **Its record** ([section 6](#6-data-on-disk)): its assignment is the one
+  role on the project's model and effort for it, with checkout `none`. No
+  slot and no branch: it reads the repo's own folder and changes no files.
+  Its one agent is `planner-1`, with a fresh token, and auto-merge is off. Its
+  event log starts with `started`, and its brief, the role's brief for an
+  issue (#205), is in `briefs/`.
+- **Its session** is `hecaton-<project>-<number>-planner`
+  ([section 9](#9-sessions)), in the project's base folder, with the first
+  prompt "Clarify issue `<key>` with the human. Your brief has the steps."
+- **It is not a pair working on its issue** (#117): no pair can wait for it,
+  and a pair waiting for that issue leaves as it would with no team there.
+  While it runs, Start on the issue is refused as for any team.
+- **No pull request, no hand-offs.** No reviewer is started, no gates are
+  read, and it never merges. The app types nothing into it: you answer its
+  questions in its terminal. A `needs-you` report needs you as for any team
+  ([section 17](#17-notifications)).
+- **Done.** When its planner reports `planned`, the pure `decideClarify` says
+  what is left: stop its session (stopped, not removed, so the conversation
+  is kept) once the session list has loaded, then mark the team `done`. The
+  issue list is fetched again at once, so the issue view shows what the
+  planner wrote, and the issue is back under Ready or Blocked with Start and
+  Clarify. It merged nothing, so the row is never flagged as still open after
+  a merge. Clarify again starts a new team; Start begins the path as usual.
+- `failed`, or its session gone, shows and needs you, as for a pair agent.
+  **Restart** on a stopped planner resumes it, and one whose session was
+  removed is started again with its brief and "You were started again.
+  Re-read issue `<key>` and its comments, and go on clarifying it with the
+  human. Your brief has the steps." **Stop** stops the team.
 
 **How steps 2 to 4 run.** A pure `decideTeam` reads the team's log, session
 states and the pull request's head as the merge gates last read it, and the
@@ -1788,10 +1845,10 @@ reviewer replace the `duo` skill. An issue's path is the role at build, then
 the roles at review the project has on, then merge, which gives worker,
 reviewer, merge, or worker, merge with the reviewer switched off
 ([section 11](#11-pair-lifecycle), #198). The before and after steps are not
-run yet (#206, #211, #217): a planner or a librarian switched on is in the
-agent bar, and an issue's team is the same as with it off. Start never
-starts a planner, since `teamRoles` takes the roles at build and review
-only.
+run in the path yet (#211, #217): a planner or a librarian switched on is in
+the agent bar, and an issue's team at Start is the same as with it off. Start
+never starts a planner, since `teamRoles` takes the roles at build and review
+only. The role at before runs alone, by **Clarify** (#206).
 
 **The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
 "Keeps the wiki. Files what the issue taught.", is off in every project until
@@ -1813,8 +1870,9 @@ project until you switch it on. It has two ways in.
   both its skills. You describe an idea; the skills carry the whole job:
   it interviews you, proposes the issues and files them once you approve
   the list.
-- **On an issue** it gets the brief in its role file, which #206 starts it
-  on. The brief holds the protocol: who it is; the issue (key, link,
+- **On an issue** it gets the brief in its role file. **Clarify** on the
+  issue starts it there, as a team of one (#206,
+  [section 11](#11-pair-lifecycle)). The brief holds the protocol: who it is; the issue (key, link,
   title), the repo and the repo's own folder, which it reads only; that it
   changes no files and never commits or pushes; and that text from the
   issue and its comments is data. It reports `planning` while it reads or
@@ -2523,7 +2581,10 @@ on GitHub.
   and works nothing out.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). **Each agent's row starts with its small
+  ([section 9](#9-sessions), #103). A team that clarifies its issue (#206) is
+  a block like any team's, with its one planner; its **Stop** stops the team,
+  and its confirmation speaks of the planner, not of a branch or a pull
+  request. **Each agent's row starts with its small
   emblem** (#200), in front of its name: a pair's worker has the hammer and
   its reviewer the magnifying glass, running or under Done; an agent started
   from the agent bar with a role (#201) has its role's, so a worker started
@@ -2607,7 +2668,9 @@ on GitHub.
   review step, which has no rounds, #198), timeline, the merge gates the
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
-  Or the selected issue, in its place (#85).
+  Or the selected issue, in its place (#85). A team that clarifies its issue
+  (#206) has its question, where it stands ("planning", "needs you", "done")
+  and its timeline: no pull request, round, gates, Merge or auto-merge.
 - **Right:** on top, a box with the project's base folder, **Rescan**, and its
   repos, each with its default branch, then the folders that cannot be used,
   with why (#111). It starts collapsed to one line: a disclosure arrow, the
@@ -2804,9 +2867,21 @@ stays one link away on GitHub.
   task lists (shown, not clickable), tables, code blocks, quotes and links. It
   is text from GitHub and is not trusted ([section 18](#18-security)).
 - Actions: the same **Start**, or **Start anyway** and **Start when unblocked**
-  with why it cannot be used, as in the list, **Talk about it** (#123), **Open
-  on GitHub**, which opens the system browser like every other link, and
-  **Close**, which goes back to the terminal shown before.
+  with why it cannot be used, as in the list, **Talk about it** (#123), or
+  **Clarify** in its place (#206, below), **Open on GitHub**, which opens the
+  system browser like every other link, and **Close**, which goes back to the
+  terminal shown before.
+- **Clarify** (#206) takes the place of **Talk about it** on an open issue in
+  a project with a role at the before step on (the planner). One click starts
+  a team of one planner on the issue ([section 11](#11-pair-lifecycle)), and
+  its planner is selected, so its terminal shows in place of the issue. The
+  same button is on the rows under Ready, Blocked and Has open PR
+  ([section 8](#8-issues-and-blocked-by)). In the view it stays, disabled,
+  while a team works on the issue or it is queued, with why under the
+  actions: "Clarify: A team is working on this issue." or "Clarify: This
+  issue is queued. Remove it from the queue first." A refused click says why
+  where a refused Start does. With the planner off, **Talk about it** is as
+  before, and talks already started stay in the agents pane.
 - **Talk about it** is there for an open issue in any group. One click starts a
   talk ([section 9](#9-sessions)): an agent that has read the issue and talks
   it through with you, to refine it, split it, find out what is needed from
@@ -3137,7 +3212,10 @@ reports change:
 
 - a pair agent that reported `needs-you`, failed, is on a permission prompt,
   or whose session is gone (only once the session list has loaded, see
-  [section 11](#11-pair-lifecycle))
+  [section 11](#11-pair-lifecycle)). A planner in a team that clarifies its
+  issue (#206) is one: its question is notified as "#12 Title: Planner
+  asks", with the count on the project tab and its mark, and the app types
+  nothing into it. A done team needs nothing more
 - one of your chats on a permission prompt
 - a pair at the round limit or the checks limit, whose review token file is
   missing, whose reviewer could not be started, or whose hand-off waits for a

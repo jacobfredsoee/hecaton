@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { RoleSource } from '../../shared/projects'
 import type { RoleFacts } from '../roles/format'
-import { defaultAssignment, newTeamApprovers, startingRoles, teamRoles } from './assignment'
+import {
+  clarifyAssignment,
+  clarifyRole,
+  defaultAssignment,
+  newTeamApprovers,
+  startingRoles,
+  teamRoles
+} from './assignment'
 
 type Role = RoleFacts & { source: RoleSource }
 
@@ -225,5 +232,55 @@ describe('newTeamApprovers (#197)', () => {
 
   it('leaves out a role whose approval counts but that is in no team', () => {
     expect(newTeamApprovers([builder, role('judge', { approvalCounts: true })], {})).toBe(0)
+  })
+})
+
+describe('clarifyRole (#206)', () => {
+  // Made up, so nothing passes by being called planner.
+  const asker = role('heron', { step: 'before' })
+
+  it('is the role at the before step, once the project has it on', () => {
+    expect(clarifyRole([...roles, asker], { heron: true })?.name).toBe('heron')
+  })
+
+  it('is none while the role at before is off, as a role of the project is by default', () => {
+    expect(clarifyRole([...roles, asker], {})).toBeNull()
+    expect(clarifyRole([...roles, asker], { heron: false })).toBeNull()
+  })
+
+  it('reads the step and never the name', () => {
+    const named = role('planner', { step: 'build' })
+    expect(clarifyRole([named], { planner: true })).toBeNull()
+  })
+
+  it('takes the first by name when several at before are on', () => {
+    const second = role('egret', { step: 'before' })
+    expect(clarifyRole([asker, second], { heron: true, egret: true })?.name).toBe('egret')
+  })
+})
+
+describe('clarifyAssignment (#206)', () => {
+  const asker = role('heron', { step: 'before', model: 'opus', effort: 'high' })
+
+  it('is the role at before alone, with no checkout', () => {
+    expect(clarifyAssignment({ roles: [...roles, asker], rolesOn: { heron: true } })).toEqual({
+      roles: [{ role: 'heron', model: 'opus', effort: 'high' }],
+      checkout: 'none'
+    })
+  })
+
+  it("puts it on the project's model and effort for the role", () => {
+    expect(
+      clarifyAssignment({
+        roles: [asker],
+        rolesOn: { heron: true },
+        roleModels: { heron: 'sonnet' },
+        roleEfforts: { heron: 'low' }
+      })?.roles
+    ).toEqual([{ role: 'heron', model: 'sonnet', effort: 'low' }])
+  })
+
+  it('is none when the project has no role at before on', () => {
+    expect(clarifyAssignment({ roles: [...roles, asker], rolesOn: {} })).toBeNull()
   })
 })

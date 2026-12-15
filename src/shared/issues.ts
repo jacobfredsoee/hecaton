@@ -64,6 +64,8 @@ export interface IssueRow {
     place: number | null
     /** While it waits for its blockers (#117), with no place in line: its open blockers. Otherwise null. */
     waitsFor: string[] | null
+    /** A team of one planner, from Clarify (#206): the row says "Clarifying" while it runs. */
+    clarify: boolean
   } | null
   /**
    * For a blocked issue (#117): whether "Start when unblocked" can queue it,
@@ -71,6 +73,13 @@ export interface IssueRow {
    * issue that is not blocked.
    */
   startWhenUnblocked: { allowed: true } | { allowed: false; reason: string } | null
+  /**
+   * Clarify (#206), in a project that has a role at the before step on:
+   * whether it can start the planner on this issue, and if not, why: a team
+   * runs on it, or it is queued. Null in a project with no such role, where
+   * the issue view has Talk about it instead.
+   */
+  clarify: { allowed: true } | { allowed: false; reason: string } | null
 }
 
 export type ForgeErrorKind =

@@ -466,6 +466,14 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         return pairs.start(projectId, issueKey, force ?? false, whenUnblocked ?? false)
       }
     },
+    'pairs.clarify': {
+      // Only the key: the planner's prompt never takes the issue's title or description.
+      arg: z.strictObject({ projectId: projectArg.shape.id, issueKey: issueKeyArg }),
+      handle: ({ projectId, issueKey }) => {
+        requireProject(projects, projectId)
+        return pairs.clarify(projectId, issueKey)
+      }
+    },
     'pairs.stop': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,
