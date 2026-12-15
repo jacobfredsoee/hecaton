@@ -41,7 +41,7 @@ single-instance lock, which is per data folder. A folder given with
 
 | Path | What it holds |
 | --- | --- |
-| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter and the agent bar's choices. The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. |
+| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices. The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. |
 | `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
@@ -129,15 +129,16 @@ The app then starts with an empty one. A missing file is the default.
 
 ## Known debt
 
-- 2026-12-15 (#289): `ProjectStore.load` (`src/main/projects/store.ts:161`)
+- 2026-12-15 (#289): `ProjectStore.load` in `src/main/projects/store.ts`
   sets a broken `projects.json` aside with its own copy of what
   `readJsonOrSetAside` does, so a change to the rule is made in both. Two
   copies, so nothing is filed.
-- 2026-12-15 (#289): `logsDir` in `appPaths`
-  (`src/main/platform/paths.ts:61`) names `logs/`, which nothing writes.
-- 2026-12-15 (#289): the opening comment of `src/main/pairs/messages.ts`
-  runs to 82 characters on line 4, past the 80 it wraps at.
-- 2026-12-15 (#292): `inTimeOrder` (`src/main/events/log.ts:46`) compares
+- 2026-12-15 (#289): `logsDir` in `appPaths`, in
+  `src/main/platform/paths.ts`, names `logs/`, which nothing writes.
+- 2026-12-15 (#289): one line of the opening comment of
+  `src/main/pairs/messages.ts` runs to 82 characters, past the 80 it wraps
+  at.
+- 2026-12-15 (#292): `inTimeOrder` in `src/main/events/log.ts` compares
   times with `localeCompare`, as the five copies it replaced did. A plain
   string comparison of the ISO times would say the same without locale
   collation. Every time has one format, so the order is right today, and the

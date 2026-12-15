@@ -39,7 +39,7 @@ its line.
 | 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
 | 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
 | [7](#7-projects-and-repos) | All of it, with moving the tabs | [`projects-and-repos.md`](wiki/projects-and-repos.md) | Moved (#266) |
-| [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md) | Moved (#266) |
+| [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md), and the filter in [`label-filter.md`](wiki/label-filter.md) | Moved (#266) |
 | 8 | "Blocked by" lines, start when unblocked | [`blocked-by.md`](wiki/blocked-by.md) | Moved (#266) |
 | [9](#9-sessions) | Starting a session, names, state, terminal, environment | `sessions.md` | Not moved yet (#268) |
 | 9 | Stopped chats, chat names, talks | `chats-and-talks.md` | Not moved yet (#268) |
@@ -138,7 +138,8 @@ Moved to [`docs/wiki/projects-and-repos.md`](wiki/projects-and-repos.md).
 
 ## 8. Issues and "Blocked by"
 
-Moved to two pages of the wiki: [`issue-list.md`](wiki/issue-list.md) and
+Moved to three pages of the wiki: [`issue-list.md`](wiki/issue-list.md),
+[`label-filter.md`](wiki/label-filter.md) and
 [`blocked-by.md`](wiki/blocked-by.md).
 
 ## 9. Sessions
@@ -2351,8 +2352,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   lines. The box takes at most 40% of the pane's height and scrolls on its own
   past that, so a project with many repos leaves room for the list. With no
   project added, it says how to add one. Under it, the issue list in the groups
-  of [`issue-list.md`](wiki/issue-list.md), with its label filter next to
-  **Refresh**. Nothing in the
+  of [`issue-list.md`](wiki/issue-list.md), with its
+  [label filter](wiki/label-filter.md) next to **Refresh**. Nothing in the
   pane scrolls sideways: long words, such as a URL in an error from `gh`, wrap.
   A queued issue is under **Queued** with its place in line, or with the
   blockers it waits for (#117). When Start queues an issue, its result says so

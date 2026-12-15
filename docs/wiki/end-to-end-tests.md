@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, why a test must not depend on the window's size, and how a test measures the window with no DOM types.
 updated: 2026-12-15
 ---
 
@@ -98,6 +98,7 @@ cover the flow and the cases a unit test cannot show:
 | `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
+| `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is in
 [`docs/design.md`](../design.md#16-the-window), section 16, until #274 and
@@ -148,12 +149,22 @@ How the window should look, which these specs check, is in
   area, but never one below the window's minimum of 900 x 600: the second
   test asks for 1200 x 560 and gets 1200 x 600. Checked with Electron 45.7.0
   on 2026-12-15 (#296).
+- **The e2e files have no DOM types.** They are typechecked with
+  `tsconfig.node.json`, whose `lib` is `ES2023` alone, so code that runs in
+  the window through `evaluate`, such as `getComputedStyle`, does not
+  typecheck as it is. A file that needs it declares a local `StyleWindow`
+  with only what it reads and casts `globalThis` to it, as `e2e/colours.ts`
+  does. To measure where elements sit, read their boxes with Playwright's
+  `boundingBox()`, which needs no DOM types, and take a length such as a
+  gap from the layout instead of a style: the row test in
+  `e2e/clarify.spec.ts` reads the row's gap as the space between the issue's
+  number and its title.
 
 ## Known debt
 
-- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts:54` finds
+- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts` finds
   Done's rows in view the same way as `placeOf` in
-  `src/renderer/src/agents/DoneArea.tsx:10`. Two copies, and the test's is the
+  `src/renderer/src/agents/DoneArea.tsx`. Two copies, and the test's is the
   independent measure the app is checked against, so it was let go.
 - 2026-12-15 (#296): a scratch copy of the Done test in
   `e2e/agents-scroll.spec.ts` that took Chat 40 from idle straight to done,
@@ -161,3 +172,11 @@ How the window should look, which these specs check, is in
   "Done (33)" within 20 s: 5 of 12 runs, run one at a time. With the step, 6
   of 6 passed. Not chased: it may come from the fake `claude` or from how the
   app lists sessions.
+- 2026-12-15 (#312): six files declare their own `StyleWindow`, each with
+  only the part of the window it reads: `e2e/colours.ts`,
+  `e2e/appearance.spec.ts`, `e2e/keep-awake.spec.ts`, `e2e/pair-setup.ts`,
+  `e2e/pairs.spec.ts` and `e2e/project-tabs.spec.ts`. Whether they count as
+  copies is left to the sweep in #237.
+- 2026-12-15 (#312): `span` in `e2e/clarify.spec.ts` is one more copy of
+  "read the element's box, or throw `Not on screen`", which ten other e2e
+  files have. #314 makes it one helper.
