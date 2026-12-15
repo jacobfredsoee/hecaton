@@ -100,8 +100,10 @@ first start on a line keeps it: `.issue-start ~ .issue-start` sets the margin
 of the ones after it to 0, so they sit one gap after it. Under Running and
 Queued, the pair's state ("Running", "1st in line") pushes right the same
 way. A blocked row's starts sit on a line of their own under its blockers
-(`.issue-actions`), aligned right, so its title keeps its width. The issue
-view's actions have no automatic margin.
+(`.issue-actions`), aligned right, so its title keeps its width. In the
+issue view the actions sit in `.issue-view-actions`, which is only as wide as
+they are, so an automatic margin there, such as the one the place in line
+(`.issue-queued`) keeps, has no free space to take.
 
 **Selecting an issue (#85).** Clicking an issue's row, or Enter on its title,
 selects it and shows it in the middle of the window instead of opening GitHub
