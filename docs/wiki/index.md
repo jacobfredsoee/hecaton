@@ -24,7 +24,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, and what to search for so nothing still cites the section it moved.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, and what to search for so nothing still cites the section it moved.
 - [[architecture]]: the main process and the window, the modules of the main process, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.

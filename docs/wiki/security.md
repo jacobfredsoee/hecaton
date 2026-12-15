@@ -111,18 +111,20 @@ it). It shows the name as text, and it never reaches a shell or `claude`.
 
 ## Decisions
 
-- No network port (decision 15) and Electron with TypeScript (decision 16).
-  See [[decisions]].
+- No network port (decision 15). See [[decisions]].
 
 ## Gotchas
 
-- The rule for which links are links is in two places: `isWebLink` in the
-  window, which decides what is drawn as a link, and `isOpenableExternally`
-  in the main process, which decides what opens. The main process checks
-  again whatever the window sends, so a change to one must go to both.
 - The looser policy is only for the dev server. A run of the built app from
   the source folder, as the end-to-end tests do, gets the strict one.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#307): the rule that only `http` and `https` links are links
+  is written twice, once on each side of the sandbox: `isWebLink` at
+  `src/renderer/src/issues/markdown.tsx:20`, which decides what the window
+  draws as a link, and `isOpenableExternally` at `src/main/security.ts:70`,
+  which decides what the main process opens. The main process checks again
+  whatever the window sends, so a change to one must go to both. Two copies
+  are fine by the rule of three (decision 38, see [[decisions]]). They could
+  be one function in `src/shared/`, which both sides can import.

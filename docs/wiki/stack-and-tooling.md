@@ -63,8 +63,8 @@ to the app archive, `app.asar.unpacked`, so they are real files:
 - `resources/skills/`, the skills that ship with the app. A session with a
   role gets
   `--plugin-dir <app>/Contents/Resources/app.asar.unpacked/resources/skills`
-  ([[claude-code-plugins]]). A run from the source folder gets the checkout's
-  own `resources/skills/`.
+  ([[claude-code-plugins]], #202). A run from the source folder gets the
+  checkout's own `resources/skills/`.
 - `node-pty`, whose `spawn-helper` must be a real executable. Its prebuilt
   binaries work in Electron as they are, so nothing is rebuilt.
 
