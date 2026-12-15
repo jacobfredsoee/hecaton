@@ -7,7 +7,7 @@ import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
-/** The app's skills folder in a run from the source folder (design section 20). */
+/** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(PROJECT_ROOT, 'resources', 'skills')
 
 test('starts the reviewer on the reported pull request and hands off between the two', async () => {

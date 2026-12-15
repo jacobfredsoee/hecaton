@@ -1,0 +1,128 @@
+---
+title: Security
+summary: What keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
+updated: 2026-12-15
+---
+
+## What it does
+
+The window holds terminals that run as you, so whatever could run code in it
+could run code as you. The app keeps it shut:
+
+- **No network port** (decision 15, see [[decisions]]). The window and the
+  main process talk over Electron's IPC only.
+- **A locked window.** It runs with `contextIsolation: true`,
+  `nodeIntegration: false` and `sandbox: true`, and gets a small, typed API
+  from the preload script and nothing else.
+- **Only the app's own page.** A strict Content Security Policy is set.
+  Navigation, new windows and webviews are blocked. Links open in the system
+  browser, and only `http` and `https` links.
+- **No shell for text from GitHub.** Commands run with argument arrays
+  ([[architecture]]). The one shell command line is fixed.
+- **Text from GitHub is drawn as text**, never as HTML. An issue's
+  description is Markdown, drawn by the app's own renderer.
+- **No tokens** in the app's data or its logs.
+- **A chat's own name is data.** An agent writes it, and the app only shows
+  it.
+
+## Where the code is
+
+- `src/main/security.ts`: the window's rules as pure functions, with no
+  Electron imports, so they are unit tested (`security.test.ts`) and the
+  build config can use them. `contentSecurityPolicy(mode)`,
+  `isAppPage(url, page)` and `isOpenableExternally(url)`.
+- `src/main/window.ts`: `createMainWindow`, with the web preferences, and
+  `hardenWebContents`, which `src/main/index.ts` gives every web contents on
+  `web-contents-created`.
+- `electron.vite.config.ts`: `cspMetaTag` puts the policy into the window's
+  HTML as a meta tag.
+- `src/preload/index.ts`: the API the window gets, `window.hecaton`.
+- `src/main/ipc/registry.ts`: `createRequestDispatcher`, which every request
+  from the window goes through.
+- `src/main/platform/environment.ts`: `resolveLoginEnvironment`, the one
+  shell command line.
+- `src/main/projects/remote.ts`: `withoutCredentials`, which takes the user
+  and password out of a remote URL.
+- `src/renderer/src/issues/markdown.tsx`: `Markdown`, the renderer for an
+  issue's description, with `parseMarkdown` and `isWebLink`.
+- `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads a
+  chat's own name.
+
+## How it works
+
+**The window.** Next to the three settings above, its web preferences keep
+`webSecurity` on and turn off `allowRunningInsecureContent`, `webviewTag`
+and `navigateOnDragDrop`. The preload script gives the window two functions,
+`request(name, arg)` and `subscribe(name, handler)`, and nothing else: no
+raw `ipcRenderer`, and a handler gets the payload only, never Electron's
+event.
+
+**Requests.** The dispatcher refuses a request from any page but the app's
+own (`untrusted-sender`), a name it has no handler for (`unknown-request`)
+and an argument its schema rejects (`invalid-argument`). The app's own page
+is the built `index.html`, with any query or hash, or the dev server's
+origin, which only an unpackaged app run by `npm run dev` honours.
+
+**The Content Security Policy.** The built app gets `default-src 'none'`,
+`script-src 'self'`, `style-src 'self' 'unsafe-inline'`,
+`img-src 'self' data:`, `font-src 'self'`, `connect-src 'self'`,
+`object-src 'none'`, `base-uri 'none'` and `form-action 'none'`. Scripts
+must be the app's own files. Inline styles are allowed because xterm.js
+writes its own `<style>` elements. The dev server's page also gets inline
+scripts and `ws://localhost:*` and `http://localhost:*` connections, which
+hot reload needs.
+
+**Navigation and links.** Every web contents has navigation prevented, new
+windows denied and webviews refused. The URL of a navigation or a new window
+goes to the system browser if it is `http:` or `https:`, and is dropped
+otherwise.
+
+**The one shell command line.** At startup the app runs your login shell
+once, with `-l -i -c` and a command built only from the app's own executable
+path, to read the shell's environment ([[architecture]]). The path goes in
+single quotes, so a path that holds `'` or `\` is not used: the app falls
+back to its own environment with the usual tool folders in front of `PATH`.
+
+**Text from GitHub.** Titles, labels, names and bodies are drawn as React
+text, never put into the page as an HTML string. An issue's description
+(#85) is GitHub-flavoured Markdown: `mdast-util-from-markdown` with the GFM
+extensions parses it into a syntax tree, and the app's own renderer draws
+that as React elements.
+
+- Raw HTML in it is shown as the text it is.
+- Images are not loaded. Each is a link named by its alt text, or "Image"
+  when it has none.
+- Only `http` and `https` links are links. Any other is shown as its text.
+- A link opens in the system browser, through the main process.
+
+**Tokens.** None is written to the app's data or its logs. A review
+account's token is read from its file inside the reviewer's command, and the
+project's settings hold only the file's path ([[approval]]). A remote URL
+loses its user and password before it is shown or stored. If the login
+shell fails, only the error's message is kept: its output may hold the whole
+environment. An agent's report token is kept, in its team's record: it
+guards against mistakes and is not a secret ([[data-on-disk]]).
+
+**A chat's own name (#144)** is text from an agent, which the chat-name
+command writes to the chat's name file. The app reads it as data: one line,
+trimmed, at most 60 characters, by the rules for a name from **Rename**
+([`docs/design.md`](../design.md#9-sessions), section 9, until #268 moves
+it). It shows the name as text, and it never reaches a shell or `claude`.
+
+## Decisions
+
+- No network port (decision 15) and Electron with TypeScript (decision 16).
+  See [[decisions]].
+
+## Gotchas
+
+- The rule for which links are links is in two places: `isWebLink` in the
+  window, which decides what is drawn as a link, and `isOpenableExternally`
+  in the main process, which decides what opens. The main process checks
+  again whatever the window sends, so a change to one must go to both.
+- The looser policy is only for the dev server. A run of the built app from
+  the source folder, as the end-to-end tests do, gets the strict one.
+
+## Known debt
+
+Nothing yet.

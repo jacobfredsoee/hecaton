@@ -27,8 +27,9 @@ function cspMetaTag(): Plugin {
 
 export default defineConfig({
   main: {
-    // The app's version, from git (#142, design section 20). The main process
-    // reports it instead of app.getVersion(), so a run from source has it too.
+    // The app's version, from git (#142, docs/wiki/stack-and-tooling.md). The
+    // main process reports it instead of app.getVersion(), so a run from source
+    // has it too.
     define: { __APP_VERSION__: JSON.stringify(appVersion()) }
   },
   preload: {},

@@ -1,5 +1,5 @@
-// The app's version, worked out from git when the app is built (#142, design
-// section 20).
+// The app's version, worked out from git when the app is built (#142,
+// docs/wiki/stack-and-tooling.md).
 //
 //   node scripts/version.mjs            prints the version of this repo
 //   node scripts/version.mjs <folder>   prints the version of the repo in <folder>

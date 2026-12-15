@@ -85,7 +85,7 @@ the search above finds them.
   `resources` and `electron-builder.yml` only. `docs/design.md`,
   `docs/wiki/` and the repo's top folder cite sections too, so search them as
   well: `eslint.config.mjs` cited section 5 (#265), and
-  `electron.vite.config.ts` cites section 20.
+  `electron.vite.config.ts` cited section 20 (#267).
 - A test's name can cite a section, such as the data folder test in
   `src/main/platform/paths.test.ts`. It is a string, not a comment, and #265
   renamed it with the comments, since it changes no behaviour.

@@ -1,16 +1,31 @@
 ---
 title: Testing
-summary: Where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
+summary: The three kinds of tests and what each covers, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
 updated: 2026-12-15
 ---
 
 ## What it does
 
-Unit and integration tests run with Vitest; end-to-end tests launch the app
-with Playwright. No test calls the real `claude` or `gh`. There is no CI on
-GitHub (#158): the pre-PR checks in [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks)
-are the only gate. How each kind of test works is in section 19 of
-[`docs/design.md`](../design.md#19-testing) until it moves here (#267).
+- **Unit tests** cover the pure logic, such as repo discovery, "Blocked by"
+  parsing, the gates, the reconciler's decisions, filling in briefs and
+  reading the event log.
+- **Integration tests** run the real `GhCliForge`, `ClaudeBackgroundRunner`
+  and checkout code against fake `claude` and `gh` programs on the `PATH`
+  and temporary git repositories.
+- **End-to-end tests** launch the real app with Playwright and the same
+  fakes: see [[end-to-end-tests]].
+
+Unit and integration tests run with Vitest. **No test calls the real
+`claude` or `gh`**, so tests need no login, no network and no tokens. There
+is no CI on GitHub (#158): the pre-PR checks in
+[`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks) are the only gate, and the CI
+workflow runs them on Linux only when started by hand.
+
+What only the real Claude Code can show is checked by hand once, and written
+on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
+[[claude-code-terminal]], [[claude-code-models-and-effort]],
+[[claude-code-status-line]], [[claude-code-permissions]] and
+[[claude-code-plugins]].
 
 ## Where the code is
 
@@ -29,12 +44,28 @@ are the only gate. How each kind of test works is in section 19 of
     for temporary git repositories.
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it.
-- `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs.
-- `e2e/`: the Playwright tests. They launch the app through `e2e/launch.ts`.
+- `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each
+  runs `test/fakes/fake-program.cjs`, whose top says what they answer.
+  `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
+  `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
+- `vitest.config.mts`: which files are tests, and the `git` tag.
+- `e2e/`: the Playwright tests ([[end-to-end-tests]]).
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works
 
+- **The fake programs** read a scenario folder, which `createFakeScenario`
+  makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
+  what it prints for which arguments, and every call is written down for the
+  test to read. A call no rule matches prints its arguments and exits 99, so
+  a test that forgot a rule fails loudly. With no rule the fake `claude`
+  also keeps background sessions, as Claude Code does, and can play a team's
+  agents from a script ([[end-to-end-tests]]).
+- **A test file that runs many git commands**, such as
+  `test/version.test.ts`, opts into the `git` tag with a
+  `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
+  unit run is about eight times slower when the Mac is busy with other
+  teams' end-to-end tests (#177).
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. What several files share goes in
   `test/helpers/`. Each file there opens with a one-line comment that says

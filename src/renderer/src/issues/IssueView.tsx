@@ -39,7 +39,7 @@ interface IssueViewProps {
 
 /**
  * The selected issue, in the middle of the window (#85): for reading. The
- * description is text from GitHub, drawn by `Markdown` (design section 18).
+ * description is text from GitHub, drawn by `Markdown` (docs/wiki/security.md).
  */
 export function IssueView({
   projectId,
@@ -80,7 +80,7 @@ export function IssueView({
             <TalkAction talk={talk} />
           ) : null}
           {url ? (
-            // Opened in the system browser, like every other link (design section 18).
+            // Opened in the system browser, like every other link (docs/wiki/security.md).
             <a className="issue-view-action" href={url} target="_blank" rel="noreferrer">
               Open on GitHub
             </a>

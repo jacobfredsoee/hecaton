@@ -1,4 +1,4 @@
-// An issue's description as GitHub-flavoured Markdown (#85, design section 18).
+// An issue's description as GitHub-flavoured Markdown (#85, docs/wiki/security.md).
 // The text comes from GitHub and is not trusted. It is parsed into a syntax
 // tree and drawn as React elements, never put into the page as an HTML string:
 // - raw HTML in it is shown as text;
@@ -229,7 +229,7 @@ function link(
   content: ReactNode[]
 ): ReactNode {
   if (!isWebLink(url)) return <span key={key}>{content}</span>
-  // Opened in the system browser by the main process (design section 18).
+  // Opened in the system browser by the main process (docs/wiki/security.md).
   return (
     <a key={key} href={url} title={title ?? undefined} target="_blank" rel="noreferrer">
       {content}
