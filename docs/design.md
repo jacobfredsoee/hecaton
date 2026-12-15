@@ -755,7 +755,7 @@ for a screen reader:
 - Blockers: "Off: open "Blocked by" issues do not stop the merge."
 - Main healthy: "Off: the default branch's latest run is not looked at."
 
-The part ends with "Gate switches apply at once, also to pairs that are
+The part ends with "Gate switches apply at once, also to teams that are
 running.": the reconciler reads them from the settings on every run
 ([section 15](#15-merging)), where the other settings apply to pairs started
 afterwards.
