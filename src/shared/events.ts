@@ -10,6 +10,8 @@ export const AGENT_EVENT_TYPES = [
   'pr-updated',
   'reviewing',
   'verdict',
+  'planning',
+  'planned',
   'waiting',
   'needs-you',
   'failed'
@@ -41,13 +43,23 @@ export const REQUIRED_FIELDS: Record<AgentEventType, readonly ReportField[]> = {
   'pr-updated': ['pr', 'sha'],
   reviewing: [],
   verdict: ['verdict', 'sha'],
+  planning: [],
+  planned: [],
   waiting: [],
   'needs-you': ['question'],
   failed: ['reason']
 }
 
-/** Event types only a role at the review step may report (design section 12, #198). */
-export const REVIEW_EVENT_TYPES: readonly AgentEventType[] = ['verdict']
+/**
+ * Event types only a role at one step may report (design section 12): a
+ * verdict from a role at review (#198), and that an issue is planned from a
+ * role at before (#205). The rule reads the agent's step, never its role's
+ * name.
+ */
+export const ONLY_AT_STEP: Readonly<Partial<Record<AgentEventType, 'review' | 'before'>>> = {
+  verdict: 'review',
+  planned: 'before'
+}
 
 export type Verdict = 'approve' | 'request-changes'
 

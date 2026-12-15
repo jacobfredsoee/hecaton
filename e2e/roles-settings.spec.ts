@@ -74,8 +74,9 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
 
     // The roles of the path first, in the order they run, then yours.
     const switches = roles.getByRole('switch')
-    await expect(switches).toHaveCount(4)
+    await expect(switches).toHaveCount(5)
     expect(await switches.evaluateAll((inputs) => inputs.map((input) => input.id))).toEqual([
+      'setting-on-planner',
       'setting-on-worker',
       'setting-on-reviewer',
       'setting-on-librarian',

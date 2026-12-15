@@ -7,7 +7,8 @@ import { newToken } from './tokens'
 
 const agents: TeamAgents = {
   'worker-1': { role: 'worker', token: 'w0rkert0ken00000', step: 'build' },
-  'reviewer-1': { role: 'reviewer', token: 'rev1ewert0ken000', step: 'review' }
+  'reviewer-1': { role: 'reviewer', token: 'rev1ewert0ken000', step: 'review' },
+  'planner-1': { role: 'planner', token: 'pl4nnert0ken0000', step: 'before' }
 }
 
 function line(fields: Record<string, unknown>): string {
@@ -117,6 +118,28 @@ describe('parseEventLog', () => {
       'not-allowed'
     ],
     [
+      'that an issue is planned from a role that is not at the before step (#205)',
+      { agent: 'worker-1', role: 'worker', type: 'planned', token: 'w0rkert0ken00000' },
+      'not-allowed'
+    ],
+    [
+      'that an issue is planned from a role at review (#205)',
+      { agent: 'reviewer-1', role: 'reviewer', type: 'planned', token: 'rev1ewert0ken000' },
+      'not-allowed'
+    ],
+    [
+      'a verdict from a role at the before step (#205)',
+      {
+        agent: 'planner-1',
+        role: 'planner',
+        type: 'verdict',
+        verdict: 'approve',
+        sha: 'abc1234',
+        token: 'pl4nnert0ken0000'
+      },
+      'not-allowed'
+    ],
+    [
       'a prototype key as agent',
       { agent: '__proto__', role: 'worker', type: 'checks', token: 'x' },
       'unknown-agent'
@@ -124,6 +147,36 @@ describe('parseEventLog', () => {
   ])('rejects %s', (_label, fields, reason) => {
     const { events } = parseEventLog(line(fields), agents)
     expect(events).toMatchObject([{ kind: 'agent', rejected: reason }])
+  })
+})
+
+describe('parseEventLog: the planner (#205)', () => {
+  it('accepts planning and planned from a role at the before step, and planning from any role', () => {
+    const text = [
+      line({ agent: 'planner-1', role: 'planner', type: 'planning', token: 'pl4nnert0ken0000' }),
+      line({ agent: 'planner-1', role: 'planner', type: 'planned', token: 'pl4nnert0ken0000' }),
+      line({ agent: 'worker-1', role: 'worker', type: 'planning', token: 'w0rkert0ken00000' })
+    ].join('\n')
+    const { events, badLines } = parseEventLog(text, agents)
+    expect(badLines).toBe(0)
+    expect(
+      events.map((event) => event.kind === 'agent' && [event.line.type, event.rejected])
+    ).toEqual([
+      ['planning', null],
+      ['planned', null],
+      ['planning', null]
+    ])
+  })
+
+  it('reads the step, not the name: a role at before of another name may report planned', () => {
+    const scout = {
+      'scout-1': { role: 'scout', token: 'sc0utt0ken000000', step: 'before' as const }
+    }
+    const { events } = parseEventLog(
+      line({ agent: 'scout-1', role: 'scout', type: 'planned', token: 'sc0utt0ken000000' }),
+      scout
+    )
+    expect(events).toMatchObject([{ kind: 'agent', rejected: null }])
   })
 })
 

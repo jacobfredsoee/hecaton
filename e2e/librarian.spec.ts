@@ -49,10 +49,15 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
     // Under Roles, after the roles of the path that run before it, and off.
     const settings = await openSettings(page)
     const roles = settings.getByRole('group', { name: 'Roles' })
-    await expect(roles.getByRole('switch')).toHaveCount(3)
+    await expect(roles.getByRole('switch')).toHaveCount(4)
     expect(
       await roles.getByRole('switch').evaluateAll((inputs) => inputs.map((input) => input.id))
-    ).toEqual(['setting-on-worker', 'setting-on-reviewer', 'setting-on-librarian'])
+    ).toEqual([
+      'setting-on-planner',
+      'setting-on-worker',
+      'setting-on-reviewer',
+      'setting-on-librarian'
+    ])
     const librarian = roles.getByRole('group', { name: 'Librarian', exact: true })
     await expect(librarian).toContainText('Keeps the wiki. Files what the issue taught.')
     await expect(librarian).toContainText('Built-in')

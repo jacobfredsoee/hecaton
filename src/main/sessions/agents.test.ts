@@ -892,6 +892,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       role(readFileSync(join(ROLES_DIR, 'worker.md'), 'utf8'), 'worker.md', 'built-in'),
       role(readFileSync(join(ROLES_DIR, 'reviewer.md'), 'utf8'), 'reviewer.md', 'built-in'),
       role(readFileSync(join(ROLES_DIR, 'librarian.md'), 'utf8'), 'librarian.md', 'built-in'),
+      role(readFileSync(join(ROLES_DIR, 'planner.md'), 'utf8'), 'planner.md', 'built-in'),
       // Made up: a built-in role at a step that is off by default.
       role(
         '---\nname: scout\ntitle: Scout\ndescription: Looks ahead.\nstep: before\nedits-files: false\napproval-counts: false\n---\nScout {{issue}}.\n',
@@ -1056,6 +1057,39 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       )
       expect(text).not.toContain('You may change files')
       expect(text.endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}\n`)).toBe(true)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts the planner with no issue, changing no files and with both its skills, once the project has it on (#205)', async () => {
+    const { runner, folder, service, project, brief } = barSetup()
+    try {
+      await expect(service.newRoleAgent('app', 'planner')).rejects.toThrow(
+        'The Planner is switched off in this project.'
+      )
+      project.settings.rolesOn.planner = true
+      await service.newRoleAgent('app', 'planner')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-planner-1',
+        cwd: '/code/app',
+        skillsDir: SKILLS_DIR
+      })
+      expect(runner.started.at(-1)?.kickoff).toBeUndefined()
+      const text = brief('hecaton-app-planner-1')
+      expect(text).toContain('# You are the Planner')
+      expect(text).toContain(
+        'Your role is the Planner: Asks you until an issue is clear, or turns an idea into issues'
+      )
+      expect(text).toContain('You may not change files.')
+      // The brief for an issue is not used here: it has no issue to name.
+      expect(text).not.toContain('# You are the planner')
+      expect(
+        text.endsWith(
+          `\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues'])}\n`
+        )
+      ).toBe(true)
       service.stop()
     } finally {
       folder.cleanup()
