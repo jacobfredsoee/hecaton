@@ -26,6 +26,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per team where agents and the app record what happened. |
+| Agent command | A command the app gives a session to run, built from `src/cli/`: the report, request, status and chat-name commands. They share one opening. See [[agent-commands]]. |
+| Mistake of shape | Arguments an agent command cannot take: a flag missing or unknown, or a value of the wrong form. The command says what to fix, writes nothing and exits 2. See [[agent-commands]]. |
 | Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
 | Gate | A condition that must hold before a merge. |
 | Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |

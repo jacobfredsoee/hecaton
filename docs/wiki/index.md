@@ -30,6 +30,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
+- [[agent-commands]]: the commands an agent or a chat runs, the opening they share, and how they are built, shipped and tested.
 - [[testing]]: where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
