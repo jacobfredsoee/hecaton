@@ -18,7 +18,9 @@ The hand checks are on six pages: this one, [[claude-code-terminal]],
 [[claude-code-permissions]] and [[claude-code-plugins]]. A new hand check
 records what it found on the page it belongs to, with the Claude Code version
 and the date, as `CLAUDE.md` says under "Checking against the real Claude
-Code".
+Code". Each fact ends with the version, the date and the issue, such as
+`(2.1.332, 2026-12-12, #115)`. A page that holds a single check, like
+[[claude-code-plugins]], says them once.
 
 ## Where the code is
 
@@ -170,7 +172,10 @@ on [[claude-code-models-and-effort]].
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-15 (#264): the version, date and issue of a hand check go at the
+  end of each fact, since the facts of one check land on several of the six
+  pages. Ruled out: a heading per check, as `docs/design.md` had, which does
+  not survive a split by topic.
 
 ## Gotchas
 
