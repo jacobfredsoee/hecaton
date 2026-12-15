@@ -141,11 +141,37 @@ describe('the skills in resources/skills/', () => {
     const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
     expect(facts).toMatch(/^name: implementing$/m)
     expect(facts).toMatch(/^description: .*\S.*$/m)
-    expect(text.trimEnd().split('\n').length).toBeLessThan(80)
+    expect(text.trimEnd().split('\n').length).toBeLessThan(100)
     // No placeholder: a skill is not filled in, so one would reach the session as it is.
     expect(text).not.toMatch(/\{\{|\}\}/)
     // No report command, no pull request marker, and no other role or the app by name.
     expect(text).not.toMatch(/report\.cjs|--token|--agent|<!--|hecaton/i)
     expect(body).not.toMatch(/\b(worker|reviewer|librarian|planner|taskmaster)\b/i)
   })
+
+  // #236: the worker and the reviewer hold the same rule for duplication.
+  it.each(['implementing', 'reviewing'])(
+    'include the rule of three in the %s skill, with a third copy filed as tech-debt',
+    (name) => {
+      const text = readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8')
+      // Line breaks do not count: the rules are wrapped to fit the file.
+      const flat = text.replace(/\s+/g, ' ')
+      expect(flat).toMatch(/rule of three/i)
+      // What counts as a copy, and what only looks like one.
+      expect(flat).toContain('the same logic for the same reason')
+      expect(flat).toContain('would change together')
+      expect(flat).toContain('Code that only looks alike, but would change for different reasons,')
+      // Two copies are fine, the third is filed.
+      expect(flat).toMatch(/Two copies are fine/)
+      expect(flat).toContain('labelled `tech-debt`')
+      expect(flat).toMatch(/create the label if the repo has none/i)
+      // What the filed issue holds.
+      expect(flat).toContain('every copy as `path:line`')
+      expect(flat).toContain('a natural extension of a helper the project has')
+      expect(flat).toContain('why that leaves less code to read')
+      expect(flat).toContain(
+        'No god functions: copies that only a helper with flags, modes or a branch per caller could share are not the same logic.'
+      )
+    }
+  )
 })
