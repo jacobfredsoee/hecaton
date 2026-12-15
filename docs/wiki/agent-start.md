@@ -15,9 +15,9 @@ on the agent in the team's record.
 
 Each of these three parts is one method of `PairService` (#250). A new start
 option for team agents, or a new place for briefs, is one change there. The
-values of a team agent's brief, from the team's record, are built in one
-method too, `startFromBrief` (#283), which every start of an agent in a
-running team goes through.
+values of the brief of an agent at build, lead, review or after in a running
+team are built from the team's record in one method too, `startFromBrief`
+(#283). A planner's are built in `startPlannerSession`.
 
 What a brief says, and each of its values, are in
 [`docs/design.md`](../design.md), section 13, until #272 moves them to a page
@@ -72,13 +72,16 @@ and `planning`. Then it adds the values of the agent's step:
 - at build and lead, `workerValues`, with whether a role at review reviews;
   a role at the lead step also gets `{{request}}` (#208).
 
-An agent at the before step goes to `startPlannerSession` instead: its brief
-is for an issue and it reads the repo's own folder (#207). `startFromBrief`
-refuses a team with no checkout, and a step at review or after with no pull
-request.
+An agent at the before step goes to `startPlannerSession` instead, which
+builds the planner's values from the record itself: its brief is for an
+issue and it reads the repo's own folder (#207). A planning round
+(`startPlanning`) and Restart of a Clarify planner (`restartPlanner`) call
+`startPlannerSession` directly. `startFromBrief` refuses a team with no
+checkout, and a step at review or after with no pull request.
 
-`startPair` builds the same context for the agents of a new pair, from the
-issue and slot it is starting: there is no saved record to read yet.
+`startPair` builds the same context for the agents at build of a new pair,
+from its own `issue`, `repo`, `slot` and `branch`. It has no `TeamState` to
+pass to `startFromBrief`, and it saves the sessions with its own `save`.
 
 **The brief.** `writeAgentBrief` fills in the role's brief with:
 
