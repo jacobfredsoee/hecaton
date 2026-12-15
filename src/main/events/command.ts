@@ -54,14 +54,23 @@ function cliProgram(runtime: ReportRuntime, script: string): string {
     : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(script)}`
 }
 
+/** What runs `script`, a script in the report script's folder, the same way. */
+function siblingProgram(runtime: ReportRuntime, script: string): string {
+  return cliProgram(runtime, join(dirname(runtime.script), script))
+}
+
+/** The tool rule that lets a session run `program`, with any arguments. */
+function allowRule(program: string): string {
+  return `Bash(${program} *)`
+}
+
 /**
  * The status line command every session is given (#28): the statusline
  * script next to the report script, run the same way, writing the rate limit
  * snapshots to `dir`.
  */
 export function statusLineCommandLine(runtime: ReportRuntime, dir: string): string {
-  const script = join(dirname(runtime.script), 'statusline.cjs')
-  return [cliProgram(runtime, script), '--dir', quote(dir)].join(' ')
+  return [siblingProgram(runtime, 'statusline.cjs'), '--dir', quote(dir)].join(' ')
 }
 
 /**
@@ -70,7 +79,7 @@ export function statusLineCommandLine(runtime: ReportRuntime, dir: string): stri
  * The chat adds the name at the end, in quotes.
  */
 export function chatNameCommandLine(runtime: ReportRuntime, file: string): string {
-  return [chatNameProgram(runtime), '--file', quote(file)].join(' ')
+  return [siblingProgram(runtime, 'chat-name.cjs'), '--file', quote(file)].join(' ')
 }
 
 /**
@@ -79,11 +88,7 @@ export function chatNameCommandLine(runtime: ReportRuntime, file: string): strin
  * docs/wiki/claude-code-permissions.md).
  */
 export function chatNameAllowRule(runtime: ReportRuntime): string {
-  return `Bash(${chatNameProgram(runtime)} *)`
-}
-
-function chatNameProgram(runtime: ReportRuntime): string {
-  return cliProgram(runtime, join(dirname(runtime.script), 'chat-name.cjs'))
+  return allowRule(siblingProgram(runtime, 'chat-name.cjs'))
 }
 
 /**
@@ -92,7 +97,7 @@ function chatNameProgram(runtime: ReportRuntime): string {
  * docs/wiki/claude-code-permissions.md).
  */
 export function reportAllowRule(runtime: ReportRuntime): string {
-  return `Bash(${reportProgram(runtime)} *)`
+  return allowRule(reportProgram(runtime))
 }
 
 /**
@@ -102,7 +107,7 @@ export function reportAllowRule(runtime: ReportRuntime): string {
  * example `<command> skip-step --step before`.
  */
 export function requestCommandLine(runtime: ReportRuntime, identity: ReportIdentity): string {
-  return [requestProgram(runtime), identityFlags(identity)].join(' ')
+  return [siblingProgram(runtime, 'request.cjs'), identityFlags(identity)].join(' ')
 }
 
 /**
@@ -110,7 +115,7 @@ export function requestCommandLine(runtime: ReportRuntime, identity: ReportIdent
  * without a permission prompt (#208), as `reportAllowRule` does for reports.
  */
 export function requestAllowRule(runtime: ReportRuntime): string {
-  return `Bash(${requestProgram(runtime)} *)`
+  return allowRule(siblingProgram(runtime, 'request.cjs'))
 }
 
 /**
@@ -124,10 +129,6 @@ export function folderReadRule(folder: string): string {
   return `Read(/${folder}/**)`
 }
 
-function requestProgram(runtime: ReportRuntime): string {
-  return cliProgram(runtime, join(dirname(runtime.script), 'request.cjs'))
-}
-
 /**
  * The status command line (#210): the status script next to the report
  * script, run the same way, with the team's status file. It has no token: it
@@ -135,7 +136,7 @@ function requestProgram(runtime: ReportRuntime): string {
  * status line command of every session.
  */
 export function teamStatusCommandLine(runtime: ReportRuntime, file: string): string {
-  return [teamStatusProgram(runtime), '--file', quote(file)].join(' ')
+  return [siblingProgram(runtime, 'status.cjs'), '--file', quote(file)].join(' ')
 }
 
 /**
@@ -143,11 +144,7 @@ export function teamStatusCommandLine(runtime: ReportRuntime, file: string): str
  * it without a permission prompt (#210), as `reportAllowRule` does for reports.
  */
 export function teamStatusAllowRule(runtime: ReportRuntime): string {
-  return `Bash(${teamStatusProgram(runtime)} *)`
-}
-
-function teamStatusProgram(runtime: ReportRuntime): string {
-  return cliProgram(runtime, join(dirname(runtime.script), 'status.cjs'))
+  return allowRule(siblingProgram(runtime, 'status.cjs'))
 }
 
 /** Quotes a value for a POSIX shell: single quotes, with any single quote escaped. */

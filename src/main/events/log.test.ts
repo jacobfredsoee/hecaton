@@ -2,7 +2,15 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { appendAppEvent, followEventLog, parseEventLog, type TeamAgents } from './log'
+import type { AgentEventType, AppEventType } from '../../shared/events'
+import {
+  appendAppEvent,
+  followEventLog,
+  inTimeOrder,
+  parseEventLog,
+  type TeamAgents,
+  type TeamEvent
+} from './log'
 import { newToken } from './tokens'
 
 const agents: TeamAgents = {
@@ -353,6 +361,59 @@ describe('parseEventLog: requests (#208)', () => {
     const { events, badLines } = parseEventLog(text, team)
     expect(events.map((event) => event.line.type)).toEqual(['request-done', 'request-refused'])
     expect(badLines).toBe(1)
+  })
+})
+
+describe('inTimeOrder (#261)', () => {
+  const report = (time: string, type: AgentEventType): TeamEvent => ({
+    kind: 'agent',
+    line: { time, agent: 'worker-1', role: 'worker', type },
+    rejected: null
+  })
+  const app = (time: string, type: AppEventType): TeamEvent => ({
+    kind: 'app',
+    line: { time, by: 'app', type }
+  })
+
+  it('puts lines that are out of order in the log by the time each was made', () => {
+    const events = [
+      report('2026-12-11T18:02:00.000Z', 'waiting'),
+      report('2026-12-11T18:00:00.000Z', 'pr-opened'),
+      app('2026-12-11T18:01:00.000Z', 'handoff-delivered')
+    ]
+    expect(inTimeOrder(events).map((event) => event.line.type)).toEqual([
+      'pr-opened',
+      'handoff-delivered',
+      'waiting'
+    ])
+  })
+
+  it('keeps lines with the same time in their order in the log', () => {
+    const same = '2026-12-11T18:01:00.000Z'
+    const events = [
+      report('2026-12-11T18:02:00.000Z', 'waiting'),
+      report(same, 'pr-opened'),
+      app(same, 'handoff-delivered'),
+      report(same, 'checks'),
+      report('2026-12-11T18:00:00.000Z', 'implementing')
+    ]
+    expect(inTimeOrder(events).map((event) => event.line.type)).toEqual([
+      'implementing',
+      'pr-opened',
+      'handoff-delivered',
+      'checks',
+      'waiting'
+    ])
+  })
+
+  it('returns a copy and leaves the events it was given as they were', () => {
+    const events = [
+      report('2026-12-11T18:01:00.000Z', 'waiting'),
+      report('2026-12-11T18:00:00.000Z', 'implementing')
+    ]
+    const before = [...events]
+    expect(inTimeOrder(events)).not.toBe(events)
+    expect(events).toEqual(before)
   })
 })
 

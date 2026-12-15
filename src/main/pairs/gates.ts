@@ -9,7 +9,7 @@ import { whoApproves } from '../../shared/approval'
 import type { Gate } from '../../shared/pairs'
 import type { BlockerView } from '../../shared/issues'
 import type { GateSwitches } from '../../shared/projects'
-import type { TeamEvent } from '../events/log'
+import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { ChecksSummary, Pipeline, PullRequestInfo, Review } from '../forge/forge'
 
 export interface GatesInput {
@@ -139,10 +139,7 @@ function approved({ pullRequest, reviews, events, agents, review }: GatesInput):
 
   const approvers = agents.filter((agent) => agent.approvalCounts)
   if (approvers.length === 0) return closed('No one in this team gives approvals.')
-  const ordered = events
-    .map((event, index) => ({ event, index }))
-    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
-    .map(({ event }) => event)
+  const ordered = inTimeOrder(events)
   for (const agent of approvers) {
     // Only accepted reports count: one with a wrong token is ignored.
     const verdict = ordered

@@ -32,6 +32,8 @@ single-instance lock, which is per data folder. A folder given with
   the slots in `src/main/checkouts/slots.ts`.
 - `src/cli/`: the report and request commands append to a team's event log,
   `statusline.ts` writes `usage/` and `chat-name.ts` writes `chat-names/`.
+- `src/main/events/log.ts`: reads, follows and appends to an event log, and
+  `inTimeOrder` puts a team's events in the order they happened.
 
 ## How it works
 
@@ -75,16 +77,48 @@ a token file. An agent's report token is in its team's record
 then renamed over the old one, so a reader sees the old content or the new.
 The event logs are appended to, one write per line.
 
+**The order of an event log (#261).** Each writer stamps a line's
+time before it appends the line, and every agent of a team and the app write
+to one log, so its lines can be out of order. The app's `planning-started`,
+for one, is stamped before the planner starts and appended after. The app
+puts a log in time order by one rule: the time each line was made decides,
+and lines with the same time keep their order in the log. `inTimeOrder` in
+`src/main/events/log.ts` is the one place the rule lives. It returns a sorted
+copy. The five decisions that put the log in time order call it and then
+filter for themselves: `describePair`, the Approved gate (`approved` in
+`gates.ts`), `decideTeam`, `decideRequests` and `openQuestion`.
+
+Two readers go by the order of the file instead, on purpose. `owedRedo` in
+`src/main/pairs/hold.ts`, the redo owed after a conflict in code and in docs
+(#218), is read in the order of the file so it holds across a restart, and
+`mergeHold` and the redo in `decideTeam` take it from there. The log reader's
+own `LogState` in `src/main/events/log.ts` takes the first accepted
+`pr-opened` in the file as the agent that may report `signed-off` (#215).
+
 **Read with care.** A JSON file that cannot be read when the app starts is
 moved aside to `<file>.broken-<time>` and reported, never silently replaced.
 The app then starts with an empty one. A missing file is the default.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-15 (#261): the order of a team's events is one pure function,
+  `inTimeOrder`, next to `TeamEvent` in `src/main/events/log.ts`, so a change
+  to the rule, such as the tie-break or a time that cannot be parsed, is made
+  once and not in each of the five decisions that copied it. Lines with the
+  same time keep their log order because `Array.prototype.sort` is stable, and
+  a test pins it. Ruled out: a tie-break on each line's index, which the
+  stable sort makes unneeded; a filter or "latest only" option on the
+  function, since its callers filter for different reasons; and a place in
+  `pairs/`, away from the type it orders.
 
 ## Gotchas
 
+- A team's events reach a decision in the order of the file. A decision that
+  needs the order they happened in puts them in it with `inTimeOrder`, and
+  filtering before or after it gives the same result, since a filter keeps
+  the order it is given. Do not move `owedRedo` or the first `pr-opened` to
+  time order in passing: it changes what the redo, the merge hold and the
+  sign-off do, so it is a change to the code for an issue of its own.
 - Only the role that leads an issue can send an answer, with the request
   command. No built-in role leads yet, and your own roles cannot have a
   step, so no team writes message files until the taskmaster comes (#211).
@@ -103,3 +137,8 @@ Nothing yet.
   (`src/main/platform/paths.ts:61`) names `logs/`, which nothing writes.
 - 2026-12-15 (#289): the opening comment of `src/main/pairs/messages.ts`
   runs to 82 characters on line 4, past the 80 it wraps at.
+- 2026-12-15 (#292): `inTimeOrder` (`src/main/events/log.ts:46`) compares
+  times with `localeCompare`, as the five copies it replaced did. A plain
+  string comparison of the ISO times would say the same without locale
+  collation. Every time has one format, so the order is right today, and the
+  change was left out because it changes behaviour.

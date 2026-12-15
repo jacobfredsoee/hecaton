@@ -39,6 +39,15 @@ export type TeamEvent =
   | { kind: 'app'; line: AppEventLine }
 
 /**
+ * A team's events in the order they happened, as a copy (#261). Lines can be
+ * in the log out of order: the time each was made decides, and lines with the
+ * same time keep their order in the log, since the sort is stable.
+ */
+export function inTimeOrder(events: readonly TeamEvent[]): TeamEvent[] {
+  return [...events].sort((a, b) => a.line.time.localeCompare(b.line.time))
+}
+
+/**
  * What the reader has learnt from the lines it read so far (#215): the agent
  * that reported the pull request, by the first accepted `pr-opened`. Only that
  * agent may report `signed-off`.

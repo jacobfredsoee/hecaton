@@ -33,6 +33,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Event log | An append-only file per team where agents and the app record what happened. |
 | Status file | A team's `status.json` in its folder: where its issue stands, written by the app for the status command. See [[status-command]]. |
 | Agent command | A command the app gives a session to run, built from `src/cli/`: the report, request, status and chat-name commands. They share one opening. See [[agent-commands]]. |
+| Allow rule | A tool rule a session is started with, in `--allowed-tools`, so it runs one of the app's commands, or reads its messages folder, with no permission prompt. Built in `src/main/events/command.ts`. See [[claude-code-permissions]]. |
 | Mistake of shape | Arguments an agent command cannot take: a flag missing or unknown, or a value of the wrong form. The command says what to fix, writes nothing and exits 2. See [[agent-commands]]. |
 | Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
 | Gate | A condition that must hold before a merge. See [[merge-gates]]. |

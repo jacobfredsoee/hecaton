@@ -1,6 +1,6 @@
 ---
 title: Agent commands
-summary: The commands an agent or a chat runs, the opening they share in src/cli/command.ts, and how they are built, shipped and tested.
+summary: The commands an agent or a chat runs, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 updated: 2026-12-15
 ---
 
@@ -59,7 +59,10 @@ wait for its answer.
 - `src/main/index.ts`: where the app finds `report.cjs`, and how it runs it in
   development and when packaged (`ReportRuntime`).
 - `src/main/events/command.ts`: the command lines and allow rules the app puts
-  in the briefs. Every script is found next to `report.cjs`.
+  in the briefs. `siblingProgram(runtime, script)` is the program that runs a
+  script next to `report.cjs`, and `allowRule(program)` is the allow rule for
+  a program: a new command's program and rule are written with these two. Its
+  unit test is `src/main/events/command.test.ts`.
 - `test/report-cli.test.ts`, `test/request-cli.test.ts` and
   `test/team-status-cli.test.ts`: build the commands and run them.
   `e2e/chat-name.spec.ts`: the fake `claude` runs the real chat-name command.
@@ -90,6 +93,16 @@ wait for its answer.
   all four agent commands (#258), and `report-args-<hash>.js` for the report
   and request commands (#208). A command is its entry file and its chunks,
   and they ship and run together. The status line command loads no chunk.
+- **The command lines the app gives.** Each is a program and its flags. The
+  program runs a script in `out/cli/` the way `ReportRuntime` says:
+  `node <script>` in development,
+  `ELECTRON_RUN_AS_NODE=1 <app binary> <script>` when packaged. The report
+  command's program is `reportProgram`, since `report.cjs` is
+  `runtime.script` itself. Every other script, the status line command's too,
+  is found next to it with `siblingProgram(runtime, '<name>.cjs')`. A
+  command's allow rule is `allowRule` of the same program,
+  `Bash(<program> *)`, so it covers the command whatever flags follow. Which
+  session gets which rule is on [[claude-code-permissions]].
 - **The tests of the built commands** call Vite's `build` with
   `vite.cli.config.mts` and a temporary `outDir` in `beforeAll`, then run the
   scripts there. So they test the source as it is, with no `npm run build`
@@ -116,6 +129,16 @@ wait for its answer.
 - 2026-12-15 (#258): the status line command does not share the opening. It
   has no usage, always exits 0 and has no shape to check, so a status line
   never disturbs a session.
+- 2026-12-15 (#262): the program that runs a script next to the report script,
+  and the allow rule for a program, are each one private function in
+  `src/main/events/command.ts`, `siblingProgram` and `allowRule`, with one job
+  and no flags. Every command line and allow rule there uses them, so a change
+  to Claude Code's Bash rule, or a move of the scripts out of the report
+  script's folder, is made once. The exported functions kept their names and
+  output. `reportProgram` stays its own: the report script is `runtime.script`,
+  not a script next to it. Ruled out: a private `<name>Program` function per
+  script, where two copies of the script's name, one in its command line and
+  one in its rule, leave less to read than a third function.
 
 ## Gotchas
 
@@ -127,7 +150,11 @@ wait for its answer.
 - A new command in `src/cli/` is built only once it has an entry under
   `rollupOptions.input` in `vite.cli.config.mts`. A session gets it only
   through a command line in `src/main/events/command.ts`, with an allow rule
-  so it runs with no permission prompt.
+  so it runs with no permission prompt: `siblingProgram` and `allowRule` write
+  both.
+- A command's command line and its allow rule each write the script's name,
+  such as `'request.cjs'`. Rename a script in both, or the rule no longer
+  matches the command and the session stops on a permission prompt.
 - What a command prints is what an agent reads to correct itself, so a change
   to a message changes what every agent sees. The tests of the built commands
   pin the text down.
@@ -141,7 +168,7 @@ wait for its answer.
 - 2026-12-15 (#291): `src/cli/command.test.ts:75`, the test "is true and
   prints nothing when the folder is there, whether or not the file is", only
   checks a folder whose file is not there.
-- 2026-12-15 (#291): `src/main/events/command.ts` writes the program next to
-  the report script, and its allow rule, once per command. These are the
-  command lines the app gives, not the opening above. #262 makes each of the
-  two one function.
+- 2026-12-15 (#293): `src/main/events/command.ts:1-5`, the header comment,
+  names the report, request and status command lines and the messages folder's
+  Read rule, but not the chat-name or the status line command, which the file
+  also builds. Only the comment is incomplete.
