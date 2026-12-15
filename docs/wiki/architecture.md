@@ -30,7 +30,8 @@ typed contract.
 ## Where the code is
 
 - `src/main/index.ts`: starts the app and wires the modules together.
-  `src/main/window.ts`: the one window and its security settings.
+  `src/main/window.ts`: the one window and its security settings
+  ([[security]]).
 - `src/main/<module>/`: one folder per module of the main process:
 
 | Module | What it holds |
@@ -48,7 +49,7 @@ typed contract.
 | `layout` | The window's layout in `layout.json`: pane widths and the project box. |
 | `notifications` | What needs you across all projects, and what of it becomes a system notification and the Dock badge's count. |
 | `usage` | The usage bars, from the rate limit snapshots the status line command writes. |
-| `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first. |
+| `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first ([[security]]). |
 
 - `src/shared/`: types and pure functions both sides use. The contract itself
   is `src/shared/ipc.ts`: every request and event is declared there, and a

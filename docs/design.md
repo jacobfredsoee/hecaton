@@ -85,10 +85,10 @@ its line.
 | 16 | The right pane, when the list is fetched | `issue-list.md` | Not moved yet (#275) |
 | 16 | The usage bar | `usage-bar.md` | Not moved yet (#275) |
 | [17](#17-notifications) | All of it | `notifications.md` | Not moved yet (#275) |
-| [18](#18-security) | All of it | `security.md` | Not moved yet (#267) |
-| [19](#19-testing) | All of it | `testing.md` | Not moved yet (#267) |
-| [20](#20-stack-and-tooling) | All of it | `stack-and-tooling.md` | Not moved yet (#267) |
-| [21](#21-after-the-beta) | All of it | Not the wiki: each item not built becomes an issue labelled `idea` | Not moved yet (#267) |
+| [18](#18-security) | All of it | [`security.md`](wiki/security.md) | Moved (#267) |
+| [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md) | Moved (#267) |
+| [20](#20-stack-and-tooling) | All of it | [`stack-and-tooling.md`](wiki/stack-and-tooling.md) | Moved (#267) |
+| [21](#21-after-the-beta) | All of it | Not the wiki: each item not built is an issue labelled `idea` | Moved (#267) |
 | [22](#22-the-roles-round) | The five roles, the path | `path.md` | Not moved yet (#276) |
 | 22 | The taskmaster | `taskmaster.md` | Not moved yet (#276) |
 | 22 | Questions | `questions.md` | Not moved yet (#276) |
@@ -2363,8 +2363,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
 - **Bottom:** a status bar with the app's name and version, "Hecaton 1.0.12",
   so you can tell which build you are running. A build of anything but a
   commit on `main`, such as a branch or a run from source with changes, shows
-  `-dev` after it: "Hecaton 1.0.12-dev" ([section 20](#20-stack-and-tooling),
-  #142).
+  `-dev` after it: "Hecaton 1.0.12-dev"
+  ([`stack-and-tooling.md`](wiki/stack-and-tooling.md), #142).
 
 **Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
 the Mac awake, so agents keep working while you are away and the Mac does not
@@ -2540,7 +2540,8 @@ stays one link away on GitHub.
   and the pull request if any, and the description.
 - The description is drawn from GitHub-flavoured Markdown: headings, lists,
   task lists (shown, not clickable), tables, code blocks, quotes and links. It
-  is text from GitHub and is not trusted ([section 18](#18-security)).
+  is text from GitHub and is not trusted
+  ([`security.md`](wiki/security.md)).
 - Actions: the same **Start**, or **Start anyway** and **Start when unblocked**
   with why it cannot be used, as in the list, **Talk about it** (#123), or
   **Clarify** in its place (#206, below), **Open on GitHub**, which opens the
@@ -2919,224 +2920,21 @@ agent that needs you has a mark.
 
 ## 18. Security
 
-The window contains terminals that run as you, so:
-
-- The app opens no network port. Window and main process talk over Electron's
-  IPC only.
-- The window runs with `contextIsolation: true`, `nodeIntegration: false` and
-  `sandbox: true`. The preload script exposes a small, typed API and nothing
-  else.
-- The window loads only the app's own files. A strict Content Security Policy
-  is set. Scripts must be the app's own files; inline styles are allowed,
-  because xterm.js writes its own `<style>` elements. Navigation and new windows are blocked; links open in the system
-  browser, and only `http` and `https` links.
-- Commands are run with argument arrays. Issue titles, branch names and other
-  text from GitHub never reach a shell. The one shell command line is fixed: at
-  startup the app runs your login shell (`-l -i -c`) once with a command built
-  only from its own executable path, to read the shell's environment.
-- Text from GitHub is rendered as text, never as HTML. An issue's description
-  (#85) is Markdown: it is parsed into a syntax tree
-  (`mdast-util-from-markdown` with the GFM extensions) and drawn as React
-  elements by the app's own renderer, never put into the page as an HTML
-  string. Raw HTML in it is shown as the text it is. Images are not loaded:
-  each is a link named by its alt text. Only `http` and `https` links are
-  links; any other is shown as its text. Links open in the system browser.
-- Tokens are never written to the app's data or logs.
-- A chat's own name (#144) is text from an agent, written by the chat-name
-  command. The app reads it as data, keeps it by the rules for a name from
-  **Rename**, and shows it as text. It never reaches a shell or `claude`.
+Moved to [`docs/wiki/security.md`](wiki/security.md).
 
 ## 19. Testing
 
-- **Unit tests** cover the pure logic: repo discovery, "Blocked by" parsing,
-  gates, the reconciler's decisions, brief rendering, event log parsing.
-- **Integration tests** run the real `GhCliForge`, `ClaudeBackgroundRunner` and
-  checkout code against **fake `claude` and `gh` programs** on the `PATH`
-  (`test/fakes/bin/`) and temporary git repositories.
-- **End-to-end tests** launch the real app with Playwright and the same fakes.
-  They run three test files at a time (#161): every launch has its own data
-  folder and its own fakes' folder, and the app opens no port. The tests of one
-  file run in order on one worker, since some files share one app between
-  their tests. Not more than three, because several pairs can run the suite on
-  the same Mac at once.
-  They set `HECATON_E2E=1`, and then the app never shows its window or brings
-  it forward, not even for a notification click. So a test run never takes the
-  keyboard from the app you are using, and no key you press can land in the
-  app under test (#66). The page still draws, and Playwright drives it without
-  focus. The packaged app ignores the variable. A test that needs the window
-  focused sets that state itself; logic that depends on focus, such as when
-  the issue list is fetched, is unit-tested as a pure function.
-  The fake `claude` can play the agents: a script in the scenario folder says,
-  per role, what a session reports when it starts or when a line containing
-  some text is typed into it. It runs the real report command from the
-  session's own brief, then finishes its turn. `e2e/flow.spec.ts` uses this
-  for the whole flow: the button path through a round of changes, the auto
-  path held back by a blocker in another repo, and a question that needs you.
-  `e2e/worker-only.spec.ts` switches the reviewer off, starts an issue, sees
-  one agent and merges it through the button (#198).
-  `e2e/fixes.spec.ts` and `e2e/stuck.spec.ts` cover failed checks after an
-  approval and a stuck pair; an end-to-end run can shorten the stuck wait with
-  `HECATON_E2E_STUCK_MS`, read only with `HECATON_E2E=1`. Likewise
-  `HECATON_E2E_LOAD_DELAY_MS` holds the window's page back, so
-  `e2e/early-output.spec.ts` can have a terminal print before the window
-  listens (#97). `e2e/reload.spec.ts` reloads the window while a chat's
-  answer is on its way, and checks that each line shows once (#118).
-  `e2e/shift-enter.spec.ts` types a line, Shift+Enter, a second line and
-  Enter into a chat, and checks that the fake `claude` gets the new line, not
-  a carriage return (#147). In a script a chat has the role `chat`, and a
-  step can have it name itself with the real chat-name command from its
-  brief: `e2e/chat-name.spec.ts` types a first request into a new chat and
-  sees its name in the agents pane and above the terminal, then that a name
-  from **Rename** wins over it (#144). `e2e/status.spec.ts` runs the built
-  status command on a team's status file while the team is in review, and
-  again after the reviewer approves, and sees the agents, the pull request,
-  the gates and the events change with it (#210).
-  `e2e/keep-awake.spec.ts` turns keep awake on and off against a fake
-  `caffeinate` in `test/fakes/bin/`, which keeps nothing awake and, like the
-  real one with `-w`, ends when the app does (#114). Since the CI workflow,
-  when started by hand, runs on Linux,
-  where the toggle is hidden, `HECATON_E2E_KEEP_AWAKE` (`1` or `0`, read only
-  with `HECATON_E2E=1`) says whether it is available.
-  `e2e/appearance.spec.ts` clicks View > Appearance's items through Electron's
-  menu, sees `--bg` and an open terminal change at once, and restarts the app
-  to find it still light (#157). `e2e/appearance-switch.spec.ts` clicks each
-  third of the switch, checks `--bg`, the menu's checked item and
-  `appearance.json`, moves it with the keyboard, chooses in the menu to see
-  the switch follow, and restarts the app to find the choice kept (#163).
-  It also checks that the switch draws a sun, a computer and a moon, left to
-  right, with the computer centred on the track, and that the knob sits under
-  the icon of its place, which is drawn on it (#171).
-  `e2e/project-tabs.spec.ts` opens three projects with the middle one
-  selected and checks, in light and dark, that the selected tab has the agent
-  bar's background, an outline along its top and sides, no border along its
-  bottom and no accent line, and meets the agent bar, while the others have
-  none of these. Under the pointer a tab gets its background and the lines
-  next to it hide, and × gets its round background (#182).
-  `e2e/agent-bar.spec.ts` and `e2e/effort.spec.ts` check that the Effort
-  field looks like the Model field next to it, in the agent bar, in **Model
-  and effort** and in the settings (#179): muted on the default and normal
-  text on a level, no look of the system's, the same inset and room on the
-  right, and an arrow of the same size, place and colour, which a click goes
-  through to the field.
-  `e2e/scrollbar.spec.ts` shows a terminal again after it was hidden (#188):
-  a chat whose xterm was made again while hidden behind another chat, after a
-  switch to another project and back, and a terminal whose window got smaller
-  while it was hidden. In both the view follows the output with the thumb at
-  the bottom, and dragging the thumb scrolls it; in the chat a click on the
-  track does too.
-  Playwright would make every page light on its own, whatever the app says,
-  so `e2e/launch.ts` turns that off (`colorScheme: null`) and the app
-  decides, as it does outside tests.
-- **No test ever calls the real `claude` or `gh`.** Tests need no login, no
-  network and no tokens, and the CI workflow runs them on Linux when started
-  by hand (#158).
-- Behaviour that only the real Claude Code can show is checked by hand once and
-  written on the `claude-code-*` page of the wiki it belongs to, such as
-  [`claude-code-sessions.md`](wiki/claude-code-sessions.md).
+Moved to two pages of the wiki: [`testing.md`](wiki/testing.md) and
+[`end-to-end-tests.md`](wiki/end-to-end-tests.md).
 
 ## 20. Stack and tooling
 
-| Area | Choice |
-| --- | --- |
-| App shell | Electron |
-| Language | TypeScript, strict |
-| Build | electron-vite |
-| Window | React, Zustand for state |
-| Terminal | `@xterm/xterm` in the window, `node-pty` in the main process |
-| Markdown | `mdast-util-from-markdown` with GFM, drawn by the app's own renderer (section 18) |
-| Tests | Vitest for unit and integration, Playwright for end-to-end |
-| Lint and format | ESLint, Prettier |
-| Packages | npm with a committed lockfile, Node version pinned |
-| Packaging | electron-builder, an unsigned local macOS build |
-| CI | None on GitHub (#158): the pre-PR checks in `CLAUDE.md` run locally before every push. `.github/workflows/ci.yml` (Linux) runs only when started by hand. |
-| Git | 2.38 or later, for the trial merge's `git merge-tree --write-tree` (#218). With an older git, a conflict goes to the worker with the usual line, and the app's log says why. |
-
-npm is used here, not Bun, because `node-pty` is a native module that must be
-built for Electron and the Electron tooling assumes npm.
-
-**The macOS app.** `npm run package` builds `Hecaton.app` for the Mac's own
-processor into `dist/` (`electron-builder.yml`). It is ad hoc signed, not
-signed with a developer identity or notarised, so it runs on the Mac that built
-it. The report script, the built-in roles, the skills that ship with the app
-and `node-pty` (with its `spawn-helper`) are unpacked next to the app archive,
-so they are real files: the report command line in a brief runs
-`ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`,
-and a session with a role gets
-`--plugin-dir <app>/Contents/Resources/app.asar.unpacked/resources/skills`
-(#202), with the plugin's `.claude-plugin/plugin.json` in it.
-`node-pty`'s prebuilt binaries work in Electron as they are, so nothing is
-rebuilt. Only one Hecaton runs at a time: starting it again brings the
-existing window to the front. The README says how to install it, and
-`scripts/install-mac.sh` does it in one step: it builds the latest `main` in a
-copy of the repo of its own and swaps the app in, closing Hecaton for the swap
-if it is open.
-
-**The version (#142).** The app's version is `1.0.<n>`, one up on every merge
-to `main`, so you can tell which build you are running. `package.json` holds
-the base, `1.0.0`. `<n>` counts the commits on `main`'s first-parent history
-since the commit that last changed the version in `package.json`: `main` takes
-only squash merges, so each merge is one commit. The merge that set `1.0.0` is
-`1.0.0`, the next merge `1.0.1`, and so on. The count is added to the base's
-last number.
-
-- **To change the base**, to `1.1.0` or `2.0.0`, change the version in
-  `package.json`. The count starts again from the merge that lands it. Nothing
-  else: no tags, and no bot that pushes to `main`. Only the top-level
-  `"version"` line counts, indented by two spaces as Prettier writes it, so a
-  `"version"` key nested deeper never resets the count.
-- **A commit on `main`**, with no changes to the files git tracks, gets
-  `1.0.<n>`. `main` is `origin/main`, or the local `main` in a repo without an
-  origin. `scripts/install-mac.sh` builds a detached `origin/main` in a full
-  clone, so the installed app gets a clean number.
-- **A build off `main`**: a branch, a worktree, or a run from source with
-  changes to tracked files gets the version of the newest commit on `main` in
-  its history, then `-dev`: `1.0.12-dev`. A branch that changes the base still
-  shows `main`'s version until it is merged.
-- **No history**: where git or its history is not there, such as CI's shallow
-  checkout or a folder that is not a repo, the build uses the base from
-  `package.json` with `-dev`, `1.0.0-dev`, and does not fail.
-
-`scripts/version.mjs` works it out from git when the app is built and prints
-the version and nothing else. It runs in the build tooling, never in the app,
-so it runs `git` itself, with an argument array. `electron.vite.config.ts`
-gives the version to the main process as the build constant `__APP_VERSION__`
-(declared in `src/main/env.d.ts`), which `app.getInfo` returns instead of
-`app.getVersion()`, so a run from source and the end-to-end tests have it too.
-`npm run package` passes it to electron-builder
-(`-c.extraMetadata.version=...`), so the installed app's version in Finder, in
-`Info.plist` (`CFBundleShortVersionString`) and from `app.getVersion()` is the
-same number. `test/version.test.ts` checks the script against temporary
-repositories.
+Moved to [`docs/wiki/stack-and-tooling.md`](wiki/stack-and-tooling.md).
 
 ## 21. After the beta
 
-Not built before the beta. The team led by a taskmaster, the planner and the
-librarian were refined in the roles round on 2026-12-14 and are in
-[section 22](#22-the-roles-round). What is listed here is not designed further
-and not filed as issues yet.
-
-- **Your own roles in an issue's path**, such as a second reviewer: filed in
-  the roles round as its last issue ([section 22](#22-the-roles-round)).
-- **Reports for the agents you start from the agent bar.**
-- **A limit on the models the taskmaster's team may run on**, should spending
-  call for it. For now the project's settings hold (decision 35).
-- **Stall badge and nudge buttons:** partly built by #88: a pair with an open
-  pull request that cannot merge, whose agents are all idle and that nobody
-  acts on, is shown as stuck and needs you. Left: a pair stalled before its
-  pull request exists, a session busy for a long time with no report, and the
-  "nudge worker" and "nudge reviewer" buttons.
-- **A guard** that blocks a session from editing files outside its checkout.
-- **"Start a fix"** for a red default branch, and **"rebuild from scratch"** for
-  a slot.
-- **Several pairs at once**, polished: partly built by #100, which queues a
-  start when every pair is busy and starts it when a place frees. Left: a lock
-  for shared devices such as simulators, reordering the queue or a priority per
-  issue, a queue across projects or a cap on agents across all projects, and
-  queueing the agents started with your own roles.
-- **`hecaton .`** to open the app on the current folder.
-- **Sessions on your phone** through Claude's Remote Control.
-- **"Explain why this is stuck"**: a one-off read of both sessions.
-- **Other forges** (Forgejo), **Windows and WSL**, and a signed build.
+What is not built yet is in the issues labelled
+[`idea`](https://github.com/fredsoe-io/hecaton/issues?q=label%3Aidea).
 
 ## 22. The roles round
 
@@ -3537,7 +3335,7 @@ for each piece.
   skill as `hecaton:<name>`. The hand check is in
   [`claude-code-plugins.md`](wiki/claude-code-plugins.md), the command line in
   [section 9](#9-sessions), the `skills` fact in [section 13](#13-roles), and
-  the built app in [section 20](#20-stack-and-tooling).
+  the built app in [`stack-and-tooling.md`](wiki/stack-and-tooling.md).
 - **They are written for Hecaton.** Matt Pocock's skills
   (`github.com/mattpocock/skills`) are a source of ideas, not a dependency:
   the two readings of his `code-review`, `tdd`, the interview loop of

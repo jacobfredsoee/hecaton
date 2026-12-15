@@ -1,7 +1,8 @@
 // The whole pair flow, from adding a project to a cleaned-up merge (design
-// sections 11 and 19, docs/wiki/merging.md), and with the librarian on, through
-// the after step (#217). The fake `claude` plays the agents: at scripted
-// moments its sessions run the real report command from their briefs.
+// section 11, docs/wiki/end-to-end-tests.md and docs/wiki/merging.md), and with
+// the librarian on, through the after step (#217). The fake `claude` plays the
+// agents: at scripted moments its sessions run the real report command from
+// their briefs.
 
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { execFileSync } from 'node:child_process'

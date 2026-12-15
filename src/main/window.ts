@@ -33,7 +33,7 @@ export function bringForward(window: BrowserWindow): void {
   app.focus({ steal: true })
 }
 
-/** Creates the app's single window with the security settings from design section 18. */
+/** Creates the app's single window with the security settings of docs/wiki/security.md. */
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     title: 'Hecaton',
