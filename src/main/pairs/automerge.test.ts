@@ -100,9 +100,9 @@ describe('decideAutoMerge', () => {
       'The round limit is reached.'
     ],
     ['failed', { description: description('failed') }, 'An agent failed.'],
-    ['failed to start', { status: 'failed' }, 'The pair is failed.'],
-    ['stopped', { status: 'stopped' }, 'The pair is stopped.'],
-    ['merged already', { status: 'merged' }, 'The pair is merged.']
+    ['failed to start', { status: 'failed' }, 'The team is failed.'],
+    ['stopped', { status: 'stopped' }, 'The team is stopped.'],
+    ['merged already', { status: 'merged' }, 'The team is merged.']
   ] as [string, Partial<AutoMergeState>, string][])(
     'does not merge a pair that %s',
     (_, change, reason) => {

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, gate, item } from './pair-setup'
+import { addProject, gate, item, teamBlock, teamStrip } from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
@@ -164,9 +164,9 @@ test('the button path: two repos, a pair through one round of changes, merged an
     await expect(item(page, 'Ready', 'Map data')).toContainText('lib')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     const merge = strip.getByRole('button', { name: 'Merge' })
     await expect(merge).toBeEnabled(SLOW)
     // The approval is handed to the worker while the gates open, so wait for it.
@@ -204,7 +204,7 @@ test('the auto path: nothing merges until a blocker in the other repo closes', a
       .getByRole('button', { name: 'Start anyway' })
       .click()
 
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes', SLOW)
     await expect(gate(page, 'Blockers')).toHaveText('Blockers: Blocked by fredsoe-io/lib#2 (open).')
@@ -239,10 +239,10 @@ test('needing you: the question shows in the strip, with one notification', asyn
     const notifications = await recordNotifications(app)
     await addProject(app, page, project)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip.getByRole('alert')).toHaveText('Worker asks: Include archived rows?', SLOW)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('needs you')
     await expect.poll(notifications).toEqual(['Include archived rows?'])

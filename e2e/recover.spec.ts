@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -23,7 +23,7 @@ interface Agent {
 /** Starts a pair on #3 and gets it into review: pull request opened, changes requested, the worker told. */
 async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: string) {
   await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-  const pair = page.getByRole('region', { name: 'Pair on #3' })
+  const pair = teamBlock(page, 3)
   await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
   const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -93,10 +93,10 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
     scenario.updateSession(agent('worker-1').sessionId, { status: 'idle', state: 'done' })
 
     const { app, page } = await launchApp({ scenario, userDataDir: first.userDataDir })
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible()
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip).toContainText('#3: changes requested', SLOW)
     await expect(strip).toContainText('round 2 of 3')
     await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
@@ -131,7 +131,7 @@ test('shows a gone session and a stopped one, and Restart brings each back', asy
     scenario.updateSession(reviewer.sessionId, { status: undefined, state: 'done' })
 
     const { app, page } = await launchApp({ scenario, userDataDir: first.userDataDir })
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('session gone', SLOW)
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toContainText('stopped', SLOW)
 

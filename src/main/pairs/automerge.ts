@@ -41,7 +41,7 @@ export function decideAutoMerge(state: AutoMergeState): AutoMergeDecision {
   if (!state.autoMerge) return hold('Auto-merge is off.')
   // Also when its record says auto-merge is on.
   if (state.approver === 'you') return hold(NO_AUTO_MERGE)
-  if (state.status !== 'running') return hold(`The pair is ${state.status}.`)
+  if (state.status !== 'running') return hold(`The team is ${state.status}.`)
   if (state.attention) return hold(state.attention.message)
   const phase = HOLDING[state.description.phase]
   if (phase) return hold(phase)

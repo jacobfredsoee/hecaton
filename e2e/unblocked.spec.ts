@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { FakeRule } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock } from './pair-setup'
 
 /** A: #3. B: #4, blocked by #3. C: #5, blocked by #4. Closing A leaves #3 out of the list. */
 function chain(open: number[]): FakeRule[] {
@@ -40,10 +40,10 @@ function queuedPairs(page: Page) {
 }
 
 async function stopPair(page: Page, number: number): Promise<void> {
-  const pair = page.getByRole('region', { name: `Pair on #${number}` })
+  const pair = teamBlock(page, number)
   await pair.getByRole('button', { name: 'Stop', exact: true }).click()
   await pair
-    .getByRole('dialog', { name: `Stop the pair on #${number}` })
+    .getByRole('dialog', { name: `Stop the team on #${number}` })
     .getByRole('button', { name: 'Stop' })
     .click()
   await expect(pair).toHaveCount(0)
@@ -60,7 +60,7 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     await expect(item(page, 'Running', 'Mirror figure')).toBeVisible()
 
-    // C cannot wait for B yet: no pair works on B, and it says so.
+    // C cannot wait for B yet: no team works on B, and it says so.
     const c = item(page, 'Blocked', 'Map data')
     const cWhen = c.getByRole('button', { name: 'Start when unblocked' })
     await expect(cWhen).toBeDisabled()
@@ -102,7 +102,7 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
 
     // A's place frees, and B starts in it. C keeps waiting, for a running B.
     await stopPair(page, 3)
-    const b = page.getByRole('region', { name: 'Pair on #4' })
+    const b = teamBlock(page, 4)
     await expect(b.getByRole('button', { name: /^Worker/ })).toContainText('working')
     await expect(item(page, 'Running', 'Detailed map')).toBeVisible()
     await expect(queued.getByRole('listitem')).toHaveText([/#5 Map data\s*waits for #4\s*Remove/])
@@ -112,10 +112,10 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
     const left = queued.getByRole('listitem').filter({ hasText: 'Map data' })
     await expect(left).toContainText('not started')
     await expect(left.getByRole('alert')).toHaveText(
-      'Could not start from the queue: #4 is still open, but no pair works on it.'
+      'Could not start from the queue: #4 is still open, but no team works on it.'
     )
     await expect(item(page, 'Blocked', 'Map data').getByRole('alert')).toContainText(
-      '#4 is still open, but no pair works on it.'
+      '#4 is still open, but no team works on it.'
     )
     expect(scenario.sessions().map((session) => session.name)).toEqual([
       'hecaton-work-3-worker',

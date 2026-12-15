@@ -1227,7 +1227,7 @@ describe('pair requests', () => {
     await request('projects.add')
     expect(await request('pairs.stop', { projectId: 'app', pairId: 'pair-3' })).toEqual({
       ok: true,
-      value: { stopped: false, reason: 'This pair is not running.' }
+      value: { stopped: false, reason: 'This team is not running.' }
     })
   })
 
@@ -1236,7 +1236,7 @@ describe('pair requests', () => {
     await request('projects.add')
     expect(await request('pairs.merge', { projectId: 'app', pairId: 'pair-3' })).toEqual({
       ok: true,
-      value: { merged: false, reason: 'This pair is not running.' }
+      value: { merged: false, reason: 'This team is not running.' }
     })
   })
 
@@ -1245,7 +1245,7 @@ describe('pair requests', () => {
     await request('projects.add')
     expect(await request('pairs.remove', { projectId: 'app', pairId: 'pair-3' })).toEqual({
       ok: true,
-      value: { removed: false, reason: 'This pair is not queued.' }
+      value: { removed: false, reason: 'This team is not queued.' }
     })
   })
 

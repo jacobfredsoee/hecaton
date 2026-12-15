@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup } from './pair-setup'
+import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -33,7 +33,7 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -103,8 +103,8 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     await expect(gate(page, 'Checks').getByRole('img')).toHaveAccessibleName('Stops the merge')
     await expect(gate(page, 'Blockers').getByRole('img')).toHaveAccessibleName('Passes')
     await expect(gate(page, 'Main healthy').getByRole('img')).toHaveAccessibleName('Passes')
-    await expect(page.getByRole('region', { name: 'Pair status' })).toContainText('Checks running')
-    await expect(page.getByRole('region', { name: 'Pair status' })).toContainText('No conflicts')
+    await expect(teamStrip(page)).toContainText('Checks running')
+    await expect(teamStrip(page)).toContainText('No conflicts')
 
     // CI passes and the reviewer approves the head commit.
     scenario.setRules('gh', withChecks('pass'))

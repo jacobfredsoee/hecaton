@@ -246,6 +246,16 @@ export function item(page: Page, group: string, title: string) {
     .filter({ hasText: title })
 }
 
+/** A team's block in the left pane, by its issue number, as a screen reader names it. */
+export function teamBlock(scope: Page | Locator, issueNumber: number): Locator {
+  return scope.getByRole('region', { name: `Team on #${issueNumber}` })
+}
+
+/** The strip under the terminal of the team that is open. */
+export function teamStrip(page: Page): Locator {
+  return page.getByRole('region', { name: 'Team status' })
+}
+
 /** One merge gate in the pair strip, by its label, such as "Approved". */
 export function gate(page: Page, label: string) {
   return page

@@ -354,7 +354,7 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
 function appText(type: string): string {
   switch (type) {
     case 'started':
-      return 'Pair started'
+      return 'Team started'
     case 'reviewer-started':
       return 'Reviewer started'
     case 'handoff-delivered':
@@ -364,7 +364,7 @@ function appText(type: string): string {
     case 'cleaned':
       return 'Cleaned up'
     case 'stopped':
-      return 'Pair stopped'
+      return 'Team stopped'
     case 'restarted':
       return 'An agent was restarted'
     default:

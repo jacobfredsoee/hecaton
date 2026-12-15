@@ -37,7 +37,7 @@ describe('checkSettings', () => {
 
   it.each([0, 9, 1.5, Number.NaN])('refuses %s pairs at once', (pairsAtOnce) => {
     expect(errors({ pairsAtOnce })).toEqual({
-      pairsAtOnce: 'Pairs at once must be a whole number from 1 to 8.'
+      pairsAtOnce: 'Teams at once must be a whole number from 1 to 8.'
     })
   })
 

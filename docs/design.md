@@ -78,8 +78,8 @@ built after that point. The second design talk was the roles round
 | Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. The roles round adds taskmaster, planner and librarian ([section 22](#22-the-roles-round)). |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
 | Session | One Claude Code background session, started and owned by the app. |
-| Team | The agents working on one issue, plus their checkout and event log. |
-| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The window says "pair" for either (#199). |
+| Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). |
+| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team; the window says "team" (#199). |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per pair where agents and the app record what happened. |
@@ -108,7 +108,7 @@ built after that point. The second design talk was the roles round
 | 8 | Agents report their state through a small command into an event log. | An idle session is ambiguous: it may be waiting for its peer or for you. Reports remove the ambiguity and carry the question. |
 | 9 | Every session is shown in a real terminal inside the app, with a way to switch between them. | You need to talk to them, and rebuilding Claude Code's interface would be large and brittle. |
 | 10 | Merging is a button plus an auto setting: a per-project default (off) and a per-pair switch. The same gates apply to both. There is no "merge anyway". | Projects carry different risk. Every merge the app makes has passed every gate. |
-| 11 | Per project: "pairs at once" (default 1). Each running pair has its own checkout. Worktrees are created only when needed and are reused. A project can let the first pair use the main checkout. | Fresh worktrees are slow and large in projects with native builds. |
+| 11 | Per project: "teams at once" (default 1). Each running pair has its own checkout. Worktrees are created only when needed and are reused. A project can let the first pair use the main checkout. | Fresh worktrees are slow and large in projects with native builds. |
 | 12 | Worker and reviewer share the pair's checkout, in turns. | They strictly alternate, so the reviewer builds from what the worker pushed without a second install. |
 | 13 | Approval counts when it comes from the project's review account, or else from the reviewer session's token-bound report. | Stops a worker from approving its own pull request by accident where no bot account exists. |
 | 14 | After three rounds of requested changes the pair stops and asks you. | A worker and reviewer that disagree must not loop forever. |
@@ -755,7 +755,7 @@ for a screen reader:
 - Blockers: "Off: open "Blocked by" issues do not stop the merge."
 - Main healthy: "Off: the default branch's latest run is not looked at."
 
-The part ends with "Gate switches apply at once, also to pairs that are
+The part ends with "Gate switches apply at once, also to teams that are
 running.": the reconciler reads them from the settings on every run
 ([section 15](#15-merging)), where the other settings apply to pairs started
 afterwards.
@@ -1397,12 +1397,12 @@ Start when they are all taken queues the issue instead of refusing it.
 - Starting with free places while others are in line queues the issue behind
   them: no one jumps the queue.
 - The next queued pair starts as soon as there is a free place: a pair is
-  stopped, fails to start, or is merged, or "Pairs at once" is raised (as many
+  stopped, fails to start, or is merged, or "Teams at once" is raised (as many
   start as now fit). A merged pair keeps its place until it is cleaned up,
   moments later in the next reconciler run, so the next pair never takes a
   checkout that is still being released. If its clean-up fails, it keeps its
   place, and its slot, until the clean-up succeeds; that failure needs you
-  already. A running pair that needs you keeps its place. Lowering "Pairs at once" stops nothing: the queue waits until
+  already. A running pair that needs you keeps its place. Lowering "Teams at once" stops nothing: the queue waits until
   fewer pairs run than the new cap.
 - When its turn comes, the start checks run again: the issue is still in the
   list, has no open pull request, and is not blocked, unless it was queued with
@@ -1452,7 +1452,7 @@ blocked issue to wait until its blockers are closed.
 - It keeps waiting while a pair works on each open blocker, also one that
   opened while it waits. The blockers it shows follow the list.
 - Once an open blocker has no pair working on it, it leaves the queue: it is
-  marked `failed` with the reason, "#111 is still open, but no pair works on
+  marked `failed` with the reason, "#111 is still open, but no team works on
   it", and you are notified, as for a queued pair that could not start. That
   happens when the blocker is removed from the queue, fails to start, is
   stopped, or is done while its issue stays open five minutes after the merge
@@ -1845,7 +1845,7 @@ starting.
   an agent of any role started from the agent bar (#201), whether its brief
   is the app's or its own.
 - **A running agent keeps the brief it started with.** The settings say
-  "Changes apply to pairs started afterwards."
+  "Changes apply to teams started afterwards."
 - **A name cannot break out of the paragraph.** Each one is in backticks, and
   the rule for a name allows no backtick, space or line break. A saved name
   that breaks the rule, from a hand edit of `projects.json`, is left out.
@@ -2517,8 +2517,8 @@ each tab.
 - The ring turns slowly while at least one of the project's agents is working,
   and stands still while all of them wait: for checks, for a review, for you.
   With "reduce motion" on in the system settings it never turns.
-- Its text alternative and tooltip say what runs: "2 pairs running, 1 agent
-  working", "1 pair running, all agents waiting", "1 agent working".
+- Its text alternative and tooltip say what runs: "2 teams running, 1 agent
+  working", "1 team running, all agents waiting", "1 agent working".
 - The count of what needs you ([section 17](#17-notifications)) stays as it is,
   next to the ring, and stays the more noticeable of the two: a filled red pill
   with a number against a small grey ring with none, so they differ in shape,

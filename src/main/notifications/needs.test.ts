@@ -150,7 +150,7 @@ describe('listNeeds', () => {
         kind: 'session-gone',
         sessionId: 'w1',
         title: '#4 Map: the worker session is gone',
-        body: 'It was removed or has died. Stop the pair, or start the issue again.'
+        body: 'It was removed or has died. Stop the team, or start the issue again.'
       }
     ])
   })
@@ -418,7 +418,7 @@ describe('listNeeds: a pair that is stuck (#88)', () => {
         kind: 'main-failed',
         sessionId: null,
         title: 'App: o/app cannot merge',
-        body: 'The latest run on main failed. It holds back PR #12, PR #13, and no agent in a pair can fix it.'
+        body: 'The latest run on main failed. It holds back PR #12, PR #13, and no agent in a team can fix it.'
       }
     ])
     // Another failed run is a new occurrence.

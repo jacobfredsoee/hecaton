@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, builtInSkills, item, setup } from './pair-setup'
+import { addProject, builtInSkills, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
@@ -51,7 +51,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     }
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
       .selectedProjectId as string

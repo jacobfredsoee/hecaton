@@ -237,7 +237,7 @@ export function SettingsDialog({
           <form noValidate onSubmit={(event) => void save(event)}>
             {field(
               'pairsAtOnce',
-              'Pairs at once',
+              'Teams at once',
               <input
                 id="setting-pairsAtOnce"
                 type="number"
@@ -281,7 +281,7 @@ export function SettingsDialog({
             )}
             {field(
               'firstPairUsesMainCheckout',
-              'Let the first pair use the main checkout',
+              'Let the first team use the main checkout',
               <input
                 id="setting-firstPairUsesMainCheckout"
                 type="checkbox"
@@ -357,7 +357,7 @@ export function SettingsDialog({
                 )
               })}
               <p className="settings-note" id="settings-gates-note">
-                Gate switches apply at once, also to pairs that are running.
+                Gate switches apply at once, also to teams that are running.
               </p>
             </fieldset>
             <fieldset
@@ -500,7 +500,7 @@ export function SettingsDialog({
                 </button>
               </div>
             </fieldset>
-            <p className="settings-note">Changes apply to pairs started afterwards.</p>
+            <p className="settings-note">Changes apply to teams started afterwards.</p>
             {saved ? <p className="settings-note">Saved.</p> : null}
             <div className="dialog-actions">
               <button type="submit">Save</button>

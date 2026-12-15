@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -106,11 +106,11 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
     await again.getByRole('button', { name: 'Close' }).click()
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     const agents = pair.getByRole('list', { name: 'Agents of #3' }).getByRole('listitem')
     await expect(agents).toHaveCount(1, SLOW)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip).toContainText('#3: implementing')
     await expect(strip).not.toContainText(/round \d/)
 

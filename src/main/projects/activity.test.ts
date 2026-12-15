@@ -93,7 +93,7 @@ describe('projectActivity', () => {
       state: 'working',
       pairs: 1,
       working: 1,
-      label: '1 pair running, 1 agent working'
+      label: '1 team running, 1 agent working'
     })
   })
 
@@ -104,7 +104,7 @@ describe('projectActivity', () => {
       state: 'waiting',
       pairs: 1,
       working: 0,
-      label: '1 pair running, all agents waiting'
+      label: '1 team running, all agents waiting'
     })
   })
 
@@ -115,7 +115,7 @@ describe('projectActivity', () => {
       state: 'waiting',
       pairs: 2,
       working: 0,
-      label: '2 pairs running, all agents waiting'
+      label: '2 teams running, all agents waiting'
     })
   })
 
@@ -155,7 +155,7 @@ describe('projectActivity', () => {
       state: 'working',
       pairs: 2,
       working: 4,
-      label: '2 pairs running, 4 agents working'
+      label: '2 teams running, 4 agents working'
     })
   })
 })
@@ -163,8 +163,8 @@ describe('projectActivity', () => {
 describe('activityLabel', () => {
   it('says what runs, in the singular or the plural', () => {
     expect(activityLabel(0, 0)).toBe('')
-    expect(activityLabel(1, 0)).toBe('1 pair running, all agents waiting')
-    expect(activityLabel(2, 1)).toBe('2 pairs running, 1 agent working')
+    expect(activityLabel(1, 0)).toBe('1 team running, all agents waiting')
+    expect(activityLabel(2, 1)).toBe('2 teams running, 1 agent working')
     expect(activityLabel(0, 2)).toBe('2 agents working')
   })
 })

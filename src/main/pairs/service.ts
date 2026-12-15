@@ -1061,7 +1061,7 @@ export class PairService {
     const refuse = (reason: string): RestartResult => ({ restarted: false, reason })
     const record = store.get(pairId)
     if (!record || record.status !== 'running' || !record.branch || !record.slot) {
-      return refuse('This pair is not running.')
+      return refuse('This team is not running.')
     }
     const agent = record.agents.find((candidate) => candidate.id === agentId)
     if (!agent?.sessionId) return refuse('This agent has not been started yet.')
@@ -1183,7 +1183,7 @@ export class PairService {
   ): Promise<ModelRestart> {
     const refuse = (reason: string): ModelRestart => ({ result: 'refused', reason })
     const record = store.get(request.pairId)
-    if (!record || record.status !== 'running') return refuse('This pair is not running.')
+    if (!record || record.status !== 'running') return refuse('This team is not running.')
     const agent = record.agents.find((candidate) => candidate.id === request.agentId)
     if (!agent?.sessionId) return refuse('This agent has not been started yet.')
     // A fresh look: never while it works, and never while it waits for an answer.
@@ -1469,7 +1469,7 @@ export class PairService {
     const refuse = (reason: string): MergeResult => ({ merged: false, reason })
     const record = store.get(pairId)
     if (!record || record.status !== 'running' || !record.branch) {
-      return refuse('This pair is not running.')
+      return refuse('This team is not running.')
     }
     const now = (this.options.now ?? Date.now)()
     const state = await this.teamState(projectId, project, record, record.branch, now)
@@ -1742,7 +1742,7 @@ export class PairService {
     store: PairStore
   ): Promise<{ stopped: boolean; reason?: string }> {
     const record = store.get(pairId)
-    if (!record) return { stopped: false, reason: 'No such pair.' }
+    if (!record) return { stopped: false, reason: 'No such team.' }
     const problems: string[] = []
     for (const agent of record.agents) {
       if (!agent.sessionId) continue

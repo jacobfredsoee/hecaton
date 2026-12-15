@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 import { github, RUN_URL, script, SHA1 } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -34,10 +34,10 @@ test('a pair whose agents are idle while a gate stays closed is shown as stuck',
     const { app, page } = await launchApp({ scenario, env: SHORT_WAIT })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip.getByRole('alert').filter({ hasText: 'Stuck' })).toContainText(
       'Approved: The reviewer requested changes.',
       SLOW
@@ -73,22 +73,22 @@ test('a failing default branch that holds an approved pair is said once, for the
     const { app, page } = await launchApp({ scenario, env: SHORT_WAIT })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     const agents = page.getByRole('region', { name: 'Agents' })
     const notice = agents.getByRole('alert').filter({ hasText: 'fredsoe-io/app:' })
     await expect(notice).toHaveText(
-      'fredsoe-io/app: The latest run on main failed. It holds back PR #12, and no agent in a pair can fix it. Open the run',
+      'fredsoe-io/app: The latest run on main failed. It holds back PR #12, and no agent in a team can fix it. Open the run',
       SLOW
     )
     await expect(notice.getByRole('link', { name: 'Open the run' })).toHaveAttribute(
       'href',
       RUN_URL
     )
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip.getByRole('alert').filter({ hasText: 'Stuck' })).toContainText(
-      'Main healthy: The latest run on main failed. No agent in the pair can fix it.'
+      'Main healthy: The latest run on main failed. No agent in the team can fix it.'
     )
     // One need, for the project: no agent is marked, and nothing is typed to the worker for it.
     await expect(page.getByLabel('1 need you')).toHaveText('1')

@@ -14,7 +14,7 @@ export interface ProjectActivity {
   pairs: number
   /** Agents at work now: in those pairs, and your chats and own-role agents. */
   working: number
-  /** What the icon says, for example "2 pairs running, 1 agent working". Empty when nothing runs. */
+  /** What the icon says, for example "2 teams running, 1 agent working". Empty when nothing runs. */
   label: string
 }
 
