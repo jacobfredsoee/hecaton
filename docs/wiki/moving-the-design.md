@@ -83,15 +83,15 @@ page's Decisions as it stands, and takes it off this list:
 - For `sign-off.md` (#273):
   - 2026-12-15 (#290): decision 37 changed. In a team with a librarian, a
     finding about the wiki or the docs never requests changes of the worker,
-    also one the change made untrue: it goes under "Wiki errors" in the
-    reviewer's sign-off, and the librarian fixes it before the merge. On #287
-    a review that asked the worker for two wiki lines could not end: the
-    worker leaves the wiki to the librarian, and the librarian starts only
-    after the approval. On a head the librarian pushed, a finding about them
-    requests changes of the librarian as usual. Ruled out: "never requests
-    changes" alone, which also stopped the review of the librarian's push;
-    and a change to the filing bar of the `reviewing` skill, which would have
-    reached teams without a librarian.
+    also one the change made untrue, unless the issue is itself about the wiki
+    or the docs: it goes under "Wiki errors" in the reviewer's sign-off, and
+    the librarian fixes it before the merge. On #287 a review that asked the
+    worker for two wiki lines could not end: the worker leaves the wiki to the
+    librarian, and the librarian starts only after the approval. On a head the
+    librarian pushed, such a finding requests changes of the librarian as
+    usual. Ruled out: "never requests changes" alone, which also stopped the
+    review of the librarian's push; and a change to the filing bar of the
+    `reviewing` skill, which would have reached teams without a librarian.
 - For `wiki.md` (#276):
   - 2026-12-15 (#290): a page points at code by file and by function, type
     or constant, never by line number. A line number goes stale with any
@@ -155,10 +155,10 @@ page's Decisions as it stands, and takes it off this list:
   Search `docs/wiki/` again after updating the branch from `main`.
 - A section's paragraph names are the bold words that open each paragraph, as
   they were on 2026-12-15. The map uses them to name a part.
-- An issue written before a part moved can name the section it moved: #290
-  asked to change decision 37 in `docs/design.md` after #263 had moved it to
-  [[decisions]]. The map at the top of the design says where it went, and the
-  change belongs there.
+- An issue can name the section a part moved from, even one written after
+  the move: #290 asked to change decision 37 in `docs/design.md` after #263
+  had moved it to [[decisions]]. The map at the top of the design says where
+  it went, and the change belongs there.
 
 ## Known debt
 

@@ -3301,9 +3301,10 @@ functions, KISS, the repo's conventions). Then, for what it finds:
 The aim is fewer open issues, not more.
 
 In a team with a librarian, a finding about the wiki or the docs is not in
-scope for the worker, even one the change made untrue: it goes under "Wiki
-errors" in the reviewer's sign-off. The reviewer's brief says so, not the
-skill ([section 13](#13-roles), #290).
+scope for the worker, even one the change made untrue, unless the issue is
+itself about the wiki or the docs: it goes under "Wiki errors" in the
+reviewer's sign-off. The reviewer's brief says so, not the skill
+([section 13](#13-roles), #290).
 
 **The rule of three (#236),** in both skills. Decided with Jacob on
 2026-12-15, after the review of #235 found a third copy of the same
