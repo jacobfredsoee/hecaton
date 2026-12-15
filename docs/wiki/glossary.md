@@ -15,3 +15,4 @@ page needs a new one. The words of the design are in
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
 | Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |
+| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so a role names the skill as `hecaton:<name>` ([`docs/design.md`](../design.md), section 13). Tests read one with `shippedSkill(name)`: see [[testing]]. |

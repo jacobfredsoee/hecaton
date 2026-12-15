@@ -15,3 +15,4 @@ truth for what the app does and why until its part has moved.
 - [[glossary]]: the project's words, one term for one thing.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
+- [[testing]]: where the shared test helpers live, what each holds, and how a test reads a shipped skill.
