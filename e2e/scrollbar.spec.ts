@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp, PROJECT_ROOT } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, boxOf, newChat } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
@@ -21,12 +21,6 @@ interface Box {
   y: number
   width: number
   height: number
-}
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 /** Where a terminal's screen, its scrollbar and the scrollbar's thumb are. */

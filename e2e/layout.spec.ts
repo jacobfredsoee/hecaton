@@ -1,18 +1,13 @@
 // Resizing the side panes (#75): the handles, the terminal refit, and the
 // widths kept across a restart.
 
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp, PROJECT_ROOT } from './launch'
+import { boxOf } from './pair-setup'
 
 const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
-
-async function width(locator: Locator): Promise<number> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return Math.round(box.width)
-}
 
 /** Every size the fake program has reported, in order. */
 async function reportedSizes(page: Page, label: string): Promise<[number, number][]> {
@@ -76,13 +71,12 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
 
     const issues = page.locator('#pane-issues')
     const terminal = page.getByRole('region', { name: 'Terminal' })
-    const issuesBefore = await width(issues)
-    const terminalBefore = await width(terminal)
+    const issuesBefore = Math.round((await boxOf(issues)).width)
+    const terminalBefore = Math.round((await boxOf(terminal)).width)
     expect(issuesBefore).toBe(320)
 
     const handle = page.getByRole('separator', { name: 'Resize the issue list' })
-    const box = await handle.boundingBox()
-    if (!box) throw new Error('The handle is not on screen')
+    const box = await boxOf(handle)
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
     await page.mouse.move(x, y)
@@ -90,8 +84,8 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
     await page.mouse.move(x - 150, y, { steps: 15 })
     await page.mouse.up()
 
-    await expect.poll(() => width(issues)).toBe(issuesBefore + 150)
-    expect(await width(terminal)).toBe(terminalBefore - 150)
+    await expect.poll(async () => Math.round((await boxOf(issues)).width)).toBe(issuesBefore + 150)
+    expect(Math.round((await boxOf(terminal)).width)).toBe(terminalBefore - 150)
     await expect(handle).toHaveAttribute('aria-valuenow', String(issuesBefore + 150))
 
     // The program sees the narrower terminal, in one resize for the whole drag.
@@ -126,8 +120,8 @@ test('the handles move with the keyboard, and the widths survive a restart', asy
     await first.page.keyboard.press('ArrowLeft')
     await first.page.keyboard.press('ArrowLeft')
     await expect(issuesHandle).toHaveAttribute('aria-valuenow', String(320 + 32))
-    expect(await width(first.page.locator('#pane-agents'))).toBe(336)
-    expect(await width(first.page.locator('#pane-issues'))).toBe(352)
+    expect(Math.round((await boxOf(first.page.locator('#pane-agents'))).width)).toBe(336)
+    expect(Math.round((await boxOf(first.page.locator('#pane-issues'))).width)).toBe(352)
 
     await expect.poll(() => storedWidths(userDataDir)).toEqual({ agents: 336, issues: 352 })
   } finally {
@@ -141,8 +135,8 @@ test('the handles move with the keyboard, and the widths survive a restart', asy
     await expect(
       second.page.getByRole('separator', { name: 'Resize the issue list' })
     ).toHaveAttribute('aria-valuenow', '352')
-    expect(await width(second.page.locator('#pane-agents'))).toBe(336)
-    expect(await width(second.page.locator('#pane-issues'))).toBe(352)
+    expect(Math.round((await boxOf(second.page.locator('#pane-agents'))).width)).toBe(336)
+    expect(Math.round((await boxOf(second.page.locator('#pane-issues'))).width)).toBe(352)
 
     // Double-clicking a handle sets that pane back to its default; the other keeps its width.
     await agentsHandle.dblclick()

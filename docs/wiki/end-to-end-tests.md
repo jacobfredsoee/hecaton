@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, why a test must not depend on the window's size, and how a test measures the window with no DOM types.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, where the helpers the specs share are, why a test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 updated: 2026-12-15
 ---
 
@@ -18,9 +18,14 @@ a project to a cleaned-up merge.
 - `playwright.config.ts`: three workers, and the tests of one file in order.
   `npm run e2e` builds the app first, then runs them.
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through.
-- `e2e/pair-setup.ts`: a project with one repo and four issues for pair
-  tests. The repo names GitHub as its origin but fetches from a local bare
-  repository, so the app runs real git with no network.
+- `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
+  pair tests. The repo names GitHub as its origin but fetches from a local
+  bare repository, so the app runs real git with no network. The file also
+  holds most of the helpers that only the specs share: `addProject` and
+  `newChat`, finders such as `agentBar`, `item`, `teamBlock` and `gate`, and
+  the measuring helpers `boxOf`, `textEdges`, `textOverflow` and
+  `fieldShape`. A spec imports a helper from here instead of writing its own
+  copy (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request's head, checks, conflict and
   default branch run the test sets (#88).
 - `e2e/colours.ts`: the window's colours as tests read them, and View >
@@ -125,6 +130,14 @@ How the window should look, which these specs check, is in
   failed on another; and pinning the test to one window size, since the
   comment on #280 asks for a check that gives the same result on any screen,
   without depending on how many rows fit.
+- 2026-12-15 (#314): a test reads an element's box through one `boxOf` in
+  `e2e/pair-setup.ts`, which returns Playwright's box or throws
+  `Not on screen`. It has no option or mode: a test that wants other numbers,
+  such as `x + width` for a right edge or a rounded width, works them out
+  where it uses them. Ruled out: the eleven copies it replaced (seven
+  `boxOf`, `width` in `layout.spec.ts`, `box` in `agents-scroll.spec.ts`,
+  `span` in `clarify.spec.ts` and the check in `fieldShape`), which changed
+  together; and keeping them as thin wrappers over `boxOf`.
 
 ## Gotchas
 
@@ -154,11 +167,11 @@ How the window should look, which these specs check, is in
   the window through `evaluate`, such as `getComputedStyle`, does not
   typecheck as it is. A file that needs it declares a local `StyleWindow`
   with only what it reads and casts `globalThis` to it, as `e2e/colours.ts`
-  does. To measure where elements sit, read their boxes with Playwright's
-  `boundingBox()`, which needs no DOM types, and take a length such as a
-  gap from the layout instead of a style: the row test in
-  `e2e/clarify.spec.ts` reads the row's gap as the space between the issue's
-  number and its title.
+  does. To measure where elements sit, read their boxes with `boxOf` from
+  `e2e/pair-setup.ts` (see Decisions), which calls Playwright's
+  `boundingBox()` and needs no DOM types, and take a length such as a gap
+  from the layout instead of a style: the row test in `e2e/clarify.spec.ts`
+  reads the row's gap as the space between the issue's number and its title.
 
 ## Known debt
 
@@ -177,6 +190,17 @@ How the window should look, which these specs check, is in
   `e2e/appearance.spec.ts`, `e2e/keep-awake.spec.ts`, `e2e/pair-setup.ts`,
   `e2e/pairs.spec.ts` and `e2e/project-tabs.spec.ts`. Whether they count as
   copies is left to the sweep in #237.
-- 2026-12-15 (#312): `span` in `e2e/clarify.spec.ts` is one more copy of
-  "read the element's box, or throw `Not on screen`", which ten other e2e
-  files have. #314 makes it one helper.
+- 2026-12-15 (#316): some tests still read `boundingBox()` themselves and
+  allow for no box with `?.` or `&&` inside an `expect`, so a missing box
+  fails as something like `expected null to be true` instead of
+  `Not on screen`: the wrapping test in `e2e/issue-view.spec.ts`, the Model
+  list test in `e2e/model-list.spec.ts`, and the pair block and emblem tests
+  in `e2e/pairs.spec.ts`. `boxOf` would fail more clearly. Let go: they are
+  not copies of it. `inside` in `e2e/pairs.spec.ts` returns `false` for no
+  box on purpose.
+- 2026-12-15 (#316): `e2e/layout.spec.ts` writes
+  `Math.round((await boxOf(...)).width)` 8 times. It is what #314 asks, the
+  numbers worked out where they are used, so only a nit.
+- 2026-12-15 (#316): `interface Box` in `e2e/scrollbar.spec.ts`, which
+  `scrollbar()` returns, repeats the shape of what `boxOf` returns. Two
+  copies are fine.

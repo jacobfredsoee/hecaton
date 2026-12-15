@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { agentBar, keepAwakeToggle, textEdges, textOverflow } from './pair-setup'
+import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pair-setup'
 
 // #114: the keep-awake toggle at the right end of the agent bar. The fake
 // caffeinate in test/fakes/bin/ stands in for the real one, so a test run never
@@ -55,14 +55,6 @@ async function expectNameFits(button: Locator, name: string): Promise<void> {
   const edges = await textEdges(text)
   expect(edges.left - square.x).toBeGreaterThanOrEqual(8)
   expect(square.x + square.width - edges.right).toBeGreaterThanOrEqual(8)
-}
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 /** The colour of the toggle's outline, with the mouse away from it, so not as hovered. */

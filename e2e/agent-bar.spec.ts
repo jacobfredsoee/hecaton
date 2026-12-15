@@ -11,6 +11,7 @@ import {
   addProject,
   agentBar,
   barColumn,
+  boxOf,
   effortArrow,
   fieldShape,
   keepAwakeToggle,
@@ -54,14 +55,6 @@ function agentsPane(page: Page) {
 
 function visibleTerminal(page: Page) {
   return page.locator('[data-terminal-id]:visible .xterm-rows')
-}
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 /**

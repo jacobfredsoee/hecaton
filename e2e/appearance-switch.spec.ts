@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
-import { agentBar, keepAwakeToggle } from './pair-setup'
+import { agentBar, boxOf, keepAwakeToggle } from './pair-setup'
 
 // #163: the Light, System, Dark switch under Keep awake. It and View >
 // Appearance are one choice, kept by the main process in appearance.json.
@@ -18,14 +18,6 @@ const LIGHT_BG = '#ffffff'
 
 function switchOf(page: Page): Locator {
   return agentBar(page).getByRole('slider', { name: 'Appearance' })
-}
-
-async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Not on screen')
-  return box
 }
 
 /** The choices that are checked in View > Appearance, and what `nativeTheme` was given. */

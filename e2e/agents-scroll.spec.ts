@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario, type FakeSession } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { boxOf } from './pair-setup'
 
 /** The project's folder is named `shop`, so its id, and its chats' session names, are known. */
 const PROJECT = 'shop'
@@ -44,12 +45,6 @@ function seed(scenario: FakeScenario, sessions: FakeSession[]): void {
   )
 }
 
-async function box(locator: Locator): Promise<{ top: number; bottom: number; height: number }> {
-  const found = await locator.boundingBox()
-  if (!found) throw new Error('Not on screen')
-  return { top: found.y, bottom: found.y + found.height, height: found.height }
-}
-
 /** The chats in view in an open Done, under its "Done (N)" line, and how far down the window each is. */
 function rowsInView(done: Locator) {
   return done.evaluate((element) => {
@@ -78,11 +73,13 @@ function scrolling(locator: Locator) {
  */
 async function expectInsidePane(page: Page): Promise<void> {
   const pane = page.getByRole('region', { name: 'Agents' })
-  const paneBox = await box(pane)
-  expect(paneBox.bottom).toBeLessThanOrEqual((await box(page.locator('.status-bar'))).top + 0.5)
+  const paneBox = await boxOf(pane)
+  const paneBottom = paneBox.y + paneBox.height
+  expect(paneBottom).toBeLessThanOrEqual((await boxOf(page.locator('.status-bar'))).y + 0.5)
   expect((await scrolling(pane)).overflow).toBe(0)
   for (const part of [pane.locator('.agents-running'), pane.locator('details.agents-done')]) {
-    expect((await box(part)).bottom).toBeLessThanOrEqual(paneBox.bottom + 0.5)
+    const partBox = await boxOf(part)
+    expect(partBox.y + partBox.height).toBeLessThanOrEqual(paneBottom + 0.5)
   }
 }
 
@@ -109,7 +106,7 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
     await expect(pane.getByRole('button', { name: /^Chat 40/ })).toContainText('idle')
 
     // Closed, Done is one line under what runs.
-    expect(Math.round((await box(done)).height)).toBe(Math.round((await box(summary)).height))
+    expect(Math.round((await boxOf(done)).height)).toBe(Math.round((await boxOf(summary)).height))
     await expectInsidePane(page)
 
     await summary.click()
@@ -130,7 +127,7 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
     expect(overflow).toBeGreaterThan(0)
     await done.evaluate((element) => (element.scrollTop = element.scrollHeight))
     await expect(rows.last()).toBeInViewport()
-    expect(Math.abs((await box(summary)).top - (await box(done)).top)).toBeLessThan(1)
+    expect(Math.abs((await boxOf(summary)).y - (await boxOf(done)).y)).toBeLessThan(1)
     await expect(summary).toBeInViewport()
 
     // An update to the list keeps the place.
@@ -201,19 +198,21 @@ test('with many running agents and Done open, both areas scroll and nothing over
     expect((await scrolling(running)).overflow).toBeGreaterThan(0)
     expect((await scrolling(done)).overflow).toBeGreaterThan(0)
     // Done is under what runs, never over it, and keeps room for its line and about three rows.
-    const runningBox = await box(running)
-    const doneBox = await box(done)
-    expect(runningBox.bottom).toBeLessThanOrEqual(doneBox.top + 0.5)
+    const runningBox = await boxOf(running)
+    const doneBox = await boxOf(done)
+    expect(runningBox.y + runningBox.height).toBeLessThanOrEqual(doneBox.y + 0.5)
     // A row: a stopped chat with its type line (#174) and its Restart.
-    const row = await box(pane.getByRole('list', { name: 'Done' }).locator('li.agent-item').first())
+    const row = await boxOf(
+      pane.getByRole('list', { name: 'Done' }).locator('li.agent-item').first()
+    )
     expect(doneBox.height).toBeGreaterThanOrEqual(
-      (await box(done.locator('summary'))).height + 3 * row.height - 1
+      (await boxOf(done.locator('summary'))).height + 3 * row.height - 1
     )
 
     // The last running chat can be scrolled into view, and Done does not move.
     await running.evaluate((element) => (element.scrollTop = element.scrollHeight))
     await expect(running.getByRole('button', { name: /^Chat 12/ })).toBeInViewport()
-    expect((await box(done)).top).toBeCloseTo(doneBox.top, 0)
+    expect((await boxOf(done)).y).toBeCloseTo(doneBox.y, 0)
     await app.close()
   } finally {
     base.cleanup()
