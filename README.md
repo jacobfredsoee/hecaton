@@ -1,21 +1,22 @@
 # Hecaton
 
 A desktop app that runs Claude Code sessions on your issues. Pick an issue and
-Hecaton starts a worker and a reviewer for it, shows both in a terminal inside
-the app, tells you when one of them needs you, and merges the pull request once
-it is approved and green.
+Hecaton starts a team of agents on it, a worker and a reviewer by default, shows
+each in a terminal inside the app, tells you when one of them needs you, and
+merges the pull request once it is approved and green.
 
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
 
 ## Status
 
-Not usable yet. The first milestone is a beta that can build the rest of the app
-through itself. Progress is in the issues.
+Hecaton builds itself: the beta was reached on 2026-12-12 (#27). Progress is in
+the issues.
 
 ## Documents
 
-- [`docs/design.md`](docs/design.md): what the app does and why
+- [`docs/wiki/index.md`](docs/wiki/index.md): the wiki, what the app does and why
+- [`docs/design.md`](docs/design.md): the design, being moved into the wiki
 - [`CLAUDE.md`](CLAUDE.md): conventions and checks for working in this repo
 
 ## Requirements

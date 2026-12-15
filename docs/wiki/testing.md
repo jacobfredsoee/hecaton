@@ -30,8 +30,8 @@ are the only gate. How each kind of test works is in section 19 of
   fakes and the temporary repositories, is in `test/helpers/`.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
-  an issue labelled `tech-debt`, by the rule of three (decision 38 in
-  [`docs/design.md`](../design.md#3-decisions)), such as #281.
+  an issue labelled `tech-debt`, by the rule of three (decision 38, see
+  [[decisions]]), such as #281.
 
 ## Decisions
 

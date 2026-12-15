@@ -5,19 +5,35 @@ updated: 2026-12-15
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
-page needs a new one. The words of the design are in
-[`docs/design.md`](../design.md#2-vocabulary), section 2, until #263 moves them
-here.
+page needs a new one. A decision cited by its number is in [[decisions]].
 
 | Term | Meaning |
 | --- | --- |
+| Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
+| Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
+| Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
+| Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
+| Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
+| Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
+| Session | One Claude Code background session, started and owned by the app. |
 | Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
 | Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
-| Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
-| Pre-PR checks | The checks in `CLAUDE.md` that run before every push. With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
-| Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
+| Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
+| Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
+| Event log | An append-only file per team where agents and the app record what happened. |
+| Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
+| Gate | A condition that must hold before a merge. |
+| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
-| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |
+| Pre-PR checks | The checks in `CLAUDE.md` that run before every push. With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
+| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
+| Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
+| Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
+| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. It is designed but not built yet: it comes with #211. |
+| Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
+| Librarian | The role that keeps the wiki. |
+| Wiki | A repo's knowledge as linked Markdown pages in the repo, in `docs/wiki/` unless the project's settings name another folder (#214). The librarian keeps it and every agent reads it. |
+| Sign-off | What a worker or a reviewer leaves on the pull request for the librarian when the issue is approved. |
