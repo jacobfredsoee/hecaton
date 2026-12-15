@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { PairStore, toPairView, type PairRecord } from './record'
+import { newTeamAgent, PairStore, toPairView, type PairRecord } from './record'
 
 let dir: { path: string; cleanup(): void }
 beforeEach(() => {
@@ -122,5 +122,67 @@ describe('PairStore', () => {
     await store.load()
     expect(store.all()).toEqual([])
     expect(reports).toEqual([])
+  })
+})
+
+describe('newTeamAgent (#254)', () => {
+  const role = { role: 'reviewer', model: 'opus', effort: 'high' } as const
+
+  it('is the first agent of its role, with the model and effort it is given', () => {
+    const agent = newTeamAgent({
+      projectId: 'memini',
+      repoName: 'memini',
+      repos: ['memini'],
+      issueNumber: 12,
+      role
+    })
+    expect(agent).toMatchObject({
+      id: 'reviewer-1',
+      role: 'reviewer',
+      model: 'opus',
+      effort: 'high'
+    })
+  })
+
+  it('names the session without a repo part when the project has one repo', () => {
+    const agent = newTeamAgent({
+      projectId: 'memini',
+      repoName: 'memini',
+      repos: ['memini'],
+      issueNumber: 12,
+      role
+    })
+    expect(agent.sessionName).toBe('hecaton-memini-12-reviewer')
+  })
+
+  it('names the session with the repo part when the project has several', () => {
+    const agent = newTeamAgent({
+      projectId: 'finansberegner',
+      repoName: 'finansberegner-app',
+      repos: ['finansberegner-backend', 'finansberegner-app'],
+      issueNumber: 7,
+      role: { role: 'worker', model: null, effort: null }
+    })
+    expect(agent).toMatchObject({
+      id: 'worker-1',
+      model: null,
+      effort: null,
+      sessionName: 'hecaton-finansberegner-app-7-worker'
+    })
+  })
+
+  it('has no session yet, and a fresh token of 32 hex characters', () => {
+    const make = () =>
+      newTeamAgent({
+        projectId: 'memini',
+        repoName: 'memini',
+        repos: ['memini'],
+        issueNumber: 12,
+        role
+      })
+    const agent = make()
+    expect(agent).toMatchObject({ sessionId: null, startedAt: null })
+    expect(agent.token).toMatch(/^[0-9a-f]{32}$/)
+    expect(make().token).not.toBe(agent.token)
   })
 })

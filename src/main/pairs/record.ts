@@ -10,7 +10,9 @@
 import { z } from 'zod'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { PairView } from '../../shared/pairs'
+import { newToken } from '../events/tokens'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { agentId, pairSessionName, repoPart } from './naming'
 
 const agentSchema = z.object({
   /** For example `worker-1`. */
@@ -106,6 +108,38 @@ const fileSchema = z.object({
 export type AgentRecord = z.infer<typeof agentSchema>
 export type Assignment = z.infer<typeof assignmentSchema>
 export type PairRecord = z.infer<typeof recordSchema>
+
+/**
+ * A new agent for a team's record (#254): `<role>-1`, with no session and a
+ * fresh token, for one role as an assignment gives it. `repos` are the names
+ * of the project's repos, `repoName` among them, for the repo part of its
+ * session name (#140).
+ */
+export function newTeamAgent({
+  projectId,
+  repoName,
+  repos,
+  issueNumber,
+  role
+}: {
+  projectId: string
+  repoName: string
+  repos: readonly string[]
+  issueNumber: number
+  role: Assignment['roles'][number]
+}): AgentRecord {
+  const part = repoPart(projectId, repoName, repos)
+  return {
+    id: agentId(role.role, 1),
+    role: role.role,
+    model: role.model,
+    effort: role.effort,
+    sessionName: pairSessionName(projectId, part, issueNumber, role.role),
+    sessionId: null,
+    startedAt: null,
+    token: newToken()
+  }
+}
 
 /** A pair still working: starting or running. */
 export function isActive(pair: Pick<PairRecord, 'status'>): boolean {
