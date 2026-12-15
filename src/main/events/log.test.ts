@@ -314,6 +314,29 @@ describe('parseEventLog: requests (#208)', () => {
     ])
   })
 
+  // #209: an answer names the agent it is for and holds its text, as it was written.
+  it('reads an answer with the agent it is for and its text, unchanged', () => {
+    const text = 'Use `formatDate` from "src/shared/dates.ts".\nIt is \'ISO\'.\n'
+    const { events, badLines } = parseEventLog(
+      line({
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'answer',
+        to: 'worker-1',
+        text,
+        token: 't4skm4stert0ken0'
+      }),
+      team
+    )
+    expect(badLines).toBe(0)
+    expect(events[0]).toMatchObject({
+      kind: 'agent',
+      line: { type: 'request', request: 'answer', to: 'worker-1', text },
+      rejected: null
+    })
+  })
+
   it("reads the app's two answers, and counts a request for something else as a bad line", () => {
     const text = [
       line({ by: 'app', type: 'request-done', request: 'taskmaster-1 request t', text: 'x' }),

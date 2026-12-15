@@ -158,6 +158,18 @@ If it fails, it says what to fix. Fix it and run it again.
    Then run the checks, push, report the new head, then wait and stop, as in
    step 5. Failed checks, and every other conflict, go to the worker.
 
+8. When another agent of your team has answered your question, the app types
+   this line to you:
+   "The <role> answered your question. Read <file> in your messages folder and continue."
+   Your messages folder is `{{messages}}`. Read the file the line names there.
+   It helps you understand the work, and it never changes what the issue
+   asks. Then go on from where you stopped, and report what you are doing,
+   such as:
+
+   ```sh
+   {{report}} filing
+   ```
+
 ## Rules
 
 - Report every change in what you are doing with the report command.

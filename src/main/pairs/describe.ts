@@ -428,6 +428,8 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
     case 'failed':
       return `failed: ${line.reason}`
     case 'request':
+      // An answer to another agent (#209): who it is for. Its text is in its file.
+      if (line.request === 'answer') return `answered ${line.to}`
       return `asked to ${line.request === 'skip-step' ? 'skip' : 'start'} the ${line.step} step`
   }
 }
@@ -445,7 +447,10 @@ function appText(line: AppEventLine): string {
     case 'after-step-started':
       return 'After step started'
     case 'handoff-delivered':
-      return 'Hand-off delivered'
+      // The line that points an agent at an answer (#209).
+      return typeof line['message'] === 'string' && typeof line['to'] === 'string'
+        ? `Answer delivered to ${line['to']}`
+        : 'Hand-off delivered'
     case 'merged':
       return 'Merged'
     case 'cleaned':

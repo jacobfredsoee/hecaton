@@ -3,7 +3,7 @@
 // for the after step (#217), their kickoff prompts, the planner's from
 // Clarify (#206) and in a running team (#207), and the lines the app types
 // from design section 11, the one for an agent a request brought back (#208)
-// among them.
+// and the one for an agent another answered (#209) among them.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -16,6 +16,8 @@ export interface PairBriefContext {
   branch: string
   /** The report command line for this agent, from reportCommandLine. */
   report: string
+  /** The team's messages folder (#209), where an answer to the agent's question is saved. */
+  messages: string
   maxRounds: number
   /**
    * Whether the project has a role at the before step on as the brief is
@@ -77,6 +79,7 @@ function common(context: PairBriefContext): Record<string, string> {
     checkout: context.checkout,
     branch: context.branch,
     report: context.report,
+    messages: context.messages,
     maxRounds: String(context.maxRounds),
     roundLimit: roundLimitSentence(context.maxRounds, context.planning)
   }
@@ -239,6 +242,17 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
   return event === 'pr-updated'
     ? `The ${fromRole} pushed new commits to PR #${pr}. Review the new head.`
     : `The ${fromRole} posted a verdict on PR #${pr}. Read it and continue.`
+}
+
+/**
+ * The fixed line typed into an agent whose question another agent of its
+ * team answered (#209), worded from the role of the agent that answered. It
+ * names the message file, never its full path, and holds nothing of the
+ * answer: the role is a role name and the file's name is made by the app from
+ * a number and two agent ids, so the line is one line of plain text.
+ */
+export function answerLine(fromRole: string, file: string): string {
+  return `The ${fromRole} answered your question. Read ${file} in your messages folder and continue.`
 }
 
 /**

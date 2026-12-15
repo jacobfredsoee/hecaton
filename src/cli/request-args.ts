@@ -1,32 +1,49 @@
 // Parsing and checking the request command's arguments (#208), the way the
 // report command's are checked. Pure, so every rule is unit tested. Messages
-// say what to fix, because an agent reads them.
+// say what to fix, because an agent reads them. An answer (#209) takes its
+// text on standard input, which is read only once the arguments are right.
 
 import {
+  ANSWER_ON_STANDARD_INPUT,
+  answerTextProblem,
+  NAME,
   REQUEST_KINDS,
   REQUEST_STEPS,
   type AgentEventLine,
-  type RequestKind,
   type RequestStep
 } from '../shared/events'
 import { checkIdentity, readFlags } from './report-args'
 
+type RequestLine = Omit<AgentEventLine, 'time'> & { type: 'request' } & (
+    | { request: 'start-step' | 'skip-step'; step: RequestStep }
+    | { request: 'answer'; to: string; text: string }
+  )
+
 export interface ParsedRequest {
   log: string
-  line: Omit<AgentEventLine, 'time'> & { type: 'request'; request: RequestKind; step: RequestStep }
+  line: RequestLine
 }
 
-const FLAGS = ['log', 'agent', 'role', 'token', 'step'] as const
+const FLAGS = ['log', 'agent', 'role', 'token', 'step', 'to'] as const
 
 const STEP_LIST = `${REQUEST_STEPS.slice(0, -1).join(', ')} or ${REQUEST_STEPS.at(-1)}`
 
 export const REQUEST_USAGE = `Usage: hecaton-request start-step --step <${REQUEST_STEPS.join('|')}>
        hecaton-request skip-step  --step <${REQUEST_STEPS.join('|')}>
+       hecaton-request answer     --to <agent id>   (the answer on standard input)
                        --log <path> --agent <id> --role <role> --token <token>
-Asks the app to start or skip a step of the issue's path, and prints its answer.`
+Asks the app to start or skip a step of the issue's path, or to give another
+agent of the team your answer to its question, and prints the app's answer.`
 
-/** Checks the arguments. Returns the request, or a message that says what to fix. */
-export function parseRequestArgs(argv: readonly string[]): ParsedRequest | { error: string } {
+/**
+ * Checks the arguments. Returns the request, or a message that says what to
+ * fix. `input` reads standard input; it is called only for an answer whose
+ * arguments are right.
+ */
+export function parseRequestArgs(
+  argv: readonly string[],
+  input: () => string = () => ''
+): ParsedRequest | { error: string } {
   const read = readFlags(argv, FLAGS)
   if ('error' in read) return read
   const { values, positionals } = read
@@ -36,7 +53,7 @@ export function parseRequestArgs(argv: readonly string[]): ParsedRequest | { err
   }
   if (positionals.length > 1) {
     return {
-      error: `Give exactly one request, not ${positionals.map((p) => JSON.stringify(p)).join(' ')}.`
+      error: `Give exactly one request, not ${positionals.map((p) => JSON.stringify(p)).join(' ')}.${positionals[0] === 'answer' ? ` ${ANSWER_ON_STANDARD_INPUT}` : ''}`
     }
   }
   const request = positionals[0] ?? ''
@@ -49,6 +66,25 @@ export function parseRequestArgs(argv: readonly string[]): ParsedRequest | { err
   if ('error' in identity) return identity
   const { log, agent, role, token } = identity
 
+  if (request === 'answer') {
+    if (values.has('step')) return { error: 'answer does not take --step.' }
+    const to = values.get('to')
+    if (to === undefined) {
+      return { error: '--to is required: the agent whose question you answer, such as worker-1.' }
+    }
+    if (!NAME.test(to)) {
+      return { error: `--to must be an agent id, such as worker-1, not "${to}".` }
+    }
+    const text = input()
+    const problem = answerTextProblem(text)
+    if (problem) return { error: problem }
+    return {
+      log,
+      line: { agent, role, type: 'request', request: 'answer', to, text, token }
+    }
+  }
+
+  if (values.has('to')) return { error: `${request} does not take --to.` }
   const step = values.get('step')
   if (step === undefined) return { error: `--step is required: ${STEP_LIST}.` }
   if (!(REQUEST_STEPS as readonly string[]).includes(step)) {
@@ -61,7 +97,7 @@ export function parseRequestArgs(argv: readonly string[]): ParsedRequest | { err
       agent,
       role,
       type: 'request',
-      request: request as RequestKind,
+      request: request as 'start-step' | 'skip-step',
       step: step as RequestStep,
       token
     }

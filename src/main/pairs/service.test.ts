@@ -2,7 +2,14 @@
 // tag, which says why in vitest.config.mts (#177).
 // @module-tag git
 
-import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
@@ -42,6 +49,8 @@ let eventCache: Map<string, TeamEvent[]>
 let resumed: string[]
 let forge: FakeForge
 let paths: AppPaths
+/** The rule that lets a team's agent read its team's message files with no prompt (#209). */
+const reads = (pairId = 'pair-1'): string => `Read(/${paths.messagesDir('p', pairId)}/**)`
 let clock: number
 /** What was typed into which session, and what the fake typer answers. */
 let typed: { sessionId: string; line: string }[]
@@ -202,7 +211,7 @@ describe('PairService.start', () => {
       name: 'hecaton-p-3-worker',
       cwd: repo.path,
       kickoff: 'Start on issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       // With the skills that ship with the app (#202).
       skillsDir: SKILLS
     })
@@ -749,7 +758,7 @@ describe('PairService: the review', () => {
     expect(runner.started[1]).toMatchObject({
       name: 'hecaton-p-3-reviewer',
       kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       skillsDir: SKILLS
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')
@@ -1903,7 +1912,7 @@ describe('PairService.restart', () => {
       name: 'hecaton-p-3-reviewer',
       kickoff:
         'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
     })
     const record = (await service.records('p'))[0]
     expect(record?.agents[1]).toMatchObject({
@@ -2265,7 +2274,7 @@ describe('PairService: the after step (#217)', () => {
       cwd: repo.path,
       kickoff:
         'File what issue o/app#3 taught. Pull request #12 is approved and signed off. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       skillsDir: SKILLS
     })
     const text = brief('librarian-1')
@@ -2702,7 +2711,7 @@ describe('PairService: models (#39) and efforts (#103)', () => {
       briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),
       // Given again: --resume does not keep the app's skills (#202).
       skillsDir: SKILLS,
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       model: 'sonnet'
     })
     // The old session is gone from the list; the record names the new one and its model.
@@ -2908,7 +2917,7 @@ describe('PairService.clarify (#206)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       skillsDir: SKILLS
     })
     const brief = readFileSync(started?.briefFile ?? '', 'utf8')
@@ -3105,7 +3114,7 @@ describe('PairService.clarify (#206)', () => {
       cwd: repo.path,
       kickoff:
         'You were started again. Re-read issue o/app#3 and its comments, and go on clarifying it with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
     })
     const record = (await service.records('p'))[0]
     expect(record?.agents[0]).toMatchObject({ startedAt: clock })
@@ -3173,7 +3182,7 @@ describe('PairService: a planning round at the round limit (#207)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: KICKOFF,
-      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
       skillsDir: SKILLS
     })
     // Its brief for the issue (#205), which reads the repo's own folder.
@@ -3410,7 +3419,7 @@ describe('PairService: requests (#208)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
     })
     expect(readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')).toContain(
       '# You are the planner'
@@ -3604,7 +3613,7 @@ describe('PairService: requests (#208)', () => {
 
   it('gives a role at lead the request command, allowed with no permission prompt, and no other role', async () => {
     await led()
-    expect(runner.started[0]?.allowedTools).toEqual([`Bash(node ${SCRIPT} *)`])
+    expect(runner.started[0]?.allowedTools).toEqual([`Bash(node ${SCRIPT} *)`, reads()])
     await runner.remove('aaaa0001')
     expect(await service.restart('p', 'pair-1', 'taskmaster-1')).toEqual({
       restarted: true,
@@ -3612,11 +3621,167 @@ describe('PairService: requests (#208)', () => {
     })
     expect(runner.started.at(-1)).toMatchObject({
       name: 'hecaton-p-3-taskmaster',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, `Bash(node ${REQUEST} *)`]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), `Bash(node ${REQUEST} *)`]
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
     expect(brief).toContain(
       `Ask the app with node ${REQUEST} --log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8`
     )
+  })
+
+  describe('answering an agent (#209)', () => {
+    const FILE = '001-taskmaster-1-to-worker-1.md'
+    const LINE =
+      'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
+    const TEXT = 'The helper is `formatDate` in "src/shared/dates.ts".\nIt takes a \'Date\'.\n'
+    const QUESTION = 'Where is the date helper?'
+    const answer = (to: string, agentId = 'taskmaster-1') =>
+      report(agentId, 'request', { request: 'answer', to, text: TEXT })
+    const messages = () => paths.messagesDir('p', 'pair-1')
+    const saved = () => (existsSync(messages()) ? readdirSync(messages()) : [])
+    /** The lead's team, its worker asking a question and then at rest. */
+    async function asked(): Promise<string> {
+      await led()
+      const worker = await sessionOf('worker-1')
+      await report('worker-1', 'needs-you', { question: QUESTION })
+      runner.update(worker, { status: 'idle' })
+      return worker
+    }
+
+    it('names the messages folder in the brief of each agent, and lets it read the files there', async () => {
+      await service.start('p', 'o/app#3')
+      expect(statSync(messages()).mode & 0o777).toBe(0o700)
+      expect(readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')).toContain(
+        `Your messages folder is \`${messages()}\`.`
+      )
+      expect(runner.started[0]?.allowedTools).toContain(`Read(/${messages()}/**)`)
+    })
+
+    it('saves the answer as a message file, says so, and types the line once the agent is idle', async () => {
+      const worker = await asked()
+      await answer('worker-1')
+      await service.reconcile('p')
+
+      expect(await answers()).toMatchObject([
+        {
+          type: 'request-done',
+          request: expect.stringMatching(/^taskmaster-1 request /),
+          outcome: 'answered',
+          agent: 'worker-1',
+          fromRole: 'taskmaster',
+          message: FILE,
+          text: `saved ${FILE} for worker-1.`
+        }
+      ])
+      expect(saved()).toEqual([FILE])
+      const file = join(messages(), FILE)
+      const sent = (await events('pair-1')).find((event) => event.line.type === 'request')
+      expect(readFileSync(file, 'utf8')).toBe(
+        [
+          'From: taskmaster-1 (taskmaster)',
+          'To: worker-1 (worker)',
+          `Time: ${sent?.line.time}`,
+          `Question: ${QUESTION}`,
+          '',
+          '---',
+          '',
+          TEXT
+        ].join('\n')
+      )
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+
+      // The line goes in the next run, from the log, as every hand-off.
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: worker, line: LINE }])
+      expect(
+        (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
+      ).toMatchObject([{ line: { to: 'worker-1', text: LINE, message: FILE } }])
+
+      runner.update(worker, { status: 'idle' })
+      await service.reconcile('p')
+      expect(typed).toHaveLength(1)
+    })
+
+    it('waits while the agent is busy or on a permission prompt: nothing is typed, and the file waits', async () => {
+      const worker = await asked()
+      await answer('worker-1')
+      runner.update(worker, { status: 'busy' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      runner.update(worker, { status: 'waiting', waitingFor: 'permission prompt' })
+      await service.reconcile('p')
+      expect(typed).toEqual([])
+      expect(saved()).toEqual([FILE])
+
+      runner.update(worker, { status: 'idle', waitingFor: null })
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: worker, line: LINE }])
+    })
+
+    it('refuses each with its reason, once, and saves nothing', async () => {
+      await led()
+      await answer('worker-1')
+      await answer('reviewer-2')
+      await report('worker-1', 'needs-you', { question: QUESTION })
+      await answer('reviewer-1', 'worker-1')
+      await answer('taskmaster-1')
+      await service.reconcile('p')
+      await service.reconcile('p')
+
+      expect((await answers()).map((given) => [given['type'], given['reason']])).toEqual([
+        ['request-refused', 'worker-1 has no open question.'],
+        ['request-refused', 'reviewer-2 is not an agent of this team.'],
+        ['request-refused', 'Only the role that leads the issue can make a request.'],
+        ['request-refused', 'An agent cannot answer its own question.']
+      ])
+      expect(saved()).toEqual([])
+      expect(typed).toEqual([])
+    })
+
+    it('saves no answer twice and types no line twice after the app restarts between saving and typing', async () => {
+      const worker = await asked()
+      runner.update(worker, { status: 'busy' })
+      await answer('worker-1')
+      await service.reconcile('p')
+      const file = join(messages(), FILE)
+      const before = readFileSync(file, 'utf8')
+      const { mtimeMs } = statSync(file)
+
+      // The app restarts before the line is typed: it is typed once, by the new run.
+      runner.update(worker, { status: 'idle' })
+      eventCache.clear()
+      service = followed(new PairService(serviceOptions), eventCache)
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: worker, line: LINE }])
+
+      // And again: nothing more is saved, answered or typed.
+      runner.update(worker, { status: 'idle' })
+      eventCache.clear()
+      service = followed(new PairService(serviceOptions), eventCache)
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(await answers()).toHaveLength(1)
+      expect(saved()).toEqual([FILE])
+      expect(readFileSync(file, 'utf8')).toBe(before)
+      expect(statSync(file).mtimeMs).toBe(mtimeMs)
+      expect(typed).toHaveLength(1)
+    })
+
+    it('numbers the next answer after the last, and never writes over a file', async () => {
+      const worker = await asked()
+      await answer('worker-1')
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(typed).toHaveLength(1)
+      await report('worker-1', 'needs-you', { question: 'And the time helper?' })
+      runner.update(worker, { status: 'idle' })
+      await answer('worker-1')
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(saved()).toEqual([FILE, '002-taskmaster-1-to-worker-1.md'])
+      expect(typed.at(-1)?.line).toBe(
+        'The taskmaster answered your question. Read 002-taskmaster-1-to-worker-1.md in your messages folder and continue.'
+      )
+    })
   })
 })

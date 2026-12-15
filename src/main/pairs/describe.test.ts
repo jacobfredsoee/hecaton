@@ -988,3 +988,46 @@ describe('describePair: requests (#208)', () => {
     expect(d.phase).toBe('implementing')
   })
 })
+
+describe('describePair: answers (#209)', () => {
+  it('shows an answer, the app saving it and its delivery on the timeline, with none of its text', () => {
+    clock = 0
+    const lead: DescribeAgent = {
+      id: 'taskmaster-1',
+      role: 'taskmaster',
+      step: 'lead',
+      startedAt: STARTED,
+      session: idle
+    }
+    const file = '001-taskmaster-1-to-worker-1.md'
+    const events = [
+      report('worker-1', 'implementing'),
+      report('worker-1', 'needs-you', { question: 'Where is the date helper?' }),
+      report('taskmaster-1', 'request', {
+        request: 'answer',
+        to: 'worker-1',
+        text: 'In src/shared/dates.ts.\n'
+      }),
+      app('request-done', {
+        request: 'r',
+        outcome: 'answered',
+        agent: 'worker-1',
+        fromRole: 'taskmaster',
+        message: file,
+        text: `saved ${file} for worker-1.`
+      }),
+      app('handoff-delivered', { source: 'r', to: 'worker-1', text: 'x', message: file }),
+      app('handoff-delivered', { source: 'worker-1 pr-updated t', to: 'reviewer-1', text: 'x' })
+    ]
+    const d = describePair({ now: NOW, agents: [lead, ...agents()], events, maxRounds: 3 })
+    expect(d.timeline.slice(2).map((entry) => [entry.agent, entry.text])).toEqual([
+      ['taskmaster-1', 'answered worker-1'],
+      [null, `Done: saved ${file} for worker-1.`],
+      [null, 'Answer delivered to worker-1'],
+      [null, 'Hand-off delivered']
+    ])
+    expect(JSON.stringify(d.timeline)).not.toContain('dates.ts')
+    // The question stands until the worker reports again.
+    expect(d.agents.find((agent) => agent.id === 'worker-1')?.state.kind).toBe('needs-you')
+  })
+})

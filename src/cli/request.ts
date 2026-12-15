@@ -1,12 +1,21 @@
 // hecaton-request: an agent asks the app to start or skip a step of the
-// issue's path (#208, design section 12). It appends one request line to the
-// team's event log, as the report command appends a report, then waits up to
-// 15 seconds for the app's answer and prints it. A refusal exits non-zero.
-// With no answer in time it says so and exits zero. On a mistake of shape it
-// says what to fix, exits non-zero and writes nothing. It never creates
-// folders.
+// issue's path (#208, design section 12), or to give another agent its
+// answer (#209), whose text it reads from standard input. It appends one
+// request line to the team's event log, as the report command appends a
+// report, then waits up to 15 seconds for the app's answer and prints it. A
+// refusal exits non-zero. With no answer in time it says so and exits zero.
+// On a mistake of shape it says what to fix, exits non-zero and writes
+// nothing. It never creates folders.
 
-import { closeSync, constants, openSync, readSync, statSync, writeSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  openSync,
+  readFileSync,
+  readSync,
+  statSync,
+  writeSync
+} from 'node:fs'
 import { dirname } from 'node:path'
 import { requestSource } from '../shared/events'
 import { parseRequestArgs, REQUEST_USAGE } from './request-args'
@@ -17,7 +26,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${REQUEST_USAGE}\n`)
     return argv.length === 0 ? 2 : 0
   }
-  const parsed = parseRequestArgs(argv)
+  const parsed = parseRequestArgs(argv, readStandardInput)
   if ('error' in parsed) {
     process.stderr.write(`hecaton-request: ${parsed.error}\n\n${REQUEST_USAGE}\n`)
     return 2
@@ -33,7 +42,8 @@ async function main(argv: string[]): Promise<number> {
     return 1
   }
 
-  // time, agent, role, type, the request and its step, and the token last.
+  // time, agent, role, type, the request and its step, or whom an answer is
+  // for and its text, and the token last.
   const time = new Date().toISOString()
   const { token, ...rest } = parsed.line
   const line = `${JSON.stringify({ time, ...rest, token })}\n`
@@ -72,6 +82,19 @@ async function main(argv: string[]): Promise<number> {
   }
   process.stdout.write(`${answer.text}\n`)
   return answer.done ? 0 : 1
+}
+
+/**
+ * Standard input as text: an answer's. Empty when it is a terminal, so the
+ * command never waits for typing, or when it cannot be read.
+ */
+function readStandardInput(): string {
+  if (process.stdin.isTTY) return ''
+  try {
+    return readFileSync(0, 'utf8')
+  } catch {
+    return ''
+  }
 }
 
 /** The log from byte `from` to its end, as text. Empty when it cannot be read. */
