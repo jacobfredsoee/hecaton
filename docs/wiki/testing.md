@@ -67,13 +67,15 @@ are the only gate. How each kind of test works is in section 19 of
 
 - **Check a failing test against `main` before you treat it as yours.** With
   no CI, a test that breaks on `main` stays red until someone runs the checks,
-  and then it fails the pre-PR checks of every pull request. Run it alone on
-  `origin/main`, in a scratch worktree of its own:
-  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. Then
-  look for an open issue that names it before you file one.
-- **When your brief makes every other folder read-only**, you cannot make a
-  scratch worktree. Check in your own. Commit your work, then take `main`'s
-  side of the files you changed:
+  and then it fails the pre-PR checks of every pull request. First look under
+  Known debt below and in the open issues for the test's file name: a known
+  red test is there. If it is not, run it alone on `origin/main`, in a
+  scratch worktree of its own:
+  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
+- **When your brief makes every other folder read-only**, as a worker's does
+  (`resources/roles/worker.md`), you cannot make that worktree, so the look
+  comes first. If it finds nothing, check in your own checkout. Commit your
+  work, then take `main`'s side of the files you changed:
   `git restore --source=origin/main --staged --worktree -- <changed paths>`.
   Run `npm run build` and the spec alone, then bring yours back:
   `git restore --source=HEAD --staged --worktree -- <changed paths>`.
