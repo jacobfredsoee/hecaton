@@ -1,24 +1,22 @@
 ---
 title: Testing
-summary: Where the shared test helpers live, what each holds, and how a test reads a shipped skill.
+summary: Where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
 updated: 2026-12-15
 ---
 
 ## What it does
 
-Unit and integration tests run with Vitest, end-to-end tests with Playwright
-launching the app. The rules every test keeps, such as never calling the real
-`claude` or `gh`, are in [`CLAUDE.md`](../../CLAUDE.md), under Testing. What
-each kind of test covers, and the end-to-end specs one by one, are in
-[`docs/design.md`](../design.md), section 19, until #267 moves them here.
-
-This page holds what those do not: where the helpers that tests share live,
-and how to use them.
+Unit and integration tests run with Vitest; end-to-end tests launch the app
+with Playwright. No test calls the real `claude` or `gh`. There is no CI on
+GitHub (#158): the pre-PR checks in [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks)
+are the only gate. How each kind of test works is in section 19 of
+[`docs/design.md`](../design.md#19-testing) until it moves here (#267).
 
 ## Where the code is
 
-- `test/helpers/`: the helpers shared by the unit and integration tests, one
-  file per kind:
+- `src/**/*.test.ts(x)`: unit and integration tests, next to the code they
+  test. `test/*.test.ts` holds a few more, such as the report command's.
+- `test/helpers/`: what more than one test file uses, one file per kind:
   - `fakes.ts`: the fake programs in `test/fakes/`. `FAKES_BIN`,
     `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder that says what
     the fake `claude` and `gh` answer), `createFakeShell` and `isRunning`.
@@ -31,15 +29,21 @@ and how to use them.
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it.
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs.
-- `e2e/`: the Playwright specs. `e2e/launch.ts` launches the app for them.
+- `e2e/`: the Playwright tests. They launch the app through `e2e/launch.ts`.
+- `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works
 
-- A helper that more than one test file needs goes in `test/helpers/`. Each
-  file opens with a one-line comment that says what it holds, and finds the
-  folders it needs from its own `__dirname`, as `fakes.ts` and `skills.ts` do.
-  Tests import it by relative path, such as
+- A test builder lives in the test file that uses it, such as `issue()` and
+  `pairOf()` in `issue-list.test.ts`. What several files share goes in
+  `test/helpers/`. Each file there opens with a one-line comment that says
+  what it holds, and finds the folders it needs from its own `__dirname`, as
+  `fakes.ts` and `skills.ts` do. Tests import it by relative path, such as
   `import { shippedSkill } from '../../../test/helpers/skills'`.
+- Two copies of a builder in two test files are fine, such as `repo(name)` in
+  `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
+  an issue labelled `tech-debt`, by the rule of three (decision 38 in
+  [`docs/design.md`](../design.md#3-decisions)), such as #281.
 - A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
   `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
   - `text`: the whole file.
@@ -61,6 +65,17 @@ and how to use them.
 
 ## Gotchas
 
+- **Check a failing test against `main` before you treat it as yours.** With
+  no CI, a test that breaks on `main` stays red until someone runs the checks,
+  and then it fails the pre-PR checks of every pull request. Run it alone on
+  `origin/main`, in a scratch worktree of its own:
+  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. Then
+  look for an open issue that names it before you file one.
+- A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
+  the build, and no end-to-end test imports one, so it cannot make an
+  end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
+  can: the specs import `test/helpers/fakes.ts` and `test/helpers/git.ts`,
+  and run the programs in `test/fakes/bin/`.
 - The rules in a `SKILL.md` are wrapped to fit the file, so a sentence can
   break across lines. A test that looks for a sentence matches `flat`, not
   `body`.
@@ -71,6 +86,10 @@ and how to use them.
 
 ## Known debt
 
+- 2026-12-15 (#277): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
+  own, newest first, and keeps its place while the list updates", fails on
+  `main` since 7f9cf66, the emblems of #200 (#225). Until #280 is fixed,
+  `npm run e2e` fails for every pull request.
 - 2026-12-15 (#282): `src/main/roles/skills.test.ts:116` (each skill's name
   matches its folder) and `:155` (the rule of three) still read
   `resources/skills/<name>/SKILL.md` themselves, and line 117 keeps a second,
@@ -81,7 +100,3 @@ and how to use them.
   `src/main/roles/skills.test.ts:16`, `src/main/roles/builtin.test.ts:38` and
   `src/main/pairs/service.test.ts:34`. `test/helpers/skills.ts` could export
   it. One line in each, so it was let go.
-- 2026-12-15 (#282): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
-  own", fails on `main` on every run, since the emblems of #200. Until #280 is
-  fixed, `npm run e2e` fails for every pull request: when it is the one red
-  test, check #280 before you chase it.
