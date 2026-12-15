@@ -1720,14 +1720,21 @@ sign-off, marked `role=worker`, has the first four parts.
   before the verdict's closing line, which stays the very last line. A verdict
   that requests changes has none. Debt and nits go under its "Debt and nits"
   and are not listed as findings; a verdict that requests changes leaves them
-  out until the sign-off. Approving the same pull request again after a later
-  push by the worker, its new sign-off says only what is new since its last
-  one, or "Nothing." Its section also says what to do with a head the
-  librarian pushed (#217): told "The librarian pushed new commits to PR
-  #<n>. Review the new head.", it starts again at step 1 on the new head,
-  checks that what the wiki and the docs now say is true of the code in this
-  pull request, and gives a verdict as usual. Approving the librarian's push
-  needs no sign-off.
+  out until the sign-off. A finding about the wiki or the docs never requests
+  changes of the worker, also one that the change made untrue (#290, decision
+  37): it goes under "Wiki errors" in its sign-off, the librarian fixes it
+  before the merge, and a verdict that requests changes for something else
+  leaves it out until the sign-off. Only when the issue is itself about the
+  wiki or the docs are they the worker's, as the worker's section says, and
+  the filing bar applies to them as usual. On a head the librarian pushed
+  they are the librarian's work, and a finding about them requests changes as
+  usual. Approving the same pull request again after a later push by the
+  worker, its new sign-off says only what is new since its last one, or
+  "Nothing." Its section also says what to do with a head the librarian pushed
+  (#217): told "The librarian pushed new commits to PR #<n>. Review the new
+  head.", it starts again at step 1 on the new head, checks that what the wiki
+  and the docs now say is true of the code in this pull request, and gives a
+  verdict as usual. Approving the librarian's push needs no sign-off.
 
 The steps in the role files say "if your brief has a Sign-off section", so a
 brief without one reads as before. The app does not read or check the text of
@@ -3162,6 +3169,10 @@ person can read it too.
 - One fact has one place. Other pages link to it.
 - The librarian checks every page it touches against the code and corrects or
   removes what is no longer true.
+- A page points at code by name: the file and the function, type or constant,
+  never a line number, which goes stale with any change to the file (#290).
+  The line numbers already in the wiki go as the librarian touches their
+  pages.
 - A page that grows past about 200 lines is split.
 
 **How it starts.** The first time a librarian needs the wiki and does not find
@@ -3288,6 +3299,12 @@ functions, KISS, the repo's conventions). Then, for what it finds:
    say so, so that issue is closed too.
 
 The aim is fewer open issues, not more.
+
+In a team with a librarian, a finding about the wiki or the docs is not in
+scope for the worker, even one the change made untrue, unless the issue is
+itself about the wiki or the docs: it goes under "Wiki errors" in the
+reviewer's sign-off. The reviewer's brief says so, not the skill
+([section 13](#13-roles), #290).
 
 **The rule of three (#236),** in both skills. Decided with Jacob on
 2026-12-15, after the review of #235 found a third copy of the same

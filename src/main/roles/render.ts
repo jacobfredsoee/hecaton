@@ -86,9 +86,10 @@ export function wikiParagraph(indexes: readonly WikiIndex[]): string | null {
  * The Sign-off section (#215): when and how the agent signs off, and the
  * sign-off's exact format. The role at build posts its own and reports it,
  * and leaves the wiki and the docs to the librarian (#217); the role at
- * review ends an approving verdict with it, and is told what to do with a
- * head the librarian pushed (#217). A format block is more than one line, so
- * it comes in here and never through a placeholder.
+ * review ends an approving verdict with it, puts a finding about the wiki or
+ * the docs in it instead of requesting changes of the worker (#290), and is
+ * told what to do with a head the librarian pushed (#217). A format block is more than one
+ * line, so it comes in here and never through a placeholder.
  */
 export function signOffParagraph(signOff: SignOff): string {
   const parts = signOff.kind === 'comment' ? SIGN_OFF_PARTS.slice(0, 4) : SIGN_OFF_PARTS
@@ -114,6 +115,7 @@ export function signOffParagraph(signOff: SignOff): string {
           '- An approving verdict ends with your sign-off, after your findings and "Also closes". The verdict\'s closing line stays the very last line, after the sign-off.',
           '- A verdict that requests changes has no sign-off.',
           '- Debt and nits go under "Debt and nits" in your sign-off, and not in the findings. A verdict that requests changes leaves them out: they wait for your sign-off.',
+          '- A finding about the wiki or the docs never requests changes of the worker, also one that this change made untrue. It goes under "Wiki errors" in your sign-off, and the librarian fixes it before the merge. A verdict that requests changes for something else leaves it out: it waits for your sign-off. Only when this issue is itself about the wiki or the docs are they the worker\'s work, and the filing bar applies to them as usual. On a head the librarian pushed they are its work, and a finding about them requests changes as usual.',
           '- If you approve this pull request again after a later push by the worker, your new sign-off says only what is new since your last one, or "Nothing."',
           '- After the approval and the sign-offs, the librarian files what the issue taught and may push to the pull request. Then the app types "The librarian pushed new commits to PR #<number>. Review the new head." Start again at step 1, on the new head: check that what the wiki and the docs now say is true of the code in this pull request, and give a verdict as usual. Approving the librarian\'s push needs no sign-off.'
         ]
