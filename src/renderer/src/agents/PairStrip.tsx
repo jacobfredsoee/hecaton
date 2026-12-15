@@ -74,9 +74,12 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
             PR #{description.pullRequest}
           </a>
         ) : null}
-        <span>
-          round {description.round.current} of {description.round.max}
-        </span>
+        {/* A team with no review step has no rounds (#198). */}
+        {description.round ? (
+          <span>
+            round {description.round.current} of {description.round.max}
+          </span>
+        ) : null}
         {pair.status === 'running' && pair.approver === 'you' ? (
           // Nobody in the team gives approvals: your click on Merge is the approval (#197).
           <span className="pair-auto">No auto-merge: your click on Merge is the approval.</span>

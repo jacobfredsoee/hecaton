@@ -3,12 +3,13 @@
 
 import { followEventLog, type TeamAgents, type TeamEvent } from '../events/log'
 import type { AppPaths } from '../platform/paths'
+import type { Step } from '../roles/format'
 import { isActive, type PairRecord } from './record'
 
 export interface PairEventFollowerOptions {
   paths: AppPaths
-  /** Whether a role is one whose approval counts. Only those may report a verdict. */
-  approvalCounts(role: string): boolean
+  /** A role's step (#198). Only a role at review may report a verdict. */
+  step(role: string): Step | null
   onChange(projectId: string): void
   pollMs?: number
 }
@@ -51,7 +52,7 @@ export class PairEventFollower {
               {
                 role: agent.role,
                 token: agent.token,
-                approvalCounts: this.options.approvalCounts(agent.role)
+                step: this.options.step(agent.role)
               }
             ])
           ),

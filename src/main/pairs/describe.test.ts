@@ -13,7 +13,7 @@ function agents(change: Partial<Record<string, Partial<DescribeAgent>>> = {}): D
     {
       id: 'worker-1',
       role: 'worker',
-      approvalCounts: false,
+      step: 'build',
       startedAt: STARTED,
       session: idle,
       ...change['worker-1']
@@ -21,7 +21,7 @@ function agents(change: Partial<Record<string, Partial<DescribeAgent>>> = {}): D
     {
       id: 'reviewer-1',
       role: 'reviewer',
-      approvalCounts: true,
+      step: 'review',
       session: idle,
       startedAt: STARTED,
       ...change['reviewer-1']
@@ -229,15 +229,15 @@ describe('describePair', () => {
 
   it('words waiting from the roles waited for, for a team of any size', () => {
     const team: DescribeAgent[] = [
-      { id: 'worker-1', role: 'worker', approvalCounts: false, session: idle, startedAt: STARTED },
+      ...agents(),
+      // At review, whether or not its approval counts (#198).
       {
-        id: 'reviewer-1',
-        role: 'reviewer',
-        approvalCounts: true,
+        id: 'tester-1',
+        role: 'tester',
+        step: 'review',
         session: idle,
         startedAt: STARTED
-      },
-      { id: 'tester-1', role: 'tester', approvalCounts: true, session: idle, startedAt: STARTED }
+      }
     ]
     const d = describePair({
       now: NOW,
@@ -500,6 +500,140 @@ describe('describePair', () => {
       )
       expect(labels(working)).toEqual(['working', 'approved, waiting for checks'])
       expect(working.label).toBe('approved, waiting for checks')
+    })
+  })
+
+  describe('a team with no review step (#198)', () => {
+    // A made-up name: nothing passes by being called worker.
+    const alone = (change: Partial<DescribeAgent> = {}): DescribeAgent[] => [
+      {
+        id: 'zebra-1',
+        role: 'zebra',
+        step: 'build',
+        startedAt: STARTED,
+        session: idle,
+        ...change
+      }
+    ]
+    const opened = (): TeamEvent[] => [
+      report('zebra-1', 'implementing'),
+      report('zebra-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('zebra-1', 'waiting')
+    ]
+    const gate = (name: GateName, label: string, waitingFor?: string[]): Gate =>
+      waitingFor
+        ? { name, label, open: false, reason: 'Closed.', waitingFor }
+        : { name, label, open: true, reason: 'Open.' }
+    // With the Approved gate on, your click on Merge is the approval: it is open.
+    const yourClick = gate('approved', 'Approved')
+    function merge(change: Partial<DescribeMerge> = {}): DescribeMerge {
+      return {
+        gates: [yourClick, gate('checks', 'Checks'), gate('blockers', 'Blockers')],
+        autoMerge: false,
+        held: false,
+        merging: false,
+        merged: false,
+        ...change
+      }
+    }
+    const describeAlone = (change: Partial<DescribeMerge> | null, events = opened()) =>
+      describePair({
+        now: NOW,
+        agents: alone(),
+        events,
+        maxRounds: 3,
+        merge: change === null ? null : merge(change)
+      })
+
+    it('is implementing until the pull request, and has no rounds', () => {
+      const d = describePair({
+        now: NOW,
+        agents: alone({ session: busy }),
+        events: [report('zebra-1', 'implementing')],
+        maxRounds: 3
+      })
+      expect(d).toMatchObject({ phase: 'implementing', label: 'implementing', round: null })
+      expect(d.agents.map((agent) => agent.label)).toEqual(['working'])
+    })
+
+    it('waits for the closed gates once the pull request is reported, never in review', () => {
+      const cases: [Gate[], string][] = [
+        [
+          [yourClick, gate('checks', 'Checks', ['checks']), gate('blockers', 'Blockers')],
+          'waiting for checks'
+        ],
+        [
+          [
+            yourClick,
+            gate('checks', 'Checks', ['checks']),
+            gate('main-healthy', 'Main healthy', ['main'])
+          ],
+          'waiting for checks and main'
+        ]
+      ]
+      for (const [gates, label] of cases) {
+        const d = describeAlone({ gates })
+        expect(d).toMatchObject({ phase: 'waiting to merge', label, pullRequest: 12, round: null })
+        expect(d.agents.map((agent) => agent.label)).toEqual([label])
+      }
+    })
+
+    it('says only that it waits while the gates are not read yet', () => {
+      for (const change of [{ gates: null }, null]) {
+        const d = describeAlone(change)
+        expect(d).toMatchObject({ phase: 'waiting to merge', label: 'waiting to merge' })
+        expect(d.agents.map((agent) => agent.label)).toEqual(['waiting'])
+      }
+    })
+
+    it('says ready to merge once every gate is open, with the Approved gate on', () => {
+      const d = describeAlone({})
+      expect(d).toMatchObject({ phase: 'ready to merge', label: 'ready to merge' })
+      expect(d.agents.map((agent) => agent.label)).toEqual(['ready to merge'])
+    })
+
+    it('goes from waiting to merging by itself with auto-merge on and the Approved gate off', () => {
+      const off = (closed?: string[]) => [
+        gate('checks', 'Checks', closed),
+        gate('blockers', 'Blockers')
+      ]
+      expect(describeAlone({ autoMerge: true, gates: off(['checks']) }).label).toBe(
+        'waiting for checks'
+      )
+      const d = describeAlone({ autoMerge: true, gates: off() })
+      expect(d).toMatchObject({ phase: 'merging', label: 'merging' })
+    })
+
+    it('says merging while the app merges it, and merged until it is cleaned up', () => {
+      expect(describeAlone({ merging: true })).toMatchObject({ phase: 'merging', label: 'merging' })
+      expect(describeAlone({ merged: true, gates: null })).toMatchObject({
+        phase: 'merged',
+        label: 'merged'
+      })
+    })
+
+    it('never says in review, approved or waiting for a reviewer, also after a push', () => {
+      const events = opened()
+      events.push(report('zebra-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }))
+      events.push(report('zebra-1', 'waiting'))
+      for (const change of [null, { gates: null }, {}, { autoMerge: true }]) {
+        const d = describeAlone(change, events)
+        for (const text of [d.label, ...d.agents.map((agent) => agent.label)]) {
+          expect(text).not.toMatch(/review|approved|changes requested/)
+        }
+      }
+    })
+
+    it('leaves an agent at work as it is', () => {
+      const d = describePair({
+        now: NOW,
+        agents: alone({ session: busy }),
+        events: opened(),
+        maxRounds: 3,
+        merge: merge({ gates: [yourClick, gate('checks', 'Checks', ['checks'])] })
+      })
+      expect(d.label).toBe('waiting for checks')
+      expect(d.agents.map((agent) => agent.label)).toEqual(['working'])
     })
   })
 })

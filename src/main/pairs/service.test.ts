@@ -56,7 +56,11 @@ async function events(pairId: string): Promise<TeamEvent[]> {
   const agents = Object.fromEntries(
     (record?.agents ?? []).map((agent) => [
       agent.id,
-      { role: agent.role, token: agent.token, approvalCounts: agent.role === 'reviewer' }
+      {
+        role: agent.role,
+        token: agent.token,
+        step: agent.role === 'reviewer' ? ('review' as const) : ('build' as const)
+      }
     ])
   )
   return parseEventLog(text, agents).events
@@ -1554,9 +1558,9 @@ describe('PairService: a switch per merge gate (#197)', () => {
 
   describe('a team where nobody gives approvals, with Approved on', () => {
     const YOURS = 'Nobody in this team gives approvals. Your click on Merge is the approval.'
-    /** A team made for the test: the worker alone. */
+    /** The worker alone: the project has its reviewer switched off (#198). */
     async function workerOnly(): Promise<void> {
-      roles = roles.filter((role) => !role.approvalCounts)
+      settings.rolesOn = { reviewer: false }
       passing()
       await pullRequest()
       expect((await service.records('p'))[0]?.agents.map((agent) => agent.role)).toEqual(['worker'])
@@ -1613,6 +1617,141 @@ describe('PairService: a switch per merge gate (#197)', () => {
       await service.reconcile('p')
       expect(forge.merged).toHaveLength(1)
     })
+  })
+})
+
+describe("PairService: a team that follows the project's roles (#198)", () => {
+  const NOBODY = 'Nobody reviews this pull request.'
+  const SOMEBODY = 'A reviewer reviews the pull request.'
+  const workerBrief = () => readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')
+  const typeOf = async (type: string) =>
+    (await events('pair-1')).filter((event) => event.line.type === type)
+
+  it("says in the worker's brief that a reviewer reviews, with the reviewer on", async () => {
+    await service.start('p', 'o/app#3')
+    expect(workerBrief()).toContain(SOMEBODY)
+    expect(workerBrief()).not.toContain(NOBODY)
+  })
+
+  it('takes a worker alone from Start to a cleaned-up merge, with the reviewer off', async () => {
+    settings.rolesOn = { reviewer: false }
+    expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-1' })
+    const record = (await service.records('p'))[0]
+    expect(record?.assignment.roles.map(({ role }) => role)).toEqual(['worker'])
+    expect(record?.agents.map((agent) => agent.id)).toEqual(['worker-1'])
+    expect(runner.started.map((start) => start.name)).toEqual(['hecaton-p-3-worker'])
+    expect(workerBrief()).toContain(NOBODY)
+    expect(workerBrief()).not.toContain(SOMEBODY)
+
+    // The worker commits, pushes and reports its pull request.
+    const checkout = record?.slot?.path ?? ''
+    const branch = record?.branch ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work')
+    const head = git(checkout, 'rev-parse', 'HEAD')
+    forge.pullRequestInfo.set('o/app', [
+      {
+        number: 12,
+        state: 'open',
+        headBranch: branch,
+        headSha: head,
+        draft: false,
+        conflicts: 'none',
+        url: 'https://github.com/o/app/pull/12'
+      }
+    ])
+    forge.checks.set('o/app#12', {
+      summary: 'passed',
+      requiredOnly: true,
+      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    })
+    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: head })
+    await report('worker-1', 'waiting')
+    runner.update(record?.agents[0]?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    await service.reconcile('p')
+
+    // Nobody is started, nothing is typed, and nothing needs you.
+    expect(runner.started).toHaveLength(1)
+    expect(await typeOf('reviewer-started')).toEqual([])
+    expect(typed).toEqual([])
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+    // Your click on Merge is the approval, so the app does not merge it by itself.
+    expect(service.mergeView('p', 'pair-1')?.gates.every((gate) => gate.open)).toBe(true)
+    expect(forge.merged).toEqual([])
+
+    expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done', attention: null })
+    expect(runner.sessions.map((session) => session.status)).toEqual([null])
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+    expect(await typeOf('cleaned')).toMatchObject([{ line: { branch, branchDeleted: true } }])
+  })
+
+  it('hands failed checks to the worker alone at once, with no verdict to wait for', async () => {
+    settings.rolesOn = { reviewer: false }
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    forge.checks.set('o/app#12', {
+      summary: 'failed',
+      requiredOnly: true,
+      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
+    })
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('worker-1', 'waiting')
+    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    runner.update(worker, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      { sessionId: worker, line: 'Checks failed on PR #12. Read them and fix.' }
+    ])
+    expect(runner.started).toHaveLength(1)
+  })
+
+  it('starts a removed worker again with the brief of its team', async () => {
+    settings.rolesOn = { reviewer: false }
+    await service.start('p', 'o/app#3')
+    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await runner.remove(worker)
+    clock += 60_000
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(workerBrief()).toContain(NOBODY)
+  })
+
+  it('keeps the reviewer of a pair that was running when the reviewer was switched off', async () => {
+    await service.start('p', 'o/app#3')
+    settings.rolesOn = { reviewer: false }
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
+    ])
+    expect(await typeOf('reviewer-started')).toMatchObject([{ line: { agent: 'reviewer-1' } }])
+  })
+
+  it('gives a queued issue the team of the moment it starts', async () => {
+    await service.start('p', 'o/app#1')
+    expect(await service.start('p', 'o/app#2')).toMatchObject({ queued: true, place: 1 })
+    // Switched off while #2 waits in line.
+    settings.rolesOn = { reviewer: false }
+    clock += 5000
+    await service.stop('p', 'pair-1')
+    await service.reconcile('p')
+    const records = await service.records('p')
+    expect(
+      records.map((pair) => [pair.id, pair.status, pair.agents.map((agent) => agent.role)])
+    ).toEqual([
+      ['pair-1', 'stopped', ['worker', 'reviewer']],
+      ['pair-2', 'running', ['worker']]
+    ])
+    expect(readFileSync(paths.briefFile('p', 'pair-2', 'worker-1'), 'utf8')).toContain(NOBODY)
   })
 })
 

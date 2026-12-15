@@ -483,6 +483,27 @@ describe('listNeeds: a pair that is ready to merge (#89)', () => {
     expect(listNeeds(project(view([readyPair({ status: 'merged' })])))).toEqual([])
   })
 
+  it('lists a worker alone that is ready to merge, without saying it is approved (#198)', () => {
+    const alone = pair({ 'worker-1': ready }, { merge }, 'ready to merge')
+    alone.agents = alone.agents.slice(0, 1)
+    alone.approver = 'you'
+    alone.description = {
+      ...alone.description,
+      round: null,
+      agents: alone.description.agents.slice(0, 1)
+    }
+    expect(listNeeds(project(view([alone])))).toEqual([
+      {
+        key: 'app pair-1 ready-to-merge',
+        projectId: 'app',
+        kind: 'ready-to-merge',
+        sessionId: 'w1',
+        title: '#3 Mirror figure: ready to merge',
+        body: 'Nobody reviews PR #12, and every merge gate is open. Press Merge to merge it.'
+      }
+    ])
+  })
+
   it('lists it again as a new occurrence when it is ready again after a new push', () => {
     const first = listNeeds(project(view([readyPair()])))
     const pushed = listNeeds(project(view([pair({}, { merge }, 'in review')])))

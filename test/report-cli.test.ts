@@ -34,7 +34,7 @@ afterAll(() => {
 })
 
 const TOKEN = '0123456789abcdef0123456789abcdef'
-const agents = { 'worker-1': { role: 'worker', token: TOKEN, approvalCounts: false } }
+const agents = { 'worker-1': { role: 'worker', token: TOKEN, step: 'build' as const } }
 
 function report(log: string, ...args: string[]) {
   return exec(process.execPath, [

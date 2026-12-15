@@ -379,7 +379,7 @@ describe('AgentService', () => {
                 role: 'worker',
                 sessionId: 'bbbbbbb1',
                 startedAt,
-                approvalCounts: false,
+                step: 'build',
                 model: null,
                 effort: null
               }
@@ -450,7 +450,7 @@ describe('AgentService', () => {
           role: 'worker',
           sessionId: 'bbbbbbb1',
           startedAt: 1,
-          approvalCounts: false,
+          step: 'build',
           model: null,
           effort: null
         },
@@ -459,7 +459,7 @@ describe('AgentService', () => {
           role: 'reviewer',
           sessionId: 'bbbbbbb2',
           startedAt: 1,
-          approvalCounts: true,
+          step: 'review',
           model: null,
           effort: null
         }
@@ -519,7 +519,7 @@ describe('AgentService', () => {
       role: id.split('-')[0] ?? '',
       sessionId,
       startedAt: 1,
-      approvalCounts: id.startsWith('reviewer'),
+      step: id.startsWith('reviewer') ? ('review' as const) : ('build' as const),
       model: null,
       effort: null
     })
@@ -601,7 +601,7 @@ describe('AgentService', () => {
                 role: 'worker',
                 sessionId: 'bbbbbbb1',
                 startedAt,
-                approvalCounts: false,
+                step: 'build',
                 model: null,
                 effort: null
               }
@@ -1501,7 +1501,7 @@ You plan for {{project}}.
             role: 'worker',
             sessionId: 'bbbbbbb1',
             startedAt: 1,
-            approvalCounts: false,
+            step: 'build',
             model: 'sonnet',
             effort: null
           }

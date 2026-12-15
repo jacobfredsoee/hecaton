@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { RoleSource } from '../../shared/projects'
 import type { RoleFacts } from '../roles/format'
-import { defaultAssignment, newTeamApprovers, startingRoles } from './assignment'
+import { defaultAssignment, newTeamApprovers, startingRoles, teamRoles } from './assignment'
 
-function role(name: string, facts: Partial<RoleFacts> = {}): RoleFacts {
+type Role = RoleFacts & { source: RoleSource }
+
+function role(name: string, facts: Partial<Role> = {}): Role {
   return {
     name,
     title: name,
@@ -13,76 +16,116 @@ function role(name: string, facts: Partial<RoleFacts> = {}): RoleFacts {
     model: null,
     effort: null,
     skills: [],
+    source: 'built-in',
     ...facts
   }
 }
 
-const roles = [
-  role('reviewer', { step: 'review', approvalCounts: true }),
-  role('worker', { step: 'build', editsFiles: true }),
-  role('planner')
-]
+// Made-up names, so nothing passes by being called worker or reviewer.
+const builder = role('zebra', { step: 'build', editsFiles: true })
+const checker = role('aardvark', { step: 'review', approvalCounts: true })
+const roles = [checker, builder, role('scout')]
+
+const names = (team: readonly { name: string }[]): string[] => team.map(({ name }) => name)
+
+describe('teamRoles (#198)', () => {
+  it('takes the role at build, then the roles at review, when nothing is saved', () => {
+    expect(names(teamRoles(roles, {}))).toEqual(['zebra', 'aardvark'])
+  })
+
+  it('leaves the role at review out when the project has it off', () => {
+    expect(names(teamRoles(roles, { aardvark: false }))).toEqual(['zebra'])
+  })
+
+  it('keeps the role at build, whatever is saved', () => {
+    expect(names(teamRoles(roles, { zebra: false, aardvark: false }))).toEqual(['zebra'])
+  })
+
+  it('leaves out a role at lead, before or after, also when it is on', () => {
+    const made = [
+      ...roles,
+      role('lookout', { step: 'lead' }),
+      role('planner-ish', { step: 'before' }),
+      role('archivist', { step: 'after' })
+    ]
+    const on = { lookout: true, 'planner-ish': true, archivist: true }
+    expect(names(teamRoles(made, on))).toEqual(['zebra', 'aardvark'])
+  })
+
+  it('leaves out a role with no step, also when it is on', () => {
+    expect(names(teamRoles([...roles, role('helper')], { helper: true, scout: true }))).toEqual([
+      'zebra',
+      'aardvark'
+    ])
+  })
+
+  it('reads the facts and never the names', () => {
+    const made = [
+      role('worker'),
+      role('reviewer', { approvalCounts: true }),
+      role('mole', { step: 'review', approvalCounts: true }),
+      ...roles
+    ]
+    expect(names(teamRoles(made, {}))).toEqual(['zebra', 'aardvark', 'mole'])
+    expect(names(teamRoles(made, { mole: false }))).toEqual(['zebra', 'aardvark'])
+  })
+
+  it('takes a role of yours at review only when it is switched on', () => {
+    const yours = role('owl', { step: 'review', source: 'yours' })
+    expect(names(teamRoles([builder, yours], {}))).toEqual(['zebra'])
+    expect(names(teamRoles([builder, yours], { owl: true }))).toEqual(['zebra', 'owl'])
+  })
+})
 
 describe('defaultAssignment', () => {
+  const assign = (rolesOn: Record<string, boolean> = {}) =>
+    defaultAssignment({
+      roles,
+      rolesOn,
+      firstPairUsesMainCheckout: false,
+      mainCheckoutInUse: false
+    })
+
   it('takes the role at build, then the roles at review, on the default model', () => {
-    expect(
-      defaultAssignment({ roles, firstPairUsesMainCheckout: false, mainCheckoutInUse: false })
-    ).toEqual({
+    expect(assign()).toEqual({
       roles: [
-        { role: 'worker', model: null, effort: null },
-        { role: 'reviewer', model: null, effort: null }
+        { role: 'zebra', model: null, effort: null },
+        { role: 'aardvark', model: null, effort: null }
       ],
       checkout: 'worktree'
     })
   })
 
+  it('is the role at build alone when the role at review is switched off (#198)', () => {
+    expect(assign({ aardvark: false }).roles).toEqual([
+      { role: 'zebra', model: null, effort: null }
+    ])
+  })
+
   it('uses the main checkout when the project allows it and no other team has it', () => {
     expect(
-      defaultAssignment({ roles, firstPairUsesMainCheckout: true, mainCheckoutInUse: false })
-        .checkout
+      defaultAssignment({
+        roles,
+        rolesOn: {},
+        firstPairUsesMainCheckout: true,
+        mainCheckoutInUse: false
+      }).checkout
     ).toBe('main')
     expect(
-      defaultAssignment({ roles, firstPairUsesMainCheckout: true, mainCheckoutInUse: true })
-        .checkout
+      defaultAssignment({
+        roles,
+        rolesOn: {},
+        firstPairUsesMainCheckout: true,
+        mainCheckoutInUse: true
+      }).checkout
     ).toBe('worktree')
-  })
-
-  it('starts the roles whose approval does not count', () => {
-    const assignment = defaultAssignment({
-      roles,
-      firstPairUsesMainCheckout: false,
-      mainCheckoutInUse: false
-    })
-    expect(
-      startingRoles(assignment, (name) => roles.find((candidate) => candidate.name === name))
-    ).toEqual(['worker'])
-  })
-
-  it('picks the roles by step and never by name', () => {
-    const made = [
-      role('aardvark', { step: 'review', approvalCounts: true }),
-      role('lookout', { step: 'lead' }),
-      role('zebra', { step: 'build', editsFiles: true }),
-      role('scout', { step: 'before' }),
-      role('worker'),
-      role('reviewer'),
-      role('archivist', { step: 'after' }),
-      role('mole', { step: 'review', approvalCounts: true })
-    ]
-    expect(
-      defaultAssignment({ roles: made, firstPairUsesMainCheckout: false, mainCheckoutInUse: false })
-        .roles
-    ).toEqual([
-      { role: 'zebra', model: null, effort: null },
-      { role: 'aardvark', model: null, effort: null },
-      { role: 'mole', model: null, effort: null }
-    ])
   })
 
   it('has no roles when no role has the build or review step', () => {
     expect(
       defaultAssignment({
         roles: [role('worker', { editsFiles: true }), role('reviewer', { approvalCounts: true })],
+        rolesOn: {},
         firstPairUsesMainCheckout: false,
         mainCheckoutInUse: false
       }).roles
@@ -91,70 +134,95 @@ describe('defaultAssignment', () => {
 
   it("puts each role on the project's model for it, else the role file's, else the default (#39)", () => {
     const withFile = [
-      role('reviewer', { step: 'review', approvalCounts: true, model: 'sonnet' }),
-      role('worker', { step: 'build', editsFiles: true })
+      role('aardvark', { step: 'review', approvalCounts: true, model: 'sonnet' }),
+      role('zebra', { step: 'build', editsFiles: true })
     ]
-    expect(
+    const assigned = (roleModels?: Record<string, string>) =>
       defaultAssignment({
         roles: withFile,
-        firstPairUsesMainCheckout: false,
-        mainCheckoutInUse: false
-      }).roles
-    ).toEqual([
-      { role: 'worker', model: null, effort: null },
-      { role: 'reviewer', model: 'sonnet', effort: null }
-    ])
-    expect(
-      defaultAssignment({
-        roles: withFile,
+        rolesOn: {},
         firstPairUsesMainCheckout: false,
         mainCheckoutInUse: false,
-        roleModels: { reviewer: 'opus', worker: 'haiku' }
+        ...(roleModels ? { roleModels } : {})
       }).roles
-    ).toEqual([
-      { role: 'worker', model: 'haiku', effort: null },
-      { role: 'reviewer', model: 'opus', effort: null }
+    expect(assigned()).toEqual([
+      { role: 'zebra', model: null, effort: null },
+      { role: 'aardvark', model: 'sonnet', effort: null }
+    ])
+    expect(assigned({ aardvark: 'opus', zebra: 'haiku' })).toEqual([
+      { role: 'zebra', model: 'haiku', effort: null },
+      { role: 'aardvark', model: 'opus', effort: null }
     ])
   })
 
   it("keeps one effort per role: the project's, else the role file's, else the default (#103)", () => {
     const withFile = [
-      role('reviewer', { step: 'review', approvalCounts: true, effort: 'max' }),
-      role('worker', { step: 'build', editsFiles: true, model: 'opus' })
+      role('aardvark', { step: 'review', approvalCounts: true, effort: 'max' }),
+      role('zebra', { step: 'build', editsFiles: true, model: 'opus' })
     ]
     const assigned = (roleEfforts?: Record<string, 'low' | 'high'>) =>
       defaultAssignment({
         roles: withFile,
+        rolesOn: {},
         firstPairUsesMainCheckout: false,
         mainCheckoutInUse: false,
         ...(roleEfforts ? { roleEfforts } : {})
       }).roles
     expect(assigned()).toEqual([
-      { role: 'worker', model: 'opus', effort: null },
-      { role: 'reviewer', model: null, effort: 'max' }
+      { role: 'zebra', model: 'opus', effort: null },
+      { role: 'aardvark', model: null, effort: 'max' }
     ])
-    expect(assigned({ worker: 'low', reviewer: 'high' })).toEqual([
-      { role: 'worker', model: 'opus', effort: 'low' },
-      { role: 'reviewer', model: null, effort: 'high' }
+    expect(assigned({ zebra: 'low', aardvark: 'high' })).toEqual([
+      { role: 'zebra', model: 'opus', effort: 'low' },
+      { role: 'aardvark', model: null, effort: 'high' }
     ])
+  })
+})
+
+describe('startingRoles (#198)', () => {
+  const facts = (made: readonly Role[]) => (name: string) =>
+    made.find((candidate) => candidate.name === name)
+
+  it('starts the roles at build, not the roles at review', () => {
+    const assignment = defaultAssignment({
+      roles,
+      rolesOn: {},
+      firstPairUsesMainCheckout: false,
+      mainCheckoutInUse: false
+    })
+    expect(startingRoles(assignment, facts(roles))).toEqual(['zebra'])
+  })
+
+  it('picks by step, not by whether its approval counts', () => {
+    const made = [builder, role('mole', { step: 'review' })]
+    const assignment = defaultAssignment({
+      roles: made,
+      rolesOn: {},
+      firstPairUsesMainCheckout: false,
+      mainCheckoutInUse: false
+    })
+    expect(assignment.roles.map(({ role: name }) => name)).toEqual(['zebra', 'mole'])
+    expect(startingRoles(assignment, facts(made))).toEqual(['zebra'])
   })
 })
 
 describe('newTeamApprovers (#197)', () => {
   it('counts the roles of a new team whose approval counts', () => {
-    expect(newTeamApprovers(roles)).toBe(1)
+    expect(newTeamApprovers(roles, {})).toBe(1)
     expect(
-      newTeamApprovers([...roles, role('second', { step: 'review', approvalCounts: true })])
+      newTeamApprovers([...roles, role('second', { step: 'review', approvalCounts: true })], {})
     ).toBe(2)
   })
 
   it('is none for a team with nobody whose approval counts', () => {
-    expect(newTeamApprovers([role('worker', { step: 'build' }), role('planner')])).toBe(0)
+    expect(newTeamApprovers([builder, role('planner')], {})).toBe(0)
+  })
+
+  it('is none once the role at review is switched off (#198)', () => {
+    expect(newTeamApprovers(roles, { aardvark: false })).toBe(0)
   })
 
   it('leaves out a role whose approval counts but that is in no team', () => {
-    expect(
-      newTeamApprovers([role('worker', { step: 'build' }), role('judge', { approvalCounts: true })])
-    ).toBe(0)
+    expect(newTeamApprovers([builder, role('judge', { approvalCounts: true })], {})).toBe(0)
   })
 })

@@ -233,8 +233,8 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
           // The main process decides which roles are on and which are locked (#195).
           roles: projectRoles(library.roles, settings.rolesOn),
           invalidRoles: library.invalid,
-          // Who would approve a new team's pull request (#197).
-          newTeamApprovers: newTeamApprovers(library.roles)
+          // Who would approve a new team's pull request (#197), with the roles it has on (#198).
+          newTeamApprovers: newTeamApprovers(library.roles, settings.rolesOn)
         }
       }
     },

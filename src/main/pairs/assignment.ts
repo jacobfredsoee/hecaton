@@ -3,13 +3,19 @@
 // later a taskmaster writes it per issue, and carrying it out stays the same.
 
 import type { Effort } from '../../shared/effort'
+import { roleIsOn, type SwitchFacts } from '../projects/roles'
 import { chooseEffort, chooseModel } from '../roles/model'
 import type { RoleFacts, Step } from '../roles/format'
 import type { Assignment } from './record'
 
+/** What the team rule reads of a role in the library. */
+export type TeamCandidate = SwitchFacts & Pick<RoleFacts, 'model' | 'effort'>
+
 export interface AssignmentInput {
-  /** The loaded roles. Those at the build and review steps take part. */
-  roles: readonly Pick<RoleFacts, 'name' | 'step' | 'model' | 'effort'>[]
+  /** The loaded roles. Those at the build and review steps that the project has on take part. */
+  roles: readonly TeamCandidate[]
+  /** The project's role switches, by role name (#195, #198). */
+  rolesOn: Readonly<Record<string, boolean>>
   firstPairUsesMainCheckout: boolean
   /** Whether another running team in this repo already uses the main checkout. */
   mainCheckoutInUse: boolean
@@ -20,24 +26,37 @@ export interface AssignmentInput {
 }
 
 /**
- * The steps of the default team, in the order its roles are listed. The
- * steps lead, before and after join a team in the issues that add their
- * roles (#211, #205, #214).
+ * The steps an issue's team runs, in the order its roles are listed. The
+ * steps lead, before and after join a team in the issues that build them
+ * (#211, #206, #217).
  */
 const TEAM_STEPS: readonly Step[] = ['build', 'review']
 
 /**
- * The default assignment: the role at the build step, then the roles at the
- * review step, on the model and effort the project or role file gives, else
- * the default. The main checkout when the project allows it and no other team
- * has it; otherwise a worktree.
+ * The roles of a new team (#198), from the roles' facts and the project's
+ * role switches, never from a role's name: every role at a step this team
+ * runs that the project has on, the role at build first, then the roles at
+ * review, each step by name. With the role at review switched off, the role
+ * at build is the whole team.
  */
-export function defaultAssignment(input: AssignmentInput): Assignment {
+export function teamRoles<Role extends TeamCandidate>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>
+): Role[] {
   const order = (role: Pick<RoleFacts, 'step'>): number =>
     role.step ? TEAM_STEPS.indexOf(role.step) : -1
-  const roles = input.roles
-    .filter((role) => order(role) !== -1)
+  return roles
+    .filter((role) => order(role) !== -1 && roleIsOn(role, rolesOn))
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
+}
+
+/**
+ * The default assignment: the roles of `teamRoles`, on the model and effort
+ * the project or role file gives, else the default. The main checkout when
+ * the project allows it and no other team has it; otherwise a worktree.
+ */
+export function defaultAssignment(input: AssignmentInput): Assignment {
+  const roles = teamRoles(input.roles, input.rolesOn)
     // The project's setting for the role, then the role file; null for the default.
     .map((role) => ({
       role: role.name,
@@ -52,29 +71,24 @@ export function defaultAssignment(input: AssignmentInput): Assignment {
 
 /**
  * How many roles of a new team of the project have an approval that counts
- * (#197): the roles of the default assignment. With none, and the Approved
- * gate on, your click on Merge is the approval, so the settings do not offer
- * auto-merge by default.
+ * (#197): the roles of `teamRoles`, with the roles the project has on
+ * (#198). With none, and the Approved gate on, your click on Merge is the
+ * approval, so the settings do not offer auto-merge by default.
  */
 export function newTeamApprovers(
-  roles: readonly Pick<RoleFacts, 'name' | 'step' | 'model' | 'effort' | 'approvalCounts'>[]
+  roles: readonly (TeamCandidate & Pick<RoleFacts, 'approvalCounts'>)[],
+  rolesOn: Readonly<Record<string, boolean>>
 ): number {
-  const team = defaultAssignment({
-    roles,
-    firstPairUsesMainCheckout: false,
-    mainCheckoutInUse: false
-  })
-  return team.roles.filter(
-    ({ role }) => roles.find((candidate) => candidate.name === role)?.approvalCounts === true
-  ).length
+  return teamRoles(roles, rolesOn).filter((role) => role.approvalCounts).length
 }
 
-/** The roles started when the team starts: those whose approval does not count. */
+/**
+ * The roles started when the team starts (#198): those at build. The roles
+ * at review are started once a pull request is reported.
+ */
 export function startingRoles(
   assignment: Assignment,
-  facts: (name: string) => RoleFacts | undefined
+  facts: (name: string) => Pick<RoleFacts, 'step'> | undefined
 ): string[] {
-  return assignment.roles
-    .map(({ role }) => role)
-    .filter((role) => facts(role)?.approvalCounts === false)
+  return assignment.roles.map(({ role }) => role).filter((role) => facts(role)?.step === 'build')
 }

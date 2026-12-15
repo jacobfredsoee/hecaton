@@ -69,7 +69,7 @@ describe('PairEventFollower', () => {
     const onChange = vi.fn()
     const follower = new PairEventFollower({
       paths,
-      approvalCounts: (role) => role === 'reviewer',
+      step: (role) => (role === 'reviewer' ? 'review' : 'build'),
       onChange,
       pollMs: 20
     })

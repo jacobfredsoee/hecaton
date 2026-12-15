@@ -73,4 +73,21 @@ describe('the pair strip (#197)', () => {
     })
     expect(withChecks).toContain('Checks failed')
   })
+
+  it('shows the round of a team with a review step, and none for a team without (#198)', () => {
+    expect(html()).toContain('round 1 of 3')
+    const alone = pair()
+    const markup = html({
+      approver: 'you',
+      description: {
+        ...alone.description,
+        phase: 'waiting to merge',
+        label: 'waiting for checks',
+        round: null
+      }
+    })
+    expect(markup).toContain('#3: waiting for checks')
+    expect(markup).not.toContain('round')
+    expect(markup).not.toContain('in review')
+  })
 })

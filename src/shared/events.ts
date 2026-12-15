@@ -46,8 +46,8 @@ export const REQUIRED_FIELDS: Record<AgentEventType, readonly ReportField[]> = {
   failed: ['reason']
 }
 
-/** Event types only a role whose approval counts may report (design section 12). */
-export const APPROVAL_EVENT_TYPES: readonly AgentEventType[] = ['verdict']
+/** Event types only a role at the review step may report (design section 12, #198). */
+export const REVIEW_EVENT_TYPES: readonly AgentEventType[] = ['verdict']
 
 export type Verdict = 'approve' | 'request-changes'
 

@@ -157,11 +157,17 @@ export type AgentState =
   /** Merged, until the app has cleaned up and the pair is listed under Done (#89). */
   | { kind: 'merged' }
 
+/**
+ * Where a pair stands. A team with no review step (#198) goes from
+ * implementing to waiting to merge once its pull request is reported, and is
+ * never in review, approved or asked for changes.
+ */
 export type PairPhase =
   | 'implementing'
   | 'in review'
   | 'changes requested'
   | 'approved'
+  | 'waiting to merge'
   | 'ready to merge'
   | 'merging'
   | 'merged'
@@ -184,14 +190,16 @@ export interface PairDescription {
   /**
    * Where the pair stands in a few words, as the strip shows it: the phase,
    * and once the pair is approved, the same words as its agents' badges, for
-   * example `approved, waiting for checks` (#89).
+   * example `approved, waiting for checks` (#89). For a team with no review
+   * step, once its gates are read: `waiting for checks` (#198).
    */
   label: string
   agents: { id: string; role: string; state: AgentState; label: string }[]
   /** The open question, when an agent reported needs-you. */
   question: { agent: string; text: string } | null
   pullRequest: number | null
-  round: { current: number; max: number }
+  /** Its round of requested changes; null for a team with no review step, which has no rounds (#198). */
+  round: { current: number; max: number } | null
   timeline: TimelineEntry[]
   /** Reports ignored because of a wrong token, an unknown agent or a type the role may not send. */
   rejected: number

@@ -25,6 +25,7 @@ import { PairService, type PairIssue } from './pairs/service'
 import { isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
+import type { Step } from './roles/format'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
 import { IssueListService } from './forge/issue-list'
 import { issueRefreshDue } from './forge/refresh-policy'
@@ -217,8 +218,11 @@ void app.whenReady().then(async () => {
     return manager
   }
 
-  const approvalCounts = (role: string): boolean =>
-    roleLibrary.roles.roles.find((candidate) => candidate.name === role)?.approvalCounts ?? false
+  const roleFacts = (role: string) =>
+    roleLibrary.roles.roles.find((candidate) => candidate.name === role)
+  const approvalCounts = (role: string): boolean => roleFacts(role)?.approvalCounts ?? false
+  // A role's step (#198): who is started and handed what, and who may report a verdict.
+  const step = (role: string): Step | null => roleFacts(role)?.step ?? null
   const services: {
     pairs?: PairService
     agents?: AgentService
@@ -233,7 +237,7 @@ void app.whenReady().then(async () => {
   }
   const follower = new PairEventFollower({
     paths,
-    approvalCounts,
+    step,
     onChange: (projectId) => {
       services.agents?.notify(projectId)
       // A new report may call for a hand-off or for starting the reviewer.
@@ -364,7 +368,7 @@ void app.whenReady().then(async () => {
           status: pair.status,
           agents: pair.agents.map((agent) => ({
             ...agent,
-            approvalCounts: approvalCounts(agent.role)
+            step: step(agent.role)
           })),
           createdAt: pair.createdAt,
           endedAt: pair.endedAt,

@@ -92,12 +92,12 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     await expect(worker.getByLabel('Model for Worker')).toBeVisible()
     await expect(worker.getByLabel('Effort for Worker')).toBeVisible()
 
-    // Locked too until an issue's path follows the switches (#198).
+    // On by default, and it can be switched off: an issue's path follows it (#198).
     const reviewer = roles.getByRole('group', { name: 'Reviewer', exact: true })
     await expect(reviewer).toContainText('Built-in')
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeChecked()
-    await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeDisabled()
-    await expect(reviewer).toContainText('Cannot be switched off yet.')
+    await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeEnabled()
+    await expect(reviewer).not.toContainText('Cannot be switched off yet.')
 
     const yours = roles.getByRole('group', { name: 'Researcher', exact: true })
     await expect(yours).toContainText('Yours')

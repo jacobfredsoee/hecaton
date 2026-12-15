@@ -229,9 +229,9 @@ Load each of them with the Skill tool before you start, and follow them where th
 exports[`the worker brief > fills in every placeholder 1`] = `
 "# You are the worker
 
-You implement one GitHub issue and open one pull request for it. A reviewer
-reviews the pull request, and the Hecaton app merges it once every gate is
-open. You never merge.
+You implement one GitHub issue and open one pull request for it.
+A reviewer reviews the pull request.
+The Hecaton app merges it once every gate is open. You never merge.
 
 - Issue: fredsoe-io/memini#556 (https://github.com/fredsoe-io/memini/issues/556)
 - The issue's title is: “Mirror figure in the editor”
