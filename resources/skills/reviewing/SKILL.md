@@ -42,10 +42,16 @@ change picked one meaning, say which one it picked and whether that is fair.
 
 - **Tests.** One for each behaviour the change adds or alters, and each would
   fail without the change. A bug fix has a test that failed before the fix.
-- **Duplication and DRY.** Does it repeat what the project already has: a
-  helper, a type, a pattern? Search before you call something new.
+- **The rule of three.** Search the project for copies of what the change
+  writes: the same logic for the same reason, so that the copies would change
+  together. Code that only looks alike, but would change for different
+  reasons, is not a copy. Two copies are fine: note the second under rule 4.
+  A third, whether the change adds it or you find it next to the change, goes
+  under rule 3.
 - **SOLID.** Each part has one job, and goes through the project's own
-  interfaces, not around them.
+  interfaces, not around them. No god functions: copies that only a helper
+  with flags, modes or a branch per caller could share are not the same
+  logic. They stay apart, and you say so under rule 4.
 - **KISS.** Nothing is built for a need the issue does not have: no option
   nobody asked for, no layer for a second case that does not exist.
 - **The repo's conventions.** Its `CLAUDE.md`, and the names, structure and
@@ -86,7 +92,9 @@ For each finding, decide what it becomes:
    files: ask for it in this pull request.
 3. Out of scope and bigger: file an issue only if it affects a user, risks
    correctness or data, or blocks a release. Search for an existing issue
-   first, and mark a new one as a follow-up of this pull request.
+   first, and mark a new one as a follow-up of this pull request. Duplication
+   that meets the rule of three is also filed, whatever its size, labelled
+   `tech-debt`. It never turns an approval into a change request.
 4. Everything else: no issue. It goes into the sign-off as debt and nits.
 5. If the pull request also fixes another open issue, or makes one obsolete,
    say so, so that issue is closed too.
@@ -102,6 +110,13 @@ How to apply them:
   rule 4, in scope or not.
 - **An existing issue** found under rule 3 is named in the review, under the
   finding, in place of a new one.
+- **A `tech-debt` issue** of rule 3 is filed even when the change adds the
+  third copy, and the pull request does not do the sharing itself. Create the
+  label if the repo has none. If an open issue already covers the copies, add
+  the new one to it instead. The issue lists every copy as `path:line`, what
+  they share, the one piece that would replace them (a small function or
+  module with one job, or a natural extension of a helper the project has)
+  and where it would live, and why that leaves less code to read.
 - **The sign-off** of rule 4 is where the project keeps what a finished change
   leaves behind. If the project has none, it is the end of your review, under a
   heading of its own.
