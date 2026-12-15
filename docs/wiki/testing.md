@@ -71,10 +71,22 @@ are the only gate. How each kind of test works is in section 19 of
   Known debt below and in the open issues for the test's file name: a known
   red test is there. If it is not, run it alone on `origin/main`, in a
   scratch worktree of its own:
-  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. A
-  worker cannot make that worktree, since its brief makes every folder but
-  its checkout read-only (`resources/roles/worker.md`), so for a worker the
-  look comes first.
+  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
+- **When your brief makes every other folder read-only**, as a worker's does
+  (`resources/roles/worker.md`), you cannot make that worktree, so the look
+  comes first. If it finds nothing, check in your own checkout. Commit your
+  work, then take `main`'s side of the files you changed:
+  `git restore --source=origin/main --staged --worktree -- <changed paths>`.
+  Run `npm run build` and the spec alone, then bring yours back:
+  `git restore --source=HEAD --staged --worktree -- <changed paths>`.
+  `git diff --name-only origin/main...HEAD` lists the changed paths, and a
+  folder works too. This pair handles files your branch changed, added or
+  deleted, and leaves `git status` clean. `git checkout <ref> -- <paths>`
+  does not: a path the ref does not have, such as a file your branch added,
+  makes it fail and take nothing, and a file your branch deleted comes back
+  from `main` and stays. Only the files you changed get `main`'s side, so if
+  `main` has moved on since your branch, the rest are still your branch's.
+  If your branch changed `package.json`, run `npm ci` after each restore.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`

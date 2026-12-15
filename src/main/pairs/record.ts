@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { PairView } from '../../shared/pairs'
+import type { Repo } from '../../shared/projects'
 import { newToken } from '../events/tokens'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
 import { agentId, pairSessionName, repoPart } from './naming'
@@ -108,6 +109,60 @@ const fileSchema = z.object({
 export type AgentRecord = z.infer<typeof agentSchema>
 export type Assignment = z.infer<typeof assignmentSchema>
 export type PairRecord = z.infer<typeof recordSchema>
+
+/**
+ * The fields every new team record shares (#251): its issue, its repo, and
+ * the empty fields of a team that has not run yet. A queued team, a pair and
+ * a planner team each spread it and add their own: the assignment, agents,
+ * status, auto-merge and the queue fields.
+ */
+export function newTeamRecord({
+  id,
+  issue,
+  repo,
+  createdAt
+}: {
+  id: string
+  issue: { key: string; number: number; title: string; url: string }
+  repo: Pick<Repo, 'owner' | 'name' | 'path' | 'defaultBranch'>
+  createdAt: number
+}): Pick<
+  PairRecord,
+  | 'id'
+  | 'issueKey'
+  | 'issueNumber'
+  | 'issueTitle'
+  | 'issueUrl'
+  | 'repo'
+  | 'slot'
+  | 'branch'
+  | 'error'
+  | 'attention'
+  | 'mergedHead'
+  | 'createdAt'
+  | 'endedAt'
+> {
+  return {
+    id,
+    issueKey: issue.key,
+    issueNumber: issue.number,
+    issueTitle: issue.title,
+    issueUrl: issue.url,
+    repo: {
+      owner: repo.owner,
+      name: repo.name,
+      path: repo.path,
+      defaultBranch: repo.defaultBranch
+    },
+    slot: null,
+    branch: null,
+    error: null,
+    attention: null,
+    mergedHead: null,
+    createdAt,
+    endedAt: null
+  }
+}
 
 /**
  * A new agent for a team's record (#254): `<role>-1`, with no session and a

@@ -95,7 +95,15 @@ import {
   type PairFacts,
   type ReconcileState
 } from './decide'
-import { isActive, isClarify, newTeamAgent, PairStore, toPairView, type PairRecord } from './record'
+import {
+  isActive,
+  isClarify,
+  newTeamAgent,
+  newTeamRecord,
+  PairStore,
+  toPairView,
+  type PairRecord
+} from './record'
 import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
@@ -693,29 +701,12 @@ export class PairService {
     const now = (this.options.now ?? Date.now)()
     const pairId = store.nextId()
     await store.put({
-      id: pairId,
-      issueKey: issue.key,
-      issueNumber: issue.number,
-      issueTitle: issue.title,
-      issueUrl: issue.url,
-      repo: {
-        owner: repo.owner,
-        name: repo.name,
-        path: repo.path,
-        defaultBranch: repo.defaultBranch
-      },
+      ...newTeamRecord({ id: pairId, issue, repo, createdAt: now }),
       // Worked out again when it starts, from what is running then.
       assignment: this.assignment(project, repo, store),
-      slot: null,
-      branch: null,
       agents: [],
       autoMerge: project.settings.autoMerge,
       status: 'queued',
-      error: null,
-      attention: null,
-      mergedHead: null,
-      createdAt: now,
-      endedAt: null,
       queuedAt: now,
       startAnyway: 'force' in how && how.force,
       waitsFor: 'waitsFor' in how ? how.waitsFor : null
@@ -819,30 +810,13 @@ export class PairService {
     const pairId = queued?.id ?? store.nextId()
     const repos = project.repos.map((candidate) => candidate.name)
     let record: PairRecord = {
-      id: pairId,
-      issueKey: issue.key,
-      issueNumber: issue.number,
-      issueTitle: issue.title,
-      issueUrl: issue.url,
-      repo: {
-        owner: repo.owner,
-        name: repo.name,
-        path: repo.path,
-        defaultBranch: repo.defaultBranch
-      },
+      ...newTeamRecord({ id: pairId, issue, repo, createdAt: now() }),
       assignment,
-      slot: null,
-      branch: null,
       agents: assignment.roles.map((role) =>
         newTeamAgent({ projectId, repoName: repo.name, repos, issueNumber: issue.number, role })
       ),
       autoMerge: project.settings.autoMerge,
       status: 'starting',
-      error: null,
-      attention: null,
-      mergedHead: null,
-      createdAt: now(),
-      endedAt: null,
       queuedAt: queued?.queuedAt ?? null,
       startAnyway: queued?.startAnyway ?? false,
       waitsFor: null
@@ -981,20 +955,8 @@ export class PairService {
 
     const pairId = store.nextId()
     let record: PairRecord = {
-      id: pairId,
-      issueKey: issue.key,
-      issueNumber: issue.number,
-      issueTitle: issue.title,
-      issueUrl: issue.url,
-      repo: {
-        owner: repo.owner,
-        name: repo.name,
-        path: repo.path,
-        defaultBranch: repo.defaultBranch
-      },
+      ...newTeamRecord({ id: pairId, issue, repo, createdAt: now() }),
       assignment,
-      slot: null,
-      branch: null,
       agents: [
         newTeamAgent({
           projectId,
@@ -1007,11 +969,6 @@ export class PairService {
       // It never merges.
       autoMerge: false,
       status: 'starting',
-      error: null,
-      attention: null,
-      mergedHead: null,
-      createdAt: now(),
-      endedAt: null,
       queuedAt: null,
       startAnyway: false,
       waitsFor: null
