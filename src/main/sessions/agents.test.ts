@@ -17,6 +17,7 @@ import {
   agentGroup,
   badgeFor,
   chatNumber,
+  inPathOrder,
   whenToRestart,
   type ModelRestart,
   type PairAgentsSource
@@ -576,6 +577,106 @@ describe('AgentService', () => {
     yours.roles = [{ ...parsed.role, source: 'yours', file: 'reviewer.md' }]
     expect(emblems()?.[1]).toEqual({ id: 'yours', letter: 'R', title: 'Reviewer' })
     service.stop()
+  })
+
+  it('lists a team led by a taskmaster with it first, its emblem and its badge, the others in the order of the path (#211)', async () => {
+    const runner = new FakeSessionRunner()
+    const steps = {
+      taskmaster: 'lead',
+      planner: 'before',
+      worker: 'build',
+      reviewer: 'review'
+    } as const
+    const agent = (id: string, sessionId: string) => {
+      const role = (id.split('-')[0] ?? '') as keyof typeof steps
+      runner.add({ id: sessionId, name: `hecaton-app-3-${role}` })
+      return { id, role, sessionId, startedAt: 1, step: steps[role], model: null, effort: null }
+    }
+    const line = (
+      agentId: string,
+      type: string,
+      fields: Record<string, unknown>,
+      second: number
+    ) => ({
+      kind: 'agent' as const,
+      line: {
+        time: new Date(Date.UTC(2026, 11, 15, 10, 0, second)).toISOString(),
+        agent: agentId,
+        role: agentId.split('-')[0] ?? '',
+        type,
+        ...fields
+      } as never,
+      rejected: null
+    })
+    // In the order they joined the team: the planner a request of the taskmaster brought in.
+    const source: PairAgentsSource = {
+      pairId: 'pair-1',
+      issueKey: 'o/app#3',
+      clarify: false,
+      repo: 'o/app',
+      issueNumber: 3,
+      title: 'X',
+      branch: 'hecaton/3-x',
+      status: 'running',
+      agents: [
+        agent('taskmaster-1', 'ccccccc1'),
+        agent('worker-1', 'ccccccc2'),
+        agent('reviewer-1', 'ccccccc3'),
+        agent('planner-1', 'ccccccc4')
+      ],
+      createdAt: 1,
+      events: [
+        line('taskmaster-1', 'request', { request: 'start-step', step: 'before' }, 1),
+        line('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }, 2),
+        line('worker-1', 'waiting', {}, 3)
+      ],
+      maxRounds: 3,
+      attention: null,
+      merge: null,
+      autoMerge: false,
+      approver: 'team' as const
+    }
+    const service = new AgentService({
+      runner,
+      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+      onChange: () => {},
+      checkEnvironment: async () => [],
+      pairAgents: () => [source]
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const shown = service.view('app').pairs[0]?.agents ?? []
+    expect(shown.map((one) => [one.label, one.emblem.id])).toEqual([
+      ['Taskmaster', 'taskmaster'],
+      ['Planner', 'planner'],
+      ['Worker', 'worker'],
+      ['Reviewer', 'reviewer']
+    ])
+    // The worker waits for the reviewer; the taskmaster waits for nobody.
+    expect(shown.map((one) => one.badge)).toEqual(['idle', 'idle', 'waiting for reviewer', 'idle'])
+    service.stop()
+  })
+
+  it('orders a team by the path, the lead first and an agent with no step last, keeping the order within a step', () => {
+    const team = [
+      { id: 'reviewer-1', step: 'review' as const },
+      { id: 'helper-1', step: null },
+      { id: 'worker-1', step: 'build' as const },
+      { id: 'librarian-1', step: 'after' as const },
+      { id: 'reviewer-2', step: 'review' as const },
+      { id: 'taskmaster-1', step: 'lead' as const },
+      { id: 'planner-1', step: 'before' as const }
+    ]
+    expect(inPathOrder(team).map((agent) => agent.id)).toEqual([
+      'taskmaster-1',
+      'planner-1',
+      'worker-1',
+      'reviewer-1',
+      'reviewer-2',
+      'librarian-1',
+      'helper-1'
+    ])
   })
 
   it("re-sends the view when a missing session's grace ends", async () => {

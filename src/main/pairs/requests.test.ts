@@ -124,17 +124,19 @@ describe('decideRequests: every rule, in order (#208)', () => {
     )
   })
 
-  it('refuses a step the project has no role on at, to start or to skip', () => {
+  it('refuses to start a step the project has no role on at, and skips one all the same (#211)', () => {
     const none = { stepRoles: { build: 'Worker', review: 'Reviewer' } }
     expect(reason(request('start-step', 'before'), none)).toBe(
-      'This project has no role on at the before step.'
-    )
-    expect(reason(request('skip-step', 'before'), none)).toBe(
       'This project has no role on at the before step.'
     )
     expect(reason(request('start-step', 'after'))).toBe(
       'This project has no role on at the after step.'
     )
+    // With no role on at before, the lead's team still goes on to build.
+    expect(answer(request('skip-step', 'before'), none)).toMatchObject({
+      type: 'skip',
+      step: 'before'
+    })
   })
 
   it('refuses a step whose turn has not come: review before a pull request, after before the sign-off', () => {

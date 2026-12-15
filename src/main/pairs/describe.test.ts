@@ -975,7 +975,12 @@ describe('describePair: requests (#208)', () => {
       report('worker-1', 'implementing'),
       report('worker-1', 'waiting'),
       report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }),
-      app('request-done', { request: 'r', outcome: 'skipped', text: 'skipped the before step.' }),
+      app('request-done', {
+        request: 'r',
+        step: 'before',
+        outcome: 'skipped',
+        text: 'skipped the before step.'
+      }),
       report('worker-1', 'request', { request: 'start-step', step: 'before' }),
       app('request-refused', {
         request: 'r',
@@ -1035,6 +1040,181 @@ describe('describePair: answers (#209)', () => {
     expect(JSON.stringify(d.timeline)).not.toContain('dates.ts')
     // The question stands until the worker reports again.
     expect(d.agents.find((agent) => agent.id === 'worker-1')?.state.kind).toBe('needs-you')
+  })
+})
+
+describe('describePair: a team led by a taskmaster (#211)', () => {
+  const lead = (change: Partial<DescribeAgent> = {}): DescribeAgent => ({
+    id: 'taskmaster-1',
+    role: 'taskmaster',
+    step: 'lead',
+    startedAt: STARTED,
+    session: idle,
+    ...change
+  })
+  /** The worker and the reviewer, not started yet. */
+  const notYet = () => agents({ 'worker-1': { session: null }, 'reviewer-1': { session: null } })
+  const planner: DescribeAgent = {
+    id: 'planner-1',
+    role: 'planner',
+    step: 'before',
+    startedAt: STARTED,
+    session: busy
+  }
+  function done(step: string, outcome: string): TeamEvent {
+    return app('request-done', {
+      request: 'r',
+      step,
+      outcome,
+      text: `${outcome} the ${step} step.`
+    })
+  }
+  const skipped = () => [
+    app('started'),
+    report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }),
+    done('before', 'skipped')
+  ]
+  const describeLed = (team: DescribeAgent[], events: TeamEvent[]) =>
+    describePair({ now: NOW, agents: team, events, maxRounds: 3 })
+  const labelOf = (d: ReturnType<typeof describePair>, id: string) =>
+    d.agents.find((agent) => agent.id === id)?.label
+
+  it('is deciding until the before step is settled, its lead working while it decides', () => {
+    clock = 0
+    const d = describeLed([lead({ session: busy }), ...notYet()], [app('started')])
+    expect(d.phase).toBe('deciding')
+    expect(d.label).toBe('deciding')
+    expect(labelOf(d, 'taskmaster-1')).toBe('working')
+    expect(labelOf(d, 'worker-1')).toBe('not started')
+    // At rest, it is idle.
+    expect(labelOf(describeLed([lead(), ...notYet()], [app('started')]), 'taskmaster-1')).toBe(
+      'idle'
+    )
+  })
+
+  it('is planning while the planner it brought in plans, then says what it says today', () => {
+    clock = 0
+    const events = [
+      app('started'),
+      report('taskmaster-1', 'request', { request: 'start-step', step: 'before' }),
+      done('before', 'started'),
+      report('planner-1', 'planning')
+    ]
+    expect(describeLed([lead(), ...notYet(), planner], events).phase).toBe('planning')
+    events.push(report('planner-1', 'planned'))
+    const team = [lead(), ...agents({ 'reviewer-1': { session: null } }), planner]
+    events.push(report('worker-1', 'implementing'))
+    expect(describeLed(team, events).phase).toBe('implementing')
+  })
+
+  it('says what it says today once the lead skipped the before step', () => {
+    clock = 0
+    const events = [...skipped(), report('worker-1', 'implementing')]
+    const team = [lead(), ...agents({ 'reviewer-1': { session: null } })]
+    expect(describeLed(team, events).phase).toBe('implementing')
+    events.push(report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }))
+    expect(describeLed([lead(), ...agents()], events).phase).toBe('in review')
+  })
+
+  it('never says waiting for on the lead badge, also once approved', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('taskmaster-1', 'waiting'),
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting')
+    ]
+    const d = describeLed([lead(), ...agents()], events)
+    expect(labelOf(d, 'worker-1')).toBe('waiting for reviewer')
+    expect(labelOf(d, 'taskmaster-1')).toBe('idle')
+    events.push(report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }))
+    const approved = describePair({
+      now: NOW,
+      agents: [lead(), ...agents()],
+      events,
+      maxRounds: 3,
+      merge: {
+        gates: [
+          {
+            name: 'checks',
+            label: 'Checks',
+            open: false,
+            reason: 'Running.',
+            waitingFor: ['checks']
+          }
+        ],
+        autoMerge: false,
+        held: false,
+        merging: false,
+        merged: false
+      }
+    })
+    expect(labelOf(approved, 'worker-1')).toBe('approved, waiting for checks')
+    expect(labelOf(approved, 'taskmaster-1')).toBe('idle')
+  })
+
+  it('needs you with the lead question, until a request of its own after it', () => {
+    clock = 0
+    const question = report('taskmaster-1', 'needs-you', {
+      question: 'This needs planning, and no planner is on. Which layout?'
+    })
+    const events = [app('started'), question]
+    const asking = describeLed([lead(), ...notYet()], events)
+    expect(asking.phase).toBe('needs you')
+    expect(labelOf(asking, 'taskmaster-1')).toBe('needs you')
+    events.push(
+      report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }),
+      done('before', 'skipped')
+    )
+    const after = describeLed([lead(), ...notYet()], events)
+    expect(after.question).toBeNull()
+    expect(labelOf(after, 'taskmaster-1')).toBe('idle')
+  })
+
+  it('shows a failed or gone lead, and holds the team for it only until the before step is settled', () => {
+    clock = 0
+    const failed = report('taskmaster-1', 'failed', { reason: 'Cannot read the issue.' })
+    const deciding = describeLed([lead(), ...notYet()], [app('started'), failed])
+    expect(deciding.phase).toBe('failed')
+    expect(labelOf(deciding, 'taskmaster-1')).toBe('failed')
+    const gone = lead({ session: 'unlisted', startedAt: NOW - UNLISTED_GRACE_MS })
+    expect(describeLed([gone, ...notYet()], [app('started')]).phase).toBe('session gone')
+
+    // Past the before step, the team goes on: the lead shows it, the phase is the team's own.
+    const events = [
+      ...skipped(),
+      report('worker-1', 'implementing'),
+      report('taskmaster-1', 'failed', { reason: 'Cannot read the issue.' })
+    ]
+    const team = agents({ 'reviewer-1': { session: null } })
+    const past = describeLed([lead(), ...team], events)
+    expect(past.phase).toBe('implementing')
+    expect(labelOf(past, 'taskmaster-1')).toBe('failed')
+    const pastGone = describeLed(
+      [gone, ...team],
+      [...skipped(), report('worker-1', 'implementing')]
+    )
+    expect(pastGone.phase).toBe('implementing')
+    expect(labelOf(pastGone, 'taskmaster-1')).toBe('session gone')
+    const stopped = describeLed(
+      [lead({ session: { status: null, waitingFor: null } }), ...team],
+      [...skipped(), report('worker-1', 'implementing')]
+    )
+    expect(labelOf(stopped, 'taskmaster-1')).toBe('stopped')
+  })
+
+  it('says when the build step started, on the timeline', () => {
+    clock = 0
+    const d = describeLed(
+      [lead(), ...notYet()],
+      [...skipped(), app('build-step-started', { agent: 'worker-1' })]
+    )
+    expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'Team started'],
+      ['taskmaster-1', 'asked to skip the before step'],
+      [null, 'Done: skipped the before step.'],
+      [null, 'Build step started']
+    ])
   })
 })
 

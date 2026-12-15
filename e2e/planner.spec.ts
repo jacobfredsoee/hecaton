@@ -55,7 +55,7 @@ test('has no Planner in the agent bar while it is off, and Start starts no plann
     await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
     await expect(agentBar(page).getByRole('button', { name: 'Planner' })).toHaveCount(0)
 
-    // Listed under Roles, first since its step runs first, and off.
+    // Listed under Roles, first of the path's steps, after the taskmaster that leads it (#211), and off.
     const settings = await openSettings(page)
     const roles = settings.getByRole('group', { name: 'Roles' })
     const planner = roles.getByRole('group', { name: 'Planner', exact: true })

@@ -9,7 +9,11 @@
 // a team with an agent at the after step (#217), the badges also wait for it
 // until it has reported its push or that it found nothing to file. A team
 // that builds is planning too while a planning round runs at its round limit
-// (#207), and its other agents wait for the planner.
+// (#207), and its other agents wait for the planner. A team led by an agent
+// at the lead step (#211) is deciding until its lead has settled the before
+// step, and planning while a planner it brought in plans. The lead's badge
+// never says "waiting for": it waits for nobody, and once the before step is
+// settled the team never waits for it.
 
 import type {
   AgentState,
@@ -22,6 +26,7 @@ import type {
 import { requestAnswerText, type AppEventLine } from '../../shared/events'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
+import { nextBeforeStep, type BeforeStep } from './lead'
 import { NO_ROUNDS, nextRounds } from './rounds'
 
 /**
@@ -153,6 +158,9 @@ export function describePair({
   let pushedBy: string | null = null
   const waitsFor = (agent: DescribeAgent): string[] =>
     agent.step === 'review' ? (pushedBy ? [pushedBy] : rolesAt('build')) : rolesAt('review')
+  // The agents that lead the issue (#211). A led team waits for its before step.
+  const leads = new Set(agents.filter((agent) => agent.step === 'lead').map((agent) => agent.id))
+  let before: BeforeStep = 'deciding'
 
   let pullRequest: number | null = null
   /** The rounds since the latest planned report, as decideTeam counts them (#207). */
@@ -166,6 +174,7 @@ export function describePair({
 
   for (const event of accepted) {
     rounds = nextRounds(rounds, event)
+    before = nextBeforeStep(before, event)
     if (event.kind === 'app') {
       const { to } = event.line
       if (event.line.type === 'handoff-delivered' && typeof to === 'string') handedOff.add(to)
@@ -174,8 +183,11 @@ export function describePair({
     }
     const { line } = event
     // A request (#208) asks the app for something: it says nothing about
-    // where its agent stands, so it is in the timeline only.
+    // where its agent stands, so it is in the timeline only. The lead reports
+    // only a question or a failure (#211): a request of its after one is what
+    // it did next, so the question or the failure is over.
     if (line.type === 'request') {
+      if (leads.has(line.agent)) lastByAgent.delete(line.agent)
       timeline.push({ time: line.time, agent: line.agent, text: agentText(line) })
       continue
     }
@@ -198,7 +210,10 @@ export function describePair({
     const last = lastByAgent.get(agent.id)
     // A hand-off since it reported that it waits is what it waited for (#88).
     const answered = handedOff.has(agent.id) && last !== undefined && WAITS.has(last.line.type)
-    const state = agentState(agent, answered ? undefined : last, waitsFor(agent), now)
+    const reported = agentState(agent, answered ? undefined : last, waitsFor(agent), now)
+    // The lead waits for nobody (#211): at rest, it is idle.
+    const state: AgentState =
+      leads.has(agent.id) && reported.kind === 'waiting' ? { kind: 'idle' } : reported
     // A question or a failure it reported stands for the pair while its
     // session finishes its turn, so nothing merges meanwhile. Its badge says
     // working all the same.
@@ -207,6 +222,10 @@ export function describePair({
     return { id: agent.id, role: agent.role, state, label: stateLabel(state), standing }
   })
 
+  // A led team past its before step never waits for its lead (#211, decision
+  // 25): a lead that failed or whose session is gone shows on its badge, and
+  // the team goes on to its merge.
+  const holding = described.filter((agent) => !leads.has(agent.id) || before !== 'settled')
   const asking = described.find((agent) => agent.standing?.kind === 'needs-you')
   const question =
     asking?.standing?.kind === 'needs-you'
@@ -222,10 +241,13 @@ export function describePair({
   if (described.some((agent) => agent.state.kind === 'permission-prompt'))
     phase = 'permission prompt'
   else if (question) phase = 'needs you'
-  else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
-  else if (described.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
+  else if (holding.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
+  else if (holding.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (atLimit) phase = planningRound ? 'planning' : 'round limit'
   else if (plans) phase = planned ? 'planned' : 'planning'
+  // A led team until its before step is settled (#211).
+  else if (leads.size > 0 && before === 'deciding') phase = 'deciding'
+  else if (leads.size > 0 && before === 'planning') phase = 'planning'
   else if (pullRequest === null) phase = 'implementing'
   // Nobody reviews it (#198): it waits for its merge gates.
   else if (!review) phase = 'waiting to merge'
@@ -247,7 +269,7 @@ export function describePair({
   if (planningRound && planners.length > 0) {
     for (const agent of described) {
       const step = agents.find((candidate) => candidate.id === agent.id)?.step
-      if (step === 'before' || !QUIET.has(agent.state.kind)) continue
+      if (step === 'before' || step === 'lead' || !QUIET.has(agent.state.kind)) continue
       agent.state = { kind: 'waiting', for: planners }
       agent.label = stateLabel(agent.state)
     }
@@ -256,7 +278,7 @@ export function describePair({
   if (stage) {
     phase = STAGE_PHASE[stage.kind]
     for (const agent of described) {
-      if (!QUIET.has(agent.state.kind)) continue
+      if (leads.has(agent.id) || !QUIET.has(agent.state.kind)) continue
       agent.state = stage
       agent.label = stateLabel(stage)
     }
@@ -446,6 +468,8 @@ function appText(line: AppEventLine): string {
   switch (type) {
     case 'started':
       return 'Team started'
+    case 'build-step-started':
+      return 'Build step started'
     case 'reviewer-started':
       return 'Reviewer started'
     case 'after-step-started':

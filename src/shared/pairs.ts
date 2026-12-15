@@ -174,9 +174,11 @@ export type AgentState =
  * Where a pair stands. A team with no review step (#198) goes from
  * implementing to waiting to merge once its pull request is reported, and is
  * never in review, approved or asked for changes. A team that clarifies its
- * issue (#206) is planning until its planner reports that it planned.
+ * issue (#206) is planning until its planner reports that it planned. A team
+ * led by a taskmaster (#211) is deciding until its before step is settled.
  */
 export type PairPhase =
+  | 'deciding'
   | 'planning'
   | 'planned'
   | 'implementing'
