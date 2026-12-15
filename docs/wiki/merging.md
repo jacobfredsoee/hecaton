@@ -100,11 +100,16 @@ starts from the project's "Auto-merge by default" setting, and you can turn it
 on or off while the team runs. `decideAutoMerge` (step 6) merges a team with
 the switch on only when it is running, every gate it has on is open, the
 after step does not hold it (#217), and nothing about it needs you: no
-question, permission prompt, gone session, failed agent, round limit,
-planning round (#207) or reconciler alert. A failed or stopped team is never
-merged. The merge takes the same path as the button, and the `merged` event
-records `via: "auto"`. Turning the switch on while every gate is open merges
-in the run it starts. If the merge does not go through, the strip says
+reconciler alert, and no phase that holds it. `HOLDING` in
+`src/main/pairs/automerge.ts` names those phases of `describePair`, each
+with the reason the strip gives: "needs you", "permission prompt", "session
+gone", "failed", "round limit" and "planning" (a planning round, #207). The
+same list is `needsYouPhase`. A failed or gone taskmaster sets no phase once
+its team is past the before step, so it holds nothing then (#211,
+[[agent-session-state]]). A failed or stopped team is never merged. The
+merge takes the same path as the button, and the `merged` event records
+`via: "auto"`. Turning the switch on while every gate is open merges in the
+run it starts. If the merge does not go through, the strip says
 "Auto-merge did not go through, and tries again in a minute:" and why, and
 auto-merge tries again a minute later.
 
@@ -143,10 +148,10 @@ Nothing yet.
 
 ## Known debt
 
-- 2026-12-15 (#294): the red notice in
-  `src/renderer/src/issues/IssuesPane.tsx:120` says "Nothing more merges in
+- 2026-12-15 (#294): the red notice in `IssuesPane`
+  (`src/renderer/src/issues/IssuesPane.tsx`) says "Nothing more merges in
   this repo" also when the Main healthy gate is off and merges go on
   (Gotchas). App text, so #266 left it.
-- 2026-12-15 (#294): `src/shared/ipc.ts:237` has two doc comments in a row
+- 2026-12-15 (#294): `src/shared/ipc.ts` has two doc comments in a row
   above `pairs.setAutoMerge`. The first, a one-liner that names this page, is
   an old one that the second replaces.

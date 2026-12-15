@@ -61,7 +61,7 @@ grace counts as gone. Both builders fall back to the team record's
 
 | Where | Within the grace | Past the grace |
 | --- | --- | --- |
-| `agentState` (`describe.ts`) | `working` | `vanished`, and the pair's phase is "session gone" |
+| `agentState` (`describe.ts`) | `working` | `vanished`, and the pair's phase is "session gone", except for a lead once its before step is settled (#211) |
 | `decideTeam`, its hand-offs (`team.ts`) | the hand-off waits | gone: the pair needs you, the hand-off cannot be delivered |
 | `decidePlanning` (`planning.ts`) | `wait` | `gone`: the planning round needs you, and Restart brings the agent back |
 | `atWork` (`requests.ts`) | at work: the request is refused | not at work: the agent can be brought back |
@@ -72,7 +72,10 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
 **Who reads it with no grace, on purpose:**
 
 - `atRest` (`team.ts`) counts any unlisted session as at rest, for the shared
-  checkout's turns.
+  checkout's turns. The agent at lead takes no turns (#211): it works in the
+  base folder and changes no files, so `decideTeam` asks `atRest` only of
+  `inTurns`, every agent but the lead, before a fix, the after step or the
+  docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work
   nor idle, so a team with one is not stuck.
 - Clarify and clean-up call a session that is not listed `gone`, and only
@@ -84,6 +87,13 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
 
 ## Decisions
 
+- 2026-12-15 (#211): the lead's own state shows on its badge, but holds the
+  team only until the before step is settled: `describePair` leaves a failed
+  or gone lead out of the team's phase after that (`holding`), so a team past
+  its before step still merges (decision 25). Its badge, Restart and
+  notification still show it. Ruled out: a failed lead holding the team for
+  the whole path, which would stop the issue whenever its lead stalls, as
+  decision 25 says a lead must not.
 - 2026-12-15 (#255): when an unlisted session counts as gone is one pure
   function, `pastGrace`, next to `UNLISTED_GRACE_MS`. Four decisions had
   written the arithmetic out, so a change to the grace, or to what a missing
@@ -113,6 +123,12 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
   counts any unlisted session as at rest. They are different rules for
   different jobs, not copies of the grace rule, but the shared name can
   mislead a reader.
+- 2026-12-15 (#319): `allIdle` in `updateStuck` (`src/main/pairs/service.ts`)
+  counts every started agent, the lead too. A taskmaster stopped by hand is
+  not idle, so its team is never flagged as stuck.
+- 2026-12-15 (#319): the opening comment of `src/main/pairs/planning.ts` says
+  #211 uses `decidePlanning`. The taskmaster brings the planner in through a
+  request (#208) instead.
 - 2026-12-15 (#288): nit: `pastGrace` is true at exactly the grace, where
   "past" reads like `>`. The doc comment ("missing for the whole grace") and
   the test make it clear.

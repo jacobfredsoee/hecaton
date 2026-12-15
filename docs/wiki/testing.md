@@ -153,6 +153,17 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - The rules in a `SKILL.md` are wrapped to fit the file, so a sentence can
   break across lines. A test that looks for a sentence matches `flat`, not
   `body`.
+- **The app stamps its own log lines with the real time.** `appendAppEvent`
+  in `src/main/events/log.ts` takes `new Date()` unless a caller passes a
+  clock, and `PairService` passes its `now` only for `planning-started`. Its
+  answers to requests, its `started` and its hand-offs take the real time.
+  The `PairService` tests
+  set `now` to a fake clock on 2026-12-11 (`clock` in
+  `src/main/pairs/service.test.ts`), so an agent line a test writes with that
+  clock sorts before every app line, the app's answer to a request among
+  them ([[data-on-disk]], the order of an event log). A test that needs an
+  agent line after the app's answer sets the clock past now first, with
+  `clock = Date.now()` (#211).
 - `shippedSkill` does not throw when the split fails. A `SKILL.md` that does
   not start with `---` and a line break, or that has Windows line endings,
   gives an empty `facts` and `body`, so a test fails on what it checks in
@@ -166,18 +177,19 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   Its brief always runs them, which costs only time.
 - 2026-12-15 (#295): a pair as the agents pane shows it, `PairAgentsView`,
   has a test builder in three files that would change together when it gains a
-  field, as `clarify` did: `pair()` at
-  `src/renderer/src/agents/PairStrip.test.tsx:8`, `view()` at
-  `src/main/pairs/team-status.test.ts:50` and `pair()` at
-  `src/main/projects/activity.test.ts:7`, plus literals written out in
+  field, as `clarify` did: `pair()` in
+  `src/renderer/src/agents/PairStrip.test.tsx`, `view()` in
+  `src/main/pairs/team-status.test.ts` and `pair()` in
+  `src/main/projects/activity.test.ts`, plus literals written out in
   `src/main/sessions/agents.test.ts`. Not filed: it is for the #237 sweep.
-- 2026-12-15 (#282): `src/main/roles/skills.test.ts:116` (each skill's name
-  matches its folder) and `:155` (the rule of three) still read
-  `resources/skills/<name>/SKILL.md` themselves, and line 117 keeps a second,
-  smaller front matter regular expression for the name. Both could use
+- 2026-12-15 (#282): two tests in `src/main/roles/skills.test.ts`, "each
+  have a SKILL.md whose name is its folder" and "include the rule of three in
+  the %s skill", still read `resources/skills/<name>/SKILL.md` themselves,
+  and the first keeps a second, smaller front matter regular expression for
+  the name. Both could use
   `shippedSkill(name).text` and check what they check now.
 - 2026-12-15 (#282): the folder of the shipped skills is resolved on its own
-  in four test files: `test/helpers/skills.ts:6`,
-  `src/main/roles/skills.test.ts:16`, `src/main/roles/builtin.test.ts:38` and
-  `src/main/pairs/service.test.ts:34`. `test/helpers/skills.ts` could export
+  in four test files, as `SKILLS`: `test/helpers/skills.ts`,
+  `src/main/roles/skills.test.ts`, `src/main/roles/builtin.test.ts` and
+  `src/main/pairs/service.test.ts`. `test/helpers/skills.ts` could export
   it. One line in each, so it was let go.

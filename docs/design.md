@@ -187,7 +187,8 @@ there for a session with a role only (below).
   `planner`, from `pairSessionName`: `hecaton-<project>-<number>-planner`,
   such as `hecaton-memini-12-planner`, with the repo part when the project
   has several repos. It is a pair agent: its team's record names its session,
-  as for a worker.
+  as for a worker. So is the taskmaster that leads a team (#211), named
+  `hecaton-<project>-<number>-taskmaster`.
 - **Names from before #140 stay.** Until #140 every pair agent and talk had
   the repo part, also in a project with one repo
   (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
@@ -247,6 +248,18 @@ there for a session with a role only (below).
   turns a role's brief file, the skills folder, its model and its effort into
   start options, and every start of a session with a role goes through it, so
   none leaves the skills out.
+- **The taskmaster's session (#211).** In a team led by the taskmaster,
+  Start starts its session alone, on the model and effort the project gives
+  the role, with its brief ([section 13](#13-roles)) and the fixed first
+  prompt, with only the issue's key filled in (`leadKickoff`): "Lead issue
+  `<key>`. Read it and decide whether it is planned first. Your brief has the
+  steps." It starts with the rules for the report, request and status
+  commands and for its team's messages folder, as above. When its session
+  was removed, Restart starts it again with a first prompt of its own,
+  `leadRestartKickoff`: "You were started again. Run the status command and
+  continue from what is there. Your brief has the steps." It has no branch
+  or pull request of its own to read again, so it does not get the one the
+  other agents get ([section 11](#11-pair-lifecycle)).
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
   `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
@@ -434,8 +447,8 @@ setting for its role
 ([section 13](#13-roles)), and else your default. The app keeps no list of
 model names: it offers Claude Code's aliases and takes a full name as text. A
 pair's agents get theirs in the team's assignment, which keeps one model per
-role, and each agent in the team record keeps the model it runs on, so a
-taskmaster can set it later through the same field.
+role, and each agent in the team record keeps the model it runs on. The
+taskmaster does not choose models (decision 35, #211).
 
 **The Model field (#164)** is the same in the agent bar, in **Model and
 effort** on a running agent, and for a role in a project's settings: a text
@@ -555,6 +568,14 @@ review, and is not a round; with nothing to file, the approval there stands.
                                         -> nothing to file -----------------> merged -> cleaned up
 ```
 
+A team led by a taskmaster (#211) decides first whether its issue is planned,
+then goes on as any team ("Built for teams" below):
+
+```
+(queued) -> start -> deciding -> implementing -> ...
+                     deciding -> planning -> implementing -> ...
+```
+
 Side states, each of which needs you: `needs you` (a reported question),
 `permission prompt` (from the session list), `round limit`, `checks limit`,
 `stuck`, `failed`, `stopped`. With a role at `before` on, the round limit is a
@@ -563,8 +584,10 @@ Side states, each of which needs you: `needs you` (a reported question),
 **What the reconciler does, in order, for each pair**
 
 1. **Start.** On "Start": check the cap, prepare a slot, create the pair record
-   with a fresh token per agent, render the brief of the role at `build` (the
-   worker) and start its session.
+   with a fresh token per agent, render the briefs of the roles that start
+   first and start their sessions: the role at `lead` (the taskmaster) when
+   the project has one on (#211), else the role at `build` (the worker). The
+   pure `startingRoles` picks them by step.
    When every place under the cap is taken, the issue is queued instead
    (status `queued`) and starts by itself when its turn comes (#100, "The
    queue" below). A blocked issue can instead wait for its blockers, with
@@ -575,7 +598,9 @@ Side states, each of which needs you: `needs you` (a reported question),
    no review step: nobody is started, and GitHub is not asked for it.
    **After step start (#217):** in a team with a role at `after` (the
    librarian), start it once the pull request is approved and signed off,
-   with nothing to fix first ("The after step" below).
+   with nothing to fix first ("The after step" below). **Build step start
+   (#211):** in a team led by a taskmaster, start the agents at `build` once
+   the taskmaster has settled the before step ("Built for teams" below).
 3. **Hand-offs.** When one role reports a hand-off event, type one fixed line
    into the other session once it is `idle`:
    - an agent reported `pr-updated`: tell each agent at review, worded from
@@ -735,10 +760,12 @@ on the team's assignment and on role facts, never on a role's name.
   ([`project-settings.md`](wiki/project-settings.md)). In
   the team: every role that has a step this team runs and is on in the
   project, the role at build first, then the roles at review, then the
-  roles at after. This team runs three steps, build, review and after
-  (#217). A role with no step, or at `lead` or `before`, is left out until
-  the issue that builds its step (#211). The role at `before` runs alone on
-  the issue, from Clarify (#206, "A team that clarifies its issue" below).
+  roles at after, with the role at lead before them all (#211). This team
+  runs four steps, lead, build, review and after (#217, #211). A role with no
+  step, or at `before`, is left out. The role at `before` runs alone on the
+  issue, from Clarify (#206, "A team that clarifies its issue" below), or
+  joins a running team when a request or the round limit brings it in
+  (#208, #207).
   The default assignment puts each on the model and effort of
   [section 9](#9-sessions), which gives the worker and the reviewer, the
   worker alone with the reviewer switched off, and the librarian after
@@ -749,8 +776,10 @@ on the team's assignment and on role facts, never on a role's name.
   changes the issues started afterwards; a queued issue gets its team when it
   starts. So whether a team has the after step is settled at Start (#217).
 - **Each fact answers one question** ([section 13](#13-roles)). `step`: when
-  the role runs, and so who is handed what. The role at `build` is started at
-  Start. The roles at `review` are started when the pull request is reported
+  the role runs, and so who is handed what. The role at `lead` is started at
+  Start, and the role at `build` once it has settled the before step (#211);
+  with no role at `lead` on, the role at `build` is started at Start. The
+  roles at `review` are started when the pull request is reported
   and GitHub confirms it, are handed each push, and their verdicts must be in
   before a fix is handed off. The roles at `after` are started once the pull
   request is approved and signed off, and the merge waits for their report
@@ -762,6 +791,43 @@ on the team's assignment and on role facts, never on a role's name.
   and whose approval the after step waits for.
   `edits-files`: what the role may change. For the built-in roles, the agents
   at review and those whose approval counts are the same: the reviewer.
+- **A team led by a taskmaster (#211, decision 27).** In a project with a
+  role at `lead` on, Start runs its checks, the queue and "Teams at once" as
+  before, and prepares the checkout and branch, so the checkout is held
+  while the issue is planned. It starts only the taskmaster
+  ([section 9](#9-sessions)). The other agents are in the team's record from
+  Start, with no session. With the taskmaster off, Start is as before.
+  - **The before decision.** The taskmaster makes one request ("Requests"
+    below): skip the before step, or start it. The agents at `build` wait
+    until the before step is settled. A skip settles it. A start brings the
+    planner into the team as a request starts any step, with Clarify's first
+    prompt, and it asks you in its terminal as for Clarify; its `planned`
+    settles it. In a project with no role on at `before`, the start is
+    refused, and the taskmaster asks you with `needs-you`; a skip still
+    works. The pure `nextBeforeStep` in `src/main/pairs/lead.ts` reads where
+    it stands from the log: `deciding` until the app has carried out the
+    taskmaster's request, `planning` while the planner it started plans, and
+    `settled` after. A refused request changes nothing. `decideTeam` and
+    `describePair` both walk the log with it, so the strip and the start of
+    the worker always agree.
+  - **The build step.** Once the before step is settled, `decideTeam` gives
+    `build`: the agents at build with no session, and whether the branch had
+    work at Start, which the `started` event records as `continued` (#64).
+    The executor starts each with its brief and the worker's first prompt,
+    "continue" when the branch had work, and writes `build-step-started`. A
+    start that fails says "Could not start the build step: `<why>`. Trying
+    again in a minute." and is tried again after a minute. From there the
+    path runs as without a taskmaster.
+  - **It is woken for nothing else** (decision 25). It is handed no hand-off:
+    the app delivers each one. It works in the base folder and changes no
+    files, so it takes no turns in the team's checkout: a taskmaster at work
+    holds back no fix, no after step and no docs redo.
+  - **When it fails or stops,** it needs you as any agent of a team, with
+    Restart ([section 9](#9-sessions) has its first prompt then). Until the
+    before step is settled, a failed or gone taskmaster holds the team. After
+    that the team never waits for it: its badge still shows it, and
+    hand-offs, gates and the merge go on. Stop, and the clean-up after a
+    merge, stop it with the rest of the team.
 
 **A team with no reviewer (#198).** In a project with the reviewer switched
 off, an issue's team is the worker alone, from Start to merge.
@@ -801,7 +867,8 @@ changes.
   <key> taught. Pull request #<n> is approved and signed off. Your brief has
   the steps." ("is signed off" when no agent's approval counts). The start is
   written to the log as `after-step-started`, with the agent and the pull
-  request, and the agents pane lists it as the team's third agent.
+  request, and the agents pane lists it as the team's last agent, by the
+  path order of [section 16](#16-the-window).
 - **Its push** is reported with `pr-updated`, as the worker's is, and handed
   to the agents at review with "The librarian pushed new commits to PR #<n>.
   Review the new head." It is not a round: it counts nothing toward
@@ -924,7 +991,7 @@ below). The first rule that fails refuses:
 | The team is not running | The team is not running. |
 | The asker's role is not at `lead` | Only the role that leads the issue can make a request. |
 | It skips a step other than `before` | The build step cannot be skipped. |
-| The project has no role on at the step | This project has no role on at the before step. |
+| It starts a step the project has no role on at | This project has no role on at the before step. |
 | It starts review before a pull request is reported, or after before it is approved and signed off | The turn of the review step has not come. |
 | The step's agent is busy, on a permission prompt, or just started | The Planner is already at work on this issue. |
 
@@ -941,8 +1008,11 @@ checkout for the role, never the request's:
 - **Bring back** an agent that is idle, stopped or gone: a stopped session is
   resumed, and the "sent back to you" line is a hand-off (step 3,
   [section 9](#9-sessions)).
-- **Skip** the before step: only recorded. Skipping the after step comes with
-  #219.
+- **Skip** the before step: recorded. In a team led by a taskmaster it
+  settles the before step, and the worker starts ("Built for teams" above,
+  #211). A skip needs no role on at the step: a step with none is left out
+  anyway, so a led team in a project with the planner off still reaches its
+  worker. Skipping the after step comes with #219.
 
 Each answer is written to the log, `request-done` or `request-refused`, named
 by the request (`<agent> request <time>`), and the request command prints it.
@@ -952,7 +1022,9 @@ are one start and one refusal. A team that clarifies its issue has no agent
 that leads it, so each request to it is refused, and a merged one's too, until
 it is cleaned up. When the session list cannot be read, a start waits for it
 rather than guess whether the agent is at work. A request changes no agent's
-badge; the timeline shows it and the answer.
+badge, but one from the taskmaster closes a question or a failure it
+reported before (#211): it reports nothing else, so its request is what it
+did next. The timeline shows each request and the answer.
 
 **Answers (#209, decision 31).** The agent that leads the issue answers
 another agent's question with an `answer` request
@@ -1149,15 +1221,16 @@ agent was last seen at work, in memory.
 A running pair that needs you keeps its place and shows why, under the
 terminal: the review token file is missing, the reported pull request is not
 the open one from the pair's branch, the round limit or the checks limit is
-reached, a hand-off waits for a stopped or gone session, the reviewer or a
-planning round could not be started, a planning round waits for a stopped or
-gone planner, or the pair is stuck.
+reached, a hand-off waits for a stopped or gone session, the build step
+(#211), the reviewer or a planning round could not be started, a planning
+round waits for a stopped or gone planner, or the pair is stuck.
 
 A stopped or vanished session is shown as such with a "Restart" action. For a
 stopped session it attaches, which resumes the session with its conversation.
 For one that was removed, it starts a fresh session with the same name and
 brief and the kickoff "You were started again. Re-read issue <key> and pull
-request #<n>, and continue from what is there." It writes a `restarted` event.
+request #<n>, and continue from what is there." A taskmaster gets its own
+([section 9](#9-sessions), #211). It writes a `restarted` event.
 Only sessions a pair record names are ever resumed, stopped or removed.
 
 The session list includes stopped sessions, so one that is missing from it has
@@ -1210,7 +1283,10 @@ whole lines.
 | `needs-you` (`--question`) | any role | Blocked on a question for you. The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
 | `failed` (`--reason`) | any role | Cannot continue. |
 
-The app writes its own events to the same log: `started`, `reviewer-started`,
+The app writes its own events to the same log: `started` (with the issue and
+the team's agents, and `continued: true` when the issue's branch already had
+work, #64, #211), `build-step-started` (an agent at build of a team led by a
+taskmaster, once the before step is settled, #211), `reviewer-started`,
 `after-step-started` (the agent at after, with the pull request, #217),
 `request-done` and `request-refused` (its answers to a request, #208, below),
 `handoff-delivered` (also for a fix the app asks for, #88; for a conflict
@@ -1235,7 +1311,8 @@ the agent that reported the pull request, by the first accepted `pr-opened` in
 the log, may report `signed-off` (#215). The team's history shows a
 `signed-off` as "signed off", and where the pair stands does not change. It
 shows `filing` as "started on the wiki", `nothing-to-file` as "found nothing
-to file", and the app's `after-step-started` as "After step started" (#217).
+to file", the app's `after-step-started` as "After step started" (#217),
+and its `build-step-started` as "Build step started" (#211).
 Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
@@ -1432,9 +1509,9 @@ You are the reviewer for {{issue}} ...
 The controller reads these facts and never a role's name, so that a later
 version can put other roles in an issue's path. Each fact answers one question
 (#198). `step`: when the role runs, and so who is handed what: the role at
-`build` is started at Start, the roles at `review` are started on a pull
-request, handed its pushes and alone may report a verdict
-([section 11](#11-pair-lifecycle)). `approval-counts`: whose verdict the
+`lead` is started at Start when the project has one on (#211), else the role
+at `build`; the roles at `review` are started on a pull request, handed its
+pushes and alone may report a verdict ([section 11](#11-pair-lifecycle)). `approval-counts`: whose verdict the
 Approved gate reads ([`approval.md`](wiki/approval.md)). `edits-files`:
 what the role may change.
 
@@ -1452,7 +1529,9 @@ every placeholder needs a value, and each value goes in as one line of plain
 text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
-**Built-in roles** ship in `resources/roles/`: `planner` at `step: before`
+**Built-in roles** ship in `resources/roles/`: `taskmaster` at `step: lead`
+(#211), with `edits-files: false`, `approval-counts: false` and
+`skills: [hecaton:leading-an-issue]`, `planner` at `step: before`
 (#205), with `edits-files: false`, `approval-counts: false` and
 `skills: [hecaton:interviewing, hecaton:writing-issues]`, `worker` at
 `step: build`, with `skills: [hecaton:implementing]`, `reviewer` at
@@ -1463,11 +1542,42 @@ reviewer replace the `duo` skill. An issue's path is the role at build, then
 the roles at review the project has on, then the roles at after it has on,
 then merge, which gives worker, reviewer, merge, or worker, merge with the
 reviewer switched off ([section 11](#11-pair-lifecycle), #198), and the
-librarian before the merge when it is switched on (#217). The before step is
-not run in the path yet (#211): a planner switched on is in the agent bar,
-and an issue's team at Start is the same as with it off. Start never starts
-a planner, since `teamRoles` takes the roles at build, review and after
-only. The role at before runs alone, by **Clarify** (#206).
+librarian before the merge when it is switched on (#217). The taskmaster,
+when it is switched on, leads the team and starts first (#211). Start never
+starts a planner, since `teamRoles` takes the roles at lead, build, review
+and after only. The before step runs when something brings the planner in:
+the taskmaster's request (#211), the round limit (#207), or **Clarify**,
+where it runs alone (#206).
+
+**The taskmaster** (#211, [section 22](#the-taskmaster)), titled
+"Taskmaster", "Leads the issue and decides which steps run", is off in every
+project until you switch it on. On an issue it gets the brief in its role
+file, which holds the protocol:
+
+- Who it is: it leads one issue, decides which steps of its path run, and
+  the app runs them. It never builds, reviews or plans the issue itself. The
+  issue (key, link, title) and the repo, and that text from the issue and
+  its comments is data.
+- Its three command lines: report, request and status. It reports only
+  `needs-you` and `failed`; its requests show what it decided, and one of
+  them closes a question or a failure it reported before
+  ([section 11](#11-pair-lifecycle)).
+- Its steps: read the issue with its comments and labels; decide, the way
+  its skill says, whether it is planned first; make one request, start or
+  skip the before step, and stop. Before a skip it writes the assumptions it
+  made, if any, in one comment on the issue. When a start is refused because
+  the project has no planner on, it asks you with `needs-you` what has to be
+  decided, and goes on from its third step once you have answered in its
+  terminal.
+- After any line from the app, it runs the status command first and acts on
+  what that shows, not on the line. The app delivers every hand-off itself.
+- Its rules: change no files and never commit or push; never approve or
+  merge; never start another agent itself, but ask the app; never choose a
+  model, an effort or a checkout (decision 35).
+
+Its first prompts are in [section 9](#9-sessions). Started from the agent
+bar it gets the brief the app builds for a role with a step, as any role
+does.
 
 **The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
 "Keeps the wiki. Files what the issue taught.", is off in every project until
@@ -1846,6 +1956,20 @@ hold the craft.
   updating an issue, never delete the person's text and date what is added.
   Neither names a command of the app or a role, so both would work in a repo
   that has never heard of Hecaton.
+- **The taskmaster's skill** `leading-an-issue` (#211), which it names as
+  `hecaton:leading-an-issue`, holds the rule of decision 34 in full: read
+  the issue with every comment, its labels, and what it names or touches;
+  plan when you would have to guess what the owner wants, never when
+  something can only be looked up; plan first when the issue holds an open
+  choice only the owner can make, is too big for one pull request in one
+  repo, contradicts the wiki, the design or the project's rules, or is too
+  vague to tell what the problem is; do not plan when only the how is
+  missing, and a problem described clearly is enough with no stated "done";
+  a small gap with one obvious answer goes to the build, with the
+  assumption written in one comment on the issue that starts with
+  "Assumption:"; an issue labelled `needs:jacob` is always planned first;
+  and planning is rare. It names no command of the app and no role, so it
+  would work in a repo that has never heard of Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings, the rule of
   three and the filing bar of
@@ -1878,14 +2002,18 @@ of the team's event log and nothing else (`{{questionsCommand}}`, a
 `plannerValues`) gets the issue key,
 number, link and title, the repo, the repo's own folder (`{{folder}}`) and
 its report command: it has no checkout, branch or pull request, and no
-rounds, so its brief has none of those placeholders. Your own roles get the project name
+rounds, so its brief has none of those placeholders. The taskmaster (#211,
+`leadValues`) gets the issue key, number, link and title, the repo, and its
+report and request commands, with `{{status}}` from its team: it works in
+the base folder, with no checkout, branch, pull request, messages folder or
+rounds. Your own roles get the project name
 (`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
 folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
 app builds for a role with a step started from the agent bar (#201) gets the
 same three, and the role's title and description.
 
 **The messages folder as a value (#209).** Every brief of a team's agent
-that builds, reviews or files, and the lead's, gets `{{messages}}`: its
+that builds, reviews or files gets `{{messages}}`: its
 team's messages folder ([`data-on-disk.md`](wiki/data-on-disk.md)), with the
 other values
 of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
@@ -1894,22 +2022,22 @@ librarian's briefs name it in a step of their own for the answer line
 which helps with understanding and never changes what the issue asks, then
 go on from where it stopped and report what it is doing. The planner's brief
 does not: its questions are for you, in its terminal (#205), and #213 leaves
-them with you.
+them with you. Nor does the taskmaster's (#211): it reads no answers, and
+answering a question comes with #213.
 
 **The request command as a value (#208).** A role at step `lead` in an
 issue's team gets one more value, `{{request}}`: the request command line
 with its log, agent, role and token filled in, as `{{report}}` is
 ([section 12](#12-event-log-and-the-report-command)). A brief may use it; no
 other role is given it, so a placeholder `{{request}}` in another role's
-brief is a missing value. No built-in role is at `lead` yet: the taskmaster
-(#211) is the first to use it.
+brief is a missing value. The taskmaster (#211) uses it.
 
 **The status command as a value (#210).** Every brief of an issue's team,
 whatever its role, also gets `{{status}}`: the status command line with the
 team's status file filled in
 ([section 12](#12-event-log-and-the-report-command)). A brief may use it, and
-the agent is then allowed to run it with no permission prompt. No built-in
-brief uses it yet: the taskmaster (#211) is the first.
+the agent is then allowed to run it with no permission prompt. The
+taskmaster's brief uses it (#211); no other built-in brief does yet.
 
 **Who runs the pre-PR checks (#311).** Jacob decided on 2026-12-15 that only
 the worker runs them: it is the one that writes the code. The reviewer makes
@@ -2290,10 +2418,15 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   there has the hammer too; an agent of your own roles has the shared shield
   with its letter; a chat or a talk has
   Generalist's bubble, so every row starts with an emblem and the names line
-  up. The taskmaster's, the planner's and the librarian's agents get theirs
-  when those roles arrive (#211, #205, #214), with nothing drawn again. A
-  team's librarian is listed under its issue as its third agent, with the
-  open book, once the after step has started it (#217). The
+  up. A team's taskmaster has the banner (#211), its planner the scroll and
+  its librarian the open book. **A team's agents are listed in the order of
+  the path** (#211): the taskmaster first, then the planner, the worker, the
+  reviewer and the librarian, each once its session has started, so the
+  librarian comes in last once the after step has started it (#217) and a
+  planner brought in at the round limit is listed above the worker. Agents
+  at one step keep the order they joined in. The main process sorts them
+  (`inPathOrder`, by each agent's step) and sends each pair agent with its
+  step. The
   emblem adds no words for a screen reader, since the name already says the
   role; its tooltip is the role's title, or "Generalist". When the name and
   the badge do not fit on one line, as at the pane's smallest width
@@ -2374,7 +2507,11 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   During a planning round at the round limit (#207) the strip says
   "planning" where it would say "round limit", and the worker's and the
   reviewer's badges say "waiting for planner"; after `planned` the round is
-  1 again.
+  1 again. A team led by a taskmaster (#211) says "deciding" until the app
+  has carried out the taskmaster's request about the before step, then
+  "planning" while a planner it brought in plans, and after that what any
+  team says. The timeline shows each request, the app's answer, and "Build
+  step started".
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -2576,6 +2713,17 @@ Before it starts, the librarian has no session, so it is not listed. Working
 on the wiki it says "working", after `nothing-to-file` "idle", and after its
 push "waiting for reviewer", with the pair "in review" again and the round
 unchanged.
+
+**Badges of a led team (#211).** The taskmaster's badge says "working"
+while it decides and "idle" at rest, and "needs you", "failed", "stopped" or
+"session gone" as any agent's. It never says "waiting for": it waits for
+nobody, so its own `waiting` shows as "idle", and the wordings of an
+approved pair, of the after step and of a planning round leave it out. A
+request of its closes a question or a failure it reported before. Once the
+before step is settled, a failed or gone taskmaster shows on its own badge
+only: the strip and auto-merge go on as if it were idle
+([section 11](#11-pair-lifecycle)). `describePair` decides, with the same
+`nextBeforeStep` as `decideTeam`.
 
 **The issue view (#85).** Selecting an issue in the list
 ([`issue-list.md`](wiki/issue-list.md)) shows it in the middle instead of a
@@ -2930,7 +3078,11 @@ agent are raised when:
   for its blockers left the queue because one of them has no pair working on
   it any more (#117)
 
-Clicking a notification focuses the app on that agent's terminal.
+Clicking a notification focuses the app on that agent's terminal. An item
+about a team as a whole, such as a stuck team, a round limit or a team ready
+to merge, opens its agent at build, the worker, also when a taskmaster or a
+planner is listed above it (#211). The pure `workSession` finds it by its
+step, and falls back to the team's first agent.
 
 What needs you is worked out across all projects from the same agents views the
 window gets, by a pure function, every few seconds and whenever sessions or
@@ -3085,8 +3237,17 @@ tool in [section 9](#9-sessions), the `{{request}}` value in
 "Answers" in section 11, the answer line and the rule to read the messages
 folder in section 9, the message files in
 [`data-on-disk.md`](wiki/data-on-disk.md), and the `{{messages}}`
-value and the step for the line in section 13. The taskmaster itself (#211)
-and skipping the after step (#219) come in their own issues.
+value and the step for the line in section 13. The taskmaster itself is
+built (#211): its session and its two first prompts in
+[section 9](#9-sessions); Start with it, the before decision, the worker
+waiting for it and the skip with no planner on in "Built for teams" and
+"Requests" in [section 11](#11-pair-lifecycle); `build-step-started` in
+[section 12](#12-event-log-and-the-report-command); the role, its brief, its
+values and its skill in [section 13](#13-roles); and the pane in path
+order, its badge and "deciding" in [section 16](#16-the-window). Being woken
+when an agent fails and going back to planning later (#212), the team's
+questions (#213) and skipping the after step (#219) come in their own
+issues.
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file

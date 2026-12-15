@@ -15,7 +15,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
-| Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
+| Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[testing]]. |
@@ -44,10 +44,11 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
 | Pre-PR checks | The checks in `CLAUDE.md`, which the worker runs before every push (#311). With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. A team's agent gets its brief as a file: see [[agent-start]]. |
-| Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[agent-start]]. |
+| Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[team-agent-starts]]. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
 | Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
-| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. It is designed but not built yet: it comes with #211. |
+| Taskmaster | The built-in role at the lead step (#211). It reads the issue, decides whether it is planned first (decision 34), and asks the app to start or skip the before step. It changes no files, never approves and carries no messages (decision 25). Off in every project until you switch it on. Taking the team's questions comes with #213. |
+| Led team | A team with an agent at the lead step, the taskmaster. Start starts only its lead, and its agents at build wait until the lead has settled the before step (#211). Until the lead's request is carried out the team is "deciding". |
 | Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
 | Librarian | The role that keeps the wiki. |
 | Wiki | A repo's knowledge as linked Markdown pages in the repo, in `docs/wiki/` unless the project's settings name another folder (#214). The librarian keeps it and every agent reads it. |
