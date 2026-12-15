@@ -55,7 +55,7 @@ export interface TeamAgentFacts {
   session: { status: string | null } | 'unlisted' | null
 }
 
-/** How verdicts are posted (design section 14). */
+/** How verdicts are posted (docs/wiki/approval.md). */
 export type ReviewIdentity =
   | { kind: 'comment' }
   | { kind: 'review-account'; account: string; tokenFile: string; tokenFileExists: boolean }

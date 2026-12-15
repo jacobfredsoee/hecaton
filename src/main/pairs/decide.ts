@@ -118,10 +118,10 @@ function holdsAPlace(pair: Pick<PairFacts, 'status' | 'clarify'>): boolean {
 }
 /**
  * How long after a merge its issue may take to close (#117). GitHub closes the
- * issue that "Closes #N" names a little after the merge, not at once, so a
- * list read just after the merge can still show it open. The same five
- * minutes after which its row is flagged as still open (section 15): a pair
- * waiting for it leaves at that moment, if it is still open.
+ * issue that "Closes #N" names a little after the merge, not at once, so a list
+ * read just after the merge can still show it open. The same five minutes after
+ * which its row is flagged as still open (docs/wiki/merging.md): a pair waiting
+ * for it leaves at that moment, if it is still open.
  */
 export const MERGED_ISSUE_CLOSES_WITHIN_MS = STILL_OPEN_AFTER_MERGE_MS
 

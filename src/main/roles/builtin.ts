@@ -57,7 +57,7 @@ export interface LibrarianBriefContext extends PairBriefContext {
   wikiFolder: string
 }
 
-/** How the reviewer posts its verdict (design section 14). */
+/** How the reviewer posts its verdict (docs/wiki/approval.md). */
 export type VerdictMode =
   { kind: 'review-account'; account: string; tokenFile: string } | { kind: 'comment' }
 

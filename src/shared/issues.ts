@@ -24,9 +24,10 @@ export function issueRef(key: IssueKey, from: IssueKey): string {
 }
 
 /**
- * How long after a merge an issue that is still open gets flagged (design
- * section 15). GitHub closes the issue that "Closes #N" names a little after
- * the merge, so a pair waiting for it waits this long before leaving (#117).
+ * How long after a merge an issue that is still open gets flagged
+ * (docs/wiki/merging.md). GitHub closes the issue that "Closes #N" names a
+ * little after the merge, so a pair waiting for it waits this long before
+ * leaving (#117).
  */
 export const STILL_OPEN_AFTER_MERGE_MS = 5 * 60_000
 
@@ -90,7 +91,10 @@ export interface RepoIssuesStatus {
   repo: string
   loading: boolean
   error: { kind: ForgeErrorKind; message: string } | null
-  /** Its default branch failed after a merge, and no later run has passed (design section 15). */
+  /**
+   * Its default branch failed after a merge, and no later run has passed
+   * (docs/wiki/merging.md).
+   */
   mainFailed: boolean
 }
 
@@ -122,7 +126,7 @@ export interface IssueListView {
   /** True when the project has more than one repo, so rows show their repo. */
   showRepo: boolean
   repos: RepoIssuesStatus[]
-  /** A pair is working on it (design section 8). */
+  /** A pair is working on it (docs/wiki/issue-list.md). */
   running: IssueRow[]
   /**
    * A pair waits its turn for it, in line, the next one first (#100), then
@@ -146,7 +150,7 @@ export interface IssueListView {
   refreshedAt: number | null
 }
 
-/** The groups of the issue list (design section 8), as `IssueListView` names them. */
+/** The groups of the issue list (docs/wiki/issue-list.md), as `IssueListView` names them. */
 export type IssueGroupName = 'running' | 'queued' | 'ready' | 'blocked' | 'hasOpenPr'
 
 /**

@@ -8,7 +8,8 @@ updated: 2026-12-15
 
 Each project has its own settings, kept in `projects.json` ([[data-on-disk]])
 and changed in the settings dialog. They apply to teams started afterwards,
-except the gate switches, which apply at once.
+except the gate switches, which apply to running teams too, from the
+reconciler's next run ([[merge-gates]]).
 
 | Setting | In the dialog | Default |
 | --- | --- | --- |
@@ -110,9 +111,9 @@ reader:
 - Main healthy: "Off: the default branch's latest run is not looked at."
 
 The part ends with "Gate switches apply at once, also to teams that are
-running.": the reconciler reads them on every run. The gates themselves are
-in [`docs/design.md`](../design.md#15-merging), section 15, until #266 moves
-them.
+running." In fact a changed switch is picked up by the reconciler's next run,
+within 10 seconds, since saving does not run the reconciler. The gates
+themselves, and what each switch leaves out, are on [[merge-gates]].
 
 **Auto-merge by default is not offered** when the Approved gate is on and a
 new team would have nobody whose approval counts ([[approval]]). It is then
@@ -162,6 +163,10 @@ Generalist's key. A role's choice is kept while the role is off.
 
 ## Known debt
 
+- 2026-12-15 (#294): the dialog's "Gate switches apply at once, also to teams
+  that are running." in `src/renderer/src/projects/SettingsDialog.tsx:389`
+  says "at once", but a change applies on the reconciler's next run, within
+  10 seconds. App text, so #266 left it.
 - 2026-12-15 (#289): `settingsSchema` in `src/main/projects/store.ts`
   accepts up to 20 teams at once and 20 review rounds from `projects.json`,
   but `checkSettings` in `src/main/projects/settings.ts` allows 8 and 10: a

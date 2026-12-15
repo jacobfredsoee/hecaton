@@ -1,5 +1,5 @@
-// The issue list's label filter: design section 8 (#76). Pure functions: the
-// rule, setting one label, and narrowing the grouped list.
+// The issue list's label filter: docs/wiki/issue-list.md (#76). Pure functions:
+// the rule, setting one label, and narrowing the grouped list.
 
 import type {
   IssueGroupName,
