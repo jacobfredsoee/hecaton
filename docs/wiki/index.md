@@ -25,7 +25,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
 - [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, and what to search for so nothing still cites the section it moved.
-- [[agent-start]]: how a team's agent gets its brief and its session, which start does what, and the one place to change it.
+- [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.

@@ -52,7 +52,6 @@ import {
 } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
-import { newToken } from '../events/tokens'
 import { ensurePrivateDir, writePrivateFile } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
@@ -96,10 +95,10 @@ import {
   type PairFacts,
   type ReconcileState
 } from './decide'
-import { agentId, pairSessionName, repoPart } from './naming'
 import {
   isActive,
   isClarify,
+  newTeamAgent,
   newTeamRecord,
   PairStore,
   toPairView,
@@ -809,24 +808,13 @@ export class PairService {
     }
 
     const pairId = queued?.id ?? store.nextId()
-    const part = repoPart(
-      projectId,
-      repo.name,
-      project.repos.map((candidate) => candidate.name)
-    )
+    const repos = project.repos.map((candidate) => candidate.name)
     let record: PairRecord = {
       ...newTeamRecord({ id: pairId, issue, repo, createdAt: now() }),
       assignment,
-      agents: assignment.roles.map(({ role: name, model, effort }) => ({
-        id: agentId(name, 1),
-        role: name,
-        model,
-        effort,
-        sessionName: pairSessionName(projectId, part, issue.number, name),
-        sessionId: null,
-        startedAt: null,
-        token: newToken()
-      })),
+      agents: assignment.roles.map((role) =>
+        newTeamAgent({ projectId, repoName: repo.name, repos, issueNumber: issue.number, role })
+      ),
       autoMerge: project.settings.autoMerge,
       status: 'starting',
       queuedAt: queued?.queuedAt ?? null,
@@ -966,25 +954,17 @@ export class PairService {
     }
 
     const pairId = store.nextId()
-    const part = repoPart(
-      projectId,
-      repo.name,
-      project.repos.map((candidate) => candidate.name)
-    )
     let record: PairRecord = {
       ...newTeamRecord({ id: pairId, issue, repo, createdAt: now() }),
       assignment,
       agents: [
-        {
-          id: agentId(planner.role, 1),
-          role: planner.role,
-          model: planner.model,
-          effort: planner.effort,
-          sessionName: pairSessionName(projectId, part, issue.number, planner.role),
-          sessionId: null,
-          startedAt: null,
-          token: newToken()
-        }
+        newTeamAgent({
+          projectId,
+          repoName: repo.name,
+          repos: project.repos.map((candidate) => candidate.name),
+          issueNumber: issue.number,
+          role: planner
+        })
       ],
       // It never merges.
       autoMerge: false,
@@ -1868,21 +1848,17 @@ export class PairService {
     const { settings } = project
     const role = stepRole(this.options.roles(), settings.rolesOn, step)
     if (!role) throw new Error(`no role in this project is on at the ${step} step`)
-    const part = repoPart(
+    const agent = newTeamAgent({
       projectId,
-      record.repo.name,
-      project.repos.map((candidate) => candidate.name)
-    )
-    const agent: PairRecord['agents'][number] = {
-      id: agentId(role.name, 1),
-      role: role.name,
-      model: chooseModel({ project: settings.roleModels[role.name], roleFile: role.model }),
-      effort: chooseEffort({ project: settings.roleEfforts[role.name], roleFile: role.effort }),
-      sessionName: pairSessionName(projectId, part, record.issueNumber, role.name),
-      sessionId: null,
-      startedAt: null,
-      token: newToken()
-    }
+      repoName: record.repo.name,
+      repos: project.repos.map((candidate) => candidate.name),
+      issueNumber: record.issueNumber,
+      role: {
+        role: role.name,
+        model: chooseModel({ project: settings.roleModels[role.name], roleFile: role.model }),
+        effort: chooseEffort({ project: settings.roleEfforts[role.name], roleFile: role.effort })
+      }
+    })
     const latest = store.get(record.id) ?? record
     const current = { ...latest, agents: [...latest.agents, agent] }
     await store.put(current)
