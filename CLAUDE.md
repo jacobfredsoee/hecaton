@@ -13,6 +13,7 @@ decision, update the design in the same pull request.
 
 | Path | What |
 | --- | --- |
+| `docs/wiki/` | The wiki: how parts of the app work, where they are and what to watch out for. Start at `index.md` |
 | `docs/design.md` | The design: decisions, architecture, protocol |
 | `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `roles`, `pairs`, `ipc` |
 | `src/preload/` | The small typed API exposed to the window |
