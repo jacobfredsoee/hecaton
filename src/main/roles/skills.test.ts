@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { shippedSkill } from '../../../test/helpers/skills'
 import { loadRoles } from './loader'
 import {
   missingShippedSkills,
@@ -119,8 +120,7 @@ describe('the skills in resources/skills/', () => {
   })
 
   it('include the proof skill, whose answer is in its text and not in its description', () => {
-    const text = readFileSync(join(SKILLS, 'skill-check', 'SKILL.md'), 'utf8')
-    const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
+    const { facts, body } = shippedSkill('skill-check')
     expect(body).toContain('Hecaton skills are loaded.')
     expect(facts).not.toContain('are loaded')
   })
@@ -137,8 +137,7 @@ describe('the skills in resources/skills/', () => {
     const { roles } = await loadRoles(ROLES, '/nonexistent', SKILLS)
     expect(roles.find((role) => role.name === 'worker')?.skills).toEqual(['hecaton:implementing'])
 
-    const text = readFileSync(join(SKILLS, 'implementing', 'SKILL.md'), 'utf8')
-    const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
+    const { text, facts, body } = shippedSkill('implementing')
     expect(facts).toMatch(/^name: implementing$/m)
     expect(facts).toMatch(/^description: .*\S.*$/m)
     expect(text.trimEnd().split('\n').length).toBeLessThan(100)
