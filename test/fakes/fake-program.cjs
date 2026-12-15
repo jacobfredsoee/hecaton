@@ -44,7 +44,8 @@
 // Scripted agents: <dir>/claude-script.json is a list of steps, each
 //   { "role": "worker", "on": "start" | "<text in a typed line>",
 //     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...],
-//     "requests": [["start-step", "--step", "before"], ...],
+//     "requests": [["start-step", "--step", "before"],
+//                  { "args": ["answer", "--to", "worker-1"], "stdin": "<text>" }, ...],
 //     "chatName": "<a name>" }
 // When a session whose name ends in -<role> starts, or a line containing the
 // text is typed into it, the first step not yet run that matches runs: each
@@ -56,7 +57,9 @@
 //
 // Each of a step's `requests` (#208) runs after its reports, with the real
 // request command: the one next to the report command in the brief, with the
-// same four flags. A request waits for the app's answer, which the app gives
+// same four flags. A request is its arguments, or `{ args, stdin }` to pass
+// text on standard input, as an answer is passed (#209). A request waits for
+// the app's answer, which the app gives
 // in a run of its own, so they run in the background, as in a real
 // background session, and the turn ends when they are done. What each
 // printed, and its exit code, is appended to <dir>/claude-requests.jsonl as
@@ -410,9 +413,11 @@ function runScript(dir, sessionId, trigger) {
 // what each printed. Then the turn is over.
 function runRequests(dir, sessionId, job) {
   const { command, requests } = JSON.parse(job)
-  for (const args of requests) {
+  for (const request of requests) {
+    const { args, stdin } = Array.isArray(request) ? { args: request, stdin: '' } : request
     const run = require('node:child_process').spawnSync(process.execPath, [...command, ...args], {
-      encoding: 'utf8'
+      encoding: 'utf8',
+      input: stdin
     })
     const result = {
       id: sessionId,

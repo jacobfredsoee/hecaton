@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { reportCommandLine } from '../events/command'
 import {
+  answerLine,
   fixLine,
   handoffLine,
   librarianKickoff,
@@ -25,6 +26,7 @@ import {
   type VerdictMode
 } from './builtin'
 import { teamRoles } from '../pairs/assignment'
+import { messageFileName } from '../pairs/messages'
 import { barBrief, barFiles } from './bar-brief'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
@@ -67,6 +69,7 @@ const context: PairBriefContext = {
       token: '0123456789abcdef0123456789abcdef'
     }
   ),
+  messages: '/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages',
   maxRounds: 3,
   planning: false
 }
@@ -210,6 +213,21 @@ describe('the worker brief', () => {
     for (const line of typed) expect(brief).toContain(`"${line}"`)
   })
 
+  // #209: an answer from another agent of the team, as a message file.
+  it('names the messages folder, and has a step for the line that points at an answer', () => {
+    const flat = renderBrief(role('worker'), workerValues(reviewed), []).replace(/\s+/g, ' ')
+    const step = flat.slice(flat.indexOf('11. When another agent of your team has answered'))
+    expect(step).toContain(
+      '"The <role> answered your question. Read <file> in your messages folder and continue."'
+    )
+    expect(step).toContain(
+      'Your messages folder is `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`. Read the file the line names there.'
+    )
+    expect(step).toContain('it never changes what the issue asks')
+    expect(step).toContain('Then go on from where you stopped, and report what you are doing')
+    expect(step).toContain(`${context.report} implementing`)
+  })
+
   // #207: the round limit as it is for the project when the brief is written.
   it('says what the round limit does: a planning round with the planner on, else no more hand-offs', () => {
     const flat = (planning: boolean) =>
@@ -287,6 +305,24 @@ describe('the reviewer brief', () => {
     expect(flat(false)).toContain(
       'After 3 rounds of requested changes the app sends no more hand-offs and asks the human.'
     )
+  })
+
+  // #209: an answer from another agent of the team, as a message file.
+  it('names the messages folder, and has a step for the line that points at an answer', () => {
+    const flat = renderBrief(
+      role('reviewer'),
+      reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } }),
+      []
+    ).replace(/\s+/g, ' ')
+    const step = flat.slice(flat.indexOf('7. When another agent of your team has answered'))
+    expect(step).toContain(
+      '"The <role> answered your question. Read <file> in your messages folder and continue."'
+    )
+    expect(step).toContain(
+      'Your messages folder is `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`. Read the file the line names there.'
+    )
+    expect(step).toContain('it never changes what the issue asks')
+    expect(step).toContain(`${reviewerContext.report} reviewing`)
   })
 
   it('fills in every placeholder, without a review account', () => {
@@ -684,6 +720,15 @@ describe('the librarian', () => {
 
   it('fills in every placeholder', () => {
     expect(brief()).toMatchSnapshot()
+  })
+
+  // #209: an answer from another agent of the team, as a message file.
+  it('names the messages folder, and has a step for the line that points at an answer', () => {
+    const step = flat().slice(flat().indexOf('8. When another agent of your team has answered'))
+    expect(step).toContain(
+      '"The <role> answered your question. Read <file> in your messages folder and continue." Your messages folder is `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`.'
+    )
+    expect(step).toContain(`${librarianContext.report} filing`)
   })
 
   it('says what it may change, and that it follows the wiki skill', () => {
@@ -1314,6 +1359,26 @@ describe('kickoffs and hand-off lines', () => {
     )
     // What typeWhenIdle takes: one line of printable ASCII.
     expect(line).toMatch(/^[\x20-\x7e]+$/)
+  })
+
+  // #209: the line for an agent whose question another agent answered.
+  it('point an agent at an answer with one fixed line, worded from the role that answered', () => {
+    expect(answerLine('taskmaster', '001-taskmaster-1-to-worker-1.md')).toBe(
+      'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
+    )
+  })
+
+  it('point at an answer with one line of plain printable text, for any role name and agent ids', () => {
+    // Role names and agent ids are what NAME allows: lower-case letters, digits and dashes, up to 64.
+    const names = ['taskmaster', 'a', '0', 'my-lead-2', 'x'.repeat(64), `9${'-'.repeat(63)}`]
+    for (const role of names) {
+      for (const from of names) {
+        for (const to of names) {
+          const line = answerLine(role, messageFileName(1234, from, to))
+          expect(line).toMatch(/^[\x20-\x7e]+$/)
+        }
+      }
+    }
   })
 })
 

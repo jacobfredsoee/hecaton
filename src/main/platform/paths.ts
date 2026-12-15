@@ -27,6 +27,8 @@ export interface AppPaths {
    * (#210) go here.
    */
   teamDir(projectId: string, pairId: string): string
+  /** The messages folder of one team (#209), in its folder: answers from one agent to another. */
+  messagesDir(projectId: string, pairId: string): string
   /** The checkout slots of one project's repos. */
   slotsFile(projectId: string): string
   /** The filled-in brief of one agent in one pair. */
@@ -75,7 +77,9 @@ export function appPaths(root: string): AppPaths {
     eventLog: (projectId, pairId) =>
       join(root, 'events', safeId(projectId, 'project id'), `${safeId(pairId, 'pair id')}.jsonl`),
     teamDir: (projectId, pairId) =>
-      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'))
+      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id')),
+    messagesDir: (projectId, pairId) =>
+      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'messages')
   }
 }
 

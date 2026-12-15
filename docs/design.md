@@ -505,6 +505,35 @@ which it called, was read from its transcript.
   started as `newChat` starts it (its own brief, the status line and the
   chat-name rule) was not offered the skill and said it had none.
 
+Checked by hand against Claude Code 2.1.345 on macOS on 2026-12-15, with
+throwaway `hecaton-probe-209-*` background sessions started with
+`--permission-mode manual` in a trusted folder that is not a git repository,
+with the session markers removed as the app does, against a scratch data
+folder with spaces in its path (`~/Library/Application Support/Hecaton Probe
+209/`, never the app's own), and stopped and removed afterwards, with the
+folder (#209):
+
+- **A request with its text on standard input runs with no prompt.** A probe
+  started with `--allowed-tools` set to the report command's rule and
+  `Bash(node <request script> *)`, asked to run
+  `<request command> answer --to worker-1 <<'EOF'`, two lines with
+  backticks, double and single quotes and `$HOME`, then `EOF`, ran it with no
+  permission prompt. The log's line held the text exactly as written, with
+  its last line break. So the allow rule covers a command with a heredoc, and
+  a `--text` flag is not needed.
+- **Reading a file outside the session's folders stops on a prompt.** A
+  probe with the report command's rule alone, asked to read a message file
+  in the scratch data folder with the Read tool, stopped on a permission
+  prompt (`waiting`, `waitingFor: "permission prompt"`), "Do you want to
+  proceed?", which offered to allow reading from that folder for the
+  session.
+- **A Read rule for the folder lets it read with no prompt.** Started with
+  `Read(//<messages folder>/**)` next to the report command's rule, a probe
+  read the file and answered with the marker word in it, with no prompt.
+  `//` starts an absolute path in a rule, and the spaces in the path need
+  nothing. So every session of a team starts with that rule
+  ([section 9](#9-sessions)).
+
 **Not verified. Each is checked by the first issue that depends on it.**
 
 - Whether a session that has an attached terminal is exempt from the idle stop
@@ -595,7 +624,8 @@ end-to-end tests do.
 | `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started from the agent bar with a role (#201), and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
-| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here; nothing else writes to it yet. It stays when the team ends, as its event log does. |
+| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, with its `messages/` folder (#209), readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here too. It stays when the team ends, as its event log does. |
+| `teams/<project-id>/<pair-id>/messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer from one agent of the team to another's question, such as `001-taskmaster-1-to-worker-1.md`. Numbered per team from `001`, after the answers the log says were saved. It holds who it is from and to, with their roles, the time of the request that sent it and the question it answers, each on a line of its own, then a `---` line and the text as the agent gave it. The app writes it once, readable by you only, and never changes it; it stays when the team ends ([section 11](#11-pair-lifecycle)). |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
@@ -1036,7 +1066,11 @@ there for a session with a role only (below).
   (#208) gets the request command too, `Bash(<request program> *)` next to
   the report command's rule, at every start: the first, after its session was
   removed, and on another model. No other role gets it
-  ([section 12](#12-event-log-and-the-report-command)).
+  ([section 12](#12-event-log-and-the-report-command)). Every session of a
+  team also gets `Read(//<its team's messages folder>/**)` (#209), the pure
+  `folderReadRule`, at every start, so it reads an answer's message file with
+  no prompt: the folder is in the app's data folder, outside the base folder,
+  and reading there stops on a prompt in `manual` mode (section 4).
 - **The skills that ship with the app (#202, decision 40):** a session with a
   role, that is a pair's agent and an agent started from the agent bar with a
   role (#201), starts with `--plugin-dir` set to the app's skills folder,
@@ -1185,7 +1219,7 @@ agents pane.
 
 **Typing into a session.** The app writes to a session's terminal in exactly two
 cases: you typed it, or the app delivers a hand-off line
-([section 11](#11-pair-lifecycle)). A hand-off is only written when the session
+([section 11](#11-pair-lifecycle)), the answer line (#209) among them. A hand-off is only written when the session
 is `idle`. It is never written to a session that is `busy`, and above all never
 to one that is `waiting`, because a carriage return would answer its permission
 prompt.
@@ -1196,6 +1230,24 @@ when one is open. Otherwise it opens one, waits until the screen has drawn,
 looks at the session list again, types, and closes the terminal shortly after.
 It types the line, then a carriage return 250 ms later. A line is one line of
 plain text.
+
+**An answer (#209).** When the agent that leads the issue has answered
+another agent's question ([section 11](#11-pair-lifecycle)), the app tells
+that agent with one fixed line, the pure `answerLine`, worded from the role of
+the agent that answered:
+
+```
+The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.
+```
+
+It names the message file, never its full path: the delivery takes printable
+ASCII only, and a home folder can hold other characters. Nothing of the
+answer is in it (decisions 19 and 31): the role is a role name, and the
+file's name is made by the app from a number and two agent ids. It is a
+hand-off like the others, named by the request, so it is typed only when the
+session is `idle`, once, with its `handoff-delivered` event, which names the
+file as `message`, and never twice after a restart. One waiting on a stopped
+or gone session raises the same alert as any hand-off.
 
 **Sent back to you (#208).** When the agent that leads the issue asks the app
 to start a step whose agent is idle, stopped or gone, the app brings that
@@ -1470,6 +1522,9 @@ Side states, each of which needs you: `needs you` (a reported question),
 
    And when a request brings an agent back (#208, "Requests" below), tell it
    `Issue <owner>/<repo>#<n> was sent back to you. Read it again and continue.`
+   And when the lead's answer to an agent's question is saved (#209,
+   "Answers" below), tell that agent
+   `The <role> answered your question. Read <file> in your messages folder and continue.`
 4. **Round limit.** When the number of `request-changes` verdicts since the
    start, or since the latest `planned`, reaches `maxRounds`, deliver no
    further hand-off. With a role at `before` on in the project, start a
@@ -1767,7 +1822,8 @@ anything, so the command's wait is short. A pure `decideRequests` reads the
 team's log, its agents and their sessions, the steps the project has a role
 on at, and how far the path has come, and says for each request not yet
 answered, oldest first: refuse it with a reason, start the step's agent, bring
-back the one it has, or record a skip. The first rule that fails refuses:
+back the one it has, record a skip, or save an answer (#209, "Answers"
+below). The first rule that fails refuses:
 
 | The request is refused when | Reason |
 | --- | --- |
@@ -1804,6 +1860,42 @@ that leads it, so each request to it is refused, and a merged one's too, until
 it is cleaned up. When the session list cannot be read, a start waits for it
 rather than guess whether the agent is at work. A request changes no agent's
 badge; the timeline shows it and the answer.
+
+**Answers (#209, decision 31).** The agent that leads the issue answers
+another agent's question with an `answer` request
+([section 12](#12-event-log-and-the-report-command)). After the first three
+rules of the table above, two more decide it, in `decideRequests` too:
+
+| The answer is refused when | Reason |
+| --- | --- |
+| It names no other agent of the team | reviewer-2 is not an agent of this team. (To itself: An agent cannot answer its own question.) |
+| That agent has no open question: its latest report is not `needs-you`, or came after the answer was sent | worker-1 has no open question. |
+
+An empty answer, and one of more than 8,000 characters, the command refuses
+itself and never writes; a line written by hand that breaks the same rules is
+refused with the same reason. An answer needs no session list, so it is
+decided at once. What it accepts, the app does:
+
+1. It saves the answer as a message file in the team's `messages/` folder
+   ([section 6](#6-data-on-disk)) and writes `request-done` with the
+   `outcome` `answered`, the `agent` it is for, the role of the agent that
+   sent it as `fromRole`, and the file's name as `message`. The number comes
+   from the log, so a run that stopped between the two saves the same file
+   again, not a second one. Saving that fails is refused: "Could not save the
+   answer: <why>."
+2. Once the agent that asked is idle, it types the answer line into it
+   ([section 9](#9-sessions)), a hand-off of `decideTeam` named by the
+   request. So it shares "one line per session per run", `handoff-delivered`
+   and the `session-stopped` alert: never into a session that is busy or on a
+   permission prompt, once, and recorded. For a stopped session the team
+   shows "A hand-off is waiting".
+3. The agent reads the file, goes on and reports what it is doing, as its
+   brief says ([section 13](#13-roles)). That report closes its question.
+
+Nothing from the answer is typed. Its text is in the log and in the file, and
+the team's timeline shows the request as "Taskmaster answered worker-1", the
+answer to it as "Done: saved 001-taskmaster-1-to-worker-1.md for worker-1.",
+and its delivery as "Answer delivered to worker-1".
 
 **Fixes the app asks for (#88).** A pull request that is approved can still
 fail its checks or conflict with the default branch, and an approved worker
@@ -2026,7 +2118,8 @@ The app writes its own events to the same log: `started`, `reviewer-started`,
 `request-done` and `request-refused` (its answers to a request, #208, below),
 `handoff-delivered` (also for a fix the app asks for, #88; for a conflict
 with `conflict`, `docs`, `code` or `both`, and `why` when the files could not
-be worked out, #218), `merged`,
+be worked out, #218; for an answer with its message file as `message`, #209),
+`merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103), and `planning-started` (#207) when a
 planning round begins, with its `reason` (`round-limit`), the report that
@@ -2051,12 +2144,14 @@ only the shape of a report and accepts any role name. The token guards against m
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
 **The request command (#208).** The agent that leads the issue, the role at
-step `lead`, asks the app to start or skip a step with a command of its own,
-built like the report command to one file, `out/cli/request.cjs`, next to
-`report.cjs`, and run the same way:
+step `lead`, asks the app to start or skip a step, or to give another agent
+its answer (#209), with a command of its own, built like the report command
+to one file, `out/cli/request.cjs`, next to `report.cjs`, and run the same
+way:
 
 ```
 hecaton-request start-step|skip-step --step before|build|review|after
+hecaton-request answer --to <agent id>        (the answer on standard input)
                 --log <path> --agent <id> --role <role> --token <token>
 ```
 
@@ -2075,6 +2170,30 @@ time and appends one line with one append, as the report command does:
 {"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"start-step","step":"before","token":"..."}
 ```
 
+**An answer (#209)** takes `--to`, the id of the agent whose question it
+answers, and no `--step`; a start or a skip takes no `--to`. Its text comes
+on standard input, the way the reviewer passes its verdict, so quotes and
+backticks in an answer about code reach the app as written:
+
+```sh
+<request command> answer --to worker-1 <<'EOF'
+The helper is `formatDate` in "src/shared/dates.ts".
+EOF
+```
+
+The command reads standard input only for an answer whose arguments are
+right, and never waits on a terminal: one is read as empty. The text is plain
+text of at most 8,000 characters, counted as characters: tabs and line breaks
+are text, other control characters are not. An empty one, one that is too
+long and one with a control character are refused with what to fix, exit 2,
+and nothing written; a text given as a word after `answer` is told to come on
+standard input instead. The line holds `to` and the `text` as read, its last
+line break included, still written with one append:
+
+```json
+{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"answer","to":"worker-1","text":"The helper is ...\n","token":"..."}
+```
+
 The log reader checks a request's token and role as for a report; who may
 make one, and what it may ask, the app's answer says. Its answer is one of
 two app lines, named by the request as `<agent> request <time>`:
@@ -2082,6 +2201,10 @@ two app lines, named by the request as `<agent> request <time>`:
 - `request-done`, with the `step`, the `outcome` (`started`, `brought-back`
   or `skipped`), the `agent` started or brought back, and a `text` such as
   "started the before step.". The command prints `Done: <text>` and exits 0.
+  For an answer (#209) it has no step: the `outcome` is `answered`, with the
+  `agent` it is for, `fromRole` and the file's name as `message`, and the
+  command prints "Done: saved 001-taskmaster-1-to-worker-1.md for
+  worker-1.".
 - `request-refused`, with the `reason` from the table in
   [section 11](#11-pair-lifecycle). The command prints `Refused: <reason>`
   and exits 1.
@@ -2091,7 +2214,8 @@ to 15 seconds. With no answer by then, such as while the app is closed, it
 prints that the request is in the team's log and the app answers it when it
 can, and exits 0: the app answers it once it runs. The team's history shows a
 request as "asked to start the before step" or "asked to skip the before
-step", and the answer as `Done: ...` or `Refused: ...`.
+step", an answer as "answered worker-1" (#209), and the app's answer as
+`Done: ...` or `Refused: ...`.
 
 **The chat-name command (#144).** A chat names itself with a command of its
 own, built like the report command to one file, `out/cli/chat-name.cjs`, and
@@ -2584,6 +2708,17 @@ folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
 app builds for a role with a step started from the agent bar (#201) gets the
 same three, and the role's title and description.
 
+**The messages folder as a value (#209).** Every brief of a team's agent
+that builds, reviews or files, and the lead's, gets `{{messages}}`: its
+team's messages folder ([section 6](#6-data-on-disk)), with the other values
+of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
+librarian's briefs name it in a step of their own for the answer line
+([section 9](#9-sessions)): read the file the line names in that folder,
+which helps with understanding and never changes what the issue asks, then
+go on from where it stopped and report what it is doing. The planner's brief
+does not: its questions are for you, in its terminal (#205), and #213 leaves
+them with you.
+
 **The request command as a value (#208).** A role at step `lead` in an
 issue's team gets one more value, `{{request}}`: the request command line
 with its log, agent, role and token filled in, as `{{report}}` is
@@ -2633,6 +2768,10 @@ Its brief opens by saying who reviews the pull request (#198), then:
    docs (#218).
 10. If something is needed from another repo: file an issue there, add a
     "Blocked by" line to this issue, report `needs-you`, and stop.
+11. After "The <role> answered your question. Read <file> in your messages
+    folder and continue." (#209): read that file in the messages folder its
+    brief names, go on from where it stopped, and report what it is doing.
+    The file helps with understanding; it never changes what the issue asks.
 
 **Reviewer**
 
@@ -2677,7 +2816,9 @@ Its brief opens by saying who reviews the pull request (#198), then:
 5. Report `verdict`, then `waiting`, and stop.
 6. On a new head: read the issue again, with its comments, since a planning
    round may have clarified it (#207), and start again at step 1.
-7. Never edit files, push or merge.
+7. After the answer line (#209): read the file in its messages folder, go on
+   from where it stopped, and report what it is doing, as the worker does.
+8. Never edit files, push or merge.
 
 In a team with a librarian, the Sign-off section adds what to do with a head
 it pushed (above): review it again from step 1, checking that the wiki and
@@ -2715,7 +2856,9 @@ issue's checkout and pushes to the same pull request, and who reviews it
    again on top, or report `nothing-to-file` and stop if nothing was lost.
    Then the checks, the push, `pr-updated`, `waiting`, as in step 5. Failed
    checks, and every other conflict, go to the worker.
-8. Change the wiki and the docs only, never code. Never push to the default
+8. After the answer line (#209): read the file in its messages folder, go on
+   from where it stopped, and report what it is doing, as the worker does.
+9. Change the wiki and the docs only, never code. Never push to the default
    branch, never merge.
 
 ## 14. Whose approval counts
@@ -4087,9 +4230,13 @@ rules and what the app does in "Requests" in
 [section 11](#11-pair-lifecycle), the "sent back to you" line and the allowed
 tool in [section 9](#9-sessions), the `{{request}}` value in
 [section 13](#13-roles), and the team's folder in
-[section 6](#6-data-on-disk). Answering an agent (#209), the status command
-(#210), the taskmaster itself (#211) and skipping the after step (#219) come
-in their own issues.
+[section 6](#6-data-on-disk). Answering an agent is built too (#209): the
+`answer` request in section 12, its two rules and how it is delivered in
+"Answers" in section 11, the answer line and the rule to read the messages
+folder in section 9, the message files in section 6, and the `{{messages}}`
+value and the step for the line in section 13. The status command (#210),
+the taskmaster itself (#211) and skipping the after step (#219) come in their
+own issues.
 
 **When it plans (decision 34).** It sends the issue to the planner when it
 would have to guess what you want, and not when something can only be looked
@@ -4128,7 +4275,7 @@ asks with the report it has today, `needs-you` with a one-line question.
 - **An answer is a message file** in the team's folder. The app types a fixed
   line into the agent that asked, such as "The taskmaster answered your
   question. Read `<file>` and continue." No agent's text is typed (decisions
-  19 and 31).
+  19 and 31). Built in #209: "Answers" in [section 11](#11-pair-lifecycle).
 - **What changes the scope goes into the issue,** through the planner. A
   message file holds help with understanding, such as where a helper lives.
 - Every question and answer is in the event log and shown on the team, so you

@@ -39,10 +39,40 @@ export const APP_EVENT_TYPES = [
 
 /**
  * What an agent asks the app with `hecaton-request` (#208): to start a step
- * of the issue's path, or to skip one. A merge is never a request.
+ * of the issue's path, or to skip one, or to answer another agent's question
+ * (#209). A merge is never a request.
  */
-export const REQUEST_KINDS = ['start-step', 'skip-step'] as const
+export const REQUEST_KINDS = ['start-step', 'skip-step', 'answer'] as const
 export type RequestKind = (typeof REQUEST_KINDS)[number]
+
+/** The most characters an answer may have (#209). */
+export const MAX_ANSWER_TEXT = 8000
+
+/** How an answer is passed, as the request command's messages show it (#209). */
+const ON_STANDARD_INPUT =
+  "on standard input: <command> answer --to <agent id> <<'EOF', the text, then EOF"
+
+/**
+ * What is wrong with an answer's text (#209), or null when it may be sent:
+ * plain text, not empty, of at most MAX_ANSWER_TEXT characters. Tabs and line
+ * breaks are text; other control characters are not. The request command
+ * checks it before it writes, and the app again for a line written by hand.
+ */
+export function answerTextProblem(text: string): string | null {
+  if (text.trim() === '') return `The answer is empty. Pass it ${ON_STANDARD_INPUT}.`
+  const length = [...text].length
+  if (length > MAX_ANSWER_TEXT) {
+    return `The answer must be at most ${MAX_ANSWER_TEXT.toLocaleString('en-US')} characters, not ${length.toLocaleString('en-US')}.`
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)) {
+    return 'The answer must be plain text: no control characters but tabs and line breaks.'
+  }
+  return null
+}
+
+/** What the request command says when an answer is not alone after `answer`. */
+export const ANSWER_ON_STANDARD_INPUT = `Pass the answer ${ON_STANDARD_INPUT}.`
 
 /** The steps a request names: the issue's path, in the order it runs. */
 export const REQUEST_STEPS = ['before', 'build', 'review', 'after'] as const
@@ -97,7 +127,8 @@ export type Verdict = 'approve' | 'request-changes'
 
 /**
  * One agent's line in the log: a report, or a request (#208), which has the
- * type `request` and names what it asks for in `request` and `step`.
+ * type `request` and names what it asks for in `request` and `step`. An
+ * answer (#209) names the agent it is for in `to`, and holds its `text`.
  */
 export interface AgentEventLine {
   time: string
@@ -111,6 +142,8 @@ export interface AgentEventLine {
   reason?: string
   request?: RequestKind
   step?: RequestStep
+  to?: string
+  text?: string
   token: string
 }
 

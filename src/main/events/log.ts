@@ -66,6 +66,9 @@ const agentLineSchema = z.object({
   reason: z.string().optional(),
   request: z.enum(REQUEST_KINDS).optional(),
   step: z.enum(REQUEST_STEPS).optional(),
+  // An answer (#209): the agent it is for, and its text.
+  to: z.string().optional(),
+  text: z.string().optional(),
   token: z.string()
 })
 
