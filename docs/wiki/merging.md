@@ -143,4 +143,10 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#294): the red notice in
+  `src/renderer/src/issues/IssuesPane.tsx:120` says "Nothing more merges in
+  this repo" also when the Main healthy gate is off and merges go on
+  (Gotchas). App text, so #266 left it.
+- 2026-12-15 (#294): `src/shared/ipc.ts:237` has two doc comments in a row
+  above `pairs.setAutoMerge`. The first, a one-liner that names this page, is
+  an old one that the second replaces.

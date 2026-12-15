@@ -33,8 +33,11 @@ three places:
 - **Code and build files.** Comments in the folders above, rewritten to name
   the page, such as `// See docs/wiki/merge-gates.md.` Only comments change.
 - **The design itself.** Links and "(section N)" in the sections not moved
-  yet. #263 repointed those to section 3, #264 the 16 to section 4, and #265
-  the 27 to sections 5 and 6.
+  yet. #263 repointed those to section 3, #264 the 16 to section 4, #265 the
+  27 to sections 5 and 6, and #266 the 23 to sections 7, 8, 10, 14 and 15. A
+  plain citation, such as "(section 8)" or "section 15" wrapped over two
+  lines, has no link to repoint: rewrite it to link the page that holds the
+  fact, as #266 did with four in sections 11 and 16.
 - **The wiki.** Pages that cite "design section N", such as a glossary row or
   a librarian's page made from another issue.
 
@@ -53,6 +56,12 @@ the search above finds them.
 
 ## Decisions
 
+- 2026-12-15 (#266): where the design and the code disagree, the page says
+  what the code does, and the pull request body lists each correction. A
+  mismatch that looks unintended, such as a method only tests call, goes
+  under Gotchas on its page and is not fixed, since a part changes no
+  behaviour. Ruled out: fixing the code in the part, which the move's rules
+  keep out of scope.
 - 2026-12-15 (#265): when the map sends a fact to one page and another page
   already holds that topic, the fact goes onto the page that holds it, and
   the map row names both pages, so one fact has one place. #265 put what a
@@ -94,6 +103,8 @@ the search above finds them.
   past the wrap width, where "(section 4)" became a link to a `claude-code-*`
   page. Prettier keeps prose as it is, so `format:check` passes. They can be
   rewrapped when #268 moves section 9.
-- 2026-12-15 (#289): the lines #265 split in `docs/design.md` leave short
-  tails, such as "really" in section 16 and "the" in section 11. They go
-  when those sections move.
+- 2026-12-15 (#289, #294): the lines #265 and #266 split in
+  `docs/design.md` leave short tails, such as "really", "librarian" and
+  "**Refresh**. Nothing in the" in section 16, "the" and "decide as" in
+  section 11, and "and Main" in section 22. They go when those sections
+  move.

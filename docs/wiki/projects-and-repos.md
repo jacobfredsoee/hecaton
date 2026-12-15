@@ -56,10 +56,20 @@ project at start, one project at a time, and from **Rescan**.
 - The default branch is what `origin/HEAD` points to, or else `origin/main`,
   or else `origin/master`.
 
-A folder that cannot be used is listed with its reason: "The folder does not
-exist", "It has no origin remote", "The origin is on <host>, not github.com",
-an unknown default branch ("Run `git remote set-head origin --auto` in it,
-then rescan."), or the error from git.
+A folder that cannot be used is listed with its reason:
+
+- "The folder does not exist".
+- "It has no origin remote", or `git:` and git's error when the origin cannot
+  be read for another reason, such as a repo owned by another user.
+- An origin that is not a GitHub repository, from `parseGitHubRemote`: "The
+  origin is on <host>, not github.com", "Not a git remote URL: <url>",
+  "Unsupported remote URL: <url>" for a scheme other than `https`, `http`,
+  `ssh` or `git`, or "Not a GitHub repository URL: <url>" when the path is not
+  `owner/name`. The URL is shown without its user name or password.
+- "Its default branch is unknown. Run `git remote set-head origin --auto` in
+  it, then rescan."
+- Anything else that goes wrong reading the folder, with the first line of its
+  error.
 
 **The tab order** is the order of `projects` in `projects.json`. The main
 process keeps it and changes it on `projects.move`, with the project's id and

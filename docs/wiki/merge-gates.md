@@ -97,7 +97,9 @@ which reads everything again ([[merging]]).
   still reviews, and its hand-offs and rounds go on as before, but the gate
   does not wait for its verdict, and a change request does not stop a merge.
   With auto-merge on, the pull request merges as soon as the other gates are
-  open, so a worker-only project merges by itself on green checks.
+  open, so a worker-only project merges by itself on green checks. With a
+  librarian on, the merge still waits for the reviewer's approval: see
+  Gotchas.
 - **Checks off:** the checks are not read, for the merge or for the strip, so
   there is no five-minute wait, and the worker is not told to fix a failed
   check (design section 11). What only GitHub decides still stops a merge: a
@@ -163,4 +165,7 @@ the team's agents and its log, and the strip gets it with the gates as `hold`.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#294): with Approved off and a librarian on, a change request
+  from the reviewer still stops the merge (Gotchas), against what Approved
+  off promises here and in the settings dialog ([[project-settings]]).
+  Whether that is meant is Jacob's call, so it is not filed.
