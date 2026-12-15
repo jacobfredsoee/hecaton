@@ -82,7 +82,8 @@ import {
   clarifyRole,
   defaultAssignment,
   startingRoles,
-  stepRole
+  stepRole,
+  teamApprovers
 } from './assignment'
 import { decideClarify } from './clarify'
 import {
@@ -412,7 +413,7 @@ export class PairService {
         continue
       }
       // Your click on Merge is the approval: the app never merges it by itself (#197).
-      if (request.on && project && this.approver(project, record) === 'you') {
+      if (request.on && project && this.approver(project.settings.gates, record) === 'you') {
         request.done({ changed: false, reason: NO_AUTO_MERGE })
         continue
       }
@@ -1379,7 +1380,7 @@ export class PairService {
     const merge = this.merges.get(key)
     const decision = decideAutoMerge({
       autoMerge: record.autoMerge,
-      approver: approverOf(state.gateSwitches, state.agents),
+      approver: this.approver(state.gateSwitches, record),
       status: record.status,
       attention: record.attention,
       description: this.describe(state, now),
@@ -2144,7 +2145,7 @@ export class PairService {
         ? await this.options.forge.getChecks(repo, reported).catch(() => null)
         : null
     const reviews =
-      state.review.kind === 'review-account' && approverOf(switches, state.agents) === 'team'
+      state.review.kind === 'review-account' && this.approver(switches, record) === 'team'
         ? await this.options.forge.listReviews(repo, reported).catch(() => null)
         : null
     const pipeline = switches.mainHealthy ? await this.pipeline(record.repo, now, fresh) : null
@@ -2288,19 +2289,18 @@ export class PairService {
     })
   }
 
-  /** Who approves a pair's pull request (#197), from the project's settings as they are now. */
-  private approver(
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord
-  ): Approver {
-    const roles = this.options.roles()
-    return approverOf(
-      project.settings.gates,
-      record.agents.map((agent) => ({
-        approvalCounts:
-          roles.find((candidate) => candidate.name === agent.role)?.approvalCounts ?? false
-      }))
-    )
+  /**
+   * Who approves a pair's pull request (#197): `whoApproves`, from the
+   * project's gates and the team's roles as they are now.
+   */
+  private approver(gates: GateSwitches, record: PairRecord): Approver {
+    return whoApproves({
+      approvedGate: gates.approved,
+      approvers: teamApprovers(
+        this.options.roles(),
+        record.agents.map((agent) => agent.role)
+      )
+    })
   }
 
   /** Merges through the button: fresh gates, then `gh pr merge --match-head-commit`. */
@@ -2321,7 +2321,7 @@ export class PairService {
     const reported = decideTeam(state).reported
     if (reported === null) return refuse('No pull request has been reported yet.')
     // With the settings as they are now: a team you approve is never merged by itself (#197).
-    if (via === 'auto' && approverOf(state.gateSwitches, state.agents) === 'you') {
+    if (via === 'auto' && this.approver(state.gateSwitches, record) === 'you') {
       return refuse(NO_AUTO_MERGE)
     }
 
@@ -2747,7 +2747,7 @@ export class PairService {
     return chooseSignOff({
       role,
       librarian: team.some((name) => facts(name)?.step === 'after'),
-      approval: team.some((name) => facts(name)?.approvalCounts === true),
+      approval: teamApprovers(roles, team) > 0,
       repo: `${context.repo.owner}/${context.repo.name}`,
       report: context.report,
       defaultBranch: context.repo.defaultBranch,
@@ -2827,17 +2827,6 @@ function repoOf(
   issue: PairIssue
 ): Repo | undefined {
   return project.repos.find((candidate) => `${candidate.owner}/${candidate.name}` === issue.repo)
-}
-
-/** Who approves a team's pull request (#197): `whoApproves`, from the gates and the team's agents. */
-function approverOf(
-  switches: GateSwitches,
-  agents: readonly { approvalCounts: boolean }[]
-): Approver {
-  return whoApproves({
-    approvedGate: switches.approved,
-    approvers: agents.filter((agent) => agent.approvalCounts).length
-  })
 }
 
 function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {
