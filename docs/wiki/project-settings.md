@@ -19,7 +19,7 @@ reconciler's next run ([[merge-gates]]).
 | `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
-| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned`. With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, design section 11) | Maximum review rounds, 1 to 10 | `3` |
+| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, design section 11) | Maximum review rounds, 1 to 10 | `3` |
 | `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on, by role name (#195) | The switch of each role | `{}`: each role's default, below |
