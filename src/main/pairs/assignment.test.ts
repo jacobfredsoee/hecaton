@@ -12,6 +12,7 @@ function role(name: string, facts: Partial<Role> = {}): Role {
     description: name,
     step: null,
     editsFiles: false,
+    readOnlyFromBar: false,
     approvalCounts: false,
     model: null,
     effort: null,

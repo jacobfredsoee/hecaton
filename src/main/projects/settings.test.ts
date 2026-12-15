@@ -16,7 +16,8 @@ const DEFAULTS: ProjectSettings = {
   roleEfforts: {},
   rolesOn: {},
   roleSkills: {},
-  gates: ALL_GATES_ON
+  gates: ALL_GATES_ON,
+  wikiFolder: 'docs/wiki'
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -216,6 +217,54 @@ describe('checkSettings', () => {
         ok: true,
         settings: { gates: { approved: true, checks: false, blockers: true, mainHealthy: true } }
       })
+    })
+  })
+})
+
+describe('checkSettings: the wiki folder (#214)', () => {
+  const MESSAGE = 'Enter a folder inside the repo, such as docs/wiki.'
+
+  it.each(['docs/wiki', 'wiki', 'docs/knowledge.base', 'doc_s/wi-ki/v2'])('keeps %s', (folder) => {
+    expect(checkSettings({ ...DEFAULTS, wikiFolder: folder }, privateFile)).toMatchObject({
+      ok: true,
+      settings: { wikiFolder: folder }
+    })
+  })
+
+  it('trims it and drops a slash at the end', () => {
+    expect(checkSettings({ ...DEFAULTS, wikiFolder: ' notes/wiki/ ' }, privateFile)).toMatchObject({
+      ok: true,
+      settings: { wikiFolder: 'notes/wiki' }
+    })
+  })
+
+  it.each(['../x', 'docs/../../x', '/abs', '~/x', 'my wiki', 'docs/./wiki', 'docs//wiki', '/'])(
+    'refuses %s with the message, and saves nothing',
+    (folder) => {
+      expect(checkSettings({ ...DEFAULTS, wikiFolder: folder }, privateFile)).toEqual({
+        ok: false,
+        errors: { wikiFolder: MESSAGE },
+        warnings: {}
+      })
+    }
+  )
+
+  it('saves an empty field as the default', () => {
+    for (const folder of ['', '   ']) {
+      expect(checkSettings({ ...DEFAULTS, wikiFolder: folder }, privateFile)).toMatchObject({
+        ok: true,
+        settings: { wikiFolder: 'docs/wiki' }
+      })
+    }
+  })
+
+  it('reads settings sent without it as the default', () => {
+    const saved: SettingsInput = { ...DEFAULTS }
+    delete saved.wikiFolder
+    expect(checkSettings(saved, privateFile)).toEqual({
+      ok: true,
+      warnings: {},
+      settings: DEFAULTS
     })
   })
 })

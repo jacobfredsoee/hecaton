@@ -47,6 +47,7 @@ import type { LoadedRole } from '../roles/loader'
 import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { roleStartOptions } from '../roles/skills'
+import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import { defaultAssignment, startingRoles } from './assignment'
 import {
@@ -787,6 +788,7 @@ export class PairService {
         agents: record.agents.map((agent) => agent.id)
       })
 
+      const wiki = await this.wikiIndexes(project, { repoPath: repo.path, path: slot.path })
       const agents = structuredClone(record.agents)
       for (const name of starting) {
         const agent = agents.find((candidate) => candidate.role === name)
@@ -809,7 +811,8 @@ export class PairService {
             maxRounds: project.settings.maxRounds,
             reviewed
           }),
-          chooseSkills(roleFile, project.settings)
+          chooseSkills(roleFile, project.settings),
+          wiki
         )
         const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
         await writeBrief(briefFile, brief)
@@ -1126,10 +1129,14 @@ export class PairService {
       })
     }
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
-    // The project's more skills as they are now (#196).
+    // The project's more skills as they are now (#196), and the wikis (#214).
+    const wiki = await this.wikiIndexes(project, {
+      repoPath: record.repo.path,
+      path: record.slot.path
+    })
     await writeBrief(
       briefFile,
-      renderBrief(roleFile, values, chooseSkills(roleFile, project.settings))
+      renderBrief(roleFile, values, chooseSkills(roleFile, project.settings), wiki)
     )
     const sessionId = await this.options.runner.start({
       name: agent.sessionName,
@@ -1700,7 +1707,8 @@ export class PairService {
               ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
               : { kind: 'comment' }
         }),
-        chooseSkills(roleFile, project.settings)
+        chooseSkills(roleFile, project.settings),
+        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.slot.path })
       )
       const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
       await writeBrief(briefFile, brief)
@@ -1726,6 +1734,24 @@ export class PairService {
       await appendAppEvent(log, 'reviewer-started', { agent: agent.id, pr: start.pr })
       this.options.onChange(projectId)
     }
+  }
+
+  /**
+   * The wiki indexes for a brief of a team's agent (#214): the issue's repo
+   * in the team's checkout, the project's other repos in their own folders.
+   */
+  private async wikiIndexes(
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    checkout: { repoPath: string; path: string }
+  ): Promise<WikiIndex[]> {
+    return findWikiIndexes(
+      wikiIndexPaths({
+        repos: project.repos,
+        wikiFolder: wikiFolderOf(project.settings),
+        checkout
+      }),
+      this.options.fileExists ?? defaultFileExists
+    )
   }
 
   /** The project's review identity, and whether its token file is there (design section 14). */

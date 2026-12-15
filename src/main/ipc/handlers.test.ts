@@ -861,7 +861,8 @@ describe('settings requests', () => {
     roleEfforts: { worker: 'high' as const },
     rolesOn: { researcher: true },
     roleSkills: { worker: ['ui-components-preference'] },
-    gates: { approved: true, checks: false, blockers: true, mainHealthy: false }
+    gates: { approved: true, checks: false, blockers: true, mainHealthy: false },
+    wikiFolder: 'notes/wiki'
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -874,6 +875,33 @@ describe('settings requests', () => {
     expect(await request('projects.getSettings', { id: 'app' })).toEqual({
       ok: true,
       value: { settings, warnings: {}, roles: [], invalidRoles: [], newTeamApprovers: 0 }
+    })
+  })
+
+  it('saves settings sent without a wiki folder, or with an empty one, with the default, and refuses one outside the repo (#214)', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const without: Partial<typeof settings> = { ...settings }
+    delete without.wikiFolder
+    for (const sent of [without, { ...settings, wikiFolder: '' }]) {
+      expect(await request('projects.updateSettings', { id: 'app', settings: sent })).toMatchObject(
+        { ok: true, value: { saved: true, settings: { wikiFolder: 'docs/wiki' } } }
+      )
+    }
+    expect(
+      await request('projects.updateSettings', {
+        id: 'app',
+        settings: { ...settings, wikiFolder: '../x' }
+      })
+    ).toMatchObject({
+      ok: true,
+      value: {
+        saved: false,
+        errors: { wikiFolder: 'Enter a folder inside the repo, such as docs/wiki.' }
+      }
+    })
+    expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+      value: { settings: { wikiFolder: 'docs/wiki' } }
     })
   })
 

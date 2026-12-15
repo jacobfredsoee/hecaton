@@ -85,7 +85,9 @@ describe('ProjectStore', () => {
       // No more skills for any role (#196).
       roleSkills: {},
       // Every merge gate on (#197).
-      gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
+      gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
+      // Each repo's wiki in the default folder (#214).
+      wikiFolder: 'docs/wiki'
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -266,7 +268,13 @@ describe('ProjectStore', () => {
     await projects.load()
     expect(log).not.toHaveBeenCalled()
     const { settings } = projects.project('old')
-    expect(settings).toEqual({ ...stored, rolesOn: {}, roleSkills: {}, gates: ALL_GATES_ON })
+    expect(settings).toEqual({
+      ...stored,
+      rolesOn: {},
+      roleSkills: {},
+      gates: ALL_GATES_ON,
+      wikiFolder: 'docs/wiki'
+    })
     const library: LibraryRole[] = [
       { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
       {
@@ -312,8 +320,24 @@ describe('ProjectStore', () => {
     expect(projects.project('old').settings).toEqual({
       ...stored,
       roleSkills: {},
-      gates: { approved: true, checks: true, blockers: true, mainHealthy: true }
+      gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
+      wikiFolder: 'docs/wiki'
     })
+  })
+
+  it('gives a project saved before the wiki folder the default, without changing its file (#214)', async () => {
+    const text = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }]
+    })
+    writeFileSync(file, text)
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.project('old').settings.wikiFolder).toBe('docs/wiki')
+    expect(projects.project('old').settings.maxRounds).toBe(4)
+    expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
   it('fills in a gate missing from a saved project as on (#197)', async () => {
@@ -565,7 +589,8 @@ describe('ProjectStore', () => {
       roleEfforts: {},
       rolesOn: { researcher: true },
       roleSkills: { worker: ['ui-components-preference'] },
-      gates: { approved: true, checks: false, blockers: true, mainHealthy: true }
+      gates: { approved: true, checks: false, blockers: true, mainHealthy: true },
+      wikiFolder: 'notes/wiki'
     }
     writeFileSync(
       file,

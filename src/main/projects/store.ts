@@ -8,7 +8,12 @@ import type { AgentChoiceKey, BarRole } from '../../shared/agent-types'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { LabelFilter } from '../../shared/issues'
 import type { ModelAndEffort } from '../../shared/models'
-import type { ProjectSettings, ProjectsState, ProjectView } from '../../shared/projects'
+import {
+  DEFAULT_WIKI_FOLDER,
+  type ProjectSettings,
+  type ProjectsState,
+  type ProjectView
+} from '../../shared/projects'
 import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
 import { agentChoices, withAgentChoice } from './agent-choices'
@@ -38,7 +43,9 @@ export const settingsSchema = z.object({
       blockers: z.boolean().default(true),
       mainHealthy: z.boolean().default(true)
     })
-    .prefault({})
+    .prefault({}),
+  // A project saved before #214 keeps its wiki in the default folder.
+  wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER)
 })
 
 export type { ProjectSettings }
