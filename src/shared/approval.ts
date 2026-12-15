@@ -5,7 +5,7 @@
 
 /**
  * nobody: the project's Approved gate is off, so nothing has to approve.
- * team: the team's agents whose approval counts, as design section 14 says.
+ * team: the team's agents whose approval counts, as docs/wiki/approval.md says.
  * you: the gate is on and nobody in the team gives approvals, so your click
  * on Merge is the approval, and the app never merges the team by itself.
  */

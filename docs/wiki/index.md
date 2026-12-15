@@ -28,15 +28,20 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[architecture]]: the main process and the window, the modules of the main process, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
+- [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, and how the project tabs are ordered and moved.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
 - [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
-- [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
-- [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
+- [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
+- [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.
+- [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.
+- [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, the label filter, selecting an issue, and how a pair is matched to its row.
+- [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
+- [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 - [[testing]]: where the tests and their helpers are, how a test reads a shipped skill, how to tell a red `main` from your own failure, and why an end-to-end test must not depend on the window's size.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.

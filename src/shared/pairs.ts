@@ -222,13 +222,16 @@ export interface PairDescription {
 }
 
 /**
- * The merge gates of design section 15. `conflicts` stands in for `checks`
- * when a project has its Checks gate off (#197): what only GitHub decides
- * still stops a merge.
+ * The merge gates (docs/wiki/merge-gates.md). `conflicts` stands in for
+ * `checks` when a project has its Checks gate off (#197): what only GitHub
+ * decides still stops a merge.
  */
 export type GateName = 'approved' | 'checks' | 'conflicts' | 'blockers' | 'main-healthy'
 
-/** One of the merge gates a project has on (design section 15), open or closed, with why. */
+/**
+ * One of the merge gates a project has on (docs/wiki/merge-gates.md), open or
+ * closed, with why.
+ */
 export interface Gate {
   name: GateName
   /** What the window shows, for example `Approved`. */
