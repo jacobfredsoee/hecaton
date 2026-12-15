@@ -1,7 +1,8 @@
 // What the pair flow fills into the built-in worker and reviewer briefs
 // (resources/roles/), the planner's for an issue (#205) and the librarian's
 // for the after step (#217), their kickoff prompts, the planner's from
-// Clarify (#206), and the hand-off lines from design section 11.
+// Clarify (#206) and in a running team (#207), and the lines the app types
+// from design section 11.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -15,6 +16,12 @@ export interface PairBriefContext {
   /** The report command line for this agent, from reportCommandLine. */
   report: string
   maxRounds: number
+  /**
+   * Whether the project has a role at the before step on as the brief is
+   * written (#207): the round limit then starts a planning round with the
+   * human, instead of asking the human to decide.
+   */
+  planning: boolean
 }
 
 /**
@@ -69,8 +76,21 @@ function common(context: PairBriefContext): Record<string, string> {
     checkout: context.checkout,
     branch: context.branch,
     report: context.report,
-    maxRounds: String(context.maxRounds)
+    maxRounds: String(context.maxRounds),
+    roundLimit: roundLimitSentence(context.maxRounds, context.planning)
   }
+}
+
+/**
+ * What the worker's and the reviewer's briefs say about the round limit
+ * (#207), as it is for the project when the brief is written: a planning
+ * round with the human when a role at the before step is on, else no more
+ * hand-offs. A brief has no conditions, so this is one more value.
+ */
+export function roundLimitSentence(maxRounds: number, planning: boolean): string {
+  return planning
+    ? `After ${maxRounds} rounds of requested changes the app starts a planning round with the human.`
+    : `After ${maxRounds} rounds of requested changes the app sends no more hand-offs and asks the human.`
 }
 
 /** Who reviews the worker's pull request, said from its team and not from a name (#198). */
@@ -197,6 +217,55 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
   return event === 'pr-updated'
     ? `The ${fromRole} pushed new commits to PR #${pr}. Review the new head.`
     : `The ${fromRole} posted a verdict on PR #${pr}. Read it and continue.`
+}
+
+/**
+ * Why the role at the before step is brought into a running team (#207): at
+ * the round limit, after `rounds` rounds of requested changes on pull request
+ * `pr`. The reason picks the agent's first prompt and the line that brings it
+ * back; #208 and #211 add theirs.
+ */
+export type PlanningReason = { kind: 'round-limit'; pr: number; rounds: number }
+
+/** The first prompt of the role at before when it is started in a running team (#207). */
+export function planningKickoff(reason: PlanningReason, issueKey: string): string {
+  switch (reason.kind) {
+    case 'round-limit':
+      return `Changes were requested ${times(reason.rounds)} on pull request #${reason.pr} for issue ${issueKey}. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.`
+  }
+}
+
+/**
+ * The line typed into the team's agent at before when it is brought back for
+ * another planning round (#207). Nothing in it comes from GitHub or an agent.
+ */
+export function planningLine(reason: PlanningReason): string {
+  switch (reason.kind) {
+    case 'round-limit':
+      return `Changes were requested ${reason.rounds} more ${reason.rounds === 1 ? 'time' : 'times'} on PR #${reason.pr}. Read the issue and the pull request again, and settle it with the human.`
+  }
+}
+
+/** A count of times in words: `1 time`, `3 times`. */
+function times(count: number): string {
+  return `${count} ${count === 1 ? 'time' : 'times'}`
+}
+
+/**
+ * The line typed to the agent that reported the pull request once a planning
+ * round is over (#207), worded from the role whose `planned` report it passes
+ * on. With `review`, after a round at the round limit, it also reads the
+ * latest review, whose verdict was held back; #212 types it without.
+ */
+export function plannedLine(
+  issueKey: string,
+  pr: number,
+  fromRole: string,
+  review: boolean
+): string {
+  return review
+    ? `The ${fromRole} updated issue ${issueKey}. Read it again, then the latest review on PR #${pr}, and continue.`
+    : `The ${fromRole} updated issue ${issueKey}. Read it again, and continue.`
 }
 
 /**

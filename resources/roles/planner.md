@@ -104,6 +104,27 @@ If it fails, it says what to fix. Fix it and run it again.
    {{report}} planned
    ```
 
+## At the round limit
+
+The app can also bring you into a team that already builds the issue, when
+the reviewer has requested changes as many times as the project allows. Your
+first prompt then says how many times, and on which pull request. The worker
+and the reviewer disagree, and the issue does not settle it. Do the steps
+above, with these changes:
+
+- In step 1, also read the reviews and the replies on the pull request:
+  `gh pr view <number> --repo {{repo}} --comments`.
+- Name what the worker and the reviewer disagree about, and settle it with
+  the human in steps 2 to 4. You do not rule on it yourself.
+- In step 5, write the decision into the issue as a new block of its
+  Clarified section, by rule 3.
+- In step 6, report `planned` and stop. The app then tells the worker to
+  read the issue again.
+
+If they disagree again, the app brings you back with this line:
+"Changes were requested <N> more times on PR #<number>. Read the issue and the pull request again, and settle it with the human."
+Do the same again.
+
 ## Rules
 
 - Report every change in what you are doing with the report command.

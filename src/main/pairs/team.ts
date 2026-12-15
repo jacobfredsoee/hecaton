@@ -12,16 +12,22 @@
 // signed off, and no fix goes out while one of them works. Whose approval
 // counts is read for that start; for the merge it is the gates'. A team with
 // no agent at review starts nobody on its pull request, and its fixes go out
-// at once.
+// at once. At the round limit, with a role at the before step on in the
+// project, the issue goes back to a planning round (#207): the team's agent
+// at before is started or brought back, and once it reports `planned` the
+// count starts over and the agent that reported the pull request is told to
+// read the issue again.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
-import { fixLine, handoffLine } from '../roles/builtin'
+import { fixLine, handoffLine, plannedLine } from '../roles/builtin'
 import { UNLISTED_GRACE_MS } from './describe'
 import { sameCommit } from './gates'
+import { decidePlanning, type PlanningStep } from './planning'
+import { NO_ROUNDS, nextRounds } from './rounds'
 
 /** How many hand-offs to fix failed checks one pull request gets before the pair asks for you. */
 export const CHECK_FIX_LIMIT = 3
@@ -90,6 +96,15 @@ export interface TeamState {
    * not told to fix it; a conflict is still handed off.
    */
   gateSwitches: GateSwitches
+  /** The issue's key, which the planning round's lines name (#207). */
+  issueKey: string
+  /**
+   * Whether the project has a role at the before step on (#207), read from
+   * the roles' facts and its switches on every run, never from a name. At the
+   * round limit the issue then goes back to a planning round instead of
+   * needing you, also for a team that reached it before the switch.
+   */
+  beforeStepOn: boolean
 }
 
 export interface Handoff {
@@ -123,6 +138,11 @@ export interface TeamDecision {
   attention: PairAttention | null
   /** The latest pull request number reported, from accepted reports. */
   reported: number | null
+  /**
+   * A planning round to begin now (#207): start the team's agent at before,
+   * or type the line into the idle one it has. Null when none is due.
+   */
+  plan: Extract<PlanningStep, { type: 'start' | 'type' }> | null
 }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
@@ -166,15 +186,12 @@ export function decideTeam(state: TeamState): TeamDecision {
     const { source, to } = event.line
     if (typeof source === 'string' && typeof to === 'string') delivered.add(`${source}>${to}`)
   }
-  const reports = ordered.filter(
-    (event): event is AgentEvent => event.kind === 'agent' && event.rejected === null
-  )
   // Who reviews (#198): started on a pull request, handed pushes, and waited for before a fix.
   const reviewers = state.agents.filter((agent) => agent.step === 'review')
   // Who files what the issue taught (#217): started on an approved, signed-off pull request.
   const filers = state.agents.filter((agent) => agent.step === 'after')
 
-  // Walk the reports in order: the pull request, the rounds, and the hand-offs they call for.
+  // Walk the log in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
   let pr: number | undefined
   /** Every pr-opened or pr-updated report so far, in order. */
@@ -183,10 +200,17 @@ export function decideTeam(state: TeamState): TeamDecision {
   const verdicts = new Map<string, { verdict: AgentEvent['line']['verdict']; sha?: string }>()
   /** Whether the agent that reported the pull request has signed off (#215). */
   let signedOff = false
-  let changesRequested = 0
+  /** The rounds since the latest planned report, and the planning round that runs (#207). */
+  let rounds = NO_ROUNDS
   let roundLimit = false
+  /** The verdict that reached the round limit, as `<agent> verdict <time>`, and the count it reached. */
+  let limitSource = ''
+  let limitCount = 0
   const handoffs: Omit<Handoff, 'sessionId'>[] = []
-  for (const event of reports) {
+  for (const event of ordered) {
+    const before = rounds
+    rounds = nextRounds(rounds, event)
+    if (event.kind !== 'agent' || event.rejected !== null) continue
     const { line } = event
     const source = `${line.agent} ${line.type} ${line.time}`
     if (line.type === 'pr-opened') {
@@ -213,20 +237,50 @@ export function decideTeam(state: TeamState): TeamDecision {
     } else if (line.type === 'verdict') {
       verdicts.set(line.agent, { verdict: line.verdict, sha: line.sha })
       if (roundLimit) continue
-      if (line.verdict === 'request-changes') {
-        changesRequested++
-        if (changesRequested >= state.maxRounds) {
-          roundLimit = true
-          continue
-        }
+      if (line.verdict === 'request-changes' && rounds.count >= state.maxRounds) {
+        roundLimit = true
+        limitSource = source
+        limitCount = rounds.count
+        continue
       }
       // Decided from the pushes reported before it, so a later push never moves it.
       const to = pushedBy(pushes, line.sha)
       if (opened && pr !== undefined && to !== undefined) {
         handoffs.push({ source, to, line: handoffLine('verdict', pr, line.role) })
       }
+    } else if (line.type === 'planned') {
+      // The planning round is over, and the count starts over (#207). The
+      // agent that reported the pull request reads the issue again, and at
+      // the round limit the review whose verdict was held back.
+      roundLimit = false
+      if (before.planning && opened && pr !== undefined) {
+        const review = before.planning.reason === 'round-limit'
+        handoffs.push({
+          source,
+          to: opened.line.agent,
+          line: plannedLine(state.issueKey, pr, line.role, review)
+        })
+      }
     }
   }
+
+  // The round limit (#207): with a role at the before step on, or a planning
+  // round begun already, the issue goes back to planning. The project's
+  // switch as it is now decides. Otherwise it needs you, as it did before.
+  const planning = roundLimit && (rounds.planning !== null || state.beforeStepOn)
+  const planningStep =
+    planning && opened && pr !== undefined
+      ? decidePlanning({
+          reason: { kind: 'round-limit', pr, rounds: limitCount },
+          source: limitSource,
+          issueKey: state.issueKey,
+          begun: rounds.planning !== null,
+          agent: state.agents.find((agent) => agent.step === 'before'),
+          sessionsKnown: state.sessionsKnown,
+          now: state.now
+        })
+      : null
+  const plan = planningStep?.type === 'start' || planningStep?.type === 'type' ? planningStep : null
 
   // Fixes (#88): the head cannot merge, because its checks failed (with the
   // project's Checks gate on, #197) or it conflicts with the default branch.
@@ -234,8 +288,8 @@ export function decideTeam(state: TeamState): TeamDecision {
   // request. Only once every agent at review has given its verdict on the
   // head last handed over and none of them is at work: the team shares one
   // checkout, in turns. With nobody at review, at once (#198). Never while an
-  // agent at the after step works (#217). After the round limit, nothing more
-  // is handed off.
+  // agent at the after step works (#217). At the round limit, nothing more is
+  // handed off until a planning round is over (#207).
   let checksLimit = false
   const head = state.head
   /** The head commit the latest pr-opened or pr-updated report named. */
@@ -353,10 +407,21 @@ export function decideTeam(state: TeamState): TeamDecision {
     after = { agentIds: filersToStart.map((agent) => agent.id), pr }
   }
 
-  if (!attention && roundLimit) {
+  if (!attention && roundLimit && !planning) {
     attention = {
       kind: 'round-limit',
-      message: `Changes were requested ${changesRequested} times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.`
+      message: `Changes were requested ${limitCount} times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.`
+    }
+  }
+  // The planning round waits for the agent at before, whose session stopped
+  // or is gone: Restart brings it back (#207).
+  if (!attention && (planningStep?.type === 'stopped' || planningStep?.type === 'gone')) {
+    attention = {
+      kind: 'session-stopped',
+      message:
+        planningStep.type === 'stopped'
+          ? `The planning round waits for the ${planningStep.role}, but its session is stopped. Restart it to go on.`
+          : `The planning round waits for the ${planningStep.role}, but its session is gone. Restart it to start it again.`
     }
   }
   if (!attention && checksLimit) {
@@ -379,5 +444,5 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
-  return { start, after, deliver, lookUpPullRequest, attention, reported: pr ?? null }
+  return { start, after, deliver, lookUpPullRequest, attention, reported: pr ?? null, plan }
 }

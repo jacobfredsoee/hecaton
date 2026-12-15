@@ -98,8 +98,9 @@ If it fails, it says what to fix. Fix it and run it again.
 
 6. When the worker has pushed new commits, the app types this line to you:
    "The worker pushed new commits to PR #{{pr}}. Review the new head." Then
-   start again at step 1, on the new head. After {{maxRounds}} rounds of
-   requested changes the app sends no more hand-offs and asks the human.
+   read the issue again, with its comments, since it may have been clarified
+   since: `gh issue view {{issueNumber}} --repo {{repo}} --comments`. Start
+   again at step 1, on the new head. {{roundLimit}}
 
 ## Rules
 

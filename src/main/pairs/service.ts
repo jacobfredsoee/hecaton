@@ -10,6 +10,8 @@
 // move on, or leave the queue, as those blockers close or lose their pair
 // (#117). A team that clarifies its issue (#206) is one planner with no
 // checkout: it starts at once, and ends when its planner reports `planned`.
+// At the round limit, a team that builds brings its planner in for a planning
+// round (#207), when the project has a role at the before step on.
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
@@ -58,7 +60,7 @@ import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
-import { clarifyAssignment, defaultAssignment, startingRoles } from './assignment'
+import { clarifyAssignment, clarifyRole, defaultAssignment, startingRoles } from './assignment'
 import { decideClarify } from './clarify'
 import {
   decide,
@@ -84,6 +86,7 @@ import {
   type PullRequestFact,
   type PullRequestHead,
   type ReviewIdentity,
+  type TeamDecision,
   type TeamState
 } from './team'
 
@@ -861,6 +864,7 @@ export class PairService {
             branch,
             report,
             maxRounds: project.settings.maxRounds,
+            planning: clarifyRole(roles, project.settings.rolesOn) !== null,
             reviewed
           }),
           chooseSkills(roleFile, project.settings),
@@ -1150,6 +1154,31 @@ export class PairService {
       }
     }
 
+    // A planning round at the round limit (#207). A start that fails is
+    // tried again after a minute, as for the agents at review.
+    if (decision.plan) {
+      const key = `${record.id} planning`
+      const failedAt = this.startFailedAt.get(key)
+      if (
+        decision.plan.type === 'type' ||
+        failedAt === undefined ||
+        now - failedAt >= START_RETRY_MS
+      ) {
+        try {
+          await this.startPlanning(projectId, project, record, store, decision.plan)
+          this.startFailedAt.delete(key)
+        } catch (error) {
+          this.startFailedAt.set(key, now)
+          attention = {
+            kind: 'start-failed',
+            message: `Could not start the planning round: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+          }
+        }
+      } else {
+        attention = store.get(record.id)?.attention ?? attention
+      }
+    }
+
     for (const handoff of decision.deliver) {
       const key = `${record.id} ${handoff.source}>${handoff.to}`
       if (this.typed.has(key)) continue
@@ -1295,7 +1324,8 @@ export class PairService {
       }),
       events: state.events,
       maxRounds: state.maxRounds,
-      now
+      now,
+      beforeStepOn: state.beforeStepOn
     })
   }
 
@@ -1347,11 +1377,15 @@ export class PairService {
     if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
     // A planner alone on its issue has no checkout or pull request (#206).
     if (isClarify(record) || !record.branch || !record.slot) {
-      return this.restartPlanner(projectId, project, record, agent, roleFile, store)
+      return this.restartPlanner(projectId, project, record, agent, roleFile, store, null)
     }
     const log = this.options.paths.eventLog(projectId, record.id)
     const state = await this.teamState(projectId, project, record, record.branch, now)
     const pr = decideTeam(state).reported
+    // A planner brought into the team at its round limit (#207) has no checkout of its own either.
+    if (roleFile.step === 'before') {
+      return this.restartPlanner(projectId, project, record, agent, roleFile, store, pr)
+    }
     const context = {
       issue: {
         key: record.issueKey,
@@ -1372,7 +1406,8 @@ export class PairService {
         role: agent.role,
         token: agent.token
       }),
-      maxRounds: project.settings.maxRounds
+      maxRounds: project.settings.maxRounds,
+      planning: state.beforeStepOn
     }
     // By step (#198): an agent at review gets the reviewer's values, an agent
     // at after the librarian's (#217), every other the worker's, told who
@@ -1443,9 +1478,9 @@ export class PairService {
   }
 
   /**
-   * Starts a removed planner again, in a team that clarifies its issue
-   * (#206): with its brief for the issue, as filled in now, and a kickoff to
-   * go on clarifying it.
+   * Starts a removed planner again: in a team that clarifies its issue
+   * (#206), with a kickoff to go on clarifying it, and in a team that builds
+   * it (#207), with the kickoff of any agent started again there.
    */
   private async restartPlanner(
     projectId: string,
@@ -1453,8 +1488,42 @@ export class PairService {
     record: PairRecord,
     agent: PairRecord['agents'][number],
     roleFile: LoadedRole,
-    store: PairStore
+    store: PairStore,
+    pr: number | null
   ): Promise<RestartResult> {
+    const kickoff = isClarify(record)
+      ? clarifyRestartKickoff(record.issueKey)
+      : restartKickoff(record.issueKey, pr)
+    const sessionId = await this.startPlannerSession(
+      projectId,
+      project,
+      record,
+      agent,
+      roleFile,
+      store,
+      kickoff
+    )
+    const log = this.options.paths.eventLog(projectId, record.id)
+    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
+    this.options.onChange(projectId)
+    return { restarted: true, how: 'started' }
+  }
+
+  /**
+   * Starts the session of a team's agent at the before step, with this first
+   * prompt (#206, #207): its brief for the issue, as filled in now, in the
+   * project's base folder. It reads the repo's own folder, never a checkout.
+   * Keeps the session on the agent in the team's record.
+   */
+  private async startPlannerSession(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    agent: PairRecord['agents'][number],
+    roleFile: LoadedRole,
+    store: PairStore,
+    kickoff: string
+  ): Promise<string> {
     const now = (this.options.now ?? Date.now)()
     const log = this.options.paths.eventLog(projectId, record.id)
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
@@ -1485,7 +1554,7 @@ export class PairService {
     const sessionId = await this.options.runner.start({
       name: agent.sessionName,
       cwd: project.baseFolder,
-      kickoff: clarifyRestartKickoff(record.issueKey),
+      kickoff,
       ...roleStartOptions({
         briefFile,
         skillsDir: this.options.skillsDir,
@@ -1501,9 +1570,100 @@ export class PairService {
         candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now } : candidate
       )
     })
-    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
+    return sessionId
+  }
+
+  /**
+   * Begins a planning round in a running team (#207), as decidePlanning
+   * says: starts the team's agent at the before step with the reason's first
+   * prompt, adding the role at before the project has on to the team when it
+   * has none, or types the reason's line into the idle one it has. Then
+   * writes `planning-started`, so the round begins once, also across a
+   * restart of the app. The event is stamped with the time before the start
+   * or the line, so every report of the round comes after it.
+   */
+  private async startPlanning(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    plan: NonNullable<TeamDecision['plan']>
+  ): Promise<void> {
+    // In case writing the event fails: in this run of the app, never twice.
+    const key = `${record.id} ${plan.source}>planning`
+    if (this.typed.has(key)) return
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const details = {
+      reason: plan.reason.kind,
+      source: plan.source,
+      pr: plan.reason.pr,
+      rounds: plan.reason.rounds
+    }
+    const begun = new Date((this.options.now ?? Date.now)())
+    if (plan.type === 'type') {
+      const result = await this.options.typer.typeWhenIdle(
+        plan.sessionId,
+        plan.line,
+        project.baseFolder
+      )
+      if (result !== 'typed') return
+      this.typed.add(key)
+      await appendAppEvent(
+        log,
+        'planning-started',
+        { ...details, agent: plan.agentId },
+        () => begun
+      )
+      this.options.onChange(projectId)
+      return
+    }
+
+    const roles = this.options.roles()
+    let current = store.get(record.id) ?? record
+    let agent = current.agents.find((candidate) => candidate.id === plan.agentId)
+    if (!agent) {
+      const role = clarifyAssignment({
+        roles,
+        rolesOn: project.settings.rolesOn,
+        roleModels: project.settings.roleModels,
+        roleEfforts: project.settings.roleEfforts
+      })?.roles[0]
+      if (!role) throw new Error('no role in this project plans issues')
+      const part = repoPart(
+        projectId,
+        record.repo.name,
+        project.repos.map((candidate) => candidate.name)
+      )
+      agent = {
+        id: agentId(role.role, 1),
+        role: role.role,
+        model: role.model,
+        effort: role.effort,
+        sessionName: pairSessionName(projectId, part, record.issueNumber, role.role),
+        sessionId: null,
+        startedAt: null,
+        token: newToken()
+      }
+      current = { ...current, agents: [...current.agents, agent] }
+      // Saved before its session starts, so its reports are checked against it.
+      await store.put(current)
+      this.options.onChange(projectId)
+    }
+    const name = agent.role
+    const roleFile = roles.find((candidate) => candidate.name === name)
+    if (!roleFile) throw new Error(`the role ${name} is not loaded`)
+    await this.startPlannerSession(
+      projectId,
+      project,
+      current,
+      agent,
+      roleFile,
+      store,
+      plan.kickoff
+    )
+    this.typed.add(key)
+    await appendAppEvent(log, 'planning-started', { ...details, agent: agent.id }, () => begun)
     this.options.onChange(projectId)
-    return { restarted: true, how: 'started' }
   }
 
   /**
@@ -1796,7 +1956,10 @@ export class PairService {
       defaultBranch: record.repo.defaultBranch,
       head: this.merges.get(`${projectId} ${record.id}`)?.head ?? null,
       // Read on every run, so a switch applies at once, also to a running pair (#197).
-      gateSwitches: project.settings.gates
+      gateSwitches: project.settings.gates,
+      issueKey: record.issueKey,
+      // As the project has it now: switching it on at the round limit starts the round (#207).
+      beforeStepOn: clarifyRole(roles, project.settings.rolesOn) !== null
     }
   }
 
@@ -2055,6 +2218,7 @@ export class PairService {
           branch: record.branch,
           report,
           maxRounds: project.settings.maxRounds,
+          planning: clarifyRole(this.options.roles(), project.settings.rolesOn) !== null,
           pr: start.pr,
           verdict:
             review.kind === 'review-account'
@@ -2142,6 +2306,7 @@ export class PairService {
           branch: record.branch,
           report,
           maxRounds: project.settings.maxRounds,
+          planning: state.beforeStepOn,
           pr: start.pr,
           reviewed,
           log,

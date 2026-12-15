@@ -380,6 +380,10 @@ void app.whenReady().then(async () => {
           endedAt: pair.endedAt,
           events: follower.events(projectId, pair.id),
           maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
+          // As the project has it now, like the reconciler (#207).
+          beforeStepOn:
+            clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !==
+            null,
           attention: pair.attention,
           merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
           autoMerge: pair.autoMerge,

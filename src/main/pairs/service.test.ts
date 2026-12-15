@@ -2950,3 +2950,194 @@ describe('PairService.clarify (#206)', () => {
     expect((await service.records('p'))[0]?.status).toBe('stopped')
   })
 })
+
+describe('PairService: a planning round at the round limit (#207)', () => {
+  const KICKOFF =
+    'Changes were requested 1 time on pull request #12 for issue o/app#3. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.'
+  const REPLAN =
+    'The planner updated issue o/app#3. Read it again, then the latest review on PR #12, and continue.'
+
+  beforeEach(() => {
+    settings.maxRounds = 1
+    settings.rolesOn = { planner: true }
+  })
+
+  const record = async () => (await service.records('p'))[0]
+  const sessionOf = async (agentId: string) =>
+    (await record())?.agents.find((agent) => agent.id === agentId)?.sessionId ?? ''
+  const planningStarted = async () =>
+    (await events('pair-1')).filter((event) => event.line.type === 'planning-started')
+
+  /** A pair whose reviewer requested changes once, the most the project allows. */
+  async function atLimit(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await record())?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('worker-1', 'waiting')
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    await report('reviewer-1', 'waiting')
+    runner.update(await sessionOf('worker-1'), { status: 'idle' })
+    runner.update(await sessionOf('reviewer-1'), { status: 'idle' })
+  }
+
+  it('adds the planner to the team and starts it with its brief, and hands the verdict to nobody', async () => {
+    await atLimit()
+    await service.reconcile('p')
+
+    const team = await record()
+    expect(team?.attention).toBeNull()
+    expect(team?.agents.map(({ id, role, sessionName }) => ({ id, role, sessionName }))).toEqual([
+      { id: 'worker-1', role: 'worker', sessionName: 'hecaton-p-3-worker' },
+      { id: 'reviewer-1', role: 'reviewer', sessionName: 'hecaton-p-3-reviewer' },
+      { id: 'planner-1', role: 'planner', sessionName: 'hecaton-p-3-planner' }
+    ])
+    const planner = team?.agents[2]
+    expect(planner?.token).toMatch(/^[0-9a-f]{32}$/)
+    expect(planner).toMatchObject({ startedAt: clock, sessionId: expect.any(String) })
+    expect(runner.started[2]).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      cwd: repo.path,
+      kickoff: KICKOFF,
+      allowedTools: [`Bash(node ${SCRIPT} *)`],
+      skillsDir: SKILLS
+    })
+    // Its brief for the issue (#205), which reads the repo's own folder.
+    const brief = readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')
+    expect(brief).toContain('# You are the planner')
+    expect(brief).toContain('## At the round limit')
+    expect(brief).toContain(`--agent planner-1 --role planner --token ${planner?.token}`)
+    expect(brief).toContain(`- The repo's folder: \`${repo.path}\`. Read it only.`)
+    expect((await planningStarted()).map((event) => event.line)).toMatchObject([
+      { by: 'app', reason: 'round-limit', agent: 'planner-1', pr: 12, rounds: 1 }
+    ])
+    // The verdict that reached the limit is not handed to the worker.
+    expect(typed).toEqual([])
+
+    // Begun once, also when it is idle again.
+    runner.update(planner?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(3)
+    expect(typed).toEqual([])
+    expect(await planningStarted()).toHaveLength(1)
+  })
+
+  it("tells the worker once when the planner is done, and the worker's push reaches the reviewer", async () => {
+    await atLimit()
+    await service.reconcile('p')
+    await report('planner-1', 'planning')
+    await report('planner-1', 'needs-you', { question: 'Which colour?' })
+    await report('planner-1', 'planning')
+    await report('planner-1', 'planned')
+    await service.reconcile('p')
+    const worker = await sessionOf('worker-1')
+    expect(typed).toEqual([{ sessionId: worker, line: REPLAN }])
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
+    ).toMatchObject([{ line: { to: 'worker-1', text: REPLAN } }])
+
+    runner.update(worker, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toHaveLength(1)
+
+    await report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' })
+    await service.reconcile('p')
+    expect(typed[1]).toEqual({
+      sessionId: await sessionOf('reviewer-1'),
+      line: 'The worker pushed new commits to PR #12. Review the new head.'
+    })
+  })
+
+  it('brings the same planner back with a line when the limit is reached again', async () => {
+    await atLimit()
+    await service.reconcile('p')
+    await report('planner-1', 'planned')
+    await service.reconcile('p')
+    await report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'bbb2222' })
+    const planner = await sessionOf('planner-1')
+    runner.update(planner, { status: 'idle' })
+    runner.update(await sessionOf('worker-1'), { status: 'idle' })
+    await service.reconcile('p')
+
+    expect(runner.started).toHaveLength(3)
+    expect(typed.at(-1)).toEqual({
+      sessionId: planner,
+      line: 'Changes were requested 1 more time on PR #12. Read the issue and the pull request again, and settle it with the human.'
+    })
+    expect(await planningStarted()).toHaveLength(2)
+    await service.reconcile('p')
+    expect(typed.filter((entry) => entry.sessionId === planner)).toHaveLength(1)
+  })
+
+  it('says so when the planner cannot be started, and tries again after a minute', async () => {
+    await atLimit()
+    runner.untrusted.add(repo.path)
+    await service.reconcile('p')
+    expect((await record())?.attention).toEqual({
+      kind: 'start-failed',
+      message: `Could not start the planning round: ${new WorkspaceNotTrustedError(repo.path).message}. Trying again in a minute.`
+    })
+    expect(await planningStarted()).toEqual([])
+
+    runner.untrusted.clear()
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started.map((started) => started.name)).not.toContain('hecaton-p-3-planner')
+    expect((await record())?.attention?.kind).toBe('start-failed')
+
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started.at(-1)).toMatchObject({ name: 'hecaton-p-3-planner', kickoff: KICKOFF })
+    // The agent added before the failed start is the one started: the team has one planner.
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual([
+      'worker-1',
+      'reviewer-1',
+      'planner-1'
+    ])
+    expect((await record())?.attention).toBeNull()
+  })
+
+  it('marks the pair at the round limit, as before, with the planner off', async () => {
+    settings.rolesOn = {}
+    await atLimit()
+    await service.reconcile('p')
+    expect((await record())?.attention?.kind).toBe('round-limit')
+    expect((await record())?.agents).toHaveLength(2)
+    expect(runner.started).toHaveLength(2)
+  })
+
+  it('tells the worker and the reviewer in their briefs what the round limit does in the project', async () => {
+    await atLimit()
+    const flat = (agentId: string) =>
+      readFileSync(paths.briefFile('p', 'pair-1', agentId), 'utf8').replace(/\s+/g, ' ')
+    for (const agentId of ['worker-1', 'reviewer-1']) {
+      expect(flat(agentId)).toContain(
+        'After 1 rounds of requested changes the app starts a planning round with the human.'
+      )
+    }
+  })
+
+  it('starts a removed planner again with its brief and the kickoff of the team', async () => {
+    await atLimit()
+    await service.reconcile('p')
+    const planner = await sessionOf('planner-1')
+    await runner.remove(planner)
+    clock += 60_000
+    expect(await service.restart('p', 'pair-1', 'planner-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      cwd: repo.path,
+      kickoff:
+        'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.'
+    })
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')).toContain(
+      '# You are the planner'
+    )
+    expect(await sessionOf('planner-1')).not.toBe(planner)
+  })
+})
