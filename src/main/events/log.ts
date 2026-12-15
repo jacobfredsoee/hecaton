@@ -8,7 +8,7 @@ import { z } from 'zod'
 import {
   AGENT_EVENT_TYPES,
   APP_EVENT_TYPES,
-  REVIEW_EVENT_TYPES,
+  ONLY_AT_STEP,
   type AgentEventLine,
   type AppEventLine,
   type AppEventType
@@ -21,7 +21,10 @@ export interface TeamAgents {
   [agentId: string]: {
     role: string
     token: string
-    /** This agent's role's step (a role fact). Only an agent at review may report a verdict (#198). */
+    /**
+     * This agent's role's step (a role fact). Only an agent at review may
+     * report a verdict (#198), and only one at before that it planned (#205).
+     */
     step: Step | null
   }
 }
@@ -84,7 +87,8 @@ function checkAgentLine(
   if (!agent) return 'unknown-agent'
   if (agent.token !== token) return 'wrong-token'
   if (agent.role !== line.role) return 'wrong-role'
-  if (REVIEW_EVENT_TYPES.includes(line.type) && agent.step !== 'review') return 'not-allowed'
+  const step = ONLY_AT_STEP[line.type]
+  if (step !== undefined && agent.step !== step) return 'not-allowed'
   return null
 }
 

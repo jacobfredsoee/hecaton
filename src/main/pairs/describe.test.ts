@@ -108,6 +108,32 @@ describe('describePair', () => {
     expect(d.timeline.at(-1)).toMatchObject({ agent: 'reviewer-1', text: 'approved' })
   })
 
+  it('says a planner is working while it plans, and words its reports on the timeline (#205)', () => {
+    const planner: DescribeAgent[] = [
+      { id: 'planner-1', role: 'planner', step: 'before', startedAt: STARTED, session: idle }
+    ]
+    const events = [report('planner-1', 'planning')]
+    let d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d.agents.map((agent) => agent.label)).toEqual(['working'])
+
+    events.push(report('planner-1', 'needs-you', { question: 'Archive or delete?' }))
+    d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d).toMatchObject({
+      phase: 'needs you',
+      question: { agent: 'planner-1', text: 'Archive or delete?' }
+    })
+
+    events.push(report('planner-1', 'planning'), report('planner-1', 'planned'))
+    d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
+    expect(d.question).toBeNull()
+    expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      ['planner-1', 'is planning'],
+      ['planner-1', 'asks: Archive or delete?'],
+      ['planner-1', 'is planning'],
+      ['planner-1', 'updated the issue']
+    ])
+  })
+
   it('shows the question when an agent needs you', () => {
     const d = describePair({
       now: NOW,
