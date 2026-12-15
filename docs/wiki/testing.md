@@ -67,10 +67,14 @@ are the only gate. How each kind of test works is in section 19 of
 
 - **Check a failing test against `main` before you treat it as yours.** With
   no CI, a test that breaks on `main` stays red until someone runs the checks,
-  and then it fails the pre-PR checks of every pull request. Run it alone on
-  `origin/main`, in a scratch worktree of its own:
-  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. Then
-  look for an open issue that names it before you file one.
+  and then it fails the pre-PR checks of every pull request. First look under
+  Known debt below and in the open issues for the test's file name: a known
+  red test is there. If it is not, run it alone on `origin/main`, in a
+  scratch worktree of its own:
+  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. A
+  worker cannot make that worktree, since its brief makes every folder but
+  its checkout read-only (`resources/roles/worker.md`), so for a worker the
+  look comes first.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`

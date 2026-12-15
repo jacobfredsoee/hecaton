@@ -30,7 +30,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
 | Pre-PR checks | The checks in `CLAUDE.md` that run before every push. With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
-| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
+| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. A team's agent gets its brief as a file: see [[agent-start]]. |
+| Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[agent-start]]. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
 | Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
 | Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. It is designed but not built yet: it comes with #211. |
