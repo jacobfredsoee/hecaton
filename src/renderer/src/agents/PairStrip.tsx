@@ -28,7 +28,7 @@ function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
       Stuck: nobody has acted on it since{' '}
       {since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. {stuck.label}:{' '}
       {stuck.reason}
-      {stuck.gate === 'main-healthy' ? ' No agent in the pair can fix it.' : null}
+      {stuck.gate === 'main-healthy' ? ' No agent in the team can fix it.' : null}
       {stuck.link ? (
         <>
           {' '}
@@ -46,7 +46,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   const { description } = pair
   const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
   return (
-    <section className="pair-strip" aria-label="Pair status">
+    <section className="pair-strip" aria-label="Team status">
       {stuck ? <StuckLine stuck={stuck} /> : null}
       {pair.attention ? (
         <p className="pair-question" role="alert">

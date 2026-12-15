@@ -1031,7 +1031,7 @@ export class AgentService {
     const pairAgent = this.pairAgentOf(projectId, session.id)
     if (pairAgent) {
       const restart = this.options.restartPairAgentOnModel
-      if (!restart) throw new Error('Changing the model of a pair agent is not available.')
+      if (!restart) throw new Error("Changing the model of a team's agent is not available.")
       const result = await restart(projectId, pairAgent.pairId, pairAgent.agentId, choice)
       if (result.result === 'not-idle') return null
       if (result.result === 'refused') throw new Error(result.reason)

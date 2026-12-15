@@ -31,10 +31,10 @@ export function projectActivity(view: AgentsView): ProjectActivity {
   }
 }
 
-/** What the icon says: "2 pairs running, 1 agent working". Empty when nothing runs. */
+/** What the icon says: "2 teams running, 1 agent working". Empty when nothing runs. */
 export function activityLabel(pairs: number, working: number): string {
   const parts: string[] = []
-  if (pairs > 0) parts.push(`${pairs} ${pairs === 1 ? 'pair' : 'pairs'} running`)
+  if (pairs > 0) parts.push(`${pairs} ${pairs === 1 ? 'team' : 'teams'} running`)
   if (working > 0) parts.push(`${working} ${working === 1 ? 'agent' : 'agents'} working`)
   else if (pairs > 0) parts.push('all agents waiting')
   return parts.join(', ')

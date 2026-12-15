@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { createRepo } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -43,7 +43,7 @@ test('shows a running pair on its project tab while another project is selected'
     await expect(settings).toHaveCount(0)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -116,8 +116,8 @@ test('shows a running pair on its project tab while another project is selected'
     await expect(shopTab).toHaveAttribute('aria-selected', 'true')
     await expect(shopTab.getByRole('img')).toHaveCount(0)
     const icon = workTab.getByRole('img', { name: /running/ })
-    await expect(icon).toHaveAccessibleName('1 pair running, 1 agent working', SLOW)
-    await expect(icon).toHaveAttribute('title', '1 pair running, 1 agent working')
+    await expect(icon).toHaveAccessibleName('1 team running, 1 agent working', SLOW)
+    await expect(icon).toHaveAttribute('title', '1 team running, 1 agent working')
     await expect(icon).toHaveAttribute('data-state', 'working')
     await moves(icon, 'activity-turn')
 
@@ -132,11 +132,11 @@ test('shows a running pair on its project tab while another project is selected'
     scenario.updateSession(sessionOf('worker-1'), { status: 'idle', state: 'done' })
     await expect.poll(() => record().agents.length, SLOW).toBe(2)
     await expect.poll(() => sessionOf('reviewer-1'), SLOW).toBeTruthy()
-    await expect(icon).toHaveAccessibleName('1 pair running, 1 agent working', SLOW)
+    await expect(icon).toHaveAccessibleName('1 team running, 1 agent working', SLOW)
 
     // Everyone waits: the icon stands still.
     scenario.updateSession(sessionOf('reviewer-1'), { status: 'idle', state: 'done' })
-    await expect(icon).toHaveAccessibleName('1 pair running, all agents waiting', SLOW)
+    await expect(icon).toHaveAccessibleName('1 team running, all agents waiting', SLOW)
     await expect(icon).toHaveAttribute('data-state', 'waiting')
     await moves(icon, 'none')
 

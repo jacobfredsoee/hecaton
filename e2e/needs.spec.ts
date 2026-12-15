@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
@@ -41,7 +41,7 @@ test('notifies once when an agent needs you, shows the three badges, and clears 
     const recorded = await recordNotifications(app)
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     const worker = pair.getByRole('button', { name: /^Worker/ })
     await expect(worker).toBeVisible()
 

@@ -89,7 +89,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             kind: 'session-gone',
             sessionId,
             title: `${heading}: the ${agent.role} session is gone`,
-            body: 'It was removed or has died. Stop the pair, or start the issue again.'
+            body: 'It was removed or has died. Stop the team, or start the issue again.'
           })
         }
       }
@@ -202,7 +202,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         kind: 'main-failed',
         sessionId: null,
         title: `${projectName}: ${repo} cannot merge`,
-        body: `${reason} It holds back ${held.join(', ')}, and no agent in a pair can fix it.`
+        body: `${reason} It holds back ${held.join(', ')}, and no agent in a team can fix it.`
       })
     }
   }

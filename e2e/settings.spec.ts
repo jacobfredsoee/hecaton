@@ -61,13 +61,13 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await expect(dialog.getByLabel('Hidden labels (comma-separated)')).toHaveValue('')
 
     // A wrong value is refused next to its field, and nothing is saved.
-    await dialog.getByLabel('Pairs at once').fill('12')
+    await dialog.getByLabel('Teams at once').fill('12')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog.getByRole('alert')).toHaveText(
-      'Pairs at once must be a whole number from 1 to 8.'
+      'Teams at once must be a whole number from 1 to 8.'
     )
 
-    await dialog.getByLabel('Pairs at once').fill('2')
+    await dialog.getByLabel('Teams at once').fill('2')
     await dialog.getByLabel('Maximum review rounds').fill('5')
     await dialog.getByLabel('Merge method').selectOption('rebase')
     await dialog.getByLabel('Auto-merge by default').check()
@@ -94,7 +94,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     const second = await launchApp({ scenario, userDataDir: first.userDataDir })
     await second.page.getByRole('button', { name: 'Settings', exact: true }).click()
     const again = second.page.getByRole('dialog', { name: 'Project settings' })
-    await expect(again.getByLabel('Pairs at once')).toHaveValue('2')
+    await expect(again.getByLabel('Teams at once')).toHaveValue('2')
     await expect(again.getByLabel('Maximum review rounds')).toHaveValue('5')
     await expect(again.getByLabel('Merge method')).toHaveValue('rebase')
     await expect(again.getByLabel('Auto-merge by default')).toBeChecked()

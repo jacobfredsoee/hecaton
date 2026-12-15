@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { FakeRule } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 import { github, script, SHA1, type GitHub } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -31,13 +31,10 @@ const APPROVED = [
 
 /** Both badges and the strip under the terminal say the same words. */
 async function expectWords(page: Page, words: string): Promise<void> {
-  const pair = page.getByRole('region', { name: 'Pair on #3' })
+  const pair = teamBlock(page, 3)
   await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText(words, SLOW)
   await expect(pair.getByRole('button', { name: /^Reviewer/ })).toContainText(words, SLOW)
-  await expect(page.getByRole('region', { name: 'Pair status' }).locator('.pair-phase')).toHaveText(
-    `#3: ${words}`,
-    SLOW
-  )
+  await expect(teamStrip(page).locator('.pair-phase')).toHaveText(`#3: ${words}`, SLOW)
 }
 
 test('an approved pair waits for its checks, then is ready to merge and needs you', async () => {
@@ -49,7 +46,7 @@ test('an approved pair waits for its checks, then is ready to merge and needs yo
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     const worker = pair.getByRole('button', { name: /^Worker/ })
     await worker.click()
 
@@ -78,8 +75,7 @@ test('an approved pair with auto-merge on says merging once its gates open', asy
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    await page
-      .getByRole('region', { name: 'Pair on #3' })
+    await teamBlock(page, 3)
       .getByRole('button', { name: /^Worker/ })
       .click()
     // The switch follows the main process, so it is checked once the pair says so.
@@ -94,10 +90,7 @@ test('an approved pair with auto-merge on says merging once its gates open', asy
     // Merging needs nothing from you.
     await expect(page.getByRole('tab', { selected: true }).getByLabel(/need you/)).toHaveCount(0)
 
-    await expect(page.getByRole('region', { name: 'Pair status' })).toContainText(
-      'PR #12 is merged.',
-      SLOW
-    )
+    await expect(teamStrip(page)).toContainText('PR #12 is merged.', SLOW)
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     await app.close()

@@ -316,7 +316,7 @@ void app.whenReady().then(async () => {
     whenUnblocked: (projectId, issueKey, openBlockers) =>
       services.pairs
         ? services.pairs.whenUnblockedRefusal(projectId, issueKey, openBlockers)
-        : 'Pairs are not ready yet.',
+        : 'Teams are not ready yet.',
     onChange: (view) => {
       emitEvent('issues.changed', view)
       // Blockers may have closed: the merge gates, and auto-merge, look again.
@@ -348,7 +348,7 @@ void app.whenReady().then(async () => {
     restartPairAgentOnModel: (projectId, pairId, agentId, choice): Promise<ModelRestart> =>
       services.pairs
         ? services.pairs.restartOnModel(projectId, pairId, agentId, choice)
-        : Promise.resolve({ result: 'refused', reason: 'Pairs are not ready yet.' }),
+        : Promise.resolve({ result: 'refused', reason: 'Teams are not ready yet.' }),
     onChange: (view) => {
       emitEvent('agents.changed', view)
       updateBadges()
@@ -481,7 +481,7 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => clearInterval(badgesTimer))
 
   let listedFor = ''
-  /** Each project's "Pairs at once", so a raised cap starts queued pairs at once (#100). */
+  /** Each project's "Teams at once", so a raised cap starts queued pairs at once (#100). */
   const caps = new Map<string, number>()
   const store = new ProjectStore(userDataPaths().projectsFile, {
     // Every role a project has on is in its agent bar (#201).

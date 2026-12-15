@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -16,7 +16,7 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -78,7 +78,7 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     ])
 
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     const merge = strip.getByRole('button', { name: 'Merge' })
     await expect(merge).toBeDisabled(SLOW)
     await expect(strip).toContainText('Not ready: Approved')

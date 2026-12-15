@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
@@ -13,7 +13,7 @@ test('shows where a pair stands as its agents report, with the real report comma
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     // The pair's log and the worker's token, as the worker's brief has them.
@@ -37,7 +37,7 @@ test('shows where a pair stands as its agents report, with the real report comma
         token
       ])
 
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip).toContainText('#3: implementing')
     await expect(strip).toContainText('round 1 of 3')
     // A busy session is shown as working, whatever it reported (#88). This

@@ -108,7 +108,7 @@ export function decide(state: ReconcileState): Action[] {
   for (const { requestId, pairId } of state.stops) {
     const pair = state.pairs.find((candidate) => candidate.id === pairId)
     if (!pair || !ACTIVE.includes(pair.status)) {
-      actions.push({ type: 'refuse-stop', requestId, pairId, reason: 'This pair is not running.' })
+      actions.push({ type: 'refuse-stop', requestId, pairId, reason: 'This team is not running.' })
     } else {
       stopping.add(pairId)
       actions.push({ type: 'stop-pair', requestId, pairId })
@@ -119,7 +119,7 @@ export function decide(state: ReconcileState): Action[] {
   for (const { requestId, pairId } of state.removes) {
     const pair = state.pairs.find((candidate) => candidate.id === pairId)
     if (!pair || !removable(pair) || removing.has(pairId)) {
-      actions.push({ type: 'refuse-remove', requestId, pairId, reason: 'This pair is not queued.' })
+      actions.push({ type: 'refuse-remove', requestId, pairId, reason: 'This team is not queued.' })
     } else {
       removing.add(pairId)
       actions.push({ type: 'remove-pair', requestId, pairId })
@@ -207,7 +207,7 @@ export function decide(state: ReconcileState): Action[] {
       continue
     }
     if (busy.has(issueKey)) {
-      refuse(`A pair is already working on ${issueKey}.`)
+      refuse(`A team is already working on ${issueKey}.`)
       continue
     }
     if (queued.has(issueKey) || waitingFor.has(issueKey)) {
@@ -307,7 +307,7 @@ export function waitingFate(
     const one = alone.length === 1
     return {
       fate: 'leave',
-      reason: `${joinAnd(refs)} ${one ? 'is' : 'are'} still open, but no pair works on ${one ? 'it' : 'them'}.`
+      reason: `${joinAnd(refs)} ${one ? 'is' : 'are'} still open, but no team works on ${one ? 'it' : 'them'}.`
     }
   }
   return { fate: 'wait', waitsFor: [...issue.openBlockers] }

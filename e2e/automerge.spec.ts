@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup } from './pair-setup'
+import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -91,7 +91,7 @@ test('merges an approved, green pull request with no click', async () => {
     await addProject(app, page, work)
     await autoMergeByDefault(page)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report } = reporter(userDataDir)
     scenario.setRules('gh', githubRules(scenario, record().branch))
@@ -102,7 +102,7 @@ test('merges an approved, green pull request with no click', async () => {
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', HEAD)
 
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     expect(record().status).not.toBe('running')
@@ -130,7 +130,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
       .getByRole('dialog', { name: 'Start #4 anyway' })
       .getByRole('button', { name: 'Start anyway' })
       .click()
-    const pair = page.getByRole('region', { name: 'Pair on #4' })
+    const pair = teamBlock(page, 4)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report } = reporter(userDataDir)
     const rules = githubRules(scenario, record().branch)
@@ -165,10 +165,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
       .getByRole('region', { name: 'Issues' })
       .getByRole('button', { name: 'Refresh' })
       .click()
-    await expect(page.getByRole('region', { name: 'Pair status' })).toContainText(
-      'PR #12 is merged.',
-      SLOW
-    )
+    await expect(teamStrip(page)).toContainText('PR #12 is merged.', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', {

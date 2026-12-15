@@ -121,7 +121,7 @@ describe('decide: starting', () => {
         type: 'refuse-start',
         requestId: 'a',
         issueKey: 'o/app#1',
-        reason: 'A pair is already working on o/app#1.'
+        reason: 'A team is already working on o/app#1.'
       }
     ])
   })
@@ -375,7 +375,7 @@ describe('decide: stopping', () => {
         })
       )
     ).toEqual([
-      { type: 'refuse-stop', requestId: 's', pairId: 'pair-1', reason: 'This pair is not running.' }
+      { type: 'refuse-stop', requestId: 's', pairId: 'pair-1', reason: 'This team is not running.' }
     ])
   })
 })
@@ -428,19 +428,19 @@ describe('decide: removing a queued pair (#100)', () => {
         type: 'refuse-remove',
         requestId: 'r',
         pairId: 'pair-1',
-        reason: 'This pair is not queued.'
+        reason: 'This team is not queued.'
       },
       {
         type: 'refuse-remove',
         requestId: 's',
         pairId: 'pair-2',
-        reason: 'This pair is not queued.'
+        reason: 'This team is not queued.'
       },
       {
         type: 'refuse-remove',
         requestId: 't',
         pairId: 'pair-9',
-        reason: 'This pair is not queued.'
+        reason: 'This team is not queued.'
       }
     ])
   })
@@ -792,7 +792,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-2',
         issueKey: 'o/app#2',
-        reason: '#5 is still open, but no pair works on it.'
+        reason: '#5 is still open, but no team works on it.'
       }
     ])
   })
@@ -818,7 +818,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-2',
         issueKey: 'o/app#2',
-        reason: '#1 is still open, but no pair works on it.'
+        reason: '#1 is still open, but no team works on it.'
       }
     ])
   })
@@ -856,7 +856,7 @@ describe('decide: a waiting pair (#117)', () => {
           type: 'leave-queue',
           pairId: 'pair-2',
           issueKey: 'o/app#2',
-          reason: '#1 is still open, but no pair works on it.'
+          reason: '#1 is still open, but no team works on it.'
         }
       ])
     }
@@ -892,7 +892,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-3',
         issueKey: 'o/app#3',
-        reason: '#2 is still open, but no pair works on it.'
+        reason: '#2 is still open, but no team works on it.'
       }
     ])
   })
@@ -910,7 +910,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-2',
         issueKey: 'o/app#2',
-        reason: '#1 is still open, but no pair works on it.'
+        reason: '#1 is still open, but no team works on it.'
       }
     ])
     // The next run, with #2 gone from the queue, sends #3 after it.
@@ -924,7 +924,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-3',
         issueKey: 'o/app#3',
-        reason: '#2 is still open, but no pair works on it.'
+        reason: '#2 is still open, but no team works on it.'
       }
     ])
   })
@@ -936,7 +936,7 @@ describe('decide: a waiting pair (#117)', () => {
         type: 'leave-queue',
         pairId: 'pair-2',
         issueKey: 'o/app#2',
-        reason: '#1 is still open, but no pair works on it.'
+        reason: '#1 is still open, but no team works on it.'
       },
       {
         type: 'refuse-start',
@@ -1013,7 +1013,7 @@ describe('waiting for blockers (#117)', () => {
     expect(waitingFate(pair, ready, worked)).toEqual({ fate: 'move-on' })
     expect(waitingFate(pair, blockedBy('o/app#3', 'o/app#4'), worked)).toEqual({
       fate: 'leave',
-      reason: '#3 and #4 are still open, but no pair works on them.'
+      reason: '#3 and #4 are still open, but no team works on them.'
     })
     expect(waitingFate(pair, undefined, worked)).toEqual({
       fate: 'leave',

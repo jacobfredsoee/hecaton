@@ -70,7 +70,7 @@ describe('describePair', () => {
     })
     expect(description.agents.map((agent) => agent.label)).toEqual(['working', 'not started'])
     expect(description.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
-      [null, 'Pair started'],
+      [null, 'Team started'],
       ['worker-1', 'started working']
     ])
   })

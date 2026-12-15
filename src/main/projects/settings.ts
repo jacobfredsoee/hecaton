@@ -72,7 +72,7 @@ export function checkSettings(
   const errorRoles: Partial<Record<SettingsField, string>> = {}
 
   if (!Number.isInteger(input.pairsAtOnce) || input.pairsAtOnce < 1 || input.pairsAtOnce > 8) {
-    errors.pairsAtOnce = 'Pairs at once must be a whole number from 1 to 8.'
+    errors.pairsAtOnce = 'Teams at once must be a whole number from 1 to 8.'
   }
   if (!Number.isInteger(input.maxRounds) || input.maxRounds < 1 || input.maxRounds > 10) {
     errors.maxRounds = 'Maximum review rounds must be a whole number from 1 to 10.'

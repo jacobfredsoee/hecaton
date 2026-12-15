@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { FakeCall } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, item, newChat, setup } from './pair-setup'
+import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
 
 /** The app's skills folder in a run from the source folder (design section 20). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
@@ -26,7 +26,7 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
 
     // A pair's worker: an agent with a role.
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     const worker = pair.getByRole('button', { name: /^Worker/ })
     // The folder is not taken for its prompt: the worker started on its kickoff.
     await expect(worker).toContainText('working')

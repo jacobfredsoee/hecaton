@@ -201,7 +201,7 @@ export function StartError({
       <p className="issue-note" role="status">
         {'waitsFor' in start.queued
           ? startsAfter(row.key, start.queued.waitsFor)
-          : `Queued, ${placeInLine(start.queued.place)}. It starts when a pair is free.`}
+          : `Queued, ${placeInLine(start.queued.place)}. It starts when a place is free.`}
       </p>
     )
   }

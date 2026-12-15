@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 import { github, script, SHA1, SHA2 } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -48,7 +48,7 @@ test('failed checks after an approval: the worker is told, fixes, and the review
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     const lines = () => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line])
@@ -64,7 +64,7 @@ test('failed checks after an approval: the worker is told, fixes, and the review
       ['reviewer', 'The worker pushed new commits to PR #12. Review the new head.'],
       ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.']
     ])
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     // Not a review round.
     await expect(strip).toContainText('round 1 of 3')
     await expect(strip.getByRole('button', { name: 'Merge' })).toBeEnabled(SLOW)

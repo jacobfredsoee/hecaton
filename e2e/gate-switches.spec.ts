@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup } from './pair-setup'
+import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -110,14 +110,14 @@ test('has a switch per gate, all on, and with Checks off merges a pull request w
       'Off: checks are not waited for. A conflict still stops the merge.'
     )
     await expect(gates).toContainText(
-      'Gate switches apply at once, also to pairs that are running.'
+      'Gate switches apply at once, also to teams that are running.'
     )
     await gates.getByRole('switch', { name: 'Checks' }).uncheck()
     await settings.getByRole('button', { name: 'Save' }).click()
     await expect(settings).toHaveCount(0)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report } = reporter(userDataDir)
     scenario.setRules(
@@ -129,7 +129,7 @@ test('has a switch per gate, all on, and with Checks off merges a pull request w
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', HEAD)
 
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     const merge = strip.getByRole('button', { name: 'Merge' })
     await expect(merge).toBeEnabled(SLOW)
     // Conflicts stands in for Checks, and the failed check is not shown.
@@ -168,7 +168,7 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
     await expect(settings).toHaveCount(0)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report, lines } = reporter(userDataDir)
     // The checks still run, so the merge waits for them and the strip can be read.
@@ -181,7 +181,7 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
     await expect(page.getByRole('checkbox', { name: 'Auto-merge' })).toBeChecked(SLOW)
 
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(gate(page, 'Checks')).toContainText('Still running: Checks.', SLOW)
     await expect(gate(page, 'Approved')).toHaveCount(0)
     await expect(strip).toContainText('Not ready: Checks')

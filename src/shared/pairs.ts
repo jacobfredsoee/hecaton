@@ -1,12 +1,13 @@
-// Pairs as the main process and the window both see them. In the beta a pair
-// is the only kind of team, so the window says "pair"; the record itself holds
-// a list of agents, not a worker and a reviewer.
+// Pairs as the main process and the window both see them. The code still calls
+// the agents on an issue a pair; they are a team of one to five roles (design
+// section 22), and every text the window shows says "team" (#199). The record
+// itself holds a list of agents, not a worker and a reviewer.
 
 import type { Effort } from './effort'
 import { issueRef } from './issues'
 
 /**
- * queued: waits for a place under "Pairs at once" (#100), or for its blockers
+ * queued: waits for a place under "Teams at once" (#100), or for its blockers
  * to close (#117). starting: being set up. running: working. failed: could not
  * start. stopped: stopped by you.
  */

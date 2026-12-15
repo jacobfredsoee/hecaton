@@ -5,7 +5,7 @@ import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, newChat, setup } from './pair-setup'
+import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
 function queuedPairs(page: Page) {
@@ -38,7 +38,7 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     await expect(item(page, 'Running', 'Mirror figure')).toContainText('Running')
 
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     const worker = pair.getByRole('button', { name: /^Worker/ })
     await expect(worker).toContainText('working')
     await worker.click()
@@ -71,16 +71,16 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     expect(git(work, 'branch', '--list', 'hecaton/6-*')).toBe('')
 
     await pair.getByRole('button', { name: 'Stop', exact: true }).click()
-    const confirm = pair.getByRole('dialog', { name: 'Stop the pair on #3' })
+    const confirm = pair.getByRole('dialog', { name: 'Stop the team on #3' })
     await expect(confirm).toContainText(
       'The branch hecaton/3-mirror-figure and any pull request are kept.'
     )
     await confirm.getByRole('button', { name: 'Stop' }).click()
-    await expect(page.getByRole('region', { name: 'Pair on #3' })).toHaveCount(0)
+    await expect(teamBlock(page, 3)).toHaveCount(0)
     await expect(item(page, 'Ready', 'Mirror figure')).toBeVisible()
 
     // The freed place goes to the queued issue: its worker is started by the fake claude.
-    const next = page.getByRole('region', { name: 'Pair on #6' })
+    const next = teamBlock(page, 6)
     await expect(next.getByRole('button', { name: /^Worker/ })).toContainText('working')
     await expect(item(page, 'Running', 'Check-in')).toContainText('Running')
     await expect(queued).toHaveCount(0)
@@ -115,7 +115,7 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
     const view = page.getByRole('region', { name: 'Issue', exact: true })
     await view.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(view.getByRole('status')).toHaveText(
-      'Queued, 1st in line. It starts when a pair is free.'
+      'Queued, 1st in line. It starts when a place is free.'
     )
     await expect(view).toContainText('Queued')
     await expect(item(page, 'Queued', 'Check-in')).toContainText('1st in line')
@@ -136,7 +136,7 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
     // Nothing was ever started for it, and the running pair goes on.
     expect(scenario.sessions()).toHaveLength(1)
     expect(git(work, 'branch', '--list', 'hecaton/6-*')).toBe('')
-    await expect(page.getByRole('region', { name: 'Pair on #3' })).toBeVisible()
+    await expect(teamBlock(page, 3)).toBeVisible()
     await app.close()
   } finally {
     base.cleanup()
@@ -156,7 +156,7 @@ test('starts a blocked issue with Start anyway, after naming its open blockers',
     await expect(confirm).toContainText('It is blocked by fredsoe-io/app#5, which is still open.')
     await confirm.getByRole('button', { name: 'Start anyway' }).click()
     await expect(item(page, 'Running', 'Detailed map')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Pair on #4' })).toBeVisible()
+    await expect(teamBlock(page, 4)).toBeVisible()
     await app.close()
   } finally {
     base.cleanup()
@@ -171,7 +171,7 @@ test('refuses to use a main checkout with uncommitted changes, and says why', as
     await addProject(app, page, work)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const settings = page.getByRole('dialog', { name: 'Project settings' })
-    await settings.getByLabel('Let the first pair use the main checkout').check()
+    await settings.getByLabel('Let the first team use the main checkout').check()
     await settings.getByRole('button', { name: 'Save' }).click()
     await expect(settings).toHaveCount(0)
 
@@ -197,7 +197,7 @@ test('draws each pair as a block with the line of an issue row under it, and its
     await addProject(app, page, work)
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const settings = page.getByRole('dialog', { name: 'Project settings' })
-    await settings.getByLabel('Pairs at once').fill('2')
+    await settings.getByLabel('Teams at once').fill('2')
     await settings.getByRole('button', { name: 'Save' }).click()
     await expect(settings).toHaveCount(0)
 
@@ -208,8 +208,8 @@ test('draws each pair as a block with the line of an issue row under it, and its
     await expect(item(page, 'Running', 'Check-in')).toBeVisible()
     await item(page, 'Ready', 'Map data').getByRole('button', { name: 'Start' }).click()
     await expect(item(page, 'Queued', 'Map data')).toContainText('1st in line')
-    const first = page.getByRole('region', { name: 'Pair on #3' })
-    const second = page.getByRole('region', { name: 'Pair on #6' })
+    const first = teamBlock(page, 3)
+    const second = teamBlock(page, 6)
     await expect(first.getByRole('button', { name: /^Worker/ })).toContainText('working')
     await expect(second.getByRole('button', { name: /^Worker/ })).toContainText('working')
 
@@ -305,7 +305,7 @@ test("starts each agent's row with its small emblem, and keeps the row in the pa
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pane = page.getByRole('region', { name: 'Agents', exact: true })
-    const pair = pane.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(pane, 3)
     // The emblem adds no words: each row's name still starts with its role.
     const worker = pair.getByRole('button', { name: /^Worker/ })
     const reviewer = pair.getByRole('button', { name: /^Reviewer/ })

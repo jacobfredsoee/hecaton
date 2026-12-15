@@ -230,7 +230,7 @@ function DoneGroup({
 
 /**
  * A failing default branch that holds pairs back (#88), said once for the
- * project per failed run: no agent in a pair can fix it.
+ * project per failed run: no agent in a team can fix it.
  */
 function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | null {
   const failures = new Map<
@@ -258,7 +258,7 @@ function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | nul
       {[...failures].map(([key, failure]) => (
         <p key={key} className="agents-error" role="alert">
           {failure.repo}: {failure.reason} It holds back {failure.held.join(', ')}, and no agent in
-          a pair can fix it.
+          a team can fix it.
           {failure.link ? (
             <>
               {' '}
@@ -307,7 +307,7 @@ function PairGroup({
     else setProblem(result.value.reason ?? null)
   }
   return (
-    <section className="pair-group" aria-label={`Pair on #${pair.issueNumber}`}>
+    <section className="pair-group" aria-label={`Team on #${pair.issueNumber}`}>
       <div className="pair-heading">
         <span className="pair-title">
           <span className="pair-number">#{pair.issueNumber}</span> {pair.title}
@@ -328,10 +328,10 @@ function PairGroup({
         <div
           className="confirm-inline"
           role="dialog"
-          aria-label={`Stop the pair on #${pair.issueNumber}`}
+          aria-label={`Stop the team on #${pair.issueNumber}`}
         >
           <p>
-            Stop the pair on #{pair.issueNumber}? Its sessions stop.
+            Stop the team on #{pair.issueNumber}? Its sessions stop.
             {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
             kept. Changes not committed in its worktree are discarded when the worktree is used
             again.
@@ -418,7 +418,7 @@ function QueuedPairs({
       <h3 id="queued-pairs-heading" className="queued-pairs-title">
         Queued
       </h3>
-      <ul className="agent-list" aria-label="Queued pairs">
+      <ul className="agent-list" aria-label="Queued teams">
         {queued.map((pair) => (
           <QueuedPair key={pair.pairId} projectId={projectId} pair={pair} />
         ))}

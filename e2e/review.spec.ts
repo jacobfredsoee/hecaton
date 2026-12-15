@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
@@ -16,7 +16,7 @@ test('starts the reviewer on the reported pull request and hands off between the
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -111,7 +111,7 @@ test('starts the reviewer on the reported pull request and hands off between the
       ])
 
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip).toContainText('round 2 of 3')
     await expect(strip.getByRole('list', { name: 'Timeline' })).toContainText('Hand-off delivered')
     await app.close()

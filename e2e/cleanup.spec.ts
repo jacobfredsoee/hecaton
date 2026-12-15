@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup } from './pair-setup'
+import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
@@ -24,7 +24,7 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = page.getByRole('region', { name: 'Pair on #3' })
+    const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
@@ -92,7 +92,7 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     report(0, 'worker-1', 'pr-opened', '--pr', '12', '--sha', head)
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     report(0, 'reviewer-1', 'verdict', '--verdict', 'approve', '--sha', head)
-    const strip = page.getByRole('region', { name: 'Pair status' })
+    const strip = teamStrip(page)
     await expect(strip.getByRole('button', { name: 'Merge' })).toBeEnabled(SLOW)
     await strip.getByRole('button', { name: 'Merge' }).click()
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
@@ -116,7 +116,7 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
 
     // Another pair in the same repo: its Main healthy gate is closed.
     await item(page, 'Ready', 'Check-in').getByRole('button', { name: 'Start' }).click()
-    const second = page.getByRole('region', { name: 'Pair on #6' })
+    const second = teamBlock(page, 6)
     await second.getByRole('button', { name: /^Worker/ }).click()
     report(1, 'worker-1', 'pr-opened', '--pr', '13', '--sha', 'abc1234')
     await expect(gate(page, 'Main healthy')).toHaveText(

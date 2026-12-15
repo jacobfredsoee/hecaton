@@ -334,7 +334,7 @@ describe('PairService: the queue (#100)', () => {
     expect(service.view('p').pairs.find((pair) => pair.id === 'pair-2')?.place).toBeNull()
   })
 
-  it('starts as many as now fit when "Pairs at once" is raised, oldest first', async () => {
+  it('starts as many as now fit when "Teams at once" is raised, oldest first', async () => {
     await service.start('p', 'o/app#1')
     await service.start('p', 'o/app#2')
     await service.start('p', 'o/app#3')
@@ -417,7 +417,7 @@ describe('PairService: the queue (#100)', () => {
     expect(await service.remove('p', 'pair-2')).toEqual({ removed: true })
     expect(await service.remove('p', 'pair-1')).toEqual({
       removed: false,
-      reason: 'This pair is not queued.'
+      reason: 'This team is not queued.'
     })
     expect((await service.records('p')).map((pair) => pair.id)).toEqual(['pair-1', 'pair-3'])
     expect(service.view('p').pairs.find((pair) => pair.id === 'pair-3')?.place).toBe(1)
@@ -547,13 +547,13 @@ describe('PairService: Start when unblocked (#117)', () => {
       {
         id: 'pair-2',
         status: 'failed',
-        error: '#1 is still open, but no pair works on it.',
+        error: '#1 is still open, but no team works on it.',
         waitsFor: null
       },
       {
         id: 'pair-3',
         status: 'failed',
-        error: '#2 is still open, but no pair works on it.',
+        error: '#2 is still open, but no team works on it.',
         waitsFor: null
       }
     ])
@@ -606,7 +606,7 @@ describe('PairService.stop', () => {
   it('refuses to stop a pair that is not running', async () => {
     expect(await service.stop('p', 'pair-9')).toEqual({
       stopped: false,
-      reason: 'This pair is not running.'
+      reason: 'This team is not running.'
     })
   })
 
@@ -1045,11 +1045,11 @@ describe('PairService.merge', () => {
     await service.stop('p', 'pair-1')
     expect(await service.merge('p', 'pair-1')).toEqual({
       merged: false,
-      reason: 'This pair is not running.'
+      reason: 'This team is not running.'
     })
     expect(await service.merge('p', 'pair-9')).toEqual({
       merged: false,
-      reason: 'This pair is not running.'
+      reason: 'This team is not running.'
     })
   })
 })
@@ -1159,7 +1159,7 @@ describe('PairService: after a merge', () => {
     await service.reconcile('p')
     expect((await service.records('p')).find((pair) => pair.id === 'pair-2')).toMatchObject({
       status: 'failed',
-      error: '#3 is still open, but no pair works on it.'
+      error: '#3 is still open, but no team works on it.'
     })
   })
 
@@ -1920,7 +1920,7 @@ describe('PairService.restart', () => {
     await service.stop('p', 'pair-1')
     expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
       restarted: false,
-      reason: 'This pair is not running.'
+      reason: 'This team is not running.'
     })
     expect(runner.started).toHaveLength(2)
   })
