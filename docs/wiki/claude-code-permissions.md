@@ -22,7 +22,8 @@ are listed there.
 
 - `src/main/events/command.ts`: the allow rules. `reportAllowRule`,
   `requestAllowRule`, `teamStatusAllowRule` and `chatNameAllowRule` are each
-  `Bash(<program> *)`; `folderReadRule` is `Read(//<folder>/**)`.
+  `Bash(<program> *)`, written once in `allowRule` ([[agent-commands]]);
+  `folderReadRule` is `Read(//<folder>/**)`.
 - `src/main/pairs/service.ts`: `allowedTools`, the rules a team's agent starts
   with: the report command and its messages folder always, the request command
   at the lead step, the status command when its brief has it.
