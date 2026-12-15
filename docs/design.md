@@ -1721,12 +1721,14 @@ sign-off, marked `role=worker`, has the first four parts.
   that requests changes has none. Debt and nits go under its "Debt and nits"
   and are not listed as findings; a verdict that requests changes leaves them
   out until the sign-off. A finding about the wiki or the docs never requests
-  changes, also one that the change made untrue (#290, decision 37): it goes
-  under "Wiki errors" in its sign-off, the librarian fixes it before the
-  merge, and a verdict that requests changes for something else leaves it out
-  until the sign-off. Only when the issue is itself about the wiki or the
-  docs are they the worker's, as the worker's section says, and the filing
-  bar applies to them as usual. Approving the same pull request again after a
+  changes of the worker, also one that the change made untrue (#290, decision
+  37): it goes under "Wiki errors" in its sign-off, the librarian fixes it
+  before the merge, and a verdict that requests changes for something else
+  leaves it out until the sign-off. Only when the issue is itself about the
+  wiki or the docs are they the worker's, as the worker's section says, and
+  the filing bar applies to them as usual. On a head the librarian pushed
+  they are the librarian's work, and a finding about them requests changes as
+  usual. Approving the same pull request again after a
   later push by the worker, its new sign-off says only what is new since its
   last one, or "Nothing." Its section also says what to do with a head the
   librarian pushed (#217): told "The librarian pushed new commits to PR
