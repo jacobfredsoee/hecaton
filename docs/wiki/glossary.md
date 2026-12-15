@@ -11,6 +11,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | --- | --- |
 | Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
+| Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
@@ -29,9 +30,10 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per team where agents and the app record what happened. |
+| Status file | A team's `status.json` in its folder: where its issue stands, written by the app for the status command. See [[status-command]]. |
 | Hand-off | A fixed line the app types into an idle session to tell its agent to act: a pull request was opened or updated, a verdict was posted, the head cannot merge (failed checks, a conflict), a request brought the agent back, or its question was answered. The line carries no text written by another agent (decision 19). |
 | Gate | A condition that must hold before a merge. |
-| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). |
+| Gate switch | A project's setting that turns one merge gate on or off (#197, decision 29). See [[project-settings]]. |
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |

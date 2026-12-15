@@ -1,0 +1,88 @@
+---
+title: Restart and reload
+summary: What the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
+updated: 2026-12-15
+---
+
+## What it does
+
+**After a restart** nothing is lost. Quitting the app stops no session: it
+ends only the terminals attached to them. When it starts again, the app loads
+the projects and team records ([[data-on-disk]]), lists the sessions, reads
+each team's event log from the start, and the reconciler goes on where it
+stopped: a hand-off that has a `handoff-delivered` event is not delivered
+again. The terminals attach again when an agent's project is selected.
+
+**After a reload of the window** (View > Reload) the window's xterms are gone,
+but the terminals and their programs are not, and a program is not told to
+draw again. So the main process keeps each terminal's latest output, and a
+new xterm draws it first (#118). A program that printed once and never draws
+again still shows what it printed.
+
+## Where the code is
+
+- `src/main/ipc/index.ts`: `sendEventsOnceLoaded` holds the events for the
+  window while its page loads, and before the window exists (#92).
+- `src/main/sessions/terminals.ts`: `TerminalManager`, the open terminals.
+  `replay(id)` gives a new xterm the latest output with its size;
+  `pageLoading()` marks a reload.
+- `src/main/sessions/history.ts`: `OutputHistory`, the output kept per
+  terminal, `KEEP_CHARS` and `LASTING_MODES`. Pure.
+- `src/main/sessions/agents.ts`: attaches a terminal to each session of the
+  selected project.
+- `src/renderer/src/terminals/registry.ts`: makes each xterm, asks for its
+  replay, and sends its size.
+- `src/renderer/src/terminals/writer.ts`: `OutputWriter` writes the replay
+  and the live output into an xterm, nothing twice (#118, #127). Pure.
+- `src/renderer/src/terminals/early.ts`: `EarlyOutput`, output for a terminal
+  that has no xterm yet, and `MAX_ENDED`. Pure.
+- Tests: `e2e/recover.spec.ts`, `e2e/reload.spec.ts`,
+  `e2e/early-output.spec.ts`, and the unit tests beside each file above.
+
+## How it works
+
+**Output before the window is ready.** A terminal attached at start can print
+before the window has loaded. The main process holds its events until the
+page has loaded, then sends them in order, so the first output is kept (#92).
+The window keeps each terminal's output until it has made that terminal's
+xterm, then writes it there. A terminal whose command ended meanwhile keeps
+its output too, followed by its exit line, for the 20 most recently ended
+terminals that have no xterm yet (#97).
+
+**The replay (#118).** Each terminal keeps at least the last half a MiB of
+characters it printed. What is kept starts at a line or an escape sequence,
+never inside one. Before it go the modes the program set in output no longer
+kept, such as bracketed paste, the alternate screen and mouse reports, so
+keys and pastes still reach the program as it expects. A new xterm asks for
+the replay and writes it first.
+
+- Each `terminal.data` event carries its offset: where its output starts in
+  everything the terminal printed. So output that is in the replay and also
+  comes as an event, such as output held while the page loaded, is written
+  once.
+- A terminal that is not on screen takes the size its program was last
+  given, so the replay draws as the program drew it.
+
+**Answers are not sent twice (#127).** A program asks its terminal questions,
+such as Claude Code's device attributes query when it starts, and xterm
+answers each one it writes. So the replay also says how far the output
+already went into an xterm: from the replay a page's xterm asked for, until
+that page starts loading again. A new xterm drops its answers to what it
+writes up to there, since the old one answered that, and a stale answer can
+read as a key. What no xterm had yet is answered: a terminal attached before
+the window first loads gets its answers from the first xterm, and so does
+output held while a reloaded page loads.
+
+## Decisions
+
+Nothing yet.
+
+## Gotchas
+
+- A reload keeps no development terminal tab: those live in the window only.
+- A terminal's size is not changed by a reload, which is why a program is
+  not told to draw again, and why the replay is needed.
+
+## Known debt
+
+Nothing yet.

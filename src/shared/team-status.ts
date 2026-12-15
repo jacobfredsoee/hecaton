@@ -1,5 +1,5 @@
-// A team's status file and how the status command prints it (#210, design
-// sections 6 and 12). The app writes the file from what the window shows for
+// A team's status file and how the status command prints it (#210,
+// docs/wiki/status-command.md, and design section 12). The app writes the file from what the window shows for
 // the team; the command reads it, checks it and prints it as plain text. Pure,
 // so the command bundles it and every rule is unit tested without Electron.
 
