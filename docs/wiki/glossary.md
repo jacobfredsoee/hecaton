@@ -18,7 +18,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the worker, the reviewer, the planner and the librarian; the taskmaster comes with #211. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
-| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[testing]]. |
+| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[test-helpers]]. |
 | Session | One Claude Code background session, started and owned by the app. |
 | Unlisted session | An agent's session that the app started, by its id, and that the session list does not have. The list includes stopped sessions, so the session was removed, has died, or was started a moment ago. See [[agent-session-state]]. |
 | Grace | How long an unlisted session counts as just started: `UNLISTED_GRACE_MS`, 45 seconds from its start. `pastGrace` says when it is over. See [[agent-session-state]]. |
@@ -46,7 +46,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. A team's agent gets its brief as a file: see [[agent-start]]. |
 | Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[agent-start]]. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). |
-| Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. |
+| Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. Not a numbered step of a brief, such as step 7 of the librarian's brief, which is one item under its `## Steps` heading ([[roles]]). |
 | Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. It is designed but not built yet: it comes with #211. |
 | Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
 | Librarian | The role that keeps the wiki. |
