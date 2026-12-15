@@ -41,13 +41,14 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its row.
 - [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
-- [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
+- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, and the layout of a role's brief.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
-- [[testing]]: the three kinds of tests, who runs the pre-PR checks and which files they read, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
+- [[testing]]: the three kinds of tests, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red `main` from your own failure.
+- [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, and how a test reads a shipped skill or one step of a brief.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, where the helpers the specs share are, why a test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.

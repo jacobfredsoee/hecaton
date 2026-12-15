@@ -147,6 +147,11 @@ line, with "The trial merge could not be done:" and why.
 
 ## Gotchas
 
+- The app installs nothing in a slot and links nothing into it. Installed
+  dependencies, such as this repo's `node_modules`, are the worktree's own
+  folder, made by whoever installs them there and kept across teams like every
+  ignored file. So `npm ci` in a slot, which deletes `node_modules` first,
+  touches no other checkout.
 - `continued` means the branch exists, not that it has work: a team stopped
   before its first commit leaves a branch at the default branch's tip, and the
   next start still says it "already has work".

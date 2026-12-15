@@ -86,7 +86,7 @@ its line.
 | 16 | The usage bar | `usage-bar.md` | Not moved yet (#275) |
 | [17](#17-notifications) | All of it | `notifications.md` | Not moved yet (#275) |
 | [18](#18-security) | All of it | [`security.md`](wiki/security.md) | Moved (#267) |
-| [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md) | Moved (#267) |
+| [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), its helpers in [`test-helpers.md`](wiki/test-helpers.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md) | Moved (#267) |
 | [20](#20-stack-and-tooling) | All of it | [`stack-and-tooling.md`](wiki/stack-and-tooling.md) | Moved (#267) |
 | [21](#21-after-the-beta) | All of it | Not the wiki: each item not built is an issue labelled `idea` | Moved (#267) |
 | [22](#22-the-roles-round) | The five roles, the path | `path.md` | Not moved yet (#276) |
@@ -2971,7 +2971,8 @@ Moved to [`docs/wiki/security.md`](wiki/security.md).
 
 ## 19. Testing
 
-Moved to two pages of the wiki: [`testing.md`](wiki/testing.md) and
+Moved to three pages of the wiki: [`testing.md`](wiki/testing.md),
+[`test-helpers.md`](wiki/test-helpers.md) and
 [`end-to-end-tests.md`](wiki/end-to-end-tests.md).
 
 ## 20. Stack and tooling
