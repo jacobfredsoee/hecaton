@@ -71,8 +71,9 @@ are the only gate. How each kind of test works is in section 19 of
   right to do that ([`docs/design.md`](../design.md#16-the-window), section
   16), and whether it happens depends on the window's height. Ruled out:
   checking that exactly the same rows are in view, which passed on one Mac and
-  failed on another; and setting the window's size, since macOS can still
-  shrink it to fit the screen.
+  failed on another; and pinning the test to one window size, since the
+  comment on #280 asks for a check that gives the same result on any screen,
+  without depending on how many rows fit.
 
 ## Gotchas
 
@@ -104,15 +105,16 @@ are the only gate. How each kind of test works is in section 19 of
   If your branch changed `package.json`, run `npm ci` after each restore.
 - **The window in an end-to-end test may not be 1400 x 900.** The app asks
   for that size (`createMainWindow` in `src/main/window.ts`), and macOS
-  shrinks a window that does not fit the work area of the screen it opens on,
-  even one a test never shows. So a test that
-  counts how many rows or lines fit, or which ones are in view, can pass on
-  one Mac and fail on another, or on the same Mac with another display as the
-  main one (#280). Check where the elements you care about are instead, as the
-  Done test in `e2e/agents-scroll.spec.ts` does (see Decisions). Or set a size
-  that fits any screen with `setSize` before you measure, as the second test
-  in that file does (1200 x 560) and `e2e/agent-bar.spec.ts` does (the
-  window's minimum size).
+  shrinks a window created taller than the work area of the screen it opens
+  on, even one a test never shows. So a test that counts how many rows or
+  lines fit, or which ones are in view, can pass on one Mac and fail on
+  another, or on the same Mac with another display as the main one (#280).
+  Check where the elements you care about are instead, as the Done test in
+  `e2e/agents-scroll.spec.ts` does (see Decisions). Or set the size with
+  `setSize` before you measure, as the second test in that file does
+  (1200 x 560) and `e2e/agent-bar.spec.ts` does (the window's minimum size).
+  On the hidden window of a test, macOS keeps a size set this way, even one
+  past the work area: checked with Electron 45.7.0 on 2026-12-15 (#296).
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
