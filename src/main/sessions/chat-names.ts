@@ -16,8 +16,8 @@ export const CHAT_KEY = /^[0-9a-f]{32}$/
 
 /**
  * A new chat's brief, given with `--append-system-prompt-file`, so it is not
- * part of the conversation (design section 4). `command` is the chat-name
- * command line for this chat, without the name.
+ * part of the conversation (see docs/wiki/claude-code-models-and-effort.md).
+ * `command` is the chat-name command line for this chat, without the name.
  */
 export function chatBrief(command: string): string {
   return [

@@ -17,6 +17,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Session | One Claude Code background session, started and owned by the app. |
+| Session marker | An environment variable that marks a process as running inside a Claude Code session, such as `CLAUDECODE` or any `CLAUDE_CODE_*`. The app removes them before it runs `claude`. See [[claude-code-sessions]]. |
+| Hand check | A check of how the real Claude Code behaves, made by hand with throwaway `hecaton-probe-*` sessions, as `CLAUDE.md` says. What it finds goes on the `claude-code-*` page it belongs to, with the Claude Code version and the date. |
 | Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
 | Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |

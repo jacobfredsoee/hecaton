@@ -27,3 +27,9 @@ truth for it until its part has moved. Its top says where each section goes.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
 - [[testing]]: where the tests and their helpers are, and how to tell a red `main` from your own failure.
+- [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
+- [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
+- [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
+- [[claude-code-status-line]]: what was checked by hand about the status line command, its JSON and the rate limits.
+- [[claude-code-permissions]]: what was checked by hand about permission prompts: `--allowed-tools`, hand-offs typed by the app, a request on standard input and Read rules.
+- [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`.

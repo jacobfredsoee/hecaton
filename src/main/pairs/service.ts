@@ -194,7 +194,7 @@ export interface PairServiceOptions {
    * issue, so the issue list is fetched again at once.
    */
   onPlanned?(projectId: string): void
-  /** Attaches to a stopped session, which resumes it (design section 4). */
+  /** Attaches to a stopped session, which resumes it (see docs/wiki/claude-code-sessions.md). */
   resume?(projectId: string, sessionId: string): Promise<void>
   /** The events read so far from a pair's log. */
   events(projectId: string, pairId: string): TeamEvent[]

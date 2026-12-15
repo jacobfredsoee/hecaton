@@ -127,9 +127,9 @@ function fakeDefaults(dir, program, args) {
       fs.writeSync(1, 'fake interactive claude\n')
       process.exit(0)
     }
-    // Like the real prompt (design section 4): Enter takes the default, "No,
-    // exit". Typing "yes" trusts the folder, and claude then goes on as an
-    // interactive session instead of exiting.
+    // Like the real prompt (see docs/wiki/claude-code-sessions.md): Enter
+    // takes the default, "No, exit". Typing "yes" trusts the folder, and claude
+    // then goes on as an interactive session instead of exiting.
     fs.writeSync(
       1,
       `Do you trust the files in ${process.cwd()}? Type yes to trust it. Enter means No, exit.\n`
@@ -184,7 +184,7 @@ function fakeSessions(dir, args) {
     const session = store.sessions.find((candidate) => candidate.id === args[1])
     if (!session) fail(`No background session ${args[1]}`)
     if (session.status === undefined) {
-      // Attaching resumes a stopped session (design section 4).
+      // Attaching resumes a stopped session (see docs/wiki/claude-code-sessions.md).
       session.status = 'idle'
       session.state = 'done'
       save()
@@ -264,7 +264,7 @@ function fakeSessions(dir, args) {
       model: option('--model') ?? null,
       effort: option('--effort') ?? null,
       resumed: option('--resume') ?? null,
-      // Without a prompt a session waits idle (design section 4).
+      // Without a prompt a session waits idle (see docs/wiki/claude-code-sessions.md).
       status: prompt ? 'busy' : 'idle',
       state: prompt ? 'working' : 'blocked'
     })

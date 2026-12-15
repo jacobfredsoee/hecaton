@@ -1,8 +1,8 @@
 // The skills that ship with the app (decision 40, design section 13). They
 // live in resources/skills/, which is one Claude Code plugin named `hecaton`,
 // and are loaded into the app's own sessions with a role through --plugin-dir
-// (design sections 4 and 9). Nothing is copied into ~/.claude, so your other
-// sessions never see them.
+// (design section 9, and docs/wiki/claude-code-plugins.md). Nothing is copied
+// into ~/.claude, so your other sessions never see them.
 
 import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -12,7 +12,8 @@ import type { StartOptions } from '../sessions/runner'
 /**
  * How a role's `skills` names a skill that ships with the app, and the name
  * Claude Code gives it inside a session: the plugin's name, a colon, and the
- * skill's folder, such as `hecaton:skill-check` (design section 4).
+ * skill's folder, such as `hecaton:skill-check` (see
+ * docs/wiki/claude-code-plugins.md).
  */
 export const SHIPPED_PREFIX = 'hecaton:'
 

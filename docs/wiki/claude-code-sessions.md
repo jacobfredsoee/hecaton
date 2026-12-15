@@ -1,0 +1,194 @@
+---
+title: Claude Code sessions
+summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
+updated: 2026-12-15
+---
+
+## What it does
+
+Every agent and chat in the app is a Claude Code background session: the app
+starts it with `claude --bg`, follows it with `claude agents --json`, shows it
+with `claude attach`, and stops and removes it with `claude stop` and
+`claude rm`. This page holds what was checked by hand against the real Claude
+Code about those sessions. What the app builds on it is in
+[`docs/design.md`](../design.md#9-sessions), section 9, until #268 moves it.
+
+The hand checks are on six pages: this one, [[claude-code-terminal]],
+[[claude-code-models-and-effort]], [[claude-code-status-line]],
+[[claude-code-permissions]] and [[claude-code-plugins]]. A new hand check
+records what it found on the page it belongs to, with the Claude Code version
+and the date, as `CLAUDE.md` says under "Checking against the real Claude
+Code".
+
+## Where the code is
+
+- `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
+  `SessionRunner` that runs `claude`: `start` (`claude --bg`, its command line
+  from `startArgs`), `list` (`claude agents --json --all`), `stop`, `remove`
+  (`claude rm`) and `attachCommand` (`claude attach`).
+- `src/main/sessions/parse.ts`: `parseStartOutput`, `parseNotTrusted` and
+  `parseAgentsJson` read what `claude` prints. `parse.test.ts` holds what
+  Claude Code 2.1.332 printed in the checks below.
+- `src/main/sessions/runner.ts`: `SessionInfo`, a session as the list gives
+  it; `SESSION_PREFIX`, `hecaton-`; `isSessionMarker` and `sessionEnv`, which
+  take the markers out of every `claude` the app runs.
+- `src/main/sessions/agents.ts`: `badgeFor` turns a session's values into the
+  word the window shows, unknown values as they are. `startInBaseFolder` opens
+  the interactive `claude` that asks you to trust a folder. `resumeSession`
+  attaches to a stopped session.
+- `src/main/pairs/describe.ts`: `UNLISTED_GRACE_MS`, how long a session just
+  started may be missing from the list.
+- `test/fakes/fake-program.cjs`: the fake `claude` of the tests, which copies
+  these behaviours.
+
+## How it works
+
+Each fact ends with the Claude Code version it was checked on, the date, and
+its issue. The checks ran on macOS, with throwaway `hecaton-probe-*` sessions,
+most of them in a trusted folder that is not a git repository.
+
+**Starting**
+
+- `claude --bg --name <name> "<prompt>"` starts a background session in the
+  current folder and prints `backgrounded · <id> · <name>`. `<id>` is 8 hex
+  characters. (2.1.332, 2026-12-11, #1)
+- The first `--bg` of a run prints `Starting background service…` before that
+  line. Every start then prints a few help lines (`claude agents`,
+  `claude attach <id>`, ...). (2.1.332, 2026-12-11, #7)
+- `--bg` needs no prompt. Without one it prints
+  `backgrounded · <id> · <name> (idle — send a prompt to start)`, and the
+  session reports `status: "idle"`, `state: "blocked"` until you type. The app
+  starts its chats this way. (2.1.332, 2026-12-11, #10)
+- A kickoff prompt of 8,072 characters on the command line works. (2.1.332,
+  2026-12-11, #7)
+- `--append-system-prompt-file` works together with `--bg`: a session whose
+  brief file held a marker word repeated it when asked, and the word was in no
+  prompt. (2.1.332, 2026-12-11, #7)
+- `--bg` works in a folder that is not a git repository. (2.1.332, 2026-12-11, #7)
+
+**Listing**
+
+- `claude agents --json` prints a JSON array, one object per session. A
+  background session has `id`, `name`, `kind` (`background`), `status`,
+  `state`, `sessionId`, `pid`, `cwd`, `startedAt`, and `waitingFor` when it
+  waits. `startedAt` is milliseconds since the epoch, and `sessionId` is a UUID
+  that starts with the id. Interactive sessions are listed too, with no `id`
+  and no `state`. (2.1.332, 2026-12-11, #1 and #7)
+- The values seen: working is `status: "busy"`; done with its turn is
+  `status: "idle"`, `state: "done"`; stopped on a permission prompt is
+  `status: "waiting"`, `state: "blocked"`,
+  `waitingFor: "permission prompt"`. (2.1.332, 2026-12-11, #1) A dialog open is
+  `waitingFor: "dialog open"`, see [[claude-code-models-and-effort]].
+- A stopped session is not in `claude agents --json`. With `--all` it is
+  listed with no `status` and `state: "done"`. (2.1.332, 2026-12-11, #7) One
+  stopped after a `/rename` was listed with `state: "stopped"`. (2.1.332,
+  2026-12-12, #115) The app tells a stopped session by its missing `status`,
+  so either value is fine.
+- A session just started can be listed for a moment with no `status`, so it
+  reads as stopped until the next poll. (2.1.332, 2026-12-11, #10)
+
+**Attaching, stopping and removing**
+
+- `claude attach <id>` run inside a pseudo-terminal shows the session's
+  screen. Killing the `claude attach` process leaves the session running.
+  (2.1.332, 2026-12-11, #1) What typing there does is on [[claude-code-terminal]].
+- `claude stop <id>` stops a session, keeps its conversation, and prints
+  `stopped <id>`. `claude rm <id>` removes it and prints `removed <id>`.
+  `claude logs <id>` prints its recent terminal output, escape codes included.
+  (2.1.332, 2026-12-11, #1 and #7)
+- `claude attach <id>` on a stopped session resumes it, with its conversation.
+  It keeps running after the attaching process ends. (2.1.332, 2026-12-11, #7)
+
+**After the app quits**
+
+- A chat started from the app, answered, and left running is listed again
+  after the app quits and starts, and its terminal attaches with the
+  conversation. (2.1.332, 2026-12-11, #10)
+- With the built app and a chat it started with no prompt: after the app quit,
+  the session stayed listed as `idle` with no terminal attached, checked every
+  minute for 10 minutes. No idle timeout stopped it in that time. Reopened, the
+  app listed the chat as idle and its terminal attached with the conversation.
+  (2.1.332, 2026-12-11, #24)
+
+**Names**
+
+- Typing `/rename probe-renamed` into a background session, through
+  `claude attach`, answers "Session renamed to: probe-renamed" and changes the
+  session's own name at once: `claude agents --json --all` lists it as
+  `probe-renamed`, and still does after `claude stop`. (2.1.332, 2026-12-12,
+  #115)
+- `claude agents --json` has no title or summary of a session. Every session
+  the app starts is given `--name`, so Claude Code has no other name for the
+  app to show instead of "Chat N". (2.1.332, 2026-12-12, #115)
+
+So the app renames a chat with **Rename**, which leaves the session's name
+alone: after a `/rename` a chat would no longer match
+`hecaton-<project>-chat-<n>` and would drop out of the app (design section 9).
+
+**The trust prompt**
+
+- In a folder that has never been trusted, `claude --bg` refuses and prints
+  ``Workspace not trusted. Run `claude` in <folder> once and accept the trust
+  prompt, then retry.`` (2.1.332, 2026-12-11, #1)
+- There the interactive `claude` asks the trust question, and "No, exit" is
+  chosen by default: Enter takes it and `claude` ends. Choosing "Yes, I trust
+  this folder" does not end it: `claude` goes on as an interactive session.
+  (2.1.332, 2026-12-11, #5 and #10)
+
+So the app does not wait for that `claude` to end: starting again tries once
+more, and closes its terminal once the session runs. If the prompt ends
+without trusting, the app tries once and then says so (design section 9).
+
+**The environment**
+
+- A `claude` started by an app that was itself launched from inside a Claude
+  Code session inherits that session's markers, such as
+  `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE`, and shows "Transcript saving
+  is off". An app started from the Dock does not have them. (2.1.332,
+  2026-12-11, #5)
+- The markers change between versions. Inside a session the environment held
+  `CLAUDECODE`, `CLAUDE_PID`, `AI_AGENT` and nine `CLAUDE_CODE_*` variables,
+  among them `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`, which the app's fixed list of
+  the time did not have. A background session also had `CLAUDE_JOB_DIR` and
+  `CLAUDE_EFFORT`. (2.1.332, 2026-12-12, #84)
+- A background session gets its environment from Claude Code's background
+  service, not from the `claude --bg` command: a variable set only on that
+  command (`HECATON_PROBE_VAR`) did not reach the session. Its commands saw
+  its own folder, `~/.claude/jobs/<id>`, as `CLAUDE_JOB_DIR`, and nothing was
+  written to the one set on the command. (2.1.332, 2026-12-12, #99)
+- A plain `claude` in a terminal, as the app runs it to ask you to trust a
+  folder, keeps an inherited `CLAUDE_JOB_DIR` and passes it to its commands
+  unchanged. They would see the host job's folder, which is deleted along with
+  the host job. Claude Code itself wrote nothing there in one turn. (2.1.332,
+  2026-12-12, #99)
+
+So the app removes the markers, matched by name, and `CLAUDE_JOB_DIR` before
+it runs `claude` (`sessionEnv`, design section 9). What `CLAUDE_EFFORT` does is
+on [[claude-code-models-and-effort]].
+
+## Decisions
+
+- 2026-12-11 (#7): the app lists sessions with `claude agents --json --all`,
+  so a stopped session, which attaching resumes, is told from one that is
+  gone. Ruled out: the plain list, where a stopped session vanishes as a
+  removed one does.
+
+## Gotchas
+
+- **Not verified:** whether a session that has an attached terminal is exempt
+  from the idle stop of unattached background sessions, after about an hour.
+  The 10-minute check above did not reach it. The first issue that depends on
+  it checks it.
+- **Not verified:** the full set of `status`, `state` and `waitingFor` values.
+  Unknown values must be shown as they are, never hidden: `parseAgentsJson`
+  keeps them and `badgeFor` shows them. The first issue that depends on it
+  checks it.
+- A session just started can read as stopped, or be missing, for a poll or
+  two. Do not take that as its end: the app waits `UNLISTED_GRACE_MS` before a
+  missing session counts as gone.
+- A start with `--resume` and flags is a copy: a new session with a new `id`.
+  See [[claude-code-models-and-effort]].
+
+## Known debt
+
+Nothing yet.
