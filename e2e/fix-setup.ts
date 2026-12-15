@@ -12,7 +12,7 @@ export const SHA2 = 'bbb2222222222222222222222222222222222222'
 export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
 
 export interface Step {
-  role: 'worker' | 'reviewer' | 'librarian'
+  role: 'worker' | 'reviewer' | 'librarian' | 'planner'
   on: string
   reports: string[][]
 }

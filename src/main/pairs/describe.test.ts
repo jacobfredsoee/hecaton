@@ -351,6 +351,116 @@ describe('describePair', () => {
     expect(d).toMatchObject({ phase: 'round limit', round: { current: 1, max: 1 } })
   })
 
+  describe('a planning round at the round limit (#207)', () => {
+    const team = (planner: Partial<DescribeAgent> | null = null): DescribeAgent[] => [
+      ...agents(),
+      ...(planner
+        ? [
+            {
+              id: 'planner-1',
+              role: 'planner',
+              step: 'before' as const,
+              startedAt: STARTED,
+              session: busy,
+              ...planner
+            }
+          ]
+        : [])
+    ]
+    const atLimit = (): TeamEvent[] => [
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'a' }),
+      report('worker-1', 'waiting'),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' }),
+      report('reviewer-1', 'waiting')
+    ]
+
+    it('shows the round limit with the planner off, as before', () => {
+      const d = describePair({ now: NOW, agents: team(), events: atLimit(), maxRounds: 1 })
+      expect(d).toMatchObject({ phase: 'round limit', label: 'round limit' })
+    })
+
+    it('is planning with the planner on, before its round has begun and while it runs', () => {
+      const events = atLimit()
+      let d = describePair({
+        now: NOW,
+        agents: team(),
+        events,
+        maxRounds: 1,
+        beforeStepOn: true
+      })
+      expect(d).toMatchObject({ phase: 'planning', label: 'planning', round: { current: 1 } })
+
+      events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+      events.push(report('planner-1', 'planning'))
+      // Begun, it runs on also with the planner switched off meanwhile.
+      for (const beforeStepOn of [true, false]) {
+        d = describePair({ now: NOW, agents: team({}), events, maxRounds: 1, beforeStepOn })
+        expect(d).toMatchObject({ phase: 'planning', label: 'planning' })
+      }
+      expect(d.timeline.map((entry) => entry.text)).toContain('Planning round started')
+    })
+
+    it('has the worker and the reviewer wait for the planner, while it plans and while it asks', () => {
+      const events = [
+        ...atLimit(),
+        app('planning-started', { reason: 'round-limit', agent: 'planner-1' }),
+        report('planner-1', 'planning')
+      ]
+      let d = describePair({ now: NOW, agents: team({}), events, maxRounds: 1 })
+      expect(d.agents.map((agent) => [agent.id, agent.label])).toEqual([
+        ['worker-1', 'waiting for planner'],
+        ['reviewer-1', 'waiting for planner'],
+        ['planner-1', 'working']
+      ])
+
+      events.push(report('planner-1', 'needs-you', { question: 'Which colour?' }))
+      d = describePair({ now: NOW, agents: team({ session: idle }), events, maxRounds: 1 })
+      expect(d).toMatchObject({
+        phase: 'needs you',
+        question: { agent: 'planner-1', text: 'Which colour?' }
+      })
+      expect(d.agents.map((agent) => agent.label)).toEqual([
+        'waiting for planner',
+        'waiting for planner',
+        'needs you'
+      ])
+    })
+
+    it('starts the count over at planned: round 1 again', () => {
+      const events = [
+        ...atLimit(),
+        app('planning-started', { reason: 'round-limit', agent: 'planner-1' }),
+        report('planner-1', 'planned'),
+        app('handoff-delivered', { source: 'planner-1 planned', to: 'worker-1' })
+      ]
+      const d = describePair({
+        now: NOW,
+        agents: team({ session: idle }),
+        events,
+        maxRounds: 1,
+        beforeStepOn: true
+      })
+      expect(d).toMatchObject({ phase: 'changes requested', round: { current: 1, max: 1 } })
+      expect(d.agents.map((agent) => agent.label)).toEqual(['idle', 'waiting for worker', 'idle'])
+
+      // maxRounds more change requests reach the limit again.
+      events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'b' }))
+      events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'b' }))
+      expect(
+        describePair({ now: NOW, agents: team({ session: idle }), events, maxRounds: 1 }).phase
+      ).toBe('round limit')
+      expect(
+        describePair({
+          now: NOW,
+          agents: team({ session: idle }),
+          events,
+          maxRounds: 1,
+          beforeStepOn: true
+        }).phase
+      ).toBe('planning')
+    })
+  })
+
   it('goes by the reports while the session list has not loaded, and shows no session as gone', () => {
     const d = describePair({
       now: NOW,

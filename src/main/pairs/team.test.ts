@@ -84,6 +84,8 @@ function state(change: Partial<TeamState>): TeamState {
     gateSwitches: ALL_GATES_ON,
     wikiFolder: 'docs/wiki',
     trialMerge: null,
+    issueKey: 'fredsoe-io/app#3',
+    beforeStepOn: false,
     ...change
   }
 }
@@ -630,7 +632,8 @@ describe('decideTeam: a team with no role at review (#198)', () => {
         lookUpPullRequest: false,
         lookUpConflict: false,
         attention: null,
-        reported: 12
+        reported: 12,
+        plan: null
       })
     }
   })
@@ -1379,5 +1382,296 @@ describe('checksFailedOnHead', () => {
     expect(checksFailedOnHead(summary('fail', 'pending'))).toBe(false)
     expect(checksFailedOnHead(summary('pass', 'skipping'))).toBe(false)
     expect(checksFailedOnHead(null)).toBe(false)
+  })
+})
+
+describe('decideTeam: a planning round at the round limit (#207)', () => {
+  const planner = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
+    id: 'planner-1',
+    role: 'planner',
+    step: 'before',
+    approvalCounts: false,
+    sessionId: 'p1',
+    startedAt: T0 + 50_000,
+    session: idle,
+    ...change
+  })
+  const team = (...more: TeamAgentFacts[]) => [
+    worker({ session: idle }),
+    started({ session: idle }),
+    ...more
+  ]
+  /** A project with the planner on, and a limit of two rounds. */
+  const PLANNING = { maxRounds: 2, beforeStepOn: true }
+  const REPLAN =
+    'The planner updated issue fredsoe-io/app#3. Read it again, then the latest review on PR #12, and continue.'
+
+  /** One round: changes requested on `sha`, handed to the worker, and its push of `next`, handed to the reviewer. */
+  function round(events: TeamEvent[], sha: string, next: string): void {
+    const verdict = report('reviewer-1', 'verdict', { verdict: 'request-changes', sha })
+    events.push(verdict)
+    events.push(
+      app('handoff-delivered', {
+        source: `reviewer-1 verdict ${verdict.line.time}`,
+        to: 'worker-1'
+      })
+    )
+    const push = report('worker-1', 'pr-updated', { pr: 12, sha: next })
+    events.push(push)
+    events.push(
+      app('handoff-delivered', {
+        source: `worker-1 pr-updated ${push.line.time}`,
+        to: 'reviewer-1'
+      })
+    )
+  }
+
+  /** A pull request whose second change request, on bbb2222, reaches the limit. */
+  function atLimit(): TeamEvent[] {
+    const events = [opened()]
+    round(events, 'aaa1111', 'bbb2222')
+    events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'bbb2222' }))
+    return events
+  }
+
+  /** The round at the limit, begun and over: the planner reported planned, and the worker was told. */
+  function planned(): TeamEvent[] {
+    const events = atLimit()
+    events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+    events.push(report('planner-1', 'planning'))
+    const done = report('planner-1', 'planned')
+    events.push(done)
+    events.push(
+      app('handoff-delivered', { source: `planner-1 planned ${done.line.time}`, to: 'worker-1' })
+    )
+    return events
+  }
+
+  const failing = (sha: string): PullRequestHead => ({
+    number: 12,
+    open: true,
+    sha,
+    checksFailed: true,
+    conflicting: false
+  })
+
+  it('starts the planner at the verdict that reaches maxRounds, instead of needing you', () => {
+    clock = 0
+    const events = atLimit()
+    const d = decideTeam(state({ ...PLANNING, events, agents: team() }))
+    expect(d.plan).toEqual({
+      type: 'start',
+      agentId: null,
+      kickoff:
+        'Changes were requested 2 times on pull request #12 for issue fredsoe-io/app#3. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.',
+      reason: { kind: 'round-limit', pr: 12, rounds: 2 },
+      source: `reviewer-1 verdict ${events.at(-1)?.line.time}`
+    })
+    // The verdict that reached the limit is not handed to the worker, and nothing needs you.
+    expect(d.deliver).toEqual([])
+    expect(d.attention).toBeNull()
+  })
+
+  it('needs you at the limit as before with the planner off, and plans once it is switched on', () => {
+    clock = 0
+    const events = atLimit()
+    const off = decideTeam(state({ maxRounds: 2, events, agents: team() }))
+    expect(off).toMatchObject({ plan: null, deliver: [] })
+    expect(off.attention).toEqual({
+      kind: 'round-limit',
+      message:
+        'Changes were requested 2 times, the most this project allows. No more hand-offs are delivered. Read the pull request and decide how to go on.'
+    })
+    // A change request after the limit is not counted in what it says.
+    const more = [
+      ...events,
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'bbb2222' })
+    ]
+    expect(decideTeam(state({ maxRounds: 2, events: more, agents: team() })).attention).toEqual(
+      off.attention
+    )
+    expect(decideTeam(state({ ...PLANNING, events: more, agents: team() })).plan).toMatchObject({
+      reason: { rounds: 2 }
+    })
+    // The switch as it is now decides, for a team already at the limit too.
+    const on = decideTeam(state({ ...PLANNING, events, agents: team() }))
+    expect(on.plan?.type).toBe('start')
+    expect(on.attention).toBeNull()
+  })
+
+  it('starts the agent at before the team has, when it is not started yet', () => {
+    clock = 0
+    const notStarted = planner({ sessionId: null, startedAt: null, session: null })
+    const d = decideTeam(state({ ...PLANNING, events: atLimit(), agents: team(notStarted) }))
+    expect(d.plan).toMatchObject({ type: 'start', agentId: 'planner-1' })
+  })
+
+  it('hands nothing off while the round runs, and begins it only once', () => {
+    clock = 0
+    const events = atLimit()
+    events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+    events.push(report('planner-1', 'needs-you', { question: 'Which colour?' }))
+    // Failed checks on the head reviewed are not handed off during the round.
+    const head = failing('bbb2222')
+    const d = decideTeam(state({ ...PLANNING, events, agents: team(planner()), head }))
+    expect(d).toMatchObject({ plan: null, deliver: [], attention: null })
+
+    // A push during the round is not handed to the reviewer.
+    events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'ccc3333' }))
+    expect(decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))).toMatchObject({
+      plan: null,
+      deliver: [],
+      attention: null
+    })
+    // Switched off while it runs, the round runs on: it never turns into the round limit.
+    expect(decideTeam(state({ maxRounds: 2, events, agents: team(planner()) }))).toMatchObject({
+      plan: null,
+      deliver: [],
+      attention: null
+    })
+  })
+
+  it('after planned, tells the worker once, with its exact line, and the count is zero', () => {
+    clock = 0
+    const events = atLimit()
+    events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+    events.push(report('planner-1', 'needs-you', { question: 'Which colour?' }))
+    events.push(report('planner-1', 'planning'))
+    const done = report('planner-1', 'planned')
+    events.push(done)
+    const d = decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))
+    expect(d.deliver).toEqual([
+      {
+        source: `planner-1 planned ${done.line.time}`,
+        to: 'worker-1',
+        sessionId: 'w1',
+        line: REPLAN
+      }
+    ])
+    expect(d).toMatchObject({ plan: null, attention: null })
+
+    // A hand-off already recorded is not due again.
+    const after = [
+      ...events,
+      app('handoff-delivered', { source: `planner-1 planned ${done.line.time}`, to: 'worker-1' })
+    ]
+    expect(
+      decideTeam(state({ ...PLANNING, events: after, agents: team(planner()) })).deliver
+    ).toEqual([])
+  })
+
+  it("hands the worker's next push to the reviewer as usual, and counts the rounds afresh", () => {
+    clock = 0
+    const events = planned()
+    const push = report('worker-1', 'pr-updated', { pr: 12, sha: 'ccc3333' })
+    events.push(push)
+    let d = decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))
+    expect(d.deliver.map(({ source, to, line }) => [source, to, line])).toEqual([
+      [
+        `worker-1 pr-updated ${push.line.time}`,
+        'reviewer-1',
+        'The worker pushed new commits to PR #12. Review the new head.'
+      ]
+    ])
+    events.push(app('handoff-delivered', { source: d.deliver[0]?.source, to: 'reviewer-1' }))
+
+    // The first change request after planned is round one of two: it is handed off.
+    const verdict = report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'ccc3333' })
+    events.push(verdict)
+    d = decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))
+    expect(d.deliver.map(({ source, to }) => [source, to])).toEqual([
+      [`reviewer-1 verdict ${verdict.line.time}`, 'worker-1']
+    ])
+    expect(d).toMatchObject({ plan: null, attention: null })
+  })
+
+  it('brings the same planner back with a line once maxRounds more changes are requested', () => {
+    clock = 0
+    const events = planned()
+    const push = report('worker-1', 'pr-updated', { pr: 12, sha: 'ccc3333' })
+    events.push(push)
+    events.push(
+      app('handoff-delivered', {
+        source: `worker-1 pr-updated ${push.line.time}`,
+        to: 'reviewer-1'
+      })
+    )
+    round(events, 'ccc3333', 'ddd4444')
+    const limit = report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'ddd4444' })
+    events.push(limit)
+
+    const d = decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))
+    expect(d.plan).toEqual({
+      type: 'type',
+      agentId: 'planner-1',
+      sessionId: 'p1',
+      line: 'Changes were requested 2 more times on PR #12. Read the issue and the pull request again, and settle it with the human.',
+      reason: { kind: 'round-limit', pr: 12, rounds: 2 },
+      source: `reviewer-1 verdict ${limit.line.time}`
+    })
+    expect(d).toMatchObject({ deliver: [], attention: null })
+
+    // Only into an idle session: not while it works, and not before the session list has loaded.
+    const at = (change: Partial<TeamAgentFacts>, more: Partial<TeamState> = {}) =>
+      decideTeam(state({ ...PLANNING, events, agents: team(planner(change)), ...more }))
+    expect(at({ session: busy })).toMatchObject({ plan: null, attention: null })
+    expect(at({}, { sessionsKnown: false })).toMatchObject({ plan: null, attention: null })
+
+    // Typed once: the round has begun.
+    events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+    expect(decideTeam(state({ ...PLANNING, events, agents: team(planner()) }))).toMatchObject({
+      plan: null,
+      deliver: [],
+      attention: null
+    })
+  })
+
+  it('needs you while the round waits for a planner whose session stopped or is gone', () => {
+    clock = 0
+    const events = atLimit()
+    events.push(app('planning-started', { reason: 'round-limit', agent: 'planner-1' }))
+    const stopped = decideTeam(
+      state({ ...PLANNING, events, agents: team(planner({ session: { status: null } })) })
+    )
+    expect(stopped).toMatchObject({ plan: null, deliver: [] })
+    expect(stopped.attention).toEqual({
+      kind: 'session-stopped',
+      message:
+        'The planning round waits for the planner, but its session is stopped. Restart it to go on.'
+    })
+    const gone = decideTeam(
+      state({
+        ...PLANNING,
+        events,
+        now: T0 + 3600_000,
+        agents: team(planner({ session: 'unlisted' }))
+      })
+    )
+    expect(gone.attention).toEqual({
+      kind: 'session-stopped',
+      message:
+        'The planning round waits for the planner, but its session is gone. Restart it to start it again.'
+    })
+    // Not listed yet, just after its start: it counts as working.
+    const young = decideTeam(
+      state({ ...PLANNING, events, agents: team(planner({ session: 'unlisted' })) })
+    )
+    expect(young.attention).toBeNull()
+  })
+
+  it('hands off failed checks again after planned, once the worker is told', () => {
+    clock = 0
+    const head = failing('bbb2222')
+    const events = planned()
+    const d = decideTeam(state({ ...PLANNING, events, agents: team(planner()), head }))
+    expect(d.deliver.map(({ source, to }) => [source, to])).toEqual([
+      ['app checks-failed 12 bbb2222', 'worker-1']
+    ])
+  })
+
+  it('passes nothing on for a planned report outside a planning round', () => {
+    clock = 0
+    const events = [opened(), report('planner-1', 'planned')]
+    expect(decideTeam(state({ ...PLANNING, events, agents: team(planner()) })).deliver).toEqual([])
   })
 })

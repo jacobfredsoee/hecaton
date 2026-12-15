@@ -205,6 +205,11 @@ export interface PairAgentsSource {
   endedAt?: number | null
   events: TeamEvent[]
   maxRounds: number
+  /**
+   * Whether its project has a role at the before step on (#207): at the round
+   * limit, the team then plans instead of needing you. Left out: off.
+   */
+  beforeStepOn?: boolean
   attention: PairAgentsView['attention']
   merge: PairAgentsView['merge']
   autoMerge: boolean
@@ -1291,6 +1296,7 @@ export class AgentService {
       }),
       events: pair.events,
       maxRounds: pair.maxRounds,
+      beforeStepOn: pair.beforeStepOn,
       now: this.now(),
       // Once approved, the badges say where it stands on its way to a merge (#89).
       merge:
