@@ -35,6 +35,11 @@ interface ModelInputProps {
    * accessible name, and its tooltip while the model is not wrong.
    */
   label?: string
+  /**
+   * Its tooltip while the model is not wrong, when it says more than `label`,
+   * such as what empty means under a role in the agent bar (#201).
+   */
+  tooltip?: string
   disabled?: boolean
 }
 
@@ -67,6 +72,7 @@ export function ModelInput({
   placeholder,
   onChange,
   label,
+  tooltip,
   disabled
 }: ModelInputProps): JSX.Element {
   const problem = modelProblem(value)
@@ -177,7 +183,7 @@ export function ModelInput({
         placeholder={placeholder}
         aria-label={label}
         aria-invalid={problem ? true : undefined}
-        title={problem ?? label}
+        title={problem ?? tooltip ?? label}
         disabled={disabled}
         autoComplete="off"
         spellCheck={false}

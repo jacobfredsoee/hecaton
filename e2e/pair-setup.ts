@@ -73,6 +73,14 @@ export function agentBar(page: Page) {
 }
 
 /**
+ * One icon's column in the agent bar, with its Model and Effort fields,
+ * named by the icon: Generalist's, or a role's such as "Worker" (#201).
+ */
+export function barColumn(page: Page, name: string) {
+  return agentBar(page).getByRole('group', { name, exact: true })
+}
+
+/**
  * The keep-awake toggle at the agent bar's right end, on or off: its name is
  * "Keeping awake" while on and "Keep awake" while off (#172).
  */

@@ -79,3 +79,66 @@ describe('the agent bar choices (#113)', () => {
     expect(agentChoice({}, '__proto__')).toEqual(DEFAULT)
   })
 })
+
+describe("a role's choices in the agent bar (#201)", () => {
+  const WORKER = { name: 'worker' }
+  const MINE = { name: 'triage' }
+
+  it('are kept by role:<name>, next to Generalist, which keeps its own', () => {
+    const stored = withAgentChoice(
+      { general: { model: 'opus', effort: 'high' } },
+      'role:reviewer',
+      {
+        model: 'sonnet',
+        effort: 'low'
+      }
+    )
+    expect(stored).toEqual({
+      general: { model: 'opus', effort: 'high' },
+      'role:reviewer': { model: 'sonnet', effort: 'low' }
+    })
+    expect(agentChoice(stored, 'role:reviewer')).toEqual({ model: 'sonnet', effort: 'low' })
+    expect(agentChoice(stored, 'general')).toEqual({ model: 'opus', effort: 'high' })
+  })
+
+  it('are Default and Default for a role with nothing kept', () => {
+    expect(agentChoice({ general: { model: 'opus' } }, 'role:worker')).toEqual(DEFAULT)
+    expect(agentChoices({ general: { model: 'opus' } }, [WORKER])).toEqual({
+      general: { model: 'opus', effort: null },
+      'role:worker': DEFAULT
+    })
+  })
+
+  it("are sent for Generalist and each role in the bar, and never take Generalist's key", () => {
+    // A role named "general" would still be role:general.
+    const stored = {
+      general: { effort: 'max' },
+      'role:general': { model: 'haiku' },
+      'role:triage': { effort: 'medium' }
+    }
+    expect(agentChoices(stored, [{ name: 'general' }, MINE])).toEqual({
+      general: { model: null, effort: 'max' },
+      'role:general': { model: 'haiku', effort: null },
+      'role:triage': { model: null, effort: 'medium' }
+    })
+  })
+
+  it("leave Generalist's choices untouched when a role's change, and back on Default", () => {
+    const general = { model: 'opus', effort: 'high' }
+    let stored = withAgentChoice({ general }, 'role:worker', { model: null, effort: 'max' })
+    expect(stored).toEqual({ general, 'role:worker': { effort: 'max' } })
+    stored = withAgentChoice(stored, 'role:worker', DEFAULT)
+    expect(stored).toEqual({ general })
+  })
+
+  it('keep a role switched off, so it has its choices again once it is back on', () => {
+    const stored = withAgentChoice({}, 'role:triage', { model: 'sonnet', effort: null })
+    // Off: the bar sends Generalist's alone, and the store keeps the rest.
+    expect(agentChoices(stored)).toEqual({ general: DEFAULT })
+    expect(withAgentChoice(stored, 'general', { model: 'opus', effort: null })).toEqual({
+      'role:triage': { model: 'sonnet' },
+      general: { model: 'opus' }
+    })
+    expect(agentChoices(stored, [MINE])['role:triage']).toEqual({ model: 'sonnet', effort: null })
+  })
+})

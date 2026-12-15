@@ -19,12 +19,13 @@ export class MissingValuesError extends Error {
 
 /**
  * Fills the brief's placeholders. A missing value is an error, never an empty
- * gap. `skills` is what the role uses in this project, from `chooseSkills`
+ * gap. Takes a role file, or a brief the app builds the same way (#201).
+ * `skills` is what the role uses in this project, from `chooseSkills`
  * (#196): the role's own, then the project's more skills. With any, the brief
  * ends with the skills paragraph.
  */
 export function renderBrief(
-  role: RoleFile,
+  role: Pick<RoleFile, 'name' | 'brief' | 'placeholders'>,
   values: Readonly<Record<string, string>>,
   skills: readonly string[]
 ): string {

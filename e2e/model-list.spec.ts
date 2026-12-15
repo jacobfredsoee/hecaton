@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentBar, newChat, setup } from './pair-setup'
+import { addProject, agentBar, barColumn, newChat, setup } from './pair-setup'
 
 // #164: the Model field's list offers every alias whenever it is opened, also
 // when the field already holds one, in all three places the field is used.
@@ -67,7 +67,7 @@ test('offers the default and every alias when the Model list is opened, in the a
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     const bar = agentBar(page)
-    const model = bar.getByLabel('Model')
+    const model = barColumn(page, 'Generalist').getByLabel('Model')
     const list = aliasList(page)
 
     // A combobox, closed until it is opened.

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { Discovery } from './discovery'
-import { projectRoles, type LibraryRole } from './roles'
+import { barRoles, projectRoles, type LibraryRole } from './roles'
 import { ProjectIndexError, ProjectStore, UnknownProjectError } from './store'
 
 let dir: { path: string; cleanup(): void }
@@ -23,14 +23,27 @@ function discovery(owner: string, name: string): Discovery {
 }
 
 /** The facts of a library role that the switches do not read. */
-const facts = { description: 'A role', model: null, effort: null, approvalCounts: false }
+const facts = {
+  description: 'A role',
+  model: null,
+  effort: null,
+  approvalCounts: false,
+  skills: [] as string[]
+}
 
-function store(options: { discover?: (folder: string) => Promise<Discovery> } = {}) {
+function store(
+  options: {
+    discover?: (folder: string) => Promise<Discovery>
+    library?: () => readonly LibraryRole[]
+  } = {}
+) {
   const onChange = vi.fn()
   const log = vi.fn()
+  const { library } = options
   const projects = new ProjectStore(file, {
     discover:
       options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
+    ...(library ? { barRoles: (settings) => barRoles(library(), settings.rolesOn) } : {}),
     onChange,
     log
   })
@@ -52,6 +65,8 @@ describe('ProjectStore', () => {
       name: 'memini',
       baseFolder: '/code/memini',
       ...discovery('o', 'memini'),
+      // With no role library, the bar has Generalist alone (#201).
+      barRoles: [],
       // A new project starts on Default and Default in the agent bar (#113).
       agentChoices: { general: { model: null, effort: null } }
     })
@@ -410,6 +425,92 @@ describe('ProjectStore', () => {
     await expect(
       second.setAgentChoice('nope', 'general', { model: null, effort: null })
     ).rejects.toThrow(UnknownProjectError)
+  })
+
+  it("sends each project's agent bar: the roles it has on, and a choice under each (#201)", async () => {
+    const worker: LibraryRole = {
+      ...facts,
+      name: 'worker',
+      title: 'Worker',
+      step: 'build',
+      source: 'built-in'
+    }
+    const reviewer: LibraryRole = {
+      ...facts,
+      name: 'reviewer',
+      title: 'Reviewer',
+      step: 'review',
+      source: 'built-in'
+    }
+    const triage: LibraryRole = {
+      ...facts,
+      name: 'triage',
+      title: 'Triage',
+      step: null,
+      source: 'yours'
+    }
+    let library = [worker, reviewer]
+    const { projects: first, onChange } = store({ library: () => library })
+    await first.add('/code/one')
+    await first.add('/code/two')
+    const bar = (state = first.state()) =>
+      state.projects.map((project) => project.barRoles.map((role) => role.name))
+    expect(bar()).toEqual([
+      ['worker', 'reviewer'],
+      ['worker', 'reviewer']
+    ])
+
+    // A model and an effort chosen under Reviewer, in one project only.
+    await first.setAgentChoice('one', 'role:reviewer', { model: 'sonnet', effort: 'low' })
+    expect(first.state().projects.map((project) => project.agentChoices)).toEqual([
+      {
+        general: { model: null, effort: null },
+        'role:worker': { model: null, effort: null },
+        'role:reviewer': { model: 'sonnet', effort: 'low' }
+      },
+      {
+        general: { model: null, effort: null },
+        'role:worker': { model: null, effort: null },
+        'role:reviewer': { model: null, effort: null }
+      }
+    ])
+
+    // A role file added: it is announced at once, with nothing written.
+    library = [worker, reviewer, triage]
+    onChange.mockClear()
+    const written = readFileSync(file, 'utf8')
+    first.notify()
+    expect(onChange).toHaveBeenCalledWith(first.state())
+    expect(readFileSync(file, 'utf8')).toBe(written)
+    // Off until it is switched on, in that project alone.
+    expect(bar()).toEqual([
+      ['worker', 'reviewer'],
+      ['worker', 'reviewer']
+    ])
+    await first.updateSettings('two', {
+      ...first.project('two').settings,
+      rolesOn: { triage: true }
+    })
+    expect(bar()).toEqual([
+      ['worker', 'reviewer'],
+      ['worker', 'reviewer', 'triage']
+    ])
+    expect(first.state().projects[1]?.barRoles[2]).toEqual({
+      name: 'triage',
+      title: 'Triage',
+      description: 'A role',
+      emblem: { id: 'yours', letter: 'T', title: 'Triage' }
+    })
+
+    // After a restart, the choice is still under Reviewer, in that project only.
+    const second = store({ library: () => library }).projects
+    await second.load()
+    expect(second.state().projects.map((project) => project.agentChoices['role:reviewer'])).toEqual(
+      [
+        { model: 'sonnet', effort: 'low' },
+        { model: null, effort: null }
+      ]
+    )
   })
 
   it('reads a stored agent bar choice it does not know as Default, and keeps the file (#113)', async () => {

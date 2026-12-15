@@ -25,10 +25,17 @@ export interface ProjectView {
   repos: Repo[]
   unusable: UnusableRepo[]
   /**
-   * The model and effort chosen under each icon of the agent bar, by agent
-   * type (#113). Null is Default: your Claude Code default.
+   * The roles this project has on, which the agent bar shows after Generalist
+   * (#201), in the order of the Roles part of its settings. The main process
+   * works them out from the library and `rolesOn`.
    */
-  agentChoices: Record<AgentTypeId, ModelAndEffort>
+  barRoles: BarRole[]
+  /**
+   * The model and effort chosen under each icon of the agent bar (#113), by
+   * the icon's key: `general`, and `role:<name>` for each role in `barRoles`
+   * (#201). Null is Default.
+   */
+  agentChoices: Record<AgentChoiceKey, ModelAndEffort>
 }
 
 export interface ProjectsState {
@@ -37,7 +44,7 @@ export interface ProjectsState {
   selectedProjectId: string | null
 }
 
-import type { AgentTypeId } from './agent-types'
+import type { AgentChoiceKey, BarRole } from './agent-types'
 import type { Effort } from './effort'
 import type { ModelAndEffort } from './models'
 
