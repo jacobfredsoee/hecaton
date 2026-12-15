@@ -170,7 +170,10 @@ export interface ChatNamingOptions {
   file(key: string): string
   /** The chat-name command line for a chat's brief, without the name. */
   commandLine(file: string): string
-  /** The tool rule that lets a chat run it with no permission prompt (design section 4). */
+  /**
+   * The tool rule that lets a chat run it with no permission prompt (see
+   * docs/wiki/claude-code-permissions.md).
+   */
   allowRule: string
   /** A new random key, 32 hex characters. */
   newKey?(): string
@@ -724,7 +727,7 @@ export class AgentService {
     await ensurePrivateDir(dirname(file))
     const briefFile = library.briefFile(projectId, sessionName)
     await writeBrief(briefFile, chatBrief(naming.commandLine(file)))
-    // Naming never stops on a permission prompt (design section 4).
+    // Naming never stops on a permission prompt (see docs/wiki/claude-code-permissions.md).
     return { briefFile, allowedTools: [naming.allowRule] }
   }
 
@@ -944,7 +947,8 @@ export class AgentService {
 
   /**
    * Attaches to a stopped chat, role agent or pair session, which resumes it
-   * on the same conversation (design section 4). The window calls it Restart.
+   * on the same conversation (see docs/wiki/claude-code-sessions.md). The
+   * window calls it Restart.
    */
   async resumeSession(projectId: string, sessionId: string): Promise<void> {
     const session =
@@ -961,11 +965,11 @@ export class AgentService {
    * Restarts an agent on another model or effort (#39, #103): stops its
    * session and starts it again on the same conversation with the new --model
    * and --effort. Typing /model into a session asks a question on screen first
-   * (design section 4), so the app restarts instead. Only an agent that is
-   * idle or stopped is restarted, by a fresh look at the session list, so no
-   * work is cut off and nothing that waits for you is touched. Otherwise the
-   * change is pending and is applied when the agent is next idle. Null is your
-   * Claude Code default.
+   * (see docs/wiki/claude-code-models-and-effort.md), so the app restarts
+   * instead. Only an agent that is idle or stopped is restarted, by a fresh
+   * look at the session list, so no work is cut off and nothing that waits
+   * for you is touched. Otherwise the change is pending and is applied when
+   * the agent is next idle. Null is your Claude Code default.
    */
   async changeModel(
     projectId: string,
@@ -1072,7 +1076,8 @@ export class AgentService {
     if (record && library) {
       const briefFile = library.briefFile(projectId, session.name)
       await access(briefFile)
-      // With the app's skills again: --resume does not keep them (section 4).
+      // With the app's skills again: --resume does not keep them (see
+      // docs/wiki/claude-code-plugins.md).
       brief = roleStartOptions({ briefFile, skillsDir: library.skillsDir })
     } else if (chatKey) {
       brief = await this.writeChatBrief(projectId, session.name, chatKey)
@@ -1084,7 +1089,8 @@ export class AgentService {
       resume: session.sessionId,
       ...(brief ?? {}),
       ...(choice.model ? { model: choice.model } : {}),
-      // Without --effort a restarted session runs at your default, not at its old effort (section 4).
+      // Without --effort a restarted session runs at your default, not at its old effort
+      // (see docs/wiki/claude-code-models-and-effort.md).
       ...(choice.effort ? { effort: choice.effort } : {})
     })
     if (record) {

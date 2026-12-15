@@ -160,7 +160,8 @@ through none of these: the session keeps the options it had.
 - An agent's id is always `<role>-1`: a team has one agent of each role. A
   step's agent is added only when the team has none of that id.
 - Restart on another model passes the brief file written when the agent was
-  started, since a brief is not part of the conversation (design section 4).
+  started, since a brief is not part of the conversation
+  ([[claude-code-models-and-effort]]).
   A change to the role, the project's skills or the wikis since then does not
   reach it. When the file is gone it refuses with "Its brief is missing."
 - The values are merged with the team's own first, so a caller's value of the
@@ -191,7 +192,7 @@ through none of these: the session keeps the options it had.
   how it looks.
 - 2026-12-15 (#287): each caller of `newTeamAgent` maps `project.repos` to
   names itself (`src/main/pairs/service.ts:820`, `:1002`, `:1897`), and a
-  talk does the same for `repoPart` in `src/main/sessions/agents.ts:763`. A
+  talk does the same for `repoPart` in `src/main/sessions/agents.ts:767`. A
   one-line projection the compiler checks, and the issue chose names as the
   input, so it was let go.
 - 2026-12-15 (#287): `startPair` keeps the repo names in a `repos` local,

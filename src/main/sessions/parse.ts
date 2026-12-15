@@ -1,5 +1,5 @@
 // Parsers for what the `claude` command prints. Pure, so they are unit tested
-// on sample output. Formats verified in design section 4.
+// on sample output. Formats verified in docs/wiki/claude-code-sessions.md.
 
 import type { SessionInfo } from './runner'
 

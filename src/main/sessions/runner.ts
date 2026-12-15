@@ -25,20 +25,25 @@ export interface StartOptions {
   /** Must start with `hecaton-`. */
   name: string
   cwd: string
-  /** The first prompt. Without one the session starts idle and waits (design section 4). */
+  /**
+   * The first prompt. Without one the session starts idle and waits (see
+   * docs/wiki/claude-code-sessions.md).
+   */
   kickoff?: string
   /** A file whose text is added to the system prompt: the session's brief. */
   briefFile?: string
   /**
    * The folder of the skills that ship with the app, an absolute path. It is
    * loaded for this session only, as a plugin with --plugin-dir, so its skills
-   * are `hecaton:<name>` inside it (decision 40, design section 4). Given to
-   * sessions with a role, through roleStartOptions.
+   * are `hecaton:<name>` inside it (decision 40, and
+   * docs/wiki/claude-code-plugins.md). Given to sessions with a role, through
+   * roleStartOptions.
    */
   skillsDir?: string
   /**
    * Tool rules the session may use without a permission prompt, such as
-   * `Bash(node /path/report.cjs *)` for the report command (design section 4).
+   * `Bash(node /path/report.cjs *)` for the report command (see
+   * docs/wiki/claude-code-permissions.md).
    */
   allowedTools?: string[]
   /** The model, as --model: an alias or a full name. Left out for your Claude Code default (#39). */
@@ -98,7 +103,8 @@ export class SessionStartError extends Error {
  * `CLAUDE_JOB_DIR` is the host background session's own folder, which is
  * deleted with it. A background session gets its own, but a plain `claude`
  * keeps the inherited one and hands it to its commands (#99). `CLAUDE_EFFORT`
- * is not a marker: every session sets its own. See design section 4.
+ * is not a marker: every session sets its own. See
+ * docs/wiki/claude-code-sessions.md.
  */
 export function isSessionMarker(name: string): boolean {
   return (

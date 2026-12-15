@@ -1,0 +1,77 @@
+---
+title: Moving the design into the wiki
+summary: How a part of `docs/design.md` moves into the wiki, and what to search for so nothing still cites the section it moved.
+updated: 2026-12-15
+---
+
+## What it does
+
+`docs/design.md` is moved into this wiki in 14 parts, one pull request each
+(#221, parts #263 to #276). The map at the top of the design names each part's
+pages, the issue that moves it, and whether it has moved. The rules of the
+move are in #221, under "The rules, for any repo" and its Clarified section of
+2026-12-15, and each part's issue holds its own rows of the map. This page
+holds what the parts so far found that those rules do not say.
+
+## Where the code is
+
+- `docs/design.md`: the map at its top, and every section not moved yet. A
+  section that has moved keeps its heading, with one line that names its
+  pages.
+- `docs/wiki/`: the pages each part makes, with one line each in `index.md`.
+- Comments in `src`, `e2e`, `scripts`, `test` and `resources`, and
+  `electron-builder.yml`, that cite a design section by number.
+- `src/main/pairs/conflicts.test.ts`: uses `docs/design.md` as test data. It
+  stays as it is.
+
+## How it works
+
+A part cites the new page wherever something cites the section it moved, in
+three places:
+
+- **Code and build files.** Comments in the folders above, rewritten to name
+  the page, such as `// See docs/wiki/merge-gates.md.` Only comments change.
+- **The design itself.** Links and "(section N)" in the sections not moved
+  yet. #263 repointed those to section 3, and #264 the 16 to section 4.
+- **The wiki.** Pages that cite "design section N", such as a glossary row or
+  a librarian's page made from another issue.
+
+To find them all, search with
+`grep -rnE "design sections?|sections? [0-9]+" src e2e scripts test resources electron-builder.yml docs/design.md docs/wiki CLAUDE.md`,
+then once more for lines that end with "design", since the number is often on
+the next line. "decision N" stays as it is: the numbers do not change, and
+[[decisions]] keeps them.
+
+**What a moved section concludes about the app.** When a moved paragraph ends
+with what the app does about it ("So the app ...") and a section not moved yet
+decides that, the new page keeps one line that points there, such as "So the
+app lists with `--all` (design section 9)." The `claude-code-*` pages have
+such lines for section 9. The part that moves that section repoints them, and
+the search above finds them.
+
+## Decisions
+
+- 2026-12-15 (#264): a conclusion about the app that another section decides
+  stays in that section, and the moved page keeps one line that points at it,
+  so one fact has one place and the later part repoints the line. Ruled out:
+  the conclusion as a dated decision on the moved page, which repeated
+  section 9's **State** paragraph (the `--all` listing, found in review).
+
+## Gotchas
+
+- The "Done when" of a part names `src`, `e2e`, `scripts`, `test`,
+  `resources` and `electron-builder.yml` only. `docs/design.md` and
+  `docs/wiki/` cite sections too, so search them as well.
+- A page that lands on `main` while a part is open can cite the section that
+  part moves, and git merges it with no conflict. During #264, #282's
+  "Shipped skill" glossary row and #284's [[agent-start]] both cited
+  section 4. Search `docs/wiki/` again after updating the branch from `main`.
+- A section's paragraph names are the bold words that open each paragraph, as
+  they were on 2026-12-15. The map uses them to name a part.
+
+## Known debt
+
+- 2026-12-15 (#285): six prose lines of section 9 in `docs/design.md` run
+  past the wrap width, where "(section 4)" became a link to a `claude-code-*`
+  page. Prettier keeps prose as it is, so `format:check` passes. They can be
+  rewrapped when #268 moves section 9.
