@@ -954,3 +954,37 @@ describe('describePair: the after step (#217)', () => {
     expect(asked.agents[1]?.label).toBe('waiting for heron')
   })
 })
+
+describe('describePair: requests (#208)', () => {
+  it("shows a request and the app's answer on the timeline, and the request changes no badge", () => {
+    clock = 0
+    const lead: DescribeAgent = {
+      id: 'taskmaster-1',
+      role: 'taskmaster',
+      step: 'lead',
+      startedAt: STARTED,
+      session: idle
+    }
+    const events = [
+      report('worker-1', 'implementing'),
+      report('worker-1', 'waiting'),
+      report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }),
+      app('request-done', { request: 'r', outcome: 'skipped', text: 'skipped the before step.' }),
+      report('worker-1', 'request', { request: 'start-step', step: 'before' }),
+      app('request-refused', {
+        request: 'r',
+        reason: 'Only the role that leads the issue can make a request.'
+      })
+    ]
+    const d = describePair({ now: NOW, agents: [lead, ...agents()], events, maxRounds: 3 })
+    expect(d.timeline.slice(2).map((entry) => [entry.agent, entry.text])).toEqual([
+      ['taskmaster-1', 'asked to skip the before step'],
+      [null, 'Done: skipped the before step.'],
+      ['worker-1', 'asked to start the before step'],
+      [null, 'Refused: Only the role that leads the issue can make a request.']
+    ])
+    // Its last report still says where the worker stands.
+    expect(d.agents.find((agent) => agent.id === 'worker-1')?.label).toBe('waiting for reviewer')
+    expect(d.phase).toBe('implementing')
+  })
+})

@@ -2,7 +2,8 @@
 // (resources/roles/), the planner's for an issue (#205) and the librarian's
 // for the after step (#217), their kickoff prompts, the planner's from
 // Clarify (#206) and in a running team (#207), and the lines the app types
-// from design section 11.
+// from design section 11, the one for an agent a request brought back (#208)
+// among them.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -202,6 +203,27 @@ export function clarifyRestartKickoff(issueKey: string): string {
   return `You were started again. Re-read issue ${issueKey} and its comments, and go on clarifying it with the human. Your brief has the steps.`
 }
 
+/**
+ * The first prompt of a step's agent that a request of the team's lead
+ * starts (#208): the planner's from Clarify at before, the worker's at
+ * build, the reviewer's at review and the librarian's at after, which name
+ * the pull request. Null for review or after with no pull request reported.
+ * `approved` says whether the team has an agent whose approval counts.
+ */
+export function stepKickoff(
+  step: 'before' | 'build' | 'review' | 'after',
+  issueKey: string,
+  pr: number | null,
+  approved: boolean
+): string | null {
+  if (step === 'before') return clarifyKickoff(issueKey)
+  if (step === 'build') return workerKickoff(issueKey)
+  if (pr === null) return null
+  return step === 'review'
+    ? reviewerKickoff(pr, issueKey)
+    : librarianKickoff(issueKey, pr, approved)
+}
+
 /** The first prompt of a session started again after the old one was removed. */
 export function restartKickoff(issueKey: string, pr: number | null): string {
   return pr === null
@@ -217,6 +239,15 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
   return event === 'pr-updated'
     ? `The ${fromRole} pushed new commits to PR #${pr}. Review the new head.`
     : `The ${fromRole} posted a verdict on PR #${pr}. Read it and continue.`
+}
+
+/**
+ * The fixed line typed into an agent the team's lead brought back with a
+ * request (#208). Only the issue's key is filled in, and it is printable
+ * text already.
+ */
+export function sentBackLine(issueKey: string): string {
+  return `Issue ${issueKey} was sent back to you. Read it again and continue.`
 }
 
 /**

@@ -274,6 +274,65 @@ describe('parseEventLog: the after step (#217)', () => {
   })
 })
 
+describe('parseEventLog: requests (#208)', () => {
+  const team: TeamAgents = {
+    ...agents,
+    'taskmaster-1': { role: 'taskmaster', token: 't4skm4stert0ken0', step: 'lead' }
+  }
+  const request = (agent: string, role: string, token: string) =>
+    line({ agent, role, type: 'request', request: 'skip-step', step: 'before', token })
+
+  it('reads a request with what it asks for, and checks only its token and role', () => {
+    const text = [
+      request('taskmaster-1', 'taskmaster', 't4skm4stert0ken0'),
+      // Who may ask is for the app's answer to say, with its reason.
+      request('worker-1', 'worker', 'w0rkert0ken00000'),
+      request('worker-1', 'worker', 'pl4nnert0ken0000'),
+      request('worker-1', 'planner', 'w0rkert0ken00000'),
+      request('stranger-1', 'worker', 'w0rkert0ken00000')
+    ].join('\n')
+    const { events, badLines } = parseEventLog(text, team)
+    expect(badLines).toBe(0)
+    expect(events[0]).toEqual({
+      kind: 'agent',
+      line: {
+        time: '2026-12-11T18:00:00.000Z',
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'skip-step',
+        step: 'before'
+      },
+      rejected: null
+    })
+    expect(events.map((event) => event.kind === 'agent' && event.rejected)).toEqual([
+      null,
+      null,
+      'wrong-token',
+      'wrong-role',
+      'unknown-agent'
+    ])
+  })
+
+  it("reads the app's two answers, and counts a request for something else as a bad line", () => {
+    const text = [
+      line({ by: 'app', type: 'request-done', request: 'taskmaster-1 request t', text: 'x' }),
+      line({ by: 'app', type: 'request-refused', request: 'taskmaster-1 request t', reason: 'y' }),
+      line({
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'merge',
+        step: 'after',
+        token: 't4skm4stert0ken0'
+      })
+    ].join('\n')
+    const { events, badLines } = parseEventLog(text, team)
+    expect(events.map((event) => event.line.type)).toEqual(['request-done', 'request-refused'])
+    expect(badLines).toBe(1)
+  })
+})
+
 describe('appendAppEvent', () => {
   let dir: { path: string; cleanup(): void }
   beforeEach(() => {

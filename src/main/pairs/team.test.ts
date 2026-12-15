@@ -630,7 +630,8 @@ describe('decideTeam: a team with no role at review (#198)', () => {
         lookUpPullRequest: false,
         attention: null,
         reported: 12,
-        plan: null
+        plan: null,
+        reached: { review: true, after: false }
       })
     }
   })
@@ -1374,5 +1375,90 @@ describe('decideTeam: a planning round at the round limit (#207)', () => {
     clock = 0
     const events = [opened(), report('planner-1', 'planned')]
     expect(decideTeam(state({ ...PLANNING, events, agents: team(planner()) })).deliver).toEqual([])
+  })
+})
+
+describe('decideTeam: an agent a request brought back (#208)', () => {
+  const LINE = 'Issue fredsoe-io/app#3 was sent back to you. Read it again and continue.'
+  const SOURCE = 'taskmaster-1 request 2026-12-15T10:00:00.000Z'
+  const lead = (): TeamAgentFacts =>
+    worker({ id: 'taskmaster-1', role: 'taskmaster', step: 'lead', sessionId: 't1', session: idle })
+  const back = () =>
+    app('request-done', {
+      request: SOURCE,
+      step: 'review',
+      outcome: 'brought-back',
+      agent: 'reviewer-1',
+      text: 'sent the issue back to the Reviewer.'
+    })
+  const decide = (reviewerSession: TeamAgentFacts['session'], events = [opened(), back()]) =>
+    decideTeam(
+      state({
+        agents: [lead(), worker(), started({ session: reviewerSession })],
+        events
+      })
+    )
+
+  it('types the line into its session once it is idle, as a hand-off named by the request', () => {
+    clock = 0
+    expect(decide(idle).deliver).toEqual<Handoff[]>([
+      { source: SOURCE, to: 'reviewer-1', sessionId: 'r1', line: LINE }
+    ])
+  })
+
+  it('types nothing while it is busy or on a permission prompt', () => {
+    clock = 0
+    expect(decide(busy).deliver).toEqual([])
+    clock = 0
+    expect(decide({ status: 'waiting' }).deliver).toEqual([])
+  })
+
+  it('types it once: a delivered hand-off is never delivered again, also after a restart', () => {
+    clock = 0
+    const events = [
+      opened(),
+      back(),
+      app('handoff-delivered', { source: SOURCE, to: 'reviewer-1' })
+    ]
+    expect(decide(idle, events).deliver).toEqual([])
+  })
+
+  it('says so when its session is stopped', () => {
+    clock = 0
+    expect(decide({ status: null }).attention).toEqual({
+      kind: 'session-stopped',
+      message:
+        'A hand-off is waiting, but the reviewer session is stopped. Restart it to deliver the hand-off.'
+    })
+  })
+
+  it('brings nobody back for a skip, a start or a refusal', () => {
+    clock = 0
+    const events = [
+      opened(),
+      app('request-done', { request: SOURCE, step: 'before', outcome: 'skipped', text: 'x' }),
+      app('request-done', {
+        request: SOURCE,
+        step: 'review',
+        outcome: 'started',
+        agent: 'reviewer-1',
+        text: 'x'
+      }),
+      app('request-refused', { request: SOURCE, reason: 'No.' })
+    ]
+    expect(decide(idle, events).deliver).toEqual([])
+  })
+})
+
+describe('decideTeam: how far the path has come (#208)', () => {
+  it('reaches review once a pull request is reported, and after once it is approved and signed off', () => {
+    clock = 0
+    expect(decideTeam(state({})).reached).toEqual({ review: false, after: false })
+    const events = [opened()]
+    expect(decideTeam(state({ events })).reached).toEqual({ review: true, after: false })
+    events.push(report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }))
+    expect(decideTeam(state({ events })).reached).toEqual({ review: true, after: false })
+    events.push(report('worker-1', 'signed-off', { pr: 12 }))
+    expect(decideTeam(state({ events })).reached).toEqual({ review: true, after: true })
   })
 })

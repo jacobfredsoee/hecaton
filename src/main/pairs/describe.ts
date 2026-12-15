@@ -19,6 +19,7 @@ import type {
   PairPhase,
   TimelineEntry
 } from '../../shared/pairs'
+import { requestAnswerText, type AppEventLine } from '../../shared/events'
 import type { TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { NO_ROUNDS, nextRounds } from './rounds'
@@ -163,11 +164,17 @@ export function describePair({
     if (event.kind === 'app') {
       const { to } = event.line
       if (event.line.type === 'handoff-delivered' && typeof to === 'string') handedOff.add(to)
-      timeline.push({ time: event.line.time, agent: null, text: appText(event.line.type) })
+      timeline.push({ time: event.line.time, agent: null, text: appText(event.line) })
       continue
     }
-    handedOff.delete(event.line.agent)
     const { line } = event
+    // A request (#208) asks the app for something: it says nothing about
+    // where its agent stands, so it is in the timeline only.
+    if (line.type === 'request') {
+      timeline.push({ time: line.time, agent: line.agent, text: agentText(line) })
+      continue
+    }
+    handedOff.delete(line.agent)
     lastByAgent.set(line.agent, event)
     if ((line.type === 'pr-opened' || line.type === 'pr-updated') && line.pr !== undefined) {
       pullRequest = line.pr
@@ -420,10 +427,16 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       return `asks: ${line.question}`
     case 'failed':
       return `failed: ${line.reason}`
+    case 'request':
+      return `asked to ${line.request === 'skip-step' ? 'skip' : 'start'} the ${line.step} step`
   }
 }
 
-function appText(type: string): string {
+function appText(line: AppEventLine): string {
+  // The app's answer to a request (#208), as the request command prints it.
+  const answer = requestAnswerText(line)
+  if (answer !== null) return answer
+  const { type } = line
   switch (type) {
     case 'started':
       return 'Team started'

@@ -44,6 +44,7 @@
 // Scripted agents: <dir>/claude-script.json is a list of steps, each
 //   { "role": "worker", "on": "start" | "<text in a typed line>",
 //     "reports": [["pr-opened", "--pr", "12", "--sha", "abc1234"], ...],
+//     "requests": [["start-step", "--step", "before"], ...],
 //     "chatName": "<a name>" }
 // When a session whose name ends in -<role> starts, or a line containing the
 // text is typed into it, the first step not yet run that matches runs: each
@@ -52,6 +53,14 @@
 // a session named `...-chat-<n>`, has the role `chat`; with `chatName` it
 // names itself with the real chat-name command from its brief (#144). Steps
 // that ran are kept in <dir>/claude-script-done.json.
+//
+// Each of a step's `requests` (#208) runs after its reports, with the real
+// request command: the one next to the report command in the brief, with the
+// same four flags. A request waits for the app's answer, which the app gives
+// in a run of its own, so they run in the background, as in a real
+// background session, and the turn ends when they are done. What each
+// printed, and its exit code, is appended to <dir>/claude-requests.jsonl as
+// { "id", "args", "status", "stdout", "stderr" }.
 //
 // The fake `caffeinate` (#114) keeps nothing awake. Like `caffeinate -i -w
 // <pid>`, it runs until the process <pid> ends or it is stopped. While it runs
@@ -374,8 +383,53 @@ function runScript(dir, sessionId, trigger) {
       })
     }
   }
-  // The turn is over.
-  const store = read()
+  if (step.requests?.length) {
+    const report = commandFromBrief(session.brief, /^\s*node .*--token \S+/, '--token')
+    const command = [report[0].replace(/report\.cjs$/, 'request.cjs'), ...report.slice(1)]
+    const job = JSON.stringify({ command, requests: step.requests })
+    require('node:child_process')
+      .spawn(
+        process.execPath,
+        [
+          '-e',
+          'require(process.argv[1]).runRequests(...process.argv.slice(2))',
+          __filename,
+          dir,
+          sessionId,
+          job
+        ],
+        { detached: true, stdio: 'ignore' }
+      )
+      .unref()
+    return
+  }
+  endTurn(dir, sessionId)
+}
+
+// Runs a step's requests one after another, in the background, and keeps
+// what each printed. Then the turn is over.
+function runRequests(dir, sessionId, job) {
+  const { command, requests } = JSON.parse(job)
+  for (const args of requests) {
+    const run = require('node:child_process').spawnSync(process.execPath, [...command, ...args], {
+      encoding: 'utf8'
+    })
+    const result = {
+      id: sessionId,
+      args,
+      status: run.status,
+      stdout: run.stdout,
+      stderr: run.stderr
+    }
+    fs.appendFileSync(path.join(dir, 'claude-requests.jsonl'), `${JSON.stringify(result)}\n`)
+  }
+  endTurn(dir, sessionId)
+}
+
+// The session finishes its turn: idle, unless it was stopped meanwhile.
+function endTurn(dir, sessionId) {
+  const sessionsFile = path.join(dir, 'claude-sessions.json')
+  const store = JSON.parse(fs.readFileSync(sessionsFile, 'utf8'))
   const now = store.sessions.find((candidate) => candidate.id === sessionId)
   if (now && now.status !== undefined) {
     now.status = 'idle'
@@ -477,4 +531,4 @@ function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-module.exports = { main }
+module.exports = { main, runRequests }

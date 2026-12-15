@@ -13,7 +13,9 @@ import {
   planningKickoff,
   planningLine,
   reviewerKickoff,
+  stepKickoff,
   reviewerValues,
+  sentBackLine,
   workerKickoff,
   workerValues,
   writeBrief,
@@ -1174,6 +1176,19 @@ describe('rendered briefs', () => {
   })
 })
 
+describe('stepKickoff (#208)', () => {
+  it("is the step's own first prompt, and none at review or after with no pull request", () => {
+    expect(stepKickoff('before', 'o/app#3', null, false)).toBe(
+      'Clarify issue o/app#3 with the human. Your brief has the steps.'
+    )
+    expect(stepKickoff('build', 'o/app#3', 12, false)).toBe(workerKickoff('o/app#3'))
+    expect(stepKickoff('review', 'o/app#3', 12, false)).toBe(reviewerKickoff(12, 'o/app#3'))
+    expect(stepKickoff('after', 'o/app#3', 12, true)).toBe(librarianKickoff('o/app#3', 12, true))
+    expect(stepKickoff('review', 'o/app#3', null, false)).toBeNull()
+    expect(stepKickoff('after', 'o/app#3', null, true)).toBeNull()
+  })
+})
+
 describe('kickoffs and hand-off lines', () => {
   it('are fixed lines that never start with a dash', () => {
     expect(workerKickoff('o/app#3')).toBe('Start on issue o/app#3. Your brief has the steps.')
@@ -1220,6 +1235,16 @@ describe('kickoffs and hand-off lines', () => {
     expect(plannedLine('o/app#3', 12, 'planner', false)).toBe(
       'The planner updated issue o/app#3. Read it again, and continue.'
     )
+  })
+
+  // #208: the line for an agent the team's lead brought back with a request.
+  it('bring an agent back with one fixed line of plain printable text', () => {
+    const line = sentBackLine('fredsoe-io/hecaton#208')
+    expect(line).toBe(
+      'Issue fredsoe-io/hecaton#208 was sent back to you. Read it again and continue.'
+    )
+    // What typeWhenIdle takes: one line of printable ASCII.
+    expect(line).toMatch(/^[\x20-\x7e]+$/)
   })
 })
 

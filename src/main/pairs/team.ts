@@ -16,17 +16,19 @@
 // project, the issue goes back to a planning round (#207): the team's agent
 // at before is started or brought back, and once it reports `planned` the
 // count starts over and the agent that reported the pull request is told to
-// read the issue again.
+// read the issue again. An agent the team's lead brought back with a request
+// (#208) is told the issue was sent back to it, as one more hand-off.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
-import { fixLine, handoffLine, plannedLine } from '../roles/builtin'
+import { fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
 import { UNLISTED_GRACE_MS } from './describe'
 import { sameCommit } from './gates'
 import { decidePlanning, type PlanningStep } from './planning'
+import { broughtBack } from './requests'
 import { NO_ROUNDS, nextRounds } from './rounds'
 
 /** How many hand-offs to fix failed checks one pull request gets before the pair asks for you. */
@@ -110,8 +112,9 @@ export interface TeamState {
 export interface Handoff {
   /**
    * The report it passes on, as `<agent> <type> <time>`, or for a fix the app
-   * asks for, `app checks-failed <pr> <sha>` or `app conflict <pr> <sha>`.
-   * With `to`, it makes the hand-off unique.
+   * asks for, `app checks-failed <pr> <sha>` or `app conflict <pr> <sha>`, or
+   * for an agent brought back, the request that did it, `<agent> request
+   * <time>` (#208). With `to`, it makes the hand-off unique.
    */
   source: string
   to: string
@@ -143,6 +146,12 @@ export interface TeamDecision {
    * or type the line into the idle one it has. Null when none is due.
    */
   plan: Extract<PlanningStep, { type: 'start' | 'type' }> | null
+  /**
+   * How far the issue's path has come, from accepted reports (#208): the
+   * review step once a pull request is reported, the after step once it is
+   * approved and signed off. A request cannot start a step ahead of it.
+   */
+  reached: { review: boolean; after: boolean }
 }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
@@ -210,7 +219,19 @@ export function decideTeam(state: TeamState): TeamDecision {
   for (const event of ordered) {
     const before = rounds
     rounds = nextRounds(rounds, event)
-    if (event.kind !== 'agent' || event.rejected !== null) continue
+    if (event.kind === 'app') {
+      // An agent a request brought back (#208): told so once its session is idle.
+      const sentBack = broughtBack(event.line)
+      if (sentBack) {
+        handoffs.push({
+          source: sentBack.request,
+          to: sentBack.agent,
+          line: sentBackLine(state.issueKey)
+        })
+      }
+      continue
+    }
+    if (event.rejected !== null) continue
     const { line } = event
     const source = `${line.agent} ${line.type} ${line.time}`
     if (line.type === 'pr-opened') {
@@ -444,5 +465,14 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
-  return { start, after, deliver, lookUpPullRequest, attention, reported: pr ?? null, plan }
+  return {
+    start,
+    after,
+    deliver,
+    lookUpPullRequest,
+    attention,
+    reported: pr ?? null,
+    plan,
+    reached: { review: opened !== undefined, after: approved && signedOff }
+  }
 }

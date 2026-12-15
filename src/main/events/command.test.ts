@@ -4,6 +4,8 @@ import {
   chatNameCommandLine,
   quote,
   reportCommandLine,
+  requestAllowRule,
+  requestCommandLine,
   statusLineCommandLine
 } from './command'
 
@@ -87,6 +89,34 @@ describe('chatNameCommandLine and chatNameAllowRule (#144)', () => {
     expect(chatNameAllowRule(node)).toBe('Bash(node /code/hecaton/out/cli/chat-name.cjs *)')
     expect(chatNameAllowRule(packaged)).toBe(
       'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/chat-name.cjs *)'
+    )
+  })
+})
+
+describe('requestCommandLine and requestAllowRule (#208)', () => {
+  const node = { kind: 'node', script: '/code/hecaton/out/cli/report.cjs' } as const
+  const packaged = {
+    kind: 'electron',
+    executable: '/Applications/Hecaton.app/Contents/MacOS/Hecaton',
+    script: '/Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/report.cjs'
+  } as const
+
+  it('runs the request script next to the report script, with the report command flags', () => {
+    expect(requestCommandLine(node, identity)).toBe(
+      reportCommandLine(node, identity).replace('/report.cjs', '/request.cjs')
+    )
+    expect(requestCommandLine(packaged, identity)).toBe(
+      reportCommandLine(packaged, identity).replace('/report.cjs', '/request.cjs')
+    )
+    expect(requestCommandLine(node, identity)).toMatch(
+      /^node \/code\/hecaton\/out\/cli\/request\.cjs --log '.*' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef$/
+    )
+  })
+
+  it('allows that program with any arguments, and nothing else', () => {
+    expect(requestAllowRule(node)).toBe('Bash(node /code/hecaton/out/cli/request.cjs *)')
+    expect(requestAllowRule(packaged)).toBe(
+      'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/request.cjs *)'
     )
   })
 })

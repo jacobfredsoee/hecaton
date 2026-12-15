@@ -2,7 +2,7 @@
 // tag, which says why in vitest.config.mts (#177).
 // @module-tag git
 
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
@@ -14,6 +14,7 @@ import { SlotManager } from '../checkouts/slots'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
+import { parseRoleFile } from '../roles/format'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
@@ -3139,5 +3140,310 @@ describe('PairService: a planning round at the round limit (#207)', () => {
       '# You are the planner'
     )
     expect(await sessionOf('planner-1')).not.toBe(planner)
+  })
+})
+
+describe('PairService: requests (#208)', () => {
+  const SENT_BACK = 'Issue o/app#3 was sent back to you. Read it again and continue.'
+  const REQUEST = '/code/hecaton/out/cli/request.cjs'
+  /** A role at the lead step, passed in through roles(), as #211 will ship one. */
+  const parsed = parseRoleFile(
+    [
+      '---',
+      'name: taskmaster',
+      'title: Taskmaster',
+      'description: Leads the issue',
+      'step: lead',
+      'edits-files: false',
+      'approval-counts: false',
+      '---',
+      'You lead {{issue}}. Report with {{report}}',
+      'Ask the app with {{request}}'
+    ].join('\n'),
+    'taskmaster.md'
+  )
+  if (!parsed.ok) throw new Error(parsed.error)
+  const TASKMASTER: LoadedRole = { ...parsed.role, source: 'built-in', file: 'taskmaster.md' }
+
+  beforeEach(() => {
+    roles = [...roles, TASKMASTER]
+    settings.rolesOn = { planner: true }
+  })
+
+  const record = async () => (await service.records('p'))[0]
+  const sessionOf = async (agentId: string) =>
+    (await record())?.agents.find((agent) => agent.id === agentId)?.sessionId ?? ''
+  /** The app's answers in the log, as the request command reads them. */
+  const answers = async () =>
+    (await events('pair-1'))
+      .filter((event) => event.kind === 'app' && event.line.type.startsWith('request-'))
+      .map((event) => event.line as Record<string, unknown>)
+  /** Asks as an agent of the team, as the request command would. */
+  const ask = (kind: string, step: string, agentId = 'taskmaster-1') =>
+    report(agentId, 'request', { request: kind, step })
+
+  /**
+   * A running team with a taskmaster, idle, as #211 will start one: until
+   * then no path adds a role at lead to a team, so the record is written as
+   * it will be, and the app runs again on it.
+   */
+  async function led(): Promise<void> {
+    await service.start('p', 'o/app#3')
+    const store = new PairStore(paths.pairsFile('p'))
+    await store.load()
+    const team = store.get('pair-1')
+    if (!team) throw new Error('No pair-1')
+    runner.add({ id: 'aaaa0001', name: 'hecaton-p-3-taskmaster' })
+    const lead = {
+      id: 'taskmaster-1',
+      role: 'taskmaster',
+      model: null,
+      effort: null,
+      sessionName: 'hecaton-p-3-taskmaster',
+      sessionId: 'aaaa0001',
+      startedAt: clock,
+      token: 'a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8'
+    }
+    await store.put({ ...team, agents: [lead, ...team.agents] })
+    eventCache.clear()
+    service = followed(new PairService(serviceOptions), eventCache)
+  }
+
+  it('makes the team its own folder when it starts, readable by you only, and keeps it when it ends', async () => {
+    await service.start('p', 'o/app#3')
+    const folder = paths.teamDir('p', 'pair-1')
+    expect(statSync(folder).isDirectory()).toBe(true)
+    expect(statSync(folder).mode & 0o777).toBe(0o700)
+    expect(statSync(join(paths.root, 'teams', 'p')).mode & 0o777).toBe(0o700)
+    await service.stop('p', 'pair-1')
+    expect(existsSync(folder)).toBe(true)
+    // A team that clarifies its issue (#206) has one too.
+    await service.clarify('p', 'o/app#1')
+    expect(statSync(paths.teamDir('p', 'pair-2')).mode & 0o777).toBe(0o700)
+  })
+
+  it('starts the planner at the before step: one more agent of the team, with its brief, and says so', async () => {
+    await led()
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual([
+      'taskmaster-1',
+      'worker-1',
+      'reviewer-1',
+      'planner-1'
+    ])
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      cwd: repo.path,
+      kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`]
+    })
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')).toContain(
+      '# You are the planner'
+    )
+    expect(await answers()).toMatchObject([
+      {
+        type: 'request-done',
+        request: expect.stringMatching(/^taskmaster-1 request /),
+        step: 'before',
+        outcome: 'started',
+        agent: 'planner-1',
+        text: 'started the before step.'
+      }
+    ])
+
+    // It is at work now: a second one is never started.
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+    expect((await answers())[1]).toMatchObject({
+      type: 'request-refused',
+      reason: 'The Planner is already at work on this issue.'
+    })
+    expect(runner.started.filter((start) => start.name === 'hecaton-p-3-planner')).toHaveLength(1)
+  })
+
+  it('brings a stopped planner back: resumes it, and types the line only once it is idle, once', async () => {
+    await led()
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+    const planner = await sessionOf('planner-1')
+    await runner.stop(planner)
+    typed = []
+
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+    expect(resumed).toEqual([planner])
+    expect((await answers())[1]).toMatchObject({
+      type: 'request-done',
+      outcome: 'brought-back',
+      agent: 'planner-1',
+      text: 'sent the issue back to the Planner.'
+    })
+    expect(runner.started).toHaveLength(2)
+
+    // Busy, or on a permission prompt: nothing is typed.
+    runner.update(planner, { status: 'busy' })
+    await service.reconcile('p')
+    runner.update(planner, { status: 'waiting', waitingFor: 'permission prompt' })
+    await service.reconcile('p')
+    expect(typed).toEqual([])
+
+    runner.update(planner, { status: 'idle', waitingFor: null })
+    await service.reconcile('p')
+    expect(typed).toEqual([{ sessionId: planner, line: SENT_BACK }])
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
+    ).toMatchObject([{ line: { to: 'planner-1', text: SENT_BACK } }])
+
+    runner.update(planner, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toHaveLength(1)
+  })
+
+  it('brings back the worker, which is idle, at the build step', async () => {
+    await led()
+    const worker = await sessionOf('worker-1')
+    runner.update(worker, { status: 'idle' })
+    await ask('start-step', 'build')
+    await service.reconcile('p')
+    expect((await answers())[0]).toMatchObject({ outcome: 'brought-back', agent: 'worker-1' })
+    await service.reconcile('p')
+    expect(typed).toEqual([{ sessionId: worker, line: SENT_BACK }])
+  })
+
+  it('starts the reviewer on the pull request reported, before GitHub confirms it', async () => {
+    await led()
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await ask('start-step', 'review')
+    await service.reconcile('p')
+    expect((await answers())[0]).toMatchObject({
+      outcome: 'started',
+      agent: 'reviewer-1',
+      text: 'started the review step.'
+    })
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-reviewer',
+      kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.'
+    })
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')).toContain(
+      'gh pr comment 12 --repo o/app'
+    )
+    // GitHub confirms it later: the reviewer is not started a second time.
+    openPullRequest((await record())?.branch ?? '')
+    await service.reconcile('p')
+    expect(runner.started.filter((start) => start.name === 'hecaton-p-3-reviewer')).toHaveLength(1)
+  })
+
+  it('records a skip of the before step, and starts nothing', async () => {
+    await led()
+    await ask('skip-step', 'before')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-done', step: 'before', outcome: 'skipped', text: 'skipped the before step.' }
+    ])
+    expect(runner.started).toHaveLength(1)
+    expect(typed).toEqual([])
+  })
+
+  it('writes each refusal with its reason, once', async () => {
+    await led()
+    settings.rolesOn = {}
+    await ask('start-step', 'before', 'worker-1')
+    // A line with a token that is not the agent's.
+    clock += 1000
+    appendFileSync(
+      paths.eventLog('p', 'pair-1'),
+      `${JSON.stringify({
+        time: new Date(clock).toISOString(),
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'start-step',
+        step: 'before',
+        token: 'not0the0token000'
+      })}\n`
+    )
+    await ask('skip-step', 'build')
+    await ask('start-step', 'before')
+    await ask('start-step', 'review')
+    await ask('start-step', 'build')
+    await service.reconcile('p')
+    await service.reconcile('p')
+
+    expect((await answers()).map((answer) => [answer['type'], answer['reason']])).toEqual([
+      ['request-refused', 'Only the role that leads the issue can make a request.'],
+      ['request-refused', 'The token or role of the request does not match.'],
+      ['request-refused', 'The build step cannot be skipped.'],
+      ['request-refused', 'This project has no role on at the before step.'],
+      ['request-refused', 'The turn of the review step has not come.'],
+      ['request-refused', 'The Worker is already at work on this issue.']
+    ])
+    expect(runner.started).toHaveLength(1)
+  })
+
+  it('refuses a request to a team that is not running', async () => {
+    await led()
+    const store = new PairStore(paths.pairsFile('p'))
+    await store.load()
+    const team = store.get('pair-1')
+    if (!team) throw new Error('No pair-1')
+    await store.put({ ...team, status: 'merged', mergedHead: 'aaa1111' })
+    service = followed(new PairService(serviceOptions), eventCache)
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-refused', reason: 'The team is not running.' }
+    ])
+  })
+
+  it('carries out no request twice and types no line twice after the app restarts', async () => {
+    await led()
+    await ask('start-step', 'before')
+    await service.reconcile('p')
+    const planner = await sessionOf('planner-1')
+    runner.update(planner, { status: 'idle' })
+    await ask('start-step', 'before')
+    await ask('skip-step', 'before')
+    await service.reconcile('p')
+    expect((await answers()).map((answer) => answer['outcome'])).toEqual([
+      'started',
+      'brought-back',
+      'skipped'
+    ])
+
+    // The app restarts before the line is typed: it is typed once, by the new run.
+    eventCache.clear()
+    service = followed(new PairService(serviceOptions), eventCache)
+    await service.reconcile('p')
+    expect(typed).toEqual([{ sessionId: planner, line: SENT_BACK }])
+
+    // And again: nothing more is started, answered or typed.
+    runner.update(planner, { status: 'idle' })
+    eventCache.clear()
+    service = followed(new PairService(serviceOptions), eventCache)
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(await answers()).toHaveLength(3)
+    expect(runner.started).toHaveLength(2)
+    expect(typed).toHaveLength(1)
+  })
+
+  it('gives a role at lead the request command, allowed with no permission prompt, and no other role', async () => {
+    await led()
+    expect(runner.started[0]?.allowedTools).toEqual([`Bash(node ${SCRIPT} *)`])
+    await runner.remove('aaaa0001')
+    expect(await service.restart('p', 'pair-1', 'taskmaster-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-taskmaster',
+      allowedTools: [`Bash(node ${SCRIPT} *)`, `Bash(node ${REQUEST} *)`]
+    })
+    const brief = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
+    expect(brief).toContain(
+      `Ask the app with node ${REQUEST} --log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8`
+    )
   })
 })

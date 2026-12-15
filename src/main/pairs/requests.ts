@@ -1,0 +1,240 @@
+// Requests (#208, design sections 11 and 12): an agent asks the app to start
+// or skip a step of the issue's path with the request command, and the app
+// answers each request once, with a line of its own in the same log. Pure,
+// like decideTeam: it takes what is known and returns the answers, and the
+// executor in service.ts carries out those it accepts and writes every
+// answer. The rules are checked in order, and the first that fails refuses
+// the request with its reason. Decided by the steps of the team's agents and
+// of the project's roles, never by a role's name; a reason names a role by
+// its title.
+
+import { requestSource, type AppEventLine, type RequestStep } from '../../shared/events'
+import type { TeamEvent } from '../events/log'
+import { UNLISTED_GRACE_MS } from './describe'
+import type { TeamAgentFacts } from './team'
+
+export interface RequestAgent extends TeamAgentFacts {
+  /** Its role's title, which a reason names it by. */
+  title: string
+}
+
+export interface RequestState {
+  /** Whether the team is running. A merged team's log is read until it is cleaned up. */
+  running: boolean
+  agents: RequestAgent[]
+  events: TeamEvent[]
+  /**
+   * The title of the role the project has on at each step, by its role
+   * switches as they are now. A step missing here has no role on.
+   */
+  stepRoles: Partial<Record<RequestStep, string>>
+  /** How far the issue's path has come, as decideTeam says. */
+  reached: { review: boolean; after: boolean }
+  /** False until the session list has loaded once: until then no agent is known to be at rest. */
+  sessionsKnown: boolean
+  now: number
+}
+
+export type RequestAnswer =
+  | { type: 'refuse'; source: string; reason: string }
+  /**
+   * Start the step's agent: the team's, by its id, or with null, the role
+   * the project has on at the step, added to the team.
+   */
+  | { type: 'start'; source: string; step: RequestStep; agentId: string | null }
+  /**
+   * Bring the team's agent at the step back: resume its session if it is
+   * stopped, then type the line that sends the issue back to it once it is
+   * idle, as a hand-off.
+   */
+  | {
+      type: 'bring-back'
+      source: string
+      step: RequestStep
+      agentId: string
+      title: string
+      sessionId: string
+      stopped: boolean
+    }
+  /** Record that the lead left the step out. */
+  | { type: 'skip'; source: string; step: RequestStep }
+
+type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
+
+/** The only step that can be skipped. Skipping the after step comes with #219. */
+const SKIPPABLE: readonly RequestStep[] = ['before']
+
+/**
+ * The answers to the team's requests that have none in the log yet, oldest
+ * first. A request whose answer needs the session list waits, with those
+ * after it, until the list has loaded: the answers keep the requests' order.
+ * Within one run, a step started or brought back counts as at work, so a
+ * second request for it is refused.
+ */
+export function decideRequests(state: RequestState): RequestAnswer[] {
+  const answered = new Set<string>()
+  for (const event of state.events) {
+    const { request } = event.line as Record<string, unknown>
+    if (event.kind === 'app' && isAnswer(event.line) && typeof request === 'string') {
+      answered.add(request)
+    }
+  }
+  const requests = state.events
+    .map((event, index) => ({ event, index }))
+    .filter(
+      (entry): entry is { event: AgentEvent; index: number } =>
+        entry.event.kind === 'agent' &&
+        entry.event.line.type === 'request' &&
+        !answered.has(requestSource(entry.event.line))
+    )
+    .sort((a, b) => a.event.line.time.localeCompare(b.event.line.time) || a.index - b.index)
+    .map(({ event }) => event)
+
+  const answers: RequestAnswer[] = []
+  /** The steps started or brought back in this run, and the title of their agent. */
+  const taken = new Map<RequestStep, string>()
+  for (const event of requests) {
+    const answer = decideOne(event, state, taken)
+    if (answer === 'wait') break
+    if (answer.type === 'start') {
+      const agent = state.agents.find((candidate) => candidate.id === answer.agentId)
+      taken.set(answer.step, agent?.title ?? state.stepRoles[answer.step] ?? answer.step)
+    } else if (answer.type === 'bring-back') {
+      taken.set(answer.step, answer.title)
+    }
+    answers.push(answer)
+  }
+  return answers
+}
+
+function decideOne(
+  event: AgentEvent,
+  state: RequestState,
+  taken: ReadonlyMap<RequestStep, string>
+): RequestAnswer | 'wait' {
+  const { line } = event
+  const source = requestSource(line)
+  const refuse = (reason: string): RequestAnswer => ({ type: 'refuse', source, reason })
+
+  if (event.rejected !== null) return refuse('The token or role of the request does not match.')
+  if (!state.running) return refuse('The team is not running.')
+  const asker = state.agents.find((agent) => agent.id === line.agent)
+  if (asker?.step !== 'lead')
+    return refuse('Only the role that leads the issue can make a request.')
+  const { request, step } = line
+  if (request === undefined || step === undefined) {
+    return refuse('A request names what it asks for and its step.')
+  }
+  if (request === 'skip-step' && !SKIPPABLE.includes(step)) {
+    return refuse(`The ${step} step cannot be skipped.`)
+  }
+  if (state.stepRoles[step] === undefined) {
+    return refuse(`This project has no role on at the ${step} step.`)
+  }
+  if (request === 'skip-step') return { type: 'skip', source, step }
+  return decideStart(step, source, state, taken, refuse)
+}
+
+/** The last two rules, for a request to start a step, and what starting it means. */
+function decideStart(
+  step: RequestStep,
+  source: string,
+  state: RequestState,
+  taken: ReadonlyMap<RequestStep, string>,
+  refuse: (reason: string) => RequestAnswer
+): RequestAnswer | 'wait' {
+  // The path reaches a later step in its own order: review once a pull
+  // request is reported, after once it is approved and signed off.
+  const ahead =
+    (step === 'review' && !state.reached.review) || (step === 'after' && !state.reached.after)
+  if (ahead) return refuse(`The turn of the ${step} step has not come.`)
+
+  const atStep = state.agents.filter((agent) => agent.step === step)
+  const takenBy = taken.get(step)
+  if (takenBy !== undefined) return refuse(`The ${takenBy} is already at work on this issue.`)
+  if (!state.sessionsKnown && atStep.some((agent) => agent.sessionId !== null)) return 'wait'
+  const working = atStep.find((agent) => atWork(agent, state.now))
+  if (working) return refuse(`The ${working.title} is already at work on this issue.`)
+
+  const agent = atStep[0]
+  if (!agent?.sessionId) return { type: 'start', source, step, agentId: agent?.id ?? null }
+  return {
+    type: 'bring-back',
+    source,
+    step,
+    agentId: agent.id,
+    title: agent.title,
+    sessionId: agent.sessionId,
+    stopped: agent.session !== 'unlisted' && agent.session?.status === null
+  }
+}
+
+/**
+ * Whether an agent is at work: its session busy or on a permission prompt,
+ * or just started and not listed yet. One that is idle, stopped or gone is
+ * not, and can be brought back.
+ */
+function atWork(agent: TeamAgentFacts, now: number): boolean {
+  if (!agent.sessionId || agent.session === null) return false
+  if (agent.session === 'unlisted') {
+    return agent.startedAt !== null && now - agent.startedAt < UNLISTED_GRACE_MS
+  }
+  return agent.session.status !== null && agent.session.status !== 'idle'
+}
+
+function isAnswer(line: AppEventLine): boolean {
+  return line.type === 'request-done' || line.type === 'request-refused'
+}
+
+/** What the app did for a request it carried out, as its `request-done` line holds it. */
+export interface RequestDone {
+  /** The request it answers, as `<agent> request <time>`. */
+  request: string
+  step: RequestStep
+  outcome: 'started' | 'brought-back' | 'skipped'
+  /** The agent started or brought back. */
+  agent?: string
+  /** What the request command prints after "Done: ". */
+  text: string
+}
+
+/**
+ * The `request-done` line for an answer the app carried out. `agent` is the
+ * agent it started or brought back, with its role's title.
+ */
+export function requestDone(
+  answer: Exclude<RequestAnswer, { type: 'refuse' }>,
+  agent: { id: string; title: string } | null
+): RequestDone {
+  const { source: request, step } = answer
+  switch (answer.type) {
+    case 'skip':
+      return { request, step, outcome: 'skipped', text: `skipped the ${step} step.` }
+    case 'start':
+      return {
+        request,
+        step,
+        outcome: 'started',
+        ...(agent ? { agent: agent.id } : {}),
+        text: `started the ${step} step.`
+      }
+    case 'bring-back':
+      return {
+        request,
+        step,
+        outcome: 'brought-back',
+        agent: answer.agentId,
+        text: `sent the issue back to the ${answer.title}.`
+      }
+  }
+}
+
+/**
+ * The agent a `request-done` line says was brought back, and the request
+ * that did it, for the hand-off that tells it so. Null for any other line.
+ */
+export function broughtBack(line: AppEventLine): { request: string; agent: string } | null {
+  const { request, agent, outcome } = line
+  if (line.type !== 'request-done' || outcome !== 'brought-back') return null
+  return typeof request === 'string' && typeof agent === 'string' ? { request, agent } : null
+}

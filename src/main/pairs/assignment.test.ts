@@ -7,6 +7,7 @@ import {
   defaultAssignment,
   newTeamApprovers,
   startingRoles,
+  stepRole,
   teamRoles
 } from './assignment'
 
@@ -291,5 +292,28 @@ describe('clarifyAssignment (#206)', () => {
 
   it('is none when the project has no role at before on', () => {
     expect(clarifyAssignment({ roles: [...roles, asker], rolesOn: {} })).toBeNull()
+  })
+})
+
+describe('stepRole (#208)', () => {
+  const made = [
+    ...roles,
+    role('lookout', { step: 'lead' }),
+    role('planner-ish', { step: 'before' }),
+    role('archivist', { step: 'after' })
+  ]
+
+  it('is the role the project has on at the step, by its step and never its name', () => {
+    const on = { 'planner-ish': true, archivist: true }
+    expect(stepRole(made, on, 'before')?.name).toBe('planner-ish')
+    expect(stepRole(made, on, 'build')?.name).toBe('zebra')
+    expect(stepRole(made, on, 'review')?.name).toBe('aardvark')
+    expect(stepRole(made, on, 'after')?.name).toBe('archivist')
+  })
+
+  it('is none at a step whose role is off', () => {
+    expect(stepRole(made, {}, 'before')).toBeNull()
+    expect(stepRole(made, {}, 'after')).toBeNull()
+    expect(stepRole(made, { aardvark: false }, 'review')).toBeNull()
   })
 })

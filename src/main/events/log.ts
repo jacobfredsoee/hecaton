@@ -10,6 +10,8 @@ import {
   APP_EVENT_TYPES,
   ONLY_AT_STEP,
   PR_REPORTER_EVENT_TYPES,
+  REQUEST_KINDS,
+  REQUEST_STEPS,
   type AgentEventLine,
   type AppEventLine,
   type AppEventType
@@ -55,12 +57,15 @@ const agentLineSchema = z.object({
   time: z.string(),
   agent: z.string(),
   role: z.string(),
-  type: z.enum(AGENT_EVENT_TYPES),
+  // A report, or a request (#208).
+  type: z.enum([...AGENT_EVENT_TYPES, 'request']),
   pr: z.number().int().positive().optional(),
   sha: z.string().optional(),
   verdict: z.enum(['approve', 'request-changes']).optional(),
   question: z.string().optional(),
   reason: z.string().optional(),
+  request: z.enum(REQUEST_KINDS).optional(),
+  step: z.enum(REQUEST_STEPS).optional(),
   token: z.string()
 })
 
@@ -107,6 +112,8 @@ function checkAgentLine(
   if (!agent) return 'unknown-agent'
   if (agent.token !== token) return 'wrong-token'
   if (agent.role !== line.role) return 'wrong-role'
+  // Who may make a request, and what it may ask, the app's answer says (#208).
+  if (line.type === 'request') return null
   const step = ONLY_AT_STEP[line.type]
   if (step !== undefined && agent.step !== step) return 'not-allowed'
   if (PR_REPORTER_EVENT_TYPES.includes(line.type) && line.agent !== state.prReporter) {

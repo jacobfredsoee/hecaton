@@ -595,6 +595,7 @@ end-to-end tests do.
 | `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started from the agent bar with a role (#201), and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
+| `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, readable by you only (`0700`). A team that clarifies its issue has one too. The team's status file (#210) and the taskmaster's notes (#211) go here; nothing else writes to it yet. It stays when the team ends, as its event log does. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
@@ -1031,7 +1032,11 @@ there for a session with a role only (below).
 - **Report command:** a pair's sessions start with `--allowed-tools` set to
   the report command, so reporting never stops on a permission prompt (see
   section 4). The prompt goes before that flag. A chat starts the same way
-  with the chat-name command (#144).
+  with the chat-name command (#144). An agent whose role is at step `lead`
+  (#208) gets the request command too, `Bash(<request program> *)` next to
+  the report command's rule, at every start: the first, after its session was
+  removed, and on another model. No other role gets it
+  ([section 12](#12-event-log-and-the-report-command)).
 - **The skills that ship with the app (#202, decision 40):** a session with a
   role, that is a pair's agent and an agent started from the agent bar with a
   role (#201), starts with `--plugin-dir` set to the app's skills folder,
@@ -1191,6 +1196,20 @@ when one is open. Otherwise it opens one, waits until the screen has drawn,
 looks at the session list again, types, and closes the terminal shortly after.
 It types the line, then a carriage return 250 ms later. A line is one line of
 plain text.
+
+**Sent back to you (#208).** When the agent that leads the issue asks the app
+to start a step whose agent is idle, stopped or gone, the app brings that
+agent back with one fixed line, the pure `sentBackLine`:
+
+```
+Issue <owner>/<repo>#<n> was sent back to you. Read it again and continue.
+```
+
+It is a hand-off like the others, named by the request (`<agent> request
+<time>`), so it is typed by the same delivery, only when the session is
+`idle`, once, with its `handoff-delivered` event, and never twice after a
+restart. A stopped session is resumed first; one that stays stopped, or is
+gone, raises the same alert as any hand-off waiting on it.
 
 **Models (#39).** A session starts with `--model <model>` when one is chosen,
 and with no `--model` for your Claude Code default. The model comes from, the
@@ -1433,6 +1452,9 @@ Side states, each of which needs you: `needs you` (a reported question),
    A `signed-off` report (#215) is no hand-off: it types nothing, and the
    pair stays approved. In a team with a role at `after`, it is what the
    after step waits for (step 2, #217).
+
+   And when a request brings an agent back (#208, "Requests" below), tell it
+   `Issue <owner>/<repo>#<n> was sent back to you. Read it again and continue.`
 4. **Round limit.** When the number of `request-changes` verdicts since the
    start, or since the latest `planned`, reaches `maxRounds`, deliver no
    further hand-off. With a role at `before` on in the project, start a
@@ -1719,6 +1741,52 @@ request as GitHub shows it after the team's latest report.
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
 
+**Requests (#208).** The agent that leads the issue, the role at step
+`lead` (the taskmaster, #211), asks the app to start or skip a step with the
+request command ([section 12](#12-event-log-and-the-report-command)). The
+reconciler answers requests first in a team's run, before GitHub is asked
+anything, so the command's wait is short. A pure `decideRequests` reads the
+team's log, its agents and their sessions, the steps the project has a role
+on at, and how far the path has come, and says for each request not yet
+answered, oldest first: refuse it with a reason, start the step's agent, bring
+back the one it has, or record a skip. The first rule that fails refuses:
+
+| The request is refused when | Reason |
+| --- | --- |
+| Its token or role is not the agent's | The token or role of the request does not match. |
+| The team is not running | The team is not running. |
+| The asker's role is not at `lead` | Only the role that leads the issue can make a request. |
+| It skips a step other than `before` | The build step cannot be skipped. |
+| The project has no role on at the step | This project has no role on at the before step. |
+| It starts review before a pull request is reported, or after before it is approved and signed off | The turn of the review step has not come. |
+| The step's agent is busy, on a permission prompt, or just started | The Planner is already at work on this issue. |
+
+Reasons name a role by its title, as the decisions read only its step. What
+it accepts, the executor carries out on the project's model, effort and
+checkout for the role, never the request's:
+
+- **Start** a step whose agent was never started, or that has none: the role
+  the project has on at the step joins the team as one more agent (for
+  `before`, the planner, as `planner-1`), with its brief and the step's first
+  prompt, the one the path gives it (`stepKickoff`). The planner's is
+  Clarify's. A start that fails is refused: "Could not start the before step:
+  <why>."
+- **Bring back** an agent that is idle, stopped or gone: a stopped session is
+  resumed, and the "sent back to you" line is a hand-off (step 3,
+  [section 9](#9-sessions)).
+- **Skip** the before step: only recorded. Skipping the after step comes with
+  #219.
+
+Each answer is written to the log, `request-done` or `request-refused`, named
+by the request (`<agent> request <time>`), and the request command prints it.
+So a request is answered once, also when the app restarts in between, and an
+answer written means the step was started: two starts of one step in one run
+are one start and one refusal. A team that clarifies its issue has no agent
+that leads it, so each request to it is refused, and a merged one's too, until
+it is cleaned up. When the session list cannot be read, a start waits for it
+rather than guess whether the agent is at work. A request changes no agent's
+badge; the timeline shows it and the answer.
+
 **Fixes the app asks for (#88).** A pull request that is approved can still
 fail its checks or conflict with the default branch, and an approved worker
 stops, as its role says. So the app brings it back:
@@ -1883,6 +1951,7 @@ whole lines.
 
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `after-step-started` (the agent at after, with the pull request, #217),
+`request-done` and `request-refused` (its answers to a request, #208, below),
 `handoff-delivered` (also for a fix the app asks for, #88), `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103), and `planning-started` (#207) when a
@@ -1906,6 +1975,49 @@ to file", and the app's `after-step-started` as "After step started" (#217).
 Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
+
+**The request command (#208).** The agent that leads the issue, the role at
+step `lead`, asks the app to start or skip a step with a command of its own,
+built like the report command to one file, `out/cli/request.cjs`, next to
+`report.cjs`, and run the same way:
+
+```
+hecaton-request start-step|skip-step --step before|build|review|after
+                --log <path> --agent <id> --role <role> --token <token>
+```
+
+Its brief gives the command line with the four flags filled in, the same as
+the report command's, and the session starts with
+`--allowed-tools "Bash(<program> *)"` for it ([section 9](#9-sessions)). It
+checks the shape first and, on a mistake, says what to fix, exits 2 and
+writes nothing: no request or an unknown one, `merge` ("The app merges. A
+merge is never a request."), a missing or unknown `--step`, and the four
+flags as the report command checks them. It has no flag for an issue, a
+model, an effort or a checkout: a request is for the issue whose log it is
+written to, and the app chooses the rest as for any start. Then it stamps the
+time and appends one line with one append, as the report command does:
+
+```json
+{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"start-step","step":"before","token":"..."}
+```
+
+The log reader checks a request's token and role as for a report; who may
+make one, and what it may ask, the app's answer says. Its answer is one of
+two app lines, named by the request as `<agent> request <time>`:
+
+- `request-done`, with the `step`, the `outcome` (`started`, `brought-back`
+  or `skipped`), the `agent` started or brought back, and a `text` such as
+  "started the before step.". The command prints `Done: <text>` and exits 0.
+- `request-refused`, with the `reason` from the table in
+  [section 11](#11-pair-lifecycle). The command prints `Refused: <reason>`
+  and exits 1.
+
+It waits for the answer, reading the log from where it wrote its line, for up
+to 15 seconds. With no answer by then, such as while the app is closed, it
+prints that the request is in the team's log and the app answers it when it
+can, and exits 0: the app answers it once it runs. The team's history shows a
+request as "asked to start the before step" or "asked to skip the before
+step", and the answer as `Done: ...` or `Refused: ...`.
 
 **The chat-name command (#144).** A chat names itself with a command of its
 own, built like the report command to one file, `out/cli/chat-name.cjs`, and
@@ -2390,6 +2502,14 @@ rounds, so its brief has none of those placeholders. Your own roles get the proj
 folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
 app builds for a role with a step started from the agent bar (#201) gets the
 same three, and the role's title and description.
+
+**The request command as a value (#208).** A role at step `lead` in an
+issue's team gets one more value, `{{request}}`: the request command line
+with its log, agent, role and token filled in, as `{{report}}` is
+([section 12](#12-event-log-and-the-report-command)). A brief may use it; no
+other role is given it, so a placeholder `{{request}}` in another role's
+brief is a missing value. No built-in role is at `lead` yet: the taskmaster
+(#211) is the first to use it.
 
 **Rules for both roles**
 
@@ -3865,6 +3985,16 @@ Passing a question to you is the report it already has: `needs-you`.
 review, a second agent of a role that already runs in the team, anything about
 another issue, and a merge, which is never a request. The exact command lines
 are settled in their issues.
+
+Starting and skipping a step are built (#208): the request command and its
+two answers are in [section 12](#12-event-log-and-the-report-command), the
+rules and what the app does in "Requests" in
+[section 11](#11-pair-lifecycle), the "sent back to you" line and the allowed
+tool in [section 9](#9-sessions), the `{{request}}` value in
+[section 13](#13-roles), and the team's folder in
+[section 6](#6-data-on-disk). Answering an agent (#209), the status command
+(#210), the taskmaster itself (#211) and skipping the after step (#219) come
+in their own issues.
 
 **When it plans (decision 34).** It sends the issue to the planner when it
 would have to guess what you want, and not when something can only be looked
