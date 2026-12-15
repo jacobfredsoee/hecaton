@@ -22,6 +22,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Hand check | A check of how the real Claude Code behaves, made by hand with throwaway `hecaton-probe-*` sessions, as `CLAUDE.md` says. What it finds goes on the `claude-code-*` page it belongs to, with the Claude Code version and the date. |
 | Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
 | Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
+| Team record | What the app keeps about one team, a `PairRecord`: its issue, repo, assignment, agents, slot, branch and status. A project's records are one file, `pairs/<project-id>.json`. Every new one starts from `newTeamRecord`. See [[team-records]]. |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
 | Checkout slot | A working copy a team uses: a git worktree, or the repo's main checkout. |
 | Event log | An append-only file per team where agents and the app record what happened. |

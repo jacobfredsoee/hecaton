@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { PairStore, toPairView, type PairRecord } from './record'
+import type { Repo } from '../../shared/projects'
+import { newTeamRecord, PairStore, toPairView, type PairRecord } from './record'
 
 let dir: { path: string; cleanup(): void }
 beforeEach(() => {
@@ -122,5 +123,38 @@ describe('PairStore', () => {
     await store.load()
     expect(store.all()).toEqual([])
     expect(reports).toEqual([])
+  })
+})
+
+describe('newTeamRecord', () => {
+  it('gives a new team its issue, its repo and the empty fields of a team that has not run (#251)', () => {
+    const repo: Repo = {
+      path: '/code/app',
+      folder: 'app',
+      owner: 'o',
+      name: 'app',
+      defaultBranch: 'trunk'
+    }
+    const issue = {
+      key: 'o/app#7',
+      number: 7,
+      title: 'Add a thing',
+      url: 'https://github.com/o/app/issues/7'
+    }
+    expect(newTeamRecord({ id: 'pair-3', issue, repo, createdAt: 500 })).toEqual({
+      id: 'pair-3',
+      issueKey: 'o/app#7',
+      issueNumber: 7,
+      issueTitle: 'Add a thing',
+      issueUrl: 'https://github.com/o/app/issues/7',
+      repo: { owner: 'o', name: 'app', path: '/code/app', defaultBranch: 'trunk' },
+      slot: null,
+      branch: null,
+      error: null,
+      attention: null,
+      mergedHead: null,
+      createdAt: 500,
+      endedAt: null
+    })
   })
 })
