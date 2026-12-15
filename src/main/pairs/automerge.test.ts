@@ -29,6 +29,7 @@ const description = (phase: PairDescription['phase']): PairDescription => ({
 function state(change: Partial<AutoMergeState>): AutoMergeState {
   return {
     autoMerge: true,
+    approver: 'team',
     status: 'running',
     attention: null,
     description: description('approved'),
@@ -56,6 +57,22 @@ describe('decideAutoMerge', () => {
       merge: false,
       reason: 'No pull request yet.'
     })
+  })
+
+  it('never merges a pair whose approval is your click on Merge (#197)', () => {
+    expect(decideAutoMerge(state({ approver: 'you' }))).toEqual({
+      merge: false,
+      reason: 'No auto-merge: your click on Merge is the approval.'
+    })
+  })
+
+  it('merges with the Approved gate off once the gates it has are open (#197)', () => {
+    const withoutApproved = gates.filter((gate) => gate.name !== 'approved')
+    expect(
+      decideAutoMerge(
+        state({ approver: 'nobody', gates: withoutApproved, description: description('in review') })
+      )
+    ).toEqual({ merge: true })
   })
 
   it('does not merge with the switch off', () => {

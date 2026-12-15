@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ALL_GATES_ON } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import {
   CHECK_FIX_LIMIT,
@@ -77,6 +78,7 @@ function state(change: Partial<TeamState>): TeamState {
     now: T0 + 60_000,
     defaultBranch: 'main',
     head: null,
+    gateSwitches: ALL_GATES_ON,
     ...change
   }
 }
@@ -528,6 +530,59 @@ describe('decideTeam: fixes the app asks for (#88)', () => {
     )
     expect(d.deliver.map(({ source }) => source)).toEqual([`app conflict 12 ${shas[3]}`])
     expect(d.attention).toBeNull()
+  })
+
+  describe('with the Checks gate off (#197)', () => {
+    const checksOff = { ...ALL_GATES_ON, checks: false }
+
+    it('does not tell the worker to fix failed checks: they stop no merge', () => {
+      const events = approved()
+      const d = decideTeam(
+        state({
+          events,
+          agents: both,
+          head: head({ checksFailed: true }),
+          gateSwitches: checksOff
+        })
+      )
+      expect(fixes(d)).toEqual([])
+      expect(d.attention).toBeNull()
+    })
+
+    it('still tells the worker that the pull request conflicts', () => {
+      const d = decideTeam(
+        state({
+          events: approved(),
+          agents: both,
+          head: head({ checksFailed: true, conflicting: true }),
+          defaultBranch: 'trunk',
+          gateSwitches: checksOff
+        })
+      )
+      expect(d.deliver.map(({ source, line }) => [source, line])).toEqual([
+        [`app conflict 12 ${SHA1}`, 'PR #12 conflicts with trunk. Update your branch and push.']
+      ])
+    })
+
+    it('needs you for no checks limit', () => {
+      const events = approved()
+      const shas = ['c1', 'c2', 'c3', 'c4'].map((prefix) => prefix.padEnd(40, '0'))
+      for (const [index, sha] of shas.slice(0, CHECK_FIX_LIMIT).entries()) {
+        if (index > 0) pushAndApprove(events, sha)
+        events.push(delivered(`app checks-failed 12 ${sha}`))
+      }
+      pushAndApprove(events, shas[3] ?? '')
+      const d = decideTeam(
+        state({
+          events,
+          agents: both,
+          head: head({ sha: shas[3], checksFailed: true }),
+          gateSwitches: checksOff
+        })
+      )
+      expect(fixes(d)).toEqual([])
+      expect(d.attention).toBeNull()
+    })
   })
 
   it('hands off no fix once the round limit is reached', () => {

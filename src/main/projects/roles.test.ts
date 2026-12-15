@@ -5,6 +5,7 @@ import {
   barStartRefusal,
   lockedRoles,
   NOT_YET,
+  ownSkills,
   projectRoles,
   roleIsOn,
   type LibraryRole
@@ -17,6 +18,8 @@ function role(change: Partial<LibraryRole> & Pick<LibraryRole, 'name'>): Library
     step: null,
     model: null,
     effort: null,
+    skills: [],
+    approvalCounts: false,
     source: 'yours',
     ...change
   }
@@ -136,7 +139,8 @@ describe('projectRoles', () => {
       title: 'Researcher',
       description: 'Looks something up',
       model: 'opus',
-      effort: 'high'
+      effort: 'high',
+      skills: ['grill-me']
     })
     expect(projectRoles([custom], { researcher: true })).toEqual([
       {
@@ -147,7 +151,8 @@ describe('projectRoles', () => {
         on: true,
         locked: null,
         model: 'opus',
-        effort: 'high'
+        effort: 'high',
+        skills: ['grill-me']
       }
     ])
   })
@@ -254,5 +259,25 @@ describe('barStartRefusal (#201)', () => {
     expect(barStartRefusal(undefined, 'ghost', { ghost: true })).toBe(
       'There is no role "ghost" in the library.'
     )
+  })
+})
+
+describe('the skills of a role (#196)', () => {
+  const skilled = role({ name: 'planner', title: 'Planner', skills: ['grill-me', 'tdd'] })
+
+  it("shows each row with its role file's own skills", () => {
+    expect(
+      projectRoles([worker, skilled], {}).map(({ name, skills }) => ({ name, skills }))
+    ).toEqual([
+      { name: 'worker', skills: [] },
+      { name: 'planner', skills: ['grill-me', 'tdd'] }
+    ])
+  })
+
+  it("gives each role's own skills by name, for the settings check", () => {
+    expect([...ownSkills([worker, skilled])]).toEqual([
+      ['worker', []],
+      ['planner', ['grill-me', 'tdd']]
+    ])
   })
 })

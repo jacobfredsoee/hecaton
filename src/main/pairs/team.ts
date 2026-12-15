@@ -9,6 +9,7 @@
 // the agent that reported the pull request.
 
 import type { PairAttention } from '../../shared/pairs'
+import type { GateSwitches } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import type { ChecksSummary } from '../forge/forge'
 import { fixLine, handoffLine } from '../roles/builtin'
@@ -73,6 +74,12 @@ export interface TeamState {
   defaultBranch: string
   /** The pull request's head as the merge gates last read it, or null before they have. */
   head: PullRequestHead | null
+  /**
+   * Which merge gates the project has on, read from its settings on every run
+   * (#197). With Checks off, a failed check stops no merge, so the worker is
+   * not told to fix it; a conflict is still handed off.
+   */
+  gateSwitches: GateSwitches
 }
 
 export interface Handoff {
@@ -172,8 +179,8 @@ export function decideTeam(state: TeamState): TeamDecision {
     }
   }
 
-  // Fixes (#88): the head cannot merge, because its checks failed or it
-  // conflicts with the default branch. Each is due once per head commit, to the
+  // Fixes (#88): the head cannot merge, because its checks failed (with the
+  // project's Checks gate on, #197) or it conflicts with the default branch. Each is due once per head commit, to the
   // agent that reported the pull request. Only once every agent whose approval
   // counts has given its verdict on the head last handed over and none of them
   // is at work: the team shares one checkout, in turns. After the round limit,
@@ -198,7 +205,7 @@ export function decideTeam(state: TeamState): TeamDecision {
         line: fixLine('conflict', pr, state.defaultBranch)
       })
     }
-    if (head.checksFailed) {
+    if (head.checksFailed && state.gateSwitches.checks) {
       const source = `app checks-failed ${pr} ${head.sha}`
       const earlier = new Set(
         [...delivered]

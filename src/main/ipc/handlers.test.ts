@@ -859,7 +859,9 @@ describe('settings requests', () => {
     maxRounds: 5,
     roleModels: { reviewer: 'opus' },
     roleEfforts: { worker: 'high' as const },
-    rolesOn: { researcher: true }
+    rolesOn: { researcher: true },
+    roleSkills: { worker: ['ui-components-preference'] },
+    gates: { approved: true, checks: false, blockers: true, mainHealthy: false }
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -871,12 +873,89 @@ describe('settings requests', () => {
     })
     expect(await request('projects.getSettings', { id: 'app' })).toEqual({
       ok: true,
-      value: { settings, warnings: {}, roles: [], invalidRoles: [] }
+      value: { settings, warnings: {}, roles: [], invalidRoles: [], newTeamApprovers: 0 }
+    })
+  })
+
+  describe('the Merge gates part (#197)', () => {
+    const role = (name: string, step: 'build' | 'review', approvalCounts: boolean) => ({
+      name,
+      title: name,
+      description: name,
+      step,
+      source: 'built-in' as const,
+      model: null,
+      effort: null,
+      skills: [] as string[],
+      approvalCounts
+    })
+
+    it('says how many roles of a new team give approvals', async () => {
+      const both = setup({
+        roleLibrary: () => ({
+          roles: [role('worker', 'build', false), role('reviewer', 'review', true)],
+          invalid: []
+        })
+      })
+      await both.request('projects.add')
+      expect(await both.request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { newTeamApprovers: 1 }
+      })
+
+      // No role of a new team gives approvals: with the Approved gate on, the
+      // dialog does not offer Auto-merge by default.
+      const workerOnly = setup({
+        roleLibrary: () => ({ roles: [role('worker', 'build', false)], invalid: [] })
+      })
+      await workerOnly.request('projects.add')
+      expect(await workerOnly.request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { newTeamApprovers: 0, settings: { gates: { approved: true } } }
+      })
+    })
+
+    it('reads settings sent without gate switches as every gate on', async () => {
+      const { request } = setup()
+      await request('projects.add')
+      const withoutGates: Partial<typeof settings> = { ...settings }
+      delete withoutGates.gates
+      expect(
+        await request('projects.updateSettings', { id: 'app', settings: withoutGates })
+      ).toMatchObject({
+        value: {
+          saved: true,
+          settings: { gates: { approved: true, checks: true, blockers: true, mainHealthy: true } }
+        }
+      })
+    })
+
+    it('keeps a saved auto-merge on while the Approved gate is on and nobody approves', async () => {
+      const { request } = setup({
+        roleLibrary: () => ({ roles: [role('worker', 'build', false)], invalid: [] })
+      })
+      await request('projects.add')
+      await request('projects.updateSettings', {
+        id: 'app',
+        settings: { ...settings, autoMerge: true }
+      })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { newTeamApprovers: 0, settings: { autoMerge: true } }
+      })
+    })
+
+    it.each([
+      ['a switch that is not on or off', { approved: 'yes' }],
+      ['a gate it does not know', { approved: true, checks: true, review: false }]
+    ])('refuses %s', async (_, gates) => {
+      const { request } = setup()
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', { id: 'app', settings: { ...settings, gates } })
+      ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
     })
   })
 
   describe('the Roles part (#195)', () => {
-    const facts = { model: null, effort: null }
+    const facts = { model: null, effort: null, skills: [] as string[], approvalCounts: false }
     const library = () => ({
       roles: [
         {
@@ -893,7 +972,8 @@ describe('settings requests', () => {
           title: 'Reviewer',
           description: 'Reviews',
           step: 'review' as const,
-          source: 'built-in' as const
+          source: 'built-in' as const,
+          approvalCounts: true
         },
         {
           ...facts,
@@ -902,7 +982,8 @@ describe('settings requests', () => {
           description: 'Works',
           step: 'build' as const,
           source: 'built-in' as const,
-          model: 'opus'
+          model: 'opus',
+          skills: ['grill-me']
         }
       ],
       invalid: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }]
@@ -925,7 +1006,8 @@ describe('settings requests', () => {
               on: true,
               locked: 'Always on. Every issue needs a worker.',
               model: 'opus',
-              effort: null
+              effort: null,
+              skills: ['grill-me']
             },
             {
               name: 'reviewer',
@@ -935,7 +1017,8 @@ describe('settings requests', () => {
               on: true,
               locked: 'Cannot be switched off yet.',
               model: null,
-              effort: null
+              effort: null,
+              skills: []
             },
             {
               name: 'researcher',
@@ -945,10 +1028,12 @@ describe('settings requests', () => {
               on: false,
               locked: null,
               model: null,
-              effort: null
+              effort: null,
+              skills: []
             }
           ],
-          invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }]
+          invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }],
+          newTeamApprovers: 1
         }
       })
 
@@ -986,6 +1071,45 @@ describe('settings requests', () => {
       expect(
         await request('projects.updateSettings', { id: 'app', settings: withoutSwitches })
       ).toMatchObject({ value: { saved: true, settings: { rolesOn: {} } } })
+    })
+
+    it("drops a more skill the role names itself, and refuses a wrong name in its role's row (#196)", async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      expect(
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, roleSkills: { worker: ['grill-me', ' tdd ', 'tdd'] } }
+        })
+      ).toMatchObject({ value: { saved: true, settings: { roleSkills: { worker: ['tdd'] } } } })
+
+      const wrong = { ...settings, roleSkills: { reviewer: ['ui components'] } }
+      expect(await request('projects.updateSettings', { id: 'app', settings: wrong })).toEqual({
+        ok: true,
+        value: {
+          saved: false,
+          settings: wrong,
+          errors: { roleSkills: '"ui components" is not a skill name.' },
+          warnings: {},
+          errorRoles: { roleSkills: 'reviewer' }
+        }
+      })
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { settings: { roleSkills: { worker: ['tdd'] } } }
+      })
+    })
+
+    it('refuses more skills that are not a list of names', async () => {
+      const { request } = setup({ roleLibrary: library })
+      await request('projects.add')
+      for (const roleSkills of [{ worker: 'tdd' }, { worker: [3] }]) {
+        expect(
+          await request('projects.updateSettings', {
+            id: 'app',
+            settings: { ...settings, roleSkills }
+          })
+        ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+      }
     })
 
     it('refuses a switch that is not on or off', async () => {

@@ -3,6 +3,9 @@
 // runs real git with no network.
 
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { parseRoleFile } from '../src/main/roles/format'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 
@@ -249,4 +252,17 @@ export function gate(page: Page, label: string) {
     .getByRole('list', { name: 'Merge gates' })
     .getByRole('listitem')
     .filter({ hasText: `${label}:` })
+}
+
+/**
+ * The skills a built-in role's own file names (#196), read from
+ * `resources/roles/`, so a test of a project's more skills follows the role
+ * files as later issues change them.
+ */
+export function builtInSkills(role: string): string[] {
+  const file = `${role}.md`
+  const text = readFileSync(resolve(__dirname, '..', 'resources', 'roles', file), 'utf8')
+  const parsed = parseRoleFile(text, file)
+  if (!parsed.ok) throw new Error(parsed.error)
+  return parsed.role.skills
 }

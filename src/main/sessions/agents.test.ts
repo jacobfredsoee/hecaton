@@ -5,6 +5,7 @@ import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { parseRoleFile } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
+import { skillsParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
@@ -388,7 +389,8 @@ describe('AgentService', () => {
             maxRounds: 3,
             attention: null,
             merge: null,
-            autoMerge: false
+            autoMerge: false,
+            approver: 'team' as const
           }
         ]
       })
@@ -472,7 +474,8 @@ describe('AgentService', () => {
       maxRounds: 3,
       attention: null,
       merge: { pullRequest: null, gates: [gate('approved', true), gate('checks', false)] },
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     }
     const service = new AgentService({
       runner,
@@ -494,6 +497,11 @@ describe('AgentService', () => {
     expect(shown()).toEqual(Array(3).fill('ready to merge'))
     source.autoMerge = true
     expect(shown()).toEqual(Array(3).fill('merging'))
+    // A team you approve is never merged by itself (#197): it waits for your click.
+    source.approver = 'you'
+    expect(shown()).toEqual(Array(3).fill('ready to merge'))
+    expect(service.view('app').pairs[0]?.approver).toBe('you')
+    source.approver = 'team'
     source.status = 'merged'
     expect(shown()).toEqual(Array(3).fill('merged'))
     // A stopped pair is not on its way to a merge: as before.
@@ -529,7 +537,8 @@ describe('AgentService', () => {
       maxRounds: 3,
       attention: null,
       merge: null,
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     }
     const yours: { roles: LoadedRole[] } = { roles: [] }
     const service = new AgentService({
@@ -602,7 +611,8 @@ describe('AgentService', () => {
             maxRounds: 3,
             attention: null,
             merge: null,
-            autoMerge: false
+            autoMerge: false,
+            approver: 'team' as const
           }
         ]
       })
@@ -1025,6 +1035,30 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
+  it("names the role's skills in this project in its brief: its own, then the project's more (#196)", async () => {
+    const { folder, service, project, brief } = barSetup()
+    try {
+      Object.assign(project.settings, {
+        roleSkills: { worker: ['ui-components-preference'], triage: ['grill-me'] }
+      })
+      await service.newRoleAgent('app', 'worker')
+      expect(
+        brief('hecaton-app-worker-1').endsWith(
+          `\n\n${skillsParagraph(['hecaton:implementing', 'ui-components-preference'])}\n`
+        )
+      ).toBe(true)
+      // A role with no step: its own brief, with the project's skills for it.
+      project.settings.rolesOn.triage = true
+      await service.newRoleAgent('app', 'triage')
+      expect(brief('hecaton-app-triage-1')).toBe(
+        `You sort issues for App in /code/app: o/web at /code/app/web.\n\n${skillsParagraph(['grill-me'])}\n`
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it('starts on the model and effort chosen under its icon, else the project setting, else the role file', async () => {
     const { runner, folder, store, service, project } = barSetup()
     try {
@@ -1141,6 +1175,26 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
+  it('says why when the role was switched off while the trust prompt was open', async () => {
+    const { runner, pty, folder, service, project } = barSetup()
+    try {
+      project.settings.rolesOn.triage = true
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      await service.newRoleAgent('app', 'triage')
+      project.settings.rolesOn.triage = false
+      runner.untrusted.delete('/code/app')
+      pty.started[0]?.exit({ exitCode: 0, signal: null })
+      await vi.waitFor(() =>
+        expect(service.view('app').error).toBe('The Triage is switched off in this project.')
+      )
+      expect(runner.sessions).toEqual([])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it('says a failed start in the agents pane', async () => {
     const { runner, folder, service } = barSetup()
     try {
@@ -1186,7 +1240,8 @@ You plan for {{project}}.
       settings: {
         roleModels: {} as Record<string, string>,
         roleEfforts: {} as Record<string, Effort>,
-        rolesOn: { planner: true }
+        rolesOn: { planner: true },
+        roleSkills: {} as Record<string, string[]>
       }
     }
     const service = new AgentService({
@@ -1262,6 +1317,22 @@ You plan for {{project}}.
       await service.newRoleAgent('app', 'planner', { model: 'opus' })
       expect(runner.started.at(-1)?.model).toBe('opus')
       expect(store.list('app').map((agent) => agent.model)).toEqual(['sonnet', 'haiku', 'opus'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("fills in a role agent's brief with the project's more skills for its role (#196)", async () => {
+    const { service, project, folder } = modelSetup()
+    const brief = (n: number) =>
+      readFileSync(join(folder.path, 'briefs', 'app', `hecaton-app-planner-${n}.md`), 'utf8')
+    try {
+      await service.newRoleAgent('app', 'planner')
+      expect(brief(1)).toBe('You plan for App.\n')
+      project.settings.roleSkills = { planner: ['grill-me'], worker: ['ui-components-preference'] }
+      await service.newRoleAgent('app', 'planner')
+      expect(brief(2)).toBe(`You plan for App.\n\n${skillsParagraph(['grill-me'])}\n`)
       service.stop()
     } finally {
       folder.cleanup()
@@ -1440,7 +1511,8 @@ You plan for {{project}}.
         maxRounds: 3,
         attention: null,
         merge: null,
-        autoMerge: false
+        autoMerge: false,
+        approver: 'team' as const
       })
       await service.selectProject('app')
       await service.refresh()
@@ -2401,7 +2473,8 @@ describe('Done (#150)', () => {
       maxRounds: 3,
       attention: null,
       merge: null,
-      autoMerge: false
+      autoMerge: false,
+      approver: 'team' as const
     })
     const service = new AgentService({
       runner,

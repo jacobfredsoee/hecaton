@@ -1472,6 +1472,14 @@ body,
   font-size: 12px;
 }
 
+/* Why a field cannot be changed, under it across both columns (#197). */
+.settings-field-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .dialog-actions {
   display: flex;
   gap: 8px;
@@ -1987,20 +1995,25 @@ body,
 /*
  * The Roles part of the settings (#195): a row per role in the library, with
  * its switch, its title, where it comes from, its description, why the switch
- * is locked if it is, and its model and effort.
+ * is locked if it is, its model and effort, and its own skills with the
+ * project's more skills for it (#196). The Merge gates part (#197) has the
+ * same look: a row per gate, with its switch and what off means.
  */
-.settings-roles {
+.settings-roles,
+.settings-gates {
   margin: 8px 0;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
 
-.settings-role {
+.settings-role,
+.settings-gate {
   padding: 8px 0 2px;
 }
 
-.settings-role + .settings-role {
+.settings-role + .settings-role,
+.settings-gate + .settings-gate {
   border-top: 1px solid var(--border-quiet);
 }
 
@@ -2025,7 +2038,8 @@ body,
 }
 
 .settings-role-description,
-.settings-role-locked {
+.settings-role-locked,
+.settings-role-skills {
   margin: 4px 0 8px;
   color: var(--text-muted);
   font-size: 12px;

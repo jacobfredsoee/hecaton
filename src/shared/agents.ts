@@ -119,6 +119,7 @@ export function trustStartLabel(waiting: {
   return 'Start chat'
 }
 
+import type { Approver } from './approval'
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
 
 /** A pair's agents, grouped under its issue (design section 16). */
@@ -140,6 +141,11 @@ export interface PairAgentsView {
   merge: MergeView | null
   /** Whether the app merges it as soon as every gate is open. */
   autoMerge: boolean
+  /**
+   * Who approves its pull request, from `whoApproves` (#197). For `you`, the
+   * strip shows why there is no auto-merge in place of its switch.
+   */
+  approver: Approver
 }
 
 /** A row under Done (#150): a stopped agent, by its session, or a done pair. */

@@ -23,6 +23,17 @@ export interface BarBriefProject {
 }
 
 /**
+ * What the app works out for an agent started from the bar, and gives the
+ * brief as it is: whether it may change files (`barEditsFiles`), and the
+ * skills the role uses in this project (`chooseSkills`, #196): its own, then
+ * the project's more skills.
+ */
+export interface BarBriefFacts {
+  editsFiles: boolean
+  skills: readonly string[]
+}
+
+/**
  * Whether an agent of this role started from the bar may change files: the
  * role's `edits-files`. Stated in the brief, not enforced by the app. #214
  * adds the one exception, a librarian started from the bar, as a role fact of
@@ -66,28 +77,30 @@ function builtTemplate(editsFiles: boolean): string {
  * The brief the app builds for a role with a step, started from the bar:
  * its title and description, that there is no issue and no path, the
  * project's name, base folder and repos, whether it may change files, and the
- * Skills paragraph for the role's own skills. Nothing of the role file's own
- * brief is used.
+ * Skills paragraph for the skills the role uses in this project. Nothing of
+ * the role file's own brief is used.
  */
 export function builtBarBrief(
-  role: Pick<RoleFacts, 'name' | 'title' | 'description' | 'skills'>,
+  role: Pick<RoleFacts, 'name' | 'title' | 'description'>,
   project: BarBriefProject,
-  editsFiles: boolean
+  { editsFiles, skills }: BarBriefFacts
 ): string {
   const brief = builtTemplate(editsFiles)
   const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
   return renderBrief(
-    { name: role.name, brief, placeholders, skills: role.skills },
-    { ...project, title: role.title, description: role.description }
+    { name: role.name, brief, placeholders },
+    { ...project, title: role.title, description: role.description },
+    skills
   )
 }
 
 /**
  * The brief of an agent started from the bar: the one the app builds for a
  * role with a step, else the role's own, with `{{project}}`, `{{baseFolder}}`
- * and `{{repos}}` filled in. `editsFiles` is `barEditsFiles` of the role.
+ * and `{{repos}}` filled in. Either ends with the Skills paragraph for the
+ * skills the role uses in this project.
  */
-export function barBrief(role: RoleFile, project: BarBriefProject, editsFiles: boolean): string {
-  if (role.step === null) return renderBrief(role, { ...project })
-  return builtBarBrief(role, project, editsFiles)
+export function barBrief(role: RoleFile, project: BarBriefProject, facts: BarBriefFacts): string {
+  if (role.step === null) return renderBrief(role, { ...project }, facts.skills)
+  return builtBarBrief(role, project, facts)
 }

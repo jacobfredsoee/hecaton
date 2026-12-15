@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import type { ProjectSettings } from '../../shared/projects'
+import { ALL_GATES_ON, type ProjectSettings } from '../../shared/projects'
 import { checkSettings, checkTokenFile, type FileCheck, type SettingsInput } from './settings'
 
 const DEFAULTS: ProjectSettings = {
@@ -14,7 +14,9 @@ const DEFAULTS: ProjectSettings = {
   maxRounds: 3,
   roleModels: {},
   roleEfforts: {},
-  rolesOn: {}
+  rolesOn: {},
+  roleSkills: {},
+  gates: ALL_GATES_ON
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -182,6 +184,133 @@ describe('checkSettings', () => {
         warnings: {},
         errors: { rolesOn: '"Not A Role" is not a role name.' }
       })
+    })
+  })
+
+  describe('the switch per merge gate (#197)', () => {
+    it('has every gate on by default', () => {
+      expect(DEFAULTS.gates).toEqual({
+        approved: true,
+        checks: true,
+        blockers: true,
+        mainHealthy: true
+      })
+    })
+
+    it('keeps each gate on or off', () => {
+      const gates = { approved: false, checks: true, blockers: false, mainHealthy: true }
+      expect(checkSettings({ ...DEFAULTS, gates }, privateFile)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: { ...DEFAULTS, gates }
+      })
+    })
+
+    it('reads no switches as every gate on, and a gate left out as on', () => {
+      const saved: SettingsInput = { ...DEFAULTS }
+      delete saved.gates
+      expect(checkSettings(saved, privateFile)).toEqual({
+        ok: true,
+        warnings: {},
+        settings: DEFAULTS
+      })
+      expect(checkSettings({ ...DEFAULTS, gates: { checks: false } }, privateFile)).toMatchObject({
+        ok: true,
+        settings: { gates: { approved: true, checks: false, blockers: true, mainHealthy: true } }
+      })
+    })
+  })
+})
+
+describe('checkSettings: more skills per role (#196)', () => {
+  const own = new Map<string, readonly string[]>([
+    ['worker', ['grill-me']],
+    ['reviewer', []]
+  ])
+  const check = (roleSkills: Record<string, string[]>) =>
+    checkSettings({ ...DEFAULTS, roleSkills }, privateFile, new Map(), own)
+
+  it('keeps a valid list trimmed, each name once, and leaves out a role with none', () => {
+    expect(
+      check({
+        worker: [' ui-components-preference ', 'plugin:skill', 'ui-components-preference', ''],
+        reviewer: ['  ', ''],
+        researcher: ['a.b_c-1']
+      })
+    ).toEqual({
+      ok: true,
+      warnings: {},
+      settings: {
+        ...DEFAULTS,
+        roleSkills: {
+          worker: ['ui-components-preference', 'plugin:skill'],
+          researcher: ['a.b_c-1']
+        }
+      }
+    })
+  })
+
+  it('drops a name the role already lists itself, without a message', () => {
+    expect(check({ worker: ['grill-me', 'tdd'] })).toMatchObject({
+      ok: true,
+      settings: { roleSkills: { worker: ['tdd'] } }
+    })
+  })
+
+  it('keeps more skills for a role whose file is gone, or that is switched off', () => {
+    expect(check({ planner: ['grill-me'] })).toMatchObject({
+      ok: true,
+      settings: { roleSkills: { planner: ['grill-me'] } }
+    })
+    expect(
+      checkSettings(
+        { ...DEFAULTS, rolesOn: { researcher: false }, roleSkills: { researcher: ['tdd'] } },
+        privateFile
+      )
+    ).toMatchObject({ ok: true, settings: { roleSkills: { researcher: ['tdd'] } } })
+  })
+
+  it('reads no more skills, from a project saved before, as none', () => {
+    const saved: SettingsInput = { ...DEFAULTS }
+    delete saved.roleSkills
+    expect(checkSettings(saved, privateFile)).toEqual({
+      ok: true,
+      warnings: {},
+      settings: DEFAULTS
+    })
+  })
+
+  it.each(['ui components', '-dash', 'tick`', 'a\nb', 'é'])(
+    'refuses %j on the field, in its role, and saves nothing',
+    (name) => {
+      expect(check({ reviewer: ['tdd'], worker: ['ok', name] })).toEqual({
+        ok: false,
+        warnings: {},
+        errors: { roleSkills: `"${name.trim()}" is not a skill name.` },
+        errorRoles: { roleSkills: 'worker' }
+      })
+    }
+  )
+
+  it('refuses a 21st name for a role, but takes 20', () => {
+    const names = Array.from({ length: 21 }, (_, i) => `skill-${i + 1}`)
+    expect(check({ worker: names })).toEqual({
+      ok: false,
+      warnings: {},
+      errors: { roleSkills: 'At most 20 more skills per role.' },
+      errorRoles: { roleSkills: 'worker' }
+    })
+    // Counted after doubles and the role's own are dropped.
+    expect(check({ worker: [...names.slice(0, 20), 'skill-1', 'grill-me'] })).toMatchObject({
+      ok: true
+    })
+  })
+
+  it('refuses a key that is not a role name, with no row to show it in', () => {
+    expect(check({ 'Not A Role': ['tdd'] })).toEqual({
+      ok: false,
+      warnings: {},
+      errors: { roleSkills: '"Not A Role" is not a role name.' }
     })
   })
 })

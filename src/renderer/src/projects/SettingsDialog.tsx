@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { whoApproves } from '../../../shared/approval'
 import type { Effort } from '../../../shared/effort'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
 import type {
+  GateSwitches,
   InvalidRoleFile,
   MergeMethod,
   ProjectSettings,
@@ -29,9 +31,41 @@ interface Form {
   roleEfforts: Record<string, Effort>
   /** What is saved per role, with your changes (#195). A role left out has the row's own value. */
   rolesOn: Record<string, boolean>
+  /** More skills per role, comma-separated as typed (#196). */
+  roleSkills: Record<string, string>
+  /** Whether each merge gate is on (#197). */
+  gates: GateSwitches
 }
 
 type Messages = Partial<Record<SettingsField, string>>
+
+/** The merge gates' switches (#197), each with what off means. */
+const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] = [
+  {
+    key: 'approved',
+    label: 'Approved',
+    off: 'Off: a pull request can merge without an approval, also while a reviewer still reviews it or has asked for changes.'
+  },
+  {
+    key: 'checks',
+    label: 'Checks',
+    off: 'Off: checks are not waited for. A conflict still stops the merge.'
+  },
+  {
+    key: 'blockers',
+    label: 'Blockers',
+    off: 'Off: open "Blocked by" issues do not stop the merge.'
+  },
+  {
+    key: 'mainHealthy',
+    label: 'Main healthy',
+    off: "Off: the default branch's latest run is not looked at."
+  }
+]
+
+/** Under Auto-merge by default when a new team's approval would be your click on Merge (#197). */
+const AUTO_MERGE_NOT_OFFERED =
+  'Not offered: no role in this project gives approvals, so your click on Merge is the approval. Switch the Approved gate off to let pull requests merge by themselves.'
 
 function toForm(settings: ProjectSettings): Form {
   return {
@@ -45,14 +79,26 @@ function toForm(settings: ProjectSettings): Form {
     maxRounds: String(settings.maxRounds),
     roleModels: { ...settings.roleModels },
     roleEfforts: { ...settings.roleEfforts },
-    rolesOn: { ...settings.rolesOn }
+    rolesOn: { ...settings.rolesOn },
+    roleSkills: Object.fromEntries(
+      Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
+    ),
+    gates: { ...settings.gates }
   }
+}
+
+/** A comma-separated field as a list, like Hidden labels. */
+function commaList(text: string): string[] {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
 }
 
 /**
  * What the form sends. A role whose switch is locked is left out of the
- * switches, since you cannot change it; a switch saved for a role whose file
- * is gone is sent back as it was.
+ * switches, since you cannot change it; a switch or more skills saved for a
+ * role whose file is gone are sent back as they were.
  */
 function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
   const locked = new Set(roles.filter((role) => role.locked !== null).map((role) => role.name))
@@ -63,14 +109,15 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     firstPairUsesMainCheckout: form.firstPairUsesMainCheckout,
     reviewAccount: form.reviewAccount.trim() || undefined,
     reviewTokenFile: form.reviewTokenFile.trim() || undefined,
-    hiddenLabels: form.hiddenLabels
-      .split(',')
-      .map((label) => label.trim())
-      .filter(Boolean),
+    hiddenLabels: commaList(form.hiddenLabels),
     maxRounds: Number(form.maxRounds),
     roleModels: form.roleModels,
     roleEfforts: form.roleEfforts,
-    rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name)))
+    rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name))),
+    roleSkills: Object.fromEntries(
+      Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
+    ),
+    gates: form.gates
   }
 }
 
@@ -88,11 +135,14 @@ export function SettingsDialog({
 }: SettingsDialogProps): JSX.Element {
   const [form, setForm] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Messages>({})
+  /** The role an error belongs to, by field: shown in that role's row (#196). */
+  const [errorRoles, setErrorRoles] = useState<Messages>({})
   const [warnings, setWarnings] = useState<Messages>({})
   const [saved, setSaved] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
+  const [newTeamApprovers, setNewTeamApprovers] = useState(0)
 
   useEffect(() => {
     let current = true
@@ -103,6 +153,7 @@ export function SettingsDialog({
         setWarnings(result.value.warnings)
         setRoles(result.value.roles)
         setInvalidRoles(result.value.invalidRoles)
+        setNewTeamApprovers(result.value.newTeamApprovers)
       } else {
         setFailure(result.error.message)
       }
@@ -130,6 +181,7 @@ export function SettingsDialog({
     }
     setFailure(null)
     setErrors(result.value.errors)
+    setErrorRoles(result.value.errorRoles ?? {})
     setWarnings(result.value.warnings)
     setSaved(result.value.saved)
     if (result.value.saved) {
@@ -159,6 +211,18 @@ export function SettingsDialog({
     </div>
   )
 
+  // Asked with the switch as it is now, saved or not (#197). A saved "on" is
+  // kept and not used.
+  const autoMergeOffered =
+    form === null ||
+    whoApproves({ approvedGate: form.gates.approved, approvers: newTeamApprovers }) !== 'you'
+
+  // The more skills error shows in its role's row, or under the rows when no row has it.
+  const skillsErrorRole =
+    errors.roleSkills !== undefined && roles.some((role) => role.name === errorRoles.roleSkills)
+      ? errorRoles.roleSkills
+      : undefined
+
   return (
     <div className="dialog-backdrop">
       <div className="dialog settings" role="dialog" aria-label="Project settings">
@@ -186,12 +250,21 @@ export function SettingsDialog({
             {field(
               'autoMerge',
               'Auto-merge by default',
-              <input
-                id="setting-autoMerge"
-                type="checkbox"
-                checked={form.autoMerge}
-                onChange={(event) => update('autoMerge', event.target.checked)}
-              />
+              <>
+                <input
+                  id="setting-autoMerge"
+                  type="checkbox"
+                  checked={autoMergeOffered && form.autoMerge}
+                  disabled={!autoMergeOffered}
+                  aria-describedby={autoMergeOffered ? undefined : 'setting-autoMerge-note'}
+                  onChange={(event) => update('autoMerge', event.target.checked)}
+                />
+                {autoMergeOffered ? null : (
+                  <p className="settings-field-note" id="setting-autoMerge-note">
+                    {AUTO_MERGE_NOT_OFFERED}
+                  </p>
+                )}
+              </>
             )}
             {field(
               'mergeMethod',
@@ -257,14 +330,46 @@ export function SettingsDialog({
                 onChange={(event) => update('maxRounds', event.target.value)}
               />
             )}
+            <fieldset className="settings-gates" aria-describedby="settings-gates-note">
+              <legend>Merge gates</legend>
+              {GATES.map((gate) => {
+                const switchId = `setting-gate-${gate.key}`
+                return (
+                  <div key={gate.key} className="settings-gate">
+                    <div className="settings-role-head">
+                      {/* A switch: a screen reader says "Checks, on" or "Checks, off". */}
+                      <input
+                        id={switchId}
+                        type="checkbox"
+                        role="switch"
+                        checked={form.gates[gate.key]}
+                        aria-describedby={`${switchId}-off`}
+                        onChange={(event) =>
+                          update('gates', { ...form.gates, [gate.key]: event.target.checked })
+                        }
+                      />
+                      <label htmlFor={switchId}>{gate.label}</label>
+                    </div>
+                    <p className="settings-role-description" id={`${switchId}-off`}>
+                      {gate.off}
+                    </p>
+                  </div>
+                )
+              })}
+              <p className="settings-note" id="settings-gates-note">
+                Gate switches apply at once, also to pairs that are running.
+              </p>
+            </fieldset>
             <fieldset
               className="settings-roles"
-              aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message"
+              aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message setting-roleSkills-message"
             >
               <legend>Roles</legend>
               {roles.map((role) => {
                 const on = shownOn(role, form)
                 const switchId = `setting-on-${role.name}`
+                const skillsId = `setting-skills-${role.name}`
+                const skillsError = skillsErrorRole === role.name ? errors.roleSkills : undefined
                 return (
                   <div
                     key={role.name}
@@ -329,6 +434,31 @@ export function SettingsDialog({
                         }}
                       />
                     </div>
+                    {/* The role's own skills, then the project's more skills for it (#196). */}
+                    <p className="settings-role-skills" id={`${skillsId}-own`}>
+                      Skills of the role: {role.skills.length > 0 ? role.skills.join(', ') : 'none'}
+                    </p>
+                    <div className="settings-field">
+                      <label htmlFor={skillsId}>More skills for {role.title}</label>
+                      <input
+                        id={skillsId}
+                        value={form.roleSkills[role.name] ?? ''}
+                        placeholder="None, comma-separated"
+                        aria-invalid={skillsError !== undefined}
+                        aria-describedby={`${skillsId}-own${skillsError !== undefined ? ` ${skillsId}-message` : ''}`}
+                        onChange={(event) =>
+                          update('roleSkills', {
+                            ...form.roleSkills,
+                            [role.name]: event.target.value
+                          })
+                        }
+                      />
+                      {skillsError !== undefined ? (
+                        <p className="settings-error" id={`${skillsId}-message`} role="alert">
+                          {skillsError}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 )
               })}
@@ -345,6 +475,11 @@ export function SettingsDialog({
               {errors.roleEfforts ? (
                 <p className="settings-error" id="setting-roleEfforts-message" role="alert">
                   {errors.roleEfforts}
+                </p>
+              ) : null}
+              {errors.roleSkills !== undefined && skillsErrorRole === undefined ? (
+                <p className="settings-error" id="setting-roleSkills-message" role="alert">
+                  {errors.roleSkills}
                 </p>
               ) : null}
               {invalidRoles.length > 0 ? (

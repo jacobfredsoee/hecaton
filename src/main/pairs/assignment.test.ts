@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoleFacts } from '../roles/format'
-import { defaultAssignment, startingRoles } from './assignment'
+import { defaultAssignment, newTeamApprovers, startingRoles } from './assignment'
 
 function role(name: string, facts: Partial<RoleFacts> = {}): RoleFacts {
   return {
@@ -137,5 +137,24 @@ describe('defaultAssignment', () => {
       { role: 'worker', model: 'opus', effort: 'low' },
       { role: 'reviewer', model: null, effort: 'high' }
     ])
+  })
+})
+
+describe('newTeamApprovers (#197)', () => {
+  it('counts the roles of a new team whose approval counts', () => {
+    expect(newTeamApprovers(roles)).toBe(1)
+    expect(
+      newTeamApprovers([...roles, role('second', { step: 'review', approvalCounts: true })])
+    ).toBe(2)
+  })
+
+  it('is none for a team with nobody whose approval counts', () => {
+    expect(newTeamApprovers([role('worker', { step: 'build' }), role('planner')])).toBe(0)
+  })
+
+  it('leaves out a role whose approval counts but that is in no team', () => {
+    expect(
+      newTeamApprovers([role('worker', { step: 'build' }), role('judge', { approvalCounts: true })])
+    ).toBe(0)
   })
 })
