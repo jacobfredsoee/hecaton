@@ -31,7 +31,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
-- [[agent-start]]: how a team's agent gets its brief and its session, which start does what, and the one place to change it.
+- [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
