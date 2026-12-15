@@ -1712,10 +1712,10 @@ sign-off, marked `role=worker`, has the first four parts.
   in code and in docs (#218), and what to do with it: merge as in step 9,
   resolve the code, take the default branch's side of each conflicting doc
   (`git checkout --theirs -- <file>` and `git add`, or `git rm` where it was
-  deleted), with what counts as a doc, then run the checks and push. The
-  librarian redoes its changes after that. It is in the section, not in the
-  worker's role file, so a worker in a team without a librarian reads
-  nothing about one.
+  deleted), with what counts as a doc, then run the checks, push and reply
+  with which checks passed on the new head (#311). The librarian redoes its
+  changes after that. It is in the section, not in the worker's role file,
+  so a worker in a team without a librarian reads nothing about one.
 - **The reviewer's** sign-off is the last part of its approving verdict, just
   before the verdict's closing line, which stays the very last line. A verdict
   that requests changes has none. Debt and nits go under its "Debt and nits"
@@ -1727,7 +1727,10 @@ sign-off, marked `role=worker`, has the first four parts.
   #<n>. Review the new head.", it starts again at step 1 on the new head,
   checks that what the wiki and the docs now say is true of the code in this
   pull request, and gives a verdict as usual. Approving the librarian's push
-  needs no sign-off.
+  needs no sign-off. A push of the librarian's with the docs only runs no
+  checks, so the worker's word on the head before it still holds; one that
+  merges the default branch runs them, and the librarian's own word on the
+  pull request says which passed (#311).
 
 The steps in the role files say "if your brief has a Sign-off section", so a
 brief without one reads as before. The app does not read or check the text of
@@ -1899,6 +1902,33 @@ team's status file filled in
 the agent is then allowed to run it with no permission prompt. No built-in
 brief uses it yet: the taskmaster (#211) is the first.
 
+**Who runs the pre-PR checks (#311).** Jacob decided on 2026-12-15 that only
+the worker runs them: it is the one that writes the code. The reviewer makes
+sure they were run, but does not run them itself, and the librarian and the
+planner change no code, so they run none. That also speeds up every team.
+
+- **The worker** runs them before every push. Its pull request body, and its
+  reply on the pull request after each later push (after a verdict, failed
+  checks or a conflict), name the checks and say that they passed, on which
+  head commit.
+- **The reviewer** does not run them. It checks that the worker's latest word
+  says they passed on the head under review; if it does not, or a check
+  failed, that is a finding in scope and it requests changes. The project's
+  own verification that `CLAUDE.md` or memory asks of a reviewer, such as
+  simulator checks in another repo, stays. Running one test to see that it
+  fails without the change is still fine: that is reading the change, not the
+  gate.
+- **The librarian** changes only the wiki and the docs, so it runs no checks
+  before its push. The one exception is a push that merges the default branch
+  (a conflict in the docs, #218): that brings code in, so it runs the checks
+  first and says on the pull request which passed on the new head. In the
+  reviewer's Sign-off section, a head the librarian pushed with the docs only
+  keeps the worker's word on the head before it.
+- **A push that changes only the docs needs no checks.** In this repo that is
+  a push of files in `docs/`, `README.md` or `CLAUDE.md`: no check reads them,
+  and Prettier skips Markdown. The Markdown in `resources/` is code: the tests
+  read it. `CLAUDE.md`'s "Pre-PR checks" says so.
+
 **Rules for both roles**
 
 - Report every state change with the report command.
@@ -1914,14 +1944,16 @@ Its brief opens by saying who reviews the pull request (#198), then:
 1. Read the issue. If the scope is unclear, report `needs-you`.
 2. Work only inside the given checkout. Every other folder is read-only.
 3. Implement the issue the way the `hecaton:implementing` skill says, then
-   run the repo's pre-PR checks and report `checks`.
+   run the repo's pre-PR checks, as before every push, and report `checks`.
 4. Commit, push the branch, and open a pull request with what, why and how it
-   was tested. The body contains `Closes #<n>` and
+   was tested, naming the checks and the head commit they passed on (#311).
+   The body contains `Closes #<n>` and
    `<!-- hecaton:pr issue=<issue key> -->`.
 5. Report `pr-opened`, then `waiting`, and stop. With a Sign-off section
    that says so (no approval counts in its team), sign off between the two.
 6. After a verdict hand-off: if changes were requested, report
-   `addressing-feedback`, fix, push, reply on the pull request, report
+   `addressing-feedback`, fix, run the pre-PR checks, push, reply on the pull
+   request with what changed and which checks passed on the new head, report
    `pr-updated`, then `waiting`. If approved, sign off when the brief has a
    Sign-off section, then stop: the app brings the worker back if the pull
    request still cannot merge.
@@ -1932,12 +1964,14 @@ Its brief opens by saying who reviews the pull request (#198), then:
    say so on the pull request and report `pr-updated` with the current head,
    so the reviewer looks again, then `waiting`.
 8. After "Checks failed on PR #<n>": read the failing checks and their logs,
-   fix them, run the pre-PR checks, push, report `pr-updated`, then `waiting`.
+   fix them, run the pre-PR checks, push, reply on the pull request with what
+   was fixed and which checks passed on the new head, report `pr-updated`,
+   then `waiting`.
 9. After "PR #<n> conflicts with <branch>": merge the default branch into the
-   branch (no rebase, no force-push), run the pre-PR checks, push, report
-   `pr-updated`, then `waiting`. With a Sign-off section, "... in code and in
-   docs" is handled the same way, taking the default branch's side of the
-   docs (#218).
+   branch (no rebase, no force-push), run the pre-PR checks, push, reply with
+   which checks passed on the new head, report `pr-updated`, then `waiting`.
+   With a Sign-off section, "... in code and in docs" is handled the same
+   way, taking the default branch's side of the docs (#218).
 10. If something is needed from another repo: file an issue there, add a
     "Blocked by" line to this issue, report `needs-you`, and stop.
 11. After "The <role> answered your question. Read <file> in your messages
@@ -1954,9 +1988,11 @@ Its brief opens by saying who reviews the pull request (#198), then:
    change do what the issue asks, point by point, judged against the issue and
    not against how the reviewer would have built it? Second: is it good work?
    Tests, the rule of three (#236), SOLID with no god functions, KISS, the
-   repo's conventions, and correctness, error handling and security. Do the
-   project's own verification (for example simulator checks) when `CLAUDE.md`
-   or memory calls for it.
+   repo's conventions, and correctness, error handling and security. It does
+   not run the project's pre-PR checks (#311): it checks that the worker's
+   latest word says they passed on the head under review, and requests
+   changes when it does not. Do the project's own verification that
+   `CLAUDE.md` or memory asks of a reviewer (for example simulator checks).
 3. Be decisive: `approve` or `request-changes`. Each finding goes through the
    skill's five rules, in place of the four the `duo` skill had:
    1. In scope: request changes.
@@ -2012,10 +2048,10 @@ issue's checkout and pushes to the same pull request, and who reviews it
 4. Update the wiki in its folder, and the other docs the change made false,
    the way the `hecaton:wiki` skill says, creating the wiki if it is not
    there. File the reviewer's debt and nits under Known debt. Change no code.
-5. If it changed something: follow the repo's own rules for a push, such as
-   its pre-PR checks, and report `checks`; commit, push the branch, report
-   `pr-updated` with the new head, then `waiting`, and stop. If not: report
-   `nothing-to-file` and stop.
+5. If it changed something: commit, push the branch, report `pr-updated`
+   with the new head, then `waiting`, and stop. It changes only the wiki and
+   the docs, so it runs no pre-PR checks before this push (#311). If not:
+   report `nothing-to-file` and stop.
 6. After a verdict hand-off on its push: approved, stop; changes requested,
    report `addressing-feedback`, fix the docs, push, reply, report
    `pr-updated`, then `waiting`.
@@ -2023,11 +2059,13 @@ issue's checkout and pushes to the same pull request, and who reviews it
    Brought back with either line, it checks the checkout as in step 1 and
    reports `filing`. After "... conflicts with <branch> in the docs": merge
    the default branch into the branch (fetch first, no rebase, no
-   force-push) and resolve. After "... your changes to the docs were dropped
-   where they conflicted": find its earlier changes with git and make them
-   again on top, or report `nothing-to-file` and stop if nothing was lost.
-   Then the checks, the push, `pr-updated`, `waiting`, as in step 5. Failed
-   checks, and every other conflict, go to the worker.
+   force-push) and resolve; the merge brings code in, so it runs the pre-PR
+   checks, reports `checks`, and after the push replies with which checks
+   passed on the new head (#311). After "... your changes to the docs were
+   dropped where they conflicted": find its earlier changes with git and make
+   them again on top, with no checks, or report `nothing-to-file` and stop if
+   nothing was lost. Then the push, `pr-updated`, `waiting`, as in step 5.
+   Failed checks, and every other conflict, go to the worker.
 8. After the answer line (#209): read the file in its messages folder, go on
    from where it stopped, and report what it is doing, as the worker does.
 9. Change the wiki and the docs only, never code. Never push to the default

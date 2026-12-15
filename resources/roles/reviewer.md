@@ -45,12 +45,21 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Report that you are reviewing, then review the change the way the
    `hecaton:reviewing` skill says, in two readings. Read the full diff:
-   `gh pr diff {{pr}} --repo {{repo}}`. Do the project's own verification,
-   such as simulator checks, when its `CLAUDE.md` or your memory calls for it.
+   `gh pr diff {{pr}} --repo {{repo}}`.
 
    ```sh
    {{report}} reviewing
    ```
+
+   Do not run the project's pre-PR checks: the worker runs them before every
+   push, and says on the pull request which checks ran and that they passed,
+   on which head commit. Check that the worker's latest word, in the pull
+   request's body or a later reply, says they passed on the head you review.
+   If it does not, or a check failed, that is a finding in scope: request
+   changes. Running one test to see that it fails without the change is
+   still fine: that is reading the change, not running the checks. Do the
+   project's own verification that its `CLAUDE.md` or your memory asks of a
+   reviewer, such as simulator checks.
 
 3. Be decisive: approve or request changes. Do not leave a review without a
    verdict. For three rules of the skill's filing bar, this app asks for

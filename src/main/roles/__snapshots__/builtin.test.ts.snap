@@ -39,12 +39,21 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Report that you are reviewing, then review the change the way the
    \`hecaton:reviewing\` skill says, in two readings. Read the full diff:
-   \`gh pr diff 571 --repo fredsoe-io/memini\`. Do the project's own verification,
-   such as simulator checks, when its \`CLAUDE.md\` or your memory calls for it.
+   \`gh pr diff 571 --repo fredsoe-io/memini\`.
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent reviewer-1 --role reviewer --token fedcba9876543210fedcba9876543210 reviewing
    \`\`\`
+
+   Do not run the project's pre-PR checks: the worker runs them before every
+   push, and says on the pull request which checks ran and that they passed,
+   on which head commit. Check that the worker's latest word, in the pull
+   request's body or a later reply, says they passed on the head you review.
+   If it does not, or a check failed, that is a finding in scope: request
+   changes. Running one test to see that it fails without the change is
+   still fine: that is reading the change, not running the checks. Do the
+   project's own verification that its \`CLAUDE.md\` or your memory asks of a
+   reviewer, such as simulator checks.
 
 3. Be decisive: approve or request changes. Do not leave a review without a
    verdict. For three rules of the skill's filing bar, this app asks for
@@ -131,6 +140,7 @@ This project has a librarian. It keeps the wiki and files what this issue taught
 - Debt and nits go under "Debt and nits" in your sign-off, and not in the findings. A verdict that requests changes leaves them out: they wait for your sign-off.
 - If you approve this pull request again after a later push by the worker, your new sign-off says only what is new since your last one, or "Nothing."
 - After the approval and the sign-offs, the librarian files what the issue taught and may push to the pull request. Then the app types "The librarian pushed new commits to PR #<number>. Review the new head." Start again at step 1, on the new head: check that what the wiki and the docs now say is true of the code in this pull request, and give a verdict as usual. Approving the librarian's push needs no sign-off.
+- The librarian runs no checks on a push that changes only the wiki and the docs, so the worker's word that the checks passed on the head before it still holds. A push of the librarian's that merges the default branch brings code in, so it runs the checks first and says on the pull request which passed on the new head: look for that word as you would for the worker's.
 
 Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."
 
@@ -209,7 +219,7 @@ If it fails, it says what to fix. Fix it and run it again.
 2. Work only inside \`/Users/me/code/memini/.claude/worktrees/hecaton-1\`. Every other folder is read-only to you.
 
 3. Implement the issue the way the \`hecaton:implementing\` skill says. Before
-   you push, run the repo's pre-PR checks, and report it:
+   every push, run the repo's pre-PR checks, and report it:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef checks
@@ -217,7 +227,11 @@ If it fails, it says what to fix. Fix it and run it again.
 
 4. Commit, push \`hecaton/556-mirror-figure-in-the-editor\`, and open a pull request against
    \`main\` that says what you changed, why, and how you tested it.
-   The body must contain these two lines:
+   Name the pre-PR checks you ran and say that they passed, on which head
+   commit: the reviewer does not run them, and looks for your word that they
+   passed on the head it reviews. Say it again in your reply on the pull
+   request after each later push, with the new head. The body must contain
+   these two lines:
 
    \`\`\`text
    Closes #556
@@ -241,8 +255,9 @@ If it fails, it says what to fix. Fix it and run it again.
    \`gh pr view <number> --repo fredsoe-io/memini --comments\`.
 
    - **Changes requested:** report it, fix every point, including small fixes
-     the reviewer asked for in this pull request, push, reply on the pull
-     request with what you changed, report the new head, then wait and stop:
+     the reviewer asked for in this pull request, run the pre-PR checks, push,
+     reply on the pull request with what you changed and which checks passed
+     on the new head, report the new head, then wait and stop:
 
      \`\`\`sh
      node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef addressing-feedback
@@ -275,8 +290,9 @@ If it fails, it says what to fix. Fix it and run it again.
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
    \`gh run view <run id> --repo fredsoe-io/memini --log-failed\`. Fix the cause, run the
-   pre-PR checks and push. Report as you go, with the new head, then wait and
-   stop:
+   pre-PR checks and push. Reply on the pull request with what you fixed and
+   which checks passed on the new head. Report as you go, with the new head,
+   then wait and stop:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef implementing
@@ -292,7 +308,8 @@ If it fails, it says what to fix. Fix it and run it again.
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 8.
+   reply on the pull request with which checks passed on the new head, report
+   the new head, then wait and stop, as in step 8.
 
    A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
@@ -348,7 +365,7 @@ The librarian keeps the wiki and the docs. Leave them to it, and say in your sig
 
 Once the librarian has pushed to your pull request, a conflict with \`main\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 9. One in code and in docs comes to you with this line: "PR #<number> conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push."
 
-Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
+Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
 
 Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."
 
@@ -424,7 +441,7 @@ If it fails, it says what to fix. Fix it and run it again.
 2. Work only inside \`/Users/me/code/memini/.claude/worktrees/hecaton-1\`. Every other folder is read-only to you.
 
 3. Implement the issue the way the \`hecaton:implementing\` skill says. Before
-   you push, run the repo's pre-PR checks, and report it:
+   every push, run the repo's pre-PR checks, and report it:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef checks
@@ -432,7 +449,11 @@ If it fails, it says what to fix. Fix it and run it again.
 
 4. Commit, push \`hecaton/556-mirror-figure-in-the-editor\`, and open a pull request against
    \`main\` that says what you changed, why, and how you tested it.
-   The body must contain these two lines:
+   Name the pre-PR checks you ran and say that they passed, on which head
+   commit: the reviewer does not run them, and looks for your word that they
+   passed on the head it reviews. Say it again in your reply on the pull
+   request after each later push, with the new head. The body must contain
+   these two lines:
 
    \`\`\`text
    Closes #556
@@ -456,8 +477,9 @@ If it fails, it says what to fix. Fix it and run it again.
    \`gh pr view <number> --repo fredsoe-io/memini --comments\`.
 
    - **Changes requested:** report it, fix every point, including small fixes
-     the reviewer asked for in this pull request, push, reply on the pull
-     request with what you changed, report the new head, then wait and stop:
+     the reviewer asked for in this pull request, run the pre-PR checks, push,
+     reply on the pull request with what you changed and which checks passed
+     on the new head, report the new head, then wait and stop:
 
      \`\`\`sh
      node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef addressing-feedback
@@ -490,8 +512,9 @@ If it fails, it says what to fix. Fix it and run it again.
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
    \`gh run view <run id> --repo fredsoe-io/memini --log-failed\`. Fix the cause, run the
-   pre-PR checks and push. Report as you go, with the new head, then wait and
-   stop:
+   pre-PR checks and push. Reply on the pull request with what you fixed and
+   which checks passed on the new head. Report as you go, with the new head,
+   then wait and stop:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef implementing
@@ -507,7 +530,8 @@ If it fails, it says what to fix. Fix it and run it again.
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 8.
+   reply on the pull request with which checks passed on the new head, report
+   the new head, then wait and stop, as in step 8.
 
    A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
@@ -563,7 +587,7 @@ The librarian keeps the wiki and the docs. Leave them to it, and say in your sig
 
 Once the librarian has pushed to your pull request, a conflict with \`main\` goes to whoever wrote the conflicting files: one only in the docs to the librarian, one only in code to you, with the line in step 9. One in code and in docs comes to you with this line: "PR #<number> conflicts with main in code and in docs. Update your branch, take main's side of the docs, and push."
 
-Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
+Then merge \`origin/main\` into your branch as in step 9, and resolve the conflicts in code. For each conflicting doc, take the file as it is on \`main\`: \`git checkout --theirs -- <file>\` and \`git add -- <file>\`, or \`git rm -- <file>\` where \`main\` deleted it. A doc is a file in \`docs/wiki/\` or in \`docs/\`, or a Markdown file in the repo's top folder, such as \`README.md\`. Everything else is code, also Markdown in other folders. Then run the pre-PR checks, push, reply on the pull request with which checks passed on the new head, report the new head, then wait and stop, as in step 8. The librarian redoes its changes to the docs on top after that.
 
 Your sign-off is this, exactly, with every heading in this order. Under a heading with nothing to say, write "Nothing."
 
@@ -677,15 +701,10 @@ If it fails, it says what to fix. Fix it and run it again.
    reviewer's sign-off under Known debt, on the page of that part of the
    code. Change no code.
 
-5. If you changed something, follow the repo's own rules for a push, such as
-   its pre-PR checks, and report it:
-
-   \`\`\`sh
-   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab checks
-   \`\`\`
-
-   Then commit, push \`hecaton/556-mirror-figure-in-the-editor\`, report the new head, then that you are
-   waiting, and stop:
+5. If you changed something, commit, push \`hecaton/556-mirror-figure-in-the-editor\`, report the new head,
+   then that you are waiting, and stop. You change only the wiki and the
+   docs, so run none of the repo's pre-PR checks before this push: they are
+   for code, and the worker runs them.
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab pr-updated --pr 571 --sha <new head commit>
@@ -729,19 +748,29 @@ If it fails, it says what to fix. Fix it and run it again.
    - "PR #571 conflicts with main in the docs. Update the branch and push."
      The conflict is in the docs alone. Merge \`origin/main\` into
      \`hecaton/556-mirror-figure-in-the-editor\` (fetch first, and do not rebase or force-push), and resolve
-     the conflicts.
+     the conflicts. The merge brings code in from \`main\`, so run
+     the repo's pre-PR checks before this push, and report it:
+
+     \`\`\`sh
+     node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab checks
+     \`\`\`
+
+     After the push, reply on the pull request with which checks passed on
+     the new head, so the reviewer can see it.
+
    - "PR #571 was updated from main, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push."
      The conflict was in code and in docs, and the worker took
      \`main\`'s side of each conflicting doc. Find the changes you
      made before with git, and make them again on top of the docs as they
-     are now. If nothing of yours was lost, report it and stop:
+     are now. They change only the docs, so this push needs no checks. If
+     nothing of yours was lost, report it and stop:
 
      \`\`\`sh
      node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent librarian-1 --role librarian --token abcdefabcdefabcdefabcdefabcdefab nothing-to-file
      \`\`\`
 
-   Then run the checks, push, report the new head, then wait and stop, as in
-   step 5. Failed checks, and every other conflict, go to the worker.
+   Then push, report the new head, then wait and stop, as in step 5. Failed
+   checks, and every other conflict, go to the worker.
 
 8. When another agent of your team has answered your question, the app types
    this line to you:
@@ -954,12 +983,21 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Report that you are reviewing, then review the change the way the
    \`hecaton:reviewing\` skill says, in two readings. Read the full diff:
-   \`gh pr diff 571 --repo fredsoe-io/memini\`. Do the project's own verification,
-   such as simulator checks, when its \`CLAUDE.md\` or your memory calls for it.
+   \`gh pr diff 571 --repo fredsoe-io/memini\`.
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent reviewer-1 --role reviewer --token fedcba9876543210fedcba9876543210 reviewing
    \`\`\`
+
+   Do not run the project's pre-PR checks: the worker runs them before every
+   push, and says on the pull request which checks ran and that they passed,
+   on which head commit. Check that the worker's latest word, in the pull
+   request's body or a later reply, says they passed on the head you review.
+   If it does not, or a check failed, that is a finding in scope: request
+   changes. Running one test to see that it fails without the change is
+   still fine: that is reading the change, not running the checks. Do the
+   project's own verification that its \`CLAUDE.md\` or your memory asks of a
+   reviewer, such as simulator checks.
 
 3. Be decisive: approve or request changes. Do not leave a review without a
    verdict. For three rules of the skill's filing bar, this app asks for
@@ -1082,12 +1120,21 @@ If it fails, it says what to fix. Fix it and run it again.
 
 2. Report that you are reviewing, then review the change the way the
    \`hecaton:reviewing\` skill says, in two readings. Read the full diff:
-   \`gh pr diff 571 --repo fredsoe-io/memini\`. Do the project's own verification,
-   such as simulator checks, when its \`CLAUDE.md\` or your memory calls for it.
+   \`gh pr diff 571 --repo fredsoe-io/memini\`.
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent reviewer-1 --role reviewer --token fedcba9876543210fedcba9876543210 reviewing
    \`\`\`
+
+   Do not run the project's pre-PR checks: the worker runs them before every
+   push, and says on the pull request which checks ran and that they passed,
+   on which head commit. Check that the worker's latest word, in the pull
+   request's body or a later reply, says they passed on the head you review.
+   If it does not, or a check failed, that is a finding in scope: request
+   changes. Running one test to see that it fails without the change is
+   still fine: that is reading the change, not running the checks. Do the
+   project's own verification that its \`CLAUDE.md\` or your memory asks of a
+   reviewer, such as simulator checks.
 
 3. Be decisive: approve or request changes. Do not leave a review without a
    verdict. For three rules of the skill's filing bar, this app asks for
@@ -1218,7 +1265,7 @@ If it fails, it says what to fix. Fix it and run it again.
 2. Work only inside \`/Users/me/code/memini/.claude/worktrees/hecaton-1\`. Every other folder is read-only to you.
 
 3. Implement the issue the way the \`hecaton:implementing\` skill says. Before
-   you push, run the repo's pre-PR checks, and report it:
+   every push, run the repo's pre-PR checks, and report it:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef checks
@@ -1226,7 +1273,11 @@ If it fails, it says what to fix. Fix it and run it again.
 
 4. Commit, push \`hecaton/556-mirror-figure-in-the-editor\`, and open a pull request against
    \`main\` that says what you changed, why, and how you tested it.
-   The body must contain these two lines:
+   Name the pre-PR checks you ran and say that they passed, on which head
+   commit: the reviewer does not run them, and looks for your word that they
+   passed on the head it reviews. Say it again in your reply on the pull
+   request after each later push, with the new head. The body must contain
+   these two lines:
 
    \`\`\`text
    Closes #556
@@ -1250,8 +1301,9 @@ If it fails, it says what to fix. Fix it and run it again.
    \`gh pr view <number> --repo fredsoe-io/memini --comments\`.
 
    - **Changes requested:** report it, fix every point, including small fixes
-     the reviewer asked for in this pull request, push, reply on the pull
-     request with what you changed, report the new head, then wait and stop:
+     the reviewer asked for in this pull request, run the pre-PR checks, push,
+     reply on the pull request with what you changed and which checks passed
+     on the new head, report the new head, then wait and stop:
 
      \`\`\`sh
      node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef addressing-feedback
@@ -1284,8 +1336,9 @@ If it fails, it says what to fix. Fix it and run it again.
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
    \`gh run view <run id> --repo fredsoe-io/memini --log-failed\`. Fix the cause, run the
-   pre-PR checks and push. Report as you go, with the new head, then wait and
-   stop:
+   pre-PR checks and push. Reply on the pull request with what you fixed and
+   which checks passed on the new head. Report as you go, with the new head,
+   then wait and stop:
 
    \`\`\`sh
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef implementing
@@ -1301,7 +1354,8 @@ If it fails, it says what to fix. Fix it and run it again.
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 8.
+   reply on the pull request with which checks passed on the new head, report
+   the new head, then wait and stop, as in step 8.
 
    A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.

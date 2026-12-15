@@ -92,15 +92,10 @@ If it fails, it says what to fix. Fix it and run it again.
    reviewer's sign-off under Known debt, on the page of that part of the
    code. Change no code.
 
-5. If you changed something, follow the repo's own rules for a push, such as
-   its pre-PR checks, and report it:
-
-   ```sh
-   {{report}} checks
-   ```
-
-   Then commit, push `{{branch}}`, report the new head, then that you are
-   waiting, and stop:
+5. If you changed something, commit, push `{{branch}}`, report the new head,
+   then that you are waiting, and stop. You change only the wiki and the
+   docs, so run none of the repo's pre-PR checks before this push: they are
+   for code, and the worker runs them.
 
    ```sh
    {{report}} pr-updated --pr {{pr}} --sha <new head commit>
@@ -144,19 +139,29 @@ If it fails, it says what to fix. Fix it and run it again.
    - "PR #{{pr}} conflicts with {{defaultBranch}} in the docs. Update the branch and push."
      The conflict is in the docs alone. Merge `origin/{{defaultBranch}}` into
      `{{branch}}` (fetch first, and do not rebase or force-push), and resolve
-     the conflicts.
+     the conflicts. The merge brings code in from `{{defaultBranch}}`, so run
+     the repo's pre-PR checks before this push, and report it:
+
+     ```sh
+     {{report}} checks
+     ```
+
+     After the push, reply on the pull request with which checks passed on
+     the new head, so the reviewer can see it.
+
    - "PR #{{pr}} was updated from {{defaultBranch}}, and your changes to the docs were dropped where they conflicted. Redo them on the new head and push."
      The conflict was in code and in docs, and the worker took
      `{{defaultBranch}}`'s side of each conflicting doc. Find the changes you
      made before with git, and make them again on top of the docs as they
-     are now. If nothing of yours was lost, report it and stop:
+     are now. They change only the docs, so this push needs no checks. If
+     nothing of yours was lost, report it and stop:
 
      ```sh
      {{report}} nothing-to-file
      ```
 
-   Then run the checks, push, report the new head, then wait and stop, as in
-   step 5. Failed checks, and every other conflict, go to the worker.
+   Then push, report the new head, then wait and stop, as in step 5. Failed
+   checks, and every other conflict, go to the worker.
 
 8. When another agent of your team has answered your question, the app types
    this line to you:
