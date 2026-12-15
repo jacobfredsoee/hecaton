@@ -96,12 +96,25 @@ If it fails, it says what to fix. Fix it and run it again.
 
    - **Approved:** if your brief has a Sign-off section, sign off as it says.
      Then stop. The app merges. If the pull request still cannot merge, the
-     app brings you back with one of the lines in steps 7 and 8.
+     app brings you back with one of the lines in steps 8 and 9.
 
-   After {{maxRounds}} rounds of requested changes the app sends no more
-   hand-offs and asks the human.
+   {{roundLimit}}
 
-7. When the checks on your pull request's head commit have failed, the app
+7. When a planner has updated the issue, the app types this line to you:
+   "The planner updated issue {{issue}}. Read it again, then the latest review on PR #<number>, and continue."
+   Read the issue again in full, with its comments:
+   `gh issue view {{issueNumber}} --repo {{repo}} --comments`. Then read the
+   pull request and its latest review, and carry on as after a verdict in
+   step 6. If the clarified issue means nothing has to change, say so on the
+   pull request and report its current head, so the reviewer looks again,
+   then wait and stop:
+
+   ```sh
+   {{report}} pr-updated --pr <number> --sha <current head commit>
+   {{report}} waiting
+   ```
+
+8. When the checks on your pull request's head commit have failed, the app
    types this line to you: "Checks failed on PR #<number>. Read them and fix."
    Read the failing checks and their logs, with
    `gh pr checks <number> --repo {{repo}}` and then
@@ -119,16 +132,16 @@ If it fails, it says what to fix. Fix it and run it again.
    After three of these lines for one pull request, the app asks the human
    instead.
 
-8. When your pull request conflicts with `{{defaultBranch}}`, the app types:
+9. When your pull request conflicts with `{{defaultBranch}}`, the app types:
    "PR #<number> conflicts with {{defaultBranch}}. Update your branch and push."
    Merge `origin/{{defaultBranch}}` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 7.
+   report the new head, then wait and stop, as in step 8.
 
-   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
 
-9. If the work needs a change in another repository, file an issue there, add
+10. If the work needs a change in another repository, file an issue there, add
    a line `Blocked by <owner>/<repo>#<number>` to this issue's body, report it,
    and stop:
 

@@ -39,6 +39,17 @@ function state(change: Partial<AutoMergeState>): AutoMergeState {
 }
 
 describe('decideAutoMerge', () => {
+  it('never merges during a planning round at the round limit, which is not the limit (#207)', () => {
+    expect(decideAutoMerge(state({ description: description('planning') }))).toEqual({
+      merge: false,
+      reason: 'A planning round runs.'
+    })
+    expect(decideAutoMerge(state({ description: description('round limit') }))).toEqual({
+      merge: false,
+      reason: 'The round limit is reached.'
+    })
+  })
+
   it('merges a running pair with auto-merge on when every gate is open', () => {
     expect(decideAutoMerge(state({}))).toEqual({ merge: true })
   })

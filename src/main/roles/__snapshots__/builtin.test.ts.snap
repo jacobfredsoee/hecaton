@@ -92,8 +92,9 @@ If it fails, it says what to fix. Fix it and run it again.
 
 6. When the worker has pushed new commits, the app types this line to you:
    "The worker pushed new commits to PR #571. Review the new head." Then
-   start again at step 1, on the new head. After 3 rounds of
-   requested changes the app sends no more hand-offs and asks the human.
+   read the issue again, with its comments, since it may have been clarified
+   since: \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Start
+   again at step 1, on the new head. After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
 ## Rules
 
@@ -238,12 +239,25 @@ If it fails, it says what to fix. Fix it and run it again.
 
    - **Approved:** if your brief has a Sign-off section, sign off as it says.
      Then stop. The app merges. If the pull request still cannot merge, the
-     app brings you back with one of the lines in steps 7 and 8.
+     app brings you back with one of the lines in steps 8 and 9.
 
-   After 3 rounds of requested changes the app sends no more
-   hand-offs and asks the human.
+   After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
-7. When the checks on your pull request's head commit have failed, the app
+7. When a planner has updated the issue, the app types this line to you:
+   "The planner updated issue fredsoe-io/memini#556. Read it again, then the latest review on PR #<number>, and continue."
+   Read the issue again in full, with its comments:
+   \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Then read the
+   pull request and its latest review, and carry on as after a verdict in
+   step 6. If the clarified issue means nothing has to change, say so on the
+   pull request and report its current head, so the reviewer looks again,
+   then wait and stop:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef pr-updated --pr <number> --sha <current head commit>
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef waiting
+   \`\`\`
+
+8. When the checks on your pull request's head commit have failed, the app
    types this line to you: "Checks failed on PR #<number>. Read them and fix."
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
@@ -261,16 +275,16 @@ If it fails, it says what to fix. Fix it and run it again.
    After three of these lines for one pull request, the app asks the human
    instead.
 
-8. When your pull request conflicts with \`main\`, the app types:
+9. When your pull request conflicts with \`main\`, the app types:
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 7.
+   report the new head, then wait and stop, as in step 8.
 
-   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
 
-9. If the work needs a change in another repository, file an issue there, add
+10. If the work needs a change in another repository, file an issue there, add
    a line \`Blocked by <owner>/<repo>#<number>\` to this issue's body, report it,
    and stop:
 
@@ -422,12 +436,25 @@ If it fails, it says what to fix. Fix it and run it again.
 
    - **Approved:** if your brief has a Sign-off section, sign off as it says.
      Then stop. The app merges. If the pull request still cannot merge, the
-     app brings you back with one of the lines in steps 7 and 8.
+     app brings you back with one of the lines in steps 8 and 9.
 
-   After 3 rounds of requested changes the app sends no more
-   hand-offs and asks the human.
+   After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
-7. When the checks on your pull request's head commit have failed, the app
+7. When a planner has updated the issue, the app types this line to you:
+   "The planner updated issue fredsoe-io/memini#556. Read it again, then the latest review on PR #<number>, and continue."
+   Read the issue again in full, with its comments:
+   \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Then read the
+   pull request and its latest review, and carry on as after a verdict in
+   step 6. If the clarified issue means nothing has to change, say so on the
+   pull request and report its current head, so the reviewer looks again,
+   then wait and stop:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef pr-updated --pr <number> --sha <current head commit>
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef waiting
+   \`\`\`
+
+8. When the checks on your pull request's head commit have failed, the app
    types this line to you: "Checks failed on PR #<number>. Read them and fix."
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
@@ -445,16 +472,16 @@ If it fails, it says what to fix. Fix it and run it again.
    After three of these lines for one pull request, the app asks the human
    instead.
 
-8. When your pull request conflicts with \`main\`, the app types:
+9. When your pull request conflicts with \`main\`, the app types:
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 7.
+   report the new head, then wait and stop, as in step 8.
 
-   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
 
-9. If the work needs a change in another repository, file an issue there, add
+10. If the work needs a change in another repository, file an issue there, add
    a line \`Blocked by <owner>/<repo>#<number>\` to this issue's body, report it,
    and stop:
 
@@ -649,6 +676,27 @@ If it fails, it says what to fix. Fix it and run it again.
    node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-2.jsonl' --agent planner-1 --role planner --token 00112233445566778899aabbccddeeff planned
    \`\`\`
 
+## At the round limit
+
+The app can also bring you into a team that already builds the issue, when
+the reviewer has requested changes as many times as the project allows. Your
+first prompt then says how many times, and on which pull request. The worker
+and the reviewer disagree, and the issue does not settle it. Do the steps
+above, with these changes:
+
+- In step 1, also read the reviews and the replies on the pull request:
+  \`gh pr view <number> --repo fredsoe-io/memini --comments\`.
+- Name what the worker and the reviewer disagree about, and settle it with
+  the human in steps 2 to 4. You do not rule on it yourself.
+- In step 5, write the decision into the issue as a new block of its
+  Clarified section, by rule 3.
+- In step 6, report \`planned\` and stop. The app then tells the worker to
+  read the issue again.
+
+If they disagree again, the app brings you back with this line:
+"Changes were requested <N> more times on PR #<number>. Read the issue and the pull request again, and settle it with the human."
+Do the same again.
+
 ## Rules
 
 - Report every change in what you are doing with the report command.
@@ -761,8 +809,9 @@ If it fails, it says what to fix. Fix it and run it again.
 
 6. When the worker has pushed new commits, the app types this line to you:
    "The worker pushed new commits to PR #571. Review the new head." Then
-   start again at step 1, on the new head. After 3 rounds of
-   requested changes the app sends no more hand-offs and asks the human.
+   read the issue again, with its comments, since it may have been clarified
+   since: \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Start
+   again at step 1, on the new head. After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
 ## Rules
 
@@ -876,8 +925,9 @@ If it fails, it says what to fix. Fix it and run it again.
 
 6. When the worker has pushed new commits, the app types this line to you:
    "The worker pushed new commits to PR #571. Review the new head." Then
-   start again at step 1, on the new head. After 3 rounds of
-   requested changes the app sends no more hand-offs and asks the human.
+   read the issue again, with its comments, since it may have been clarified
+   since: \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Start
+   again at step 1, on the new head. After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
 ## Rules
 
@@ -989,12 +1039,25 @@ If it fails, it says what to fix. Fix it and run it again.
 
    - **Approved:** if your brief has a Sign-off section, sign off as it says.
      Then stop. The app merges. If the pull request still cannot merge, the
-     app brings you back with one of the lines in steps 7 and 8.
+     app brings you back with one of the lines in steps 8 and 9.
 
-   After 3 rounds of requested changes the app sends no more
-   hand-offs and asks the human.
+   After 3 rounds of requested changes the app sends no more hand-offs and asks the human.
 
-7. When the checks on your pull request's head commit have failed, the app
+7. When a planner has updated the issue, the app types this line to you:
+   "The planner updated issue fredsoe-io/memini#556. Read it again, then the latest review on PR #<number>, and continue."
+   Read the issue again in full, with its comments:
+   \`gh issue view 556 --repo fredsoe-io/memini --comments\`. Then read the
+   pull request and its latest review, and carry on as after a verdict in
+   step 6. If the clarified issue means nothing has to change, say so on the
+   pull request and report its current head, so the reviewer looks again,
+   then wait and stop:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef pr-updated --pr <number> --sha <current head commit>
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent worker-1 --role worker --token 0123456789abcdef0123456789abcdef waiting
+   \`\`\`
+
+8. When the checks on your pull request's head commit have failed, the app
    types this line to you: "Checks failed on PR #<number>. Read them and fix."
    Read the failing checks and their logs, with
    \`gh pr checks <number> --repo fredsoe-io/memini\` and then
@@ -1012,16 +1075,16 @@ If it fails, it says what to fix. Fix it and run it again.
    After three of these lines for one pull request, the app asks the human
    instead.
 
-8. When your pull request conflicts with \`main\`, the app types:
+9. When your pull request conflicts with \`main\`, the app types:
    "PR #<number> conflicts with main. Update your branch and push."
    Merge \`origin/main\` into your branch (fetch first, and do not
    rebase or force-push), resolve the conflicts, run the pre-PR checks, push,
-   report the new head, then wait and stop, as in step 7.
+   report the new head, then wait and stop, as in step 8.
 
-   A push in step 7 or 8 is not a review round. The reviewer reviews the new
+   A push in step 8 or 9 is not a review round. The reviewer reviews the new
    head as usual.
 
-9. If the work needs a change in another repository, file an issue there, add
+10. If the work needs a change in another repository, file an issue there, add
    a line \`Blocked by <owner>/<repo>#<number>\` to this issue's body, report it,
    and stop:
 

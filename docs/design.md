@@ -662,7 +662,7 @@ from the file and whether the computer can be kept awake.
 | `firstPairUsesMainCheckout` | `false` |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (path) | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | `[]`: none (#77) |
-| `maxRounds` | `3` |
+| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned`. With a role at `before` on, reaching it starts a planning round, else the pair stops at the round limit (#207, [section 11](#11-pair-lifecycle)) | `3` |
 | `roleModels`: a model per role, an alias or a full name | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, one of `low`, `medium`, `high`, `xhigh`, `max` (#103) | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
@@ -1382,7 +1382,8 @@ A team with no role at review (#198), such as the worker alone:
 
 Side states, each of which needs you: `needs you` (a reported question),
 `permission prompt` (from the session list), `round limit`, `checks limit`,
-`stuck`, `failed`, `stopped`.
+`stuck`, `failed`, `stopped`. With a role at `before` on, the round limit is a
+`planning` round instead (#207), which needs you only when its planner asks.
 
 **What the reconciler does, in order, for each pair**
 
@@ -1404,6 +1405,9 @@ Side states, each of which needs you: `needs you` (a reported question),
    - reviewer reported `verdict`: tell the agent that pushed the head it
      reviewed (#216), in a pair the worker
      `The reviewer posted a verdict on PR #<n>. Read it and continue.`
+   - the planner reported `planned` at the end of a planning round (#207):
+     tell the agent that reported the pull request
+     `The planner updated issue <key>. Read it again, then the latest review on PR #<n>, and continue.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
    reported the pull request, once per head commit:
@@ -1415,9 +1419,11 @@ Side states, each of which needs you: `needs you` (a reported question),
 
    A `signed-off` report (#215) is no hand-off: it starts nothing and types
    nothing, and the pair stays approved. #217 starts the librarian on it.
-4. **Round limit.** When the number of `request-changes` verdicts reaches
-   `maxRounds`, mark the pair `round limit` and deliver no further hand-off.
-   A team with no review step has no rounds.
+4. **Round limit.** When the number of `request-changes` verdicts since the
+   start, or since the latest `planned`, reaches `maxRounds`, deliver no
+   further hand-off. With a role at `before` on in the project, start a
+   planning round (#207, below). Else mark the pair `round limit`: it needs
+   you. A team with no review step has no rounds.
 5. **Gates.** Compute the merge gates the project has on
    ([section 15](#15-merging)), from its settings as they are now (#197).
 6. **Merge.** If auto-merge is on for the pair, its approval is not your click
@@ -1621,8 +1627,9 @@ report arrives, when the session list changes, and every 10 seconds. The gates
 request as GitHub shows it after the team's latest report.
 
 - Only accepted reports count. Rounds are the valid `request-changes`
-  verdicts of the whole team. The verdict that reaches `maxRounds` is not
-  handed off.
+  verdicts of the whole team since the start or the latest `planned`. The
+  verdict that reaches `maxRounds` is not handed off. One pure `nextRounds`
+  counts them for `decideTeam` and `describePair` alike.
 - Each delivery writes `handoff-delivered` with the report it passes on
   (`<agent> <type> <time>`), or for a fix `app checks-failed <pr> <sha>` or
   `app conflict <pr> <sha>`, and the agent it went to. A hand-off with that
@@ -1663,12 +1670,61 @@ stops, as its role says. So the app brings it back:
   longer counts.
 - After three hand-offs for failed checks on one pull request, a fourth is not
   delivered: the pair shows `checks limit` and needs you. Conflicts have no
-  limit. Nothing is handed off after the round limit.
+  limit. Nothing is handed off after the round limit, nor during a planning
+  round.
 - The default branch failing is never handed to the pair: no one in it can fix
   it. See "Stuck" below.
 - With the project's Checks gate off (#197), a failed check does not stop the
   merge, so the worker is never told to fix one and there is no checks limit.
   The checks are not read at all. A conflict is handed off as before.
+
+**A planning round at the round limit (#207, decision 33).** A worker and a
+reviewer that disagree `maxRounds` times mean the issue was not clear. So in
+a project with a role at `before` on, the planner, the verdict that reaches
+the limit starts a planning round instead of needing you. The project's
+setting at that moment decides: switching the planner on while a pair stands
+at the round limit starts one. The taskmaster is not asked to rule.
+
+- **It starts.** The planner joins the team, as one more agent under the
+  issue: `planner-1`, with a fresh token, in the record before its session
+  starts. Its session is `hecaton-<project>-<number>-planner`, in the repo's
+  own folder, with its brief for an issue (#205) and the first prompt
+  "Changes were requested `<N>` times on pull request #`<n>` for issue
+  `<key>`. Read the issue and the pull request, find what the worker and the
+  reviewer disagree about, and settle it with the human. Your brief has the
+  steps." The app then writes `planning-started` with the reason
+  `round-limit`, the verdict, the pull request and the count
+  ([section 12](#12-event-log-and-the-report-command)). A start that fails
+  says so under the team, "Could not start the planning round: `<why>`.
+  Trying again in a minute.", and is tried again after a minute.
+- **While it runs**, nothing is handed off: not the verdict that reached the
+  limit, not a push, not a fix. The strip says "planning" and never "round
+  limit", and no round-limit alert or notification is raised. The worker's
+  and the reviewer's badges say "waiting for planner". The planner's
+  questions make the issue need you, as any agent's; you answer in its
+  terminal. If its session fails, stops or is removed, the pair needs you,
+  "The planning round waits for the planner, but its session is stopped.
+  Restart it to go on.", and Restart brings it back as for any agent.
+- **When it reports `planned`**, the round is over and the count starts
+  again at zero: only `request-changes` verdicts after the latest `planned`
+  count, so the strip says "round 1 of 3" again. The agent that reported the
+  pull request is typed, once, when it is idle: "The planner updated issue
+  `<key>`. Read it again, then the latest review on PR #`<n>`, and continue."
+  It is a hand-off, recorded with `handoff-delivered`, so it is never typed
+  again after a restart of the app. One function, `plannedLine`, builds it
+  and the variant without the review that #212 types after a question. From
+  then on hand-offs run as before, a fix for failed checks included.
+- **Its session stays,** idle, until the team is cleaned up. When `maxRounds`
+  more changes are requested, the same planner is brought back with the line
+  "Changes were requested `<N>` more times on PR #`<n>`. Read the issue and
+  the pull request again, and settle it with the human." typed into it once
+  it is idle, and the app writes `planning-started` again.
+- A round that has begun runs to its `planned`, also if the planner is
+  switched off meanwhile. With the planner off when the limit is reached,
+  nothing changes: the pair stops at the round limit and needs you.
+- The pure `decidePlanning` says what is due: start the planner, type its
+  line, wait, or say its session stopped or is gone. `decideTeam` gives it as
+  `plan`, and the executor does it once per reason, guarded like a hand-off.
 
 **Stuck (#88).** A running pair is stuck when its pull request is open, every
 agent's session is idle, nothing else about it needs you, and the first closed
@@ -1695,8 +1751,9 @@ agent was last seen at work, in memory.
 A running pair that needs you keeps its place and shows why, under the
 terminal: the review token file is missing, the reported pull request is not
 the open one from the pair's branch, the round limit or the checks limit is
-reached, a hand-off waits for a stopped or gone session, the reviewer could not
-be started, or the pair is stuck.
+reached, a hand-off waits for a stopped or gone session, the reviewer or a
+planning round could not be started, a planning round waits for a stopped or
+gone planner, or the pair is stuck.
 
 A stopped or vanished session is shown as such with a "Restart" action. For a
 stopped session it attaches, which resumes the session with its conversation.
@@ -1754,7 +1811,12 @@ whole lines.
 The app writes its own events to the same log: `started`, `reviewer-started`,
 `handoff-delivered` (also for a fix the app asks for, #88), `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
-session, model and effort, #103).
+session, model and effort, #103), and `planning-started` (#207) when a
+planning round begins, with its `reason` (`round-limit`), the report that
+started it as `source`, the pull request, the count of rounds and the planner
+agent. Its time is taken before the planner is started or typed, so every
+report of the round comes after it. The team's history shows it as "Planning
+round started".
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
@@ -1870,7 +1932,7 @@ the wiki skill says under "Answering a question".
 
 **The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
 you until an issue is clear, or turns an idea into issues", is off in every
-project until you switch it on. It has two ways in.
+project until you switch it on. It has three ways in.
 
 - **From the agent bar** it gets the brief the app builds for a role with a
   step: no issue, it may not change files, and the Skills paragraph with
@@ -1890,6 +1952,16 @@ project until you switch it on. It has two ways in.
   on the issue, never merges, and stops after `planned`. A planner's
   question is always for you: #213, which sends a team's questions to the
   taskmaster, leaves the planner's with you.
+- **At the round limit** (#207, [section 11](#11-pair-lifecycle)) it joins a
+  team that builds the issue, with the same brief and a first prompt that
+  says how many times changes were requested on which pull request. A
+  section of its brief, "At the round limit", says what is different: in
+  step 1 it also reads the reviews and the replies on the pull request; it
+  names what the worker and the reviewer disagree about and settles it with
+  you, never ruling on it itself; it writes the decision into the issue as a
+  new Clarified block; after `planned` the app tells the worker. If they
+  disagree again, the app brings it back with a line, and it does the same
+  again.
 
 **How the planner updates an issue,** by six rules in its brief, after you
 have said yes to the list of what was decided:
@@ -2199,7 +2271,8 @@ hold the craft.
 
 **Values filled in for the built-in roles:** issue key and title, repo path,
 checkout path, branch, default branch, pull request number (reviewer), the
-report command line, `maxRounds`, how to post the verdict
+report command line, what the round limit does (`{{roundLimit}}`, #207),
+how to post the verdict
 ([section 14](#14-whose-approval-counts)), and who reviews (worker,
 `{{whoReviews}}`, #198). A brief has placeholders and no conditions, so who
 reviews is one more value, from the team and not from a name: "A reviewer
@@ -2207,7 +2280,11 @@ reviews the pull request." when the team has a role at `review`, else "Nobody
 reviews this pull request." The worker's lines about a verdict stay in its
 brief either way; in a team with nobody at review they never arrive. A worker
 started again after its session was removed is told the same, from its own
-team. The planner on an issue (#205, `plannerValues`) gets the issue key,
+team. What the round limit does is one more such value, from the project's
+switches when the brief is written: "After `<N>` rounds of requested changes
+the app starts a planning round with the human." with a role at `before` on,
+else "After `<N>` rounds of requested changes the app sends no more hand-offs
+and asks the human." The planner on an issue (#205, `plannerValues`) gets the issue key,
 number, link and title, the repo, the repo's own folder (`{{folder}}`) and
 its report command: it has no checkout, branch or pull request, and no
 rounds, so its brief has none of those placeholders. Your own roles get the project name
@@ -2242,13 +2319,19 @@ Its brief opens by saying who reviews the pull request (#198), then:
    `pr-updated`, then `waiting`. If approved, sign off when the brief has a
    Sign-off section, then stop: the app brings the worker back if the pull
    request still cannot merge.
-7. After "Checks failed on PR #<n>": read the failing checks and their logs,
+7. After "The planner updated issue <key>. Read it again, then the latest
+   review on PR #<n>, and continue." (#207): read the issue again in full,
+   with its comments, then the pull request and its latest review, and carry
+   on as after a verdict. If the clarified issue means nothing has to change,
+   say so on the pull request and report `pr-updated` with the current head,
+   so the reviewer looks again, then `waiting`.
+8. After "Checks failed on PR #<n>": read the failing checks and their logs,
    fix them, run the pre-PR checks, push, report `pr-updated`, then `waiting`.
-8. After "PR #<n> conflicts with <branch>": merge the default branch into the
+9. After "PR #<n> conflicts with <branch>": merge the default branch into the
    branch (no rebase, no force-push), run the pre-PR checks, push, report
    `pr-updated`, then `waiting`.
-9. If something is needed from another repo: file an issue there, add a
-   "Blocked by" line to this issue, report `needs-you`, and stop.
+10. If something is needed from another repo: file an issue there, add a
+    "Blocked by" line to this issue, report `needs-you`, and stop.
 
 **Reviewer**
 
@@ -2291,7 +2374,9 @@ Its brief opens by saying who reviews the pull request (#198), then:
    a Sign-off section an approving verdict ends with the sign-off, ending
    with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
 5. Report `verdict`, then `waiting`, and stop.
-6. Never edit files, push or merge.
+6. On a new head: read the issue again, with its comments, since a planning
+   round may have clarified it (#207), and start again at step 1.
+7. Never edit files, push or merge.
 
 ## 14. Whose approval counts
 
@@ -2440,10 +2525,10 @@ pull request was merged is flagged on its row.
 the project's "Auto-merge by default" setting, and you can turn it on or off at
 any time. A pure `decideAutoMerge` (step 6) merges a pair with the switch on
 only when it is running, every gate is open, and nothing about it needs you: no
-question, permission prompt, gone session, failed agent, round limit or
-reconciler alert. A failed or stopped pair is never merged. The merge takes the
-same path as the button: the gates are worked out again from fresh reads, and
-the merge is pinned to the head commit. The `merged` event records
+question, permission prompt, gone session, failed agent, round limit,
+planning round (#207) or reconciler alert. A failed or stopped pair is never
+merged. The merge takes the same path as the button: the gates are worked out
+again from fresh reads, and the merge is pinned to the head commit. The `merged` event records
 `via: "auto"`. Turning the switch on while every gate is open merges on the
 next run. If GitHub refuses, the strip says why and auto-merge tries again a
 minute later.
@@ -2740,6 +2825,10 @@ on GitHub.
   review step, which has no rounds, #198), timeline, the merge gates the
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
+  During a planning round at the round limit (#207) the strip says
+  "planning" where it would say "round limit", and the worker's and the
+  reviewer's badges say "waiting for planner"; after `planned` the round is
+  1 again.
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -3264,7 +3353,9 @@ agent are raised when:
 - an agent reports `needs-you` (the notification shows the question)
 - a session is waiting on a permission prompt
 - a pair hits the round limit or the checks limit, fails, or its session
-  vanishes
+  vanishes. With a role at `before` on, the round limit is a planning round
+  instead (#207): no round-limit notification, and the planner's questions
+  are notified as any agent's
 - a pair is stuck ([section 11](#11-pair-lifecycle)), or the default branch's
   failed run holds pairs back (once per failed run, for the project)
 - a pair is ready to merge: approved, or in a team with no review step
@@ -3290,8 +3381,9 @@ reports change:
   nothing into it. A done team needs nothing more
 - one of your chats on a permission prompt
 - a pair at the round limit or the checks limit, whose review token file is
-  missing, whose reviewer could not be started, or whose hand-off waits for a
-  stopped session
+  missing, whose reviewer or planning round could not be started, or whose
+  hand-off or planning round waits for a stopped session. A planning round
+  (#207) is not the round limit: it needs you only when its planner asks
 - a stuck pair, on its worker
 - a pair that is ready to merge ([section 16](#16-the-window)), on its worker.
   A new push ends it; ready again later, it is a new item

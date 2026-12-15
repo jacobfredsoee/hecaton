@@ -235,6 +235,35 @@ describe('listNeeds', () => {
     ])
   })
 
+  it('lists no round limit for a planning round at the limit (#207), only the planner asking', () => {
+    const planning = pair(
+      { 'worker-1': { kind: 'waiting', for: ['planner'] } },
+      {
+        description: {
+          ...pair({}).description,
+          phase: 'needs you',
+          label: 'needs you',
+          question: { agent: 'planner-1', text: 'Which colour?' },
+          agents: [
+            ...pair({}).description.agents,
+            {
+              id: 'planner-1',
+              role: 'planner',
+              state: { kind: 'needs-you', question: 'Which colour?' },
+              label: 'needs you'
+            }
+          ],
+          round: { current: 3, max: 3 }
+        }
+      }
+    )
+    expect(listNeeds(project(view([planning]))).map(({ kind, title }) => [kind, title])).toEqual([
+      ['needs-you', '#3 Mirror figure: Planner asks']
+    ])
+    // Between its questions: nothing needs you.
+    expect(listNeeds(project(view([pair({}, {}, 'planning')])))).toEqual([])
+  })
+
   it('lists a hand-off waiting for a stopped session, but not twice for a gone one', () => {
     const message =
       'A hand-off is waiting, but the worker session is stopped. Restart it to deliver the hand-off.'

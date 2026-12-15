@@ -6,7 +6,10 @@ import { reportCommandLine } from '../events/command'
 import {
   fixLine,
   handoffLine,
+  plannedLine,
   plannerValues,
+  planningKickoff,
+  planningLine,
   reviewerKickoff,
   reviewerValues,
   workerKickoff,
@@ -59,7 +62,8 @@ const context: PairBriefContext = {
       token: '0123456789abcdef0123456789abcdef'
     }
   ),
-  maxRounds: 3
+  maxRounds: 3,
+  planning: false
 }
 
 // The planner on an issue (#205): no checkout, branch or pull request.
@@ -194,10 +198,43 @@ describe('the worker brief', () => {
     // The lines as the app types them, with "<number>" for the pull request.
     const typed = [
       handoffLine('verdict', 0, 'reviewer'),
+      plannedLine(context.issue.key, 0, 'planner', true),
       fixLine('checks-failed', 0, 'main'),
       fixLine('conflict', 0, 'main')
     ].map((line) => line.replace('#0', '#<number>'))
     for (const line of typed) expect(brief).toContain(`"${line}"`)
+  })
+
+  // #207: the round limit as it is for the project when the brief is written.
+  it('says what the round limit does: a planning round with the planner on, else no more hand-offs', () => {
+    const flat = (planning: boolean) =>
+      renderBrief(role('worker'), workerValues({ ...reviewed, planning }), []).replace(/\s+/g, ' ')
+    expect(flat(true)).toContain(
+      'After 3 rounds of requested changes the app starts a planning round with the human.'
+    )
+    expect(flat(true)).not.toContain('sends no more hand-offs')
+    expect(flat(false)).toContain(
+      'After 3 rounds of requested changes the app sends no more hand-offs and asks the human.'
+    )
+    expect(flat(false)).not.toContain('planning round')
+  })
+
+  it('has a step for the line after a planning round: read the issue and the review again, then carry on', () => {
+    const brief = renderBrief(role('worker'), workerValues(reviewed), [])
+    const step7 = (/^7\. ([\s\S]*?)^8\. /m.exec(brief)?.[1] ?? '').replace(/\s+/g, ' ')
+    expect(step7).toContain(
+      '"The planner updated issue fredsoe-io/memini#556. Read it again, then the latest review on PR #<number>, and continue."'
+    )
+    expect(step7).toContain(
+      'Read the issue again in full, with its comments: `gh issue view 556 --repo fredsoe-io/memini --comments`. Then read the pull request and its latest review, and carry on as after a verdict in step 6.'
+    )
+    expect(step7).toContain(
+      'If the clarified issue means nothing has to change, say so on the pull request and report its current head, so the reviewer looks again'
+    )
+    expect(step7).toContain(
+      `${context.report} pr-updated --pr <number> --sha <current head commit>`
+    )
+    expect(step7).toContain(`${context.report} waiting`)
   })
 
   it('points step 3 at the skill, with no craft of its own', () => {
@@ -224,6 +261,26 @@ describe('the reviewer brief', () => {
     expect(brief).toMatchSnapshot()
     expect(brief).toContain(
       `GH_TOKEN="$(cat '/Users/me/.config/hecaton/review token')" gh pr review 571 --repo fredsoe-io/memini --approve --body-file -`
+    )
+  })
+
+  // #207: the issue may have been clarified in a planning round since the last review.
+  it('reads the issue again on new commits, and says what the round limit does', () => {
+    const flat = (planning: boolean) =>
+      renderBrief(
+        role('reviewer'),
+        reviewerValues({ ...reviewerContext, planning, pr: 571, verdict: { kind: 'comment' } }),
+        []
+      ).replace(/\s+/g, ' ')
+    const step6 = flat(true).slice(flat(true).indexOf('6. When the worker has pushed'))
+    expect(step6).toContain(
+      'Then read the issue again, with its comments, since it may have been clarified since: `gh issue view 556 --repo fredsoe-io/memini --comments`. Start again at step 1, on the new head.'
+    )
+    expect(step6).toContain(
+      'After 3 rounds of requested changes the app starts a planning round with the human.'
+    )
+    expect(flat(false)).toContain(
+      'After 3 rounds of requested changes the app sends no more hand-offs and asks the human.'
     )
   })
 
@@ -651,6 +708,28 @@ describe('the planner', () => {
     }
   })
 
+  // #207: brought into a team that builds the issue, at its round limit.
+  it('says what a planning round at the round limit asks of it', () => {
+    const section = flat().slice(
+      flat().indexOf('## At the round limit'),
+      flat().indexOf('## Rules')
+    )
+    expect(section).toContain(
+      'In step 1, also read the reviews and the replies on the pull request: `gh pr view <number> --repo fredsoe-io/memini --comments`.'
+    )
+    expect(section).toContain(
+      'Name what the worker and the reviewer disagree about, and settle it with the human in steps 2 to 4. You do not rule on it yourself.'
+    )
+    expect(section).toContain(
+      'In step 5, write the decision into the issue as a new block of its Clarified section, by rule 3.'
+    )
+    expect(section).toContain('In step 6, report `planned` and stop.')
+    const line = planningLine({ kind: 'round-limit', pr: 0, rounds: 0 })
+      .replace('#0', '#<number>')
+      .replace('0 more', '<N> more')
+    expect(section).toContain(`"${line}"`)
+  })
+
   it('asks before it changes the issue, and never starts work, merges or goes on after planned', () => {
     expect(flat()).toContain(
       'show the human the list of what was decided and how you will change the issue. Change nothing before they say yes.'
@@ -1023,6 +1102,31 @@ describe('kickoffs and hand-off lines', () => {
     )
     expect(handoffLine('verdict', 12, 'reviewer')).toBe(
       'The reviewer posted a verdict on PR #12. Read it and continue.'
+    )
+  })
+
+  // #207: the planning round's first prompt, the line that brings the planner back, and the worker's line after it.
+  it('word a planning round from its reason, and the line after it from the role that planned', () => {
+    const reason = { kind: 'round-limit', pr: 12, rounds: 3 } as const
+    expect(planningKickoff(reason, 'o/app#3')).toBe(
+      'Changes were requested 3 times on pull request #12 for issue o/app#3. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.'
+    )
+    expect(planningLine(reason)).toBe(
+      'Changes were requested 3 more times on PR #12. Read the issue and the pull request again, and settle it with the human.'
+    )
+    // With a limit of one round.
+    expect(planningKickoff({ ...reason, rounds: 1 }, 'o/app#3')).toMatch(
+      /^Changes were requested 1 time on pull request #12 /
+    )
+    expect(planningLine({ ...reason, rounds: 1 })).toMatch(
+      /^Changes were requested 1 more time on PR #12\. /
+    )
+    expect(plannedLine('o/app#3', 12, 'planner', true)).toBe(
+      'The planner updated issue o/app#3. Read it again, then the latest review on PR #12, and continue.'
+    )
+    // #212 types it without the review, when the planner came in for another reason.
+    expect(plannedLine('o/app#3', 12, 'planner', false)).toBe(
+      'The planner updated issue o/app#3. Read it again, and continue.'
     )
   })
 })

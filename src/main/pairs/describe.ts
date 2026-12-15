@@ -5,7 +5,9 @@
 // agent at the review step (#198) is never in review or approved: once its
 // pull request is reported, it waits for its merge gates. A team with an
 // agent at before and none at build clarifies its issue (#206): it plans, has
-// no pull request and no rounds, and is planned once its planner says so.
+// no pull request and no rounds, and is planned once its planner says so. A
+// team that builds is planning too while a planning round runs at its round
+// limit (#207), and its other agents wait for the planner.
 
 import type {
   AgentState,
@@ -16,6 +18,7 @@ import type {
 } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
+import { NO_ROUNDS, nextRounds } from './rounds'
 
 /**
  * How long a session may be missing from the session list after it was
@@ -65,6 +68,12 @@ export interface DescribeInput {
    * them, an approved pair's badges keep their usual wording.
    */
   merge?: DescribeMerge | null
+  /**
+   * Whether the project has a role at the before step on (#207). At the
+   * round limit the team is then planning, not at the limit, also before the
+   * planning round has begun.
+   */
+  beforeStepOn?: boolean
 }
 
 /**
@@ -98,7 +107,8 @@ export function describePair({
   events,
   maxRounds,
   now,
-  merge = null
+  merge = null,
+  beforeStepOn = false
 }: DescribeInput): PairDescription {
   // Reports can arrive out of order; the time each was made decides.
   const ordered = events
@@ -124,7 +134,8 @@ export function describePair({
     rolesAt(agent.step === 'review' ? 'build' : 'review')
 
   let pullRequest: number | null = null
-  let requestedChanges = 0
+  /** The rounds since the latest planned report, as decideTeam counts them (#207). */
+  let rounds = NO_ROUNDS
   let lastVerdict: 'approve' | 'request-changes' | null = null
   let reviewedSinceUpdate = false
   const lastByAgent = new Map<string, TeamEvent & { kind: 'agent' }>()
@@ -133,6 +144,7 @@ export function describePair({
   const timeline: TimelineEntry[] = []
 
   for (const event of accepted) {
+    rounds = nextRounds(rounds, event)
     if (event.kind === 'app') {
       const { to } = event.line
       if (event.line.type === 'handoff-delivered' && typeof to === 'string') handedOff.add(to)
@@ -150,7 +162,6 @@ export function describePair({
     if (line.type === 'verdict') {
       lastVerdict = line.verdict ?? null
       reviewedSinceUpdate = true
-      if (line.verdict === 'request-changes') requestedChanges++
     }
     timeline.push({ time: line.time, agent: line.agent, text: agentText(line) })
   }
@@ -174,13 +185,18 @@ export function describePair({
       ? { agent: asking.id, text: asking.standing.question }
       : null
 
+  // At the round limit, a planning round runs, or begins, with a role at
+  // before on (#207); otherwise the team is at the limit and needs you.
+  const atLimit = rounds.count >= maxRounds && lastVerdict === 'request-changes'
+  const planningRound = atLimit && (rounds.planning !== null || beforeStepOn)
+
   let phase: PairPhase
   if (described.some((agent) => agent.state.kind === 'permission-prompt'))
     phase = 'permission prompt'
   else if (question) phase = 'needs you'
   else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (described.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
-  else if (requestedChanges >= maxRounds && lastVerdict === 'request-changes') phase = 'round limit'
+  else if (atLimit) phase = planningRound ? 'planning' : 'round limit'
   else if (plans) phase = planned ? 'planned' : 'planning'
   else if (pullRequest === null) phase = 'implementing'
   // Nobody reviews it (#198): it waits for its merge gates.
@@ -197,6 +213,18 @@ export function describePair({
       : phase === 'waiting to merge'
         ? mergeStage(merge, 'unreviewed')
         : null
+  // While a planning round runs, the others wait for the agents at before
+  // (#207), once the team has one.
+  const planners = rolesAt('before')
+  if (planningRound && planners.length > 0) {
+    for (const agent of described) {
+      const step = agents.find((candidate) => candidate.id === agent.id)?.step
+      if (step === 'before' || !QUIET.has(agent.state.kind)) continue
+      agent.state = { kind: 'waiting', for: planners }
+      agent.label = stateLabel(agent.state)
+    }
+  }
+
   if (stage) {
     phase = STAGE_PHASE[stage.kind]
     for (const agent of described) {
@@ -214,7 +242,7 @@ export function describePair({
     pullRequest,
     // A team with no review step has no rounds (#198).
     round: review
-      ? { current: Math.min(requestedChanges + 1, Math.max(maxRounds, 1)), max: maxRounds }
+      ? { current: Math.min(rounds.count + 1, Math.max(maxRounds, 1)), max: maxRounds }
       : null,
     timeline,
     rejected
@@ -386,6 +414,8 @@ function appText(type: string): string {
       return 'Team stopped'
     case 'restarted':
       return 'An agent was restarted'
+    case 'planning-started':
+      return 'Planning round started'
     default:
       return type
   }

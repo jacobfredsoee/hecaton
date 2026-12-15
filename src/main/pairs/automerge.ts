@@ -1,7 +1,7 @@
 // Step 6 of the reconciler (design sections 11 and 15). Pure: whether a pair
 // with auto-merge on is to be merged now. Never past a closed gate, never a
 // pair whose approval is your click on Merge (#197), and never a pair that
-// needs you, hit the round limit, failed or was stopped.
+// needs you, hit the round limit or plans at it (#207), failed or was stopped.
 
 import type { Approver } from '../../shared/approval'
 import type { Gate, PairAttention, PairDescription, PairStatus } from '../../shared/pairs'
@@ -28,7 +28,9 @@ const HOLDING: Partial<Record<PairDescription['phase'], string>> = {
   'permission prompt': 'An agent is waiting on a permission prompt.',
   'session gone': "An agent's session is gone.",
   failed: 'An agent failed.',
-  'round limit': 'The round limit is reached.'
+  'round limit': 'The round limit is reached.',
+  // A team that builds plans only in a planning round at its round limit (#207).
+  planning: 'A planning round runs.'
 }
 
 /** Whether a pair's phase is one that needs you, and holds auto-merge back. */
