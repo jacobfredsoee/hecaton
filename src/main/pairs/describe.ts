@@ -11,7 +11,8 @@
 // that builds is planning too while a planning round runs at its round limit
 // (#207), and its other agents wait for the planner. A team led by an agent
 // at the lead step (#211) is deciding until its lead has settled the before
-// step, and planning while a planner it brought in plans. The lead's badge
+// step, and planning while a planner it brought in plans, at the start or
+// later on (#212), as at the round limit. The lead's badge
 // never says "waiting for": it waits for nobody, and once the before step is
 // settled the team never waits for it.
 
@@ -233,9 +234,11 @@ export function describePair({
       : null
 
   // At the round limit, a planning round runs, or begins, with a role at
-  // before on (#207); otherwise the team is at the limit and needs you.
+  // before on (#207); otherwise the team is at the limit and needs you. A
+  // round a request of the lead began (#212) shows the same way.
   const atLimit = rounds.count >= maxRounds && lastVerdict === 'request-changes'
-  const planningRound = atLimit && (rounds.planning !== null || beforeStepOn)
+  const requested = rounds.planning?.reason === 'request'
+  const planningRound = (atLimit && (rounds.planning !== null || beforeStepOn)) || requested
 
   let phase: PairPhase
   if (described.some((agent) => agent.state.kind === 'permission-prompt'))
@@ -244,6 +247,7 @@ export function describePair({
   else if (holding.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (holding.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (atLimit) phase = planningRound ? 'planning' : 'round limit'
+  else if (requested) phase = 'planning'
   else if (plans) phase = planned ? 'planned' : 'planning'
   // A led team until its before step is settled (#211).
   else if (leads.size > 0 && before === 'deciding') phase = 'deciding'

@@ -1203,6 +1203,34 @@ describe('describePair: a team led by a taskmaster (#211)', () => {
     expect(labelOf(stopped, 'taskmaster-1')).toBe('stopped')
   })
 
+  // #212: the lead sends the issue back to planning later on.
+  it('is planning again while a planner it brought in later plans, the others waiting for it, and keeps its round', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('worker-1', 'waiting'),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }),
+      report('reviewer-1', 'waiting'),
+      report('taskmaster-1', 'request', { request: 'start-step', step: 'before' }),
+      done('before', 'started'),
+      report('planner-1', 'planning')
+    ]
+    const team = [lead(), ...agents(), planner]
+    const planning = describeLed(team, events)
+    expect(planning.phase).toBe('planning')
+    expect(labelOf(planning, 'worker-1')).toBe('waiting for planner')
+    expect(labelOf(planning, 'reviewer-1')).toBe('waiting for planner')
+    expect(labelOf(planning, 'taskmaster-1')).toBe('idle')
+    expect(planning.round).toEqual({ current: 2, max: 3 })
+
+    // Once it planned, the team is where it was, and the count goes on.
+    events.push(report('planner-1', 'planned'))
+    const after = describeLed([lead(), ...agents(), { ...planner, session: idle }], events)
+    expect(after.phase).toBe('changes requested')
+    expect(after.round).toEqual({ current: 2, max: 3 })
+  })
+
   it('says when the build step started, on the timeline', () => {
     clock = 0
     const d = describeLed(

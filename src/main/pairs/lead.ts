@@ -6,8 +6,13 @@
 // which starts the agents at build, and describePair, which says "deciding",
 // both walk the log with `nextBeforeStep`, so they always agree. A team with
 // no agent at lead never waits for it: its callers ask only for a led team.
+// The decision at the start is the one place a led team still waits for its
+// lead (decision 25), so a lead that stays silent there needs you (#212).
 
+import type { PairAttention } from '../../shared/pairs'
+import { issueRef } from '../../shared/issues'
 import { inTimeOrder, type TeamEvent } from '../events/log'
+import type { TeamAgentFacts } from './team'
 
 /**
  * Where a led team's before step stands: `deciding` until the app has
@@ -43,4 +48,50 @@ export function nextBeforeStep(before: BeforeStep, event: TeamEvent): BeforeStep
 /** Where a led team's before step stands, from its whole log. */
 export function beforeStep(events: readonly TeamEvent[]): BeforeStep {
   return inTimeOrder(events).reduce<BeforeStep>(nextBeforeStep, 'deciding')
+}
+
+/** How long a lead may sit idle after its start without deciding before it needs you (#212). */
+export const SILENT_AFTER_MS = 5 * 60_000
+
+export interface SilentLeadInput {
+  agents: readonly TeamAgentFacts[]
+  events: readonly TeamEvent[]
+  /** The issue's key, which the message names. */
+  issueKey: string
+  /** False until the session list has loaded once: until then no session is known to be idle. */
+  sessionsKnown: boolean
+  now: number
+  /** SILENT_AFTER_MS unless a test shortens it. */
+  silentAfterMs?: number
+}
+
+/**
+ * What needs you about a lead that stays silent (#212): its session is idle,
+ * it was started at least the wait ago, and the app has carried out no
+ * request of it about the before step, which is still deciding. Null as soon
+ * as it makes its request, or when it asked you something or failed, which
+ * needs you already: its latest report, with no request after it. A lead at
+ * work, on a permission prompt, stopped or gone is not silent. Nothing is
+ * typed into it: you decide what to say to it.
+ */
+export function decideSilentLead(input: SilentLeadInput): PairAttention | null {
+  const lead = input.agents.find((agent) => agent.step === 'lead')
+  if (!lead || !input.sessionsKnown || lead.startedAt === null) return null
+  const { session } = lead
+  if (session === null || session === 'unlisted' || session.status !== 'idle') return null
+  if (input.now - lead.startedAt < (input.silentAfterMs ?? SILENT_AFTER_MS)) return null
+  if (beforeStep(input.events) !== 'deciding') return null
+  const latest = inTimeOrder(input.events)
+    .filter((event) => event.kind === 'agent' && event.rejected === null)
+    .findLast((event) => event.kind === 'agent' && event.line.agent === lead.id)
+  if (
+    latest?.kind === 'agent' &&
+    (latest.line.type === 'needs-you' || latest.line.type === 'failed')
+  ) {
+    return null
+  }
+  return {
+    kind: 'lead-silent',
+    message: `The ${lead.role} has not decided whether ${issueRef(input.issueKey, input.issueKey)} is planned first. Ask it in its terminal, or stop the team.`
+  }
 }

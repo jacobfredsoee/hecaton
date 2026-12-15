@@ -16,7 +16,9 @@
 // requests (#208) are answered first in its run, as decideRequests() says:
 // each is carried out or refused once, with its answer written to the log.
 // An answer to another agent (#209) is saved as a message file in the team's
-// folder, and its agent is told to read it with a hand-off.
+// folder, and its agent is told to read it with a hand-off. A team's lead
+// that sits idle without deciding whether its issue is planned first needs
+// you (#212).
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
@@ -112,6 +114,7 @@ import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
 import { mergeHold } from './hold'
+import { decideSilentLead } from './lead'
 import { messageFileText } from './messages'
 import { decideRequests, requestDone, type RequestAnswer, type RequestDone } from './requests'
 import { decideStuck } from './stuck'
@@ -218,7 +221,11 @@ export interface PairServiceOptions {
     ): Promise<'typed' | 'not-idle' | 'gone'>
   }
   fileExists?(path: string): Promise<boolean>
-  /** How long a closed gate may go with nobody acting before the pair is stuck. Tests shorten it. */
+  /**
+   * How long a closed gate may go with nobody acting before the pair is
+   * stuck, and a lead may sit idle without deciding whether its issue is
+   * planned first (#212). Tests shorten it.
+   */
   stuckAfterMs?: number
 }
 
@@ -1256,6 +1263,19 @@ export class PairService {
         ...(handoff.message ? { message: handoff.message } : {})
       })
     }
+
+    // A lead that stays silent at its decision needs you (#212), when nothing
+    // else about the team does. Nothing is typed into it for this.
+    attention ??= decideSilentLead({
+      agents: state.agents,
+      events: state.events,
+      issueKey: record.issueKey,
+      sessionsKnown: state.sessionsKnown,
+      now,
+      ...(this.options.stuckAfterMs !== undefined
+        ? { silentAfterMs: this.options.stuckAfterMs }
+        : {})
+    })
 
     const current = store.get(record.id)
     if (current && !sameAttention(current.attention, attention)) {

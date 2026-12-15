@@ -271,6 +271,85 @@ describe('listNeeds', () => {
     ).toEqual([{ kind: 'failed', sessionId: 'w1' }])
   })
 
+  // #212: a taskmaster that has not decided, and an agent that failed in a led team.
+  describe('a team led by a taskmaster (#212)', () => {
+    const SILENT =
+      'The taskmaster has not decided whether #3 is planned first. Ask it in its terminal, or stop the team.'
+    /** A led team: the taskmaster first, with the worker and the reviewer as `pair` gives them. */
+    function led(
+      states: Parameters<typeof pair>[0],
+      change: Partial<PairAgentsView> = {},
+      phase: PairDescription['phase'] = 'implementing'
+    ): PairAgentsView {
+      const usual = pair(states, change, phase)
+      const [worker, reviewer] = usual.agents
+      if (!worker || !reviewer) throw new Error('no agents')
+      return {
+        ...usual,
+        agents: [
+          {
+            ...worker,
+            sessionId: 't1',
+            agentId: 'taskmaster-1',
+            label: 'Taskmaster',
+            step: 'lead',
+            emblem: { id: 'taskmaster', letter: null, title: 'Taskmaster' }
+          },
+          { ...worker, step: 'build' },
+          { ...reviewer, step: 'review' }
+        ],
+        description: {
+          ...usual.description,
+          agents: [
+            { id: 'taskmaster-1', role: 'taskmaster', state: { kind: 'idle' }, label: 'idle' },
+            ...usual.description.agents
+          ]
+        }
+      }
+    }
+
+    it("lists a silent taskmaster once, on the taskmaster's own terminal", () => {
+      const silent = led(
+        { 'worker-1': { kind: 'not-started' } },
+        { attention: { kind: 'lead-silent', message: SILENT } },
+        'deciding'
+      )
+      expect(listNeeds(project(view([silent])))).toEqual([
+        {
+          key: 'app pair-1 lead-silent',
+          projectId: 'app',
+          kind: 'lead-silent',
+          sessionId: 't1',
+          title: '#3 Mirror figure: needs you',
+          body: SILENT
+        }
+      ])
+      // Gone once it decides, and with the team stopped, which leaves the view.
+      expect(
+        listNeeds(project(view([led({ 'worker-1': { kind: 'not-started' } }, {}, 'deciding')])))
+      ).toEqual([])
+      expect(listNeeds(project(view([])))).toEqual([])
+    })
+
+    it('lists a failed agent of a led team as it lists any failure, on that agent, as before', () => {
+      const failed = led(
+        { 'worker-1': { kind: 'failed', reason: 'Round or square corners?' } },
+        {},
+        'failed'
+      )
+      expect(listNeeds(project(view([failed])))).toEqual([
+        {
+          key: 'app pair-1 worker-1 failed',
+          projectId: 'app',
+          kind: 'failed',
+          sessionId: 'w1',
+          title: '#3 Mirror figure: Worker failed',
+          body: 'Round or square corners?'
+        }
+      ])
+    })
+  })
+
   it('lists no round limit for a planning round at the limit (#207), only the planner asking', () => {
     const planning = pair(
       { 'worker-1': { kind: 'waiting', for: ['planner'] } },

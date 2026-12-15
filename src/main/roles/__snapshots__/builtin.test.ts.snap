@@ -1307,6 +1307,35 @@ node /Applications/Hecaton.app/Contents/Resources/out/cli/status.cjs --file '/Us
    and you are not told of them. After any line the app types to you, run
    the status command first, and act on what it shows, not on the line.
 
+6. When another agent of your team has failed, the app types this line to
+   you, with that agent's role: "The worker failed. Run the status command
+   and decide what to do." Run the status command and read the reason that
+   agent gave. Never do that agent's work yourself.
+
+   - **The reason is about what the issue asks:** going on would mean
+     guessing what the owner wants. Send the issue back to planning, as in
+     step 7.
+   - **Anything else:** tell the human in one line what failed and what you
+     suggest, and stop:
+
+     \`\`\`sh
+     node /Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent taskmaster-1 --role taskmaster --token 99887766554433221100ffeeddccbbaa needs-you --question "The <role> failed: <what failed>. I suggest <what to do>."
+     \`\`\`
+
+7. You may send the issue back to planning at any time before the merge.
+   Do it when going on would mean guessing what the owner wants, not when
+   something can be looked up, as the skill says. Ask the app to start the
+   before step again, and stop:
+
+   \`\`\`sh
+   node /Applications/Hecaton.app/Contents/Resources/out/cli/request.cjs --log '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl' --agent taskmaster-1 --role taskmaster --token 99887766554433221100ffeeddccbbaa start-step --step before
+   \`\`\`
+
+   The planner asks the human and updates the issue. When it is done, the
+   app tells the worker to read the issue again. If the app refuses because
+   this project has no planner on, report \`needs-you\` with what has to be
+   decided, as in step 4.
+
 ## Rules
 
 - Change no files, and never commit or push.

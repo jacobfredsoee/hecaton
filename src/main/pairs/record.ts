@@ -56,7 +56,8 @@ const attentionSchema = z.object({
     'checks-limit',
     'session-stopped',
     'start-failed',
-    'cleanup-failed'
+    'cleanup-failed',
+    'lead-silent'
   ]),
   message: z.string()
 })

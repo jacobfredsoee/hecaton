@@ -142,6 +142,17 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           body: pair.attention.message
         })
       }
+      // A lead that has not decided whether its issue is planned first
+      // (#212): you talk to it, so its terminal is the one to open.
+      if (pair.attention?.kind === 'lead-silent') {
+        add({
+          key: `${projectId} ${pair.pairId} lead-silent`,
+          kind: 'lead-silent',
+          sessionId: pair.agents.find((agent) => agent.step === 'lead')?.sessionId ?? firstSession,
+          title: `${heading}: needs you`,
+          body: pair.attention.message
+        })
+      }
       if (pair.attention?.kind === 'checks-limit') {
         add({
           key: `${projectId} ${pair.pairId} checks-limit`,

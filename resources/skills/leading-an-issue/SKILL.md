@@ -1,6 +1,6 @@
 ---
 name: leading-an-issue
-description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build.
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, or later on whether it goes back to planning, such as when an agent of your team fails.
 ---
 
 # Leading an issue
@@ -61,6 +61,27 @@ Planning costs the owner's time. It is there to catch an issue that drifted
 from what was decided, or was written too vaguely. Most issues go straight to
 the build. When you are torn between the two, ask yourself what the builder
 would have to guess: if the answer is nothing the owner cares about, build.
+
+## Going back later
+
+Your first decision is not your last. Until the issue is merged, you can
+send it back to planning with its owner. The rule is the same: go back when
+going on would mean guessing what the owner wants, not when something can be
+looked up.
+
+When an agent of your team fails, read its reason before you do anything:
+
+- Send the issue back to planning when the reason is about what the issue
+  asks: an open choice only the owner can make, a contradiction with the
+  wiki, the design or the project's rules, or a scope that does not fit one
+  pull request.
+- Ask the owner instead when it is anything else, such as a tool that
+  broke, a login or permission that is missing, or checks that keep
+  failing. Say in one line what failed and what you suggest. Planning cannot
+  fix those.
+
+Never do that agent's work yourself, however small the fix looks. You lead
+the issue; the team does the work.
 
 ## Before you decide
 

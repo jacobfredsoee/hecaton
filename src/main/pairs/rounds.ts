@@ -1,20 +1,28 @@
 // Rounds of requested changes (design section 11, #207). A worker and a
 // reviewer that keep disagreeing mean the issue was not well defined, so at
 // the round limit the issue can go back to a planning round, and the count
-// starts over once the planner is done. Pure, and the one rule for it:
-// decideTeam, which hands off, and describePair, which shows the round, both
-// walk the log with `nextRounds`, so they always agree.
+// starts over once the planner is done. The team's lead can send the issue
+// back to planning too (#212): that round runs the same way, but the count
+// goes on after it. Pure, and the one rule for it: decideTeam, which hands
+// off, and describePair, which shows the round, both walk the log with
+// `nextRounds`, so they always agree.
 
 import type { TeamEvent } from '../events/log'
 
+/** Why a planning round runs: the round limit (#207), or a request of the team's lead (#212). */
+export type PlanningRoundReason = 'round-limit' | 'request'
+
 export interface Rounds {
-  /** The accepted `request-changes` verdicts since the team's latest accepted `planned` report. */
+  /** The accepted `request-changes` verdicts since the count last started over. */
   count: number
   /**
-   * The planning round that runs: the reason of the latest `planning-started`
-   * the app wrote since the team's latest `planned` report, or null.
+   * The planning round that runs since the team's latest accepted `planned`
+   * report, or null: at the round limit, begun by the latest
+   * `planning-started` the app wrote; or begun by the app's answer to a
+   * request that started the before step or brought its agent back. `since`
+   * is the time of that line.
    */
-  planning: { reason: string } | null
+  planning: { reason: PlanningRoundReason; since: string } | null
 }
 
 /** A team's rounds before its log says anything. */
@@ -22,21 +30,38 @@ export const NO_ROUNDS: Rounds = { count: 0, planning: null }
 
 /**
  * The rounds after one more event of the log, taken in the order they
- * happened. A `planned` report ends the planning round and starts the count
- * over; a verdict that requests changes adds one. Rejected reports change
- * nothing.
+ * happened. A planning round begins at the round limit or with a request; a
+ * round at the limit that runs already stays one. A `planned` report ends
+ * the round that runs, and starts the count over unless a request began it;
+ * a verdict that requests changes adds one. Rejected reports change nothing.
  */
 export function nextRounds(rounds: Rounds, event: TeamEvent): Rounds {
   if (event.kind === 'app') {
-    return event.line.type === 'planning-started'
-      ? { ...rounds, planning: { reason: String(event.line['reason']) } }
-      : rounds
+    const { line } = event
+    if (line.type === 'planning-started') {
+      return { ...rounds, planning: { reason: 'round-limit', since: line.time } }
+    }
+    if (rounds.planning === null && bringsInBefore(line)) {
+      return { ...rounds, planning: { reason: 'request', since: line.time } }
+    }
+    return rounds
   }
   if (event.rejected !== null) return rounds
   const { line } = event
-  if (line.type === 'planned') return NO_ROUNDS
+  if (line.type === 'planned') {
+    return rounds.planning?.reason === 'request' ? { ...rounds, planning: null } : NO_ROUNDS
+  }
   if (line.type === 'verdict' && line.verdict === 'request-changes') {
     return { ...rounds, count: rounds.count + 1 }
   }
   return rounds
+}
+
+/** Whether the app's answer to a request started the before step or brought its agent back (#208). */
+function bringsInBefore(line: Extract<TeamEvent, { kind: 'app' }>['line']): boolean {
+  return (
+    line.type === 'request-done' &&
+    line['step'] === 'before' &&
+    (line['outcome'] === 'started' || line['outcome'] === 'brought-back')
+  )
 }
