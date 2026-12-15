@@ -65,8 +65,9 @@ ended.
   | `startAnyway` | from **Start anyway** | the queued team's, or `false` | `false` |
   | `waitsFor` | its open blockers, from **Start when unblocked**, or `null` | `null` | `null` |
 
-- A new agent's `sessionId` and `startedAt` are `null` until its session
-  starts. How they are saved on the record then is in [[agent-start]].
+- Every new agent in a record is made by `newTeamAgent`: see
+  [[new-team-agent]]. Its `sessionId` and `startedAt` are `null` until its
+  session starts. How they are saved on the record then is in [[agent-start]].
 - A queued team that starts keeps its id, and `startPair` builds its record
   again from `newTeamRecord`, so `createdAt` becomes the time it started. Its
   `queuedAt` and `startAnyway` are carried over.
@@ -119,7 +120,5 @@ ended.
   `src/main/pairs/events.test.ts:34`. Either could spread `newTeamRecord`.
   Two copies, so it was let go.
 - 2026-12-15 (#286): the return type of `newTeamRecord`
-  (`src/main/pairs/record.ts:117`) lists its 13 keys a second time, next to
+  (`src/main/pairs/record.ts:130`) lists its 13 keys a second time, next to
   the body. It buys the compiler's check, so this is taste.
-- 2026-12-15 (#286): the record's agent literal is still written out in both
-  `startPair` and `startClarify`. Filed as #254.

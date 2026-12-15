@@ -32,7 +32,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
-- [[agent-start]]: how a team's agent is made in its team's record and gets its brief and its session, which start does what, and the one place to change each.
+- [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the three places that call it.
+- [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, which start does what, and the one place to change each.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.
@@ -46,7 +47,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
 - [[testing]]: the three kinds of tests, the fakes, where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red `main` from your own failure.
-- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, and which spec covers what.
+- [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, Shift+Enter, `/theme` and the colour queries.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.

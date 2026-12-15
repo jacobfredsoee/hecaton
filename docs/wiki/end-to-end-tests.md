@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, and which spec covers what.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, how the fake `claude` plays the agents, which spec covers what, and why a test must not depend on the window's size.
 updated: 2026-12-15
 ---
 
@@ -113,6 +113,17 @@ How the window should look, which these specs check, is in
   one worker. Ruled out: spreading one file's tests over workers
   (`fullyParallel`), which broke the files that share one app, and more than
   three workers, since several teams run the suite on one Mac at once.
+- 2026-12-15 (#280): the test of Done keeping its place (#170), in
+  `e2e/agents-scroll.spec.ts`, checks that each row that was in view is still
+  in view at the same pixel, and ignores a row that comes into view above
+  them. When a running chat finishes, its row leaves what runs, so Done starts
+  higher by that row's height and can show one more row on top. The pane is
+  right to do that ([`docs/design.md`](../design.md#16-the-window), section
+  16), and whether it happens depends on the window's height. Ruled out:
+  checking that exactly the same rows are in view, which passed on one Mac and
+  failed on another; and pinning the test to one window size, since the
+  comment on #280 asks for a check that gives the same result on any screen,
+  without depending on how many rows fit.
 
 ## Gotchas
 
@@ -123,7 +134,30 @@ How the window should look, which these specs check, is in
   the keyboard from you.
 - `npm run e2e` tests the build in `out/`. A spec run alone with
   `npx playwright test` tests whatever was built last, so build first.
+- **The window may not be 1400 x 900.** The app asks for that size
+  (`createMainWindow` in `src/main/window.ts`), and macOS shrinks a window
+  created taller than the work area of the screen it opens on, even one a
+  test never shows. So a test that counts how many rows or lines fit, or
+  which ones are in view, can pass on one Mac and fail on another, or on the
+  same Mac with another display as the main one (#280). Check where the
+  elements you care about are instead, as the Done test in
+  `e2e/agents-scroll.spec.ts` does (see Decisions). Or set the size with
+  `setSize` before you measure, as the second test in that file does and
+  `e2e/agent-bar.spec.ts` does (the window's minimum size). On the hidden
+  window of a test, macOS keeps a size set this way, even one past the work
+  area, but never one below the window's minimum of 900 x 600: the second
+  test asks for 1200 x 560 and gets 1200 x 600. Checked with Electron 45.7.0
+  on 2026-12-15 (#296).
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts:54` finds
+  Done's rows in view the same way as `placeOf` in
+  `src/renderer/src/agents/DoneArea.tsx:10`. Two copies, and the test's is the
+  independent measure the app is checked against, so it was let go.
+- 2026-12-15 (#296): a scratch copy of the Done test in
+  `e2e/agents-scroll.spec.ts` that took Chat 40 from idle straight to done,
+  without the "working" step the spec has, sometimes did not show
+  "Done (33)" within 20 s: 5 of 12 runs, run one at a time. With the step, 6
+  of 6 passed. Not chased: it may come from the fake `claude` or from how the
+  app lists sessions.
