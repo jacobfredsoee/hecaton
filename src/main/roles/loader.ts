@@ -1,7 +1,7 @@
 // Loading roles: the built-in ones from resources/roles/ and your own from
-// roles/ in the app's data folder (design sections 6 and 13). A file that
-// breaks a rule is listed as invalid with the reason. It is never loaded, and
-// never silently dropped.
+// roles/ in the app's data folder (docs/wiki/data-on-disk.md, and design
+// section 13). A file that breaks a rule is listed as invalid with the reason.
+// It is never loaded, and never silently dropped.
 
 import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'

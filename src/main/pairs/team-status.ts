@@ -1,5 +1,5 @@
-// Each team's status file (#210, design section 6): what the window shows for
-// the team, written to its folder for the status command, which a separate
+// Each team's status file (#210, docs/wiki/status-command.md): what the window
+// shows for the team, written to its folder for the status command, which a separate
 // program cannot see otherwise: the merge gates live in this process, and the
 // session states come from its session list. The pure `teamStatus` and
 // `statusWriteDue` decide what is written and when; `TeamStatusWriter` writes.

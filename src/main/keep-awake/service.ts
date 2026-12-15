@@ -3,7 +3,8 @@
 // sleep while it is idle; off, that process is stopped. The window sends on or
 // off and draws what this sends back.
 //
-// The toggle is kept in keep-awake.json (design section 6), written atomically.
+// The toggle is kept in keep-awake.json (docs/wiki/keep-awake.md), written
+// atomically.
 // The file says what the toggle shows, except across a quit: quitting ends the
 // process but keeps the file, so the app turns it back on when it starts.
 

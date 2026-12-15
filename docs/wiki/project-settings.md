@@ -1,0 +1,168 @@
+---
+title: Project settings
+summary: Every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
+updated: 2026-12-15
+---
+
+## What it does
+
+Each project has its own settings, kept in `projects.json` ([[data-on-disk]])
+and changed in the settings dialog. They apply to teams started afterwards,
+except the gate switches, which apply at once.
+
+| Setting | In the dialog | Default |
+| --- | --- | --- |
+| `pairsAtOnce` | Teams at once, 1 to 8 | `1` |
+| `autoMerge` | Auto-merge by default | `false` |
+| `mergeMethod` | Merge method: `squash`, `merge` or `rebase` | `squash` |
+| `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
+| `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
+| `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
+| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned`. With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, design section 11) | Maximum review rounds, 1 to 10 | `3` |
+| `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
+| `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
+| `rolesOn`: whether each role is on, by role name (#195) | The switch of each role | `{}`: each role's default, below |
+| `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for each role | `{}`: none |
+| `gates`: whether each merge gate is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | Merge gates | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
+| `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214) | Wiki folder | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
+
+## Where the code is
+
+- `src/shared/projects.ts`: `ProjectSettings`, `DEFAULT_WIKI_FOLDER`,
+  `ALL_GATES_ON` and the `RoleRow` the dialog draws.
+- `src/main/projects/store.ts`: `settingsSchema`, the defaults as read from
+  `projects.json`, and `ProjectStore`, which keeps the settings and
+  `agentChoices`.
+- `src/main/projects/settings.ts`: `checkSettings`, which checks what the
+  dialog sends before anything is saved.
+- `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
+  `roleOnByDefault`, `barRoles` and `ALWAYS_ON`.
+- `src/main/projects/agent-choices.ts`: `agentChoice`, `withAgentChoice` and
+  `agentChoices`.
+- `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
+- `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
+  a brief, from the agent, the project and the role file.
+- `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings, the
+  rows and `newTeamApprovers` ([[approval]]).
+- `src/renderer/src/projects/SettingsDialog.tsx`: the dialog.
+- Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
+  `agent-choices.test.ts`, and `e2e/settings.spec.ts`,
+  `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
+  `e2e/more-skills.spec.ts`.
+
+## How it works
+
+**Roles (#195).** A row per role in the [[roles]] library: the roles of an
+issue's path first, in the order their steps run, then the roles with no
+step, built-in before yours, each by title. A row has the role's title, its
+description, "Built-in" or "Yours", a switch, Model for and Effort for the
+role, the role's own skills and More skills. Left at Default, a role runs on
+the model and effort its role file names, or on your Claude Code default.
+
+- **The switch** is a checkbox with the role `switch`, so a screen reader
+  says "Reviewer, on". Switching a role off keeps whatever is saved for it.
+- **The role at `build` is locked on** (decision 28), with "Always on. Every
+  issue needs a worker." next to it. It is the only locked role, and
+  `checkSettings` refuses a request that switches it off, with the role and
+  the reason.
+- **The reviewer can be switched off** (#198). An issue started then has the
+  worker alone. A running team keeps the reviewer it started with, and a
+  queued issue gets the team of the moment it starts.
+- **On by default, by step.** A built-in role at `build` or `review` is on
+  until you switch it off; every other role, the planner, the librarian and
+  yours, is off until you switch it on. A role with nothing saved has its
+  default, so a role that joins the library later shows up in every project
+  with its default, and no saved settings change. A switch saved for a role
+  whose file is gone is kept and shows nowhere.
+- **One rule.** `projectRoles` works out the rows from the library and
+  `rolesOn`, and `roleIsOn` answers for one role, so the settings, an issue's
+  team (`teamRoles`, #198) and the agent bar (`barRoles`, #201) never
+  disagree. The rule reads the roles' facts, never their names.
+
+**More skills (#196, decision 41).** A built-in role cannot be edited, but a
+project can give any role more skills, added to its own in its brief for
+this project only. A project only adds: it cannot change or remove a role's
+own skills. The row says "Skills of the role: grill-me, tdd", or "none".
+
+- A name follows the rule of a role file's `skills`: a letter or digit, then
+  letters, digits, `:`, `_`, `.` and `-`, so `plugin:skill` passes.
+- `checkSettings` trims each name and drops an empty one, a second copy and
+  one the role's file names, without a message. It refuses a name that
+  breaks the rule, `"ui components" is not a skill name.`, and a 21st name,
+  `At most 20 more skills per role.`, next to that role's field.
+- The app does not check that the skill exists. Unlike in a role file, a
+  `hecaton:` name here is not checked against the skills the app ships.
+- More skills for a role that is off, or whose file is gone, are kept.
+
+Under the rows, each file in your roles folder that is not a valid role is
+listed with its reason, and **Open roles folder** shows the folder. The
+dialog reads the rows when it opens.
+
+**Merge gates (#197, decision 29).** Above Roles, a switch per gate, each a
+checkbox with the role `switch`, saved with **Save** like the other settings.
+Under each, what off means, which is also its description for a screen
+reader:
+
+- Approved: "Off: a pull request can merge without an approval, also while a
+  reviewer still reviews it or has asked for changes."
+- Checks: "Off: checks are not waited for. A conflict still stops the merge."
+- Blockers: "Off: open "Blocked by" issues do not stop the merge."
+- Main healthy: "Off: the default branch's latest run is not looked at."
+
+The part ends with "Gate switches apply at once, also to teams that are
+running.": the reconciler reads them on every run. The gates themselves are
+in [`docs/design.md`](../design.md#15-merging), section 15, until #266 moves
+them.
+
+**Auto-merge by default is not offered** when the Approved gate is on and a
+new team would have nobody whose approval counts ([[approval]]). It is then
+disabled and shown off, with "Not offered: no role in this project gives
+approvals, so your click on Merge is the approval. Switch the Approved gate
+off to let pull requests merge by themselves." A saved "on" is kept, and
+auto-merge never merges such a team. The dialog asks `whoApproves` with
+`newTeamApprovers`, worked out from the saved role switches, and the
+Approved switch as it is in the dialog. So with the reviewer switched off,
+the note shows once that is saved, the next time the dialog opens.
+
+**The wiki folder (#214).** The field is under Maximum review rounds, with
+"Where each repo keeps its wiki. The librarian writes here, and every agent
+reads it." `checkWikiFolder` keeps a folder inside the repo: no leading `/`
+or `~`, no part made only of dots such as `..`, and only letters, digits,
+dots, dashes, underscores and slashes, with a slash at the end dropped.
+Anything else is refused with "Enter a folder inside the repo, such as
+docs/wiki." An empty field saves the default. A saved folder that breaks the
+rule, from a hand edit, is read as the default by `wikiFolderOf`, so a brief
+never points outside a repo. A folder per repo of one project is not built:
+#214 left it out.
+
+**The agent bar's choices (#113)** are not settings: the bar sets them, one
+icon at a time, and choosing starts nothing. They are kept per project in
+`projects.json` as `agentChoices`: by key, a `model` and an `effort`, each
+left out for Default. The keys are `general` for Generalist and
+`role:<name>` for a role in the bar (#201), so no role can take
+Generalist's key. A role's choice is kept while the role is off.
+
+- Default under a role means the project's setting for the role, then its
+  role file, then your Claude Code default.
+- A stored model that is not a model name, or an effort that is not one of
+  the five, reads as Default, so a hand edit never sets the file aside. A
+  key the app does not know is kept.
+
+## Decisions
+
+- 2026-12-12 (#77): a new project hides no label, so an issue labelled
+  `needs:jacob` is listed. Before, `hiddenLabels` defaulted to
+  `["needs:jacob"]`, and a project saved then keeps it: the app never
+  changes a stored setting on its own. Clear the field to see those issues.
+
+## Gotchas
+
+- The settings in the file are read with their defaults filled in, and the
+  file is only written again on a change.
+
+## Known debt
+
+- 2026-12-15 (#289): `settingsSchema` in `src/main/projects/store.ts`
+  accepts up to 20 teams at once and 20 review rounds from `projects.json`,
+  but `checkSettings` in `src/main/projects/settings.ts` allows 8 and 10: a
+  hand edit can go past them.

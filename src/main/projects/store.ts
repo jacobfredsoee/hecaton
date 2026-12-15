@@ -1,5 +1,6 @@
-// The project registry in projects.json: design sections 6 and 7. Every change
-// is written at once, atomically, and announced to the window.
+// The project registry in projects.json: docs/wiki/data-on-disk.md and design
+// section 7. Every change is written at once, atomically, and announced to the
+// window.
 
 import { readFile, realpath, rename } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'

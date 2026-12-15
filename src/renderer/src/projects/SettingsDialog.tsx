@@ -136,7 +136,10 @@ function shownOn(role: RoleRow, form: Form): boolean {
   return form.rolesOn[role.name] ?? role.on
 }
 
-/** The selected project's settings (design section 6). They apply to pairs started afterwards. */
+/**
+ * The selected project's settings (see docs/wiki/project-settings.md). They
+ * apply to pairs started afterwards.
+ */
 export function SettingsDialog({
   projectId,
   projectName,
