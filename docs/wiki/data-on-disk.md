@@ -79,16 +79,23 @@ a token file. An agent's report token is in its team's record
 then renamed over the old one, so a reader sees the old content or the new.
 The event logs are appended to, one write per line.
 
-**An event log is read in time order (#261).** Each writer stamps a line's
+**The order of an event log (#261).** Each writer stamps a line's
 time before it appends the line, and every agent of a team and the app write
 to one log, so its lines can be out of order. The app's `planning-started`,
 for one, is stamped before the planner starts and appended after. The app
-reads a log by one rule: the time each line was made decides, and lines with
-the same time keep their order in the log. `inTimeOrder` in
+puts a log in time order by one rule: the time each line was made decides,
+and lines with the same time keep their order in the log. `inTimeOrder` in
 `src/main/events/log.ts` is the one place the rule lives. It returns a sorted
-copy, and each decision in `src/main/pairs/` that needs the order, such as
-`describePair`, the Approved gate and `decideTeam`, calls it and then filters
-for itself.
+copy. The five decisions that put the log in time order call it and then
+filter for themselves: `describePair`, the Approved gate (`approved` in
+`gates.ts`), `decideTeam`, `decideRequests` and `openQuestion`.
+
+Two readers go by the order of the file instead, on purpose. `owedRedo` in
+`src/main/pairs/hold.ts`, the redo owed after a conflict in code and in docs
+(#218), is read in the order of the file so it holds across a restart, and
+`mergeHold` and the redo in `decideTeam` take it from there. The log reader's
+own `LogState` in `src/main/events/log.ts` takes the first accepted
+`pr-opened` in the file as the agent that may report `signed-off` (#215).
 
 **Read with care.** A JSON file that cannot be read when the app starts is
 moved aside to `<file>.broken-<time>` and reported, never silently replaced.
@@ -108,9 +115,12 @@ The app then starts with an empty one. A missing file is the default.
 
 ## Gotchas
 
-- Read a team's events through `inTimeOrder`, never in the order of the
-  file. Filtering before or after it gives the same result, since a filter
-  keeps the order it is given.
+- A team's events reach a decision in the order of the file. A decision that
+  needs the order they happened in puts them in it with `inTimeOrder`, and
+  filtering before or after it gives the same result, since a filter keeps
+  the order it is given. Do not move `owedRedo` or the first `pr-opened` to
+  time order in passing: it changes what the redo, the merge hold and the
+  sign-off do, so it is a change to the code for an issue of its own.
 - Only the role that leads an issue can send an answer, with the request
   command. No built-in role leads yet, and your own roles cannot have a
   step, so no team writes message files until the taskmaster comes (#211).
