@@ -24,7 +24,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and the dated decisions that wait for a page not written yet.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and where a dated decision waits for a page not written yet.
+- [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
@@ -33,7 +34,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the three places that call it.
-- [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, which start does what, and the one place to change each.
+- [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
+- [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, Restart and a change of model.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.

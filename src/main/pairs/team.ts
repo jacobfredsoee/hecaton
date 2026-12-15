@@ -20,7 +20,10 @@
 // over and the agent that reported the pull request is told to read the
 // issue again. An agent the team's lead brought back with a request (#208)
 // is told the issue was sent back to it, and an agent whose question another
-// answered (#209) to read the answer's message file, as more hand-offs.
+// answered (#209) to read the answer's message file, as more hand-offs. In a
+// team with an agent at the lead step (#211), the agents at build are started
+// once the lead has settled the before step; the lead is handed nothing, and
+// works in no checkout, so it never holds a hand-off, a fix or a step back.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -33,6 +36,7 @@ import { conflictSide, type ConflictSide } from './conflicts'
 import { pastGrace } from './describe'
 import { sameCommit } from './gates'
 import { owedRedo } from './hold'
+import { beforeStep } from './lead'
 import { savedAnswer } from './messages'
 import { decidePlanning, type PlanningStep } from './planning'
 import { broughtBack } from './requests'
@@ -148,6 +152,13 @@ export interface Handoff {
 }
 
 export interface TeamDecision {
+  /**
+   * Agents at build to start now, in a team led by an agent at the lead step
+   * (#211), once the lead has settled the before step. `continued` says the
+   * issue's branch had work when the team started (#64), so they carry on
+   * from it.
+   */
+  build: { agentIds: string[]; continued: boolean } | null
   /** Agents at review to start now, and the pull request they are to review. */
   start: { agentIds: string[]; pr: number } | null
   /**
@@ -255,6 +266,15 @@ function conflictHandoff(
   return usual
 }
 
+/**
+ * Whether the issue's branch had work when the team started (#64): its
+ * `started` line says so. The agents at build then carry on from it.
+ */
+function branchContinued(ordered: readonly TeamEvent[]): boolean {
+  const started = ordered.find((event) => event.kind === 'app' && event.line.type === 'started')
+  return started?.kind === 'app' && started.line['continued'] === true
+}
+
 export function decideTeam(state: TeamState): TeamDecision {
   const ordered = inTimeOrder(state.events)
   const delivered = new Set<string>()
@@ -271,6 +291,10 @@ export function decideTeam(state: TeamState): TeamDecision {
   const reviewers = state.agents.filter((agent) => agent.step === 'review')
   // Who files what the issue taught (#217): started on an approved, signed-off pull request.
   const filers = state.agents.filter((agent) => agent.step === 'after')
+  // Who takes turns in the team's checkout: every agent but the one that
+  // leads the issue (#211), which works in the base folder and changes no
+  // files. So a lead at work holds no hand-off, fix or step back.
+  const inTurns = state.agents.filter((agent) => agent.step !== 'lead')
 
   // Walk the log in order: the pull request, the rounds, and the hand-offs they call for.
   let opened: AgentEvent | undefined
@@ -406,7 +430,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     reviewers.every(
       (agent) =>
         pushed !== undefined && sameCommit(verdicts.get(agent.id)?.sha, pushed) && atRest(agent)
-    ) && state.agents.every(atRest)
+    ) && inTurns.every(atRest)
   if (opened && pr !== undefined && head?.open && head.number === pr && !roundLimit && settled) {
     const to = opened.line.agent
     // A conflict comes before failed checks on the same head, since updating the branch may fix them.
@@ -456,7 +480,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     head.number === pr &&
     !head.checksFailed &&
     !head.conflicting &&
-    state.agents.every(atRest) &&
+    inTurns.every(atRest) &&
     handoffs.every((handoff) => delivered.has(`${handoff.source}>${handoff.to}`))
   ) {
     const sha = owed.source.split(' ').at(-1)
@@ -540,9 +564,22 @@ export function decideTeam(state: TeamState): TeamDecision {
     head.number === pr &&
     !head.checksFailed &&
     !head.conflicting &&
-    state.agents.every(atRest)
+    inTurns.every(atRest)
   ) {
     after = { agentIds: filersToStart.map((agent) => agent.id), pr }
+  }
+
+  // The build step of a led team (#211): its agents at build wait until the
+  // lead has settled the before step, by skipping it or by a planner that
+  // has planned. Started once: only while they have no session.
+  let build: TeamDecision['build'] = null
+  const builders = state.agents.filter((agent) => agent.step === 'build' && !agent.sessionId)
+  if (
+    state.agents.some((agent) => agent.step === 'lead') &&
+    builders.length > 0 &&
+    beforeStep(state.events) === 'settled'
+  ) {
+    build = { agentIds: builders.map((agent) => agent.id), continued: branchContinued(ordered) }
   }
 
   if (!attention && roundLimit && !planning) {
@@ -583,6 +620,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     }
   }
   return {
+    build,
     start,
     after,
     deliver,

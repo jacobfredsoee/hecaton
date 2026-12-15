@@ -22,7 +22,6 @@ import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
-import { parseRoleFile } from '../roles/format'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
@@ -3328,27 +3327,10 @@ describe('PairService: a planning round at the round limit (#207)', () => {
 describe('PairService: requests (#208)', () => {
   const SENT_BACK = 'Issue o/app#3 was sent back to you. Read it again and continue.'
   const REQUEST = '/code/hecaton/out/cli/request.cjs'
-  /** A role at the lead step, passed in through roles(), as #211 will ship one. */
-  const parsed = parseRoleFile(
-    [
-      '---',
-      'name: taskmaster',
-      'title: Taskmaster',
-      'description: Leads the issue',
-      'step: lead',
-      'edits-files: false',
-      'approval-counts: false',
-      '---',
-      'You lead {{issue}}. Report with {{report}}',
-      'Ask the app with {{request}}'
-    ].join('\n'),
-    'taskmaster.md'
-  )
-  if (!parsed.ok) throw new Error(parsed.error)
-  const TASKMASTER: LoadedRole = { ...parsed.role, source: 'built-in', file: 'taskmaster.md' }
-
+  const STATUS = '/code/hecaton/out/cli/status.cjs'
+  // The built-in taskmaster (#211) is the role at the lead step. It is off,
+  // so Start starts the worker, and `led` puts the taskmaster in the team.
   beforeEach(() => {
-    roles = [...roles, TASKMASTER]
     settings.rolesOn = { planner: true }
   })
 
@@ -3365,9 +3347,9 @@ describe('PairService: requests (#208)', () => {
     report(agentId, 'request', { request: kind, step })
 
   /**
-   * A running team with a taskmaster, idle, as #211 will start one: until
-   * then no path adds a role at lead to a team, so the record is written as
-   * it will be, and the app runs again on it.
+   * A running team with a worker at work and a taskmaster, idle, as a team
+   * led by one is once its worker started (#211): the record is written so,
+   * and the app runs again on it.
    */
   async function led(): Promise<void> {
     await service.start('p', 'o/app#3')
@@ -3619,13 +3601,19 @@ describe('PairService: requests (#208)', () => {
       restarted: true,
       how: 'started'
     })
+    // Its brief uses the status command too (#210, #211).
     expect(runner.started.at(-1)).toMatchObject({
       name: 'hecaton-p-3-taskmaster',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), `Bash(node ${REQUEST} *)`]
+      allowedTools: [
+        `Bash(node ${SCRIPT} *)`,
+        reads(),
+        `Bash(node ${REQUEST} *)`,
+        `Bash(node ${STATUS} *)`
+      ]
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
     expect(brief).toContain(
-      `Ask the app with node ${REQUEST} --log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8`
+      `node ${REQUEST} --log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8 skip-step --step before`
     )
   })
 
@@ -3894,5 +3882,187 @@ describe("PairService: each team's status file (#210)", () => {
       name: 'hecaton-p-3-reviewer',
       allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
     })
+  })
+})
+
+describe('PairService: a team led by the taskmaster (#211)', () => {
+  const REQUEST = '/code/hecaton/out/cli/request.cjs'
+  const STATUS = '/code/hecaton/out/cli/status.cjs'
+  const LEAD =
+    'Lead issue o/app#3. Read it and decide whether it is planned first. Your brief has the steps.'
+
+  beforeEach(() => {
+    settings.rolesOn = { taskmaster: true }
+  })
+
+  const record = async () => (await service.records('p'))[0]
+  /** The app's answers to the team's requests, as the request command reads them. */
+  const answers = async () =>
+    (await events('pair-1'))
+      .filter((event) => event.kind === 'app' && event.line.type.startsWith('request-'))
+      .map((event) => event.line as Record<string, unknown>)
+  const types = async () => (await events('pair-1')).map((event) => event.line.type)
+
+  it('starts only the taskmaster, in the base folder, with the checkout prepared and its own first prompt', async () => {
+    expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-1' })
+    const team = await record()
+    expect(team).toMatchObject({
+      status: 'running',
+      branch: 'hecaton/3-issue-number-3',
+      slot: { id: 'hecaton-1', kind: 'worktree' },
+      assignment: {
+        roles: [{ role: 'taskmaster' }, { role: 'worker' }, { role: 'reviewer' }],
+        checkout: 'worktree'
+      }
+    })
+    expect(team?.agents.map(({ id, sessionName }) => [id, sessionName])).toEqual([
+      ['taskmaster-1', 'hecaton-p-3-taskmaster'],
+      ['worker-1', 'hecaton-p-3-worker'],
+      ['reviewer-1', 'hecaton-p-3-reviewer']
+    ])
+    expect(team?.agents.map((agent) => agent.sessionId !== null)).toEqual([true, false, false])
+    expect(runner.started).toHaveLength(1)
+    expect(runner.started[0]).toMatchObject({
+      name: 'hecaton-p-3-taskmaster',
+      cwd: repo.path,
+      kickoff: LEAD,
+      // Its report, request and status commands, with no permission prompt.
+      allowedTools: [
+        `Bash(node ${SCRIPT} *)`,
+        reads(),
+        `Bash(node ${REQUEST} *)`,
+        `Bash(node ${STATUS} *)`
+      ],
+      skillsDir: SKILLS
+    })
+    const brief = readFileSync(runner.started[0]?.briefFile ?? '', 'utf8')
+    expect(brief).toContain('# You are the taskmaster')
+    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${team?.agents[0]?.token}`
+    expect(brief).toContain(`node ${SCRIPT} ${flags} needs-you`)
+    expect(brief).toContain(`node ${REQUEST} ${flags} skip-step --step before`)
+    expect(brief).toContain(`node ${STATUS} --file ${paths.teamStatusFile('p', 'pair-1')}`)
+    // Nothing starts the worker while the taskmaster decides.
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(1)
+  })
+
+  it('starts the worker once the taskmaster skips the before step, as Start starts it without one', async () => {
+    await service.start('p', 'o/app#3')
+    await report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-done', step: 'before', outcome: 'skipped' }
+    ])
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-taskmaster',
+      'hecaton-p-3-worker'
+    ])
+    expect(runner.started[1]).toMatchObject({
+      cwd: repo.path,
+      kickoff: 'Start on issue o/app#3. Your brief has the steps.',
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+    })
+    const brief = readFileSync(runner.started[1]?.briefFile ?? '', 'utf8')
+    expect(brief).toContain('# You are the worker')
+    expect(brief).toContain(`\`${(await record())?.slot?.path}\``)
+    expect(await types()).toContain('build-step-started')
+    // Once.
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(2)
+  })
+
+  it('starts the worker after a skip in a project with the planner off, and refuses to start the before step there', async () => {
+    await service.start('p', 'o/app#3')
+    await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-refused', reason: 'This project has no role on at the before step.' }
+    ])
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual(['hecaton-p-3-taskmaster'])
+    // It asks you, and once you answered, it skips.
+    await report('taskmaster-1', 'needs-you', { question: 'Plan it?' })
+    await report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-taskmaster',
+      'hecaton-p-3-worker'
+    ])
+  })
+
+  it('starts the planner in the team when the taskmaster asks for the before step, and the worker once it has planned', async () => {
+    settings.rolesOn = { taskmaster: true, planner: true }
+    await service.start('p', 'o/app#3')
+    await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    await service.reconcile('p')
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual([
+      'taskmaster-1',
+      'worker-1',
+      'reviewer-1',
+      'planner-1'
+    ])
+    // As Clarify starts it: it asks you in its terminal.
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-planner',
+      kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.'
+    })
+    await report('planner-1', 'planning')
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).not.toContain('hecaton-p-3-worker')
+
+    // The app stamps its answer with the real time: the planner reports after it.
+    clock = Date.now() + 1000
+    await report('planner-1', 'planned')
+    await service.reconcile('p')
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-worker',
+      kickoff: 'Start on issue o/app#3. Your brief has the steps.'
+    })
+  })
+
+  it('tells the worker to carry on when the branch had work at Start (#64)', async () => {
+    await service.start('p', 'o/app#3')
+    const checkout = (await record())?.slot?.path ?? ''
+    writeFileSync(join(checkout, 'feature.txt'), 'work')
+    git(checkout, 'add', 'feature.txt')
+    git(checkout, 'commit', '--quiet', '-m', 'Work not pushed')
+    await service.stop('p', 'pair-1')
+
+    expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-2' })
+    // The taskmaster leads it all the same.
+    expect(runner.started.at(-1)).toMatchObject({ name: 'hecaton-p-3-taskmaster', kickoff: LEAD })
+    const lead = (await service.records('p')).find((pair) => pair.id === 'pair-2')?.agents[0]
+    clock += 1000
+    appendFileSync(
+      paths.eventLog('p', 'pair-2'),
+      `${JSON.stringify({ time: new Date(clock).toISOString(), agent: 'taskmaster-1', role: 'taskmaster', type: 'request', request: 'skip-step', step: 'before', token: lead?.token })}\n`
+    )
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(runner.started.at(-1)?.kickoff).toBe(
+      'Continue on issue o/app#3. Its branch hecaton/3-issue-number-3 already has work: read its commits and any open pull request from it, and carry on from there. If a pull request is open from it, continue that one and report pr-opened for it; do not open another. Your brief has the steps.'
+    )
+  })
+
+  it('starts a removed taskmaster again with a first prompt of its own, and stops it with the team', async () => {
+    await service.start('p', 'o/app#3')
+    const session = (await record())?.agents[0]?.sessionId ?? ''
+    await runner.remove(session)
+    expect(await service.restart('p', 'pair-1', 'taskmaster-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-taskmaster',
+      kickoff:
+        'You were started again. Run the status command and continue from what is there. Your brief has the steps.'
+    })
+    expect(await service.stop('p', 'pair-1')).toEqual({ stopped: true })
+    const again = (await record())?.agents[0]?.sessionId
+    expect(runner.sessions.find((candidate) => candidate.id === again)?.status).toBeNull()
   })
 })

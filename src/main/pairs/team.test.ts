@@ -626,6 +626,7 @@ describe('decideTeam: a team with no role at review (#198)', () => {
     const events = [openedBy(), report('zebra-1', 'waiting')]
     for (const pullRequest of ['unavailable', null, { number: 12, open: true }] as const) {
       expect(decideTeam(state({ agents: [builder()], events, pullRequest }))).toEqual({
+        build: null,
         start: null,
         after: null,
         deliver: [],
@@ -1848,5 +1849,155 @@ describe('decideTeam: how far the path has come (#208)', () => {
     expect(decideTeam(state({ events })).reached).toEqual({ review: true, after: false })
     events.push(report('worker-1', 'signed-off', { pr: 12 }))
     expect(decideTeam(state({ events })).reached).toEqual({ review: true, after: true })
+  })
+})
+
+describe('decideTeam: a team led by a role at the lead step (#211)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  /** The lead, started at Start, and at rest. */
+  const lead = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
+    id: 'taskmaster-1',
+    role: 'taskmaster',
+    step: 'lead',
+    approvalCounts: false,
+    sessionId: 't1',
+    startedAt: T0,
+    session: idle,
+    ...change
+  })
+  /** The worker, not started yet. */
+  const waiting = () => worker({ sessionId: null, startedAt: null, session: null })
+  const planner = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
+    id: 'planner-1',
+    role: 'planner',
+    step: 'before',
+    approvalCounts: false,
+    sessionId: 'p1',
+    startedAt: T0 + 2000,
+    session: busy,
+    ...change
+  })
+  /** A request of the lead, and the app's answer to it. */
+  function answered(request: string, step: string, outcome: string): TeamEvent[] {
+    const asked = report('taskmaster-1', 'request', { request, step })
+    return [
+      asked,
+      app('request-done', { request: `taskmaster-1 request ${asked.line.time}`, step, outcome })
+    ]
+  }
+  const build = (agents: TeamAgentFacts[], events: TeamEvent[]) =>
+    decideTeam(state({ agents, events })).build
+
+  it('starts no agent at build until the lead has settled the before step', () => {
+    clock = 0
+    const started = [app('started', { issue: 'fredsoe-io/app#3' })]
+    expect(build([lead(), waiting(), reviewer()], started)).toBeNull()
+    // A request the app refused settles nothing.
+    const asked = report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    const refused = app('request-refused', {
+      request: `taskmaster-1 request ${asked.line.time}`,
+      reason: 'This project has no role on at the before step.'
+    })
+    expect(build([lead(), waiting(), reviewer()], [...started, asked, refused])).toBeNull()
+    // Its question settles nothing either.
+    const question = report('taskmaster-1', 'needs-you', { question: 'Plan it?' })
+    expect(build([lead(), waiting(), reviewer()], [...started, question])).toBeNull()
+  })
+
+  it('starts the agents at build once the lead skipped the before step', () => {
+    clock = 0
+    const events = [
+      app('started', { issue: 'fredsoe-io/app#3' }),
+      ...answered('skip-step', 'before', 'skipped')
+    ]
+    expect(build([lead(), waiting(), reviewer()], events)).toEqual({
+      agentIds: ['worker-1'],
+      continued: false
+    })
+    // Once: an agent at build with a session is not started again.
+    expect(build([lead(), worker(), reviewer()], events)).toBeNull()
+  })
+
+  it('starts them once the planner the lead brought in has planned, not before', () => {
+    clock = 0
+    const events = [
+      app('started', { issue: 'fredsoe-io/app#3' }),
+      ...answered('start-step', 'before', 'started')
+    ]
+    const agents = [lead(), waiting(), reviewer(), planner()]
+    expect(build(agents, events)).toBeNull()
+    events.push(report('planner-1', 'planning'))
+    expect(build(agents, events)).toBeNull()
+    // A planned report that was rejected does not count.
+    events.push(report('planner-1', 'planned', {}, 'wrong-token'))
+    expect(build(agents, events)).toBeNull()
+    events.push(report('planner-1', 'planned'))
+    expect(build([lead(), waiting(), reviewer(), planner({ session: idle })], events)).toEqual({
+      agentIds: ['worker-1'],
+      continued: false
+    })
+  })
+
+  it('tells them to carry on from the branch when it had work at Start (#64)', () => {
+    clock = 0
+    const events = [
+      app('started', { issue: 'fredsoe-io/app#3', continued: true }),
+      ...answered('skip-step', 'before', 'skipped')
+    ]
+    expect(build([lead(), waiting()], events)).toEqual({ agentIds: ['worker-1'], continued: true })
+  })
+
+  it('starts nobody at build in a team with no lead: Start started them', () => {
+    clock = 0
+    const events = answered('skip-step', 'before', 'skipped')
+    expect(build([waiting(), reviewer()], events)).toBeNull()
+  })
+
+  it('hands the lead nothing: the verdict goes to the worker, and nothing is typed to the lead', () => {
+    clock = 0
+    const events = [...answered('skip-step', 'before', 'skipped'), opened()]
+    events.push(report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }))
+    const d = decideTeam(
+      state({
+        agents: [lead(), worker({ session: idle }), started({ session: idle })],
+        events
+      })
+    )
+    expect(d.deliver.map((handoff) => handoff.to)).toEqual(['worker-1'])
+    expect(d.build).toBeNull()
+  })
+
+  it('holds no fix or after step while the lead is at work: it works in no checkout', () => {
+    clock = 0
+    const verdict = report('reviewer-1', 'verdict', { verdict: 'approve', sha: SHA1.slice(0, 7) })
+    const events = [
+      ...answered('skip-step', 'before', 'skipped'),
+      report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      verdict,
+      app('handoff-delivered', {
+        source: `reviewer-1 verdict ${verdict.line.time}`,
+        to: 'worker-1'
+      }),
+      report('worker-1', 'signed-off', { pr: 12 })
+    ]
+    const head: PullRequestHead = {
+      number: 12,
+      open: true,
+      sha: SHA1,
+      checksFailed: true,
+      conflicting: false
+    }
+    const team = [lead({ session: busy }), worker({ session: idle }), started({ session: idle })]
+    expect(decideTeam(state({ agents: team, events, head })).deliver).toMatchObject([
+      { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
+    ])
+    const filer: TeamAgentFacts = {
+      ...reviewer({ id: 'librarian-1', role: 'librarian', step: 'after', approvalCounts: false })
+    }
+    expect(
+      decideTeam(
+        state({ agents: [...team, filer], events, head: { ...head, checksFailed: false } })
+      ).after
+    ).toEqual({ agentIds: ['librarian-1'], pr: 12 })
   })
 })

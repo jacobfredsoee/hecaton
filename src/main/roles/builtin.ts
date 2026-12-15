@@ -1,9 +1,10 @@
 // What the pair flow fills into the built-in worker and reviewer briefs
-// (resources/roles/), the planner's for an issue (#205) and the librarian's
-// for the after step (#217), their kickoff prompts, the planner's from
-// Clarify (#206) and in a running team (#207), and the lines the app types
-// from design section 11, the one for an agent a request brought back (#208)
-// and the one for an agent another answered (#209) among them.
+// (resources/roles/), the planner's for an issue (#205), the librarian's
+// for the after step (#217) and the taskmaster's, which leads the issue
+// (#211), their kickoff prompts, the planner's from Clarify (#206) and in a
+// running team (#207), and the lines the app types from design section 11,
+// the one for an agent a request brought back (#208) and the one for an
+// agent another answered (#209) among them.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -42,6 +43,21 @@ export interface PlannerBriefContext {
 }
 
 /**
+ * What the brief of the role that leads the issue is given (#211): the issue
+ * and its repo, and its report and request commands. The status command is
+ * the team's own value. It has no checkout, branch or pull request: it reads
+ * where the issue stands with the status command.
+ */
+export interface LeadBriefContext {
+  issue: PairBriefContext['issue']
+  repo: Pick<PairBriefContext['repo'], 'owner' | 'name'>
+  /** The report command line for this agent, from reportCommandLine. */
+  report: string
+  /** The request command line for this agent, from requestCommandLine (#208). */
+  request: string
+}
+
+/**
  * What the librarian's brief for the after step is given (#217), on top of
  * the team's: the pull request it files in, whether a reviewer reviews its
  * push, the team's event log, whose questions it reads, and the wiki's
@@ -62,7 +78,9 @@ export type VerdictMode =
   { kind: 'review-account'; account: string; tokenFile: string } | { kind: 'comment' }
 
 /** The issue and its repo, which every built-in brief names. */
-function issueValues(context: Pick<PlannerBriefContext, 'issue' | 'repo'>): Record<string, string> {
+function issueValues(
+  context: Pick<PlannerBriefContext | LeadBriefContext, 'issue' | 'repo'>
+): Record<string, string> {
   return {
     issue: context.issue.key,
     issueNumber: String(context.issue.number),
@@ -131,6 +149,11 @@ export function librarianValues(context: LibrarianBriefContext): Record<string, 
   }
 }
 
+/** The values of the role that leads the issue (#211): the issue, and its report and request commands. */
+export function leadValues(context: LeadBriefContext): Record<string, string> {
+  return { ...issueValues(context), report: context.report, request: context.request }
+}
+
 /** The planner's values for its brief on an issue (#205). */
 export function plannerValues(context: PlannerBriefContext): Record<string, string> {
   return { ...issueValues(context), folder: context.folder, report: context.report }
@@ -168,6 +191,23 @@ export function reviewerValues(
 /** The worker's first prompt. Its brief has the steps. */
 export function workerKickoff(issueKey: string): string {
   return `Start on issue ${issueKey}. Your brief has the steps.`
+}
+
+/**
+ * The first prompt of the role that leads the issue (#211): decide whether
+ * the issue is planned first. Only the issue's key is filled in.
+ */
+export function leadKickoff(issueKey: string): string {
+  return `Lead issue ${issueKey}. Read it and decide whether it is planned first. Your brief has the steps.`
+}
+
+/**
+ * The first prompt of the role that leads the issue when it is started again
+ * after its session was removed (#211): it reads where the issue stands with
+ * the status command, not from a branch or a pull request.
+ */
+export function leadRestartKickoff(): string {
+  return 'You were started again. Run the status command and continue from what is there. Your brief has the steps.'
 }
 
 /** The reviewer's first prompt. */

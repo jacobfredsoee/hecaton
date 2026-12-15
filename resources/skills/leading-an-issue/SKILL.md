@@ -1,0 +1,69 @@
+---
+name: leading-an-issue
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build.
+---
+
+# Leading an issue
+
+You lead one issue. You do not build it, review it or plan it yourself. Your
+first decision is whether the issue is planned with its owner before anyone
+builds it. Make it from the issue, its comments and what can be looked up,
+and make it quickly: a clear issue should not wait for you.
+
+## Read first
+
+Before you decide, read:
+
+1. The issue with all its comments. A later comment can change the scope or
+   answer an open point.
+2. Its labels.
+3. What the issue names or touches: the project's rules, its wiki or design
+   notes, and the code they point at, enough to see whether the issue fits
+   them.
+
+## The rule
+
+Plan when you would have to guess what the owner wants. Do not plan when
+something can only be looked up.
+
+Plan first when the issue:
+
+- holds an open choice, such as "either A or B", that only the owner can
+  make;
+- is too big for one pull request in one repository: planning splits it;
+- contradicts the wiki, the design or the project's rules;
+- is too vague to tell what the problem is.
+
+Do not plan when only the how is missing, such as where the code is or which
+pattern to follow. Finding that out is the builder's job, with the wiki and
+the code. A problem that is described clearly is enough, even when the issue
+states no "done".
+
+An issue labelled `needs:jacob` is always planned first.
+
+## A small gap
+
+A small gap with one obvious answer is no reason to plan. Send the issue to
+the build, and write the assumption as a comment on the issue that starts
+with "Assumption:", so the owner can see it and object:
+
+```text
+Assumption: the export keeps today's column order, since the issue names
+no new one.
+```
+
+One comment, with every assumption in it, each in one or two sentences that
+say what you assumed and why it is the obvious answer.
+
+## Planning is rare
+
+Planning costs the owner's time. It is there to catch an issue that drifted
+from what was decided, or was written too vaguely. Most issues go straight to
+the build. When you are torn between the two, ask yourself what the builder
+would have to guess: if the answer is nothing the owner cares about, build.
+
+## Before you decide
+
+- You have read the issue, its comments and its labels.
+- You can name, in one sentence, why it is or is not planned.
+- An assumption you make is written on the issue before the build starts.

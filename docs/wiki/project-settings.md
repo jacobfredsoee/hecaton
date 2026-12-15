@@ -54,8 +54,9 @@ reconciler's next run ([[merge-gates]]).
 ## How it works
 
 **Roles (#195).** A row per role in the [[roles]] library: the roles of an
-issue's path first, in the order their steps run, then the roles with no
-step, built-in before yours, each by title. A row has the role's title, its
+issue's path first, in the order their steps run, from the taskmaster at
+lead (#211) to the librarian at after, then the roles with no step,
+built-in before yours, each by title. A row has the role's title, its
 description, "Built-in" or "Yours", a switch, Model for and Effort for the
 role, the role's own skills and More skills. Left at Default, a role runs on
 the model and effort its role file names, or on your Claude Code default.
@@ -70,11 +71,11 @@ the model and effort its role file names, or on your Claude Code default.
   worker alone. A running team keeps the reviewer it started with, and a
   queued issue gets the team of the moment it starts.
 - **On by default, by step.** A built-in role at `build` or `review` is on
-  until you switch it off; every other role, the planner, the librarian and
-  yours, is off until you switch it on. A role with nothing saved has its
-  default, so a role that joins the library later shows up in every project
-  with its default, and no saved settings change. A switch saved for a role
-  whose file is gone is kept and shows nowhere.
+  until you switch it off; every other role, the taskmaster, the planner, the
+  librarian and yours, is off until you switch it on. A role with nothing
+  saved has its default, so a role that joins the library later shows up in
+  every project with its default, and no saved settings change. A switch
+  saved for a role whose file is gone is kept and shows nowhere.
 - **One rule.** `projectRoles` works out the rows from the library and
   `rolesOn`, and `roleIsOn` answers for one role, so the settings, an issue's
   team (`teamRoles`, #198) and the agent bar (`barRoles`, #201) never
@@ -164,9 +165,10 @@ Generalist's key. A role's choice is kept while the role is off.
 ## Known debt
 
 - 2026-12-15 (#294): the dialog's "Gate switches apply at once, also to teams
-  that are running." in `src/renderer/src/projects/SettingsDialog.tsx:389`
-  says "at once", but a change applies on the reconciler's next run, within
-  10 seconds. App text, so #266 left it.
+  that are running." (`settings-gates-note` in
+  `src/renderer/src/projects/SettingsDialog.tsx`) says "at once", but a
+  change applies on the reconciler's next run, within 10 seconds. App text,
+  so #266 left it.
 - 2026-12-15 (#289): `settingsSchema` in `src/main/projects/store.ts`
   accepts up to 20 teams at once and 20 review rounds from `projects.json`,
   but `checkSettings` in `src/main/projects/settings.ts` allows 8 and 10: a

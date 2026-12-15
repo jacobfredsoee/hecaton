@@ -142,10 +142,13 @@ function decideOne(
   if (request === 'skip-step' && !SKIPPABLE.includes(step)) {
     return refuse(`The ${step} step cannot be skipped.`)
   }
+  // A step with no role on is left out all the same, so skipping it is
+  // allowed: the lead's team goes on to build in a project with no role at
+  // before on (#211). Only a start needs a role there.
+  if (request === 'skip-step') return { type: 'skip', source, step }
   if (state.stepRoles[step] === undefined) {
     return refuse(`This project has no role on at the ${step} step.`)
   }
-  if (request === 'skip-step') return { type: 'skip', source, step }
   return decideStart(step, source, state, taken, refuse)
 }
 

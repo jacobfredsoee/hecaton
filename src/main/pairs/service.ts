@@ -58,6 +58,9 @@ import {
   clarifyKickoff,
   clarifyRestartKickoff,
   continueKickoff,
+  leadKickoff,
+  leadRestartKickoff,
+  leadValues,
   librarianKickoff,
   librarianValues,
   plannerValues,
@@ -777,9 +780,12 @@ export class PairService {
   }
 
   /**
-   * Step 1: makes the pair and starts its roles at build. A queued pair
-   * (#100) keeps its id, and gets the team of the moment it starts (#198);
-   * everything else is made now, as for a pair started at once.
+   * Step 1: makes the pair and starts its roles at build, or in a team led
+   * by a role at the lead step, only that role (#211): its roles at build
+   * start once it has settled the before step. The checkout is prepared
+   * either way. A queued pair (#100) keeps its id, and gets the team of the
+   * moment it starts (#198); everything else is made now, as for a pair
+   * started at once.
    */
   private async startPair(
     projectId: string,
@@ -856,7 +862,9 @@ export class PairService {
       await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
       await appendAppEvent(log, 'started', {
         issue: issue.key,
-        agents: record.agents.map((agent) => agent.id)
+        agents: record.agents.map((agent) => agent.id),
+        // So the roles at build of a led team, started later, carry on from it (#64, #211).
+        ...(continued ? { continued: true } : {})
       })
 
       const wiki = await this.wikiIndexes(project, { repoPath: repo.path, path: slot.path })
@@ -865,29 +873,35 @@ export class PairService {
         const agent = agents.find((candidate) => candidate.role === name)
         const roleFile = role(name)
         if (!agent || !roleFile) throw new Error(`The role ${name} is not loaded.`)
-        const report = reportCommandLine(this.options.reportRuntime, {
-          log,
-          agent: agent.id,
-          role: name,
-          token: agent.token
-        })
+        const identity = { log, agent: agent.id, role: name, token: agent.token }
+        const report = reportCommandLine(this.options.reportRuntime, identity)
+        const facts = { key: issue.key, number: issue.number, title: issue.title, url: issue.url }
+        // The role that leads the issue has its own values and first prompt (#211).
+        const lead = roleFile.step === 'lead'
         await this.writeAgentBrief(
           projectId,
           project,
           pairId,
           agent.id,
           roleFile,
-          workerValues({
-            issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
-            repo: { owner: repo.owner, name: repo.name, defaultBranch: repo.defaultBranch },
-            checkout: slot.path,
-            branch,
-            report,
-            messages: this.options.paths.messagesDir(projectId, pairId),
-            maxRounds: project.settings.maxRounds,
-            planning: clarifyRole(roles, project.settings.rolesOn) !== null,
-            reviewed
-          }),
+          lead
+            ? leadValues({
+                issue: facts,
+                repo: { owner: repo.owner, name: repo.name },
+                report,
+                request: requestCommandLine(this.options.reportRuntime, identity)
+              })
+            : workerValues({
+                issue: facts,
+                repo: { owner: repo.owner, name: repo.name, defaultBranch: repo.defaultBranch },
+                checkout: slot.path,
+                branch,
+                report,
+                messages: this.options.paths.messagesDir(projectId, pairId),
+                maxRounds: project.settings.maxRounds,
+                planning: clarifyRole(roles, project.settings.rolesOn) !== null,
+                reviewed
+              }),
           wiki,
           this.signOff(
             roleFile,
@@ -904,7 +918,11 @@ export class PairService {
           roleFile,
           {
             // An existing branch is continued, and the worker is told so (#64).
-            kickoff: continued ? continueKickoff(issue.key, branch) : workerKickoff(issue.key)
+            kickoff: lead
+              ? leadKickoff(issue.key)
+              : continued
+                ? continueKickoff(issue.key, branch)
+                : workerKickoff(issue.key)
           }
         )
         agent.startedAt = now()
@@ -1127,6 +1145,25 @@ export class PairService {
 
     let attention = decision.attention
     const log = this.options.paths.eventLog(projectId, record.id)
+    // The build step of a led team, once its lead has settled the before step (#211).
+    if (decision.build) {
+      const key = `${record.id} build`
+      const failedAt = this.startFailedAt.get(key)
+      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
+        try {
+          await this.startBuildStep(projectId, project, record, store, decision.build, state)
+          this.startFailedAt.delete(key)
+        } catch (error) {
+          this.startFailedAt.set(key, now)
+          attention = {
+            kind: 'start-failed',
+            message: `Could not start the build step: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+          }
+        }
+      } else {
+        attention = store.get(record.id)?.attention ?? attention
+      }
+    }
     if (decision.start) {
       const failedAt = this.startFailedAt.get(record.id)
       if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
@@ -1567,7 +1604,8 @@ export class PairService {
       store,
       state,
       pr,
-      restartKickoff(record.issueKey, pr)
+      // The role that leads the issue reads where it stands with the status command (#211).
+      roleFile.step === 'lead' ? leadRestartKickoff() : restartKickoff(record.issueKey, pr)
     )
     if ('refused' in started) return refuse(started.refused)
     const log = this.options.paths.eventLog(projectId, record.id)
@@ -1586,9 +1624,10 @@ export class PairService {
    * the agents at review and after when their step comes (#283). By
    * step (#198): an agent at before gets its brief for an issue and reads the
    * repo's own folder (#207), an agent at review the reviewer's values, an
-   * agent at after the librarian's (#217), every other the worker's, told
-   * who reviews from its own team. A role at the lead step is given the
-   * request command too. Refused for review or after with no pull request.
+   * agent at after the librarian's (#217), an agent at lead its own with
+   * the request command (#208, #211), every other the worker's, told who
+   * reviews from its own team. Refused for review or after with no pull
+   * request.
    */
   private async startFromBrief(
     projectId: string,
@@ -1658,11 +1697,13 @@ export class PairService {
             ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
             : { kind: 'comment' }
       })
+    } else if (roleFile.step === 'lead') {
+      values = leadValues({
+        ...context,
+        request: requestCommandLine(this.options.reportRuntime, identity)
+      })
     } else {
       values = workerValues({ ...context, reviewed })
-    }
-    if (roleFile.step === 'lead') {
-      values = { ...values, request: requestCommandLine(this.options.reportRuntime, identity) }
     }
     // The wikis (#214).
     const wiki = await this.wikiIndexes(project, {
@@ -2373,6 +2414,46 @@ export class PairService {
     }
     this.red.set(projectId, red)
     if (changed) this.options.onRepoHealth?.(projectId)
+  }
+
+  /**
+   * Starts the agents at the build step of a team led by a role at the lead
+   * step (#211), once the lead has settled the before step, each with
+   * `startFromBrief` and the worker's first prompt: to carry on from the
+   * issue's branch when it had work at Start (#64).
+   */
+  private async startBuildStep(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    start: NonNullable<TeamDecision['build']>,
+    state: TeamState
+  ): Promise<void> {
+    const log = this.options.paths.eventLog(projectId, record.id)
+    for (const agentId of start.agentIds) {
+      const current = store.get(record.id)
+      const agent = current?.agents.find((candidate) => candidate.id === agentId)
+      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
+      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
+      const started = await this.startFromBrief(
+        projectId,
+        project,
+        current,
+        agent,
+        roleFile,
+        store,
+        state,
+        null,
+        start.continued
+          ? continueKickoff(record.issueKey, record.branch)
+          : workerKickoff(record.issueKey)
+      )
+      if ('refused' in started) throw new Error(started.refused)
+      await appendAppEvent(log, 'build-step-started', { agent: agent.id })
+      this.options.onChange(projectId)
+    }
   }
 
   /**

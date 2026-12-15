@@ -74,8 +74,9 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
 
     // The roles of the path first, in the order they run, then yours.
     const switches = roles.getByRole('switch')
-    await expect(switches).toHaveCount(5)
+    await expect(switches).toHaveCount(6)
     expect(await switches.evaluateAll((inputs) => inputs.map((input) => input.id))).toEqual([
+      'setting-on-taskmaster',
       'setting-on-planner',
       'setting-on-worker',
       'setting-on-reviewer',
@@ -100,6 +101,13 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeChecked()
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeEnabled()
     await expect(reviewer).not.toContainText('Cannot be switched off yet.')
+
+    // Built in, and off until you switch it on (#211).
+    const taskmaster = roles.getByRole('group', { name: 'Taskmaster', exact: true })
+    await expect(taskmaster).toContainText('Leads the issue and decides which steps run')
+    await expect(taskmaster).toContainText('Built-in')
+    await expect(taskmaster.getByRole('switch', { name: 'Taskmaster' })).not.toBeChecked()
+    await expect(taskmaster.getByRole('switch', { name: 'Taskmaster' })).toBeEnabled()
 
     // Built in, and off until you switch it on (#214).
     const librarian = roles.getByRole('group', { name: 'Librarian', exact: true })

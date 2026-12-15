@@ -120,8 +120,9 @@ The app then starts with an empty one. A missing file is the default.
   time order in passing: it changes what the redo, the merge hold and the
   sign-off do, so it is a change to the code for an issue of its own.
 - Only the role that leads an issue can send an answer, with the request
-  command. No built-in role leads yet, and your own roles cannot have a
-  step, so no team writes message files until the taskmaster comes (#211).
+  command. The taskmaster leads since #211, but its brief has no answer
+  request, and your own roles cannot have a step, so no team writes message
+  files until questions go to the taskmaster (#213).
 - A value that does not fit is not always a broken file: the agent bar's
   choices and the wiki folder read a bad value as Default
   ([[project-settings]]), and `layout.json` keeps its widths within the

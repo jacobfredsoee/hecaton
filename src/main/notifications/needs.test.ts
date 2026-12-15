@@ -235,6 +235,42 @@ describe('listNeeds', () => {
     ])
   })
 
+  it('lists what needs you about a team led by a taskmaster on its worker, not on the taskmaster listed first (#211)', () => {
+    const usual = pair(
+      {},
+      { attention: { kind: 'round-limit', message: 'Changes were requested 3 times.' } },
+      'round limit'
+    )
+    const [worker, reviewer] = usual.agents
+    if (!worker || !reviewer) throw new Error('no agents')
+    const led: PairAgentsView = {
+      ...usual,
+      agents: [
+        {
+          ...worker,
+          sessionId: 't1',
+          agentId: 'taskmaster-1',
+          label: 'Taskmaster',
+          step: 'lead',
+          emblem: { id: 'taskmaster', letter: null, title: 'Taskmaster' }
+        },
+        { ...worker, step: 'build' },
+        { ...reviewer, step: 'review' }
+      ]
+    }
+    expect(
+      listNeeds(project(view([led]))).map(({ kind, sessionId }) => ({ kind, sessionId }))
+    ).toEqual([{ kind: 'round-limit', sessionId: 'w1' }])
+    const merged: PairAgentsView = {
+      ...led,
+      status: 'merged',
+      attention: { kind: 'cleanup-failed', message: 'The worktree could not be removed.' }
+    }
+    expect(
+      listNeeds(project(view([merged]))).map(({ kind, sessionId }) => ({ kind, sessionId }))
+    ).toEqual([{ kind: 'failed', sessionId: 'w1' }])
+  })
+
   it('lists no round limit for a planning round at the limit (#207), only the planner asking', () => {
     const planning = pair(
       { 'worker-1': { kind: 'waiting', for: ['planner'] } },

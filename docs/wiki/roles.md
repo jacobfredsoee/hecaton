@@ -46,7 +46,8 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
   `## Reporting`, with the report command, `## Steps` and `## Rules`. The
   librarian has `## What you may change` and `## How` before `## Reporting`,
   and the planner has `## At the round limit` between its steps and its
-  rules. The steps are numbered from 1 at column 0, one after another, and
+  rules. The taskmaster (#211) has `## Your three commands`, with the report,
+  request and status commands, in place of `## Reporting`. The steps are numbered from 1 at column 0, one after another, and
   every other line of a step, code blocks included, is indented three spaces.
   A value goes in as one line of plain text, so text from GitHub cannot start
   a step ([`docs/design.md`](../design.md#13-roles), section 13). After the

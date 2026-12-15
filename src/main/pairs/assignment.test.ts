@@ -51,14 +51,15 @@ describe('teamRoles (#198)', () => {
     expect(names(teamRoles(roles, { zebra: false, aardvark: false }))).toEqual(['zebra'])
   })
 
-  it('leaves out a role at lead or before, also when it is on', () => {
+  it('takes a role at lead that is on first (#211), and leaves out a role at before, also when it is on', () => {
     const made = [
       ...roles,
       role('lookout', { step: 'lead' }),
       role('planner-ish', { step: 'before' })
     ]
     const on = { lookout: true, 'planner-ish': true }
-    expect(names(teamRoles(made, on))).toEqual(['zebra', 'aardvark'])
+    expect(names(teamRoles(made, on))).toEqual(['lookout', 'zebra', 'aardvark'])
+    expect(names(teamRoles(made, { 'planner-ish': true }))).toEqual(['zebra', 'aardvark'])
   })
 
   it('takes a role at after that is on, last (#217)', () => {
@@ -210,6 +211,28 @@ describe('startingRoles (#198)', () => {
       mainCheckoutInUse: false
     })
     expect(startingRoles(assignment, facts(roles))).toEqual(['zebra'])
+  })
+
+  it('starts only the role at lead in a team that has one, by its step (#211)', () => {
+    const made = [...roles, role('lookout', { step: 'lead' })]
+    const assignment = defaultAssignment({
+      roles: made,
+      rolesOn: { lookout: true },
+      firstPairUsesMainCheckout: false,
+      mainCheckoutInUse: false
+    })
+    expect(assignment.roles.map(({ role: name }) => name)).toEqual(['lookout', 'zebra', 'aardvark'])
+    // The checkout is prepared at Start, as for any team.
+    expect(assignment.checkout).toBe('worktree')
+    expect(startingRoles(assignment, facts(made))).toEqual(['lookout'])
+    // Switched off, Start starts the roles at build, as before.
+    const off = defaultAssignment({
+      roles: made,
+      rolesOn: {},
+      firstPairUsesMainCheckout: false,
+      mainCheckoutInUse: false
+    })
+    expect(startingRoles(off, facts(made))).toEqual(['zebra'])
   })
 
   it('picks by step, not by whether its approval counts', () => {

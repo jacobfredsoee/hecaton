@@ -26,6 +26,9 @@ ended.
   moves it.
 - A team that clarifies its issue (#206) is a record with one agent, at the
   before step, and checkout `none`: no slot and no branch.
+- A led team (#211) is a record whose first agent is at the lead step, the
+  taskmaster. Its agents at build, review and after are in the record from
+  Start, with no session until their step starts them.
 
 ## Where the code is
 
@@ -65,6 +68,12 @@ ended.
   | `startAnyway` | from **Start anyway** | the queued team's, or `false` | `false` |
   | `waitsFor` | its open blockers, from **Start when unblocked**, or `null` | `null` | `null` |
 
+- **The order of the agents** is the order of `TEAM_STEPS` in
+  `src/main/pairs/assignment.ts`: lead, build, review, after (#211), as
+  `teamRoles` lists the roles. An agent that joins later, such as a planner
+  brought in by a request or at the round limit, is added at the end. The
+  agents pane lists them in path order instead (`inPathOrder` in
+  `src/main/sessions/agents.ts`), so a planner shows above the worker.
 - Every new agent in a record is made by `newTeamAgent`: see
   [[new-team-agent]]. Its `sessionId` and `startedAt` are `null` until its
   session starts. How they are saved on the record then is in [[agent-start]].
@@ -112,13 +121,26 @@ ended.
   still requires them on a record the app builds.
 - The code and the file say "pair" for any team, a team that clarifies too;
   the window says "team" (see [[glossary]]).
+- The first agent of a record, or of a team's view, is not the agent that
+  does the work: in a led team it is the taskmaster, and in the pane a
+  planner can come before the worker. Code that means the worker finds the
+  agent at build by its step, as `workSession` in
+  `src/main/notifications/needs.ts` does (#211), never `agents[0]`.
 
 ## Known debt
 
+- 2026-12-15 (#319): two places still take the first agent (see Gotchas).
+  The Done list's tie-break name, in `AgentService` in
+  `src/main/sessions/agents.ts`, is `pair.agents[0]`, the taskmaster's
+  session name for a led team; it only orders two teams that ended at the
+  same moment. The "a hand-off is waiting" item of `listNeeds` in
+  `src/main/notifications/needs.ts` opens the first stopped agent in record
+  order, so with the lead and the agent the hand-off waits for both stopped
+  it opens the taskmaster's terminal.
 - 2026-12-15 (#286): two test builders still write a whole `PairRecord` by
-  hand: `queued()` at `src/main/pairs/record.test.ts:15` and `record()` at
-  `src/main/pairs/events.test.ts:34`. Either could spread `newTeamRecord`.
+  hand: `queued()` in `src/main/pairs/record.test.ts` and `record()` in
+  `src/main/pairs/events.test.ts`. Either could spread `newTeamRecord`.
   Two copies, so it was let go.
 - 2026-12-15 (#286): the return type of `newTeamRecord`
-  (`src/main/pairs/record.ts:130`) lists its 13 keys a second time, next to
+  (`src/main/pairs/record.ts`) lists its 13 keys a second time, next to
   the body. It buys the compiler's check, so this is taste.

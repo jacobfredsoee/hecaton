@@ -80,9 +80,13 @@ function.
 session whose name ends in that role starts, or when a line containing its
 text is typed into one. Its reports run with the real report command from
 the session's own brief, its requests with the real request command next to
-it (#208), and the session then finishes its turn. A chat has the role
-`chat`, and a step can have it name itself with the real chat-name command
-from its brief (#144).
+it (#208), and the session then finishes its turn. The fake finds the report
+command as the first line of the brief that matches `node … --token …`, and
+the request command as that line with `report.cjs` swapped for
+`request.cjs`. What each request printed, and its exit code, is appended to
+`claude-requests.jsonl` in the scenario folder, for the test to read. A
+chat has the role `chat`, and a step can have it name itself with the real
+chat-name command from its brief (#144).
 
 **Which spec covers what.** `e2e/` has a spec for each part of the app. These
 cover the flow and the cases a unit test cannot show:
@@ -103,6 +107,7 @@ cover the flow and the cases a unit test cannot show:
 | `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
+| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is in

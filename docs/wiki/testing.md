@@ -124,6 +124,16 @@ Nothing yet.
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
   can: the specs import `test/helpers/fakes.ts` and `test/helpers/git.ts`,
   and run the programs in `test/fakes/bin/`.
+- **The app stamps its own log lines with the real time.** `appendAppEvent`
+  in `src/main/events/log.ts` takes `new Date()` unless a caller passes a
+  clock, and `PairService` passes its `now` only for `planning-started`. Its
+  answers to requests, its `started` and its hand-offs take the real time.
+  The `PairService` tests set `now` to a fake clock on 2026-12-11 (`clock` in
+  `src/main/pairs/service.test.ts`), so an agent line a test writes with that
+  clock sorts before every app line, the app's answer to a request among
+  them ([[data-on-disk]], the order of an event log). A test that needs an
+  agent line after the app's answer sets the clock past now first, with
+  `clock = Date.now()` (#211).
 
 ## Known debt
 

@@ -1,6 +1,7 @@
 // A team's make-up: which roles take part, on which model and effort each, and which kind
-// of checkout (decision 23). In the beta the app writes this default one;
-// later a taskmaster writes it per issue, and carrying it out stays the same.
+// of checkout (decision 23). The app writes this default one. The role that
+// leads the issue (#211) decides only which steps run (decision 35), so
+// carrying it out stays the same.
 
 import type { Effort } from '../../shared/effort'
 import { roleIsOn, type SwitchFacts } from '../projects/roles'
@@ -12,7 +13,7 @@ import type { Assignment } from './record'
 export type TeamCandidate = SwitchFacts & Pick<RoleFacts, 'model' | 'effort'>
 
 export interface AssignmentInput {
-  /** The loaded roles. Those at the build, review and after steps that the project has on take part. */
+  /** The loaded roles. Those at the lead, build, review and after steps that the project has on take part. */
   roles: readonly TeamCandidate[]
   /** The project's role switches, by role name (#195, #198). */
   rolesOn: Readonly<Record<string, boolean>>
@@ -26,19 +27,21 @@ export interface AssignmentInput {
 }
 
 /**
- * The steps an issue's team runs, in the order its roles are listed. The
- * steps lead and before join a team in the issues that build them (#211,
- * #206); after joined with #217.
+ * The steps an issue's team runs, in the order its roles are listed: the role
+ * that leads it first (#211), then the path's. After joined with #217. The
+ * role at before is not in a team from Start: it clarifies an issue alone
+ * (#206), or joins a running team when a request or the round limit brings
+ * it in (#207, #208).
  */
-const TEAM_STEPS: readonly Step[] = ['build', 'review', 'after']
+const TEAM_STEPS: readonly Step[] = ['lead', 'build', 'review', 'after']
 
 /**
  * The roles of a new team (#198), from the roles' facts and the project's
  * role switches, never from a role's name: every role at a step this team
- * runs that the project has on, the role at build first, then the roles at
- * review, then the roles at after (#217), each step by name. With the role
- * at review switched off, and no role at after on, the role at build is the
- * whole team.
+ * runs that the project has on, the role that leads it first (#211), then
+ * the role at build, then the roles at review, then the roles at after
+ * (#217), each step by name. With the role at review switched off, and no
+ * role at lead or after on, the role at build is the whole team.
  */
 export function teamRoles<Role extends TeamCandidate>(
   roles: readonly Role[],
@@ -154,13 +157,18 @@ export function teamApprovers(
 }
 
 /**
- * The roles started when the team starts (#198): those at build. The roles
- * at review are started once a pull request is reported, and the roles at
- * after once it is approved and signed off (#217).
+ * The roles started when the team starts (#198): the role that leads it,
+ * when it has one (#211), else those at build. A led team's roles at build
+ * start once its lead has settled the before step. The roles at review are
+ * started once a pull request is reported, and the roles at after once it is
+ * approved and signed off (#217). By the step, never by a role's name.
  */
 export function startingRoles(
   assignment: Assignment,
   facts: (name: string) => Pick<RoleFacts, 'step'> | undefined
 ): string[] {
-  return assignment.roles.map(({ role }) => role).filter((role) => facts(role)?.step === 'build')
+  const names = assignment.roles.map(({ role }) => role)
+  const at = (step: Step): string[] => names.filter((role) => facts(role)?.step === step)
+  const lead = at('lead')
+  return lead.length > 0 ? lead : at('build')
 }

@@ -22,7 +22,7 @@ import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
-import type { Step } from '../roles/format'
+import { STEPS, type Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
 import { barStartRefusal } from '../projects/roles'
 import { barBrief, barFiles } from '../roles/bar-brief'
@@ -74,6 +74,20 @@ export function agentGroup(
 ): AgentGroup | null {
   if (!session) return null
   return session.status === null && !restarting ? 'done' : 'top'
+}
+
+/**
+ * A team's agents in the order its block lists them (#211): the agent that
+ * leads the issue first, then the others in the order of the path, by their
+ * role's step, and an agent with no step last. Agents at one step keep the
+ * order they joined the team in.
+ */
+export function inPathOrder<Agent extends { step: Step | null }>(
+  agents: readonly Agent[]
+): Agent[] {
+  const place = (agent: Agent): number =>
+    agent.step === null ? STEPS.length : STEPS.indexOf(agent.step)
+  return [...agents].sort((a, b) => place(a) - place(b))
 }
 
 /**
@@ -1332,7 +1346,7 @@ export class AgentService {
       merge: pair.merge,
       autoMerge: pair.autoMerge,
       approver: pair.approver,
-      agents: pair.agents.flatMap((agent) => {
+      agents: inPathOrder(pair.agents).flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
@@ -1341,6 +1355,7 @@ export class AgentService {
           {
             sessionId: agent.sessionId,
             agentId: agent.id,
+            step: agent.step,
             name: session?.name ?? agent.id,
             label,
             canRename: false,

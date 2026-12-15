@@ -24,6 +24,7 @@ export const AGENT_EVENT_TYPES = [
 /** Events the app writes to the same log. */
 export const APP_EVENT_TYPES = [
   'started',
+  'build-step-started',
   'reviewer-started',
   'after-step-started',
   'handoff-delivered',
