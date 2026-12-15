@@ -1,0 +1,68 @@
+---
+title: Roles
+summary: The role library: where roles are loaded from, when they reload, and how code finds a role.
+updated: 2026-12-15
+---
+
+## What it does
+
+Every agent has a role, defined by a role file. The app loads the built-in
+roles and your own into one role library (decision 41), keeps it current while
+it runs, and the rest of the main process reads a role's facts from it by the
+role's name.
+
+The role file's facts, the built-in roles and the rules for your own roles are
+in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
+
+## Where the code is
+
+- `src/main/roles/format.ts`: `parseRoleFile`, a role file's facts and brief.
+- `src/main/roles/loader.ts`: `loadRoles` reads both folders; `RoleLibrary`
+  keeps the result current; `betaRuleBroken` and `RESERVED_NAMES` hold the
+  rules for your own roles.
+- `resources/roles/`: the built-in role files. `roles/` in the app's data
+  folder: your own.
+- `src/main/index.ts`: the app's one `RoleLibrary`, started at launch. Its
+  list is handed on as a function, such as `roles: () => roleLibrary.roles.roles`
+  for `PairService`, so each caller reads it as it is at the call.
+
+## How it works
+
+- At launch, `RoleLibrary.start()` loads both folders, then watches your roles
+  folder. A change there loads both folders again 100 ms later, so a save is
+  read once.
+- It also loads both folders every 5 seconds, whatever changed. The built-in
+  folder is not watched, so this is the only reload that reads it again.
+- `onChange` is called only when a load gives different roles from the last.
+- `RoleLibrary.roles` is a fresh deep copy on every read.
+- Code finds a role by its name in the list it was handed, with
+  `roles.find((candidate) => candidate.name === name)`, then reads its facts.
+  The controller decides by facts, never by a role's name (design section 13).
+  A role that is not in the list, because its file was removed or is invalid,
+  is not found, and each caller says what that means: for example, its
+  approval does not count ([[approval]]).
+
+## Decisions
+
+- 2026-12-11 (#14): the library loads on an interval as well as on a file
+  change, because file watching can miss a change, for example when an editor
+  saves by renaming a file, and its watch test was flaky under load. Ruled
+  out: watching alone.
+
+## Gotchas
+
+- Two reads of the library in one run of the reconciler can differ: a reload
+  can land between them, after an `await`. When two answers must agree, read
+  the roles once and use that list for both. [[approval]] has a case under
+  Known debt.
+- `RoleLibrary.role(name)` finds a role by name, but only its tests call it.
+  Code outside `src/main/roles/` is handed the list, not the library.
+
+## Known debt
+
+- 2026-12-15 (#278): a loaded role is looked up by name with the same one-line
+  `roles.find((candidate) => candidate.name === name)` about a dozen times in
+  `src/main/pairs/service.ts`, and again in `src/main/index.ts`,
+  `src/main/pairs/assignment.ts` and `src/main/sessions/agents.ts`. A wrapper
+  would not leave less to read. Noted for the sweep (#237) and for #222, which
+  may change how a role is found.

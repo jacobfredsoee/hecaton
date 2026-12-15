@@ -2506,7 +2506,8 @@ Your own roles start from the agent bar, while a project has them on, and
 from nowhere else (#201, decision 43, [section 16](#16-the-window)). From #139
 until then the window started them nowhere. The main process keeps them
 current: a role file added, changed or removed is picked up within a few
-seconds, and every project's agent bar follows. Agents started with your roles
+seconds ([`wiki/roles.md`](wiki/roles.md) says when the library reloads), and
+every project's agent bar follows. Agents started with your roles
 before #201 stay listed, as they are, with Stop, Remove and Restart as for
 chats.
 
@@ -3002,7 +3003,9 @@ exact `gh` command.
 the project's Approved gate is on, and how many of the team's agents have a
 role whose approval counts. It reads no role name and not the review account.
 The merge gates, auto-merge, the strip and the settings all ask it, so they
-never disagree.
+never disagree. `teamApprovers` counts for a running team and
+`newTeamApprovers` for one not started yet (#245):
+[`wiki/approval.md`](wiki/approval.md) says where each is asked.
 
 | Approved gate | Agents whose approval counts | Who approves |
 | --- | --- | --- |
