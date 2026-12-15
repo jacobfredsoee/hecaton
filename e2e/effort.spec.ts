@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { launchApp } from './launch'
 import {
   addProject,
-  agentBar,
+  barColumn,
   effortArrow,
   fieldShape,
   modelArrow,
@@ -28,7 +28,7 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     const pane = page.getByRole('region', { name: 'Agents' })
 
     // A chat at high effort, chosen under the agent bar's Generalist icon (#139).
-    await agentBar(page).getByLabel('Effort').selectOption('high')
+    await barColumn(page, 'Generalist').getByLabel('Effort').selectOption('high')
     await newChat(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')

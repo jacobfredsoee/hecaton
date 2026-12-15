@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_TYPE_IDS, AGENT_TYPES, agentTypeEmblem } from './agent-types'
+import { AGENT_TYPE_IDS, AGENT_TYPES, agentTypeEmblem, roleChoiceKey } from './agent-types'
 import { EMBLEMS } from './emblems'
 
 const TYPES = AGENT_TYPES.map((type) => [type.id, type] as const)
@@ -47,5 +47,12 @@ describe("the agent types' emblems (#131, #154, #200)", () => {
       letter: null,
       title: 'Generalist'
     })
+  })
+})
+
+describe("a role's key in the agent bar's kept choices (#201)", () => {
+  it("is role:<name>, so no role can take an agent type's key", () => {
+    expect(roleChoiceKey('reviewer')).toBe('role:reviewer')
+    for (const id of AGENT_TYPE_IDS) expect(roleChoiceKey(id)).not.toBe(id)
   })
 })

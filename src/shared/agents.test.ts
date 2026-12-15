@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { agentLine, CHAT_NAME_MAX, chatName, firstCharacters, type AgentView } from './agents'
+import {
+  agentLine,
+  CHAT_NAME_MAX,
+  chatName,
+  firstCharacters,
+  trustStartLabel,
+  type AgentView
+} from './agents'
 
 describe('firstCharacters', () => {
   it('counts characters as you see them, and never cuts one in half', () => {
@@ -71,5 +78,14 @@ describe('agentLine (#174)', () => {
       'Generalist. Restarts on sonnet when idle'
     )
     expect(agentLine(agent(null, null, sonnet))).toBe('Restarts on sonnet when idle')
+  })
+})
+
+describe('trustStartLabel', () => {
+  it('names the button that starts what waits for the folder to be trusted', () => {
+    expect(trustStartLabel({ talk: null, role: null })).toBe('Start chat')
+    expect(trustStartLabel({ talk: 'o/app#12', role: null })).toBe('Start talk')
+    // An agent of a role from the agent bar (#201), by the role's title.
+    expect(trustStartLabel({ talk: null, role: { title: 'Reviewer' } })).toBe('Start Reviewer')
   })
 })

@@ -118,7 +118,7 @@ built after that point. The second design talk was the roles round
 | 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. | One place for rules such as "check both simulators when reviewing". |
 | 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
-| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. Until the roles round puts them in the agent bar, the window does not start them (#139). | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
+| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. Since #201 they start from the agent bar, while a project has them on (decision 43); from #139 until then the window did not start them. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
 | 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
 | 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 22](#22-the-roles-round)). Carrying it out is then unchanged. |
 | 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
@@ -584,17 +584,17 @@ end-to-end tests do.
 
 | Path | Content |
 | --- | --- |
-| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type (#113), per project. The order of `projects` is the tab order (#183): a new project is added at the end, and removing one leaves the others in their order. |
+| `projects.json` | The registry: base folder, discovered repos, settings, the issue list's label filter, and the agent bar's model and effort per agent type and per role (#113, #201), per project. The order of `projects` is the tab order (#183): a new project is added at the end, and removing one leaves the others in their order. |
 | `layout.json` | The window's layout: the chosen widths of the agents pane and the issue list, and whether the project box on top of the issue list is open (#126). One for the whole app, not per project. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on (#114), `{ "version": 1, "on": true }`. One for the whole app, not per project. No file is off. |
 | `appearance.json` | The window's appearance from View > Appearance (#157) or the switch under Keep awake (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app, not per project. No file is `system`, which follows the Mac. |
 | `pairs/<project-id>.json` | Team records: issue key, assignment, slot, branch, a list of agents (role, model, effort, session id, token), auto-merge switch, status. A queued pair is a record too (#100): status `queued`, the time it was queued and whether it was queued with "Start anyway", with no slot, branch or agents until it starts. So the queue survives a restart in the same order. A pair waiting for its blockers (#117) is the same record, with the open blockers it waits for (`waitsFor`), so it survives a restart still waiting. Once they close, `waitsFor` is cleared and it is in line, by the time it was first queued. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per pair. |
 | `slots/<project-id>.json` | Checkout slots per repo: path, kind, and which team holds each. |
-| `agents/<project-id>.json` | The agents started with your own roles: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, the name you gave it (#115), and, for a chat started since #144, the key of its name file and the name it gave itself, kept apart from yours. And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
+| `agents/<project-id>.json` | The agents started from the agent bar with a role (#201), built-in or yours, and those started with your own roles before it: session, role, title, number, model and effort. And per chat, by session: the model and effort it was started on, when chosen, the name you gave it (#115), and, for a chat started since #144, the key of its name file and the name it gave itself, kept apart from yours. And the talks about issues (#123): session, session name, issue key, when it started, model and effort. And when the app saw a chat, talk or role agent stop, by session (#150): Claude Code's listing has no stop time, so Done is sorted by it ([section 16](#16-the-window)). |
 | `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command ([section 12](#12-event-log-and-the-report-command)). One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
-| `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started with one of your roles, and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
+| `briefs/<project-id>/<pair-id>-<agent-id>.md` | Each agent's filled-in brief, passed with `--append-system-prompt-file`. An agent started from the agent bar with a role (#201), and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
 | `roles/` | Your own role files. |
 | `logs/` | The app's own log. |
 
@@ -690,9 +690,10 @@ Only the five levels are accepted.
 - **The reviewer can be switched off** (#198). An issue started then has the
   worker alone, from Start to merge ([section 11](#11-pair-lifecycle)). A pair
   that is running keeps the reviewer it started with, and a queued issue gets
-  the team of the moment it starts. A role of yours can be switched on and
-  off too: nothing starts one from the window until #201, so nothing
-  disagrees with its switch.
+  the team of the moment it starts. The agent bar follows the switches as
+  well (#201): it shows a role while it is on, so a reviewer switched off
+  leaves the bar too. Every other role can be switched on and off: a role
+  with no step is started from the agent bar and from nowhere else.
 - **What is on by default, and what is locked, is said by step.** A built-in
   role at `build` or `review` is on until you switch it off, every other role
   is off until you switch it on, and the locked role is the one at `build`. So
@@ -773,13 +774,19 @@ reviewer switched off is like this: the note shows once the switch is saved,
 the next time the dialog opens.
 
 **The agent bar's choices (#113)** are not settings: the bar sets them, one
-agent type at a time, and choosing starts nothing. They are kept per project in
-`projects.json`, next to its settings, as `agentChoices`: by agent type, a
-`model` and an `effort`, each left out for Default. A new project starts on
+icon at a time, and choosing starts nothing. They are kept per project in
+`projects.json`, next to its settings, as `agentChoices`: by key, a `model`
+and an `effort`, each left out for Default. The keys are Generalist's agent
+type, `general`, and `role:<name>` for a role in the bar (#201), so no role
+can take Generalist's key. A role's choice is kept while the role is off, and
+is under its icon again when it is back on. Default under a role means the
+project's setting for the role, then its role file, then your Claude Code
+default ([section 9](#9-sessions)). A new project starts on
 Default and Default. A stored model that is not a model name, or an effort
 that is not one of the five levels, reads as Default, so a hand edit never
-sets the file aside. A type the app does not know is kept as it is. The pure
-`agentChoice` reads them and `withAgentChoice` changes one.
+sets the file aside. A key the app does not know is kept as it is. The pure
+`agentChoice` reads them and `withAgentChoice` changes one, and
+`agentChoices` gives the window Generalist's and each role's in the bar.
 
 A new project hides no label (#77). Before, `hiddenLabels` defaulted to
 `["needs:jacob"]`, and a project saved then keeps that value: the app never
@@ -941,18 +948,24 @@ there for a session with a role only (below).
   is `backend`). The full slug is kept when what is left would be empty or the
   same as another repo's part, shortened or not, so two repos never get the
   same part. Plain sessions you start yourself: `hecaton-<project>-chat-<n>`.
-  An agent started with one of your own roles: `hecaton-<project>-<role>-<n>`.
-  Such agents are also recorded in `agents/<project>.json`, and the app lists,
+  An agent started from the agent bar with a role (#201), built-in or yours,
+  as one started with your own roles before it:
+  `hecaton-<project>-<role>-<n>`, such as `hecaton-memini-worker-2`. The
+  number counts per role and project, from 1, and is never used again while
+  an agent with it is listed, stopped or not. The name ends in a number, so
+  it is never a pair agent's, which ends in its role, and `chat` is a
+  reserved name, so it is never a chat's. Such agents are also recorded in
+  `agents/<project>.json`, and the app lists,
   stops, removes or resumes one only when that record names its session, so a
   session that merely has a matching name is never touched. A talk about an
   issue (#123): `hecaton-<project>-<number>-talk`, or
   `hecaton-<project>-<repo>-<number>-talk` with several repos, named as a pair
   agent whose role is `talk`, which is why no role may be named so
-  ([section 13](#13-roles)). It ends in a word, so it is never a chat's or an
-  own-role agent's name, which end in a number. Talks are recorded in
-  `agents/<project>.json` too, and the app touches a talk only when that
-  record names its session and the session's name is a talk's, as for your own
-  roles. The pure `talkSessionName` and `isTalkSessionName` decide.
+  ([section 13](#13-roles)). It ends in a word, so it is never a chat's or the
+  name of an agent started from the bar, which end in a number. Talks are
+  recorded in `agents/<project>.json` too, and the app touches a talk only
+  when that record names its session and the session's name is a talk's, as
+  for an agent started from the bar. The pure `talkSessionName` and `isTalkSessionName` decide.
 - **Names from before #140 stay.** Until #140 every pair agent and talk had
   the repo part, also in a project with one repo
   (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
@@ -976,14 +989,16 @@ there for a session with a role only (below).
   `claude attach <id>`, drawn with xterm.js.
 - **Untrusted folder:** when the start is refused, the app opens an interactive
   `claude` in a terminal in that folder so you can accept the trust prompt, then
-  retries.
+  retries. This holds for a chat, a talk and an agent started from the agent
+  bar with a role (#201), whose button in the agents pane then reads
+  **Start Worker**, after the role's title.
 - **Report command:** a pair's sessions start with `--allowed-tools` set to
   the report command, so reporting never stops on a permission prompt (see
   section 4). The prompt goes before that flag. A chat starts the same way
   with the chat-name command (#144).
 - **The skills that ship with the app (#202, decision 40):** a session with a
-  role, that is a pair's agent and an agent started with one of your roles,
-  starts with `--plugin-dir` set to the app's skills folder,
+  role, that is a pair's agent and an agent started from the agent bar with a
+  role (#201), starts with `--plugin-dir` set to the app's skills folder,
   `resources/skills/` ([section 13](#13-roles)), so it has the app's skills,
   for that session only. Every start of one does: the first, a pair agent
   started again after its session was removed, and a **Model and effort**
@@ -1010,7 +1025,7 @@ there for a session with a role only (below).
   `claude attach` and to the `claude` that asks you to trust a folder.
 
 **Stopped chats and role agents (#102).** A chat, a talk (#123) or an agent
-started with one of your roles whose session is stopped, by Stop in the app or
+started from the agent bar with a role (#201) whose session is stopped, by Stop in the app or
 in any other way, is listed under **Done** in the agents pane
 ([section 16](#16-the-window)), not with what runs.
 
@@ -1052,8 +1067,8 @@ and a **Model and effort** change, which starts a new session and carries the
 name over.
 Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
 `/rename`: that changes the session's own name (section 4), and the chat would
-drop out of the app. Agents started with your roles, talks and pair agents
-keep the names the app gives them, for now.
+drop out of the app. Agents started from the bar with a role, talks and pair
+agents keep the names the app gives them, for now.
 
 **Chats name themselves (#144).** The app cannot take a name from Claude Code,
 whose session list has no title (section 4), nor from what you type, which it
@@ -1088,8 +1103,8 @@ it names itself, the way pair agents report: by running a command.
   passes the brief again, with the same key, and carries the name and key
   over. **Remove** forgets both and deletes the name file.
 - A chat started before #144 has no key: it gets no brief on a model change,
-  and stays "Chat N" until you rename it. Talks, agents of your own roles and
-  pair agents get no chat brief.
+  and stays "Chat N" until you rename it. Talks, agents started from the bar
+  with a role and pair agents get no chat brief.
 - The name is text from an agent. The app shows it as text; it never reaches
   a shell or `claude`, and the session keeps its own name, by which the app
   finds the chat.
@@ -1737,13 +1752,13 @@ as talks, such as `hecaton-memini-12-talk` (#123, #140,
 [section 9](#9-sessions)). A file that breaks a rule is listed as invalid,
 with the reason.
 
-Your own roles are loaded but not started from the window until the roles
-round puts them in the agent bar ([section 16](#16-the-window), #139). The
-main process keeps them current: a role file added, changed or removed is
-picked up within a few seconds. It still starts them: starting a role fills
-in its brief, starts a session that waits for you like a chat, and lists it
-under the role's title. Agents started from your roles stay listed, with Stop,
-Remove and Restart as for chats.
+Your own roles start from the agent bar, while a project has them on, and
+from nowhere else (#201, decision 43, [section 16](#16-the-window)). From #139
+until then the window started them nowhere. The main process keeps them
+current: a role file added, changed or removed is picked up within a few
+seconds, and every project's agent bar follows. Agents started with your roles
+before #201 stay listed, as they are, with Stop, Remove and Restart as for
+chats.
 
 **Every project switches each role on or off** (#195, decision 41). The
 built-in roles and yours are one library, and a project's settings have a row
@@ -1752,6 +1767,51 @@ the role at `build`, is always on. The reviewer is on by default and can be
 switched off (#198), and every other role, yours among them, is off until you
 switch it on, in each project by itself. A file in your roles folder that is not a valid role is listed
 under the rows with its reason, where the New agent menu listed it until #139.
+
+**Started from the agent bar (#201, decision 42).** Every role a project has
+on is in its agent bar, built-in or yours, and one click starts an agent of
+it with no issue: a session in the project's base folder that waits for you,
+like a chat, with no checkout of its own, no report command and no hand-offs.
+A worker started this way does what you ask; a reviewer can tell you how it
+would review something.
+
+- **The main process decides.** The pure `barRoles` gives the bar's roles:
+  every role `roleIsOn` says is on, in the order of the settings' Roles part,
+  each with its emblem (#200). The project store sends them with the project
+  as `barRoles`, so the bar changes within a few seconds when a role is
+  switched on or off, or a role file is added or removed. The start refuses a
+  role that is off in the project or not in the library, with the reason,
+  such as "The Reviewer is switched off in this project." (`barStartRefusal`).
+- **Which brief.** A role with a `step` has a brief written for an issue's
+  path, so started from the bar it gets a brief the app builds. A role with
+  no step, which is every role of yours in this round, is started on its own
+  brief, with `{{project}}`, `{{baseFolder}}` and `{{repos}}` filled in: it
+  is written for exactly this. Either way the brief ends with the Skills
+  paragraph for the role's skills in the project, from `chooseSkills`. The
+  rule reads the step, never the role's name, and not whether it is built in
+  (`barBrief`).
+- **The brief the app builds** (`builtBarBrief`) holds the role's title and
+  description; that there is no issue and no path here, so no pull request
+  to open or review, nothing to report and no hand-off, and that you talk to
+  it directly; the project's name, base folder and repos; whether it may
+  change files; and the Skills paragraph for the role's skills in the
+  project: its own, then the project's more skills for it (#196). Nothing of
+  the role file's own brief is used. It is filled in as a brief with
+  placeholders, so the title and the description go in as one line of plain
+  text each, as any value does.
+- **Changing files** follows the role's `edits-files`: the built brief says
+  the agent may change files, or that it may not. As for every brief, that is
+  stated and not enforced by the app. Whether it may is one value the brief
+  is given (`barEditsFiles`), so #214 adds the one exception, a librarian
+  started from the bar being read-only, by changing how that value is worked
+  out.
+- **The model and effort** are the ones chosen under its icon, else the
+  project's setting for the role, else the role file's, else your Claude
+  Code default ([section 9](#9-sessions)).
+- It is named `hecaton-<project>-<role>-<n>` ([section 9](#9-sessions)),
+  recorded in `agents/<project>.json`, and listed above the pairs as the
+  role's title, with a number from the second one on: "Worker", "Worker 2"
+  ([section 16](#16-the-window)).
 
 **Open roles folder,** under the rows, puts `example.md.txt` in the folder
 and shows it. The example shows the format and is not loaded, since only `.md`
@@ -1782,7 +1842,8 @@ starting.
   so no brief can miss the project's skills: the worker at Start, the
   reviewer when the pull request is reported, an agent started again after
   its session was removed (with the project's skills as they are then), and
-  an agent of one of your roles when it is started.
+  an agent of any role started from the agent bar (#201), whether its brief
+  is the app's or its own.
 - **A running agent keeps the brief it started with.** The settings say
   "Changes apply to pairs started afterwards."
 - **A name cannot break out of the paragraph.** Each one is in backticks, and
@@ -1848,7 +1909,9 @@ brief either way; in a team with nobody at review they never arrive. A worker
 started again after its session was removed is told the same, from its own
 team. Your own roles get the project name
 (`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
-folders (`{{repos}}`, for example "fredsoe-io/app at /code/app").
+folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
+app builds for a role with a step started from the agent bar (#201) gets the
+same three, and the role's title and description.
 
 **Rules for both roles**
 
@@ -2096,10 +2159,10 @@ on GitHub.
 ```
 [ memini ] [ finansberegner ] [ + ]                                    settings
 -------------------------------------------------------------------------------
-    [  (chat)  ]                                                  [  (cup)   ]
-    [Generalist]                                                  [Keep awake]
- Model  opus                                                   (sun-[pc]-moon)
- Effort high
+    [  (chat)  ] [ (hammer) ] [ (glass)  ]                        [  (cup)   ]
+    [Generalist] [  Worker  ] [ Reviewer ]                        [Keep awake]
+ Model  opus      Model        Model                           (sun-[pc]-moon)
+ Effort high      Effort       Effort
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
            | +--------------------------------+ | | > ~/code/memini [Rescan] |
@@ -2138,43 +2201,70 @@ on GitHub.
   another place, which is kept ([section 7](#7-projects-and-repos), #183).
   `+` comes right after the last tab; the usage bar and
   Settings stay at the strip's right end. Under them, across the window,
-  the **agent bar** (#113): an icon per agent type at its left, each with a
-  small **Model** and **Effort** choice under it, where Default is your Claude
-  Code default. The two fields have no labels (#165): empty, they say
+  the **agent bar** (#113): at its left Generalist, then every role the
+  project has on (#201, decision 42), each icon with a small **Model** and
+  **Effort** choice under it. Under Generalist, Default is your Claude Code
+  default; under a role, it is the project's setting for the role, then its
+  role file, then your Claude Code default. The two fields have no labels (#165): empty, they say
   "Default model" and "Default effort", in muted text that reaches 4.5:1, and
   a chosen value shows as itself ("opus", "high"), in normal text. The Effort
   field looks like the Model field (#179): the same muted default, its text
   starting at the same x, and the same arrow, the same size and colour and as
   far from the right edge ([section 9](#9-sessions)). Each is still named
-  "Model" or "Effort", for a screen reader and in its tooltip. Only the agent
+  "Model" or "Effort", for a screen reader and in its tooltip, and each
+  column is a group named by its icon, "Worker", so a screen reader tells
+  the columns' fields apart. Under a role, the tooltip says what empty means:
+  "Empty: the project's setting for this role, then the role file, then your
+  Claude Code default." Only the agent
   bar drops the labels: **Model and effort** on a running agent and the
-  project settings keep theirs. One click on an icon starts a fresh agent of that type in the
-  selected project, on what is chosen under it. Choosing starts nothing; it is
-  kept per project and agent type ([section 6](#6-data-on-disk)). The bar draws
-  from a list of types, each with its icon, name and what it starts, so a new
-  type is one more entry. Each type's name is written under its emblem, inside
-  the button, small and on one line, in the emblem's cream (4.5:1 on the
-  tile). It is the button's accessible name and the first line of its tooltip
-  too, so what you see and what a screen reader says match (#141). For now
-  there is one type: general purpose, named "Generalist" (#154). Its tooltip
+  project settings keep theirs. One click on an icon starts a fresh agent of
+  that type or role in the selected project, on what is chosen under it.
+  Choosing starts nothing; it is kept per project and icon
+  ([section 6](#6-data-on-disk)). Generalist comes from a list of agent types
+  in `shared/agent-types.ts`, each with its icon, name and what it starts.
+  The roles come from the main process, with the project (`barRoles`,
+  [section 13](#13-roles)), and the window draws them. Each icon's name is
+  written under its emblem, inside the button, small and on one line, in the
+  emblem's cream (4.5:1 on the tile). It is the button's accessible name and
+  the first line of its tooltip too, so what you see and what a screen reader
+  says match (#141). **Generalist** is general purpose (#154). Its tooltip
   says "Generalist", then "Starts a chat with no role.", then "Starts on the
   model and effort chosen below." It is the way to start a chat (#139): the
   chat is listed and selected, as "Chat N" until it names itself (#144) or
   you give it a name, a folder not trusted yet is asked about, with "Choose
   Generalist in the agent bar" to be asked again, and a failed start is said
   in the agents pane. Its key in the kept choices is still `general`.
-  While it starts the icon is busy and a second click does nothing; with no
-  project it and its choices are disabled. The bar's right end holds toggles
-  for the whole app: **Keep awake** (#114, below), and under it the
+- **A role in the bar (#201)** is every role the project has on, built-in or
+  yours, in the order of the settings' Roles part: a new project has Worker
+  and Reviewer. Its icon is its large emblem (#200), the shared one with its
+  letter for a role of yours, with the role's title as its name. Its tooltip
+  is the title, the description, then "Starts with no issue, on the model and
+  effort chosen below." It is the one way to start a role by hand, built-in or
+  yours; the New agent menu #139 removed is gone for good. One click starts
+  an agent of the role with no issue ([section 13](#13-roles)): it is listed
+  above the pairs as "Worker", "Worker 2", and selected, so its terminal
+  shows. A folder not trusted yet is asked about as for Generalist, with
+  **Start Worker** in the agents pane and "Choose Worker in the agent bar" to
+  be asked again, and a failed or refused start is said in the agents pane.
+  Switching a role on or off in the settings, or adding or removing its file,
+  changes the bar within a few seconds; an agent that runs stays listed when
+  its role leaves the bar.
+- **Starting.** While one starts, its icon is busy and no icon starts
+  anything until it is done; with no project, every icon and its choices are
+  disabled, and the bar has Generalist alone. The bar's right end holds
+  toggles for the whole app: **Keep awake** (#114, below), and under it the
   **appearance switch**, Light, System or Dark (#163, under Light mode
-  below). The worker, the reviewer and other types follow the roles round,
-  and get their names the same way.
+  below).
 - **Room in the bar (#141).** Spacing is on a 4 px grid (`--space-1` to
   `--space-4` in `styles.css`, used by the agent bar for now), and things
   that belong together sit closer than things that do not. In a type's
   column there are 8 px from the icon to its choices and 4 px between the
   Model and Effort fields; the fields keep their 18 px. The bar has 8 px of padding above and below and 12 px at the sides,
-  and 16 px between two types and before the toggles.
+  and 16 px between two icons and before the toggles. At the window's
+  smallest width, 900 px, six icons fit. More than fit scroll sideways in
+  their part of the bar, as the project tabs do, with no scrollbar drawn, and
+  Keep awake and the appearance switch stay in view at the right end (#201).
+  The bar is always as wide as the window: it never grows with its icons.
 - **The type icons (#131)** are drawn in the app icon's style and colours
   (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
   tile, which is the button's background: one simple picture, its charge, in
@@ -2223,7 +2313,7 @@ on GitHub.
   tile, the purple is drawn only on the emblem's own cream or gold, at 3:1
   there, and the letter reaches 4.5:1 on the shield.
 - **Two sizes (#200).** Every emblem, Generalist's too, has a large drawing,
-  the 68 px one in the agent bar (#201 puts the roles there), and a small
+  the 68 px one in the agent bar, where the roles are since #201, and a small
   one for the agents pane. The small one is on a tile of its own: 18 px,
   rounded (4 px), the app icon's purple, outlined in `--border` as the
   buttons are, so it stands apart at 3:1 from the row behind it in both
@@ -2247,8 +2337,10 @@ on GitHub.
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([section 9](#9-sessions), #103). **Each agent's row starts with its small
   emblem** (#200), in front of its name: a pair's worker has the hammer and
-  its reviewer the magnifying glass, running or under Done; an agent of your
-  own roles has the shared shield with its letter; a chat or a talk has
+  its reviewer the magnifying glass, running or under Done; an agent started
+  from the agent bar with a role (#201) has its role's, so a worker started
+  there has the hammer too; an agent of your own roles has the shared shield
+  with its letter; a chat or a talk has
   Generalist's bubble, so every row starts with an emblem and the names line
   up. The taskmaster's, the planner's and the librarian's agents get theirs
   when those roles arrive (#211, #205, #214), with nothing drawn again. The
@@ -2260,8 +2352,8 @@ on GitHub.
   actions stay inside the pane. A chat's or a talk's second line starts
   with its type from the agent bar and a middle dot, "Generalist · Opus 5.5,
   xhigh effort", or is the type alone, "Generalist", while nothing is known
-  of its model (#174). An agent of your own roles or of a pair has no type
-  there: its name already says its role. The main process sends each agent's
+  of its model (#174). An agent of a role, started from the bar or in a
+  pair, has no type there: its name already says its role. The main process sends each agent's
   type id (`agentType`: `general` for every chat and talk, also one started
   before the agent bar, null for the others), the window shows that type's
   name from `AGENT_TYPES`, and the pure `agentLine` builds the line. A line
@@ -2269,8 +2361,8 @@ on GitHub.
   so the type stays in view, with all of it in its tooltip; its accessible
   name is "Type and model of Chat 1". A line with no type wraps as before
   and is named "Model of Worker". Chats, talks
-  (#123) and agents started with your roles are listed above the pairs while
-  they run. Each pair is one
+  (#123) and agents started from the agent bar with a role (#201) are listed
+  above the pairs while they run. Each pair is one
   block, drawn like a row of the issue list (#146): its heading has the
   issue's number, muted, and its title in full-strength text at an issue
   title's size, on one line that ends in "..." when it is long, so **Stop**
@@ -2285,7 +2377,7 @@ on GitHub.
   pairs, and counts them together: "Done (3)". Each stopped agent there has
   **Restart** (#102). Done is one list sorted by when each one finished, the
   newest at the top (#170, which replaced #150's oldest at the top), with
-  chats, talks, agents of your own roles and pairs mixed (#150). A pair
+  chats, talks, agents started with a role and pairs mixed (#150). A pair
   finished at its record's `endedAt`; a chat, talk or role agent when the app
   saw its session stop ([section 9](#9-sessions)), or, with no stop time, at
   its `startedAt` from the listing. Ties go by session name, so the order
@@ -2420,7 +2512,8 @@ runs in it, so you see which projects have work in progress without opening
 each tab.
 
 - A project runs while it has a pair that is starting or running (not merged,
-  done, stopped or failed), or a chat or own-role agent that is working.
+  done, stopped or failed), or a chat, talk or agent started from the agent
+  bar with a role (#201) that is working.
 - The ring turns slowly while at least one of the project's agents is working,
   and stands still while all of them wait: for checks, for a review, for you.
   With "reduce motion" on in the system settings it never turns.

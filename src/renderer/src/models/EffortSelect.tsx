@@ -14,6 +14,8 @@ interface EffortSelectProps {
    * accessible name and its tooltip.
    */
   label?: string
+  /** Its tooltip, when it says more than `label`, such as what the default means under a role in the agent bar (#201). */
+  tooltip?: string
   disabled?: boolean
 }
 
@@ -31,6 +33,7 @@ export function EffortSelect({
   defaultLabel,
   onChange,
   label,
+  tooltip,
   disabled
 }: EffortSelectProps): JSX.Element {
   return (
@@ -39,7 +42,7 @@ export function EffortSelect({
         id={id}
         value={value ?? ''}
         aria-label={label}
-        title={label}
+        title={tooltip ?? label}
         disabled={disabled}
         data-default={value === null ? 'true' : undefined}
         onChange={(event) => onChange(isEffort(event.target.value) ? event.target.value : null)}

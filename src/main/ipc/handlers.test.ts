@@ -95,7 +95,7 @@ function setup(
     checkEnvironment: async () => [],
     roleAgents: {
       store: new RoleAgentStore(join(mkdtempSync(join(tmpdir(), 'hecaton-agents-h-')), 'agents')),
-      roles: () => ({ roles: [], invalid: [] }),
+      roles: () => ({ roles: [] }),
       briefFile: () => '/x/brief.md'
     }
   })
@@ -425,6 +425,7 @@ describe('project requests', () => {
       name: 'app',
       baseFolder: '/code/app',
       ...discovery,
+      barRoles: [],
       agentChoices: { general: { model: null, effort: null } }
     }
     expect(result).toEqual({
@@ -525,6 +526,39 @@ describe('project requests', () => {
     expect(projects.project('app').agentChoices).toEqual({})
   })
 
+  it("keeps a role's choice under its icon by role:<name>, apart from Generalist's (#201)", async () => {
+    const { request, projects, runner } = setup()
+    await request('projects.add')
+    await request('projects.setAgentChoice', {
+      id: 'app',
+      agentType: 'general',
+      model: 'opus',
+      effort: null
+    })
+    const result = await request('projects.setAgentChoice', {
+      id: 'app',
+      agentType: 'role:reviewer',
+      model: 'sonnet',
+      effort: 'low'
+    })
+    expect(result.ok).toBe(true)
+    expect(projects.project('app').agentChoices).toEqual({
+      general: { model: 'opus' },
+      'role:reviewer': { model: 'sonnet', effort: 'low' }
+    })
+    expect(runner.started).toEqual([])
+  })
+
+  it('refuses to start a role that is not in the library, with the reason (#201)', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    expect(await request('agents.newRole', { projectId: 'app', role: 'worker' })).toEqual({
+      ok: false,
+      error: { code: 'not-available', message: 'There is no role "worker" in the library.' }
+    })
+    expect(runner.started).toEqual([])
+  })
+
   it.each([
     ['a path as id', 'projects.remove', { id: '../x' }],
     ['no id', 'projects.select', {}],
@@ -538,6 +572,17 @@ describe('project requests', () => {
       'projects.setAgentChoice',
       { id: 'app', agentType: 'worker', model: null, effort: null }
     ],
+    [
+      'a role key with no role',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'role:', model: null, effort: null }
+    ],
+    [
+      'a role key that is not a role name',
+      'projects.setAgentChoice',
+      { id: 'app', agentType: 'role:../Worker', model: null, effort: null }
+    ],
+    ['a role that is not a role name', 'agents.newRole', { projectId: 'app', role: 'Worker' }],
     [
       'a model that is not a model',
       'projects.setAgentChoice',

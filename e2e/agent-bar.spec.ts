@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { AGENT_TYPES } from '../src/shared/agent-types'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { AGENT_TYPES, ROLE_CHOICE_EMPTY, ROLE_STARTS_ON } from '../src/shared/agent-types'
 import { EMBLEMS } from '../src/shared/emblems'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
@@ -9,8 +10,10 @@ import { launchApp } from './launch'
 import {
   addProject,
   agentBar,
+  barColumn,
   effortArrow,
   fieldShape,
+  keepAwakeToggle,
   modelArrow,
   optionColours,
   textEdges,
@@ -19,6 +22,7 @@ import {
 } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
+// #201: the roles the project has on, after it (at the end of this file).
 
 /** The side of the icon's square, and the width of its column (#165). */
 const ICON_SIZE = 104
@@ -131,8 +135,10 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const { app, page } = first
     const bar = agentBar(page)
     const icon = bar.getByRole('button', { name: 'Generalist' })
-    const model = bar.getByLabel('Model')
-    const effort = bar.getByLabel('Effort')
+    // A new project has the worker and the reviewer in the bar too (#201).
+    const generalist = barColumn(page, 'Generalist')
+    const model = generalist.getByLabel('Model')
+    const effort = generalist.getByLabel('Effort')
 
     // No project: the icon and its choices are there, and disabled.
     await expect(icon).toBeDisabled()
@@ -319,7 +325,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
 
     // After a restart, the same choices are under the icon.
     const second = await launchApp({ scenario, userDataDir: first.userDataDir })
-    const again = agentBar(second.page)
+    const again = barColumn(second.page, 'Generalist')
     await expect(again.getByLabel('Model')).toHaveValue('opus')
     await expect(again.getByLabel('Effort')).toHaveValue('high')
     await expect(again.getByLabel('Effort')).toHaveCSS('color', normal)
@@ -346,7 +352,7 @@ test('asks to trust a new folder in a terminal, then starts the chat on the choi
     const bar = agentBar(page)
     const pane = agentsPane(page)
 
-    await bar.getByLabel('Effort').selectOption('high')
+    await barColumn(page, 'Generalist').getByLabel('Effort').selectOption('high')
     await bar.getByRole('button', { name: 'Generalist' }).click()
     const trust = pane.getByRole('button', { name: /Trust this folder/ })
     await expect(trust).toHaveAttribute('data-selected', 'true')
@@ -383,17 +389,358 @@ test('shows a failed start in the agents pane', async () => {
     const pane = agentsPane(page)
 
     // A model that is not one is said there too, and nothing starts.
-    await bar.getByLabel('Model').fill('Opus 5')
-    await expect(bar.getByLabel('Model')).toHaveAttribute('aria-invalid', 'true')
+    const model = barColumn(page, 'Generalist').getByLabel('Model')
+    await model.fill('Opus 5')
+    await expect(model).toHaveAttribute('aria-invalid', 'true')
     await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('"Opus 5" is not a model.')
     expect(starts(scenario)).toEqual([])
 
-    await bar.getByLabel('Model').fill('')
+    await model.fill('')
     await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('Not logged in. Run claude login.')
     expect(starts(scenario)).toHaveLength(1)
     await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+// #201: every role the project has on is in the bar after Generalist, and
+// starts with one click, with no issue.
+
+/** What a role's Model and Effort fields say empty means, in their tooltips. */
+const EMPTY = ROLE_CHOICE_EMPTY
+
+/** The projects' ids, as projects.json keeps them once it is written: the session names start with them. */
+function storedIds(userDataDir: string): string[] {
+  try {
+    const registry = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
+    return registry.projects.map((project: { id: string }) => project.id)
+  } catch {
+    return []
+  }
+}
+
+/** The id of the one project added, once it is saved. */
+async function projectId(userDataDir: string): Promise<string> {
+  await expect.poll(() => storedIds(userDataDir)).toHaveLength(1)
+  return storedIds(userDataDir)[0] ?? ''
+}
+
+/** The names of the bar's columns, from the left. */
+function columnNames(page: Page): Promise<string[]> {
+  return agentBar(page)
+    .getByRole('group')
+    .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
+}
+
+async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Project settings' })
+}
+
+/** Switches a role on or off in the selected project's settings, and saves. */
+async function switchRole(page: Page, title: string, on: boolean): Promise<void> {
+  const dialog = await openSettings(page)
+  const toggle = dialog.getByRole('switch', { name: title, exact: true })
+  await (on ? toggle.check() : toggle.uncheck())
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
+/** A role of yours with no step, as a file in your roles folder. */
+function roleFile(name: string, title: string): string {
+  return `---
+name: ${name}
+title: ${title}
+description: Does the ${name} work
+edits-files: false
+approval-counts: false
+---
+You do the ${name} work for {{project}} in {{baseFolder}}. The repos: {{repos}}.
+`
+}
+
+test('shows Worker and Reviewer after Generalist in a new project, and starts one with one click (#201)', async () => {
+  // Two projects, five agents and a restart.
+  test.setTimeout(120_000)
+  const one = tempFolder('hecaton-bar-roles-')
+  const two = tempFolder('hecaton-bar-other-')
+  const scenario = createFakeScenario()
+  // A status line, so an agent's model line confirms what it runs.
+  writeFileSync(
+    join(scenario.dir, 'claude-statusline.json'),
+    JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
+  )
+  try {
+    const first = await launchApp({ scenario })
+    const { app, page, userDataDir } = first
+    const bar = agentBar(page)
+    // No project: Generalist alone, disabled.
+    await expect(bar.getByRole('button', { name: 'Generalist' })).toBeDisabled()
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist'])
+
+    await addProject(app, page, one.path)
+    const id = await projectId(userDataDir)
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
+    const generalist = await boxOf(bar.getByRole('button', { name: 'Generalist' }))
+    for (const [title, emblem, description] of [
+      ['Worker', 'worker', 'Implements the issue and opens its pull request'],
+      ['Reviewer', 'reviewer', 'Reviews the pull request and gives a verdict']
+    ] as const) {
+      const column = barColumn(page, title)
+      const icon = column.getByRole('button', { name: title, exact: true })
+      await expect(icon).toBeEnabled()
+      // Its emblem, its name, and a tooltip that says what it starts.
+      await expect(icon.locator('svg path')).toHaveCount(EMBLEMS[emblem].large.charge.length)
+      await expect(icon.getByText(title, { exact: true })).toBeVisible()
+      await expect(icon).toHaveAttribute('title', `${title}\n${description}\n${ROLE_STARTS_ON}`)
+      // The same square as Generalist's, in line with it.
+      const box = await boxOf(icon)
+      expect(box.width).toBeCloseTo(ICON_SIZE, 0)
+      expect(box.height).toBeCloseTo(ICON_SIZE, 0)
+      expect(box.y).toBeCloseTo(generalist.y, 0)
+      // Model and Effort under it, Default, saying what empty means.
+      const model = column.getByLabel('Model')
+      const effort = column.getByLabel('Effort')
+      await expect(model).toHaveValue('')
+      await expect(model).toHaveAttribute('placeholder', 'Default model')
+      await expect(model).toHaveAttribute('title', `Model\n${EMPTY}`)
+      await expect(effort).toHaveValue('')
+      await expect(effort).toHaveAttribute('title', `Effort\n${EMPTY}`)
+    }
+    // 16 px between two columns.
+    const worker = await boxOf(barColumn(page, 'Worker'))
+    expect(worker.x - (generalist.x + generalist.width)).toBeCloseTo(16, 0)
+
+    // One click: an agent "Worker", listed above the pairs and selected, in the
+    // base folder, on Default and Default, with a brief that says there is no issue.
+    const pane = agentsPane(page)
+    const workerIcon = bar.getByRole('button', { name: 'Worker', exact: true })
+    await workerIcon.click()
+    const worker1 = pane.getByRole('button', { name: /^Worker/ })
+    await expect(worker1).toContainText('idle')
+    await expect(worker1).toHaveAttribute('data-selected', 'true')
+    await expect(worker1.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'worker')
+    await expect(visibleTerminal(page)).toContainText(`Attached to hecaton-${id}-worker-1`)
+    expect(option(starts(scenario)[0], '--name')).toEqual(['--name', `hecaton-${id}-worker-1`])
+    expect(scenario.sessions()).toMatchObject([
+      { name: `hecaton-${id}-worker-1`, cwd: one.path, model: null, effort: null }
+    ])
+    expect(starts(scenario)[0]).not.toContain('--model')
+    expect(starts(scenario)[0]).not.toContain('--effort')
+    const brief = scenario.briefs()[`hecaton-${id}-worker-1`] ?? ''
+    expect(brief).toContain('# You are the Worker')
+    expect(brief).toContain('You were started from the agent bar, with no issue.')
+    expect(brief).toContain('You may change files in the project')
+    expect(brief).toContain('`hecaton:implementing`')
+
+    // Chosen under Worker: kept, and the next one starts on it, as "Worker 2".
+    await barColumn(page, 'Worker').getByLabel('Model').fill('opus')
+    await barColumn(page, 'Worker').getByLabel('Effort').selectOption('high')
+    await expect
+      .poll(() => storedChoices(userDataDir))
+      .toEqual({ 'role:worker': { model: 'opus', effort: 'high' } })
+    expect(starts(scenario)).toHaveLength(1)
+    await workerIcon.dblclick()
+    const worker2 = pane.getByRole('button', { name: /^Worker 2/ })
+    await expect(worker2).toHaveAttribute('data-selected', 'true')
+    await expect(pane.getByRole('button', { name: /^Worker/ }).first()).toHaveAttribute(
+      'data-selected',
+      'false'
+    )
+    // Its model line, as a pair's agent has; by then a second start would have run.
+    await expect(pane.getByLabel('Model of Worker 2')).toHaveText('Opus 5.5, high effort', {
+      timeout: 20_000
+    })
+    expect(starts(scenario)).toHaveLength(2)
+    expect(option(starts(scenario)[1], '--name')).toEqual(['--name', `hecaton-${id}-worker-2`])
+    expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
+    expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])
+    await expect(pane.getByRole('button', { name: /^Worker 3/ })).toHaveCount(0)
+
+    // The reviewer, on what is chosen under it, says it may not change files.
+    await barColumn(page, 'Reviewer').getByLabel('Model').fill('sonnet')
+    await barColumn(page, 'Reviewer').getByLabel('Effort').selectOption('low')
+    await bar.getByRole('button', { name: 'Reviewer', exact: true }).click()
+    await expect(pane.getByRole('button', { name: /^Reviewer/ })).toHaveAttribute(
+      'data-selected',
+      'true'
+    )
+    expect(scenario.briefs()[`hecaton-${id}-reviewer-1`]).toContain('You may not change files.')
+    expect(option(starts(scenario)[2], '--model')).toEqual(['--model', 'sonnet'])
+    expect(option(starts(scenario)[2], '--effort')).toEqual(['--effort', 'low'])
+
+    // Another project: its own choices, Default under Reviewer.
+    await addProject(app, page, two.path)
+    await expect(barColumn(page, 'Reviewer').getByLabel('Model')).toHaveValue('')
+    await expect(barColumn(page, 'Reviewer').getByLabel('Effort')).toHaveValue('')
+    await app.close()
+
+    // After a restart, what was chosen under Reviewer is still there, in that project only.
+    const second = await launchApp({ scenario, userDataDir })
+    await expect(barColumn(second.page, 'Reviewer').getByLabel('Model')).toHaveValue('')
+    await second.page.getByRole('tablist', { name: 'Projects' }).getByRole('tab').first().click()
+    await expect(barColumn(second.page, 'Reviewer').getByLabel('Model')).toHaveValue('sonnet')
+    await expect(barColumn(second.page, 'Reviewer').getByLabel('Effort')).toHaveValue('low')
+    await expect(barColumn(second.page, 'Worker').getByLabel('Model')).toHaveValue('opus')
+    await expect(barColumn(second.page, 'Generalist').getByLabel('Model')).toHaveValue('')
+    await second.app.close()
+  } finally {
+    one.cleanup()
+    two.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('shows a role of yours while it is switched on, with its letter, and starts it on its own brief (#201)', async () => {
+  test.setTimeout(90_000)
+  const base = tempFolder('hecaton-bar-yours-')
+  const scenario = createFakeScenario()
+  // Your roles folder, in the test's own data folder.
+  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const rolesDir = join(userDataDir, 'roles')
+  mkdirSync(rolesDir)
+  writeFileSync(join(rolesDir, 'triage.md'), roleFile('triage', 'triage desk'))
+  try {
+    const { app, page } = await launchApp({ scenario, userDataDir })
+    await addProject(app, page, base.path)
+    const id = await projectId(userDataDir)
+    const bar = agentBar(page)
+    // Off until you switch it on.
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
+
+    await switchRole(page, 'triage desk', true)
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'triage desk'])
+    const icon = bar.getByRole('button', { name: 'triage desk', exact: true })
+    // The shared emblem, with the first letter of its title.
+    await expect(icon.locator('svg path')).toHaveCount(EMBLEMS.yours.large.charge.length)
+    await expect(icon.locator('svg text')).toHaveText('T')
+    await expect(icon).toHaveAttribute(
+      'title',
+      `triage desk\nDoes the triage work\n${ROLE_STARTS_ON}`
+    )
+
+    // One click: it starts on its own brief, filled in.
+    await icon.click()
+    const pane = agentsPane(page)
+    const row = pane.getByRole('button', { name: /^triage desk/ })
+    await expect(row).toHaveAttribute('data-selected', 'true')
+    await expect(row.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'yours')
+    expect(option(starts(scenario)[0], '--name')).toEqual(['--name', `hecaton-${id}-triage-1`])
+    expect(scenario.briefs()[`hecaton-${id}-triage-1`]?.trimEnd()).toBe(
+      `You do the triage work for ${basename(base.path)} in ${base.path}. The repos: none.`
+    )
+
+    // Switched off, it leaves the bar, and its running agent stays listed.
+    await switchRole(page, 'triage desk', false)
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
+    await expect(row).toBeVisible()
+    await expect(row).toContainText('idle')
+
+    // On again, and then its file is removed: it leaves the bar within a few seconds.
+    await switchRole(page, 'triage desk', true)
+    await expect(barColumn(page, 'triage desk')).toBeVisible()
+    rmSync(join(rolesDir, 'triage.md'))
+    await expect
+      .poll(() => columnNames(page), { timeout: 15_000 })
+      .toEqual(['Generalist', 'Worker', 'Reviewer'])
+    await expect(row).toBeVisible()
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('fits six icons at the smallest width, and scrolls more sideways with the toggles in view (#201)', async () => {
+  test.setTimeout(90_000)
+  const base = tempFolder('hecaton-bar-wide-')
+  const scenario = createFakeScenario()
+  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const rolesDir = join(userDataDir, 'roles')
+  mkdirSync(rolesDir)
+  const yours = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
+  for (const name of yours) writeFileSync(join(rolesDir, `${name}.md`), roleFile(name, name))
+  // Three of yours on: six icons with Generalist, the worker and the reviewer.
+  const rolesOn = (names: string[]) => Object.fromEntries(names.map((name) => [name, true]))
+  writeFileSync(
+    join(userDataDir, 'projects.json'),
+    JSON.stringify({
+      version: 1,
+      selectedProjectId: 'wide',
+      projects: [
+        {
+          id: 'wide',
+          name: 'wide',
+          baseFolder: base.path,
+          settings: { rolesOn: rolesOn(yours.slice(0, 3)) }
+        }
+      ]
+    })
+  )
+  try {
+    const { app, page } = await launchApp({
+      scenario,
+      userDataDir,
+      env: { HECATON_E2E_KEEP_AWAKE: '1' }
+    })
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      const [width = 900, height = 600] = window?.getMinimumSize() ?? []
+      window?.setSize(width, height)
+    })
+    const bar = agentBar(page)
+    const icons = bar.locator('.agent-types')
+    await expect.poll(() => columnNames(page)).toHaveLength(6)
+    const toggles = [
+      keepAwakeToggle(page),
+      bar.getByRole('slider', { name: 'Appearance' })
+    ] as const
+
+    /** Whether a thing is wholly in view: inside the bar and the window, and for an icon, its part of the bar. */
+    const inView = async (locator: Locator, part: Locator = bar): Promise<boolean> => {
+      const box = await boxOf(locator)
+      const room = await boxOf(part)
+      const right = Math.min(
+        room.x + room.width,
+        await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth)
+      )
+      return box.x >= room.x && box.x + box.width <= right
+    }
+    const overflow = () => icons.evaluate((element) => element.scrollWidth - element.clientWidth)
+
+    // Six fit: nothing scrolls, and every icon and both toggles are in view.
+    expect(await overflow()).toBe(0)
+    for (const name of await columnNames(page)) {
+      expect(await inView(bar.getByRole('button', { name, exact: true }), icons)).toBe(true)
+    }
+    for (const toggle of toggles) expect(await inView(toggle)).toBe(true)
+
+    // Three more: they scroll sideways in their part, and the toggles stay at the right end.
+    const dialog = await openSettings(page)
+    for (const name of yours.slice(3)) {
+      await dialog.getByRole('switch', { name, exact: true }).check()
+    }
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => columnNames(page)).toHaveLength(9)
+    expect(await overflow()).toBeGreaterThan(0)
+    for (const toggle of toggles) expect(await inView(toggle)).toBe(true)
+    const last = bar.getByRole('button', { name: 'foxtrot', exact: true })
+    expect(await inView(last, icons)).toBe(false)
+    // Scrolled to the end, the last is in view, and the toggles have not moved.
+    const before = await boxOf(toggles[0])
+    await icons.evaluate((element) => (element.scrollLeft = element.scrollWidth))
+    await expect.poll(() => inView(last, icons)).toBe(true)
+    expect(await boxOf(toggles[0])).toEqual(before)
+    // Still one row of icons, as tall as before.
+    const generalist = await boxOf(bar.getByRole('button', { name: 'Generalist' }))
+    expect((await boxOf(last)).y).toBeCloseTo(generalist.y, 0)
     await app.close()
   } finally {
     base.cleanup()

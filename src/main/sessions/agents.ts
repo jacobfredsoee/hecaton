@@ -5,12 +5,13 @@
 import { access, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
-import type {
-  AgentBadge,
-  AgentsView,
-  AgentView,
-  PairAgentsView,
-  QueuedPairView
+import {
+  trustStartLabel,
+  type AgentBadge,
+  type AgentsView,
+  type AgentView,
+  type PairAgentsView,
+  type QueuedPairView
 } from '../../shared/agents'
 import { isEffort, type Effort } from '../../shared/effort'
 import { roleEmblem, type AgentEmblem } from '../../shared/emblems'
@@ -22,10 +23,11 @@ import { ensurePrivateDir } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
 import type { Step } from '../roles/format'
-import type { InvalidRole, LoadedRole } from '../roles/loader'
+import type { LoadedRole } from '../roles/loader'
+import { barStartRefusal } from '../projects/roles'
+import { barBrief, barEditsFiles } from '../roles/bar-brief'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
-import { renderBrief } from '../roles/render'
 import { roleStartOptions } from '../roles/skills'
 import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
@@ -92,17 +94,26 @@ export function chatNumber(projectId: string, name: string): number | null {
 }
 
 /**
- * The number in the session name of an agent of this project started with
- * one of your roles (`hecaton-<project>-<role>-<n>`), or null if the name is
- * not one. Only numbers new agents: the record decides which session is one.
+ * The number in the session name of an agent of this project started with a
+ * role from the agent bar (`hecaton-<project>-<role>-<n>`, #201), or null if
+ * the name is not one. Only numbers new agents: the record decides which
+ * session is one. A pair agent's name ends in its role and a chat's is
+ * `hecaton-<project>-chat-<n>`, a reserved name, so neither is one.
  */
 export function roleAgentNumber(projectId: string, role: string, name: string): number | null {
   const match = new RegExp(`^hecaton-${escape(projectId)}-${escape(role)}-(\\d+)$`).exec(name)
   return match ? Number(match[1]) : null
 }
 
-/** What waits for a folder to be trusted: a chat, on its model and effort, or a talk (#123). */
-type TrustWaiting = { kind: 'chat'; choice: ModelAndEffort } | { kind: 'talk'; issueKey: IssueKey }
+/**
+ * What waits for a folder to be trusted: a chat, on its model and effort, a
+ * talk (#123), or an agent of a role from the agent bar, on its model and
+ * effort (#201).
+ */
+type TrustWaiting =
+  | { kind: 'chat'; choice: ModelAndEffort }
+  | { kind: 'talk'; issueKey: IssueKey }
+  | { kind: 'role'; role: string; title: string; choice: ModelAndEffort }
 
 /** What a start in the project's base folder came to: a session, or a terminal asking to trust the folder. */
 export interface ChatStart {
@@ -115,26 +126,33 @@ const RESUME_GRACE_MS = 30_000
 export interface AgentProject {
   id: string
   baseFolder: string
-  /** For the briefs of your own roles. */
+  /** For the briefs of agents started with a role. */
   name?: string
   repos?: { owner: string; name: string; path: string }[]
-  /** The project's model, effort and more skills per role (#39, #103, #196). */
+  /**
+   * The project's model, effort and more skills per role (#39, #103, #196),
+   * and which roles are on (#195).
+   */
   settings?: {
     roleModels?: Readonly<Record<string, string>>
     roleEfforts?: Readonly<Record<string, Effort>>
     roleSkills?: Readonly<Record<string, readonly string[]>>
+    rolesOn?: Readonly<Record<string, boolean>>
   }
 }
 
-/** Your own roles and the agents started with them (#34). */
+/** The library of roles and the agents started with them from the agent bar (#34, #201). */
 export interface RoleAgentsOptions {
   store: RoleAgentStore
-  /** Your own roles: the valid ones, and the files that are not. */
-  roles(): { roles: LoadedRole[]; invalid: InvalidRole[] }
+  /**
+   * The library (#201): every valid role, built-in and yours. The bar starts
+   * the ones a project has on.
+   */
+  roles(): { roles: LoadedRole[] }
   briefFile(projectId: string, sessionName: string): string
   /**
-   * The skills that ship with the app (decision 40): an agent of your roles
-   * loads them, at its start and at every restart. A chat and a talk have no
+   * The skills that ship with the app (decision 40): an agent started with
+   * a role loads them, at its start and at every restart. A chat and a talk have no
    * role and do not (design section 9).
    */
   skillsDir?: string
@@ -413,9 +431,9 @@ export class AgentService {
   view(projectId: string): AgentsView {
     const store = this.options.roleAgents?.store
     const severalRepos = (this.options.project(projectId)?.repos?.length ?? 0) > 1
-    const yours = this.options.roleAgents?.roles() ?? { roles: [], invalid: [] }
+    const library = this.options.roleAgents?.roles().roles ?? []
     /** Where a role comes from, for its emblem (#200); undefined for one that is not loaded. */
-    const sourceOf = (name: string) => yours.roles.find((role) => role.name === name)?.source
+    const sourceOf = (name: string) => library.find((role) => role.name === name)?.source
     // Sorted by session, never by the name you gave a chat, so a renamed chat keeps its place.
     const listed: {
       session: SessionInfo
@@ -447,7 +465,7 @@ export class AgentService {
         canRename: false,
         // Its name is its role already (#174).
         agentType: null,
-        // A role of yours that is gone stays yours: each was started with one (decision 43).
+        // A role whose file is gone was one of yours: built-in roles do not go (decision 43).
         emblem: roleEmblem({
           name: record.role,
           title: record.title,
@@ -504,7 +522,7 @@ export class AgentService {
         ? {
             folder: this.trust.folder,
             terminalId: this.trust.terminalId,
-            talk: this.trustWaiting.kind === 'talk' ? this.trustWaiting.issueKey : null
+            ...waitingFor(this.trustWaiting)
           }
         : null
     const pairs = this.pairs(projectId).map((source) => {
@@ -529,87 +547,97 @@ export class AgentService {
       queued: this.options.queuedPairs?.(projectId) ?? [],
       trust,
       problems: this.problems.get(projectId) ?? null,
-      error: this.errors.get(projectId)?.text ?? null,
-      roleChoices: {
-        roles: yours.roles.map(({ name, title, description }) => ({ name, title, description })),
-        invalid: yours.invalid.map(({ file, reason }) => ({ file, reason }))
-      }
+      error: this.errors.get(projectId)?.text ?? null
     }
   }
 
   /**
-   * Starts an agent with one of your own roles (#34): its brief filled in with
-   * the project's name, base folder and repos, in a session named
-   * `hecaton-<project>-<role>-<n>` that waits for you, like a chat.
+   * Starts an agent of a role from the agent bar (#201, decision 42): any role
+   * the project has on, built-in or yours, with no issue, in a session named
+   * `hecaton-<project>-<role>-<n>` in the base folder that waits for you, like
+   * a chat. A role with a step gets the brief the app builds, a role with none
+   * its own, filled in with the project's name, base folder and repos. A role
+   * that is off or not in the library is refused, with the reason. A folder
+   * not trusted yet is asked about, as for a chat (design section 9).
    */
   async newRoleAgent(
     projectId: string,
     roleName: string,
-    { model: chosen = null, effort: chosenEffort = null }: Partial<ModelAndEffort> = {}
-  ): Promise<{ sessionId: string }> {
+    {
+      promptForTrust = true,
+      model: chosen = null,
+      effort: chosenEffort = null
+    }: { promptForTrust?: boolean } & Partial<ModelAndEffort> = {}
+  ): Promise<ChatStart> {
     const project = this.requireProject(projectId)
     const library = this.options.roleAgents
     const role = library?.roles().roles.find((candidate) => candidate.name === roleName)
-    if (!library || !role) throw new UnknownAgentError(`No role ${roleName}`)
-    const known = await library.store.load(projectId)
-    const n =
-      Math.max(
-        0,
-        ...known.filter((agent) => agent.role === roleName).map((agent) => agent.n),
-        ...this.sessions.flatMap((session) => {
-          const number = roleAgentNumber(projectId, roleName, session.name)
-          return number === null ? [] : [number]
-        })
-      ) + 1
-    const name = `hecaton-${projectId}-${roleName}-${n}`
-    this.errors.delete(projectId)
-    try {
-      const repos = (project.repos ?? []).map(
-        (repo) => `${repo.owner}/${repo.name} at ${repo.path}`
-      )
-      const brief = renderBrief(
-        role,
-        {
-          project: project.name ?? projectId,
-          baseFolder: project.baseFolder,
-          repos: repos.length > 0 ? repos.join('; ') : 'none'
-        },
-        chooseSkills(role, project.settings)
-      )
-      const briefFile = library.briefFile(projectId, name)
-      await writeBrief(briefFile, brief)
-      // This agent's choice, then the project's setting for the role, then the role file (#39, #103).
-      const model = chooseModel({
-        agent: chosen,
-        project: project.settings?.roleModels?.[roleName],
-        roleFile: role.model
-      })
-      const effort = chooseEffort({
-        agent: chosenEffort,
-        project: project.settings?.roleEfforts?.[roleName],
-        roleFile: role.effort
-      })
-      const sessionId = await this.options.runner.start({
-        name,
-        cwd: project.baseFolder,
-        ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort })
-      })
-      await library.store.add(projectId, {
-        sessionId,
-        name,
-        role: roleName,
-        title: role.title,
-        n,
-        startedAt: this.now(),
-        model,
-        effort
-      })
-      await this.poller.poll()
-      return { sessionId }
-    } catch (error) {
-      this.fail(projectId, `The ${role.title} agent could not start: ${message(error)}`)
-      throw error
+    const refusal = barStartRefusal(role, roleName, project.settings?.rolesOn ?? {})
+    if (!library || !role || refusal) {
+      throw new RoleRefusedError(refusal ?? `There is no role "${roleName}" in the library.`)
     }
+    const choice = { model: chosen, effort: chosenEffort }
+    return this.startInBaseFolder(
+      projectId,
+      { kind: 'role', role: roleName, title: role.title, choice },
+      promptForTrust,
+      async () => {
+        const known = await library.store.load(projectId)
+        // Never a number an agent of the role still has, listed or recorded.
+        const n =
+          Math.max(
+            0,
+            ...known.filter((agent) => agent.role === roleName).map((agent) => agent.n),
+            ...this.sessions.flatMap((session) => {
+              const number = roleAgentNumber(projectId, roleName, session.name)
+              return number === null ? [] : [number]
+            })
+          ) + 1
+        const name = `hecaton-${projectId}-${roleName}-${n}`
+        const repos = (project.repos ?? []).map(
+          (repo) => `${repo.owner}/${repo.name} at ${repo.path}`
+        )
+        const brief = barBrief(
+          role,
+          {
+            project: project.name ?? projectId,
+            baseFolder: project.baseFolder,
+            repos: repos.length > 0 ? repos.join('; ') : 'none'
+          },
+          // Its own skills, then the project's more skills for it (#196).
+          { editsFiles: barEditsFiles(role), skills: chooseSkills(role, project.settings) }
+        )
+        const briefFile = library.briefFile(projectId, name)
+        await writeBrief(briefFile, brief)
+        // This agent's choice, then the project's setting for the role, then the role file (#39, #103).
+        const model = chooseModel({
+          agent: chosen,
+          project: project.settings?.roleModels?.[roleName],
+          roleFile: role.model
+        })
+        const effort = chooseEffort({
+          agent: chosenEffort,
+          project: project.settings?.roleEfforts?.[roleName],
+          roleFile: role.effort
+        })
+        const sessionId = await this.options.runner.start({
+          name,
+          cwd: project.baseFolder,
+          ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort })
+        })
+        await library.store.add(projectId, {
+          sessionId,
+          name,
+          role: roleName,
+          title: role.title,
+          n,
+          startedAt: this.now(),
+          model,
+          effort
+        })
+        return sessionId
+      }
+    )
   }
 
   /**
@@ -782,9 +810,10 @@ export class AgentService {
   }
 
   /**
-   * Starts a chat or a talk in the project's base folder, with the
-   * untrusted-folder case of design section 9: an interactive `claude` asks
-   * to trust it, and the start is tried again from there.
+   * Starts a chat, a talk or an agent of a role from the agent bar in the
+   * project's base folder, with the untrusted-folder case of design section
+   * 9: an interactive `claude` asks to trust it, and the start is tried again
+   * from there.
    */
   private async startInBaseFolder(
     projectId: string,
@@ -793,7 +822,7 @@ export class AgentService {
     start: () => Promise<string>
   ): Promise<ChatStart> {
     const openTrust = this.trust?.projectId === projectId ? this.trust : null
-    const what = waiting.kind === 'talk' ? 'talk' : 'chat'
+    const what = waiting.kind === 'role' ? `${waiting.title} agent` : waiting.kind
     this.errors.delete(projectId)
     try {
       const sessionId = await start()
@@ -810,12 +839,8 @@ export class AgentService {
           projectId,
           openTrust
             ? // The button the trust box shows: for what waits there, not for this start.
-              `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press Start ${this.trustWaiting.kind}.`
-            : `Claude Code still does not trust ${error.folder}. ${
-                waiting.kind === 'talk'
-                  ? 'Choose Talk about it on the issue'
-                  : 'Choose Generalist in the agent bar'
-              }, to be asked again.`
+              `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press ${trustStartLabel(waitingFor(this.trustWaiting))}.`
+            : `Claude Code still does not trust ${error.folder}. ${askAgain(waiting)}, to be asked again.`
         )
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
@@ -1108,14 +1133,24 @@ export class AgentService {
       const { projectId } = this.trust
       this.trust = null
       this.emit(projectId)
-      // The prompt was answered or closed. Try the chat or talk once; if the
-      // folder is still not trusted (No is the default answer), say so and stop there.
+      // The prompt was answered or closed. Try the chat, talk or role agent
+      // once; if the folder is still not trusted (No is the default answer),
+      // say so and stop there.
       const waiting = this.trustWaiting
       const retry =
         waiting.kind === 'talk'
           ? this.talk(projectId, waiting.issueKey, { promptForTrust: false })
-          : this.newChat(projectId, { promptForTrust: false, ...waiting.choice })
-      void retry.catch(() => {})
+          : waiting.kind === 'role'
+            ? this.newRoleAgent(projectId, waiting.role, {
+                promptForTrust: false,
+                ...waiting.choice
+              })
+            : this.newChat(projectId, { promptForTrust: false, ...waiting.choice })
+      // A failed start says so itself. A role switched off meanwhile is refused
+      // before it starts (#201), so its reason is said here.
+      void retry.catch((error: unknown) => {
+        if (error instanceof RoleRefusedError) this.fail(projectId, error.message)
+      })
       return
     }
     if (this.selected) this.emit(this.selected)
@@ -1423,6 +1458,36 @@ export class UnknownAgentError extends Error {
     super(message)
     this.name = 'UnknownAgentError'
   }
+}
+
+/**
+ * A role the agent bar may not start (#201): off in the project, or not in
+ * the library. The message says which, such as "The Reviewer is switched off
+ * in this project."
+ */
+export class RoleRefusedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RoleRefusedError'
+  }
+}
+
+/** What waits for a folder to be trusted, as the agents view says it. */
+function waitingFor(waiting: TrustWaiting): {
+  talk: string | null
+  role: { name: string; title: string } | null
+} {
+  return {
+    talk: waiting.kind === 'talk' ? waiting.issueKey : null,
+    role: waiting.kind === 'role' ? { name: waiting.role, title: waiting.title } : null
+  }
+}
+
+/** Where to start it again, to be asked once more to trust the folder. */
+function askAgain(waiting: TrustWaiting): string {
+  if (waiting.kind === 'talk') return 'Choose Talk about it on the issue'
+  if (waiting.kind === 'role') return `Choose ${waiting.title} in the agent bar`
+  return 'Choose Generalist in the agent bar'
 }
 
 /** A model and effort as an error message names them: "opus, high effort". */
