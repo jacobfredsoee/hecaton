@@ -1376,7 +1376,8 @@ Side states, each of which needs you: `needs you` (a reported question),
    into the other session once it is `idle`:
    - worker reported `pr-updated`: tell each agent at review
      `The worker pushed new commits to PR #<n>. Review the new head.`
-   - reviewer reported `verdict`: tell the agent that reported the pull request
+   - reviewer reported `verdict`: tell the agent that pushed the head it
+     reviewed (#216), in a pair the worker
      `The reviewer posted a verdict on PR #<n>. Read it and continue.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
@@ -1517,8 +1518,9 @@ on the team's assignment and on role facts, never on a role's name.
   the role runs, and so who is handed what. The role at `build` is started at
   Start. The roles at `review` are started when the pull request is reported
   and GitHub confirms it, are handed each push, and their verdicts must be in
-  before a fix is handed off. A verdict, failed checks and a conflict are
-  handed to the agent that reported the pull request. `approval-counts`: whose
+  before a fix is handed off. A verdict is handed to the agent that pushed the
+  head it reviewed (#216); failed checks and a conflict are handed to the
+  agent that reported the pull request. `approval-counts`: whose
   verdict the Approved gate reads ([section 14](#14-whose-approval-counts)).
   `edits-files`: what the role may change. For the built-in roles, the agents
   at review and those whose approval counts are the same: the reviewer.
@@ -1557,6 +1559,18 @@ request as GitHub shows it after the team's latest report.
 - A pull request hand-off goes only to agents started before the push; one
   started after it reviews the new head anyway. Each session gets at most one
   hand-off per run, oldest first.
+- A verdict hand-off goes to the agent that pushed the head it reviewed
+  (#216). An agent pushes a head when it reports `pr-opened` or `pr-updated`
+  with that head's commit. The verdict's commit may be its first 7 or more
+  characters. If two agents reported it, the later report decides; if no push
+  report names it, the agent that pushed last before the verdict gets it.
+  This is worked out from the log alone, so a pair, where only the worker
+  pushes, runs as before, also across a restart, and a hand-off delivered
+  before keeps its record.
+- The two fix hand-offs, failed checks and a conflict, stay with the agent
+  that reported the pull request, whoever pushed the head: the app cannot
+  tell a failure in the docs from one in the code, and the worker can fix
+  both. #218 changes who gets a conflict.
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
 
