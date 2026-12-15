@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { rowPair } from '../../../test/helpers/issues'
 import type { IssueRow, LabelFilter } from '../../shared/issues'
 import {
   EMPTY_LABEL_FILTER,
@@ -18,17 +19,7 @@ function row(number: number, labels: string[], running = false): IssueRow {
     url: `https://github.com/o/app/issues/${number}`,
     pullRequest: null,
     blockers: [],
-    pair: running
-      ? {
-          id: 'pair-1',
-          status: 'running',
-          error: null,
-          stillOpenAfterMerge: false,
-          place: null,
-          waitsFor: null,
-          clarify: false
-        }
-      : null,
+    pair: running ? rowPair() : null,
     startWhenUnblocked: null,
     clarify: null
   }
@@ -114,20 +105,7 @@ describe('setLabelState', () => {
 describe('filterIssues', () => {
   const groups = {
     running: [row(1, ['blocked'], true)],
-    queued: [
-      {
-        ...row(7, []),
-        pair: {
-          id: 'pair-2',
-          status: 'queued' as const,
-          error: null,
-          stillOpenAfterMerge: false,
-          place: 1,
-          waitsFor: null,
-          clarify: false
-        }
-      }
-    ],
+    queued: [{ ...row(7, []), pair: rowPair({ status: 'queued', place: 1 }) }],
     ready: [row(2, ['priority:must']), row(3, ['area:ui']), row(4, [])],
     blocked: [row(5, ['blocked', 'priority:must'])],
     hasOpenPr: [row(6, ['area:ui', 'priority:must'])]
