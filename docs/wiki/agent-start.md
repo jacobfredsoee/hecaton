@@ -1,19 +1,23 @@
 ---
 title: Starting a team's agent
-summary: How PairService writes a team agent's brief, starts its session and keeps it on the agent, and which start does what.
+summary: How a team's agent is made in its team's record, how PairService writes its brief, starts its session and keeps it on the agent, and which start does what.
 updated: 2026-12-15
 ---
 
 ## What it does
 
-Each agent of a team runs in a Claude Code session that the app starts. The
-role's brief, filled in for this team, is written to the agent's brief file.
-The session is started with that file, the skills folder, the agent's model
-and effort, and the tools it runs with no prompt, and the new session is kept
-on the agent in the team's record.
+Each agent of a team runs in a Claude Code session that the app starts. First
+the agent is made in the team's record, with its id, model, effort, session
+name and report token, and the record is saved. Then the role's brief, filled
+in for this team, is written to the agent's brief file. The session is started
+with that file, the skills folder, the agent's model and effort, and the tools
+it runs with no prompt, and the new session is kept on the agent in the team's
+record.
 
-Each of those three parts is one method of `PairService` (#250). A new start
-option for team agents, or a new place for briefs, is one change there.
+Making the agent is one function, `newTeamAgent` (#254). Each of the other
+three parts is one method of `PairService` (#250). A new field on a team
+agent, a new start option for team agents, or a new place for briefs, is one
+change there.
 
 What a brief says, and each of its values, are in
 [`docs/design.md`](../design.md), section 13, until #272 moves them to a page
@@ -25,7 +29,13 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
 
 ## Where the code is
 
+- `src/main/pairs/record.ts`: `newTeamAgent`, next to `PairRecord`. Tests:
+  `src/main/pairs/record.test.ts`.
+- `src/main/pairs/naming.ts`: `agentId`, `pairSessionName` and `repoPart`,
+  the agent's id and session name. `src/main/events/tokens.ts`: `newToken`.
 - `src/main/pairs/service.ts`, on `PairService`:
+  - `addStepAgent(projectId, project, record, store, step)` adds the role the
+    project has on at a step to a running team, and saves the record.
   - `writeAgentBrief(projectId, project, pairId, agentId, roleFile, values, wiki, signOff?)`
     renders the role's brief and writes it to the agent's brief file.
   - `startAgentSession(projectId, project, pairId, agent, roleFile, start)`
@@ -48,6 +58,28 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
   `--allowed-tools`, `--model`, `--effort`, `--resume`.
 
 ## How it works
+
+**The agent.** `newTeamAgent({ projectId, repoName, repos, issueNumber, role })`
+takes one role as an assignment gives it (`{ role, model, effort }`) and the
+names of the project's repos, and returns:
+
+- the id `<role>-1`, with the role, model and effort it was given;
+- the session name `hecaton-<project>-<number>-<role>`, with the repo part
+  after `<project>` when the project has several repos (#140,
+  [`docs/design.md`](../design.md), section 9);
+- no session id, no start time, and a fresh report token of 32 hex
+  characters.
+
+Three places call it, and each keeps what is its own:
+
+| Caller | Adds | Model and effort from |
+| --- | --- | --- |
+| `startPair` | One agent per role of the assignment, at Start | The assignment |
+| `startClarify` | The planner alone, at Clarify (#206) | The assignment's one role |
+| `addStepAgent` | The role on at a step, to a running team: the planner of a planning round (`startPlanning`, #207), or the role a lead's request starts (#208) | `chooseModel` and `chooseEffort`, from the project's setting and the role file |
+
+Each saves the record with the new agent before the agent's session starts,
+so its reports are checked against its token.
 
 **The brief.** `writeAgentBrief` fills in the role's brief with:
 
@@ -84,8 +116,8 @@ conversation, except restart on another model.
 | --- | --- | --- |
 | `startPair` | Start: the roles at build | its own `save` |
 | `startClarify` | Clarify: a planner alone on its issue (#206) | its own `save` |
-| `startFromBrief` | Restart of a removed session, and a step a lead's request starts (#208), by the agent's step | `saveAgentSession` |
-| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207) | `saveAgentSession` |
+| `startFromBrief` | Restart of a removed session, and a step a lead's request starts (#208, its agent added first by `addStepAgent`), by the agent's step | `saveAgentSession` |
+| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `saveAgentSession` |
 | `startReviewers` | The agents at review, once the pull request is reported (#198) | `saveAgentSession` |
 | `startAfterStep` | The agents at after, on an approved, signed-off pull request (#217) | `saveAgentSession` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
@@ -107,9 +139,26 @@ through none of these: the session keeps the options it had.
   an optional model and effort, merged into the agent, so restart on another
   model keeps its one `store.put`. Ruled out: the issue's signature with only
   the session and the time.
+- 2026-12-15 (#254): one function, `newTeamAgent` in `record.ts` next to
+  `PairRecord`, makes every new agent in a team's record, so a new field on a
+  team agent, or a change to how its id, session name or token is made, is
+  one change. It takes no flags: each caller passes one role as an
+  assignment gives it, and `addStepAgent` keeps choosing the model and effort
+  itself. Ruled out: the three agent literals in `PairService` it replaced,
+  which had to change together.
+- 2026-12-15 (#254): `newTeamAgent` takes the names of the project's repos
+  (`repos: readonly string[]`), not the project, so `record.ts` stays free of
+  the project's type and each caller maps `project.repos` to names. Ruled
+  out: passing the project.
 
 ## Gotchas
 
+- `newTeamAgent` takes a role as an assignment gives it,
+  `{ role, model, effort }`, not a role file. A caller that has a role file,
+  as `addStepAgent` does, works out the model and effort and builds that
+  shape.
+- An agent's id is always `<role>-1`: a team has one agent of each role. A
+  step's agent is added only when the team has none of that id.
 - Restart on another model passes the brief file written when the agent was
   started, since a brief is not part of the conversation
   ([[claude-code-models-and-effort]]).
@@ -141,3 +190,13 @@ through none of these: the session keeps the options it had.
 - 2026-12-15 (#284): `startReviewers` and `startAfterStep` pass
   `{ kickoff: ... }` wrapped over three lines, as Prettier formats it. Only
   how it looks.
+- 2026-12-15 (#287): each caller of `newTeamAgent` maps `project.repos` to
+  names itself (`src/main/pairs/service.ts:820`, `:1002`, `:1897`), and a
+  talk does the same for `repoPart` in `src/main/sessions/agents.ts:767`. A
+  one-line projection the compiler checks, and the issue chose names as the
+  input, so it was let go.
+- 2026-12-15 (#287): `startPair` keeps the repo names in a `repos` local,
+  while `startClarify` and `addStepAgent` map them inline. Taste.
+- 2026-12-15 (#287): `newTeamAgent`'s parameter named `role` holds
+  `{ role, model, effort }`, so its body reads `role.role`. It follows the
+  issue's name and the assignment's schema.
