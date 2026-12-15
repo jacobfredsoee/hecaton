@@ -3785,3 +3785,114 @@ describe('PairService: requests (#208)', () => {
     })
   })
 })
+
+describe("PairService: each team's status file (#210)", () => {
+  const STATUS = '/code/hecaton/out/cli/status.cjs'
+  /**
+   * What happened, in order: the status files written, with the status of
+   * each team then and whether its gates were read; a line typed; a change.
+   */
+  let order: string[]
+
+  beforeEach(() => {
+    order = []
+    const { typer, onChange } = serviceOptions
+    serviceOptions.typer = {
+      typeWhenIdle: async (sessionId, line, cwd) => {
+        const result = await typer.typeWhenIdle(sessionId, line, cwd)
+        if (result === 'typed') order.push(`typed: ${line}`)
+        return result
+      }
+    }
+    serviceOptions.onChange = (projectId) => {
+      onChange(projectId)
+      order.push('change')
+    }
+    serviceOptions.writeStatus = async (projectId) => {
+      const teams = (await service.records(projectId)).map(
+        (record) =>
+          `${record.status}${service.mergeView(projectId, record.id) ? ', gates read' : ''}`
+      )
+      order.push(`status: ${teams.join('; ')}`)
+    }
+    service = followed(new PairService(serviceOptions), eventCache)
+  })
+
+  it('is written before a hand-off is typed, in the same run, with what the run found, and at its end', async () => {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    runner.update(worker, { status: 'idle', state: 'done', waitingFor: null })
+
+    order = []
+    await service.reconcile('p')
+    expect(order.filter((entry) => entry !== 'change')).toEqual([
+      'status: running, gates read',
+      'typed: The reviewer posted a verdict on PR #12. Read it and continue.',
+      'status: running, gates read'
+    ])
+  })
+
+  it('is asked for in every run of a running team, last at its end, so the file is kept up to date', async () => {
+    await service.start('p', 'o/app#3')
+    // The run that started it goes on after Start answers: let it end.
+    await service.reconcile('p')
+    for (let run = 0; run < 2; run++) {
+      order = []
+      await service.reconcile('p')
+      // Before any line could be typed, and at the end. The writer writes what changed.
+      expect(order).toEqual(['status: running', 'status: running'])
+    }
+  })
+
+  it('is written a last time when the team is stopped, before the change that lets go of its log', async () => {
+    await service.start('p', 'o/app#3')
+    order = []
+    await service.stop('p', 'pair-1')
+    const stopped = order.indexOf('status: stopped')
+    expect(stopped).toBeGreaterThan(-1)
+    expect(order[stopped + 1]).toBe('change')
+  })
+
+  it('is written a last time when a team that clarifies its issue is done', async () => {
+    settings.rolesOn = { planner: true }
+    await service.clarify('p', 'o/app#3')
+    await report('planner-1', 'planned')
+    order = []
+    await service.reconcile('p')
+    const done = order.indexOf('status: done')
+    expect(done).toBeGreaterThan(-1)
+    expect(order[done + 1]).toBe('change')
+  })
+
+  it('gives every brief of a team the status command as {{status}}, allowed with no prompt when the brief has it', async () => {
+    const withStatus = (role: LoadedRole): LoadedRole => ({
+      ...role,
+      brief: `${role.brief}\n\nWhere the issue stands: {{status}}`,
+      placeholders: [...role.placeholders, 'status']
+    })
+    roles = roles.map((role) => (role.name === 'worker' ? withStatus(role) : role))
+    await service.start('p', 'o/app#3')
+    const line = `node ${STATUS} --file ${paths.teamStatusFile('p', 'pair-1')}`
+    expect(readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')).toContain(
+      `Where the issue stands: ${line}`
+    )
+    expect(runner.started[0]?.allowedTools).toEqual([
+      `Bash(node ${SCRIPT} *)`,
+      reads(),
+      `Bash(node ${STATUS} *)`
+    ])
+
+    // The reviewer's brief does not use it: no rule for it.
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(runner.started[1]).toMatchObject({
+      name: 'hecaton-p-3-reviewer',
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+    })
+  })
+})

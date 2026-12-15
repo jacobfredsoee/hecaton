@@ -1,7 +1,8 @@
-// The exact report command line an agent is given in its brief, and the
-// request command line a role at the lead step is given with it (#208), with
-// the tool rules that let a session run them, and read its team's messages
-// (#209), with no permission prompt.
+// The exact report command line an agent is given in its brief, the
+// request command line a role at the lead step is given with it (#208), and
+// the status command line a team's brief may use (#210), with the tool rules
+// that let a session run them, and read its team's messages (#209), with no
+// permission prompt.
 
 import { dirname, join } from 'node:path'
 
@@ -123,6 +124,28 @@ export function folderReadRule(folder: string): string {
 
 function requestProgram(runtime: ReportRuntime): string {
   return cliProgram(runtime, join(dirname(runtime.script), 'request.cjs'))
+}
+
+/**
+ * The status command line (#210): the status script next to the report
+ * script, run the same way, with the team's status file. It has no token: it
+ * only reads. The script is `status.cjs`, which is not `statusline.cjs`, the
+ * status line command of every session.
+ */
+export function teamStatusCommandLine(runtime: ReportRuntime, file: string): string {
+  return [teamStatusProgram(runtime), '--file', quote(file)].join(' ')
+}
+
+/**
+ * The tool rule that lets a session whose brief has the status command run
+ * it without a permission prompt (#210), as `reportAllowRule` does for reports.
+ */
+export function teamStatusAllowRule(runtime: ReportRuntime): string {
+  return `Bash(${teamStatusProgram(runtime)} *)`
+}
+
+function teamStatusProgram(runtime: ReportRuntime): string {
+  return cliProgram(runtime, join(dirname(runtime.script), 'status.cjs'))
 }
 
 /** Quotes a value for a POSIX shell: single quotes, with any single quote escaped. */

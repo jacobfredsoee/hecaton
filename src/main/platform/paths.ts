@@ -2,6 +2,7 @@
 // user data folder (~/Library/Application Support/Hecaton on macOS).
 
 import { join } from 'node:path'
+import { TEAM_STATUS_FILE } from '../../shared/team-status'
 
 export interface AppPaths {
   root: string
@@ -29,6 +30,11 @@ export interface AppPaths {
   teamDir(projectId: string, pairId: string): string
   /** The messages folder of one team (#209), in its folder: answers from one agent to another. */
   messagesDir(projectId: string, pairId: string): string
+  /**
+   * The status file of one team (#210), in its folder: what the window shows
+   * for the team, which the status command prints.
+   */
+  teamStatusFile(projectId: string, pairId: string): string
   /** The checkout slots of one project's repos. */
   slotsFile(projectId: string): string
   /** The filled-in brief of one agent in one pair. */
@@ -79,7 +85,15 @@ export function appPaths(root: string): AppPaths {
     teamDir: (projectId, pairId) =>
       join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id')),
     messagesDir: (projectId, pairId) =>
-      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'messages')
+      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'messages'),
+    teamStatusFile: (projectId, pairId) =>
+      join(
+        root,
+        'teams',
+        safeId(projectId, 'project id'),
+        safeId(pairId, 'pair id'),
+        TEAM_STATUS_FILE
+      )
   }
 }
 

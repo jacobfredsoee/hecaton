@@ -7,7 +7,9 @@ import {
   reportCommandLine,
   requestAllowRule,
   requestCommandLine,
-  statusLineCommandLine
+  statusLineCommandLine,
+  teamStatusAllowRule,
+  teamStatusCommandLine
 } from './command'
 
 const identity = {
@@ -131,6 +133,33 @@ describe('folderReadRule (#209)', () => {
 
   it('takes only an absolute folder', () => {
     expect(() => folderReadRule('teams/memini/pair-1/messages')).toThrow('Not an absolute folder')
+  })
+})
+
+describe('teamStatusCommandLine and teamStatusAllowRule (#210)', () => {
+  const node = { kind: 'node', script: '/code/hecaton/out/cli/report.cjs' } as const
+  const packaged = {
+    kind: 'electron',
+    executable: '/Applications/Hecaton.app/Contents/MacOS/Hecaton',
+    script: '/Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/report.cjs'
+  } as const
+  const file = '/Users/me/Library/Application Support/Hecaton/teams/app/pair-1/status.json'
+
+  it('runs the status script next to the report script, the same way, with the team status file and no token', () => {
+    expect(teamStatusCommandLine(node, file)).toBe(
+      `node /code/hecaton/out/cli/status.cjs --file '${file}'`
+    )
+    expect(teamStatusCommandLine(packaged, '/data/teams/app/pair-1/status.json')).toBe(
+      'ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/status.cjs --file /data/teams/app/pair-1/status.json'
+    )
+  })
+
+  it('allows that program with any arguments, and not the status line command', () => {
+    expect(teamStatusAllowRule(node)).toBe('Bash(node /code/hecaton/out/cli/status.cjs *)')
+    expect(teamStatusAllowRule(packaged)).toBe(
+      'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/status.cjs *)'
+    )
+    expect(teamStatusAllowRule(node)).not.toContain('statusline')
   })
 })
 

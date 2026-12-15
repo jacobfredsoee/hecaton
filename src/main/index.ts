@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { whoApproves } from '../shared/approval'
 import type { IssueRow } from '../shared/issues'
+import type { PairView } from '../shared/pairs'
 import { ALL_GATES_ON } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
 import { trialMerge } from './checkouts/trial-merge'
@@ -23,6 +24,7 @@ import { ActivityService } from './projects/activity'
 import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
+import { TeamStatusWriter } from './pairs/team-status'
 import { clarifyRole } from './pairs/assignment'
 import { isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
@@ -53,7 +55,7 @@ import { spawnPty } from './platform/pty'
 import { barRoles } from './projects/roles'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
-import { AgentService, type ModelRestart } from './sessions/agents'
+import { AgentService, type ModelRestart, type PairAgentsSource } from './sessions/agents'
 import { environmentProblems } from './sessions/checks'
 import { ClaudeBackgroundRunner } from './sessions/claude'
 import { TerminalManager } from './sessions/terminals'
@@ -331,6 +333,37 @@ void app.whenReady().then(async () => {
   })
   services.issues = issues
 
+  // A team as the agents pane shows it, and as its status file holds it (#210).
+  const pairSource = (projectId: string, pair: PairView): PairAgentsSource => ({
+    pairId: pair.id,
+    issueKey: pair.issueKey,
+    clarify: pair.clarify,
+    repo: pair.repo,
+    issueNumber: pair.issueNumber,
+    title: pair.title,
+    branch: pair.branch,
+    status: pair.status,
+    agents: pair.agents.map((agent) => ({
+      ...agent,
+      step: step(agent.role)
+    })),
+    createdAt: pair.createdAt,
+    endedAt: pair.endedAt,
+    events: follower.events(projectId, pair.id),
+    maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
+    // As the project has it now, like the reconciler (#207).
+    beforeStepOn:
+      clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !== null,
+    attention: pair.attention,
+    merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
+    autoMerge: pair.autoMerge,
+    // From the settings as they are now, like the gates (#197).
+    approver: whoApproves({
+      approvedGate: (findProject(projectId)?.settings.gates ?? ALL_GATES_ON).approved,
+      approvers: pair.agents.filter((agent) => approvalCounts(agent.role)).length
+    })
+  })
+
   const agentService = new AgentService({
     runner,
     terminals,
@@ -364,36 +397,7 @@ void app.whenReady().then(async () => {
       pairsOf(projectId)
         // A merged pair stays in view until it is cleaned up; then it is listed under Done.
         .filter((pair) => isActive(pair) || pair.status === 'merged' || pair.status === 'done')
-        .map((pair) => ({
-          pairId: pair.id,
-          issueKey: pair.issueKey,
-          clarify: pair.clarify,
-          repo: pair.repo,
-          issueNumber: pair.issueNumber,
-          title: pair.title,
-          branch: pair.branch,
-          status: pair.status,
-          agents: pair.agents.map((agent) => ({
-            ...agent,
-            step: step(agent.role)
-          })),
-          createdAt: pair.createdAt,
-          endedAt: pair.endedAt,
-          events: follower.events(projectId, pair.id),
-          maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
-          // As the project has it now, like the reconciler (#207).
-          beforeStepOn:
-            clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !==
-            null,
-          attention: pair.attention,
-          merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
-          autoMerge: pair.autoMerge,
-          // From the settings as they are now, like the gates (#197).
-          approver: whoApproves({
-            approvedGate: (findProject(projectId)?.settings.gates ?? ALL_GATES_ON).approved,
-            approvers: pair.agents.filter((agent) => approvalCounts(agent.role)).length
-          })
-        })),
+        .map((pair) => pairSource(projectId, pair)),
     // Those waiting their turn, in line (#100), then those waiting for their
     // blockers (#117), then those that left the queue without starting.
     queuedPairs: (projectId) =>
@@ -416,6 +420,26 @@ void app.whenReady().then(async () => {
   agents = agentService
   services.agents = agentService
   onRolesChanged.agents = agentService
+
+  // Each team's status file, which the status command prints (#210): what
+  // the agents pane and the strip show for the team.
+  const statusWriter = new TeamStatusWriter({
+    teams: (projectId) =>
+      pairsOf(projectId)
+        .filter((pair) => pair.status !== 'queued')
+        .map((pair) => ({
+          pairId: pair.id,
+          status: pair.status,
+          source: () => {
+            const source = pairSource(projectId, pair)
+            return {
+              view: agentService.teamView(source),
+              steps: Object.fromEntries(source.agents.map((agent) => [agent.id, agent.step]))
+            }
+          }
+        })),
+    file: (projectId, pairId) => paths.teamStatusFile(projectId, pairId)
+  })
 
   const pairService = new PairService({
     paths,
@@ -444,6 +468,7 @@ void app.whenReady().then(async () => {
       ? { stuckAfterMs: Number(process.env['HECATON_E2E_STUCK_MS']) }
       : {}),
     onGates: (projectId) => agentService.notify(projectId),
+    writeStatus: (projectId) => statusWriter.write(projectId),
     resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),
     // A cleaned-up pair's issue should be closed now, and a red repo shows on its issues.
     onRepoHealth: (projectId) => void issues.refresh(projectId),
