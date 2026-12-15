@@ -70,6 +70,9 @@ they do not, the project's rules may, or else it is at `docs/wiki/`.
 - One fact has one place. Other pages link to it.
 - Check every page you touch against the code. Correct or remove what is no
   longer true.
+- Point at code by name. "Where the code is" and the rest of a page name the
+  file and the function, type or constant, never a line number. A line number
+  goes stale with any change to the file.
 - Split a page that grows past about 200 lines, and give each part its line
   in the index.
 - Set `updated` on every page you change, and keep its line in the index
