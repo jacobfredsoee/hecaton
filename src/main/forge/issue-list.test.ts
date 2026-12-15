@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
+import { rowPair } from '../../../test/helpers/issues'
 import type { Repo } from '../../shared/projects'
 import { ForgeError, type ForgeIssue } from './forge'
 import {
@@ -832,31 +833,21 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
 })
 
 describe('clarifyAction (#206)', () => {
-  const pair = (status: 'starting' | 'running' | 'queued' | 'done' | 'failed' | 'stopped') => ({
-    id: 'pair-1',
-    status,
-    error: null,
-    stillOpenAfterMerge: false,
-    place: null,
-    waitsFor: null,
-    clarify: false
-  })
-
   it('is none without a role at the before step on: the view has Talk about it', () => {
     expect(clarifyAction(false, null)).toBeNull()
-    expect(clarifyAction(false, pair('running'))).toBeNull()
+    expect(clarifyAction(false, rowPair())).toBeNull()
   })
 
   it('can be used on an issue no team works on or is queued for', () => {
     expect(clarifyAction(true, null)).toEqual({ allowed: true })
     for (const status of ['done', 'failed', 'stopped'] as const) {
-      expect(clarifyAction(true, pair(status))).toEqual({ allowed: true })
+      expect(clarifyAction(true, rowPair({ status }))).toEqual({ allowed: true })
     }
   })
 
   it('cannot while a team works on the issue', () => {
     for (const status of ['starting', 'running'] as const) {
-      expect(clarifyAction(true, pair(status))).toEqual({
+      expect(clarifyAction(true, rowPair({ status }))).toEqual({
         allowed: false,
         reason: 'A team is working on this issue.'
       })
@@ -864,7 +855,7 @@ describe('clarifyAction (#206)', () => {
   })
 
   it('cannot while the issue is queued', () => {
-    expect(clarifyAction(true, pair('queued'))).toEqual({
+    expect(clarifyAction(true, rowPair({ status: 'queued' }))).toEqual({
       allowed: false,
       reason: 'This issue is queued. Remove it from the queue first.'
     })

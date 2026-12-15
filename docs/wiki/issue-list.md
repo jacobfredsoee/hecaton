@@ -47,7 +47,8 @@ section 16 until #275 moves them here.
   `issues.clearFilter`, `pairs.clarify`, and the event `issues.changed`.
 - Tests: `src/main/forge/issue-list.test.ts` and `label-filter.test.ts`, and
   `e2e/issues.spec.ts`, `issue-view.spec.ts`, `label-filter.spec.ts` and
-  `clarify.spec.ts`.
+  `clarify.spec.ts`. `test/helpers/issues.ts` holds `rowPair`, which both
+  unit test files use.
 
 ## How it works
 
@@ -150,6 +151,12 @@ after the merge, never for a team that clarifies, see [[merging]]).
 `queuedAt` is not on the row: it orders the Queued group's pairs that wait
 for their blockers.
 
+In the tests each shape has one builder, and a test passes only the fields it
+is about: `pairOf` in `issue-list.test.ts` for `PairOfIssue` (#247, below),
+and `rowPair(fields)` in `test/helpers/issues.ts` for the row's view, a
+running `pair-1` with every other field null or false, which
+`issue-list.test.ts` and `label-filter.test.ts` both use.
+
 ## Decisions
 
 - 2026-12-15 (#241): each group is sorted by issue number, lowest first.
@@ -162,6 +169,13 @@ for their blockers.
   added to `PairOfIssue` is added in one place. Before, #117 and #206 each had
   to edit every copy. Ruled out: keeping the old ids that did not match their
   issue (`pair-2` on `o/app#1`) with an override, which would say nothing.
+- 2026-12-15 (#281): the tests build every row's view of a pair with the one
+  builder `rowPair`, in `test/helpers/` since two test files use it, so a
+  field added to `IssueRow['pair']` is added once; #206 had to add `clarify`
+  to three copies. Ruled out: one builder for both shapes, since
+  `PairOfIssue` is another type that changes for other reasons; and keeping
+  `id: 'pair-2'` on the queued pair of the `filterIssues` tests as an
+  override, since `filterIssues` reads no pair.
 
 ## Gotchas
 
@@ -171,10 +185,13 @@ for their blockers.
 - A Blocked row whose issue also has an open pull request still offers Start
   anyway and Start when unblocked. Both are refused with "An open pull request
   already closes owner/name#N."
-- In a test, a pair's `id` can be anything, but its `issueKey` must name an
-  issue in the test's repos, or the pair shows on no row.
-- The `pair()` in the `clarifyAction` tests builds the row's view of a pair,
-  not a `PairOfIssue`, so it does not use `pairOf`.
+- In a test, a pair's `id` can be anything: `groupIssues` only passes it
+  through, `clarifyAction` reads only the status and `filterIssues` reads no
+  pair. But a `PairOfIssue`'s `issueKey` must name an issue in the test's
+  repos, or the pair shows on no row.
+- `clarifyAction` and `filterIssues` take the row's view of a pair, so their
+  tests use `rowPair`, not `pairOf`. Its default is running: a queued pair as
+  the app builds one also has a `place` or `waitsFor`.
 
 ## Known debt
 
@@ -184,6 +201,3 @@ for their blockers.
 - 2026-12-15 (#277): in the #206 planner test of `groupIssues`, the second
   `groupIssues(...)` call takes seven lines after Prettier, where it took one.
   This is taste.
-- 2026-12-15 (#277): the row's view of a pair is written out field by field in
-  three tests: the `pair()` of the `clarifyAction` tests in
-  `issue-list.test.ts`, and twice in `label-filter.test.ts`. Filed as #281.

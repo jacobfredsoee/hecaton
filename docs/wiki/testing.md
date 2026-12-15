@@ -44,6 +44,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
     for temporary git repositories.
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it.
+  - `issues.ts`: `rowPair(fields)`, the row's view of a pair
+    (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each
   runs `test/fakes/fake-program.cjs`, whose top says what they answer.
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
@@ -68,14 +70,16 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   teams' end-to-end tests (#177).
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. What several files share goes in
-  `test/helpers/`. Each file there opens with a one-line comment that says
-  what it holds, and finds the folders it needs from its own `__dirname`, as
-  `fakes.ts` and `skills.ts` do. Tests import it by relative path, such as
+  `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
+  `label-filter.test.ts` both use. Each file there opens with a one-line
+  comment that says what it holds, and finds the folders it needs from its
+  own `__dirname`, as `fakes.ts` and `skills.ts` do. Tests import it by relative path, such as
   `import { shippedSkill } from '../../../test/helpers/skills'`.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
-  [[decisions]]), such as #281.
+  [[decisions]]), such as #281, which made three copies of the row's view of
+  a pair one `rowPair()`.
 - A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
   `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
   - `text`: the whole file.
@@ -135,9 +139,19 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 ## Known debt
 
 - 2026-12-15 (#277): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
-  own, newest first, and keeps its place while the list updates", fails on
-  `main` since 7f9cf66, the emblems of #200 (#225). Until #280 is fixed,
-  `npm run e2e` fails for every pull request.
+  own, newest first, and keeps its place while the list updates", can fail on
+  `main` since 7f9cf66, the emblems of #200 (#225). Whether it fails depends
+  on the screen the window opens on, not only on the code: the same commit
+  passed in the morning and failed in the afternoon on the same Mac (#280).
+  Until #280 is fixed, a failure of this test alone in `npm run e2e` is not
+  yours.
+- 2026-12-15 (#295): a pair as the agents pane shows it, `PairAgentsView`,
+  has a test builder in three files that would change together when it gains a
+  field, as `clarify` did: `pair()` at
+  `src/renderer/src/agents/PairStrip.test.tsx:8`, `view()` at
+  `src/main/pairs/team-status.test.ts:50` and `pair()` at
+  `src/main/projects/activity.test.ts:7`, plus literals written out in
+  `src/main/sessions/agents.test.ts`. Not filed: it is for the #237 sweep.
 - 2026-12-15 (#282): `src/main/roles/skills.test.ts:116` (each skill's name
   matches its folder) and `:155` (the rule of three) still read
   `resources/skills/<name>/SKILL.md` themselves, and line 117 keeps a second,
