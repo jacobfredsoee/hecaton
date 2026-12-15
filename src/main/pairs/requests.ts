@@ -17,7 +17,7 @@ import {
   type RequestStep
 } from '../../shared/events'
 import type { TeamEvent } from '../events/log'
-import { UNLISTED_GRACE_MS } from './describe'
+import { pastGrace } from './describe'
 import { messageFileName, nextMessageNumber, type MessageFile } from './messages'
 import type { TeamAgentFacts } from './team'
 
@@ -260,7 +260,7 @@ function decideStart(
 function atWork(agent: TeamAgentFacts, now: number): boolean {
   if (!agent.sessionId || agent.session === null) return false
   if (agent.session === 'unlisted') {
-    return agent.startedAt !== null && now - agent.startedAt < UNLISTED_GRACE_MS
+    return !pastGrace(agent.startedAt, now)
   }
   return agent.session.status !== null && agent.session.status !== 'idle'
 }

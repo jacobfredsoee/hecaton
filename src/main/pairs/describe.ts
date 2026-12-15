@@ -32,6 +32,15 @@ import { NO_ROUNDS, nextRounds } from './rounds'
  */
 export const UNLISTED_GRACE_MS = 45_000
 
+/**
+ * Whether a session missing from the session list counts as gone: it has
+ * been missing for the whole grace since its start, or it has no start time.
+ * Before that it counts as just started.
+ */
+export function pastGrace(startedAt: number | null, now: number): boolean {
+  return startedAt === null || now - startedAt >= UNLISTED_GRACE_MS
+}
+
 export interface DescribeAgent {
   id: string
   role: string
@@ -332,8 +341,7 @@ function agentState(
   if (agent.session === 'unlisted') {
     // Not listed yet, just after its start, it counts as working. Missing
     // for longer, it is gone, and the pair must not look healthy.
-    const missingFor = agent.startedAt === null ? Infinity : now - agent.startedAt
-    return missingFor < UNLISTED_GRACE_MS ? { kind: 'working' } : { kind: 'vanished' }
+    return pastGrace(agent.startedAt, now) ? { kind: 'vanished' } : { kind: 'working' }
   }
   if (agent.session.status === 'waiting' && agent.session.waitingFor === 'permission prompt') {
     return { kind: 'permission-prompt' }

@@ -39,7 +39,9 @@ Code". Each fact ends with the version, the date and the issue, such as
   the interactive `claude` that asks you to trust a folder. `resumeSession`
   attaches to a stopped session.
 - `src/main/pairs/describe.ts`: `UNLISTED_GRACE_MS`, how long a session just
-  started may be missing from the list.
+  started may be missing from the list, and `pastGrace`, the one place that
+  decides when a missing session counts as gone. Who asks it is on
+  [[agent-session-state]].
 - `test/fakes/fake-program.cjs`: the fake `claude` of the tests, which copies
   these behaviours.
 
@@ -188,8 +190,8 @@ on [[claude-code-models-and-effort]].
   keeps them and `badgeFor` shows them. The first issue that depends on it
   checks it.
 - A session just started can read as stopped, or be missing, for a poll or
-  two. Do not take that as its end: the app waits `UNLISTED_GRACE_MS` before a
-  missing session counts as gone.
+  two. Do not take that as its end: a missing session counts as gone only
+  after the grace, and `pastGrace` decides it (see [[agent-session-state]]).
 - A start with `--resume` and flags is a copy: a new session with a new `id`.
   See [[claude-code-models-and-effort]].
 

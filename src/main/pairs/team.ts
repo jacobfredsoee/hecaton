@@ -30,7 +30,7 @@ import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
 import { answerLine, fixLine, handoffLine, plannedLine, sentBackLine } from '../roles/builtin'
 import { conflictSide, type ConflictSide } from './conflicts'
-import { UNLISTED_GRACE_MS } from './describe'
+import { pastGrace } from './describe'
 import { sameCommit } from './gates'
 import { owedRedo } from './hold'
 import { savedAnswer } from './messages'
@@ -483,8 +483,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     const { session } = target
     if (session === null) continue
     if (session === 'unlisted') {
-      const missingFor = target.startedAt === null ? Infinity : state.now - target.startedAt
-      if (missingFor >= UNLISTED_GRACE_MS) gone.push(target)
+      if (pastGrace(target.startedAt, state.now)) gone.push(target)
       continue
     }
     if (session.status === null) stopped.push(target)
