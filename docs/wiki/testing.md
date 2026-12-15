@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: Where the tests and their helpers are, how a test reads a shipped skill, and how to tell a red main from your own failure.
+summary: Where the tests and their helpers are, how a test reads a shipped skill, how to tell a red main from your own failure, and why an end-to-end test must not depend on the window's size.
 updated: 2026-12-15
 ---
 
@@ -63,6 +63,16 @@ are the only gate. How each kind of test works is in section 19 of
   it, so the tests already using it did not change. Ruled out: the five
   copies of the split in `skills.test.ts` and `builtin.test.ts`, which had to
   change together.
+- 2026-12-15 (#280): the test of Done keeping its place (#170), in
+  `e2e/agents-scroll.spec.ts`, checks that each row that was in view is still
+  in view at the same pixel, and ignores a row that comes into view above
+  them. When a running chat finishes, its row leaves what runs, so Done starts
+  higher by that row's height and can show one more row on top. The pane is
+  right to do that ([`docs/design.md`](../design.md#16-the-window), section
+  16), and whether it happens depends on the window's height. Ruled out:
+  checking that exactly the same rows are in view, which passed on one Mac and
+  failed on another; and setting the window's size, since macOS can still
+  shrink it to fit the screen.
 
 ## Gotchas
 
@@ -73,6 +83,10 @@ are the only gate. How each kind of test works is in section 19 of
   red test is there. If it is not, run it alone on `origin/main`, in a
   scratch worktree of its own:
   `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
+  An end-to-end test can pass on `main` on one screen and fail on another (see
+  the window's size below), so say which display the run used, such as an
+  external 1920 x 1080 monitor, and do not take a pass on your screen as proof
+  that `main` is green.
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your
@@ -88,6 +102,17 @@ are the only gate. How each kind of test works is in section 19 of
   from `main` and stays. Only the files you changed get `main`'s side, so if
   `main` has moved on since your branch, the rest are still your branch's.
   If your branch changed `package.json`, run `npm ci` after each restore.
+- **The window in an end-to-end test may not be 1400 x 900.** The app asks
+  for that size (`createMainWindow` in `src/main/window.ts`), and macOS
+  shrinks a window that does not fit the work area of the screen it opens on,
+  even one a test never shows. So a test that
+  counts how many rows or lines fit, or which ones are in view, can pass on
+  one Mac and fail on another, or on the same Mac with another display as the
+  main one (#280). Check where the elements you care about are instead, as the
+  Done test in `e2e/agents-scroll.spec.ts` does (see Decisions). Or set a size
+  that fits any screen with `setSize` before you measure, as the second test
+  in that file does (1200 x 560) and `e2e/agent-bar.spec.ts` does (the
+  window's minimum size).
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
@@ -103,10 +128,6 @@ are the only gate. How each kind of test works is in section 19 of
 
 ## Known debt
 
-- 2026-12-15 (#277): `e2e/agents-scroll.spec.ts:89`, "Done scrolls on its
-  own, newest first, and keeps its place while the list updates", fails on
-  `main` since 7f9cf66, the emblems of #200 (#225). Until #280 is fixed,
-  `npm run e2e` fails for every pull request.
 - 2026-12-15 (#282): `src/main/roles/skills.test.ts:116` (each skill's name
   matches its folder) and `:155` (the rule of three) still read
   `resources/skills/<name>/SKILL.md` themselves, and line 117 keeps a second,
@@ -117,3 +138,13 @@ are the only gate. How each kind of test works is in section 19 of
   `src/main/roles/skills.test.ts:16`, `src/main/roles/builtin.test.ts:38` and
   `src/main/pairs/service.test.ts:34`. `test/helpers/skills.ts` could export
   it. One line in each, so it was let go.
+- 2026-12-15 (#296): `rowsInView` in `e2e/agents-scroll.spec.ts:54` finds
+  Done's rows in view the same way as `placeOf` in
+  `src/renderer/src/agents/DoneArea.tsx:10`. Two copies, and the test's is the
+  independent measure the app is checked against, so it was let go.
+- 2026-12-15 (#296): a scratch copy of the Done test in
+  `e2e/agents-scroll.spec.ts` that took Chat 40 from idle straight to done,
+  without the "working" step the spec has, sometimes did not show
+  "Done (33)" within 20 s: 5 of 12 runs, run one at a time. With the step, 6
+  of 6 passed. Not chased: it may come from the fake `claude` or from how the
+  app lists sessions.
