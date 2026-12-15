@@ -51,7 +51,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
 - `vitest.config.mts`: which files are tests, and the `git` tag.
-- `e2e/`: the Playwright tests ([[end-to-end-tests]]).
+- `e2e/`: the Playwright tests, and the helpers they share in
+  `e2e/pair-setup.ts`, not in `test/helpers/` ([[end-to-end-tests]]).
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works
@@ -83,6 +84,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
   unit run is about eight times slower when the Mac is busy with other
   teams' end-to-end tests (#177).
+- **A change to tests alone** is a `test` commit. Its scope is the module
+  whose tests it changes, such as `test(forge)` for
+  `src/main/forge/issue-list.test.ts` (#277), or `e2e` for the specs in
+  `e2e/`, such as `test(e2e)` (#61, #316), since no module owns them.
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. What several files share goes in
   `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
