@@ -868,6 +868,12 @@ labels; only the colour of a label's pill depends on its name
 | Blocked | At least one blocker is open. Shows the blockers. Has "Start anyway" and "Start when unblocked" (#117), under its blockers. |
 | Has open PR | An open pull request already closes it, and no pair exists. Cannot be started. |
 
+Each group is sorted by issue number, lowest first, apart from Queued, which
+keeps its line (#241). In a project with several repos, the same number in two
+repos follows the order of the project's repos. Issues are filed in the order
+they are built, so the next one to start is at the top, and an issue does not
+move when an agent comments on it or its labels change.
+
 **"Blocked by" lines.** A line in the issue body that starts with `Blocked by`
 (any letter case, optional leading list marker or bold) lists blockers as `#12`
 or `owner/repo#12`, separated by commas or "and". A plain `#12` means the same

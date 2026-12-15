@@ -95,17 +95,18 @@ test('lists the open issues of every repo in the project, with repo names and la
     const hasOpenPr = pane.getByRole('region', { name: 'Has open PR' })
     await expect(ready.getByRole('listitem')).toHaveCount(3)
 
-    // Newest first, each with its repo name, since the project has two repos.
+    // By number, lowest first, across repos (#241), each with its repo name,
+    // since the project has two repos. #13 was updated after #12, but no longer comes first.
     await expect(ready.getByRole('listitem').nth(0)).toContainText('#4Dark mode')
     await expect(ready.getByRole('listitem').nth(0)).toContainText('finans-web')
+    await expect(ready.getByRole('listitem').nth(1)).toContainText('#12Export to CSV')
+    await expect(ready.getByRole('listitem').nth(1)).toContainText('finans-api')
     // No label is hidden by default (#77): needs:jacob is listed with its label like any other.
-    await expect(ready.getByRole('listitem').nth(1)).toContainText('#13Waiting on Jacob')
-    await expect(ready.getByRole('listitem').nth(1)).toContainText('needs:jacob')
-    await expect(ready.getByRole('listitem').nth(2)).toContainText('#12Export to CSV')
-    await expect(ready.getByRole('listitem').nth(2)).toContainText('finans-api')
+    await expect(ready.getByRole('listitem').nth(2)).toContainText('#13Waiting on Jacob')
+    await expect(ready.getByRole('listitem').nth(2)).toContainText('needs:jacob')
     // Labels are drawn in their colours (#125): a bug red with white text, and
     // blocked orange with black, so the two never look alike.
-    const bug = ready.getByRole('listitem').nth(2).getByText('bug', { exact: true })
+    const bug = ready.getByRole('listitem').nth(1).getByText('bug', { exact: true })
     const blocked = ready.getByRole('listitem').nth(0).getByText('blocked', { exact: true })
     await expect(bug).toHaveCSS('background-color', 'rgb(227, 26, 28)')
     await expect(bug).toHaveCSS('color', 'rgb(255, 255, 255)')

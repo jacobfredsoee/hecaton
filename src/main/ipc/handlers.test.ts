@@ -697,7 +697,7 @@ describe('issue requests', () => {
     expect(projects.project('app').labelFilter).toEqual({ only: [], hide: [] })
     expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
       ok: true,
-      value: { ready: [{ number: 2 }, { number: 1 }], filteredOut: 0 }
+      value: { ready: [{ number: 1 }, { number: 2 }], filteredOut: 0 }
     })
   })
 
