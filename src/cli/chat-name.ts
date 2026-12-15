@@ -3,28 +3,18 @@
 // reads, and exits. On a mistake it says what to fix, exits non-zero and
 // writes nothing. It never creates folders.
 
-import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { CHAT_NAME_USAGE, parseChatNameArgs } from './chat-name-args'
+import { folderExists, parseOrExit } from './command'
 
 function main(argv: string[]): number {
-  if (argv.length === 0 || argv.includes('--help')) {
-    process.stdout.write(`${CHAT_NAME_USAGE}\n`)
-    return argv.length === 0 ? 2 : 0
-  }
-  const parsed = parseChatNameArgs(argv)
-  if ('error' in parsed) {
-    process.stderr.write(`hecaton-chat-name: ${parsed.error}\n\n${CHAT_NAME_USAGE}\n`)
-    return 2
-  }
-
-  const folder = dirname(parsed.file)
-  try {
-    if (!statSync(folder).isDirectory()) throw new Error('not a folder')
-  } catch {
-    process.stderr.write(
-      `hecaton-chat-name: the file's folder does not exist: ${folder}\nCheck --file against your brief.\n`
-    )
+  const parsed = parseOrExit(argv, {
+    name: 'hecaton-chat-name',
+    usage: CHAT_NAME_USAGE,
+    parse: parseChatNameArgs
+  })
+  if (typeof parsed === 'number') return parsed
+  if (!folderExists(parsed.file, { name: 'hecaton-chat-name', flag: '--file', what: "file's" })) {
     return 1
   }
 
