@@ -13,7 +13,14 @@ import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
 import type { IssueDetail, IssueListView, LabelState } from './issues'
-import type { MergeResult, PairsView, RemoveResult, RestartResult, StartResult } from './pairs'
+import type {
+  ClarifyResult,
+  MergeResult,
+  PairsView,
+  RemoveResult,
+  RestartResult,
+  StartResult
+} from './pairs'
 import type {
   InvalidRoleFile,
   ProjectSettings,
@@ -206,6 +213,13 @@ export interface Requests {
     }
     result: StartResult
   }
+  /**
+   * Clarify (#206): starts a team of one planner on the issue, the role at
+   * the before step the project has on, with no checkout. It is never queued
+   * and starts on a blocked issue too. Refused, with the reason, when the
+   * issue is not in the list, a team runs on it or it is queued.
+   */
+  'pairs.clarify': { arg: { projectId: string; issueKey: string }; result: ClarifyResult }
   /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
   'pairs.remove': { arg: { projectId: string; pairId: string }; result: RemoveResult }
   /** Stops a pair. Its branch, checkout and pull request are left as they are. */

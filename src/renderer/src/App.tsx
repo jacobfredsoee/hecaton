@@ -163,6 +163,8 @@ export function App(): JSX.Element {
                   busy: starter.starting,
                   open: () => starter.startTalk(selectedIssueKey)
                 }}
+                // Clarify's planner is selected, so its terminal shows in place of the issue (#206).
+                onClarified={(sessionId) => select({ kind: 'agent', sessionId })}
                 onClose={() => selectIssue(null)}
               />
             ) : null
@@ -173,6 +175,7 @@ export function App(): JSX.Element {
           projectBox={<ProjectBox state={projects} />}
           selectedIssueKey={selectedIssueKey}
           onSelectIssue={selectIssue}
+          onClarified={(sessionId) => select({ kind: 'agent', sessionId })}
         />
         <PaneHandle pane="agents" layout={layout} controls="pane-agents" />
         <PaneHandle pane="issues" layout={layout} controls="pane-issues" />

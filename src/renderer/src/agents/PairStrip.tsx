@@ -41,7 +41,11 @@ function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
   )
 }
 
-/** Under the terminal: where the selected pair stands (design section 16). */
+/**
+ * Under the terminal: where the selected pair stands (design section 16). A
+ * team that clarifies its issue (#206) has its question, where it stands and
+ * its timeline: no pull request, round, gates, Merge or auto-merge.
+ */
 export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   const { description } = pair
   const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
@@ -80,7 +84,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
             round {description.round.current} of {description.round.max}
           </span>
         ) : null}
-        {pair.status === 'running' && pair.approver === 'you' ? (
+        {pair.clarify ? null : pair.status === 'running' && pair.approver === 'you' ? (
           // Nobody in the team gives approvals: your click on Merge is the approval (#197).
           <span className="pair-auto">No auto-merge: your click on Merge is the approval.</span>
         ) : pair.status === 'running' ? (

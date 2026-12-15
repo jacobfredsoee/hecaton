@@ -13,6 +13,7 @@ function pair(
   return {
     pairId,
     issueKey: 'o/app#3',
+    clarify: false,
     repo: 'o/app',
     issueNumber: 3,
     title: 'Mirror figure',

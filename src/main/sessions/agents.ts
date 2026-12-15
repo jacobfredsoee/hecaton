@@ -180,6 +180,8 @@ export interface ChatNamingOptions {
 export interface PairAgentsSource {
   pairId: string
   issueKey: string
+  /** A team of one planner on its issue, from Clarify (#206). */
+  clarify: boolean
   repo: string
   issueNumber: number
   title: string
@@ -1308,6 +1310,7 @@ export class AgentService {
     return {
       pairId: pair.pairId,
       issueKey: pair.issueKey,
+      clarify: pair.clarify,
       repo: pair.repo,
       issueNumber: pair.issueNumber,
       title: pair.title,

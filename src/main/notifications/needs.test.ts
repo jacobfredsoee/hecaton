@@ -13,6 +13,7 @@ function pair(
   return {
     pairId: 'pair-1',
     issueKey: 'o/app#3',
+    clarify: false,
     repo: 'o/app',
     issueNumber: 3,
     title: 'Mirror figure',
@@ -111,6 +112,49 @@ describe('listNeeds', () => {
         body: 'Include archived rows?'
       }
     ])
+  })
+
+  it("lists a planner's question, failure and gone session, and nothing once its team is done (#206)", () => {
+    const planner = (state: AgentState, status: PairAgentsView['status'] = 'running') => {
+      const base = pair({})
+      const agent = base.agents[0]
+      if (!agent) throw new Error('No agent')
+      return pair(
+        {},
+        {
+          clarify: true,
+          status,
+          branch: null,
+          agents: [{ ...agent, sessionId: 'p1', agentId: 'planner-1', label: 'Planner' }],
+          description: {
+            ...base.description,
+            phase: 'planning',
+            agents: [{ id: 'planner-1', role: 'planner', state, label: '' }],
+            round: null
+          }
+        }
+      )
+    }
+    const listed = (state: AgentState, status?: PairAgentsView['status']) =>
+      listNeeds(project(view([planner(state, status)]))).map(({ kind, sessionId, title }) => ({
+        kind,
+        sessionId,
+        title
+      }))
+    expect(listed({ kind: 'needs-you', question: 'Archive or delete?' })).toEqual([
+      { kind: 'needs-you', sessionId: 'p1', title: '#3 Mirror figure: Planner asks' }
+    ])
+    expect(listed({ kind: 'failed', reason: 'No access.' })).toEqual([
+      { kind: 'failed', sessionId: 'p1', title: '#3 Mirror figure: Planner failed' }
+    ])
+    expect(listed({ kind: 'vanished' })).toEqual([
+      {
+        kind: 'session-gone',
+        sessionId: 'p1',
+        title: '#3 Mirror figure: the planner session is gone'
+      }
+    ])
+    expect(listed({ kind: 'stopped' }, 'done')).toEqual([])
   })
 
   it('lists permission prompts, failures and gone sessions of pair agents', () => {

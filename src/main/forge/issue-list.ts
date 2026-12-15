@@ -52,6 +52,8 @@ export interface PairOfIssue {
   queuedAt: number | null
   /** While it waits for its blockers (#117): its open blockers. Otherwise null. */
   waitsFor: string[] | null
+  /** A team of one planner, from Clarify (#206). It merges nothing. */
+  clarify: boolean
 }
 
 /** What is known about a blocker outside the project's repos. */
@@ -116,10 +118,14 @@ export function groupIssues(
         status: pair.status,
         error: pair.error,
         // The pull request closes it, so an issue still listed long after the merge is flagged.
+        // A team that clarified it merged nothing (#206).
         stillOpenAfterMerge:
-          pair.mergedAt !== null && now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS,
+          !pair.clarify &&
+          pair.mergedAt !== null &&
+          now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS,
         place: pair.status === 'queued' ? pair.place : null,
-        waitsFor: pair.status === 'queued' ? pair.waitsFor : null
+        waitsFor: pair.status === 'queued' ? pair.waitsFor : null,
+        clarify: pair.clarify
       }
     ])
   )
@@ -140,7 +146,9 @@ export function groupIssues(
         blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker),
         pair: pairOf.get(key) ?? null,
         // Worked out with the pairs, by the issue list service (#117).
-        startWhenUnblocked: null
+        startWhenUnblocked: null,
+        // Worked out with the project's roles, by the issue list service (#206).
+        clarify: null
       })
     }
   }
@@ -165,6 +173,23 @@ export function groupIssues(
     blocked: waiting.filter(isBlocked),
     hasOpenPr: waiting.filter((row) => !isBlocked(row) && row.pullRequest !== null)
   }
+}
+
+/**
+ * Whether Clarify (#206) is on an issue's row and in its view, from whether
+ * the project has a role at the before step on and the issue's team. Null
+ * with no such role: the view has Talk about it instead. A team running or
+ * queued on the issue disables it, with why; the row then has none.
+ */
+export function clarifyAction(clarifies: boolean, pair: IssueRow['pair']): IssueRow['clarify'] {
+  if (!clarifies) return null
+  if (pair?.status === 'starting' || pair?.status === 'running') {
+    return { allowed: false, reason: 'A team is working on this issue.' }
+  }
+  if (pair?.status === 'queued') {
+    return { allowed: false, reason: 'This issue is queued. Remove it from the queue first.' }
+  }
+  return { allowed: true }
 }
 
 /**
@@ -239,6 +264,11 @@ export interface IssueListOptions {
    * open blockers, or null when it can (#117).
    */
   whenUnblocked?(projectId: string, issueKey: IssueKey, openBlockers: IssueKey[]): string | null
+  /**
+   * Whether the project has a role at the before step on, so its issues have
+   * Clarify (#206). Left out: none has.
+   */
+  clarifies?(projectId: string): boolean
   now?: () => number
 }
 
@@ -268,12 +298,20 @@ export class IssueListService {
       this.options.pairs?.(projectId) ?? [],
       (this.options.now ?? Date.now)()
     )
+    // Clarify on every row, from the project's roles and the issue's team (#206).
+    const clarifies = this.options.clarifies?.(projectId) ?? false
+    const withClarify = Object.fromEntries(
+      ISSUE_GROUPS.map((group) => [
+        group,
+        groups[group].map((row) => ({ ...row, clarify: clarifyAction(clarifies, row.pair) }))
+      ])
+    ) as IssueGroups
     const whenUnblocked = this.options.whenUnblocked
-    if (!whenUnblocked) return groups
+    if (!whenUnblocked) return withClarify
     // A blocked issue can wait for its blockers when a pair works on each (#117).
     return {
-      ...groups,
-      blocked: groups.blocked.map((row) => {
+      ...withClarify,
+      blocked: withClarify.blocked.map((row) => {
         const open = row.blockers.filter((b) => b.state === 'open').map((b) => b.key)
         const reason = whenUnblocked(projectId, row.key, open)
         return {

@@ -3,9 +3,11 @@
 // decision 8). Built over the team's list of agents, however many there are,
 // and worded from roles and their steps, never from names. A team with no
 // agent at the review step (#198) is never in review or approved: once its
-// pull request is reported, it waits for its merge gates. In a team with an
-// agent at the after step (#217), the badges also wait for it until it has
-// reported its push or that it found nothing to file.
+// pull request is reported, it waits for its merge gates. A team with an
+// agent at before and none at build clarifies its issue (#206): it plans, has
+// no pull request and no rounds, and is planned once its planner says so. In
+// a team with an agent at the after step (#217), the badges also wait for it
+// until it has reported its push or that it found nothing to file.
 
 import type {
   AgentState,
@@ -126,6 +128,11 @@ export function describePair({
     ...new Set(agents.filter((agent) => agent.step === step).map((agent) => agent.role))
   ]
   const review = agents.some((agent) => agent.step === 'review')
+  // A planner alone on its issue, from Clarify (#206): nobody builds, so no pull request.
+  const plans =
+    agents.some((agent) => agent.step === 'before') &&
+    !agents.some((agent) => agent.step === 'build')
+  let planned = false
   /** The role of the agent that pushed the head last, once one has (#217). */
   let pushedBy: string | null = null
   const waitsFor = (agent: DescribeAgent): string[] =>
@@ -155,6 +162,7 @@ export function describePair({
       reviewedSinceUpdate = false
       pushedBy = line.role
     }
+    if (line.type === 'planned') planned = true
     if (line.type === 'verdict') {
       lastVerdict = line.verdict ?? null
       reviewedSinceUpdate = true
@@ -189,6 +197,7 @@ export function describePair({
   else if (described.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (described.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (requestedChanges >= maxRounds && lastVerdict === 'request-changes') phase = 'round limit'
+  else if (plans) phase = planned ? 'planned' : 'planning'
   else if (pullRequest === null) phase = 'implementing'
   // Nobody reviews it (#198): it waits for its merge gates.
   else if (!review) phase = 'waiting to merge'

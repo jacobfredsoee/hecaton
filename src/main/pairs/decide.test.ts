@@ -1043,3 +1043,128 @@ describe('waiting for blockers (#117)', () => {
     expect(pairs.filter(isWaiting).map((pair) => pair.id)).toEqual(['pair-2', 'pair-4'])
   })
 })
+
+describe('decide: Clarify (#206)', () => {
+  const clarify = (requestId: string, issueKey: string) => ({
+    requestId,
+    issueKey,
+    force: false,
+    clarify: true
+  })
+  const planning = (id: string, issueKey: string): PairFacts => ({
+    id,
+    issueKey,
+    status: 'running',
+    clarify: true
+  })
+
+  it('starts a team of one planner on an issue in the list', () => {
+    expect(decide(state({ starts: [clarify('a', 'o/app#1')] }))).toEqual([
+      { type: 'start-clarify', requestId: 'a', issueKey: 'o/app#1' }
+    ])
+  })
+
+  it('starts on a blocked issue without Start anyway, and on one with an open pull request', () => {
+    expect(
+      decide(state({ cap: 3, starts: [clarify('a', 'o/app#3'), clarify('b', 'o/app#4')] }))
+    ).toEqual([
+      { type: 'start-clarify', requestId: 'a', issueKey: 'o/app#3' },
+      { type: 'start-clarify', requestId: 'b', issueKey: 'o/app#4' }
+    ])
+  })
+
+  it('takes no place: it starts with every place taken, and is never queued', () => {
+    expect(
+      decide(state({ pairs: [running('pair-1', 'o/app#2')], starts: [clarify('a', 'o/app#1')] }))
+    ).toEqual([{ type: 'start-clarify', requestId: 'a', issueKey: 'o/app#1' }])
+  })
+
+  it('does not count against the cap: a pair still starts beside a running planner', () => {
+    expect(
+      decide(state({ pairs: [planning('pair-1', 'o/app#2')], starts: [start('a', 'o/app#1')] }))
+    ).toEqual([{ type: 'start-pair', requestId: 'a', issueKey: 'o/app#1' }])
+  })
+
+  it('refuses an issue that is not in the list', () => {
+    expect(decide(state({ starts: [clarify('a', 'o/app#77')] }))).toEqual([
+      {
+        type: 'refuse-start',
+        requestId: 'a',
+        issueKey: 'o/app#77',
+        reason: 'o/app#77 is not in the issue list. Refresh it and try again.'
+      }
+    ])
+  })
+
+  it.each([
+    ['a pair', running('pair-1', 'o/app#1')],
+    ['a planner', planning('pair-1', 'o/app#1')]
+  ])('refuses an issue that %s works on', (_, pair) => {
+    expect(decide(state({ cap: 3, pairs: [pair], starts: [clarify('a', 'o/app#1')] }))).toEqual([
+      {
+        type: 'refuse-start',
+        requestId: 'a',
+        issueKey: 'o/app#1',
+        reason: 'A team is already working on o/app#1.'
+      }
+    ])
+  })
+
+  it('refuses Start on an issue a planner works on', () => {
+    expect(
+      decide(
+        state({ cap: 3, pairs: [planning('pair-1', 'o/app#1')], starts: [start('a', 'o/app#1')] })
+      )
+    ).toEqual([
+      {
+        type: 'refuse-start',
+        requestId: 'a',
+        issueKey: 'o/app#1',
+        reason: 'A team is already working on o/app#1.'
+      }
+    ])
+  })
+
+  it('refuses a queued issue, saying to remove it from the queue first', () => {
+    expect(
+      decide(
+        state({
+          pairs: [running('pair-1', 'o/app#2'), queued('pair-2', 'o/app#1', 10)],
+          starts: [clarify('a', 'o/app#1')]
+        })
+      )
+    ).toEqual([
+      {
+        type: 'refuse-start',
+        requestId: 'a',
+        issueKey: 'o/app#1',
+        reason: '#1 is queued. Remove it from the queue first.'
+      }
+    ])
+  })
+
+  it('starts one of two clicks in the same run', () => {
+    expect(
+      decide(state({ cap: 3, starts: [clarify('a', 'o/app#1'), clarify('b', 'o/app#1')] }))
+    ).toEqual([
+      { type: 'start-clarify', requestId: 'a', issueKey: 'o/app#1' },
+      {
+        type: 'refuse-start',
+        requestId: 'b',
+        issueKey: 'o/app#1',
+        reason: 'A team is already working on o/app#1.'
+      }
+    ])
+  })
+
+  it('is not a pair working on its issue, so nothing waits for it (#117)', () => {
+    const pairs: PairFacts[] = [
+      planning('pair-1', 'o/app#1'),
+      { id: 'pair-2', issueKey: 'o/app#2', status: 'done', endedAt: 50, clarify: true }
+    ]
+    expect([...workedOn(pairs, null)]).toEqual([])
+    expect(whenUnblockedRefusal('o/app#3', ['o/app#1'], workedOn(pairs, null))).toBe(
+      '#1 is not running or queued.'
+    )
+  })
+})

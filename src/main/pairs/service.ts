@@ -8,7 +8,8 @@
 // signed off (#217), and delivering hand-offs. Last, queued pairs start
 // while there are free places (#100), and pairs waiting for their blockers
 // move on, or leave the queue, as those blockers close or lose their pair
-// (#117).
+// (#117). A team that clarifies its issue (#206) is one planner with no
+// checkout: it starts at once, and ends when its planner reports `planned`.
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
@@ -17,6 +18,7 @@ import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { BlockerView } from '../../shared/issues'
 import type {
+  ClarifyResult,
   MergeResult,
   MergeView,
   PairAttention,
@@ -36,9 +38,12 @@ import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
+  clarifyKickoff,
+  clarifyRestartKickoff,
   continueKickoff,
   librarianKickoff,
   librarianValues,
+  plannerValues,
   restartKickoff,
   reviewerKickoff,
   reviewerValues,
@@ -53,7 +58,8 @@ import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
-import { defaultAssignment, startingRoles } from './assignment'
+import { clarifyAssignment, defaultAssignment, startingRoles } from './assignment'
+import { decideClarify } from './clarify'
 import {
   decide,
   queuePlaces,
@@ -61,10 +67,11 @@ import {
   workedOn,
   type Action,
   type IssueFacts,
+  type PairFacts,
   type ReconcileState
 } from './decide'
 import { agentId, pairSessionName, repoPart } from './naming'
-import { isActive, PairStore, toPairView, type PairRecord } from './record'
+import { isActive, isClarify, PairStore, toPairView, type PairRecord } from './record'
 import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
@@ -138,6 +145,11 @@ export interface PairServiceOptions {
    * closed. The issue list is fetched again at once (#117).
    */
   onMerged?(projectId: string): void
+  /**
+   * A team that clarified its issue is done (#206): the planner updated the
+   * issue, so the issue list is fetched again at once.
+   */
+  onPlanned?(projectId: string): void
   /** Attaches to a stopped session, which resumes it (design section 4). */
   resume?(projectId: string, sessionId: string): Promise<void>
   /** The events read so far from a pair's log. */
@@ -178,6 +190,7 @@ type Pending =
       whenUnblocked: boolean
       done(result: StartResult): void
     }
+  | { kind: 'clarify'; issueKey: string; done(result: ClarifyResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | { kind: 'remove'; pairId: string; done(result: RemoveResult): void }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
@@ -275,13 +288,24 @@ export class PairService {
   }
 
   /**
+   * Clarify (#206): starts a team of one planner on the issue, the role at
+   * the before step the project has on, with no checkout. It is never
+   * queued, takes no place under the cap, and starts on a blocked issue too.
+   * Refused when the issue is not in the list, or a team runs on it or is
+   * queued for it.
+   */
+  clarify(projectId: string, issueKey: string): Promise<ClarifyResult> {
+    return new Promise((done) => this.enqueue(projectId, { kind: 'clarify', issueKey, done }))
+  }
+
+  /**
    * Why "Start when unblocked" cannot queue the issue now, or null when it
    * can (#117). Synchronous once the store is loaded.
    */
   whenUnblockedRefusal(projectId: string, issueKey: string, openBlockers: string[]): string | null {
     const records = this.stores.get(projectId)?.all() ?? []
     const listedAt = this.options.issuesListedAt?.(projectId) ?? null
-    return whenUnblockedRefusal(issueKey, openBlockers, workedOn(records, listedAt))
+    return whenUnblockedRefusal(issueKey, openBlockers, workedOn(records.map(facts), listedAt))
   }
 
   /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
@@ -335,6 +359,11 @@ export class PairService {
       const record = store.get(request.pairId)
       if (!record || record.autoMerge === request.on || !isActive(record)) {
         request.done({ changed: false })
+        continue
+      }
+      // A team that clarifies its issue never merges (#206).
+      if (isClarify(record)) {
+        request.done({ changed: false, reason: 'A team that clarifies an issue never merges.' })
         continue
       }
       // Your click on Merge is the approval: the app never merges it by itself (#197).
@@ -400,7 +429,11 @@ export class PairService {
     }
     if (!project) return
     for (const record of store.all()) {
-      if (record.status === 'running') {
+      if (record.status === 'running' && isClarify(record)) {
+        await this.advanceClarify(projectId, record, store).catch((error: unknown) => {
+          console.error(`Reconciling ${record.id} failed:`, error)
+        })
+      } else if (record.status === 'running') {
         await this.advance(projectId, project, record, store).catch((error: unknown) => {
           console.error(`Reconciling ${record.id} failed:`, error)
         })
@@ -426,12 +459,14 @@ export class PairService {
     // A project that is gone starts and queues nothing.
     if (!project) {
       for (const request of pending) {
-        if (request.kind === 'start') request.done({ started: false, reason: 'No such project.' })
+        if (request.kind === 'start' || request.kind === 'clarify') {
+          request.done({ started: false, reason: 'No such project.' })
+        }
       }
     }
     const requests = new Map(
       pending
-        .filter((request) => project || request.kind !== 'start')
+        .filter((request) => project || (request.kind !== 'start' && request.kind !== 'clarify'))
         .map((request, index) => [String(index), request])
     )
     const of = <K extends Pending['kind']>(kind: K) =>
@@ -443,12 +478,21 @@ export class PairService {
     const { state, issues } = this.queueState(projectId, project, store)
     const actions = decide({
       ...state,
-      starts: of('start').map(({ requestId, request }) => ({
-        requestId,
-        issueKey: request.issueKey,
-        force: request.force,
-        whenUnblocked: request.whenUnblocked
-      })),
+      // Starts and Clarify (#206) in the order they came, so of two clicks on one issue the first wins.
+      starts: [...requests].flatMap(([requestId, request]): ReconcileState['starts'] =>
+        request.kind === 'start'
+          ? [
+              {
+                requestId,
+                issueKey: request.issueKey,
+                force: request.force,
+                whenUnblocked: request.whenUnblocked
+              }
+            ]
+          : request.kind === 'clarify'
+            ? [{ requestId, issueKey: request.issueKey, force: false, clarify: true }]
+            : []
+      ),
       stops: of('stop').map(({ requestId, request }) => ({ requestId, pairId: request.pairId })),
       removes: of('remove').map(({ requestId, request }) => ({ requestId, pairId: request.pairId }))
     })
@@ -469,17 +513,7 @@ export class PairService {
       issues,
       state: {
         cap: project?.settings.pairsAtOnce ?? 0,
-        pairs: store
-          .all()
-          .map(({ id, issueKey, status, queuedAt, startAnyway, waitsFor, endedAt }) => ({
-            id,
-            issueKey,
-            status,
-            queuedAt,
-            startAnyway,
-            waitsFor,
-            endedAt
-          })),
+        pairs: store.all().map(facts),
         issues: new Map([...issues].map(([key, issue]) => [key, issue.facts])),
         issuesKnown: project !== null && (this.options.issuesKnown?.(projectId) ?? true),
         listedAt: this.options.issuesListedAt?.(projectId) ?? null
@@ -496,14 +530,24 @@ export class PairService {
     actions: Action[],
     requests: ReadonlyMap<string, Pending>
   ): Promise<void> {
-    const notListed = (key: string): StartResult => ({
+    const notListed = (key: string): { started: false; reason: string } => ({
       started: false,
       reason: `${key} is not in the issue list.`
     })
     for (const action of actions) {
       const request = 'requestId' in action ? requests.get(action.requestId) : undefined
-      if (action.type === 'refuse-start' && request?.kind === 'start') {
+      if (
+        action.type === 'refuse-start' &&
+        (request?.kind === 'start' || request?.kind === 'clarify')
+      ) {
         request.done({ started: false, reason: action.reason })
+      } else if (action.type === 'start-clarify' && request?.kind === 'clarify') {
+        const issue = issues.get(action.issueKey)
+        request.done(
+          project && issue
+            ? await this.startClarify(projectId, project, issue, store)
+            : notListed(action.issueKey)
+        )
       } else if (action.type === 'refuse-stop' && request?.kind === 'stop') {
         request.done({ stopped: false, reason: action.reason })
       } else if (action.type === 'refuse-remove' && request?.kind === 'remove') {
@@ -674,7 +718,7 @@ export class PairService {
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     repo: Repo,
     store: PairStore
-  ): PairRecord['assignment'] {
+  ): ReturnType<typeof defaultAssignment> {
     return defaultAssignment({
       roles: this.options.roles(),
       rolesOn: project.settings.rolesOn,
@@ -852,6 +896,183 @@ export class PairService {
       if (slot) await slots.free(slot, repo).catch(() => {})
       await save({ status: 'failed', error: reason, endedAt: now() })
       return { started: false, reason }
+    }
+  }
+
+  /**
+   * Clarify (#206): makes a team of one planner on the issue and starts it,
+   * in the project's base folder, with its brief for an issue. No slot and no
+   * branch: it reads the repo's own folder and changes no files. If the start
+   * fails, the record is marked failed with the reason.
+   */
+  private async startClarify(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    issue: PairIssue,
+    store: PairStore
+  ): Promise<ClarifyResult> {
+    const now = this.options.now ?? Date.now
+    const repo = repoOf(project, issue)
+    if (!repo) {
+      return { started: false, reason: `${issue.repo} is not one of this project's repos.` }
+    }
+    const roles = this.options.roles()
+    const assignment = clarifyAssignment({
+      roles,
+      rolesOn: project.settings.rolesOn,
+      roleModels: project.settings.roleModels,
+      roleEfforts: project.settings.roleEfforts
+    })
+    const planner = assignment?.roles[0]
+    const roleFile = roles.find((candidate) => candidate.name === planner?.role)
+    if (!assignment || !planner || !roleFile) {
+      return {
+        started: false,
+        reason: 'No role in this project clarifies issues. Switch the Planner on in Settings.'
+      }
+    }
+
+    const pairId = store.nextId()
+    const part = repoPart(
+      projectId,
+      repo.name,
+      project.repos.map((candidate) => candidate.name)
+    )
+    let record: PairRecord = {
+      id: pairId,
+      issueKey: issue.key,
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      issueUrl: issue.url,
+      repo: {
+        owner: repo.owner,
+        name: repo.name,
+        path: repo.path,
+        defaultBranch: repo.defaultBranch
+      },
+      assignment,
+      slot: null,
+      branch: null,
+      agents: [
+        {
+          id: agentId(planner.role, 1),
+          role: planner.role,
+          model: planner.model,
+          effort: planner.effort,
+          sessionName: pairSessionName(projectId, part, issue.number, planner.role),
+          sessionId: null,
+          startedAt: null,
+          token: newToken()
+        }
+      ],
+      // It never merges.
+      autoMerge: false,
+      status: 'starting',
+      error: null,
+      attention: null,
+      mergedHead: null,
+      createdAt: now(),
+      endedAt: null,
+      queuedAt: null,
+      startAnyway: false,
+      waitsFor: null
+    }
+    const save = async (change: Partial<PairRecord>): Promise<void> => {
+      record = { ...record, ...change }
+      await store.put(record)
+      this.options.onChange(projectId)
+    }
+    await save({})
+
+    try {
+      const [agent] = structuredClone(record.agents)
+      if (!agent) throw new Error('The team has no agent.')
+      const log = this.options.paths.eventLog(projectId, pairId)
+      await ensurePrivateDir(dirname(log))
+      await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
+      const brief = renderBrief(
+        roleFile,
+        plannerValues({
+          issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
+          repo: { owner: repo.owner, name: repo.name },
+          folder: repo.path,
+          report: reportCommandLine(this.options.reportRuntime, {
+            log,
+            agent: agent.id,
+            role: agent.role,
+            token: agent.token
+          })
+        }),
+        chooseSkills(roleFile, project.settings),
+        // It reads the repo's own folder: it has no checkout.
+        await this.wikiIndexes(project, { repoPath: repo.path, path: repo.path })
+      )
+      const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
+      await writeBrief(briefFile, brief)
+      agent.sessionId = await this.options.runner.start({
+        name: agent.sessionName,
+        cwd: project.baseFolder,
+        kickoff: clarifyKickoff(issue.key),
+        ...roleStartOptions({
+          briefFile,
+          skillsDir: this.options.skillsDir,
+          model: agent.model,
+          effort: agent.effort
+        }),
+        allowedTools: [reportAllowRule(this.options.reportRuntime)]
+      })
+      agent.startedAt = now()
+      await save({ agents: [agent], status: 'running' })
+      return { started: true, pairId, sessionId: agent.sessionId }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      await save({ status: 'failed', error: reason, endedAt: now() })
+      return { started: false, reason }
+    }
+  }
+
+  /**
+   * Moves a team that clarifies its issue on (#206): once its planner
+   * reports `planned`, stops its session, keeping the conversation, marks the
+   * team done and has the issue list fetched again. Until then there is
+   * nothing to hand off: you answer the planner in its terminal.
+   */
+  private async advanceClarify(
+    projectId: string,
+    record: PairRecord,
+    store: PairStore
+  ): Promise<void> {
+    const sessions = this.options.sessions()
+    const steps = decideClarify({
+      events: this.options.events(projectId, record.id),
+      sessions: record.agents.flatMap((agent) => {
+        if (!agent.sessionId) return []
+        const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
+        const state: SessionFact =
+          sessions === null
+            ? 'unknown'
+            : !session
+              ? 'gone'
+              : session.status === null
+                ? 'stopped'
+                : 'running'
+        return [{ sessionId: agent.sessionId, state }]
+      })
+    })
+    for (const step of steps) {
+      if (step.type === 'stop-sessions') {
+        for (const sessionId of step.sessionIds) await this.options.runner.stop(sessionId)
+      } else {
+        const latest = store.get(record.id) ?? record
+        await store.put({
+          ...latest,
+          status: 'done',
+          attention: null,
+          endedAt: (this.options.now ?? Date.now)()
+        })
+        this.options.onChange(projectId)
+        this.options.onPlanned?.(projectId)
+      }
     }
   }
 
@@ -1099,7 +1320,12 @@ export class PairService {
   ): Promise<RestartResult> {
     const refuse = (reason: string): RestartResult => ({ restarted: false, reason })
     const record = store.get(pairId)
-    if (!record || record.status !== 'running' || !record.branch || !record.slot) {
+    // A team that clarifies its issue has no branch or slot (#206).
+    if (
+      !record ||
+      record.status !== 'running' ||
+      (!isClarify(record) && (!record.branch || !record.slot))
+    ) {
       return refuse('This team is not running.')
     }
     const agent = record.agents.find((candidate) => candidate.id === agentId)
@@ -1117,11 +1343,15 @@ export class PairService {
 
     // Removed: start it again with the same brief.
     const now = (this.options.now ?? Date.now)()
-    const state = await this.teamState(projectId, project, record, record.branch, now)
-    const pr = decideTeam(state).reported
     const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
     if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
+    // A planner alone on its issue has no checkout or pull request (#206).
+    if (isClarify(record) || !record.branch || !record.slot) {
+      return this.restartPlanner(projectId, project, record, agent, roleFile, store)
+    }
     const log = this.options.paths.eventLog(projectId, record.id)
+    const state = await this.teamState(projectId, project, record, record.branch, now)
+    const pr = decideTeam(state).reported
     const context = {
       issue: {
         key: record.issueKey,
@@ -1192,6 +1422,70 @@ export class PairService {
       name: agent.sessionName,
       cwd: project.baseFolder,
       kickoff: restartKickoff(record.issueKey, pr),
+      ...roleStartOptions({
+        briefFile,
+        skillsDir: this.options.skillsDir,
+        model: agent.model,
+        effort: agent.effort
+      }),
+      allowedTools: [reportAllowRule(this.options.reportRuntime)]
+    })
+    const latest = store.get(record.id) ?? record
+    await store.put({
+      ...latest,
+      agents: latest.agents.map((candidate) =>
+        candidate.id === agent.id ? { ...candidate, sessionId, startedAt: now } : candidate
+      )
+    })
+    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
+    this.options.onChange(projectId)
+    return { restarted: true, how: 'started' }
+  }
+
+  /**
+   * Starts a removed planner again, in a team that clarifies its issue
+   * (#206): with its brief for the issue, as filled in now, and a kickoff to
+   * go on clarifying it.
+   */
+  private async restartPlanner(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    agent: PairRecord['agents'][number],
+    roleFile: LoadedRole,
+    store: PairStore
+  ): Promise<RestartResult> {
+    const now = (this.options.now ?? Date.now)()
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
+    await writeBrief(
+      briefFile,
+      renderBrief(
+        roleFile,
+        plannerValues({
+          issue: {
+            key: record.issueKey,
+            number: record.issueNumber,
+            title: record.issueTitle,
+            url: record.issueUrl
+          },
+          repo: { owner: record.repo.owner, name: record.repo.name },
+          folder: record.repo.path,
+          report: reportCommandLine(this.options.reportRuntime, {
+            log,
+            agent: agent.id,
+            role: agent.role,
+            token: agent.token
+          })
+        }),
+        chooseSkills(roleFile, project.settings),
+        await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.repo.path })
+      )
+    )
+    const sessionId = await this.options.runner.start({
+      name: agent.sessionName,
+      cwd: project.baseFolder,
+      kickoff: clarifyRestartKickoff(record.issueKey),
       ...roleStartOptions({
         briefFile,
         skillsDir: this.options.skillsDir,
@@ -1386,9 +1680,10 @@ export class PairService {
       }
     }
     const issue = this.options.issues(projectId).get(record.issueKey)
+    // A planner on a blocker closes nothing (#206): it is not a pair working on it.
     const activeIssues = new Set(
       (this.stores.get(projectId)?.all() ?? [])
-        .filter((pair) => isActive(pair) && pair.id !== record.id)
+        .filter((pair) => isActive(pair) && !isClarify(pair) && pair.id !== record.id)
         .map((pair) => pair.issueKey)
     )
     const gates = computeGates({
@@ -1696,8 +1991,10 @@ export class PairService {
     const red = this.red.get(projectId) ?? new Map<string, PairRecord['repo']>()
     const watched = new Map(red)
     for (const record of records) {
+      // A done team that clarified its issue merged nothing (#206).
       const recent =
         (record.status === 'merged' || record.status === 'done') &&
+        !isClarify(record) &&
         record.endedAt !== null &&
         now - record.endedAt < WATCH_AFTER_MERGE_MS
       if (recent) watched.set(`${record.repo.owner}/${record.repo.name}`, record.repo)
@@ -1966,6 +2263,21 @@ export class PairService {
     }
     await store.load()
     return store
+  }
+}
+
+/** What decide() reads of a team's record. */
+function facts(record: PairRecord): PairFacts {
+  const { id, issueKey, status, queuedAt, startAnyway, waitsFor, endedAt } = record
+  return {
+    id,
+    issueKey,
+    status,
+    queuedAt,
+    startAnyway,
+    waitsFor,
+    endedAt,
+    clarify: isClarify(record)
   }
 }
 

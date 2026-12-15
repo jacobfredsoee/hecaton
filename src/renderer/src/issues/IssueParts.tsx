@@ -1,7 +1,7 @@
 // Parts of an issue that the list and the issue view (#85) both show, so a
-// start works the same from either.
+// start, and Clarify (#206), work the same from either.
 
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import type { IssueGroupName, IssueRow } from '../../../shared/issues'
 import { placeInLine, startsAfter, waitsForText } from '../../../shared/pairs'
 
@@ -19,11 +19,13 @@ export const GROUP_TITLES: Record<IssueGroupName, string> = {
  */
 export type StartHow = 'start' | 'anyway' | 'when-unblocked'
 
-/** Starting a pair on an issue, with "Start anyway" asking first. */
+/** Starting a pair on an issue, with "Start anyway" asking first, or a planner with Clarify (#206). */
 export interface IssueStart {
   starting: boolean
+  /** While Clarify starts the planner (#206). */
+  clarifying: boolean
   confirming: boolean
-  /** Why the last start was refused. */
+  /** Why the last start, or the last Clarify, was refused. */
   refusal: string | null
   /**
    * The last start queued it: its place in line, as every place was taken
@@ -31,14 +33,26 @@ export interface IssueStart {
    */
   queued: { place: number } | { waitsFor: string[] } | null
   start(how: StartHow): void
+  /**
+   * Clarify (#206): asks the main process to start the planner on the issue,
+   * which decides. Once started, `onClarified` gets its session to show.
+   */
+  clarify(): void
   setConfirming(confirming: boolean): void
 }
 
-export function useIssueStart(projectId: string, issueKey: string): IssueStart {
+export function useIssueStart(
+  projectId: string,
+  issueKey: string,
+  onClarified?: (sessionId: string) => void
+): IssueStart {
   const [confirming, setConfirming] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [clarifying, setClarifying] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [queued, setQueued] = useState<IssueStart['queued']>(null)
+  /** Set at once, before the window draws again, so a double click asks once. */
+  const asking = useRef(false)
   const start = (how: StartHow): void => {
     setConfirming(false)
     setStarting(true)
@@ -60,7 +74,74 @@ export function useIssueStart(projectId: string, issueKey: string): IssueStart {
         else setQueued({ place: result.value.place })
       })
   }
-  return { starting, confirming, refusal, queued, start, setConfirming }
+  const clarify = (): void => {
+    if (asking.current) return
+    asking.current = true
+    setConfirming(false)
+    setClarifying(true)
+    void window.hecaton.request('pairs.clarify', { projectId, issueKey }).then((result) => {
+      asking.current = false
+      setClarifying(false)
+      setQueued(null)
+      if (!result.ok) setRefusal(result.error.message)
+      else if (!result.value.started) setRefusal(result.value.reason)
+      else {
+        setRefusal(null)
+        onClarified?.(result.value.sessionId)
+      }
+    })
+  }
+  return { starting, clarifying, confirming, refusal, queued, start, clarify, setConfirming }
+}
+
+/** What Clarify's tooltip says (#206). */
+export const CLARIFY_TIP =
+  'Starts the planner on this issue. It asks you until the issue is clear, then updates it.'
+
+/**
+ * Clarify (#206), in a project with a role at the before step on. On a row it
+ * is there only while it can be used. In the issue view it stays, disabled,
+ * with why, from `ClarifyNote`, while a team runs on the issue or it is
+ * queued. The main process decides both.
+ */
+export function ClarifyAction({
+  row,
+  start,
+  className,
+  whyId
+}: {
+  row: IssueRow
+  start: IssueStart
+  className: string
+  /** In the issue view: the id of the note that says why it is disabled. */
+  whyId?: string
+}): JSX.Element | null {
+  const clarify = row.clarify
+  if (!clarify || (!clarify.allowed && whyId === undefined)) return null
+  return (
+    <button
+      type="button"
+      className={className}
+      title={clarify.allowed ? CLARIFY_TIP : clarify.reason}
+      disabled={!clarify.allowed || start.clarifying || start.starting}
+      aria-busy={start.clarifying || undefined}
+      aria-describedby={!clarify.allowed ? whyId : undefined}
+      onClick={start.clarify}
+    >
+      {start.clarifying ? 'Clarifying' : 'Clarify'}
+    </button>
+  )
+}
+
+/** Why Clarify cannot be used on the issue now (#206), under the issue view's actions. */
+export function ClarifyNote({ row, id }: { row: IssueRow; id: string }): JSX.Element | null {
+  const clarify = row.clarify
+  if (!clarify || clarify.allowed) return null
+  return (
+    <p className="issue-note" id={id}>
+      Clarify: {clarify.reason}
+    </p>
+  )
 }
 
 /**
@@ -120,9 +201,14 @@ export function StartAction({
     )
   }
   if (group === 'running') {
+    // A planner on it, from Clarify (#206), says what it does.
     return (
       <span className="issue-running">
-        {row.pair?.status === 'starting' ? 'Starting' : 'Running'}
+        {row.pair?.status === 'starting'
+          ? 'Starting'
+          : row.pair?.clarify
+            ? 'Clarifying'
+            : 'Running'}
       </span>
     )
   }
