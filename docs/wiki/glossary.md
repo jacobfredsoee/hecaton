@@ -18,6 +18,9 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[testing]]. |
 | Session | One Claude Code background session, started and owned by the app. |
+| Unlisted session | An agent's session that the app started, by its id, and that the session list does not have. The list includes stopped sessions, so the session was removed, has died, or was started a moment ago. See [[agent-session-state]]. |
+| Grace | How long an unlisted session counts as just started: `UNLISTED_GRACE_MS`, 45 seconds from its start. `pastGrace` says when it is over. See [[agent-session-state]]. |
+| Gone | An unlisted session past the grace. The window's agent state calls it `vanished`, and shows it as "session gone". See [[agent-session-state]]. |
 | Session marker | An environment variable that marks a process as running inside a Claude Code session, such as `CLAUDECODE` or any `CLAUDE_CODE_*`. The app removes them before it runs `claude`. See [[claude-code-sessions]]. |
 | Hand check | A check of how the real Claude Code behaves, made by hand with throwaway `hecaton-probe-*` sessions, as `CLAUDE.md` says. What it finds goes on the `claude-code-*` page it belongs to, with the Claude Code version and the date. |
 | Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
