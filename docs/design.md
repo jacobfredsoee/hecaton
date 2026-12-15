@@ -668,6 +668,7 @@ from the file and whether the computer can be kept awake.
 | `rolesOn`: whether each role is on in this project, by role name (#195) | `{}`: each role's default. The built-in roles at `build` and `review` are on, every other role is off |
 | `roleSkills`: more skills for each role in this project, by role name, added to the role's own in its brief (#196) | `{}`: none. Each role has its own skills alone |
 | `gates`: whether each merge gate of [section 15](#15-merging) is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
+| `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214, [section 22](#the-wiki)) | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
 
 The settings panel has a **Roles** part (#195), which took the place of
 **Models and effort**. It has a row per role in the library
@@ -697,8 +698,8 @@ Only the five levels are accepted.
 - **What is on by default, and what is locked, is said by step.** A built-in
   role at `build` or `review` is on until you switch it off, every other role
   is off until you switch it on, and the locked role is the one at `build`. So
-  the planner, the taskmaster and the librarian will arrive switched off in
-  every project.
+  the librarian arrived switched off in every project (#214), and the planner
+  and the taskmaster will too.
 - **A role with nothing saved has its default.** So a role that joins the
   library later, a new file of yours or a built-in role from a later issue,
   shows up in every project with its default, and the app changes no
@@ -787,6 +788,18 @@ that is not one of the five levels, reads as Default, so a hand edit never
 sets the file aside. A key the app does not know is kept as it is. The pure
 `agentChoice` reads them and `withAgentChoice` changes one, and
 `agentChoices` gives the window Generalist's and each role's in the bar.
+
+**The wiki folder (#214).** The settings panel has a **Wiki folder** field,
+under Maximum review rounds and above Merge gates, with "Where each repo
+keeps its wiki. The librarian writes here, and every agent reads it." under
+it. `checkSettings` keeps a folder inside the repo: no leading `/` or `~`, no
+`..`, and only letters, digits, dots, dashes, underscores and slashes, with a
+slash at the end dropped. Anything else is refused with "Enter a folder
+inside the repo, such as docs/wiki." next to the field, and nothing is saved.
+An empty field saves the default. A saved folder that breaks the rule, from
+a hand edit of `projects.json`, is read as the default, so a brief never
+points outside a repo. One folder for every repo of a project; a folder per
+repo is not built.
 
 A new project hides no label (#77). Before, `hiddenLabels` defaulted to
 `["needs:jacob"]`, and a project saved then keeps that value: the app never
@@ -1706,6 +1719,7 @@ You are the reviewer for {{issue}} ...
 | `title`, `description` | text | Shown in the app. |
 | `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at ([section 22](#the-path)), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and you start it by hand. Any other value makes the role file invalid, with the reason shown. |
 | `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
+| `read-only-from-bar` | `true` or `false` | Whether the role is read-only when it is started from the agent bar, whatever its `edits-files` says (#214). On an issue, `edits-files` holds. Left out: `false`. Any other value makes the role file invalid, with the reason shown. A role of yours may set it too. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
 | `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [section 6](#6-data-on-disk)). |
 | `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
@@ -1727,19 +1741,34 @@ the two lines are read and ignored, whatever they say. Every valid role of
 yours had `belongs-to: project` and `started-by: you`, which is what no step
 means, so nothing changes for it.
 
-Every fact but `step`, `skills`, `model` and `effort` is required; `skills`
-defaults to an empty list. An unknown fact is an error, so a typo is caught.
+Every fact but `step`, `read-only-from-bar`, `skills`, `model` and `effort`
+is required; `skills` defaults to an empty list. An unknown fact is an error, so a typo is caught.
 Placeholders in the brief are written `{{name}}`. When a brief is filled in,
 every placeholder needs a value, and each value goes in as one line of plain
 text, so text from GitHub cannot add placeholders or start a heading, a list or
 a code block of its own.
 
 **Built-in roles** ship in `resources/roles/`: `worker` at `step: build`, with
-`skills: [hecaton:implementing]`, and `reviewer` at `step: review`, with
-`skills: [hecaton:reviewing]`. They replace the `duo` skill. An issue's path is
-the role at build, then the roles at review the project has on, then merge,
-which gives worker, reviewer, merge, or worker, merge with the reviewer
-switched off ([section 11](#11-pair-lifecycle), #198).
+`skills: [hecaton:implementing]`, `reviewer` at `step: review`, with
+`skills: [hecaton:reviewing]`, and `librarian` at `step: after` (#214), with
+`edits-files: true`, `read-only-from-bar: true`, `approval-counts: false` and
+`skills: [hecaton:wiki]`. The worker and the reviewer replace the `duo`
+skill. An issue's path is the role at build, then the roles at review the
+project has on, then merge, which gives worker, reviewer, merge, or worker,
+merge with the reviewer switched off ([section 11](#11-pair-lifecycle),
+#198). The after step is not run yet (#217): a librarian switched on is in
+the agent bar, and an issue's team is the same as with it off.
+
+**The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
+"Keeps the wiki. Files what the issue taught.", is off in every project until
+you switch it on, like every role but the worker and the reviewer. Its one
+brief is the brief for the after step. #214 writes its first part: who it is,
+what it may change (the wiki, the other docs the change made false, and a
+rule in `CLAUDE.md` only when the pull request made it false, never Claude's
+memory), and that it keeps the wiki the way the `hecaton:wiki` skill says.
+#217 adds the steps and the reports. Started from the agent bar it is
+read-only, by its `read-only-from-bar` fact, and answers questions the way
+the wiki skill says under "Answering a question".
 
 **Your own roles** are files in `roles/` in the app's data folder. They cannot
 have a step yet (decision 43, until #222): a file of yours with one is listed
@@ -1795,16 +1824,21 @@ would review something.
   to open or review, nothing to report and no hand-off, and that you talk to
   it directly; the project's name, base folder and repos; whether it may
   change files; and the Skills paragraph for the role's skills in the
-  project: its own, then the project's more skills for it (#196). Nothing of
-  the role file's own brief is used. It is filled in as a brief with
+  project: its own, then the project's more skills for it (#196), after the
+  Wiki paragraph when a wiki is found (#214, below). Nothing of the role
+  file's own brief is used. It is filled in as a brief with
   placeholders, so the title and the description go in as one line of plain
   text each, as any value does.
 - **Changing files** follows the role's `edits-files`: the built brief says
-  the agent may change files, or that it may not. As for every brief, that is
-  stated and not enforced by the app. Whether it may is one value the brief
-  is given (`barEditsFiles`), so #214 adds the one exception, a librarian
-  started from the bar being read-only, by changing how that value is worked
-  out.
+  the agent may change files, or that it may not. A role with
+  `read-only-from-bar: true`, such as the librarian, is read-only here
+  whatever its `edits-files` says (#214): in place of that sentence its brief
+  says "You are here to answer questions. Change no files, and do not commit
+  or push." A role of yours with the fact, on its own brief, gets the same
+  sentence under "## Changing files" after its brief. What the agent may do
+  is one value the brief is given (`barFiles`: may change, may not change,
+  or read-only), worked out from the facts and never from the role's name.
+  As for every brief, that is stated and not enforced by the app.
 - **The model and effort** are the ones chosen under its icon, else the
   project's setting for the role, else the role file's, else your Claude
   Code default ([section 9](#9-sessions)).
@@ -1850,6 +1884,33 @@ starting.
   the rule for a name allows no backtick, space or line break. A saved name
   that breaks the rule, from a hand edit of `projects.json`, is left out.
 
+**Every brief points at the wiki (#214, decision 36).** When the app writes a
+brief, it looks for `index.md` in the wiki folder (`wikiFolder`,
+[section 6](#6-data-on-disk)) of each repo of the project. For the repo of
+the agent's issue it looks in the team's checkout, the copy the agent works
+in; for the other repos, and for an agent started from the agent bar, in the
+repo's own folder. Where it finds one, the brief gets a paragraph before the
+Skills paragraph:
+
+```
+## Wiki
+
+This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.
+
+- fredsoe-io/app: `/code/app/.claude/worktrees/hecaton-1/docs/wiki/index.md`
+```
+
+with one line per index found, in the project's order, by its full path and
+its repo's name. Where it finds none, the brief says nothing about a wiki.
+The paths come from the project registry and the setting, each as one line of
+plain text; nothing from GitHub goes into it. It holds for every brief the
+app writes: the worker at Start, the agents at review, an agent started again
+after its session was removed, and a role started from the agent bar, on the
+brief the app builds or on its own. The pure `wikiIndexPaths` says where to
+look, the pairs service's and the agent service's `fileExists` looks, and
+`wikiParagraph`, next to `skillsParagraph`, writes the paragraph. A chat and
+a talk about an issue have no role and get none.
+
 **Skills (#202, decision 40).** The brief holds the role's protocol, skills
 hold the craft.
 
@@ -1890,6 +1951,18 @@ hold the craft.
   session loads it. The worker's brief does not say yet who keeps the docs,
   so the worker keeps them, as before; #217 adds the sentence that leaves
   them to the librarian.
+- **The librarian's skill** `wiki` (#214), which the librarian names as
+  `hecaton:wiki`, is the craft of keeping a wiki, in seven parts: what goes
+  where (`CLAUDE.md`, the wiki, the other docs, and never Claude's memory);
+  the shape (`index.md` as the map, one topic per page with frontmatter of
+  `title`, `summary` and `updated`, the six headings `## What it does`,
+  `## Where the code is`, `## How it works`, `## Decisions`, `## Gotchas` and
+  `## Known debt` with "Nothing yet." under an empty one, dated Decisions
+  with what was ruled out, `glossary.md`, and `[[page]]` links); the rules
+  that keep it small and true; how it starts; Known debt; several repos; and
+  answering a question. It names no command of the app, so it would work in
+  a repo that has never heard of Hecaton. It is the section 22 rules of
+  [the wiki](#the-wiki), written for the session.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings and the filing
   bar of [section 22](#what-the-worker-and-the-reviewer-do-well), and how to
@@ -2248,7 +2321,15 @@ on GitHub.
   be asked again, and a failed or refused start is said in the agents pane.
   Switching a role on or off in the settings, or adding or removing its file,
   changes the bar within a few seconds; an agent that runs stays listed when
-  its role leaves the bar.
+  its role leaves the bar. The Librarian, switched on (#214), is one more
+  icon with its open book; one click starts it read-only, to answer
+  questions ([section 13](#13-roles)).
+- **Settings** has a **Wiki folder** field (#214), under Maximum review
+  rounds: a text field holding `docs/wiki` in a new project, with "Where each
+  repo keeps its wiki. The librarian writes here, and every agent reads it."
+  under it as its description. A folder outside the repo is refused next to
+  it with "Enter a folder inside the repo, such as docs/wiki.", and the field
+  is marked invalid ([section 6](#6-data-on-disk)).
 - **Starting.** While one starts, its icon is busy and no icon starts
   anything until it is done; with no project, every icon and its choices are
   disabled, and the bar has Generalist alone. The bar's right end holds
@@ -3403,6 +3484,10 @@ For Hecaton this document is the wiki that could not exist yet: once the
 librarian is built it is moved into `docs/wiki/`, and `CLAUDE.md` then points
 there.
 
+Built by #214: the `wikiFolder` setting in [section 6](#6-data-on-disk), the
+Wiki paragraph in every brief and the `wiki` skill, which holds these rules,
+in [section 13](#13-roles).
+
 ### The librarian
 
 It never runs all the time. It is started in one of two ways.
@@ -3432,6 +3517,10 @@ taskmaster for a question the wiki did not answer. It searches the wiki, the
 code, git history and closed issues and pull requests, and answers. It changes
 nothing. When an answer is worth keeping, it files a small documentation
 issue, so the wiki only changes through a reviewed pull request.
+
+Built by #214: the role file, the `read-only-from-bar` fact and the
+read-only start from the agent bar, in [section 13](#13-roles). The after
+step is #217.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
 (decision 38). The librarian files each under **Known debt** on the page of

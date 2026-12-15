@@ -12,6 +12,7 @@ import {
   type SettingsField
 } from '../../shared/projects'
 import { ROLE_NAME, SKILL_NAME } from '../roles/format'
+import { checkWikiFolder } from '../roles/wiki'
 
 /** What is known about the token file, without reading it. */
 export type FileCheck =
@@ -35,17 +36,19 @@ export type SettingsCheck =
 /**
  * Settings as the window sends them: an effort is any text until it is
  * checked. A project saved before #195 has no role switches, which is all
- * defaults, one saved before #196 has no more skills, and one saved before
- * #197 no gate switches, which is every gate on.
+ * defaults, one saved before #196 has no more skills, one saved before #197
+ * no gate switches, which is every gate on, and one saved before #214 no
+ * wiki folder, which is the default.
  */
 export type SettingsInput = Omit<
   ProjectSettings,
-  'roleEfforts' | 'rolesOn' | 'roleSkills' | 'gates'
+  'roleEfforts' | 'rolesOn' | 'roleSkills' | 'gates' | 'wikiFolder'
 > & {
   roleEfforts?: Readonly<Record<string, string>>
   rolesOn?: Readonly<Record<string, boolean>>
   roleSkills?: Readonly<Record<string, readonly string[]>>
   gates?: Readonly<Partial<GateSwitches>>
+  wikiFolder?: string
 }
 
 const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
@@ -176,6 +179,10 @@ export function checkSettings(
     }
   }
 
+  // A folder inside each repo (#214). Empty is the default.
+  const wiki = checkWikiFolder(input.wikiFolder ?? '')
+  if ('error' in wiki) errors.wikiFolder = wiki.error
+
   if (Object.keys(errors).length > 0) {
     return Object.keys(errorRoles).length > 0
       ? { ok: false, errors, warnings, errorRoles }
@@ -196,7 +203,8 @@ export function checkSettings(
       roleEfforts,
       rolesOn,
       roleSkills,
-      gates: gateSwitches(input.gates)
+      gates: gateSwitches(input.gates),
+      wikiFolder: 'folder' in wiki ? wiki.folder : ''
     }
   }
 }

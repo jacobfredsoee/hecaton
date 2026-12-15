@@ -15,7 +15,7 @@ import { WorkspaceNotTrustedError } from '../sessions/runner'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
-import { skillsParagraph } from '../roles/render'
+import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairStore } from './record'
@@ -97,7 +97,8 @@ beforeEach(async () => {
     roleEfforts: {},
     rolesOn: {},
     roleSkills: {},
-    gates: { ...ALL_GATES_ON }
+    gates: { ...ALL_GATES_ON },
+    wikiFolder: 'docs/wiki'
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -1998,6 +1999,100 @@ describe("PairService: a project's more skills for a role (#196)", () => {
     })
     expect(runner.started.at(-1)?.name).toBe('hecaton-p-3-worker')
     expect(skillsIn('worker-1')).toEqual([...own('worker'), 'tdd'])
+  })
+})
+
+describe("PairService: the wiki in a team's briefs (#214)", () => {
+  const OTHER = {
+    path: '/code/other',
+    folder: 'other',
+    owner: 'o',
+    name: 'other',
+    defaultBranch: 'main'
+  }
+  /** The wiki indexes that are there, by full path. */
+  let there: (path: string) => boolean
+  /** The paths the service asked about. */
+  let asked: string[]
+
+  beforeEach(() => {
+    there = () => false
+    asked = []
+    service = followed(
+      new PairService({
+        ...serviceOptions,
+        // A project of two repos: the issue's, and another.
+        project: () => ({ baseFolder: base.path, repos: [repo, OTHER], settings }),
+        fileExists: async (path) => {
+          asked.push(path)
+          return there(path)
+        }
+      }),
+      eventCache
+    )
+  })
+
+  const brief = (agent: string): string =>
+    readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
+  const checkout = async (): Promise<string> => (await service.records('p'))[0]?.slot?.path ?? ''
+
+  it("names the index in the team's checkout for the issue's repo, and in its own folder for another", async () => {
+    there = (path) => path.endsWith('/docs/wiki/index.md')
+    await service.start('p', 'o/app#3')
+    const slot = await checkout()
+    expect(slot).not.toBe(repo.path)
+    expect(asked).toEqual([join(slot, 'docs/wiki/index.md'), '/code/other/docs/wiki/index.md'])
+    expect(brief('worker-1')).toContain(
+      `\n\n${wikiParagraph([
+        { repo: 'o/app', path: join(slot, 'docs/wiki/index.md') },
+        { repo: 'o/other', path: '/code/other/docs/wiki/index.md' }
+      ])}\n\n## Skills\n`
+    )
+  })
+
+  it('says nothing about a wiki when no repo has one', async () => {
+    await service.start('p', 'o/app#3')
+    expect(asked).toHaveLength(2)
+    expect(brief('worker-1')).not.toMatch(/wiki/i)
+  })
+
+  it('names only the indexes that are there, in the wiki folder of the settings', async () => {
+    settings.wikiFolder = 'notes/kb'
+    there = (path) => path === '/code/other/notes/kb/index.md'
+    await service.start('p', 'o/app#3')
+    expect(asked).toEqual([
+      join(await checkout(), 'notes/kb/index.md'),
+      '/code/other/notes/kb/index.md'
+    ])
+    expect(brief('worker-1')).toContain(
+      wikiParagraph([{ repo: 'o/other', path: '/code/other/notes/kb/index.md' }]) ?? ''
+    )
+  })
+
+  it('gives the reviewer the paragraph too, and an agent started again the wiki as it is then', async () => {
+    there = (path) => path.endsWith('/docs/wiki/index.md') && path.startsWith('/code/other')
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    const other = wikiParagraph([{ repo: 'o/other', path: '/code/other/docs/wiki/index.md' }])
+    expect(brief('reviewer-1')).toContain(other ?? '')
+
+    // The issue's repo gets a wiki in the checkout; the worker is removed and started again.
+    const slot = await checkout()
+    there = (path) => path.endsWith('/docs/wiki/index.md')
+    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    await runner.remove(worker)
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
+      restarted: true,
+      how: 'started'
+    })
+    expect(brief('worker-1')).toContain(
+      wikiParagraph([
+        { repo: 'o/app', path: join(slot, 'docs/wiki/index.md') },
+        { repo: 'o/other', path: '/code/other/docs/wiki/index.md' }
+      ]) ?? ''
+    )
   })
 })
 

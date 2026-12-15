@@ -74,10 +74,11 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
 
     // The roles of the path first, in the order they run, then yours.
     const switches = roles.getByRole('switch')
-    await expect(switches).toHaveCount(3)
+    await expect(switches).toHaveCount(4)
     expect(await switches.evaluateAll((inputs) => inputs.map((input) => input.id))).toEqual([
       'setting-on-worker',
       'setting-on-reviewer',
+      'setting-on-librarian',
       'setting-on-researcher'
     ])
 
@@ -98,6 +99,12 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeChecked()
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeEnabled()
     await expect(reviewer).not.toContainText('Cannot be switched off yet.')
+
+    // Built in, and off until you switch it on (#214).
+    const librarian = roles.getByRole('group', { name: 'Librarian', exact: true })
+    await expect(librarian).toContainText('Built-in')
+    await expect(librarian.getByRole('switch', { name: 'Librarian' })).not.toBeChecked()
+    await expect(librarian.getByRole('switch', { name: 'Librarian' })).toBeEnabled()
 
     const yours = roles.getByRole('group', { name: 'Researcher', exact: true })
     await expect(yours).toContainText('Yours')

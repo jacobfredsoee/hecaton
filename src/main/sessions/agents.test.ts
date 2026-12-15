@@ -5,7 +5,7 @@ import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { parseRoleFile } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
-import { skillsParagraph } from '../roles/render'
+import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
@@ -891,6 +891,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     return [
       role(readFileSync(join(ROLES_DIR, 'worker.md'), 'utf8'), 'worker.md', 'built-in'),
       role(readFileSync(join(ROLES_DIR, 'reviewer.md'), 'utf8'), 'reviewer.md', 'built-in'),
+      role(readFileSync(join(ROLES_DIR, 'librarian.md'), 'utf8'), 'librarian.md', 'built-in'),
       // Made up: a built-in role at a step that is off by default.
       role(
         '---\nname: scout\ntitle: Scout\ndescription: Looks ahead.\nstep: before\nedits-files: false\napproval-counts: false\n---\nScout {{issue}}.\n',
@@ -906,7 +907,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     ]
   }
 
-  function barSetup() {
+  function barSetup(fileExists?: (path: string) => Promise<boolean>) {
     const runner = new FakeSessionRunner()
     const pty = fakePtySpawner()
     const folder = tempFolder('hecaton-bar-roles-')
@@ -917,7 +918,10 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       name: 'App',
       baseFolder: '/code/app',
       repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
-      settings: { rolesOn: {} as Record<string, boolean> }
+      settings: { rolesOn: {} as Record<string, boolean> } as {
+        rolesOn: Record<string, boolean>
+        wikiFolder?: string
+      }
     }
     const service = new AgentService({
       runner,
@@ -933,7 +937,8 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
         roles: () => ({ roles: library() }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
         skillsDir: SKILLS_DIR
-      }
+      },
+      ...(fileExists ? { fileExists } : {})
     })
     holder.service = service
     const brief = (name: string) =>
@@ -1028,6 +1033,64 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       await service.newRoleAgent('app', 'triage')
       expect(brief('hecaton-app-triage-1')).toBe(
         'You sort issues for App in /code/app: o/web at /code/app/web.\n'
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts the librarian read-only, with the wiki skill, once the project has it on (#214)', async () => {
+    const { folder, service, project, brief } = barSetup()
+    try {
+      await expect(service.newRoleAgent('app', 'librarian')).rejects.toThrow(RoleRefusedError)
+      project.settings.rolesOn.librarian = true
+      await service.newRoleAgent('app', 'librarian')
+      const text = brief('hecaton-app-librarian-1')
+      expect(text).toContain('# You are the Librarian')
+      expect(text).toContain(
+        'Your role is the Librarian: Keeps the wiki. Files what the issue taught.'
+      )
+      expect(text).toContain(
+        '## Changing files\n\nYou are here to answer questions. Change no files, and do not commit or push.'
+      )
+      expect(text).not.toContain('You may change files')
+      expect(text.endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}\n`)).toBe(true)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("points the brief at each repo's wiki index in the repo's own folder, when it is there (#214)", async () => {
+    const asked: string[] = []
+    let there = new Set<string>()
+    const { folder, service, project, brief } = barSetup(async (path) => {
+      asked.push(path)
+      return there.has(path)
+    })
+    try {
+      project.repos.push({ owner: 'o', name: 'api', path: '/code/app/api' })
+      await service.newRoleAgent('app', 'worker')
+      expect(asked).toEqual([
+        '/code/app/web/docs/wiki/index.md',
+        '/code/app/api/docs/wiki/index.md'
+      ])
+      expect(brief('hecaton-app-worker-1')).not.toContain('## Wiki')
+
+      there = new Set(['/code/app/api/docs/wiki/index.md'])
+      await service.newRoleAgent('app', 'worker')
+      expect(brief('hecaton-app-worker-2')).toContain(
+        `\n\n${wikiParagraph([{ repo: 'o/api', path: '/code/app/api/docs/wiki/index.md' }])}\n\n## Skills\n`
+      )
+
+      // The folder of the project's settings, and for a role of yours too.
+      project.settings.wikiFolder = 'kb'
+      project.settings.rolesOn.triage = true
+      there = new Set(['/code/app/web/kb/index.md'])
+      await service.newRoleAgent('app', 'triage')
+      expect(brief('hecaton-app-triage-1')).toBe(
+        `You sort issues for App in /code/app: o/web at /code/app/web; o/api at /code/app/api.\n\n${wikiParagraph([{ repo: 'o/web', path: '/code/app/web/kb/index.md' }])}\n`
       )
       service.stop()
     } finally {

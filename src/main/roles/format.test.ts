@@ -37,6 +37,7 @@ describe('parseRoleFile', () => {
         description: 'Reviews the pull request and gives a verdict',
         step: 'review',
         editsFiles: false,
+        readOnlyFromBar: false,
         approvalCounts: true,
         skills: [],
         model: null,
@@ -56,7 +57,9 @@ describe('parseRoleFile', () => {
     ['edits-files', 'true', { editsFiles: true }],
     ['edits-files', 'false', { editsFiles: false }],
     ['approval-counts', 'true', { approvalCounts: true }],
-    ['approval-counts', 'false', { approvalCounts: false }]
+    ['approval-counts', 'false', { approvalCounts: false }],
+    ['read-only-from-bar', 'true', { readOnlyFromBar: true }],
+    ['read-only-from-bar', 'false', { readOnlyFromBar: false }]
   ])('accepts %s: %s', (key, value, expected) => {
     const result = parseRoleFile(file({ [key]: value }), 'r.md')
     expect(result).toMatchObject({ ok: true, role: expected })
@@ -69,6 +72,9 @@ describe('parseRoleFile', () => {
     ['step', '[build, review]', '"step" is one step, not a list.'],
     ['edits-files', 'yes', '"edits-files" must be true or false, not "yes".'],
     ['approval-counts', '1', '"approval-counts" must be true or false, not "1".'],
+    ['read-only-from-bar', 'yes', '"read-only-from-bar" must be true or false, not "yes".'],
+    ['read-only-from-bar', 'True', '"read-only-from-bar" must be true or false, not "True".'],
+    ['read-only-from-bar', '', '"read-only-from-bar" needs a value.'],
     ['name', 'Reviewer', '"name" must be lower-case letters, digits and dashes, not "Reviewer".'],
     [
       'name',
@@ -90,6 +96,13 @@ describe('parseRoleFile', () => {
       expect(error(file({ [key]: undefined }))).toBe(`reviewer.md: The fact "${key}" is missing.`)
     }
   )
+
+  it('reads a file without read-only-from-bar as a role that is not read-only from the bar (#214)', () => {
+    expect(parseRoleFile(file(), 'r.md')).toMatchObject({
+      ok: true,
+      role: { readOnlyFromBar: false }
+    })
+  })
 
   it("reads a file with no step as a role in no issue's path", () => {
     expect(parseRoleFile(file({ step: undefined }), 'r.md')).toMatchObject({
@@ -147,7 +160,7 @@ describe('parseRoleFile', () => {
 
   it('catches an unknown fact, such as a typo', () => {
     expect(error(file({ 'approval-count': 'true' }))).toBe(
-      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, step, edits-files, approval-counts, skills, model, effort.'
+      'reviewer.md: Unknown fact "approval-count". The facts are: name, title, description, step, edits-files, read-only-from-bar, approval-counts, skills, model, effort.'
     )
   })
 

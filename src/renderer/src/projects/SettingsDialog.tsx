@@ -3,13 +3,14 @@ import { whoApproves } from '../../../shared/approval'
 import type { Effort } from '../../../shared/effort'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
-import type {
-  GateSwitches,
-  InvalidRoleFile,
-  MergeMethod,
-  ProjectSettings,
-  RoleRow,
-  SettingsField
+import {
+  DEFAULT_WIKI_FOLDER,
+  type GateSwitches,
+  type InvalidRoleFile,
+  type MergeMethod,
+  type ProjectSettings,
+  type RoleRow,
+  type SettingsField
 } from '../../../shared/projects'
 
 interface SettingsDialogProps {
@@ -35,6 +36,8 @@ interface Form {
   roleSkills: Record<string, string>
   /** Whether each merge gate is on (#197). */
   gates: GateSwitches
+  /** The folder inside each repo where it keeps its wiki (#214). */
+  wikiFolder: string
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -63,6 +66,10 @@ const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] 
   }
 ]
 
+/** Under the Wiki folder field (#214). */
+const WIKI_FOLDER_HELP =
+  'Where each repo keeps its wiki. The librarian writes here, and every agent reads it.'
+
 /** Under Auto-merge by default when a new team's approval would be your click on Merge (#197). */
 const AUTO_MERGE_NOT_OFFERED =
   'Not offered: no role in this project gives approvals, so your click on Merge is the approval. Switch the Approved gate off to let pull requests merge by themselves.'
@@ -83,7 +90,8 @@ function toForm(settings: ProjectSettings): Form {
     roleSkills: Object.fromEntries(
       Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
     ),
-    gates: { ...settings.gates }
+    gates: { ...settings.gates },
+    wikiFolder: settings.wikiFolder
   }
 }
 
@@ -117,7 +125,8 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     roleSkills: Object.fromEntries(
       Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
     ),
-    gates: form.gates
+    gates: form.gates,
+    wikiFolder: form.wikiFolder.trim()
   }
 }
 
@@ -329,6 +338,23 @@ export function SettingsDialog({
                 value={form.maxRounds}
                 onChange={(event) => update('maxRounds', event.target.value)}
               />
+            )}
+            {field(
+              'wikiFolder',
+              'Wiki folder',
+              <>
+                <input
+                  id="setting-wikiFolder"
+                  value={form.wikiFolder}
+                  placeholder={DEFAULT_WIKI_FOLDER}
+                  aria-invalid={errors.wikiFolder !== undefined}
+                  aria-describedby={`setting-wikiFolder-note${errors.wikiFolder !== undefined ? ' setting-wikiFolder-message' : ''}`}
+                  onChange={(event) => update('wikiFolder', event.target.value)}
+                />
+                <p className="settings-field-note" id="setting-wikiFolder-note">
+                  {WIKI_FOLDER_HELP}
+                </p>
+              </>
             )}
             <fieldset className="settings-gates" aria-describedby="settings-gates-note">
               <legend>Merge gates</legend>

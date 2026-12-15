@@ -68,7 +68,8 @@ describe('loadRoles', () => {
     ],
     [{ name: 'worker' }, '"worker" is the name of a built-in role. Choose another name.'],
     [{ name: 'chat' }, '"chat" is reserved. Choose another name.'],
-    [{ name: 'talk' }, '"talk" is reserved. Choose another name.']
+    [{ name: 'talk' }, '"talk" is reserved. Choose another name.'],
+    [{ 'read-only-from-bar': 'yes' }, '"read-only-from-bar" must be true or false, not "yes".']
   ])('lists your role with %j as invalid, with the reason', async (facts, reason) => {
     writeFileSync(join(builtIn, 'worker.md'), worker)
     writeFileSync(join(yours, 'mine.md'), role(facts))
@@ -91,6 +92,20 @@ describe('loadRoles', () => {
       { name: 'planner', step: null, source: 'yours' }
     ])
   })
+
+  it.each(['true', 'false'])(
+    'loads your role with read-only-from-bar: %s (#214)',
+    async (value) => {
+      writeFileSync(join(builtIn, 'worker.md'), worker)
+      writeFileSync(join(yours, 'planner.md'), role({ 'read-only-from-bar': value }))
+      const { roles, invalid } = await loadRoles(builtIn, yours)
+      expect(invalid).toEqual([])
+      expect(roles).toMatchObject([
+        { name: 'worker', readOnlyFromBar: false },
+        { name: 'planner', readOnlyFromBar: value === 'true', source: 'yours' }
+      ])
+    }
+  )
 
   it('lists a file that does not parse, and a second role with the same name', async () => {
     writeFileSync(join(yours, 'a.md'), role({}))

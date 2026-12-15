@@ -107,7 +107,9 @@ const settingsArg = z.strictObject({
       blockers: z.boolean().default(true),
       mainHealthy: z.boolean().default(true)
     })
-    .prefault({})
+    .prefault({}),
+  // Settings sent without it keep the default folder (#214): empty is the default.
+  wikiFolder: z.string().max(1000).default('')
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {

@@ -25,10 +25,11 @@ import { repoPart } from '../pairs/naming'
 import type { Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
 import { barStartRefusal } from '../projects/roles'
-import { barBrief, barEditsFiles } from '../roles/bar-brief'
+import { barBrief, barFiles } from '../roles/bar-brief'
 import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { roleStartOptions } from '../roles/skills'
+import { findWikiIndexes, wikiFolderOf, wikiIndexPaths } from '../roles/wiki'
 import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
@@ -138,6 +139,8 @@ export interface AgentProject {
     roleEfforts?: Readonly<Record<string, Effort>>
     roleSkills?: Readonly<Record<string, readonly string[]>>
     rolesOn?: Readonly<Record<string, boolean>>
+    /** The folder each repo keeps its wiki in (#214). Left out: the default. */
+    wikiFolder?: string
   }
 }
 
@@ -236,6 +239,8 @@ export interface AgentServiceOptions {
   runningModel?(conversationId: string): { id: string; displayName: string } | null
   /** The effort a session is really running at, by its full session id, from its status line (#103). */
   runningEffort?(conversationId: string): string | null
+  /** Whether a file is there: a repo's wiki index (#214). Tests fake it. */
+  fileExists?(path: string): Promise<boolean>
   /** Restarts a pair's agent on another model or effort, in the pair's own run (#39, #103). */
   restartPairAgentOnModel?(
     projectId: string,
@@ -597,6 +602,14 @@ export class AgentService {
         const repos = (project.repos ?? []).map(
           (repo) => `${repo.owner}/${repo.name} at ${repo.path}`
         )
+        // With no issue, each repo's wiki is looked for in the repo's own folder (#214).
+        const wiki = await findWikiIndexes(
+          wikiIndexPaths({
+            repos: project.repos ?? [],
+            wikiFolder: wikiFolderOf(project.settings)
+          }),
+          this.options.fileExists ?? fileExists
+        )
         const brief = barBrief(
           role,
           {
@@ -605,7 +618,7 @@ export class AgentService {
             repos: repos.length > 0 ? repos.join('; ') : 'none'
           },
           // Its own skills, then the project's more skills for it (#196).
-          { editsFiles: barEditsFiles(role), skills: chooseSkills(role, project.settings) }
+          { files: barFiles(role), skills: chooseSkills(role, project.settings), wiki }
         )
         const briefFile = library.briefFile(projectId, name)
         await writeBrief(briefFile, brief)
@@ -1493,6 +1506,13 @@ function askAgain(waiting: TrustWaiting): string {
 /** A model and effort as an error message names them: "opus, high effort". */
 function describeChoice({ model, effort }: ModelAndEffort): string {
   return `${model ?? 'your default model'}, ${effort ? `${effort} effort` : 'your default effort'}`
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
 }
 
 function escape(text: string): string {

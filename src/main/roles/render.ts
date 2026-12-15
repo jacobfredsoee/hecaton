@@ -4,6 +4,7 @@
 // block of its own.
 
 import { PLACEHOLDER, type RoleFile } from './format'
+import type { WikiIndex } from './wiki'
 
 export class MissingValuesError extends Error {
   constructor(
@@ -22,12 +23,14 @@ export class MissingValuesError extends Error {
  * gap. Takes a role file, or a brief the app builds the same way (#201).
  * `skills` is what the role uses in this project, from `chooseSkills`
  * (#196): the role's own, then the project's more skills. With any, the brief
- * ends with the skills paragraph.
+ * ends with the skills paragraph. `wiki` is the wiki indexes found in the
+ * project's repos (#214): with any, the Wiki paragraph comes before it.
  */
 export function renderBrief(
   role: Pick<RoleFile, 'name' | 'brief' | 'placeholders'>,
   values: Readonly<Record<string, string>>,
-  skills: readonly string[]
+  skills: readonly string[],
+  wiki: readonly WikiIndex[] = []
 ): string {
   const missing = role.placeholders.filter((name) => !Object.hasOwn(values, name))
   if (missing.length > 0) throw new MissingValuesError(role.name, missing)
@@ -40,7 +43,8 @@ export function renderBrief(
     return atLineStart && /^([#>*+=|~`-]|\d+[.)])/.test(value) ? `\\${value}` : value
   })
 
-  return skills.length > 0 ? `${filled}\n\n${skillsParagraph(skills)}` : filled
+  const paragraphs = [wikiParagraph(wiki), skills.length > 0 ? skillsParagraph(skills) : null]
+  return [filled, ...paragraphs.filter((paragraph) => paragraph !== null)].join('\n\n')
 }
 
 /** The standard paragraph for a role that uses skills. */
@@ -50,6 +54,23 @@ export function skillsParagraph(skills: readonly string[]): string {
     '',
     `This role uses these Claude Code skills: ${skills.map((skill) => `\`${skill}\``).join(', ')}.`,
     'Load each of them with the Skill tool before you start, and follow them where they apply.'
+  ].join('\n')
+}
+
+/**
+ * The Wiki paragraph (#214): read the index first, then the indexes found,
+ * each by its full path with its repo's name. Null when none was found: the
+ * brief then says nothing about a wiki. The paths come from the project's
+ * registry and its settings, each as one line of plain text.
+ */
+export function wikiParagraph(indexes: readonly WikiIndex[]): string | null {
+  if (indexes.length === 0) return null
+  return [
+    '## Wiki',
+    '',
+    'This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.',
+    '',
+    ...indexes.map((index) => `- ${asData(index.repo)}: \`${asData(index.path)}\``)
   ].join('\n')
 }
 

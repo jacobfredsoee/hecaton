@@ -20,6 +20,11 @@ export interface RoleFacts {
   /** The step of an issue's path the role works at. Null for none: you start it by hand. */
   step: Step | null
   editsFiles: boolean
+  /**
+   * Whether the role is read-only when started from the agent bar, whatever
+   * `editsFiles` says (#214). On an issue, `editsFiles` holds. Left out: false.
+   */
+  readOnlyFromBar: boolean
   approvalCounts: boolean
   skills: string[]
   /** The model it runs on: an alias or a full name. Null for your Claude Code default (#39). */
@@ -55,6 +60,7 @@ type FactKey =
   | 'description'
   | 'step'
   | 'edits-files'
+  | 'read-only-from-bar'
   | 'approval-counts'
   | 'skills'
   | 'model'
@@ -73,6 +79,7 @@ const ALL_FACTS: readonly FactKey[] = [
   'description',
   'step',
   'edits-files',
+  'read-only-from-bar',
   'approval-counts',
   'skills',
   'model',
@@ -160,7 +167,9 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
   const description = text_('description')
   const editsFiles = flag('edits-files')
   const approvalCounts = flag('approval-counts')
-  for (const value of [name, title, description, editsFiles, approvalCounts]) {
+  // An optional flag (#214): left out, it is false.
+  const readOnlyFromBar = raw.has('read-only-from-bar') ? flag('read-only-from-bar') : false
+  for (const value of [name, title, description, editsFiles, approvalCounts, readOnlyFromBar]) {
     if (typeof value === 'object') return fail(value.error)
   }
   if (!ROLE_NAME.test(name as string)) {
@@ -220,6 +229,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
       description: description as string,
       step: step ?? null,
       editsFiles: editsFiles as boolean,
+      readOnlyFromBar: readOnlyFromBar as boolean,
       approvalCounts: approvalCounts as boolean,
       skills: [...new Set(skillsValue)],
       model: modelValue === undefined ? null : modelValue.trim(),

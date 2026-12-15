@@ -70,6 +70,9 @@ export const ALL_GATES_ON: Readonly<GateSwitches> = {
   mainHealthy: true
 }
 
+/** Where each repo of a project keeps its wiki, inside the repo, when nothing else is saved (#214). */
+export const DEFAULT_WIKI_FOLDER = 'docs/wiki'
+
 /** A project's settings: design section 6. */
 export interface ProjectSettings {
   pairsAtOnce: number
@@ -108,6 +111,11 @@ export interface ProjectSettings {
   roleSkills: Record<string, string[]>
   /** Whether each merge gate is on in this project (#197). All on by default. */
   gates: GateSwitches
+  /**
+   * The folder inside each repo of the project where it keeps its wiki
+   * (#214), the same for all of them. `docs/wiki` by default.
+   */
+  wikiFolder: string
 }
 
 /** Where a role comes from: shipped with the app, or a file in your roles folder. */

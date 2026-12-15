@@ -13,6 +13,7 @@ function role(brief: string, skills: string[] = []): RoleFile {
     description: 'Implements the issue',
     step: 'build',
     editsFiles: true,
+    readOnlyFromBar: false,
     approvalCounts: false,
     skills,
     model: null,

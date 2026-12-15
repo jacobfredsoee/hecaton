@@ -14,8 +14,11 @@ import {
   type PairBriefContext,
   type VerdictMode
 } from './builtin'
+import { teamRoles } from '../pairs/assignment'
+import { barBrief, barFiles } from './bar-brief'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
+import { readShippedSkills, shippedSkillName } from './skills'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
 const SKILLS = resolve(__dirname, '..', '..', '..', 'resources', 'skills')
@@ -76,18 +79,29 @@ const reviewerContext: PairBriefContext = {
 describe('the built-in roles', () => {
   it('pass the role validator, with the facts design section 13 gives them', () => {
     expect(
-      roles.map(({ name, step, editsFiles, approvalCounts, skills }) => ({
+      roles.map(({ name, step, editsFiles, readOnlyFromBar, approvalCounts, skills }) => ({
         name,
         step,
         editsFiles,
+        readOnlyFromBar,
         approvalCounts,
         skills
       }))
     ).toEqual([
+      // #214: it changes the wiki and the docs, and only answers from the agent bar.
+      {
+        name: 'librarian',
+        step: 'after',
+        editsFiles: true,
+        readOnlyFromBar: true,
+        approvalCounts: false,
+        skills: ['hecaton:wiki']
+      },
       {
         name: 'reviewer',
         step: 'review',
         editsFiles: false,
+        readOnlyFromBar: false,
         approvalCounts: true,
         skills: ['hecaton:reviewing']
       },
@@ -95,14 +109,22 @@ describe('the built-in roles', () => {
         name: 'worker',
         step: 'build',
         editsFiles: true,
+        readOnlyFromBar: false,
         approvalCounts: false,
         skills: ['hecaton:implementing']
       }
     ])
   })
 
+  it('name only skills that ship with the app', async () => {
+    const shipped = await readShippedSkills(SKILLS)
+    for (const { skills } of roles) {
+      for (const skill of skills) expect(shipped).toContain(shippedSkillName(skill))
+    }
+  })
+
   it('no longer have the retired facts belongs-to and started-by (#194)', () => {
-    for (const file of ['worker.md', 'reviewer.md']) {
+    for (const file of ['worker.md', 'reviewer.md', 'librarian.md']) {
       expect(readFileSync(join(ROLES, file), 'utf8')).not.toMatch(/^(belongs-to|started-by):/m)
     }
   })
@@ -253,6 +275,128 @@ describe('the reviewer brief', () => {
     )
     expect(step3).toContain('under the heading "Debt and nits", and let them go. No issue.')
     expect(step3).toContain('under the heading "Also closes", as fixed or as obsolete')
+  })
+})
+
+// #214: the librarian's brief has its first part; #217 adds the steps and the reports.
+describe('the librarian', () => {
+  const brief = (): string =>
+    renderBrief(role('librarian'), workerValues(reviewed), role('librarian').skills)
+
+  it('has a title and a description', () => {
+    expect(role('librarian').title).toBe('Librarian')
+    expect(role('librarian').description).toBe('Keeps the wiki. Files what the issue taught.')
+  })
+
+  it('fills in every placeholder', () => {
+    expect(brief()).toMatchSnapshot()
+  })
+
+  it('says what it may change, and that it follows the wiki skill', () => {
+    const flat = brief().replace(/\s+/g, ' ')
+    expect(flat).toContain('The wiki: its index, its glossary and its pages.')
+    expect(flat).toContain('The other docs in the repo that the change made false')
+    expect(flat).toContain('A rule in `CLAUDE.md`, only when the pull request made it false.')
+    expect(flat).toContain("never touch Claude's memory")
+    expect(flat).toContain('Keep the wiki the way the `hecaton:wiki` skill says.')
+    expect(brief().endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}`)).toBe(true)
+  })
+
+  it('is told to change no files when it is started from the agent bar', () => {
+    const librarian = role('librarian')
+    const bar = barBrief(
+      librarian,
+      { project: 'memini', baseFolder: '/Users/me/code/memini', repos: 'none' },
+      { files: barFiles(librarian), skills: librarian.skills }
+    )
+    expect(bar).toContain(
+      'You are here to answer questions. Change no files, and do not commit or push.'
+    )
+    expect(bar).not.toContain('You may change files')
+    expect(bar.endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}`)).toBe(true)
+  })
+
+  it("leaves an issue's team as it is when it is switched on: its step is not run yet", () => {
+    const team = (rolesOn: Record<string, boolean>) =>
+      teamRoles(roles, rolesOn).map(({ name }) => name)
+    expect(team({ librarian: true })).toEqual(team({}))
+    expect(team({ librarian: true })).toEqual(['worker', 'reviewer'])
+    expect(team({ librarian: true, reviewer: false })).toEqual(['worker'])
+  })
+})
+
+// #214: how a wiki is kept. It holds the craft and names nothing of the app.
+describe('the wiki skill', () => {
+  const text = readFileSync(join(SKILLS, 'wiki', 'SKILL.md'), 'utf8')
+  const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
+  const flat = body.replace(/\s+/g, ' ')
+
+  it('has a name and a description', () => {
+    expect(facts).toMatch(/^name: wiki$/m)
+    expect(facts).toMatch(/^description: \S.{40,}$/m)
+  })
+
+  it('holds no placeholder, no command of the app and no marker', () => {
+    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
+    expect(text).not.toMatch(/report\.cjs|--token|needs-you|<!--/)
+    // It would work in a repo that has never heard of the app.
+    expect(text).not.toMatch(/hecaton/i)
+  })
+
+  it('has the seven parts, in order', () => {
+    const outside = body.replace(/^\s*```[\s\S]*?^\s*```$/gm, '')
+    expect([...outside.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
+      'What goes where',
+      'The shape',
+      'The rules that keep it small and true',
+      'How it starts',
+      'Known debt',
+      'Several repos',
+      'Answering a question'
+    ])
+  })
+
+  it("gives a page's three frontmatter keys and its six headings, spelled exactly", () => {
+    const page = /^\s*```markdown\n([\s\S]*?)^\s*```$/m.exec(body)?.[1] ?? ''
+    const [, frontmatter = ''] = /^\s*---\n([\s\S]*?)\n\s*---$/m.exec(page) ?? []
+    expect(frontmatter.split('\n').map((line) => line.trim().split(':')[0])).toEqual([
+      'title',
+      'summary',
+      'updated'
+    ])
+    expect([...page.matchAll(/^\s*## (.+)$/gm)].map((match) => match[1])).toEqual([
+      'What it does',
+      'Where the code is',
+      'How it works',
+      'Decisions',
+      'Gotchas',
+      'Known debt'
+    ])
+    expect(flat).toContain('A heading with nothing under it says "Nothing yet."')
+  })
+
+  it('holds the rules of the roles round', () => {
+    for (const rule of [
+      '`index.md` is the map: one line per page, such as `- [[merge-gates]]: what holds a merge back, and why`.',
+      '`- 2026-12-14 (#123): <decision and why>. Ruled out: <what, and why>.`',
+      "`glossary.md` holds the project's words: one term for one thing.",
+      'Pages link to each other as `[[page]]`, by file name without `.md`.',
+      'No changelog, and no page per issue',
+      'Rewrite, do not append.',
+      'One fact has one place. Other pages link to it.',
+      'Check every page you touch against the code. Correct or remove what is no longer true.',
+      'Split a page that grows past about 200 lines',
+      'Add the one line to `CLAUDE.md` that points at the index.',
+      'Do not move a large existing document into the wiki.',
+      "Claude's memory: never touch it.",
+      'Remove the note when the issue that fixes it is merged.',
+      'Read all of them',
+      'Write only in the repo of your issue.',
+      'Change nothing.',
+      'file a small documentation issue that names the page and the fact.'
+    ]) {
+      expect(flat).toContain(rule)
+    }
   })
 })
 

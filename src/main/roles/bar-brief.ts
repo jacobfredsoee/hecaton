@@ -11,6 +11,7 @@
 
 import { PLACEHOLDER, type RoleFacts, type RoleFile } from './format'
 import { renderBrief } from './render'
+import type { WikiIndex } from './wiki'
 
 /** What the brief of an agent started from the bar says about its project. */
 export interface BarBriefProject {
@@ -24,30 +25,47 @@ export interface BarBriefProject {
 
 /**
  * What the app works out for an agent started from the bar, and gives the
- * brief as it is: whether it may change files (`barEditsFiles`), and the
- * skills the role uses in this project (`chooseSkills`, #196): its own, then
- * the project's more skills.
+ * brief as it is: what it may do with files (`barFiles`), the skills the
+ * role uses in this project (`chooseSkills`, #196): its own, then the
+ * project's more skills, and the wiki indexes found in the project's repos
+ * (#214).
  */
 export interface BarBriefFacts {
-  editsFiles: boolean
+  files: BarFiles
   skills: readonly string[]
+  wiki?: readonly WikiIndex[]
 }
 
 /**
- * Whether an agent of this role started from the bar may change files: the
- * role's `edits-files`. Stated in the brief, not enforced by the app. #214
- * adds the one exception, a librarian started from the bar, as a role fact of
- * its own, and changes only this.
+ * What an agent started from the bar may do with files: change them, not
+ * change them, or nothing but answer questions (#214).
  */
-export function barEditsFiles(role: Pick<RoleFacts, 'editsFiles'>): boolean {
-  return role.editsFiles
+export type BarFiles = 'may-change' | 'may-not-change' | 'read-only'
+
+/**
+ * What an agent of this role started from the bar may do with files: its
+ * `edits-files`, unless the role is read-only from the bar
+ * (`read-only-from-bar`, #214), as the librarian is. The rule reads the
+ * facts, never the role's name. Stated in the brief, not enforced by the app.
+ */
+export function barFiles(role: Pick<RoleFacts, 'editsFiles' | 'readOnlyFromBar'>): BarFiles {
+  if (role.readOnlyFromBar) return 'read-only'
+  return role.editsFiles ? 'may-change' : 'may-not-change'
 }
 
 /** The sentence about changing files, for a brief the app builds. */
-const MAY_CHANGE_FILES =
-  'You may change files in the project when what you are asked needs it. Say what you changed.'
-const MAY_NOT_CHANGE_FILES =
-  'You may not change files. Read the code, run commands that change nothing, and answer. When something should change, say what you would change instead of changing it.'
+const FILES_SENTENCE: Readonly<Record<BarFiles, string>> = {
+  'may-change':
+    'You may change files in the project when what you are asked needs it. Say what you changed.',
+  'may-not-change':
+    'You may not change files. Read the code, run commands that change nothing, and answer. When something should change, say what you would change instead of changing it.',
+  'read-only': 'You are here to answer questions. Change no files, and do not commit or push.'
+}
+
+/** What a role read-only from the bar is told when it starts on its own brief (#214). */
+function readOnlyParagraph(): string {
+  return ['## Changing files', '', FILES_SENTENCE['read-only']].join('\n')
+}
 
 /**
  * The brief the app builds for a role with a step (#201), as a role's brief
@@ -55,7 +73,7 @@ const MAY_NOT_CHANGE_FILES =
  * facts go in through `renderBrief`, each as one line of plain text, so a
  * title cannot start a heading of its own.
  */
-function builtTemplate(editsFiles: boolean): string {
+function builtTemplate(files: BarFiles): string {
   return [
     '# You are the {{title}}',
     '',
@@ -69,38 +87,46 @@ function builtTemplate(editsFiles: boolean): string {
     '',
     '## Changing files',
     '',
-    editsFiles ? MAY_CHANGE_FILES : MAY_NOT_CHANGE_FILES
+    FILES_SENTENCE[files]
   ].join('\n')
 }
 
 /**
  * The brief the app builds for a role with a step, started from the bar:
  * its title and description, that there is no issue and no path, the
- * project's name, base folder and repos, whether it may change files, and the
- * Skills paragraph for the skills the role uses in this project. Nothing of
- * the role file's own brief is used.
+ * project's name, base folder and repos, what it may do with files, the Wiki
+ * paragraph when a wiki was found (#214), and the Skills paragraph for the
+ * skills the role uses in this project. Nothing of the role file's own brief
+ * is used.
  */
 export function builtBarBrief(
   role: Pick<RoleFacts, 'name' | 'title' | 'description'>,
   project: BarBriefProject,
-  { editsFiles, skills }: BarBriefFacts
+  { files, skills, wiki = [] }: BarBriefFacts
 ): string {
-  const brief = builtTemplate(editsFiles)
+  const brief = builtTemplate(files)
   const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
   return renderBrief(
     { name: role.name, brief, placeholders },
     { ...project, title: role.title, description: role.description },
-    skills
+    skills,
+    wiki
   )
 }
 
 /**
  * The brief of an agent started from the bar: the one the app builds for a
  * role with a step, else the role's own, with `{{project}}`, `{{baseFolder}}`
- * and `{{repos}}` filled in. Either ends with the Skills paragraph for the
- * skills the role uses in this project.
+ * and `{{repos}}` filled in. A role of yours that is read-only from the bar
+ * (#214) is told so after its own brief. Either ends with the Wiki paragraph
+ * when a wiki was found, then the Skills paragraph for the skills the role
+ * uses in this project.
  */
 export function barBrief(role: RoleFile, project: BarBriefProject, facts: BarBriefFacts): string {
-  if (role.step === null) return renderBrief(role, { ...project }, facts.skills)
-  return builtBarBrief(role, project, facts)
+  if (role.step !== null) return builtBarBrief(role, project, facts)
+  const own =
+    facts.files === 'read-only'
+      ? { ...role, brief: `${role.brief}\n\n${readOnlyParagraph()}` }
+      : role
+  return renderBrief(own, { ...project }, facts.skills, facts.wiki ?? [])
 }
