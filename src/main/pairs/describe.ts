@@ -27,8 +27,8 @@ import { NO_ROUNDS, nextRounds } from './rounds'
 /**
  * How long a session may be missing from the session list after it was
  * started before it counts as gone. A session just started can take a poll or
- * two to be listed (design section 4); since the list includes stopped
- * sessions, one missing for longer was removed or has died.
+ * two to be listed (see docs/wiki/claude-code-sessions.md); since the list
+ * includes stopped sessions, one missing for longer was removed or has died.
  */
 export const UNLISTED_GRACE_MS = 45_000
 

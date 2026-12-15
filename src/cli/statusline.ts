@@ -1,7 +1,8 @@
 // hecaton-statusline: Claude Code runs it as each session's status line
-// command and pipes the session's state to it as JSON (design section 4). It
-// keeps only the subscription's rate limits and the model and effort the
-// session runs (#39, #103) for the app: they are written, with the time they were seen, to
+// command and pipes the session's state to it as JSON (see
+// docs/wiki/claude-code-status-line.md). It keeps only the subscription's rate
+// limits and the model and effort the session runs (#39, #103) for the app:
+// they are written, with the time they were seen, to
 // <dir>/<session id>.json, atomically and readable by you only. Nothing else
 // from the JSON is kept. It prints one short line and always exits 0, so a
 // status line never disturbs a session.

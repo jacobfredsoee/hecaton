@@ -111,7 +111,8 @@ through none of these: the session keeps the options it had.
 ## Gotchas
 
 - Restart on another model passes the brief file written when the agent was
-  started, since a brief is not part of the conversation (design section 4).
+  started, since a brief is not part of the conversation
+  ([[claude-code-models-and-effort]]).
   A change to the role, the project's skills or the wikis since then does not
   reach it. When the file is gone it refuses with "Its brief is missing."
 - The values are merged with the team's own first, so a caller's value of the

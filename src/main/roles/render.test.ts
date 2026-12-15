@@ -168,7 +168,7 @@ describe('renderBrief', () => {
 
   it('names a shipped skill by its name inside the session, which the Skill tool loads (#202)', () => {
     // The hand check found the app's skills named hecaton:<name> in a session,
-    // the name a role gives them (design section 4).
+    // the name a role gives them (see docs/wiki/claude-code-plugins.md).
     const skills = ['hecaton:skill-check', 'grill-me']
     const out = renderBrief(role('Brief.', skills), {}, skills)
     expect(out).toBe(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
 
-// What Claude Code 2.1.332 printed in the hand check (design section 4).
+// What Claude Code 2.1.332 printed in the hand check (see docs/wiki/claude-code-sessions.md).
 const FIRST_START = `Starting background service…
 backgrounded · 1bc2dc82 · hecaton-probe-brief
   claude agents             list sessions

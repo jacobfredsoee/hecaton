@@ -25,13 +25,13 @@ its line.
 | [1](#1-goals-and-limits) | Goals and limits, with the beta target under its Decisions | [`goals-and-limits.md`](wiki/goals-and-limits.md) | Moved (#263) |
 | [2](#2-vocabulary) | Vocabulary | [`glossary.md`](wiki/glossary.md) | Moved (#263) |
 | [3](#3-decisions) | Decisions, with the note on decision 19 | [`decisions.md`](wiki/decisions.md) | Moved (#263) |
-| [4](#4-what-is-verified-about-claude-code) | Starting, listing, attaching, stopping, resuming, names, the trust prompt, the markers, the environment | `claude-code-sessions.md` | Not moved yet (#264) |
-| 4 | The screen, typing, Shift+Enter, `/theme` and colours | `claude-code-terminal.md` | Not moved yet (#264) |
-| 4 | `--model`, `/model`, `--effort` | `claude-code-models-and-effort.md` | Not moved yet (#264) |
-| 4 | The status line and rate limits | `claude-code-status-line.md` | Not moved yet (#264) |
-| 4 | Permission modes, commands with no prompt, Read rules | `claude-code-permissions.md` | Not moved yet (#264) |
-| 4 | The app's skills as a plugin folder | `claude-code-plugins.md` | Not moved yet (#264) |
-| 4 | Not verified | Gotchas on the page each belongs to | Not moved yet (#264) |
+| [4](#4-what-is-verified-about-claude-code) | Starting, listing, attaching, stopping, resuming, names, the trust prompt, the markers, the environment | [`claude-code-sessions.md`](wiki/claude-code-sessions.md) | Moved (#264) |
+| 4 | The screen, typing, resizing, scrolling, Shift+Enter, `/theme` and the colour queries | [`claude-code-terminal.md`](wiki/claude-code-terminal.md) | Moved (#264) |
+| 4 | `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT` | [`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md) | Moved (#264) |
+| 4 | The status line command, its JSON and the rate limits | [`claude-code-status-line.md`](wiki/claude-code-status-line.md) | Moved (#264) |
+| 4 | The report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules | [`claude-code-permissions.md`](wiki/claude-code-permissions.md) | Moved (#264) |
+| 4 | The app's skills as a plugin folder | [`claude-code-plugins.md`](wiki/claude-code-plugins.md) | Moved (#264) |
+| 4 | Not verified | Gotchas on [`claude-code-sessions.md`](wiki/claude-code-sessions.md), where both belong | Moved (#264) |
 | [5](#5-architecture) | Modules and rules | `architecture.md` | Not moved yet (#265) |
 | 5, 6 | Keep awake | `keep-awake.md` | Not moved yet (#265) |
 | [6](#6-data-on-disk) | Data folders and files | `data-on-disk.md` | Not moved yet (#265) |
@@ -110,396 +110,13 @@ decision 19. The decisions keep their numbers.
 
 ## 4. What is verified about Claude Code
 
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11.
-
-**Verified**
-
-- `claude --bg --name <name> "<prompt>"` starts a background session in the
-  current folder and prints `backgrounded · <id> · <name>`. `<id>` is 8 hex
-  characters.
-- In a folder that has never been trusted it refuses and prints
-  `Workspace not trusted. Run \`claude\` in <folder> once and accept the trust
-  prompt, then retry.`
-- `claude agents --json` prints one object per session. Background sessions
-  have: `id`, `name`, `kind` (`background`), `status`, `state`, `sessionId`,
-  `pid`, `cwd`, `startedAt`, and `waitingFor` when waiting.
-  - working: `status: "busy"`
-  - finished its turn: `status: "idle"`, `state: "done"`
-  - stopped on a permission prompt: `status: "waiting"`, `state: "blocked"`,
-    `waitingFor: "permission prompt"`
-- `claude attach <id>` run inside a pseudo-terminal shows the session's screen.
-  Text written to that terminal followed by a carriage return is received as a
-  prompt and answered.
-- Killing the `claude attach` process leaves the session running.
-- `claude stop <id>` stops a session and keeps its conversation.
-  `claude rm <id>` removes it. `claude logs <id>` prints its recent terminal
-  output, escape codes included.
-- There is no command for sending text to a session from outside. Typing into
-  its terminal is the only way, and the session sees that as the user typing.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, running the
-interactive `claude` in the app's terminal pane (xterm.js 6, node-pty):
-
-- The screen draws correctly, with 16-colour, 256-colour and truecolour text.
-- Typing, Enter, arrow keys and slash commands work. A multi-line prompt works
-  with a backslash before Enter.
-- Resizing the window reflows the screen correctly.
-- The mouse wheel scrolls back through earlier output.
-- The folder trust prompt selects "No, exit" by default.
-- **Quirk:** a `claude` started by an app that was itself launched from inside
-  a Claude Code session inherits that session's markers, such as
-  `CLAUDE_CODE_CHILD_SESSION` and `CLAUDECODE`, and shows "Transcript saving is
-  off". An app started from the Dock does not have them. The app removes them
-  before it runs `claude` (section 9).
-- **The markers change between versions.** Checked on 2026-12-12 with Claude
-  Code 2.1.332: the environment inside a session held `CLAUDECODE`,
-  `CLAUDE_PID`, `AI_AGENT` and nine `CLAUDE_CODE_*` variables, among them
-  `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`, which the app's fixed list did not have
-  (#84). So the app matches the markers by name, not by a list. A background
-  session also had `CLAUDE_JOB_DIR` and `CLAUDE_EFFORT`. What they do is the
-  next point.
-- **`CLAUDE_JOB_DIR` and `CLAUDE_EFFORT` (#99).** Checked on 2026-12-12 with
-  Claude Code 2.1.332, with throwaway `hecaton-probe-99-*` sessions started in
-  the environment the app gives `claude` (every marker removed), once with
-  `CLAUDE_JOB_DIR` set to a stand-in for a host job's folder and
-  `CLAUDE_EFFORT=low`, and once without them. The default effort in settings
-  was `xhigh`.
-  - A background session (`claude --bg`) uses neither. Both probes ran at
-    `xhigh`: the status line's `effort.level` and the session's screen said so.
-    In their commands `CLAUDE_EFFORT` was `xhigh` and `CLAUDE_JOB_DIR` was the
-    session's own folder, `~/.claude/jobs/<id>`. Nothing was written to the
-    stand-in. A variable set only on the `claude --bg` command
-    (`HECATON_PROBE_VAR`) did not reach the session either: the session gets
-    its environment from the background service.
-  - A plain `claude` in a terminal, as the app runs it to ask you to trust a
-    folder, also ran at `xhigh` and set its own `CLAUDE_EFFORT` for its
-    commands. But it kept the inherited `CLAUDE_JOB_DIR` and passed it to its
-    commands unchanged, so they would see the host job's folder, which is
-    deleted along with the host job. Claude Code itself wrote nothing there in
-    one turn.
-  - So the app also removes `CLAUDE_JOB_DIR`, by exact name (section 9). It
-    leaves `CLAUDE_EFFORT`: every session sets its own, so an inherited one
-    changes nothing.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-11, with
-throwaway `hecaton-probe-*` background sessions in a trusted folder that is not
-a git repository:
-
-- `--append-system-prompt-file` works together with `--bg`. A session whose
-  brief file held a marker word repeated it when asked, and the marker was in
-  no prompt. No fallback is needed.
-- A kickoff prompt of 8,072 characters on the command line works.
-- `claude attach <id>` on a stopped session resumes it, with its conversation.
-  It keeps running after the attaching process ends.
-- `--bg` works in a folder that is not a git repository.
-- The first `--bg` of a run prints `Starting background service…` before the
-  `backgrounded · <id> · <name>` line. Every start then prints a few help lines
-  (`claude agents`, `claude attach <id>`, ...).
-- `claude agents --json` prints a JSON array. `startedAt` is milliseconds since
-  the epoch, and `sessionId` is a UUID that starts with the id. Interactive
-  sessions are listed too, with no `id` and no `state`.
-- A stopped session is not in `claude agents --json`. With `--all` it is listed
-  with no `status` and `state: "done"`. `claude stop` prints `stopped <id>` and
-  `claude rm` prints `removed <id>`.
-- `claude --bg` needs no prompt. Without one it prints
-  `backgrounded · <id> · <name> (idle — send a prompt to start)` and the
-  session reports `status: "idle"`, `state: "blocked"` until you type. Chats
-  started from the app are started this way.
-- A chat started from the app, answered, and left running is listed again after
-  the app quits and starts, and its terminal attaches with the conversation.
-- In a folder never trusted before, the interactive `claude` asks the trust
-  question. Enter takes the default, "No, exit", and `claude` ends. Choosing
-  "Yes, I trust this folder" does not end it: `claude` goes on as an
-  interactive session. So the app does not wait for it to end: "Start chat"
-  tries the start again and closes that terminal once the chat is running. If
-  the prompt ends without trusting, the app tries once and then says so.
-- A session just started can be listed for a moment with no `status`, so it
-  reads as stopped until the next poll.
-- In the default `auto` permission mode a session runs the report command
-  without a permission prompt. In `manual` mode it stops on one (`waiting`,
-  `waitingFor: "permission prompt"`) unless the session is started with
-  `--allowed-tools "Bash(node <report script> *)"`, which lets it run with no
-  prompt. `--allowed-tools` takes a list of values, so it must come after the
-  prompt: placed before it, it takes the prompt as one more tool rule and the
-  session starts idle.
-- Hand-offs, through the app's own delivery code (`typeWhenIdle`, run against
-  probes `hecaton-probe-handoff` and `hecaton-probe-permission2`, stopped and
-  removed afterwards):
-  - Into an idle session with no attach terminal open, the app opened one,
-    typed the line, a carriage return 250 ms later, and closed the terminal
-    1.5 s after that. The session received the line as a prompt and answered
-    it, and kept running after the terminal closed.
-  - A session in `manual` mode that was asked to run `node -e ...` stopped on
-    a permission prompt (`waiting`, `waitingFor: "permission prompt"`). The
-    delivery code refused (`not-idle`), opened no terminal, and typed nothing:
-    the session was still waiting on the same prompt afterwards. In `manual`
-    mode a read-only command such as `echo` runs with no prompt.
-- Quitting and reopening the app (the built app, with the real `claude`, on a
-  chat it started as `hecaton-probe-cwd-chat-1` with no prompt, stopped and
-  removed afterwards): after the app quit, the session stayed listed as
-  `idle` with no terminal attached, checked every minute for 10 minutes. It was
-  not stopped by an idle timeout in that time; whether the one of about an hour
-  applies was not observed. Reopened, the app listed the chat as idle and its
-  terminal attached with the conversation.
-
-Checked by hand against Claude Code 2.1.332 on a Max plan on 2026-12-11 (#28):
-
-- A status line command given with
-  `--settings '{"statusLine":{"type":"command","command":"<path>"}}'` works
-  together with `--bg`, and runs for a background session that has no terminal
-  attached.
-- Claude Code pipes JSON to that command. After the session's first API
-  response it holds `rate_limits.five_hour` and `rate_limits.seven_day`, each
-  with `used_percentage` (0 to 100) and `resets_at` (Unix time in seconds). The
-  numbers matched the claude.ai usage page at the time.
-- Before the first API response `rate_limits` is absent. Each window can be
-  absent, and a window is dropped once its reset time passes.
-- There is no per-model limit and no separate "Claude Code" figure in the data,
-  and no other documented source for them.
-- Checked again with the app on 2026-12-12: a probe chat started by the app
-  answered, its status line wrote the snapshot, and the bars read "33%, resets
-  at 10:00" and "49%, resets Monday 12:00". Claude Code's own `/usage` in the
-  same session, moments later, showed 34% (resets 9:59) and 49% (resets
-  Monday at 11:59).
-
-Checked by hand against Claude Code 2.1.332 on 2026-12-12, with throwaway
-`hecaton-probe-*` sessions (#39):
-
-- `--model <alias or full name>` works together with `--bg`. The status line
-  JSON names the model the session really runs, as `model.id` and
-  `model.display_name`, for example `claude-sonnet-5-5` and "Sonnet 5.5". It is
-  there from the first run of the status line, before any answer.
-- Typing `/model opus` into an idle session that has a conversation does **not**
-  switch it. It opens a dialog: "Switch model? ... Switching to Opus 5.5 means
-  the full history gets re-read. 1. Yes, switch to Opus 5.5 2. No, go back".
-  The session is then `waiting` with `waitingFor: "dialog open"`, and the status
-  line still names the old model. Answering would mean typing into a `waiting`
-  session, which the app never does, so the app does not switch a running
-  session this way.
-- What works instead is a restart on the same conversation: stop the session,
-  then `claude --bg --name <same name> --resume <sessionId> --model <model>`,
-  where `<sessionId>` is the full id from `claude agents --json`. With no prompt
-  the new session is `idle` at once, its status line names the new model within
-  a second, and it remembers the conversation: asked afterwards, it gave the
-  word it had answered before the restart. It is a new session, with a new `id`
-  and `sessionId`.
-- `--append-system-prompt-file` is not part of the conversation, so a brief is
-  passed again on the restart.
-- `claude rm <id>` of the old session leaves its transcript in place, and the
-  restarted session keeps working after it.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with
-throwaway `hecaton-probe-effort-*` sessions in a trusted folder that is not a
-git repository, started with the session markers removed as the app does, and
-stopped and removed afterwards (#103):
-
-- `--effort <level>` works together with `--bg`. The status line JSON holds the
-  effort as `effort.level`, for example `{"effort": {"level": "high"}}`, from
-  the first run of the status line, before any answer, as the model is.
-- Started with no `--effort`, a session runs at your own setting
-  (`effortLevel` in your Claude Code settings), and the status line says so:
-  `xhigh` on this computer.
-- `--effort` works together with `--resume`. A stopped session started again
-  with `--resume <sessionId> --effort low` ran at low and remembered its
-  conversation. With flags, Claude Code first prints "note: background session
-  <id> keeps its own saved options, so the flags you passed started a copy as
-  <new id>", then the usual `backgrounded · <new id> · <name>` line: a new
-  session, as for the model.
-- Such a copy started with no `--effort` runs at your own setting, not at the
-  effort of the session it continues. So a restart passes the effort again,
-  and a restart to "Default" really goes back to your setting.
-- `CLAUDE_EFFORT` does not reach the session, as #99 found too. Its process is
-  started by Claude Code's background service, not by the `claude --bg`
-  command. Started from a shell with `CLAUDE_EFFORT=low` and no `--effort`, a
-  session ran at `xhigh`, your own setting; with `CLAUDE_EFFORT=low` and
-  `--effort max` it ran at `max`. So `--effort` always wins, the app leaves
-  `CLAUDE_EFFORT` alone, and "default" means your own setting.
-
-Checked by hand against Claude Code 2.1.332 on 2026-12-12, with a throwaway
-`hecaton-probe-rename` session started with no prompt, stopped and removed
-afterwards (#115):
-
-- Typing `/rename probe-renamed` into the background session, through
-  `claude attach`, answers "Session renamed to: probe-renamed" and changes the
-  session's own name at once: `claude agents --json --all` lists it as
-  `probe-renamed`, and still does after `claude stop`. A chat renamed that way
-  would no longer match `hecaton-<project>-chat-<n>` and would drop out of the
-  app. So chats are renamed with **Rename** in the app, not with `/rename`.
-  **Rename** leaves the session's name alone (section 9).
-- Every session the app starts is given `--name`, and `claude agents --json`
-  has no title or summary of a session, so there is no name from Claude Code
-  for the app to show instead of "Chat N".
-- The stopped session was listed with `state: "stopped"`, where earlier ones
-  had `state: "done"`. The app tells a stopped session by its missing
-  `status`, so this changes nothing.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with a
-throwaway `hecaton-probe-147` session started with no prompt, attached in a
-development terminal of the app run from the source folder, and stopped and
-removed afterwards (#147):
-
-- Shift+Enter, which the app's terminals send as ESC and a carriage return
-  (`\x1b\r`), starts a new line in the prompt. A line, Shift+Enter, a second
-  line and Enter showed both lines in the prompt before Enter, and arrived as
-  one message with two lines: the transcript held one user message with a line
-  break between them, and the session answered it once.
-- In one of Claude Code's own menus, `/model`, Shift+Enter does nothing: the
-  menu ("Enter to save · Esc to cancel") stays open on the same choice, and
-  nothing is saved. Escape then closes it as usual, with "Kept model as Opus
-  5.5".
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-12, with
-throwaway `hecaton-probe-144-*` sessions started as the app starts a chat (no
-prompt, `--append-system-prompt-file` with the chat's brief and
-`--allowed-tools "Bash(node <chat-name script> *)"` last, the session markers
-removed), each first request typed through `claude attach` in a
-pseudo-terminal as the app types, and stopped and removed afterwards (#144):
-
-- Asked "What is the difference between a mutex and a semaphore? Answer in two
-  sentences.", a chat in your default mode (`auto`) ran
-  `node <chat-name script> --file <its name file> "Mutex vs semaphore"` before
-  it answered, with no permission prompt, and the name file held
-  `{"name":"Mutex vs semaphore"}`. Its answer did not mention the name.
-- A second chat started with `--permission-mode manual` did the same with no
-  prompt: the allow rule covers the command.
-- A third in `manual` mode without `--allowed-tools` stopped on a permission
-  prompt (`waiting`, `waitingFor: "permission prompt"`), titled "Set this
-  chat's name in the app", and wrote nothing. So the rule is what lets it run.
-- A follow-up on the same subject ("Which of the two would you use to limit a
-  pool of 5 database connections?") left the name as it was. A clearly
-  different one ("Different topic: how do I keep scrambled eggs soft?") renamed
-  the `manual` chat to "Soft scrambled eggs", again with no prompt.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-13, with a
-throwaway `hecaton-probe-157` background session started with no prompt in a
-trusted folder, attached with `claude attach` in a development terminal of the
-app run from the source folder (with its own `--user-data-dir`), and stopped
-and removed afterwards (#157). Asked for a short Markdown sample with inline
-code and a TypeScript block, it used no tools and touched no files. Claude
-Code's themes were looked at in `/theme`, whose preview redraws as the cursor
-moves, and the dialog was left with Escape, so your own theme setting
-(`dark-daltonized`) did not change.
-
-- xterm.js 6 answers the background and text colour queries, OSC 11 and OSC 10
-  (`ESC ] 11 ; ? BEL`), with the terminal theme's colours:
-  `rgb:ffff/ffff/ffff` and `rgb:1f1f/2323/2929` in light mode,
-  `rgb:1616/1818/1d1d` and `rgb:e3e3/e5e5/eaea` in dark mode.
-- `/theme` offers Auto (match terminal), Dark mode, Light mode, each of the two
-  again colorblind-friendly and with ANSI colours only, and New custom theme.
-- Auto follows the terminal in an interactive `claude` run in the app's
-  terminal: its preview is light, with the "GitHub" syntax theme, when the
-  window is light, and dark, with "Monokai Extended", when it is dark. Through
-  `claude attach` on a background session, which is how the app shows every
-  session, it previews dark in a light terminal too, also when the attach was
-  opened in light mode. So Auto does not follow the app's light mode for the
-  sessions the app runs.
-- A dark theme, Dark mode (colorblind-friendly), on the light terminal: text,
-  bold, headings and code blocks read well. Inline code, paths and flags are
-  pale blue, the "auto mode on" line is yellow, and a menu's title and chosen
-  item are pale blue, which is hard to read on white. Those are 24-bit colours
-  the theme picks, so the terminal's ANSI colours do not change them.
-- Light mode and Light mode (colorblind-friendly) read well on the light
-  terminal: inline code is dark blue, and a diff's lines have pale red and
-  green or blue backgrounds.
-
-Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-14 and
-2026-12-15, with throwaway `hecaton-probe-*` background sessions in a trusted
-folder that is
-not a git repository, started with the session markers removed as the app does,
-and stopped and removed afterwards (#202). The proof skill, `skill-check`,
-answers the Hecaton skill check with a fixed line, "Hecaton skills are
-loaded.", that is in no prompt, no brief and not in the skill's description, so
-getting it shows the skill was loaded. Which skills a session was offered, and
-which it called, was read from its transcript.
-
-- **How the app's skills are loaded: as a plugin folder.**
-  `claude --bg --plugin-dir <folder>` loads a plugin from a folder for that
-  session only. The app's skills folder is one plugin:
-  `.claude-plugin/plugin.json` names it `hecaton` and sets `"skills": "./"`,
-  so each folder next to it with a `SKILL.md` is a skill.
-  `claude plugin validate` accepts it. This was the first of three candidates
-  and passed every check below, so the other two, an added folder
-  (`--add-dir`) and the skill's text in the brief, were not tried.
-  - **With `--bg`:** a probe asked to run the Hecaton skill check called the
-    Skill tool with `hecaton:skill-check` and answered "Hecaton skills are
-    loaded."
-  - **The name:** inside the session the skill is `hecaton:skill-check`: the
-    plugin's name, a colon and the skill's name. That is the name in the
-    session's list of skills and the one the Skill tool loads, so a role names
-    it the same way ([section 13](#13-roles)).
-  - **No prompt:** loading it stopped on no permission prompt, in your default
-    mode (`auto`) and with `--permission-mode manual`. No `--allowed-tools`
-    rule is needed.
-  - **It lasts:** after `claude stop` and `claude attach` (the app's Restart)
-    the session still had it. After a restart on the same conversation with
-    `--resume <sessionId>` and `--plugin-dir` passed again (a **Model and
-    effort** change) it had it too. Without `--plugin-dir` on that restart the
-    skill was still named in the conversation's earlier list, but the Skill
-    tool answered "Unknown skill: hecaton:skill-check": a copy started with
-    flags keeps no plugin, so the app passes the folder on every start
-    ([section 9](#9-sessions)).
-  - **Only the app's sessions:** a probe started in the same folder without
-    `--plugin-dir` was not offered the skill and could not run the check.
-    Nothing was written to `~/.claude/skills`, `~/.claude/plugins` or the
-    settings files: what changed there were only the times of Claude Code's own
-    syncing, with no trace of the plugin. Claude Code did count the skill's
-    uses in `~/.claude.json`, under `skillUsage`, as it does for every skill it
-    loads; that file is outside `~/.claude` and loads nothing.
-  - **No clash:** with a copy of the folder in a temporary place that also had
-    a skill named `grill-me`, like one in `~/.claude/skills`, the session
-    listed both: yours as `grill-me`, with its own description, and the
-    shipped one as `hecaton:grill-me`, which the Skill tool loaded by that
-    name.
-- **A folder that is gone.** A stopped session whose plugin folder had been
-  removed resumed with `claude attach` with no error, and without the skill. A
-  start whose `--plugin-dir` names a missing folder starts too, also without
-  it. So sessions of a run from a worktree that is later removed run on
-  without the app's skills until a restart from a folder that has them.
-- **The last probes** were started with the arguments the finished app
-  builds, from `startArgs` and `roleStartOptions`, in a run from the source
-  folder. An agent of a role of your own whose skills name
-  `hecaton:skill-check`, started as `newRoleAgent` starts it (its brief with
-  the skills paragraph, `--plugin-dir <checkout>/resources/skills` and the
-  status line), was asked to run the check, called the Skill tool with
-  `hecaton:skill-check` and answered "Hecaton skills are loaded." A chat
-  started as `newChat` starts it (its own brief, the status line and the
-  chat-name rule) was not offered the skill and said it had none.
-
-Checked by hand against Claude Code 2.1.345 on macOS on 2026-12-15, with
-throwaway `hecaton-probe-209-*` background sessions started with
-`--permission-mode manual` in a trusted folder that is not a git repository,
-with the session markers removed as the app does, against a scratch data
-folder with spaces in its path (`~/Library/Application Support/Hecaton Probe
-209/`, never the app's own), and stopped and removed afterwards, with the
-folder (#209):
-
-- **A request with its text on standard input runs with no prompt.** A probe
-  started with `--allowed-tools` set to the report command's rule and
-  `Bash(node <request script> *)`, asked to run
-  `<request command> answer --to worker-1 <<'EOF'`, two lines with
-  backticks, double and single quotes and `$HOME`, then `EOF`, ran it with no
-  permission prompt. The log's line held the text exactly as written, with
-  its last line break. So the allow rule covers a command with a heredoc, and
-  a `--text` flag is not needed.
-- **Reading a file outside the session's folders stops on a prompt.** A
-  probe with the report command's rule alone, asked to read a message file
-  in the scratch data folder with the Read tool, stopped on a permission
-  prompt (`waiting`, `waitingFor: "permission prompt"`), "Do you want to
-  proceed?", which offered to allow reading from that folder for the
-  session.
-- **A Read rule for the folder lets it read with no prompt.** Started with
-  `Read(//<messages folder>/**)` next to the report command's rule, a probe
-  read the file and answered with the marker word in it, with no prompt.
-  `//` starts an absolute path in a rule, and the spaces in the path need
-  nothing. So every session of a team starts with that rule
-  ([section 9](#9-sessions)).
-
-**Not verified. Each is checked by the first issue that depends on it.**
-
-- Whether a session that has an attached terminal is exempt from the idle stop
-  that applies to unattached background sessions (about an hour).
-- The full set of `status`, `state` and `waitingFor` values. Unknown values must
-  be shown as they are, never hidden.
+Moved to six pages of the wiki:
+[`claude-code-sessions.md`](wiki/claude-code-sessions.md),
+[`claude-code-terminal.md`](wiki/claude-code-terminal.md),
+[`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md),
+[`claude-code-status-line.md`](wiki/claude-code-status-line.md),
+[`claude-code-permissions.md`](wiki/claude-code-permissions.md) and
+[`claude-code-plugins.md`](wiki/claude-code-plugins.md).
 
 ## 5. Architecture
 
@@ -1069,7 +686,7 @@ there for a session with a role only (below).
   **Start Worker**, after the role's title.
 - **Report command:** a pair's sessions start with `--allowed-tools` set to
   the report command, so reporting never stops on a permission prompt (see
-  section 4). The prompt goes before that flag. A chat starts the same way
+  [`claude-code-permissions.md`](wiki/claude-code-permissions.md)). The prompt goes before that flag. A chat starts the same way
   with the chat-name command (#144). An agent whose role is at step `lead`
   (#208) gets the request command too, `Bash(<request program> *)` next to
   the report command's rule, at every start: the first, after its session was
@@ -1078,7 +695,8 @@ there for a session with a role only (below).
   team also gets `Read(//<its team's messages folder>/**)` (#209), the pure
   `folderReadRule`, at every start, so it reads an answer's message file with
   no prompt: the folder is in the app's data folder, outside the base folder,
-  and reading there stops on a prompt in `manual` mode (section 4). An agent of a
+  and reading there stops on a prompt in `manual` mode
+  ([`claude-code-permissions.md`](wiki/claude-code-permissions.md)). An agent of a
   team whose role's brief uses `{{status}}` (#210) gets the status command's
   rule, `Bash(<status program> *)`, the same way, so it reads where its issue
   stands with no permission prompt. A brief without it gets no rule for it.
@@ -1088,7 +706,8 @@ there for a session with a role only (below).
   `resources/skills/` ([section 13](#13-roles)), so it has the app's skills,
   for that session only. Every start of one does: the first, a pair agent
   started again after its session was removed, and a **Model and effort**
-  change, since a copy started with `--resume` keeps no plugin (section 4). A
+  change, since a copy started with `--resume` keeps no plugin
+  ([`claude-code-plugins.md`](wiki/claude-code-plugins.md)). A
   Restart that attaches to a stopped session keeps the one it had. A chat and
   a talk have no role and get none, so a chat stays a session with no special
   skills (#113). The folder is an absolute path, one item of the argument
@@ -1102,7 +721,8 @@ there for a session with a role only (below).
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
   `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
   `CLAUDE_CODE_CHILD_SESSION` and the messaging socket and token. They are
-  matched by name, because Claude Code adds new ones (section 4).
+  matched by name, because Claude Code adds new ones
+  ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)).
   `CLAUDE_EFFORT`, which a session also sets, is left alone: every session sets
   its own (#99). Only the ones in the app's own environment are
   removed, which it inherits when it is launched from inside a session. A
@@ -1116,7 +736,7 @@ in any other way, is listed under **Done** in the agents pane
 ([section 16](#16-the-window)), not with what runs.
 
 - **Restart** on it attaches, which resumes the session on the same
-  conversation (section 4). It is back in the top list at once, as "starting"
+  conversation ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)). It is back in the top list at once, as "starting"
   while Claude Code still lists it as stopped, for at most 30 seconds. If the
   attach ends before the session runs, it goes back under Done.
 - Stop's confirmation says where it goes: "Stop Chat 1? Its conversation is
@@ -1152,12 +772,13 @@ its place. The name is kept across a restart of the app, a restart from Done
 and a **Model and effort** change, which starts a new session and carries the
 name over.
 Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
-`/rename`: that changes the session's own name (section 4), and the chat would
+`/rename`: that changes the session's own name
+([`claude-code-sessions.md`](wiki/claude-code-sessions.md)), and the chat would
 drop out of the app. Agents started from the bar with a role, talks and pair
 agents keep the names the app gives them, for now.
 
 **Chats name themselves (#144).** The app cannot take a name from Claude Code,
-whose session list has no title (section 4), nor from what you type, which it
+whose session list has no title ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)), nor from what you type, which it
 passes to the terminal key by key; and reading Claude Code's own conversation
 files would tie it to an internal format. The chat knows what it is about, so
 it names itself, the way pair agents report: by running a command.
@@ -1172,7 +793,7 @@ it names itself, the way pair agents report: by running a command.
   again only when the conversation moves to a clearly different subject; do
   not mention the name or the command unless asked. The chat starts with
   `--allowed-tools` set to that command, so naming never stops on a
-  permission prompt (section 4). The key goes in `agents/<project>.json`
+  permission prompt ([`claude-code-permissions.md`](wiki/claude-code-permissions.md)). The key goes in `agents/<project>.json`
   with the chat.
 - The app watches `chat-names/`, and reads it every 10 seconds in case the
   file system gives no notice. A name it reads follows the rules for a name
@@ -1324,7 +945,7 @@ pair's assignment keeps one effort per role next to its model, and each agent
 in the team record keeps the effort it runs at. Unlike models, the levels are
 a fixed list, so the app offers exactly these and accepts nothing else.
 `CLAUDE_EFFORT` in the app's environment does not reach a session
-(section 4), so the app leaves it alone and "default" means your own setting.
+([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)), so the app leaves it alone and "default" means your own setting.
 The pure `chooseModel` and `chooseEffort` decide the order, and `startArgs` the
 command line.
 
@@ -1351,14 +972,15 @@ effort (asked for high)". A status line that names no effort shows the effort
 asked for, or none for your default. The pure `modelLine` decides.
 
 **Restarting on another model or effort.** Typing `/model` into a session asks
-a question on screen (section 4), so the app never changes a running session's
+a question on screen ([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)), so the app never changes a running session's
 model that way. **Model and effort** on a selected agent restarts it instead,
 starting from the model and effort it runs on, so changing one keeps the
 other. The app stops the session, starts it again under the same name on the
 same conversation with `--resume <sessionId>` and the new `--model` and
 `--effort` (and a role's brief again), and removes the old session so the
 agent is listed once. Its conversation is kept. A restart passes the effort
-again, since one without `--effort` runs at your default (section 4). It does
+again, since one without `--effort` runs at your default
+([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)). It does
 this only when the session is `idle` or stopped, by a fresh `claude agents`
 right before. While it is `busy` or `waiting` the change shows as pending on
 the agent, naming what changes ("Restarts on sonnet when idle", "Restarts on
@@ -2682,7 +2304,7 @@ hold the craft.
   Claude Code plugin named `hecaton`. Every session with a role loads it
   ([section 9](#9-sessions)). Nothing is copied into `~/.claude`, so your
   other sessions do not see these skills and they cannot clash with yours
-  (section 4).
+  ([`claude-code-plugins.md`](wiki/claude-code-plugins.md)).
 - **A role names a shipped skill** as `hecaton:<name>`, such as
   `hecaton:skill-check`, which is also its name inside a session, so the skills
   paragraph names it as the role does. The app knows these names are its own.
@@ -3727,7 +3349,7 @@ Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
 such as fish, and Enter sends the message. xterm sends a plain carriage return
 for both, so the terminal sends ESC and a carriage return (`\x1b\r`) for
 Shift+Enter instead, what Option+Enter sends where Option is Meta. Claude Code
-reads that as a new line ([section 4](#4-what-is-verified-about-claude-code)),
+reads that as a new line ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)),
 and so do fish and zsh.
 
 - Only Shift+Enter with no other key held changes. Enter, Ctrl+Enter,
@@ -3897,7 +3519,7 @@ switches at once when macOS does, also with Auto.
   A dark Claude Code theme on the light terminal leaves inline code, paths and
   parts of its menus pale blue or yellow on white, which is hard to read, and
   its Auto (match terminal) theme does not follow the app's terminal through
-  `claude attach` ([section 4](#4-what-is-verified-about-claude-code)). So for
+  `claude attach` ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)). So for
   light mode you switch Claude Code to its light theme: `/theme`, then Light
   mode, or Light mode (colorblind-friendly). That setting is Claude Code's own
   and holds for all its sessions, also in other terminals.
@@ -4117,7 +3739,8 @@ The window contains terminals that run as you, so:
   network and no tokens, and the CI workflow runs them on Linux when started
   by hand (#158).
 - Behaviour that only the real Claude Code can show is checked by hand once and
-  written into [section 4](#4-what-is-verified-about-claude-code).
+  written on the `claude-code-*` page of the wiki it belongs to, such as
+  [`claude-code-sessions.md`](wiki/claude-code-sessions.md).
 
 ## 20. Stack and tooling
 
@@ -4616,7 +4239,7 @@ for each piece.
   clash with yours. Built by #202: the folder is one plugin, loaded with
   `--plugin-dir` into every session with a role, and a role names a shipped
   skill as `hecaton:<name>`. The hand check is in
-  [section 4](#4-what-is-verified-about-claude-code), the command line in
+  [`claude-code-plugins.md`](wiki/claude-code-plugins.md), the command line in
   [section 9](#9-sessions), the `skills` fact in [section 13](#13-roles), and
   the built app in [section 20](#20-stack-and-tooling).
 - **They are written for Hecaton.** Matt Pocock's skills

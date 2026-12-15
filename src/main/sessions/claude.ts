@@ -1,5 +1,5 @@
 // The SessionRunner that drives Claude Code background sessions through the
-// `claude` command: design sections 4 and 9.
+// `claude` command: design section 9, and docs/wiki/claude-code-sessions.md.
 
 import { isAbsolute } from 'node:path'
 import { isEffort } from '../../shared/effort'
@@ -114,7 +114,7 @@ export function startArgs(
   }
   const args = ['--bg', '--name', name]
   if (briefFile) args.push('--append-system-prompt-file', briefFile)
-  // One value, so it cannot swallow the prompt (design section 4).
+  // One value, so it cannot swallow the prompt (see docs/wiki/claude-code-permissions.md).
   if (skillsDir) args.push('--plugin-dir', skillsDir)
   if (model) args.push('--model', model)
   if (effort) args.push('--effort', effort)
@@ -126,7 +126,7 @@ export function startArgs(
   }
   if (kickoff) args.push(kickoff)
   // --allowed-tools takes a list and would swallow a prompt after it, so it
-  // comes last (design section 4).
+  // comes last (see docs/wiki/claude-code-permissions.md).
   if (allowedTools?.length) args.push('--allowed-tools', ...allowedTools)
   return args
 }

@@ -98,8 +98,9 @@ Some issues ask for a hand check of real Claude Code behaviour.
   with a prompt that touches no files.
 - Stop and remove it afterwards (`claude stop <id>`, `claude rm <id>`).
 - Never type into, stop or remove a session you did not start for the check.
-- Record what you found in `docs/design.md`, section 4, with the Claude Code
-  version and the date.
+- Record what you found on the `claude-code-*` page of the wiki it belongs to,
+  such as `docs/wiki/claude-code-sessions.md`, with the Claude Code version and
+  the date.
 - Jacob runs the installed Hecaton to build this repo. Never start
   `/Applications/Hecaton.app` for a check, and never point a run at its data
   folder, `~/Library/Application Support/Hecaton/`. A run from the source folder

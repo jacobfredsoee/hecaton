@@ -1,0 +1,111 @@
+---
+title: Claude Code plugins
+summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`.
+updated: 2026-12-15
+---
+
+## What it does
+
+The app ships the skills of its built-in roles and loads them into its own
+sessions only (decision 40, see [[decisions]]). They reach a session as one
+Claude Code plugin, loaded from a folder with `--plugin-dir`. This page holds
+the hand check that chose that way and showed it works. Which sessions get the
+folder is in [`docs/design.md`](../design.md#9-sessions), section 9, and how a
+role names a skill in section 13, until #268 and #272 move them.
+
+The sessions themselves are on [[claude-code-sessions]]. The other hand checks
+are listed there.
+
+## Where the code is
+
+- `resources/skills/`: the plugin. `.claude-plugin/plugin.json` names it
+  `hecaton` and sets `"skills": "./"`, so each folder next to it with a
+  `SKILL.md` is a skill. `skill-check/` is the proof skill.
+- `src/main/roles/skills.ts`: `SHIPPED_PREFIX`, `hecaton:`; `readShippedSkills`
+  lists the skills in the folder; `roleStartOptions`, which every start of a
+  session with a role goes through, adds the folder.
+- `src/main/sessions/claude.ts`: `startArgs` adds `--plugin-dir <folder>`, an
+  absolute path.
+- `src/main/index.ts`: `skillsDir`, the app's `resources/skills`. Packaged, it
+  is unpacked next to the app archive as real files (`asarUnpack` in
+  `electron-builder.yml`).
+
+## How it works
+
+Checked by hand against Claude Code 2.1.332 on macOS on 2026-12-14 and
+2026-12-15 (#202), with throwaway `hecaton-probe-*` background sessions in a
+trusted folder that is not a git repository, started with the session markers
+removed as the app does, and stopped and removed afterwards. The proof skill,
+`skill-check`, answers the Hecaton skill check with a fixed line, "Hecaton
+skills are loaded.", that is in no prompt, no brief and not in the skill's
+description, so getting it shows the skill was loaded. Which skills a session
+was offered, and which it called, was read from its transcript.
+
+- **A plugin from a folder.** `claude --bg --plugin-dir <folder>` loads a
+  plugin from a folder for that session only. `claude plugin validate` accepts
+  the app's folder.
+- **With `--bg`:** a probe asked to run the Hecaton skill check called the
+  Skill tool with `hecaton:skill-check` and answered "Hecaton skills are
+  loaded."
+- **The name:** inside the session the skill is `hecaton:skill-check`: the
+  plugin's name, a colon and the skill's name. That is the name in the
+  session's list of skills and the one the Skill tool loads, so a role names it
+  the same way.
+- **No prompt:** loading it stopped on no permission prompt, in your default
+  mode (`auto`) and with `--permission-mode manual`. No `--allowed-tools` rule
+  is needed.
+- **It lasts:** after `claude stop` and `claude attach` (the app's Restart)
+  the session still had it. After a restart on the same conversation with
+  `--resume <sessionId>` and `--plugin-dir` passed again (a **Model and
+  effort** change) it had it too. Without `--plugin-dir` on that restart the
+  skill was still named in the conversation's earlier list, but the Skill tool
+  answered "Unknown skill: hecaton:skill-check": a copy started with flags
+  keeps no plugin.
+- **Only the app's sessions:** a probe started in the same folder without
+  `--plugin-dir` was not offered the skill and could not run the check.
+  Nothing was written to `~/.claude/skills`, `~/.claude/plugins` or the
+  settings files: what changed there were only the times of Claude Code's own
+  syncing, with no trace of the plugin. Claude Code did count the skill's uses
+  in `~/.claude.json`, under `skillUsage`, as it does for every skill it
+  loads; that file is outside `~/.claude` and loads nothing.
+- **No clash:** with a copy of the folder in a temporary place that also had a
+  skill named `grill-me`, like one in `~/.claude/skills`, the session listed
+  both: yours as `grill-me`, with its own description, and the shipped one as
+  `hecaton:grill-me`, which the Skill tool loaded by that name.
+- **A folder that is gone:** a stopped session whose plugin folder had been
+  removed resumed with `claude attach` with no error, and without the skill. A
+  start whose `--plugin-dir` names a missing folder starts too, also without
+  it.
+- **The app's own arguments:** the last probes were started with the
+  arguments the app builds, from `startArgs` and `roleStartOptions`, in a run
+  from the source folder. An agent of a role of your own whose skills name
+  `hecaton:skill-check`, started as `newRoleAgent` starts it (its brief with
+  the skills paragraph, `--plugin-dir <checkout>/resources/skills` and the
+  status line), was asked to run the check, called the Skill tool with
+  `hecaton:skill-check` and answered "Hecaton skills are loaded." A chat
+  started as `newChat` starts it (its own brief, the status line and the
+  chat-name rule) was not offered the skill and said it had none.
+
+So the app passes the folder on every start of a session with a role, a
+restart on another model or effort included (design section 9).
+
+## Decisions
+
+- 2026-12-14 (#202): the app's skills are loaded as one plugin folder with
+  `--plugin-dir`. It was the first of three candidates and passed every check
+  above. Ruled out, and not tried: an added folder (`--add-dir`), and the
+  skill's text in the brief.
+
+## Gotchas
+
+- A copy started with `--resume` and flags keeps no plugin, with no error:
+  pass `--plugin-dir` again on every start, through `roleStartOptions`.
+- A missing plugin folder is no error either. Sessions of a run from a
+  worktree that is later removed run on without the app's skills until they
+  are started again from a folder that has them.
+- The one trace outside a session is Claude Code's count of the skill's uses
+  in `~/.claude.json`, which it keeps for every skill.
+
+## Known debt
+
+Nothing yet.

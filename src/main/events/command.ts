@@ -75,7 +75,8 @@ export function chatNameCommandLine(runtime: ReportRuntime, file: string): strin
 
 /**
  * The tool rule that lets a chat run the chat-name command without a
- * permission prompt, whatever its permission mode (design section 4).
+ * permission prompt, whatever its permission mode (see
+ * docs/wiki/claude-code-permissions.md).
  */
 export function chatNameAllowRule(runtime: ReportRuntime): string {
   return `Bash(${chatNameProgram(runtime)} *)`
@@ -87,7 +88,8 @@ function chatNameProgram(runtime: ReportRuntime): string {
 
 /**
  * The tool rule that lets a session run the report command without a
- * permission prompt, whatever its permission mode (design section 4).
+ * permission prompt, whatever its permission mode (see
+ * docs/wiki/claude-code-permissions.md).
  */
 export function reportAllowRule(runtime: ReportRuntime): string {
   return `Bash(${reportProgram(runtime)} *)`
@@ -114,8 +116,8 @@ export function requestAllowRule(runtime: ReportRuntime): string {
 /**
  * The tool rule that lets a team's agent read the files in a folder without
  * a permission prompt (#209): its messages folder, which is outside the
- * folders it works in. `//` starts an absolute path in a rule (design
- * section 4).
+ * folders it works in. `//` starts an absolute path in a rule (see
+ * docs/wiki/claude-code-permissions.md).
  */
 export function folderReadRule(folder: string): string {
   if (!folder.startsWith('/')) throw new Error(`Not an absolute folder: ${folder}`)
