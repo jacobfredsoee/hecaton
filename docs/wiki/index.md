@@ -18,6 +18,7 @@ truth for what the app does and why until its part has moved.
 ## Pages
 
 - [[glossary]]: the project's words, one term for one thing.
+- [[agent-start]]: how a team's agent gets its brief and its session, which start does what, and the one place to change it.
 - [[approval]]: who approves a team's pull request, and where the count of agents whose approval counts is worked out.
 - [[issue-list]]: how a project's open issues are grouped, and how a pair is matched to its issue's row.
 - [[roles]]: the role library: where roles are loaded from, when they reload, and how code finds a role.
