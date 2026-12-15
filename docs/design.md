@@ -1,152 +1,112 @@
 # Hecaton design
 
-Hecaton is a desktop app that runs Claude Code sessions on your issues. You pick
-an issue, it starts a **worker** and a **reviewer** session for it, they take
-the issue to an approved pull request, and the app merges it. You watch and talk
-to every session in a terminal inside the app.
+This design is being moved into the wiki, [`docs/wiki/`](wiki/index.md), one
+part at a time (#221). Start at the wiki's index. What has not moved yet is
+still here, and is still the source of truth for what the app does and why.
+The map below says where each part of each section goes, and whether it has
+moved. A section that has moved keeps its heading here, with one line that
+names its pages.
 
-The name is short for the Hecatoncheires, the hundred-handed giants of Greek
-myth: many hands on the work at once.
+If an issue and the wiki or this document disagree, raise it. If a decision
+changes, change its wiki page, or its section here if it has not moved yet, in
+the same pull request.
 
-This document is the source of truth for what the app does and why. It records
-the decisions from the design interview on 2026-12-11 and from the roles round
-on 2026-12-14 ([section 22](#22-the-roles-round)). If an issue and this
-document disagree, raise it; if a decision changes, change this document in the
-same pull request.
+## The map
 
-## Contents
+One row per part of a section: the page in `docs/wiki/` it goes to, and the
+issue that moves it. A part is named by the bold words that open its
+paragraphs. Part 14 (#276) takes this map out, and leaves each old heading with
+its line.
 
-1. [Goals and limits](#1-goals-and-limits)
-2. [Vocabulary](#2-vocabulary)
-3. [Decisions](#3-decisions)
-4. [What is verified about Claude Code](#4-what-is-verified-about-claude-code)
-5. [Architecture](#5-architecture)
-6. [Data on disk](#6-data-on-disk)
-7. [Projects and repos](#7-projects-and-repos)
-8. [Issues and "Blocked by"](#8-issues-and-blocked-by)
-9. [Sessions](#9-sessions)
-10. [Checkout slots](#10-checkout-slots)
-11. [Pair lifecycle](#11-pair-lifecycle)
-12. [Event log and the report command](#12-event-log-and-the-report-command)
-13. [Roles](#13-roles)
-14. [Whose approval counts](#14-whose-approval-counts)
-15. [Merging](#15-merging)
-16. [The window](#16-the-window)
-17. [Notifications](#17-notifications)
-18. [Security](#18-security)
-19. [Testing](#19-testing)
-20. [Stack and tooling](#20-stack-and-tooling)
-21. [After the beta](#21-after-the-beta)
-22. [The roles round](#22-the-roles-round)
+| § | Part | Page in `docs/wiki/` | Status |
+| --- | --- | --- | --- |
+| Top | What Hecaton is, and its name | [`index.md`](wiki/index.md) | Moved (#263) |
+| Top | Contents | This map | Moved (#263) |
+| [1](#1-goals-and-limits) | Goals and limits, with the beta target under its Decisions | [`goals-and-limits.md`](wiki/goals-and-limits.md) | Moved (#263) |
+| [2](#2-vocabulary) | Vocabulary | [`glossary.md`](wiki/glossary.md) | Moved (#263) |
+| [3](#3-decisions) | Decisions, with the note on decision 19 | [`decisions.md`](wiki/decisions.md) | Moved (#263) |
+| [4](#4-what-is-verified-about-claude-code) | Starting, listing, attaching, stopping, resuming, names, the trust prompt, the markers, the environment | `claude-code-sessions.md` | Not moved yet (#264) |
+| 4 | The screen, typing, Shift+Enter, `/theme` and colours | `claude-code-terminal.md` | Not moved yet (#264) |
+| 4 | `--model`, `/model`, `--effort` | `claude-code-models-and-effort.md` | Not moved yet (#264) |
+| 4 | The status line and rate limits | `claude-code-status-line.md` | Not moved yet (#264) |
+| 4 | Permission modes, commands with no prompt, Read rules | `claude-code-permissions.md` | Not moved yet (#264) |
+| 4 | The app's skills as a plugin folder | `claude-code-plugins.md` | Not moved yet (#264) |
+| 4 | Not verified | Gotchas on the page each belongs to | Not moved yet (#264) |
+| [5](#5-architecture) | Modules and rules | `architecture.md` | Not moved yet (#265) |
+| 5, 6 | Keep awake | `keep-awake.md` | Not moved yet (#265) |
+| [6](#6-data-on-disk) | Data folders and files | `data-on-disk.md` | Not moved yet (#265) |
+| 6 | After a restart, after a reload | `restart-and-reload.md` | Not moved yet (#265) |
+| 6 | The team's status file | `status-command.md` | Not moved yet (#265) |
+| 6 | Per-project settings, the agent bar's choices, the wiki folder | `project-settings.md` | Not moved yet (#265) |
+| [7](#7-projects-and-repos) | All of it | `projects-and-repos.md` | Not moved yet (#266) |
+| [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | `issue-list.md` | Not moved yet (#266) |
+| 8 | "Blocked by" lines, start when unblocked | `blocked-by.md` | Not moved yet (#266) |
+| [9](#9-sessions) | Starting a session, names, state, terminal, environment | `sessions.md` | Not moved yet (#268) |
+| 9 | Stopped chats, chat names, talks | `chats-and-talks.md` | Not moved yet (#268) |
+| 9 | Typing into a session, an answer, sent back to you | `typing-into-sessions.md` | Not moved yet (#268) |
+| 9 | Models and effort | `models-and-effort.md` | Not moved yet (#268) |
+| [10](#10-checkout-slots) | All of it | `checkout-slots.md` | Not moved yet (#266) |
+| [11](#11-pair-lifecycle) | The reconciler, how step 7 runs, how steps 2 to 4 run | `reconciler.md` | Not moved yet (#269) |
+| 11 | The queue, waiting for blockers | `queue.md` | Not moved yet (#269) |
+| 11 | Built for teams, no reviewer, a team that clarifies | `teams.md` | Not moved yet (#269) |
+| 11 | The after step | `path.md` | Not moved yet (#269) |
+| 11 | Requests | `requests.md` | Not moved yet (#270) |
+| 11 | Answers | `answers.md` | Not moved yet (#270) |
+| 11 | Fixes and conflicts | `fixes-and-conflicts.md` | Not moved yet (#270) |
+| 11 | A planning round at the round limit | `round-limit.md` | Not moved yet (#270) |
+| 11 | Stuck | `stuck.md` | Not moved yet (#270) |
+| [12](#12-event-log-and-the-report-command) | The log and its event types | `event-log.md` | Not moved yet (#271) |
+| 12 | The report command | `report-command.md` | Not moved yet (#271) |
+| 12 | The request command | `requests.md` | Not moved yet (#271) |
+| 12 | An answer | `answers.md` | Not moved yet (#271) |
+| 12 | The status command | `status-command.md` | Not moved yet (#271) |
+| 12 | The chat-name command | `chats-and-talks.md` | Not moved yet (#271) |
+| [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | `roles.md` | Not moved yet (#272) |
+| 13 | Briefs, their values, the wiki paragraph | `briefs.md` | Not moved yet (#272) |
+| 13 | Skills | `skills.md` | Not moved yet (#272) |
+| 13 | Rules for both roles, worker | `worker.md` | Not moved yet (#273) |
+| 13 | Reviewer | `reviewer.md` | Not moved yet (#273) |
+| 13 | The planner | `planner.md` | Not moved yet (#273) |
+| 13 | The librarian | `librarian.md` | Not moved yet (#273) |
+| 13 | Sign-off | `sign-off.md` | Not moved yet (#273) |
+| 13 | The taskmaster, from #211 to #220 | `taskmaster.md` | Not moved yet (#273) |
+| [14](#14-whose-approval-counts) | All of it | `approval.md` | Not moved yet (#266) |
+| [15](#15-merging) | Gates and gate switches | `merge-gates.md` | Not moved yet (#266) |
+| 15 | The Merge button, after a merge, auto-merge | `merging.md` | Not moved yet (#266) |
+| [16](#16-the-window) | The drawing, project tabs, status bar | `window.md` | Not moved yet (#274) |
+| 16 | The agent bar | `agent-bar.md` | Not moved yet (#274) |
+| 16 | Icons and emblems | `icons-and-emblems.md` | Not moved yet (#274) |
+| 16 | Keep awake | `keep-awake.md` | Not moved yet (#274) |
+| 16 | Contrast, light mode, label colours | `colours-and-themes.md` | Not moved yet (#274) |
+| 16 | The agents pane, what runs where | `agents-pane.md` | Not moved yet (#275) |
+| 16 | Badges | `badges.md` | Not moved yet (#275) |
+| 16 | The issue view | `issue-view.md` | Not moved yet (#275) |
+| 16 | The terminal pane, pane widths, Shift+Enter | `terminal-pane.md` | Not moved yet (#275) |
+| 16 | The right pane, when the list is fetched | `issue-list.md` | Not moved yet (#275) |
+| 16 | The usage bar | `usage-bar.md` | Not moved yet (#275) |
+| [17](#17-notifications) | All of it | `notifications.md` | Not moved yet (#275) |
+| [18](#18-security) | All of it | `security.md` | Not moved yet (#267) |
+| [19](#19-testing) | All of it | `testing.md` | Not moved yet (#267) |
+| [20](#20-stack-and-tooling) | All of it | `stack-and-tooling.md` | Not moved yet (#267) |
+| [21](#21-after-the-beta) | All of it | Not the wiki: each item not built becomes an issue labelled `idea` | Not moved yet (#267) |
+| [22](#22-the-roles-round) | The five roles, the path | `path.md` | Not moved yet (#276) |
+| 22 | The taskmaster | `taskmaster.md` | Not moved yet (#276) |
+| 22 | Questions | `questions.md` | Not moved yet (#276) |
+| 22 | The wiki | `wiki.md` | Not moved yet (#276) |
+| 22 | The rest | The pages above, less what they already say; the build order is dropped | Not moved yet (#276) |
 
 ## 1. Goals and limits
 
-**Goals**
-
-- Pick an issue and get a worker and a reviewer working on it, with no terminal
-  juggling.
-- See every session's state at a glance, and know immediately when one needs
-  you.
-- Talk to any session in a real Claude Code terminal inside the app.
-- Merge with a button, or automatically, behind gates that are checked in code.
-- Work for any project: a single repo (memini) or a folder of several repos
-  (finansberegner).
-
-**The beta target.** The first milestone is a beta that can build the rest of
-Hecaton through itself: add this repo as a project, start a pair on an issue,
-get it reviewed, merge it. Everything in [section 21](#21-after-the-beta) is
-built after that point. The second design talk was the roles round
-([section 22](#22-the-roles-round)).
-
-**Limits of the first version**
-
-- Runs on one computer, for one person. No accounts, no network access to the
-  app.
-- macOS first. Windows and WSL are a later goal, so platform-specific code stays
-  in one module ([section 5](#5-architecture)).
-- GitHub only, reached through the `gh` command. Other forges are a later goal,
-  so forge access stays behind one interface.
-- One issue is one repo and one pull request.
+Moved to [`docs/wiki/goals-and-limits.md`](wiki/goals-and-limits.md).
 
 ## 2. Vocabulary
 
-| Term | Meaning |
-| --- | --- |
-| Project | A base folder you added to the app. Projects are isolated: nothing is shared between them. |
-| Repo | A git repository in a project: the base folder itself, or a direct child folder. |
-| Issue key | `owner/repo#number`. Unique across a project's repos. |
-| Role | The job an agent has: worker, reviewer, or one you add. Defined by a role file. The roles round adds taskmaster, planner and librarian ([section 22](#22-the-roles-round)). |
-| Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses. |
-| Session | One Claude Code background session, started and owned by the app. |
-| Team | The agents working on one issue, plus their checkout and event log. The window says "team" for any of them (#199). A team of one planner, started by **Clarify**, clarifies its issue and has no checkout (#206). |
-| Pair | A team of one worker and one reviewer, or the worker alone in a project that has its reviewer switched off (#198). The code and the data on disk say "pair" for any team, a planner's from Clarify too (#206); the window says "team" (#199). |
-| Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout. |
-| Checkout slot | A working copy a pair uses: a git worktree, or the repo's main checkout. |
-| Event log | An append-only file per pair where agents and the app record what happened. |
-| Hand-off | The moment one role is done and the other should act (PR opened, PR updated, verdict posted), or the app asks the worker to fix a head that cannot merge (failed checks, a conflict). |
-| Gate | A condition that must hold before a merge. |
-| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. |
-| Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge ([section 22](#22-the-roles-round)). |
-| Step | One place in the path. A role file names the step its role works at. |
-| Taskmaster | The role that leads a team: it decides which steps run and takes the team's questions. It carries no messages. |
-| Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. |
-| Librarian | The role that keeps the wiki. |
-| Wiki | A repo's knowledge as linked Markdown pages in `docs/wiki/`, written by the librarian and read by every agent. |
-| Sign-off | What a worker or a reviewer leaves on the pull request for the librarian when the issue is approved. |
+Moved to [`docs/wiki/glossary.md`](wiki/glossary.md).
 
 ## 3. Decisions
 
-| # | Decision | Why |
-| --- | --- | --- |
-| 1 | The app manages the machine it runs on. Only the laptop is built now. | Memini's reviewer needs the simulators, which only exist there. |
-| 2 | A project is a base folder. Its repos are the folder itself or its direct children. All sessions start in the base folder. | Sessions then get the base folder's memory and settings, and can read every repo. |
-| 3 | One pair takes one issue in one repo and opens one pull request. Other repos are read-only context. | The whole protocol (verdict, CI, merge) is defined per pull request. |
-| 4 | A worker that needs a change in another repo files an issue there, adds a "Blocked by" line to its own issue, reports it, and stops. | Keeps every pair inside one repo. |
-| 5 | "Blocked by" always locks the merge. It also locks the start, with a "start anyway" override. | Merging early breaks production in projects that deploy on merge; starting early only risks rework. |
-| 6 | The app is the controller: it starts sessions, delivers hand-offs, merges and cleans up. | The merge gate belongs in code, and the reviewer stays independent because the worker never briefs it. |
-| 7 | No supervisor agent. | A timer over the event log finds the same stalls without a third session. Left out to reduce scope. |
-| 8 | Agents report their state through a small command into an event log. | An idle session is ambiguous: it may be waiting for its peer or for you. Reports remove the ambiguity and carry the question. |
-| 9 | Every session is shown in a real terminal inside the app, with a way to switch between them. | You need to talk to them, and rebuilding Claude Code's interface would be large and brittle. |
-| 10 | Merging is a button plus an auto setting: a per-project default (off) and a per-pair switch. The same gates apply to both. There is no "merge anyway". | Projects carry different risk. Every merge the app makes has passed every gate. |
-| 11 | Per project: "teams at once" (default 1). Each running pair has its own checkout. Worktrees are created only when needed and are reused. A project can let the first pair use the main checkout. | Fresh worktrees are slow and large in projects with native builds. |
-| 12 | Worker and reviewer share the pair's checkout, in turns. | They strictly alternate, so the reviewer builds from what the worker pushed without a second install. |
-| 13 | Approval counts when it comes from the project's review account, or else from the reviewer session's token-bound report. | Stops a worker from approving its own pull request by accident where no bot account exists. |
-| 14 | After three rounds of requested changes the pair stops and asks you. | A worker and reviewer that disagree must not loop forever. |
-| 15 | This computer only. The app opens no network port. | The window contains live terminals running as you. |
-| 16 | Electron with TypeScript throughout. | A real app with no port, the most proven embedded-terminal stack, one language, and Playwright can drive the real app in tests. |
-| 17 | Board-started sessions use your normal permission mode (currently `auto`). Nothing is bypassed. | Same trust level as the sessions you start by hand. |
-| 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. | One place for rules such as "check both simulators when reviewing". |
-| 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
-| 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |
-| 21 | The beta loads the built-in roles plus your own project roles from a roles folder. Your own roles can be started and talked to, but cannot take part in an issue's path. Since #201 they start from the agent bar, while a project has them on (decision 43); from #139 until then the window did not start them. | A planner or a taskmaster can be tried as a plain file. Roles in the path change whose approval counts, which needs more design. |
-| 22 | The app does not use the `duo` skill. The skill stays installed and builds the beta. | The roles replace it. Nothing is deleted. |
-| 23 | A team's make-up is an assignment: the roles, a model and an effort for each, and the kind of checkout. In the beta the app writes a default assignment (worker and reviewer). The controller carries out assignments and reads role facts, never role names. | The endgame is a taskmaster that writes the assignment per issue ([section 22](#22-the-roles-round)). Carrying it out is then unchanged. |
-| 24 | Agents never start other agents themselves. An agent that wants one started asks the app, which checks the request against your limits and starts it. | Every agent stays a visible session with its own terminal, a confused agent cannot start ten others or skip the reviewer, and the merge gates stay in code. |
-| 25 | A team with a taskmaster is led by it, but the taskmaster carries no messages. The app still delivers the routine hand-offs, and worker and reviewer talk through the pull request. The taskmaster starts the steps and makes the judgement calls. | An agent as a relay costs a turn for every hand-off, may soften what the reviewer said, and stops the whole issue when it stalls. |
-| 26 | An issue's path has a fixed order of steps: before (planner), build (worker), review (reviewer), after (librarian), merge. A role file names its step. The taskmaster may skip a step that is optional, and may go back to an earlier one. | The order and the gates stay in code, where no agent can talk around them, and the app stays one state machine that can be tested. Going back covers a worker's question that needs planning. |
-| 27 | Start begins with the taskmaster when the project has that role on. Otherwise it runs the steps the project has on, without the planner. | No second button and no question at every start. A project can keep the plain pair, and the planner and the librarian are useful before the taskmaster exists. |
-| 28 | The worker is the one role every project has. Every other role is switched on or off per project. | An issue always needs someone to do the work. Nothing else is needed by every project. |
-| 29 | Each merge gate has a switch per project, all on by default. With the Approved gate on and no role whose approval counts, pressing Merge is the approval and auto-merge is not offered. With it off, a worker-only project can merge by itself on green checks. | Projects carry different risk, and Jacob wants a project that needs no review. Changes decisions 5 and 10: a gate can be switched off for a project, but a gate that is on can still not be bypassed. |
-| 30 | In a team with a taskmaster, a question from any agent goes to the taskmaster. It answers it, asks a librarian, brings in the planner, or passes it to you. | Most questions do not need you. The ones that change what is built end up in the issue. |
-| 31 | An answer from one agent to another is a message file, and the app types a fixed line that points at it. | Decision 19 holds: no text written by an agent is typed into a terminal. |
-| 32 | The planner talks to you live in its terminal, one question at a time with a recommendation, after reading the issue, the wiki and the code. It writes the outcome into the issue. Started from the agent bar it turns an idea into issues. There is no separate role for planning a feature. | A question often depends on the last answer, so a round trip on GitHub for each is slow. Making an issue clear and making issues from an idea are one job. The role was first called the refiner, then the interviewer. |
-| 33 | After `maxRounds` rounds of requested changes the issue goes back to a planning round with you, and the count starts over. The taskmaster does not rule between worker and reviewer. | A deadlock means the issue was not well defined. Refines decision 14: with the planner on, "asks you" is a planning round. |
-| 34 | The taskmaster plans when it would have to guess what you want, not when something can be looked up. A problem that is described clearly is enough, even with no stated "done". An issue labelled `needs:jacob` is always planned first. | Planning costs your time. It is there to catch an issue that drifted or was written too vaguely, and should be rare. |
-| 35 | The taskmaster does not choose models, effort or the checkout. The project's settings hold. | Defaults are to be respected, and the default model on a small issue costs little. Narrows decision 23: the taskmaster's part of an assignment is which steps run. |
-| 36 | A repo's knowledge lives in a wiki in the repo, `docs/wiki/`: linked Markdown pages that Obsidian can open and that do not depend on it. `CLAUDE.md` holds the short rules and points at the wiki. Claude's memory is yours, per computer, and no part of it. | One home for knowledge, written for agents and people, reviewed like code and shared with whoever clones the repo. Refines decision 18. |
-| 37 | As part of an issue only the librarian writes the wiki, in the issue's own pull request, and the reviewer signs it off. An issue that is about the wiki is the worker's work like any other. | A wrong note spreads to every agent that reads it, so it is reviewed. Wiki and code never disagree on the default branch. |
-| 38 | Worker and reviewer end an approved issue with a sign-off on the pull request, and the librarian files it. Nits and debt go into the wiki as known debt, not into issues. The one exception is duplication that meets the rule of three: a third copy is filed as an issue labelled `tech-debt` (#236). | The setup gets better with every issue, and the list of open issues stays short. Clearing debt is a job you start. A third copy is the moment to share the logic, and the sharing gets a review of its own instead of riding along in another issue's pull request. |
-| 39 | A conflict in code is the worker's to resolve, a conflict in the docs the librarian's. The app looks at which files conflict before it brings anyone back. | Each role resolves what it wrote. |
-| 40 | A brief is a role's identity and protocol, and names the skills to reach for. Skills hold the craft. The app ships the skills of its built-in roles and loads them into its own sessions only. | The protocol changes with the app; craft can be reused. Your own skills and your other sessions are not touched. |
-| 41 | There is one library of roles for all projects: the built-in roles and your own. A built-in role cannot be edited, but a project can give it more skills. | A copied and edited brief would keep an old protocol when the app changes. More skills give a project its tailoring without that risk. |
-| 42 | Every role a project has on is in the agent bar and starts with one click, with no issue. Its emblem is also shown small next to each of its agents. | You can talk to any role, such as a reviewer about how it would review, and you see at a glance what is running. Completes decision 21. |
-| 43 | Your own roles start from the agent bar only, for now. The path is built on role facts, so they can join it later. | Jacob has no role of his own yet, and two roles at one step raise questions that are easier to answer with a real case. |
-
-**Note on decision 19.** The interview first settled on worker and reviewer
-messaging each other directly. Writing the design down showed a better fit with
-decisions 6 and 8: the event log already records every hand-off, so the app can
-deliver it. Jacob confirmed this on 2026-12-11. The agents may still message
-each other to clarify something, but nothing depends on it.
+Moved to [`docs/wiki/decisions.md`](wiki/decisions.md), with the note on
+decision 19. The decisions keep their numbers.
 
 ## 4. What is verified about Claude Code
 
@@ -4270,7 +4230,7 @@ what is to be built: a team of five roles for an issue, led by a taskmaster.
 Sections 6 to 17 describe what the app does today. Each issue of the round
 changes them when it changes the app, and this section stays as the overview.
 The decisions and their reasons are rows 25 to 43 in
-[section 3](#3-decisions).
+[`docs/wiki/decisions.md`](wiki/decisions.md).
 
 ### The five roles
 

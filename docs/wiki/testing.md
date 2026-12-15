@@ -42,8 +42,8 @@ are the only gate. How each kind of test works is in section 19 of
   `import { shippedSkill } from '../../../test/helpers/skills'`.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
-  an issue labelled `tech-debt`, by the rule of three (decision 38 in
-  [`docs/design.md`](../design.md#3-decisions)), such as #281.
+  an issue labelled `tech-debt`, by the rule of three (decision 38, see
+  [[decisions]]), such as #281.
 - A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
   `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
   - `text`: the whole file.
