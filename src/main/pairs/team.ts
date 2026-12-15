@@ -27,7 +27,8 @@
 // works in no checkout, so it never holds a hand-off, a fix or a step back. A
 // planning round its request began later on (#212) ends with the line to
 // read the issue again for the agents at build that were at work by then,
-// and the count of rounds goes on.
+// and the count of rounds goes on; once the round limit is reached in it, it
+// ends as a round at the limit does.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -326,7 +327,7 @@ export function decideTeam(state: TeamState): TeamDecision {
   const handoffs: Omit<Handoff, 'sessionId'>[] = []
   for (const event of ordered) {
     const before = rounds
-    rounds = nextRounds(rounds, event)
+    rounds = nextRounds(rounds, event, state.maxRounds)
     if (event.kind === 'app') {
       // An agent a request brought back (#208): told so once its session is idle.
       const sentBack = broughtBack(event.line)
@@ -388,9 +389,10 @@ export function decideTeam(state: TeamState): TeamDecision {
         handoffs.push({ source, to, line: handoffLine('verdict', pr, line.role) })
       }
     } else if (line.type === 'planned') {
-      // The planning round is over (#207). At the round limit the count
-      // starts over, and the agent that reported the pull request reads the
-      // issue again, then the review whose verdict was held back.
+      // The planning round is over (#207). At the round limit, also one a
+      // request began and the limit reached (#212), the count starts over,
+      // and the agent that reported the pull request reads the issue again,
+      // then the review whose verdict was held back.
       roundLimit = false
       const round = before.planning
       if (round?.reason === 'round-limit' && opened && pr !== undefined) {

@@ -1231,6 +1231,32 @@ describe('describePair: a team led by a taskmaster (#211)', () => {
     expect(after.round).toEqual({ current: 2, max: 3 })
   })
 
+  it('ends a round a request began as one at the round limit when the limit is reached during it', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' }),
+      report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }),
+      report('worker-1', 'waiting'),
+      report('taskmaster-1', 'request', { request: 'start-step', step: 'before' }),
+      done('before', 'started'),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'bbb2222' }),
+      report('reviewer-1', 'waiting')
+    ]
+    const describeAt = (team: DescribeAgent[]) =>
+      describePair({ now: NOW, agents: team, events, maxRounds: 2 })
+    const during = describeAt([lead(), ...agents(), planner])
+    expect(during.phase).toBe('planning')
+    expect(during.round).toEqual({ current: 2, max: 2 })
+
+    // Once it planned, the count starts over, as decideTeam has it: no longer planning.
+    events.push(report('planner-1', 'planned'))
+    const after = describeAt([lead(), ...agents(), { ...planner, session: idle }])
+    expect(after.phase).toBe('changes requested')
+    expect(after.round).toEqual({ current: 1, max: 2 })
+  })
+
   it('says when the build step started, on the timeline', () => {
     clock = 0
     const d = describeLed(

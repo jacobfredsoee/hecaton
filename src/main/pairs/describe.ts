@@ -174,7 +174,7 @@ export function describePair({
   const timeline: TimelineEntry[] = []
 
   for (const event of accepted) {
-    rounds = nextRounds(rounds, event)
+    rounds = nextRounds(rounds, event, maxRounds)
     before = nextBeforeStep(before, event)
     if (event.kind === 'app') {
       const { to } = event.line
