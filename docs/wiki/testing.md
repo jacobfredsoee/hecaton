@@ -25,11 +25,12 @@ are the only gate. How each kind of test works is in section 19 of
 
 ## How it works
 
-- A test builder that only one file needs stays in that file, next to its
-  tests, such as `issue()` and `pairOf()` in `issue-list.test.ts`. It moves to
-  `test/helpers/` when a second file needs it.
-- A third copy of a builder is filed as an issue labelled `tech-debt`, by the
-  rule of three (decision 38 in
+- A test builder lives in the test file that uses it, such as `issue()` and
+  `pairOf()` in `issue-list.test.ts`. What several files share, such as the
+  fakes and the temporary repositories, is in `test/helpers/`.
+- Two copies of a builder in two test files are fine, such as `repo(name)` in
+  `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
+  an issue labelled `tech-debt`, by the rule of three (decision 38 in
   [`docs/design.md`](../design.md#3-decisions)), such as #281.
 
 ## Decisions
@@ -44,8 +45,11 @@ Nothing yet.
   `origin/main`, in a scratch worktree of its own:
   `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`. Then
   look for an open issue that names it before you file one.
-- A change to test files only is not in the build, so it cannot make an
-  end-to-end test fail.
+- A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
+  the build, and no end-to-end test imports one, so it cannot make an
+  end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
+  can: the specs import `test/helpers/fakes.ts` and `test/helpers/git.ts`,
+  and run the programs in `test/fakes/bin/`.
 
 ## Known debt
 

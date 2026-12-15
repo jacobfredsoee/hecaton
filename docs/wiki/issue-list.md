@@ -51,9 +51,9 @@ filtering by label and selecting an issue are in section 8 of
 - 2026-12-15 (#247): the tests build every `PairOfIssue` with the one builder
   `pairOf`, next to `issue()`, so a field added to `PairOfIssue` is added in
   one place. Before, #117 and #206 each had to edit every copy. The builder's
-  ids follow the issue number, since no test reads an id. Ruled out: a builder
-  in `test/helpers/`, since no other file builds a `PairOfIssue` (see
-  [[testing]]).
+  ids follow the issue number, since no test reads an id. Ruled out: keeping
+  the old ids that did not match their issue (`pair-2` on `o/app#1`) with an
+  override, which would say nothing.
 
 ## Gotchas
 
