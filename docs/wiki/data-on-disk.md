@@ -53,18 +53,22 @@ single-instance lock, which is per data folder. A folder given with
 | `usage/<session-id>.json` | What a session's status line last saw: the time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | A team agent's filled-in brief, passed with `--append-system-prompt-file` ([[agent-start]]). An agent started from the agent bar, and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
 | `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, a team that clarifies its issue too. It stays when the team ends, as its event log does. |
-| `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209). See "Message files" below. |
+| `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer, or a question for a librarian (#220). See "Message files" below. |
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |
 | `roles/` | Your own role files, with the example the app puts there ([[roles]]). |
 | `logs/` | Named in `appPaths`, but nothing writes it: the app logs to the console. |
 
 **Message files.** An answer from one agent of a team to another's question,
-such as `001-taskmaster-1-to-worker-1.md`. They are numbered per team from
-`001`, after the answers the log says were saved. A file holds who it is from
-and to, with their roles, the time of the request that sent it and the
-question it answers, each on a line of its own, then a `---` line and the
-text as the agent gave it. The app writes it once and never changes it, and
-it stays when the team ends. How an answer is made and delivered is in
+such as `001-taskmaster-1-to-worker-1.md`, or a question the taskmaster asks
+a librarian (#220), such as `001-taskmaster-1-to-librarian-q1.md`
+([[asking-a-librarian]]). They are numbered per team from `001`, after every
+file the log says was saved (`nextMessageNumber`): an app `request-done`
+whose `message` is a message file's name. A file holds who it is from and
+to, with their roles, the time of the request that sent it and, for an
+answer, the question it answers, each on a line of its own, then a `---`
+line and the text as the agent gave it. A question's file has no
+`Question:` line: its text is the question. The app writes a file once and
+never changes it, and it stays when the team ends. How an answer is made and delivered is in
 [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #270
 moves it.
 
@@ -87,8 +91,9 @@ and lines with the same time keep their order in the log. `inTimeOrder` in
 copy. The decisions that put the log in time order call it and then
 filter for themselves: `describePair`, the Approved gate (`approved` in
 `gates.ts`), `decideTeam`, `decideRequests` and `openQuestion`
-(`requests.ts`), `beforeStep` and `decideSilentLead` (`lead.ts`), and
-`teamQuestions` (`questions.ts`, #213).
+(`requests.ts`), `beforeStep` and `decideSilentLead` (`lead.ts`),
+`teamQuestions` (`questions.ts`, #213), and `questionLibrarians`
+(`librarian.ts`, #220).
 
 Two readers go by the order of the file instead, on purpose. `owedRedo` in
 `src/main/pairs/hold.ts`, the redo owed after a conflict in code and in docs
@@ -121,10 +126,12 @@ The app then starts with an empty one. A missing file is the default.
   the order it is given. Do not move `owedRedo` or the first `pr-opened` to
   time order in passing: it changes what the redo, the merge hold and the
   sign-off do, so it is a change to the code for an issue of its own.
-- Only the role that leads an issue can send an answer, with the request
-  command: the taskmaster, when another agent of its team asked it a
-  question (#213, [[questions]]). Your own roles cannot have a step, so only
-  a team led by a taskmaster writes message files.
+- Two agents can send an answer, with the request command: the role that
+  leads an issue, the taskmaster, when another agent of its team asked it a
+  question (#213, [[questions]]); and a question librarian, once, to the
+  taskmaster that asked it (#220, [[asking-a-librarian]]). Your own roles
+  cannot have a step, so only a team led by a taskmaster writes message
+  files.
 - A value that does not fit is not always a broken file: the agent bar's
   choices and the wiki folder read a bad value as Default
   ([[project-settings]]), and `layout.json` keeps its widths within the

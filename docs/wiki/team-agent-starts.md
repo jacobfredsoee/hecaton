@@ -1,14 +1,15 @@
 ---
 title: Which start does what
-summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, Restart and a change of model, and which rules read when an agent was started.
+summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model, and which rules read when an agent was started.
 updated: 2026-12-16
 ---
 
 ## What it does
 
 A team's agents start at different moments: the first at Start, the others
-when their step comes, a planner when something brings it in, and any agent
-again after its session was removed or on another model. Each moment is one
+when their step comes, a planner when something brings it in, a question
+librarian when the taskmaster asks one (#220), and any agent again after its
+session was removed or on another model. Each moment is one
 method of `PairService`, and each goes through the parts of a start on
 [[agent-start]]: the brief, the session and the save.
 
@@ -16,9 +17,9 @@ method of `PairService`, and each goes through the parts of a start on
 
 - `src/main/pairs/service.ts`, on `PairService`: `startPair`,
   `startClarify`, `startFromBrief`, `startPlannerSession`, `startBuildStep`,
-  `startReviewers`, `startAfterStep`, `restartAgentOnModel`, and
-  `addStepAgent`, which adds an agent to the record before a request or a
-  planning round starts it. `advance` runs the step starts and tries a
+  `startReviewers`, `startAfterStep`, `startQuestionLibrarian`,
+  `restartAgentOnModel`, and `addStepAgent` and `askLibrarian`, which add an
+  agent to the record before a request or a planning round starts it. `advance` runs the step starts and tries a
   failed one again.
 - `src/main/pairs/assignment.ts`: `startingRoles`, the roles Start starts.
 - `src/main/pairs/team.ts`: `decideTeam` says when a step's agents start, as
@@ -27,7 +28,8 @@ method of `PairService`, and each goes through the parts of a start on
 - `src/main/roles/builtin.ts`: the first prompts: `workerKickoff`,
   `continueKickoff`, `leadKickoff`, `reviewerKickoff`, `librarianKickoff`,
   `clarifyKickoff`, `stepKickoff` (a step a request starts),
-  `restartKickoff` and `leadRestartKickoff`.
+  `questionKickoff` (a question librarian, #220), `restartKickoff` and
+  `leadRestartKickoff`.
 - Tests: `src/main/pairs/service.test.ts` and `src/main/pairs/team.test.ts`.
 
 ## How it works
@@ -54,6 +56,7 @@ restart on another model.
 | `startBuildStep` | The agents at build of a led team, once its lead has settled the before step (#211): each with `startFromBrief` and `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work | `startFromBrief` |
 | `startReviewers` | The agents at review, once the pull request is reported (#198): each with `startFromBrief` and `reviewerKickoff` | `startFromBrief` |
 | `startAfterStep` | The agents at after, on an approved, signed-off pull request (#217): each with `startFromBrief` and `librarianKickoff`. In a led team only when the lead did not decide (#219) | `startFromBrief` |
+| `startQuestionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one. Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `saveAgentSession` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
 
 `startBuildStep`, `startReviewers` and `startAfterStep` keep only what is
@@ -76,14 +79,17 @@ decide. The librarian runs." What decides between them is design section 11,
 "Built for teams".
 
 Restart of a stopped session attaches to it (`options.resume`) and goes
-through none of these: the session keeps the options it had.
+through none of these: the session keeps the options it had. `restartAgent`
+starts a removed question librarian again with `startQuestionLibrarian`,
+before it looks at the team's checkout, since the librarian works in the
+base folder.
 
 **An agent's `startedAt`.** Every start in the table sets the agent's
 `startedAt` in its record to now: `startPair` and `startClarify` themselves,
 the others through `saveAgentSession`, `restartAgentOnModel` and the Restart
 of a removed session included. Restart of a stopped session keeps it. An
 agent of an older record with a session and no `startedAt` counts from the
-record's `createdAt` (`agentFacts`). Three rules read it:
+record's `createdAt` (`agentFacts`). These rules read it:
 
 - the grace of an unlisted session, `pastGrace` ([[agent-session-state]]);
 - the reviewer's `pr-updated` hand-off in `decideTeam`: only an agent at
@@ -91,7 +97,11 @@ record's `createdAt` (`agentFacts`). Three rules read it:
   reviews the new head anyway;
 - the line after a planning round the taskmaster began (#212), in
   `decideTeam`: only the agents at build started at or before the round
-  began are told to read the issue again.
+  began are told to read the issue again;
+- `decideSilentLead` (#212), which counts a silent lead from its start
+  ([[agent-session-state]]);
+- a question librarian's wait (#220), counted from its start
+  ([[question-wait]]).
 
 ## Decisions
 

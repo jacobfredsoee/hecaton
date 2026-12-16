@@ -34,6 +34,11 @@ export interface PairAgentView {
   model: string | null
   /** The effort it was started at; null for your default (#103). */
   effort: Effort | null
+  /**
+   * For a librarian the lead asked a question (#220): the message file that
+   * holds the question. Left out for every other agent.
+   */
+  question?: string
 }
 
 /**
@@ -212,13 +217,20 @@ export interface TimelineEntry {
 /**
  * Where a question an agent asked with `needs-you` stands (#213), as the last
  * thing that became of it: `with-lead`, with the role that leads the issue;
+ * `with-librarian`, while a librarian the lead asked works on it (#220);
  * `answered` by it with a message file; `sent-to-planning` by it;
  * `passed-on` to you by it, with its note; `with-you`, as in a team with no
  * lead; `closed` when the agent that asked reported again with none of
  * these done for it but its coming to you.
  */
 export type QuestionState =
-  'with-lead' | 'answered' | 'sent-to-planning' | 'passed-on' | 'with-you' | 'closed'
+  | 'with-lead'
+  | 'with-librarian'
+  | 'answered'
+  | 'sent-to-planning'
+  | 'passed-on'
+  | 'with-you'
+  | 'closed'
 
 /** One question an agent of a team asked (#213), with where it stands. */
 export interface TeamQuestion {
@@ -241,6 +253,11 @@ export interface TeamQuestion {
    * did not answer."
    */
   note: { role: string | null; text: string } | null
+  /**
+   * The answer of a librarian the lead asked about it (#220), in full, as
+   * plain text, by its role. Left out when none answered.
+   */
+  lookedUp?: { role: string; text: string }
 }
 
 /** Where a pair stands, from its event log and its sessions. */

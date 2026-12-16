@@ -132,8 +132,8 @@ Nothing yet.
   `src/main/pairs/service.test.ts`), so an agent line a test writes with that
   clock sorts before every app line, the app's answer to a request among
   them ([[data-on-disk]], the order of an event log). A test that needs an
-  agent line after the app's answer sets the clock past now first, with
-  `clock = Date.now()` (#211).
+  agent line after the app's answer sets the clock past now first, such as
+  `clock = Date.now() + 1000` (#211, #220).
 - **A Mac that sleeps stalls the checks.** In a background session the Mac
   can go to sleep, and wake only for short dark-wake windows, while the
   checks run. On #213, three runs failed only because of that: tests that

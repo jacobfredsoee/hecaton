@@ -1,6 +1,6 @@
 ---
 title: An agent's session state
-summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
+summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 updated: 2026-12-16
 ---
 
@@ -44,7 +44,7 @@ moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
   sat idle for the wait, which it shares with `teamQuestions` and
   `afterStepCall`.
 - `src/main/pairs/questions.ts`: `teamQuestions` and `leadGone`, whether
-  the lead can take a question (#213, [[questions]]) or decide about the
+  the lead can take a question (#213, [[question-wait]]) or decide about the
   after step (#219).
 - `src/main/pairs/after.ts`: `afterStepCall`, what a led team does with its
   due after step (#219, design section 11, "Built for teams").
@@ -81,24 +81,33 @@ grace counts as gone. Both builders fall back to the team record's
 Each of these five asks `pastGrace`. `atWork` asks the other way round:
 `!pastGrace(...)`.
 
+**A stopped session** is `stopped` in `agentState`, and that state is read
+by no phase and no hold: not by `describePair`'s phase, not by auto-merge,
+and not by what needs you, except to pick the session of a hand-off that
+waits for it. Its badge and the phase no longer go by its latest report: an
+agent that reported `failed` holds the team as `failed` only until its
+session stops. Where its questions stand still goes by the log
+([[questions]]). The app relies on this when it stops a question
+librarian that failed ([[asking-a-librarian]]).
+
 **Who reads it with no grace, on purpose:**
 
 - `atRest` (`team.ts`) counts any unlisted session as at rest, for the shared
-  checkout's turns. The agent at lead takes no turns (#211): it works in the
-  base folder and changes no files, so `decideTeam` asks `atRest` only of
-  `inTurns`, every agent but the lead, before a fix, the after step or the
-  docs redo.
+  checkout's turns. The agent at lead (#211) and a question librarian
+  (#220, [[asking-a-librarian]]) take no turns: they work in the base folder
+  and change no files, so `decideTeam` asks `atRest` only of `inTurns`,
+  every other agent, before a fix, the after step or the docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work
   nor idle, so a team with one is not stuck.
 - `silentSince` (`lead.ts`), for `decideSilentLead` (#212), a question's
-  wait in `teamQuestions` (#213) and the after step's wait in
-  `afterStepCall` (#219), counts only a listed lead whose status is `idle`
-  as silent, and none before the session list has loaded. An unlisted lead
-  is not silent, in the grace or past it: past it, it is gone, and needs you
-  as any agent, `leadGone` sends its questions to you, and the after step
-  runs. So the five minutes are not "at most": a lead at work or on a
-  permission prompt holds each of the three waits for as long as it is
-  busy.
+  wait in `teamQuestions`, the lead's (#213) and a question librarian's
+  (#220, [[question-wait]]), and the after step's wait in `afterStepCall`
+  (#219), counts only a listed session whose status is `idle` as silent,
+  and none before the session list has loaded. An unlisted lead is not
+  silent, in the grace or past it: past it, it is gone, and needs you as any
+  agent, `leadGone` sends its questions to you, and the after step runs. So
+  the five minutes are not "at most": a lead at work or on a permission
+  prompt holds each of its three waits for as long as it is busy.
 - Clarify and clean-up call a session that is not listed `gone`, and only
   stop the sessions that are `running`.
 - `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the
@@ -134,6 +143,10 @@ Each of these five asks `pastGrace`. `atWork` asks the other way round:
 - `emitAfterGrace` is not a copy of the rule, but it has to agree with it. A
   change to what counts as the start, or to a missing start time, is checked
   there too.
+- `decideSilentLead` counts the lead's silence from its `startedAt`,
+  whatever the lead asked for in between. Only the app carrying out its
+  request about the before step, or its own `needs-you` or `failed` as its
+  latest report, ends it.
 
 ## Known debt
 
@@ -163,8 +176,15 @@ Each of these five asks `pastGrace`. `atWork` asks the other way round:
   different jobs, not copies of the grace rule, but the shared name can
   mislead a reader.
 - 2026-12-15 (#319): `allIdle` in `updateStuck` (`src/main/pairs/service.ts`)
-  counts every started agent, the lead too. A taskmaster stopped by hand is
-  not idle, so its team is never flagged as stuck.
+  counts every started agent but a question librarian (#220), the lead too.
+  A taskmaster stopped by hand is not idle, so its team is never flagged as
+  stuck.
+- 2026-12-16 (#332): `decideSilentLead` in `src/main/pairs/lead.ts` counts
+  from the taskmaster's start. A taskmaster that asks a librarian before it
+  has decided whether the issue is planned first sits idle while the
+  librarian works, and after five minutes the team needs you with "has not
+  decided". Its brief offers the ask only in step 8, so this happens only
+  when it improvises.
 - 2026-12-15 (#319): the opening comment of `src/main/pairs/planning.ts` says
   #211 uses `decidePlanning`. The taskmaster brings the planner in through a
   request (#208) instead.

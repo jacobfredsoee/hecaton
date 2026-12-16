@@ -52,7 +52,8 @@ export class PairEventFollower {
               {
                 role: agent.role,
                 token: agent.token,
-                step: this.options.step(agent.role)
+                // A librarian started for a question is at no step (#220).
+                step: agent.question === undefined ? this.options.step(agent.role) : null
               }
             ])
           ),

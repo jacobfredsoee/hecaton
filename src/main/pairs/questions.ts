@@ -17,6 +17,13 @@
 // line a failure, and when the lead sat idle for the wait of a silent lead
 // (#212) after the line that told it of the question. A question is closed
 // when the agent that asked reports again.
+//
+// The lead may also ask a librarian (#220): the questions with it are then
+// with that librarian, and the lead's wait is paused. They are with the lead
+// again once the librarian answered, with its answer, or reported that it
+// failed, and the wait starts again when the line about that is typed to the
+// lead. A librarian that sat idle the wait after its start, with neither,
+// lets them come to you.
 
 import { requestSource } from '../../shared/events'
 import type { QuestionState, TeamQuestion } from '../../shared/pairs'
@@ -24,6 +31,7 @@ import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { pastGrace } from './describe'
 import { silentSince } from './lead'
+import { askedLine, questionLibrarians } from './librarian'
 import { savedAnswer } from './messages'
 import { bringsInBefore } from './rounds'
 
@@ -55,6 +63,14 @@ export interface QuestionEntry extends TeamQuestion {
   source: string
   /** When the lead sent it to planning: the time of the app's answer to that request. Else null. */
   sentToPlanningAt: string | null
+  /**
+   * The line to the lead whose delivery starts the lead's wait: the one about
+   * the question, or after a librarian (#220), the one about its answer or
+   * its failure.
+   */
+  waitOn: string
+  /** The librarian the lead asked about it, while it is or was with one (#220). */
+  librarian: string | null
 }
 
 export interface TeamQuestions {
@@ -85,6 +101,19 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
   /** The questions the lead's latest `needs-you` passed on, while it is its latest line. */
   let passedOn: QuestionEntry[] | null = null
   let leadFailed = false
+  /** The librarians the lead asked a question (#220). */
+  const librarians = [...questionLibrarians(input.events).values()]
+  /** The lead's questions with a librarian are with it again, after the line `waitOn`. */
+  const backToLead = (librarian: string, waitOn: string): QuestionEntry[] => {
+    const back = [...open.values()].filter(
+      (entry) => entry.state === 'with-librarian' && entry.librarian === librarian
+    )
+    for (const entry of back) {
+      entry.state = 'with-lead'
+      entry.waitOn = waitOn
+    }
+    return back
+  }
 
   const close = (agentId: string): void => {
     const entry = open.get(agentId)
@@ -99,15 +128,33 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
       if (line.type === 'handoff-delivered' && to === lead?.id && typeof source === 'string') {
         if (!typedAt.has(source)) typedAt.set(source, Date.parse(line.time))
       }
+      // The lead asked a librarian (#220): the questions with it go with the question.
+      const asked = askedLine(line)
+      if (asked && lead !== null) {
+        for (const entry of open.values()) {
+          if (entry.state !== 'with-lead') continue
+          entry.state = 'with-librarian'
+          entry.librarian = asked.agent
+        }
+        continue
+      }
       const saved = savedAnswer(line)
+      // The librarian's answer, to the lead: kept in full on its questions.
+      const librarian =
+        saved && librarians.find((candidate) => candidate.answered === saved.request)
+      if (saved && librarian) {
+        const lookedUp = { role: saved.fromRole, text: answers.get(saved.request) ?? '' }
+        for (const entry of backToLead(librarian.agent, saved.request)) entry.lookedUp = lookedUp
+        continue
+      }
       const entry = saved ? open.get(saved.agent) : undefined
       if (saved && entry) {
         entry.state = 'answered'
         entry.note = { role: saved.fromRole, text: answers.get(saved.request) ?? '' }
       } else if (lead !== null && bringsInBefore(line)) {
         for (const asked of open.values()) {
-          if (asked.lead === null || (asked.state !== 'with-lead' && asked.state !== 'passed-on'))
-            continue
+          const withLead = ['with-lead', 'with-librarian', 'passed-on'].includes(asked.state)
+          if (asked.lead === null || !withLead) continue
           asked.state = 'sent-to-planning'
           asked.note = null
           asked.sentToPlanningAt = line.time
@@ -130,6 +177,8 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
       if (isLead) close(line.agent)
       continue
     }
+    // A librarian that cannot answer (#220): its questions are with the lead again.
+    if (line.type === 'failed') backToLead(line.agent, `${line.agent} failed ${line.time}`)
     close(line.agent)
     if (line.type !== 'needs-you') continue
     const text = line.question ?? ''
@@ -155,18 +204,21 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
       lead: toLead ? (lead?.role ?? null) : null,
       note: null,
       source: `${line.agent} needs-you ${line.time}`,
-      sentToPlanningAt: null
+      sentToPlanningAt: null,
+      waitOn: `${line.agent} needs-you ${line.time}`,
+      librarian: null
     }
     questions.push(entry)
     open.set(line.agent, entry)
   }
 
   // A question with the lead comes to you when the lead cannot act, or sat
-  // idle the wait after its line without a move.
+  // idle the wait after its line without a move. One with a librarian, when
+  // the librarian sat idle the wait after its start with no answer (#220).
   const cannotAct = lead !== null && (leadFailed || leadGone(lead, input.now))
   for (const entry of questions) {
     if (lead !== null && entry.open && entry.state === 'with-lead') {
-      const typed = typedAt.get(entry.source)
+      const typed = typedAt.get(entry.waitOn)
       if (cannotAct) {
         entry.state = 'with-you'
       } else if (typed !== undefined && silentSince(lead.session, typed, input.now, input.waitMs)) {
@@ -174,7 +226,19 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
         entry.note = { role: null, text: `The ${lead.role} did not answer.` }
       }
     }
-    if (!entry.open && (entry.state === 'with-lead' || entry.state === 'with-you')) {
+    const librarian = input.agents.find((agent) => agent.id === entry.librarian)
+    if (
+      entry.open &&
+      entry.state === 'with-librarian' &&
+      librarian !== undefined &&
+      librarian.startedAt !== null &&
+      silentSince(librarian.session, librarian.startedAt, input.now, input.waitMs)
+    ) {
+      entry.state = 'with-you'
+      entry.note = { role: null, text: `The ${librarian.role} did not answer.` }
+    }
+    const closes = ['with-lead', 'with-librarian', 'with-you'].includes(entry.state)
+    if (!entry.open && closes) {
       entry.state = 'closed'
       entry.note = null
     }
@@ -205,6 +269,8 @@ export function questionLabel(state: QuestionState, lead: string | null): string
   switch (state) {
     case 'with-lead':
       return `with the ${lead ?? 'lead'}`
+    case 'with-librarian':
+      return 'with a librarian'
     case 'answered':
       return 'answered'
     case 'sent-to-planning':

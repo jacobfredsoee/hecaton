@@ -28,6 +28,12 @@ An agent you start from the agent bar with a role (#201) is not in a team.
 `AgentService` in `src/main/sessions/agents.ts` writes its brief (`barBrief`)
 and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
 
+A question librarian (#220) is in a team, but its brief is the bar brief
+said for its question (`questionBrief` in `src/main/roles/bar-brief.ts`),
+written by `startQuestionLibrarian`, not `writeAgentBrief`. Its session is
+started with `startAgentSession` and saved with `saveAgentSession`, as any
+team agent's ([[asking-a-librarian]]).
+
 ## Where the code is
 
 - `src/main/pairs/service.ts`, on `PairService`:
@@ -73,11 +79,13 @@ and `planning`. Then it adds the values of the agent's step:
   reviews its push, the event log, the wiki folder in the checkout, and
   `{{answers}}` (#219), which `answersSentence` words from the shared
   context's `lead` and `messages`: where the answers to the team's
-  questions are;
-- at lead, `leadValues` (#211): the issue, its repo, and the report and
-  request (#208) command lines. It has no checkout, branch, messages folder
-  or rounds: it works in the base folder and reads where the issue stands
-  with `{{status}}`, from the team's own values;
+  questions are, and in a led team that a question asked of a librarian
+  (#220) is a file of its own, with its answer in a later file;
+- at lead, `leadValues` (#211): the issue, its repo, the report and
+  request (#208) command lines, and the team's messages folder, where a
+  librarian's answer to it is saved (#220). It has no checkout, branch or
+  rounds: it works in the base folder and reads where the issue stands with
+  `{{status}}`, from the team's own values;
 - at build, `workerValues`, with whether a role at review reviews.
 
 An agent at the before step goes to `startPlannerSession` instead, which
@@ -104,8 +112,9 @@ checkout, and a step at review or after with no pull request.
 `agent.sessionName` in the project's base folder, with the agent's brief
 file, the skills folder, the agent's model and effort, and these tools with
 no prompt: the report command, reading the team's messages folder (#209),
-the request command for a role at the lead step (#208), and the status
-command for a role whose brief uses `{{status}}` (#210).
+the request command for a role at the lead step (#208) and for a question
+librarian (#220), and the status command for a role whose brief uses
+`{{status}}` (#210).
 
 **The save.** `saveAgentSession` reads the record again
 (`store.get(record.id) ?? record`) and changes only that agent, so nothing
@@ -148,6 +157,9 @@ keep their own `save` instead: they update the record they are building.
   `teamState` works out `beforeStepOn` that way.
 - Each start looks up its role by name in the [[roles]] library, as it is at
   that call.
+- Every agent of a team starts in the project's base folder, whatever its
+  step: `startAgentSession` passes `project.baseFolder`. A worker's checkout
+  reaches it only through its brief, which says where to work.
 
 ## Known debt
 

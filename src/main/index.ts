@@ -351,7 +351,8 @@ void app.whenReady().then(async () => {
     status: pair.status,
     agents: pair.agents.map((agent) => ({
       ...agent,
-      step: step(agent.role)
+      // A librarian started for a question is at no step of the path (#220).
+      step: agent.question === undefined ? step(agent.role) : null
     })),
     createdAt: pair.createdAt,
     endedAt: pair.endedAt,
@@ -461,7 +462,12 @@ void app.whenReady().then(async () => {
     project: (projectId) => {
       const project = findProject(projectId)
       return project
-        ? { baseFolder: project.baseFolder, repos: project.repos, settings: project.settings }
+        ? {
+            name: project.name,
+            baseFolder: project.baseFolder,
+            repos: project.repos,
+            settings: project.settings
+          }
         : null
     },
     // Every issue, not only what the window's label filter shows (#76).

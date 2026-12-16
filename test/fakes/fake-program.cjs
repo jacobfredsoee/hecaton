@@ -52,8 +52,9 @@
 // report is run with the real report command from the session's brief, the
 // way an agent would, and the session then finishes its turn (idle). A chat,
 // a session named `...-chat-<n>`, has the role `chat`; with `chatName` it
-// names itself with the real chat-name command from its brief (#144). Steps
-// that ran are kept in <dir>/claude-script-done.json.
+// names itself with the real chat-name command from its brief (#144). A
+// librarian started for a question (#220), named `...-<role>-q<n>`, has its
+// role. Steps that ran are kept in <dir>/claude-script-done.json.
 //
 // Each of a step's `requests` (#208) runs after its reports, with the real
 // request command: the one next to the report command in the brief, with the
@@ -356,7 +357,12 @@ function runScript(dir, sessionId, trigger) {
   const read = () => JSON.parse(fs.readFileSync(sessionsFile, 'utf8'))
   const session = read().sessions.find((candidate) => candidate.id === sessionId)
   if (!session) return
-  const role = /-chat-\d+$/.test(session.name) ? 'chat' : session.name.split('-').pop()
+  const role = /-chat-\d+$/.test(session.name)
+    ? 'chat'
+    : session.name
+        .replace(/-q\d+$/, '')
+        .split('-')
+        .pop()
   const index = steps.findIndex(
     (step, i) =>
       !done.includes(i) &&

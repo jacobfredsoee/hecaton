@@ -1,14 +1,17 @@
 // Requests (#208, design sections 11 and 12): an agent asks the app to start
 // or skip a step of the issue's path with the request command, or to give
-// another agent of the team its answer as a message file (#209), and the app
-// answers each request once, with a line of its own in the same log. Pure,
-// like decideTeam: it takes what is known and returns the answers, and the
-// executor in service.ts carries out those it accepts and writes every
-// answer. The rules are checked in order, and the first that fails refuses
-// the request with its reason. Decided by the steps of the team's agents and
-// of the project's roles, never by a role's name; a reason names a role by
-// its title. The after step (#219) is started or skipped by three rules of its
-// own: a role is on at it, it is due, and its agent was not started yet.
+// another agent of the team its answer as a message file (#209), or to ask a
+// librarian a question (#220), and the app answers each request once, with a
+// line of its own in the same log. Pure, like decideTeam: it takes what is
+// known and returns the answers, and the executor in service.ts carries out
+// those it accepts and writes every answer. The rules are checked in order,
+// and the first that fails refuses the request with its reason. Decided by
+// the steps of the team's agents and the facts of the project's roles, never
+// by a role's name; a reason names a role by its title. The after step (#219)
+// is started or skipped by three rules of its own: a role is on at it, it is
+// due, and its agent was not started yet. Only the role that leads the issue
+// makes requests, with one exception (#220): a librarian started for a
+// question sends its answer to the agent that asked it, once.
 
 import {
   answerTextProblem,
@@ -19,6 +22,7 @@ import {
 } from '../../shared/events'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import { pastGrace } from './describe'
+import { ASKED_LIBRARIAN, questionLibrarians, type AskedLibrarian } from './librarian'
 import { messageFileName, nextMessageNumber, type MessageFile } from './messages'
 import type { TeamAgentFacts } from './team'
 
@@ -37,6 +41,12 @@ export interface RequestState {
    * switches as they are now. A step missing here has no role on.
    */
   stepRoles: Partial<Record<RequestStep, string>>
+  /**
+   * The role a question is asked of (#220): the one the project has on that
+   * is read-only when started from the agent bar, by its facts, with its
+   * title. Null when the project has none on.
+   */
+  questionRole: { name: string; title: string } | null
   /** How far the issue's path has come, as decideTeam says. */
   reached: { review: boolean; after: boolean }
   /** False until the session list has loaded once: until then no agent is known to be at rest. */
@@ -72,6 +82,12 @@ export type RequestAnswer =
    * (#209). The line that tells that agent to read it is a hand-off.
    */
   | { type: 'answer'; source: string; message: MessageFile }
+  /**
+   * Save the lead's question as this message file, and start a read-only
+   * agent of the role a question is asked of as `agentId`, with the line that
+   * names the file as its first prompt (#220).
+   */
+  | { type: 'ask-librarian'; source: string; agentId: string; role: string; message: MessageFile }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
 
@@ -105,10 +121,12 @@ export function decideRequests(state: RequestState): RequestAnswer[] {
   const taken = new Map<RequestStep, string>()
   /** The number the next message file saved gets (#209). */
   let number = nextMessageNumber(state.events)
+  /** The librarians started for a question, from the log (#220). */
+  const librarians = questionLibrarians(state.events)
   for (const event of requests) {
-    const answer = decideOne(event, state, taken, number)
+    const answer = decideOne(event, state, { taken, number, librarians, answers })
     if (answer === 'wait') break
-    if (answer.type === 'answer') number++
+    if (answer.type === 'answer' || answer.type === 'ask-librarian') number++
     if (answer.type === 'start') {
       const agent = state.agents.find((candidate) => candidate.id === answer.agentId)
       taken.set(answer.step, agent?.title ?? state.stepRoles[answer.step] ?? answer.step)
@@ -120,22 +138,33 @@ export function decideRequests(state: RequestState): RequestAnswer[] {
   return answers
 }
 
-function decideOne(
-  event: AgentEvent,
-  state: RequestState,
-  taken: ReadonlyMap<RequestStep, string>,
+/** What a run has decided so far, for the requests after it. */
+interface Run {
+  /** The steps started or brought back in this run, and the title of their agent. */
+  taken: ReadonlyMap<RequestStep, string>
+  /** The number the next message file saved gets (#209). */
   number: number
-): RequestAnswer | 'wait' {
+  /** The librarians started for a question, from the log (#220). */
+  librarians: ReadonlyMap<string, AskedLibrarian>
+  /** The answers given in this run so far, oldest first. */
+  answers: readonly RequestAnswer[]
+}
+
+function decideOne(event: AgentEvent, state: RequestState, run: Run): RequestAnswer | 'wait' {
   const { line } = event
   const source = requestSource(line)
   const refuse = (reason: string): RequestAnswer => ({ type: 'refuse', source, reason })
 
   if (event.rejected !== null) return refuse('The token or role of the request does not match.')
   if (!state.running) return refuse('The team is not running.')
+  // The one exception (#220): a librarian started for a question answers it.
+  const librarian = run.librarians.get(line.agent)
+  if (librarian) return decideLibrarianAnswer(event, state, librarian, run, refuse)
   const asker = state.agents.find((agent) => agent.id === line.agent)
   if (asker?.step !== 'lead')
     return refuse('Only the role that leads the issue can make a request.')
-  if (line.request === 'answer') return decideAnswer(event, state, number, refuse)
+  if (line.request === 'answer') return decideAnswer(event, state, run.number, refuse)
+  if (line.request === 'ask-librarian') return decideAsk(event, state, run, refuse)
   const { request, step } = line
   if (request === undefined || step === undefined) {
     return refuse('A request names what it asks for and its step.')
@@ -144,7 +173,7 @@ function decideOne(
     return refuse(`The ${step} step cannot be skipped.`)
   }
   if (step === 'after') {
-    const reason = afterStepRefusal(state, taken)
+    const reason = afterStepRefusal(state, run.taken)
     if (reason !== null) return refuse(reason)
   }
   // A step with no role on is left out all the same, so skipping it is
@@ -154,7 +183,100 @@ function decideOne(
   if (state.stepRoles[step] === undefined) {
     return refuse(`This project has no role on at the ${step} step.`)
   }
-  return decideStart(step, source, state, taken, refuse)
+  return decideStart(step, source, state, run.taken, refuse)
+}
+
+/**
+ * The rules of a question for a librarian (#220), after the lead's: its text
+ * is a question, checked again here for a line not written by the command,
+ * the project has a role on that is read-only from the agent bar, and no
+ * agent of that role is at work in the team, one started in this run
+ * included. Its new agent is `<role>-q<n>`, numbered past the team's others.
+ */
+function decideAsk(
+  event: AgentEvent,
+  state: RequestState,
+  run: Run,
+  refuse: (reason: string) => RequestAnswer
+): RequestAnswer | 'wait' {
+  const { line } = event
+  if (line.text === undefined) return refuse('A question for a librarian holds its text.')
+  const problem = answerTextProblem(line.text, 'question')
+  if (problem) return refuse(problem)
+  const role = state.questionRole
+  if (role === null) return refuse('This project has no librarian on.')
+  const busy = `A ${role.title} is already at work on this issue.`
+  if (run.answers.some((answer) => answer.type === 'ask-librarian')) return refuse(busy)
+  const ofRole = state.agents.filter((agent) => agent.role === role.name)
+  if (!state.sessionsKnown && ofRole.some((agent) => agent.sessionId !== null)) return 'wait'
+  if (ofRole.some((agent) => atWork(agent, state.now))) return refuse(busy)
+
+  const numbers = state.agents.map((agent) => /-q(\d+)$/.exec(agent.id)?.[1]).map(Number)
+  const agentId = `${role.name}-q${Math.max(0, ...numbers.filter(Number.isInteger)) + 1}`
+  return {
+    type: 'ask-librarian',
+    source: requestSource(line),
+    agentId,
+    role: role.name,
+    message: {
+      name: messageFileName(run.number, line.agent, agentId),
+      from: { agent: line.agent, role: line.role },
+      to: { agent: agentId, role: role.name },
+      time: line.time,
+      question: null,
+      text: line.text
+    }
+  }
+}
+
+/**
+ * The one request a librarian started for a question may make (#220): an
+ * answer to the agent that asked it, once. Every other request of it is
+ * refused, and so is an answer to anyone else. The answer needs no open
+ * question of that agent: the accepted request that started the librarian
+ * is what allows it.
+ */
+function decideLibrarianAnswer(
+  event: AgentEvent,
+  state: RequestState,
+  librarian: AskedLibrarian,
+  run: Run,
+  refuse: (reason: string) => RequestAnswer
+): RequestAnswer {
+  const { line } = event
+  if (line.request !== 'answer')
+    return refuse('An agent started for a question can only answer it.')
+  const { to, text } = line
+  if (to === undefined || !NAME.test(to) || text === undefined) {
+    return refuse('An answer names the agent it is for and holds its text.')
+  }
+  const problem = answerTextProblem(text)
+  if (problem) return refuse(problem)
+  if (to !== librarian.by) {
+    return refuse(
+      `An agent started for a question can only answer ${librarian.by}, which asked it.`
+    )
+  }
+  const again = run.answers.some(
+    (answer) => answer.type === 'answer' && answer.message.from.agent === line.agent
+  )
+  if (librarian.answered !== null || again) {
+    return refuse('An agent started for a question answers it once.')
+  }
+  const target = state.agents.find((agent) => agent.id === to)
+  if (!target) return refuse(`${to} is not an agent of this team.`)
+  return {
+    type: 'answer',
+    source: requestSource(line),
+    message: {
+      name: messageFileName(run.number, line.agent, to),
+      from: { agent: line.agent, role: line.role },
+      to: { agent: to, role: target.role },
+      time: line.time,
+      question: librarian.question,
+      text
+    }
+  }
 }
 
 /**
@@ -295,12 +417,18 @@ function isAnswer(line: AppEventLine): boolean {
 export interface RequestDone {
   /** The request it answers, as `<agent> request <time>`. */
   request: string
-  /** The step started, brought back or skipped. An answer has none. */
+  /** The step started, brought back or skipped. An answer, or a question, has none. */
   step?: RequestStep
-  outcome: 'started' | 'brought-back' | 'skipped' | 'answered'
-  /** The agent started or brought back, or the agent an answer is for. */
+  outcome: 'started' | 'brought-back' | 'skipped' | 'answered' | typeof ASKED_LIBRARIAN
+  /**
+   * The agent started or brought back, the agent an answer is for, or the
+   * librarian started for a question (#220).
+   */
   agent?: string
-  /** For an answer (#209): the role of the agent that sent it, and its message file's name. */
+  /**
+   * For an answer (#209), or a question for a librarian (#220): the role of
+   * the agent that sent it, and its message file's name.
+   */
   fromRole?: string
   message?: string
   /** What the request command prints after "Done: ". */
@@ -324,6 +452,17 @@ export function requestDone(
       fromRole: message.from.role,
       message: message.name,
       text: `saved ${message.name} for ${message.to.agent}.`
+    }
+  }
+  if (answer.type === 'ask-librarian') {
+    const { message } = answer
+    return {
+      request: answer.source,
+      outcome: ASKED_LIBRARIAN,
+      agent: answer.agentId,
+      fromRole: message.from.role,
+      message: message.name,
+      text: `asked ${answer.agentId} the question in ${message.name}.`
     }
   }
   const { source: request, step } = answer

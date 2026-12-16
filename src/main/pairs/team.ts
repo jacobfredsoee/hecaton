@@ -71,8 +71,17 @@ export const CHECK_FIX_LIMIT = 3
 export interface TeamAgentFacts {
   id: string
   role: string
-  /** Its role's step (#198): an agent at review is started on a pull request and handed pushes. */
+  /**
+   * Its role's step (#198): an agent at review is started on a pull request
+   * and handed pushes. Null for a librarian started for a question (#220),
+   * which is at no step of the issue's path.
+   */
   step: Step | null
+  /**
+   * A librarian the lead asked a question (#220). It works in the base folder
+   * and changes no files, so it holds no turn in the team's checkout.
+   */
+  forQuestion?: boolean
   /** Whether its role's verdict is what the Approved gate reads. */
   approvalCounts: boolean
   sessionId: string | null
@@ -316,10 +325,11 @@ export function decideTeam(state: TeamState): TeamDecision {
   // Who files what the issue taught (#217): started on an approved, signed-off pull request.
   const filers = state.agents.filter((agent) => agent.step === 'after')
   // Who takes turns in the team's checkout: every agent but the one that
-  // leads the issue (#211), which works in the base folder and changes no
-  // files. So a lead at work holds no hand-off, fix or step back.
+  // leads the issue (#211) and a librarian started for a question (#220),
+  // which work in the base folder and change no files. So neither at work
+  // holds a hand-off, a fix or a step back.
   const leads = state.agents.filter((agent) => agent.step === 'lead')
-  const inTurns = state.agents.filter((agent) => agent.step !== 'lead')
+  const inTurns = state.agents.filter((agent) => agent.step !== 'lead' && !agent.forQuestion)
   // Where each question stands (#213), as describePair has it: by the report that asked it.
   const { questions } = teamQuestions({
     agents: state.agents.map((agent) => ({

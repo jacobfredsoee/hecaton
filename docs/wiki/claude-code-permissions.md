@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, and Read rules.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -26,7 +26,8 @@ are listed there.
   `folderReadRule` is `Read(//<folder>/**)`.
 - `src/main/pairs/service.ts`: `allowedTools`, the rules a team's agent starts
   with: the report command and its messages folder always, the request command
-  at the lead step, the status command when its brief has it.
+  at the lead step and for a question librarian (#220), the status command
+  when its brief has it.
 - `src/main/sessions/agents.ts`: `writeChatBrief` gives a chat the chat-name
   rule. `typeWhenIdle` types a hand-off, only into an idle session, with the
   times in `TYPING`.

@@ -33,18 +33,20 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
-- [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the three places that call it.
+- [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
-- [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, Restart and a change of model; and which rules read when an agent was started.
-- [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`, how a question with the taskmaster still reaches you, and who reads it.
-- [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), which decision reads which state, and why a lead's five-minute waits count only while it is idle.
+- [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; and which rules read when an agent was started.
+- [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
+- [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
+- [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, how its one answer comes back, and when the app stops it.
+- [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
 - [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.
 - [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its row.
 - [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
-- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, and the layout of a role's brief.
+- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, the layout of a role's brief, and the brief built for the agent bar or a question.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.

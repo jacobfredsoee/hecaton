@@ -2008,6 +2008,29 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
         }
       ]
     })
+
+    // Nor while a librarian the lead asked a question is at work (#220): it
+    // works in the base folder, and is never the librarian of the after step.
+    const asked: TeamAgentFacts = {
+      ...filer,
+      id: 'librarian-q1',
+      step: null,
+      forQuestion: true,
+      sessionId: 'q1',
+      session: busy
+    }
+    expect(decideTeam(state({ agents: [...team, asked], events, head })).deliver).toMatchObject([
+      { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
+    ])
+    expect(after([lead(), ...team.slice(1), filer, asked])).toMatchObject({
+      after: null,
+      deliver: [
+        {
+          to: 'taskmaster-1',
+          line: 'PR #12 is approved and signed off. Run the status command and decide whether the librarian runs.'
+        }
+      ]
+    })
   })
 })
 

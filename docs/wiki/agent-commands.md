@@ -13,8 +13,11 @@ These are the agent commands ([[glossary]]):
   log;
 - the request command, `hecaton-request` (#208): asks the app to start a
   step or skip one (the before step, or the after step once the pull
-  request is approved and signed off, #219), or to give another agent its
-  answer (#209), then waits for the app's answer;
+  request is approved and signed off, #219), to give another agent its
+  answer (#209), or to ask a librarian a question (`ask-librarian`, #220,
+  [[asking-a-librarian]]), then waits for the app's answer. An answer and a
+  question come on standard input, checked by one function,
+  `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
   stands, from the team's status file ([[status-command]]);
 - the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
@@ -22,8 +25,9 @@ These are the agent commands ([[glossary]]):
 What each one does, its flags and the lines it writes are in section 12 of
 [`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
 #271 moves it here. The rules by which the app accepts or refuses a request,
-in order with their reasons, are under "Requests" and "Answers" in
-[section 11](../design.md#11-pair-lifecycle) until #270 moves them, and are
+in order with their reasons, are under "Requests", "Answers" and "A
+question for a librarian" in [section 11](../design.md#11-pair-lifecycle)
+until #270 moves them, and are
 decided by `decideRequests` in `src/main/pairs/requests.ts`.
 
 The status line command, `statusline.cjs`, is built with
@@ -171,6 +175,11 @@ wait for its answer.
   one CommonJS file with no dependencies". It has been untrue since #208, and
   is now untrue for every agent command: each loads shared chunks from
   `out/cli/assets/`. Only the comment is wrong.
+- 2026-12-16 (#332): `parseRequestArgs` in `src/cli/request-args.ts` looks
+  up the hint for a request given with more than one word in the plain
+  object `ON_STANDARD_INPUT`, so a word such as `toString` adds the
+  function's source to the error message. `Object.hasOwn` or a `Map` would
+  fix it.
 - 2026-12-15 (#291): `src/cli/command.test.ts:75`, the test "is true and
   prints nothing when the folder is there, whether or not the file is", only
   checks a folder whose file is not there.

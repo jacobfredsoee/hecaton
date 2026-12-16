@@ -67,10 +67,10 @@ describe('parseRequestArgs (#208)', () => {
 
   it('names the requests there are for an unknown one, or none', () => {
     expect(error(['start', '--step', 'before', ...ID])).toBe(
-      'Unknown request "start". Requests: start-step, skip-step, answer.'
+      'Unknown request "start". Requests: start-step, skip-step, answer, ask-librarian.'
     )
     expect(error(['--step', 'before', ...ID])).toBe(
-      'Give a request first. Requests: start-step, skip-step, answer.'
+      'Give a request first. Requests: start-step, skip-step, answer, ask-librarian.'
     )
     expect(error(['start-step', 'skip-step', '--step', 'before', ...ID])).toBe(
       'Give exactly one request, not "start-step" "skip-step".'
@@ -202,6 +202,75 @@ describe('parseRequestArgs: answer (#209)', () => {
     expect(
       parse(['answer', '--to', 'worker-1', ...ID], 'é'.repeat(MAX_ANSWER_TEXT)).result
     ).not.toHaveProperty('error')
+  })
+})
+
+describe('parseRequestArgs: ask-librarian (#220)', () => {
+  const QUESTION = 'Where is `formatDate` used, and since which commit?\nSee "src/shared".\n'
+  /** Parses with this text on standard input, and counts how often it was read. */
+  function parse(argv: string[], text = QUESTION) {
+    let reads = 0
+    const result = parseRequestArgs(argv, () => {
+      reads++
+      return text
+    })
+    return { result, reads }
+  }
+
+  it('takes the question on standard input, kept as written, as a request line', () => {
+    const { result, reads } = parse(['ask-librarian', ...ID])
+    expect(result).toEqual({
+      log: '/data/events/app/pair-1.jsonl',
+      line: {
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'ask-librarian',
+        text: QUESTION,
+        token: 'a1b2c3d4e5f6a7b8'
+      }
+    })
+    expect(reads).toBe(1)
+    // The fields in the order the line is written.
+    if ('error' in result) throw new Error(result.error)
+    expect(Object.keys(result.line)).toEqual(['agent', 'role', 'type', 'request', 'text', 'token'])
+  })
+
+  it('takes no --step and no --to, and reads nothing then', () => {
+    expect(parse(['ask-librarian', '--step', 'after', ...ID])).toEqual({
+      result: { error: 'ask-librarian does not take --step.' },
+      reads: 0
+    })
+    expect(parse(['ask-librarian', '--to', 'librarian-1', ...ID])).toEqual({
+      result: { error: 'ask-librarian does not take --to: the app starts the librarian.' },
+      reads: 0
+    })
+    expect(parse(['ask-librarian']).reads).toBe(0)
+  })
+
+  it('says the question goes on standard input when it is given as a word', () => {
+    expect(parse(['ask-librarian', 'Where is it?', ...ID]).result).toEqual({
+      error:
+        'Give exactly one request, not "ask-librarian" "Where is it?". Pass the question on standard input: <command> ask-librarian <<\'EOF\', the text, then EOF.'
+    })
+  })
+
+  it('refuses an empty question, one that is too long and one with control characters', () => {
+    for (const empty of ['', '\n', '  \n\t\n']) {
+      expect(parse(['ask-librarian', ...ID], empty).result).toEqual({
+        error:
+          "The question is empty. Pass it on standard input: <command> ask-librarian <<'EOF', the text, then EOF."
+      })
+    }
+    expect(parse(['ask-librarian', ...ID], 'é'.repeat(MAX_ANSWER_TEXT + 1)).result).toEqual({
+      error: 'The question must be at most 8,000 characters, not 8,001.'
+    })
+    expect(parse(['ask-librarian', ...ID], 'é'.repeat(MAX_ANSWER_TEXT)).result).not.toHaveProperty(
+      'error'
+    )
+    expect(parse(['ask-librarian', ...ID], 'a\u001b[31mred').result).toEqual({
+      error: 'The question must be plain text: no control characters but tabs and line breaks.'
+    })
   })
 })
 

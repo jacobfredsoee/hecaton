@@ -65,6 +65,7 @@ function state(change: Partial<RequestState>): RequestState {
     agents: [taskmaster(), worker(), reviewer()],
     events: [],
     stepRoles: { before: 'Planner', build: 'Worker', review: 'Reviewer' },
+    questionRole: { name: 'librarian', title: 'Librarian' },
     reached: { review: false, after: false },
     sessionsKnown: true,
     now: T0 + 60_000,
@@ -595,5 +596,279 @@ describe('decideRequests: answering an agent (#209)', () => {
       message: '001-taskmaster-1-to-worker-1.md',
       text: 'saved 001-taskmaster-1-to-worker-1.md for worker-1.'
     })
+  })
+})
+
+/** A question for a librarian as the request command writes it (#220), from the lead unless said. */
+function ask(text = 'Where is `formatDate` used?\nSince when?\n', from = 'taskmaster-1') {
+  const role = from.split('-')[0] ?? ''
+  return {
+    kind: 'agent',
+    line: {
+      time: at(),
+      agent: from,
+      role,
+      type: 'request',
+      request: 'ask-librarian',
+      text
+    } as never,
+    rejected: null
+  } satisfies Extract<TeamEvent, { kind: 'agent' }>
+}
+
+/** The app's answer to a question it carried out: it started `agent` with `message`. */
+function asked(
+  question: Extract<TeamEvent, { kind: 'agent' }>,
+  agent = 'librarian-q1',
+  message = `001-taskmaster-1-to-${agent}.md`
+): TeamEvent {
+  return app('request-done', {
+    request: requestSource(question.line),
+    outcome: 'asked-librarian',
+    agent,
+    fromRole: 'taskmaster',
+    message,
+    text: `asked ${agent} the question in ${message}.`
+  })
+}
+
+/** A librarian started for a question, by its id, listed idle unless said. */
+const questionLibrarian = (change: Partial<RequestAgent> = {}) =>
+  agent('librarian-q1', null, { role: 'librarian', title: 'Librarian', ...change })
+
+describe('decideRequests: asking a librarian (#220)', () => {
+  const decide = (events: TeamEvent[], change: Partial<RequestState> = {}) =>
+    decideRequests(state({ events, ...change }))
+
+  it('saves the question as a message file for a new librarian, the text kept as written', () => {
+    const question = ask('A question with "quotes",\n`code` and two lines.\n')
+    expect(decide([question])).toEqual([
+      {
+        type: 'ask-librarian',
+        source: requestSource(question.line),
+        agentId: 'librarian-q1',
+        role: 'librarian',
+        message: {
+          name: '001-taskmaster-1-to-librarian-q1.md',
+          from: { agent: 'taskmaster-1', role: 'taskmaster' },
+          to: { agent: 'librarian-q1', role: 'librarian' },
+          time: (question.line as { time: string }).time,
+          question: null,
+          text: 'A question with "quotes",\n`code` and two lines.\n'
+        }
+      }
+    ])
+  })
+
+  it('refuses it from an agent that does not lead the team', () => {
+    expect(decide([ask('?', 'worker-1')])).toMatchObject([
+      { type: 'refuse', reason: 'Only the role that leads the issue can make a request.' }
+    ])
+  })
+
+  it('refuses it when the project has no librarian on, read from the role facts', () => {
+    expect(decide([ask()], { questionRole: null })).toMatchObject([
+      { type: 'refuse', reason: 'This project has no librarian on.' }
+    ])
+  })
+
+  it('names the role by its title, whatever its name', () => {
+    const answers = decide([ask()], { questionRole: { name: 'archivist', title: 'Archivist' } })
+    expect(answers).toMatchObject([{ type: 'ask-librarian', agentId: 'archivist-q1' }])
+  })
+
+  it('refuses it while an agent of that role is at work: busy, on a prompt, or just started', () => {
+    const busyNow = [
+      questionLibrarian({ session: busy }),
+      questionLibrarian({ session: { status: 'waiting' } }),
+      questionLibrarian({ session: 'unlisted', startedAt: T0 + 50_000 }),
+      // The librarian of the after step is one too.
+      agent('librarian-1', 'after', { session: busy })
+    ]
+    for (const librarian of busyNow) {
+      expect(decide([ask()], { agents: [taskmaster(), worker(), librarian] })).toMatchObject([
+        { type: 'refuse', reason: 'A Librarian is already at work on this issue.' }
+      ])
+    }
+  })
+
+  it('starts the next one, numbered past the team, when the one it has is idle, stopped or gone', () => {
+    for (const session of [idle, { status: null }, 'unlisted' as const]) {
+      const agents = [taskmaster(), worker(), questionLibrarian({ session })]
+      expect(decide([ask()], { agents })).toMatchObject([
+        { type: 'ask-librarian', agentId: 'librarian-q2' }
+      ])
+    }
+  })
+
+  it('refuses a second question in the same run: one librarian at a time', () => {
+    expect(decide([ask(), ask()]).map((given) => given.type)).toEqual(['ask-librarian', 'refuse'])
+    expect(decide([ask(), ask()])[1]).toMatchObject({
+      reason: 'A Librarian is already at work on this issue.'
+    })
+  })
+
+  it('waits for the session list while an agent of that role has a session', () => {
+    const agents = [taskmaster(), worker(), questionLibrarian()]
+    expect(decide([ask()], { agents, sessionsKnown: false })).toEqual([])
+    // With none started yet, nothing can be at work.
+    expect(decide([ask()], { sessionsKnown: false })).toMatchObject([{ type: 'ask-librarian' }])
+  })
+
+  it('refuses a line written by hand with no text, or a text the command refuses', () => {
+    const without = ask()
+    const line = { ...(without.line as Record<string, unknown>) }
+    delete line['text']
+    expect(decide([{ ...without, line: line as never }])).toMatchObject([
+      { type: 'refuse', reason: 'A question for a librarian holds its text.' }
+    ])
+    expect(decide([ask(' \n')])).toMatchObject([
+      { type: 'refuse', reason: expect.stringMatching(/^The question is empty\./) }
+    ])
+    expect(decide([ask('x'.repeat(8001))])).toMatchObject([
+      { type: 'refuse', reason: 'The question must be at most 8,000 characters, not 8,001.' }
+    ])
+  })
+
+  it('numbers questions and answers as one row of files', () => {
+    const answers = decide([
+      reported('worker-1', 'needs-you', { question: 'Which helper?' }),
+      answerTo('worker-1'),
+      ask()
+    ])
+    expect(
+      answers.map((given) =>
+        given.type === 'answer' || given.type === 'ask-librarian' ? given.message.name : given.type
+      )
+    ).toEqual(['001-taskmaster-1-to-worker-1.md', '002-taskmaster-1-to-librarian-q1.md'])
+  })
+
+  it("says what it did, as the command prints it after 'Done: ', with the librarian and the file", () => {
+    const [given] = decide([ask()])
+    if (given?.type !== 'ask-librarian') throw new Error('not a question')
+    expect(requestDone(given, null)).toEqual({
+      request: given.source,
+      outcome: 'asked-librarian',
+      agent: 'librarian-q1',
+      fromRole: 'taskmaster',
+      message: '001-taskmaster-1-to-librarian-q1.md',
+      text: 'asked librarian-q1 the question in 001-taskmaster-1-to-librarian-q1.md.'
+    })
+  })
+})
+
+describe('decideRequests: the answer of a librarian started for a question (#220)', () => {
+  const QUESTION = 'Where is `formatDate` used?\n'
+  const agents = () => [taskmaster(), worker(), reviewer(), questionLibrarian()]
+  const decide = (...events: TeamEvent[]) => decideRequests(state({ events, agents: agents() }))
+  /** The question, and the app's answer that started librarian-q1. */
+  const started = (): TeamEvent[] => {
+    const question = ask(QUESTION)
+    return [question, asked(question)]
+  }
+
+  it('accepts its answer to the agent that asked it, which has no open question', () => {
+    const before = started()
+    const given = answerTo(
+      'taskmaster-1',
+      'In `src/shared/dates.ts`, since abc123.\n',
+      'librarian-q1'
+    )
+    expect(decide(...before, given)).toEqual([
+      {
+        type: 'answer',
+        source: requestSource(given.line),
+        message: {
+          name: '002-librarian-q1-to-taskmaster-1.md',
+          from: { agent: 'librarian-q1', role: 'librarian' },
+          to: { agent: 'taskmaster-1', role: 'taskmaster' },
+          time: (given.line as { time: string }).time,
+          question: QUESTION,
+          text: 'In `src/shared/dates.ts`, since abc123.\n'
+        }
+      }
+    ])
+  })
+
+  it('refuses its answer to anyone else, even an agent with an open question', () => {
+    const before = started()
+    const asks = reported('worker-1', 'needs-you', { question: 'Which helper?' })
+    expect(decide(...before, asks, answerTo('worker-1', 'x', 'librarian-q1'))).toMatchObject([
+      {
+        type: 'refuse',
+        reason: 'An agent started for a question can only answer taskmaster-1, which asked it.'
+      }
+    ])
+  })
+
+  it('refuses a second answer: after one the log says was saved, and in the same run', () => {
+    const before = started()
+    const first = answerTo('taskmaster-1', 'One.', 'librarian-q1')
+    const saved = app('request-done', {
+      request: requestSource(first.line),
+      outcome: 'answered',
+      agent: 'taskmaster-1',
+      fromRole: 'librarian',
+      message: '002-librarian-q1-to-taskmaster-1.md',
+      text: 'saved 002-librarian-q1-to-taskmaster-1.md for taskmaster-1.'
+    })
+    const again = answerTo('taskmaster-1', 'Two.', 'librarian-q1')
+    expect(decide(...before, first, saved, again)).toMatchObject([
+      { type: 'refuse', reason: 'An agent started for a question answers it once.' }
+    ])
+    const fresh = started()
+    const one = answerTo('taskmaster-1', 'One.', 'librarian-q1')
+    const two = answerTo('taskmaster-1', 'Two.', 'librarian-q1')
+    expect(decide(...fresh, one, two).map((given) => given.type)).toEqual(['answer', 'refuse'])
+  })
+
+  it('accepts a good answer after one it refused: only an accepted answer counts', () => {
+    const before = started()
+    const empty = answerTo('taskmaster-1', ' ', 'librarian-q1')
+    const good = answerTo('taskmaster-1', 'Here.', 'librarian-q1')
+    expect(decide(...before, empty, good).map((given) => given.type)).toEqual(['refuse', 'answer'])
+  })
+
+  it('refuses every other request of it', () => {
+    const other = (kind: 'start-step' | 'skip-step') => request(kind, 'before', 'librarian-q1')
+    for (const kind of ['start-step', 'skip-step', 'ask-librarian'] as const) {
+      const before = started()
+      const event = kind === 'ask-librarian' ? ask('?', 'librarian-q1') : other(kind)
+      expect(decide(...before, event)).toMatchObject([
+        { type: 'refuse', reason: 'An agent started for a question can only answer it.' }
+      ])
+    }
+  })
+
+  it('makes no exception for a librarian no accepted question started', () => {
+    // The librarian of the after step.
+    const after = answerTo('taskmaster-1', 'x', 'librarian-1')
+    expect(decideRequests(state({ events: [after] }))).toMatchObject([
+      { type: 'refuse', reason: 'Only the role that leads the issue can make a request.' }
+    ])
+    // A question the app refused started nobody.
+    const question = ask()
+    const refused = app('request-refused', {
+      request: requestSource(question.line),
+      reason: 'This project has no librarian on.'
+    })
+    expect(decide(question, refused, answerTo('taskmaster-1', 'x', 'librarian-q1'))).toMatchObject([
+      { type: 'refuse', reason: 'Only the role that leads the issue can make a request.' }
+    ])
+  })
+
+  it('still checks the token and that the team runs first', () => {
+    const before = started()
+    const forged = {
+      ...answerTo('taskmaster-1', 'x', 'librarian-q1'),
+      rejected: 'wrong-token' as const
+    }
+    expect(decide(...before, forged)).toMatchObject([
+      { type: 'refuse', reason: 'The token or role of the request does not match.' }
+    ])
+    const events = [...started(), answerTo('taskmaster-1', 'x', 'librarian-q1')]
+    expect(decideRequests(state({ events, agents: agents(), running: false }))).toMatchObject([
+      { type: 'refuse', reason: 'The team is not running.' }
+    ])
   })
 })

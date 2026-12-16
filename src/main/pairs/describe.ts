@@ -15,10 +15,11 @@
 // later on (#212), as at the round limit. The lead's badge
 // never says "waiting for": it waits for nobody, and once the before step is
 // settled the team never waits for it. A question with the lead (#213) says
-// "asked the taskmaster" on the badge of the agent that asked, and needs you
-// only once it comes to you; the lead that passes it on says "passed to
-// you". Every question is listed with where it stands, and an open one holds
-// auto-merge back wherever it is.
+// "asked the taskmaster" on the badge of the agent that asked, also while a
+// librarian the lead asked works on it (#220), and needs you only once it
+// comes to you; the lead that passes it on says "passed to you". Every
+// question is listed with where it stands, and an open one holds auto-merge
+// back wherever it is.
 
 import type {
   AgentState,
@@ -239,9 +240,9 @@ export function describePair({
     if (leads.has(agentId) && asked.lead === 'passing') return { kind: 'passed-on' }
     const question = openQuestions.get(agentId)
     if (question?.state === 'sent-to-planning') return { kind: 'waiting', for: rolesAt('before') }
-    if (question?.lead && (question.state === 'with-lead' || question.state === 'answered')) {
-      return { kind: 'asked', to: question.lead }
-    }
+    // With a librarian the lead asked (#220), it is still the lead's to answer.
+    const withLead = ['with-lead', 'with-librarian', 'answered'].includes(question?.state ?? '')
+    if (question?.lead && withLead) return { kind: 'asked', to: question.lead }
     return { kind: 'needs-you', question: text }
   }
 
@@ -339,17 +340,20 @@ export function describePair({
     label: stage ? stateLabel(stage) : phase,
     agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
     questions: asked.questions
-      .map(({ agent, role, time, text, open, state, label, lead, note }): TeamQuestion => ({
-        agent,
-        role,
-        time,
-        text,
-        open,
-        state,
-        label,
-        lead,
-        note
-      }))
+      .map(
+        ({ agent, role, time, text, open, state, label, lead, note, lookedUp }): TeamQuestion => ({
+          agent,
+          role,
+          time,
+          text,
+          open,
+          state,
+          label,
+          lead,
+          note,
+          ...(lookedUp ? { lookedUp } : {})
+        })
+      )
       .reverse(),
     pullRequest,
     // A team with no review step has no rounds (#198).
@@ -529,6 +533,8 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
     case 'request':
       // An answer to another agent (#209): who it is for. Its text is in its file.
       if (line.request === 'answer') return `answered ${line.to}`
+      // A question for a librarian (#220): its text is in its file too.
+      if (line.request === 'ask-librarian') return 'asked a librarian a question'
       return `asked to ${line.request === 'skip-step' ? 'skip' : 'start'} the ${line.step} step`
   }
 }
@@ -574,6 +580,9 @@ function appText(line: AppEventLine): string {
       return 'An agent was restarted'
     case 'planning-started':
       return 'Planning round started'
+    case 'agent-stopped':
+      // A librarian started for a question, once it was done (#220).
+      return typeof line['agent'] === 'string' ? `Stopped ${line['agent']}` : 'Stopped an agent'
     default:
       return type
   }
