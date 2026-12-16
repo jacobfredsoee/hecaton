@@ -1,5 +1,5 @@
-// The whole pair flow, from adding a project to a cleaned-up merge (design
-// section 11, docs/wiki/end-to-end-tests.md and docs/wiki/merging.md), and with
+// The whole pair flow, from adding a project to a cleaned-up merge
+// (docs/wiki/reconciler.md, docs/wiki/end-to-end-tests.md and docs/wiki/merging.md), and with
 // the librarian on, through the after step (#217). The fake `claude` plays the
 // agents: at scripted moments its sessions run the real report command from
 // their briefs.

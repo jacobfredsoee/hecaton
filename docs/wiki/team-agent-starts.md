@@ -94,8 +94,7 @@ taskmaster's request starts it through `carryOutRequest` and
 decide, `decideTeam` gives `after` with `undecided`, the lead's role, and
 `startStepAgents` writes `after-step-started` with `undecided` and the
 started agent's `role`, which the timeline shows as "The taskmaster did not
-decide. The librarian runs." What decides between them is design section 11,
-"Built for teams".
+decide. The librarian runs." What decides between them is on [[led-teams]].
 
 Restart of a stopped session attaches to it (`options.resume`) and goes
 through none of these: the session keeps the options it had. `restartAgent`

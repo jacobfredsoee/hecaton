@@ -35,7 +35,8 @@ three places:
 - **The design itself.** Links and "(section N)" in the sections not moved
   yet. #263 repointed those to section 3, #264 the 16 to section 4, #265 the
   27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15,
-  #267 the 3 to sections 18 and 20, and #268 the 27 to section 9. A plain
+  #267 the 3 to sections 18 and 20, #268 the 27 to section 9, and #269 the
+  25 to the first half of section 11. A plain
   citation, such as "(section 8)" or "section 15" wrapped over two lines,
   has no link to repoint: rewrite it to link the page that holds the fact,
   as #266 did with four in sections 11 and 16.
@@ -168,6 +169,5 @@ that page's Decisions as it stands, and takes it off the list.
 
 - 2026-12-15 (#289, #294): the lines #265 and #266 split in
   `docs/design.md` leave short tails, such as "really", "librarian" and
-  "**Refresh**. Nothing in the" in section 16, "the" and "decide as" in
-  section 11, and "and Main" in section 22. They go when those sections
-  move.
+  "**Refresh**. Nothing in the" in section 16, and "and Main" in section
+  22. They go when those sections move. Section 11's went with #269.

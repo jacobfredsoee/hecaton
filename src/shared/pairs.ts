@@ -43,7 +43,7 @@ export interface PairAgentView {
 
 /**
  * Something about a running pair that needs you, set by the reconciler. The
- * pair keeps its place while it waits (design section 11). `lead-silent`: the
+ * pair keeps its place while it waits (docs/wiki/queue.md). `lead-silent`: the
  * agent that leads the issue sits idle and has not decided whether it is
  * planned first (#212).
  */

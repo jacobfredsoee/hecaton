@@ -21,11 +21,13 @@ on one reads it, so the badges, the strip, the line to the lead, what needs
 you, auto-merge and the status file never disagree. When a question with the
 taskmaster or a librarian comes to you all the same is on [[question-wait]].
 
-What the app does and what you see are in
-[`docs/design.md`](../design.md#11-pair-lifecycle): "The team's questions"
-under "Built for teams" in section 11, the line among the hand-offs of its
-step 3, the badges and the Questions list in section 16, and what notifies
-you in section 17, until #269, #275 and #276 move them.
+While a question is with the taskmaster or a librarian it asked, you are
+not notified and the team does not need you: the asker's badge says "asked
+the taskmaster". The line to the taskmaster is one of the [[hand-offs]]. The
+badges and the Questions list are in section 16 of
+[`docs/design.md`](../design.md#16-the-window), and what notifies you in
+section 17, until #275 moves them, and the questions of section 22 until
+#276.
 
 ## Where the code is
 

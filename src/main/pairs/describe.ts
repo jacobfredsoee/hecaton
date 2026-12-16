@@ -1,7 +1,8 @@
 // Where a pair stands: a pure function over its event log and its sessions,
-// and once it is approved, its merge gates (design sections 11, 12 and 16,
-// decision 8). Built over the team's list of agents, however many there are,
-// and worded from roles and their steps, never from names. A team with no
+// and once it is approved, its merge gates (docs/wiki/reconciler.md, and
+// design sections 11, 12 and 16, decision 8). Built over the team's list of
+// agents, however many there are, and worded from roles and their steps,
+// never from names. A team with no
 // agent at the review step (#198) is never in review or approved: once its
 // pull request is reported, it waits for its merge gates. A team with an
 // agent at before and none at build clarifies its issue (#206): it plans, has

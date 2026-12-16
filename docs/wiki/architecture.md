@@ -92,9 +92,7 @@ typed contract.
 - **The reconciler is idempotent.** Each run looks at the recorded state, the
   event log, the session list and GitHub, and takes the next step. Running it
   twice does nothing extra. That is what makes recovery after a restart work
-  ([[restart-and-reload]]). How it runs is in
-  [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
-  moves it.
+  ([[restart-and-reload]]). How it runs is on [[reconciler]].
 - **The window holds no truth.** It renders what the main process sends and
   sends back what you did, so a reload of the window draws everything again
   from the main process ([[restart-and-reload]]).
