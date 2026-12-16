@@ -178,13 +178,14 @@ export function librarianValues(context: LibrarianBriefContext): Record<string, 
  * Where the answers to the team's questions are, for the librarian (#219):
  * in a team with a lead, the message files the lead's answers were saved as
  * (#209), in the team's messages folder; else nowhere, since the human
- * answered in the agents' terminals. A brief has no conditions, so this is
- * one more value.
+ * answered in the agents' terminals. A question the lead asked a librarian
+ * (#220) is a file of its own with no answer, and the librarian's answer
+ * comes in a later one. A brief has no conditions, so this is one more value.
  */
 export function answersSentence(lead: string | null, messages: string): string {
   return lead === null
     ? "The human answered them in the agents' terminals, so the log holds only the questions."
-    : `In this team the ${lead} answers questions with message files, in your messages folder, \`${messages}\`. Read every file there too: each holds a question and its answer.`
+    : `In this team the ${lead} answers questions with message files, in your messages folder, \`${messages}\`. Read every file there too: each holds a question and its answer, except a question the ${lead} asked a librarian, which holds only the question. The librarian's answer is in a later file, with the question on its \`Question:\` line.`
 }
 
 /**

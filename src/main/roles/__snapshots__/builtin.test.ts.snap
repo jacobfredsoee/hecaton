@@ -883,7 +883,7 @@ If it fails, it says what to fix. Fix it and run it again.
    grep -F '"type":"needs-you"' '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl'
    \`\`\`
 
-   In this team the taskmaster answers questions with message files, in your messages folder, \`/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages\`. Read every file there too: each holds a question and its answer. A question the wiki could not answer is a gap to fill.
+   In this team the taskmaster answers questions with message files, in your messages folder, \`/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages\`. Read every file there too: each holds a question and its answer, except a question the taskmaster asked a librarian, which holds only the question. The librarian's answer is in a later file, with the question on its \`Question:\` line. A question the wiki could not answer is a gap to fill.
 
 4. Update the wiki in \`/Users/me/code/memini/.claude/worktrees/hecaton-1/docs/wiki\`, and the other docs the change made
    false, the way the \`hecaton:wiki\` skill says. If there is no wiki there

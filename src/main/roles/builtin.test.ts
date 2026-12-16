@@ -956,7 +956,7 @@ describe('the librarian', () => {
   it('reads the answers in the messages folder in a team with a lead, and knows there are none without', () => {
     const led = brief({ lead: 'taskmaster' })
     expect(stepOf(led, 3)).toContain(
-      'In this team the taskmaster answers questions with message files, in your messages folder, `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`. Read every file there too: each holds a question and its answer. A question the wiki could not answer is a gap to fill.'
+      'In this team the taskmaster answers questions with message files, in your messages folder, `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`. Read every file there too: each holds a question and its answer, except a question the taskmaster asked a librarian, which holds only the question. The librarian\'s answer is in a later file, with the question on its `Question:` line. A question the wiki could not answer is a gap to fill.'
     )
     expect(stepOf(brief(), 3)).toContain(
       "The human answered them in the agents' terminals, so the log holds only the questions. A question the wiki could not answer is a gap to fill."
