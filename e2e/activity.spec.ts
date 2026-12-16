@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { createRepo } from '../test/helpers/git'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
 import { addProject, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
@@ -30,9 +30,7 @@ test('shows a running pair on its project tab while another project is selected'
     })
     const { app, page, userDataDir } = await launchApp({ scenario })
     // No system notification reaches your screen from this test.
-    await app.evaluate(({ Notification }) => {
-      Notification.prototype.show = () => {}
-    })
+    await recordNotifications(app)
     await addProject(app, page, work)
 
     // Auto-merge, so the pair finishes while the other project is selected.
