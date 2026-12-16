@@ -36,7 +36,7 @@ the project's repos, and returns:
 - the id `<role>-1`, with the role, model and effort it was given;
 - the session name `hecaton-<project>-<number>-<role>`, with the repo part
   after `<project>` when the project has several repos (#140,
-  [`docs/design.md`](../design.md), section 9);
+  [[session-names]]);
 - no session id, no start time, and a fresh report token of 32 hex
   characters.
 

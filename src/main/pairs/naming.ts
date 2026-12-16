@@ -1,4 +1,4 @@
-// Names for a pair's sessions and agents: design section 9.
+// Names for a pair's sessions and agents. See docs/wiki/session-names.md.
 
 import { slugify } from '../../shared/slug'
 

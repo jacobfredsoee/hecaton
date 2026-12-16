@@ -1,7 +1,7 @@
 ---
 title: Claude Code models and effort
 summary: What was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -11,8 +11,7 @@ Claude Code default, and changes them by starting the session again on the
 same conversation. This page holds what was checked by hand against the real
 Claude Code about `--model`, `/model`, a restart on the same conversation,
 `--effort` and `CLAUDE_EFFORT`. How the app offers the choices and restarts an
-agent is in [`docs/design.md`](../design.md#9-sessions), section 9, under
-"Models and effort", until #268 moves it.
+agent is on [[models-and-effort]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -51,7 +50,7 @@ those of #103 ran on macOS in a trusted folder that is not a git repository.
   the status line still names the old model. (2.1.332, 2026-12-12, #39)
 
 Answering would mean typing into a `waiting` session, which the app never
-does, so it does not switch a running session this way (design section 9).
+does, so it does not switch a running session this way ([[models-and-effort]]).
 
 **A restart on the same conversation**
 
@@ -103,7 +102,7 @@ does, so it does not switch a running session this way (design section 9).
   2026-12-12, #99)
 
 So a restart passes the effort again, the app leaves `CLAUDE_EFFORT` alone,
-and "default" means your own setting (design section 9).
+and "default" means your own setting ([[models-and-effort]]).
 
 ## Decisions
 

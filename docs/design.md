@@ -41,10 +41,12 @@ its line.
 | [7](#7-projects-and-repos) | All of it, with moving the tabs | [`projects-and-repos.md`](wiki/projects-and-repos.md) | Moved (#266) |
 | [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md), and the filter in [`label-filter.md`](wiki/label-filter.md) | Moved (#266) |
 | 8 | "Blocked by" lines, start when unblocked | [`blocked-by.md`](wiki/blocked-by.md) | Moved (#266) |
-| [9](#9-sessions) | Starting a session, names, state, terminal, environment | `sessions.md` | Not moved yet (#268) |
-| 9 | Stopped chats, chat names, talks | `chats-and-talks.md` | Not moved yet (#268) |
-| 9 | Typing into a session, an answer, sent back to you | `typing-into-sessions.md` | Not moved yet (#268) |
-| 9 | Models and effort | `models-and-effort.md` | Not moved yet (#268) |
+| [9](#9-sessions) | Starting a session, names, state, terminal, environment | [`sessions.md`](wiki/sessions.md), and the names in [`session-names.md`](wiki/session-names.md) | Moved (#268) |
+| 9 | The taskmaster's session | [`taskmaster.md`](wiki/taskmaster.md), which #273 fills in | Moved (#268) |
+| 9 | A question librarian's session | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), filled in | Moved (#268) |
+| 9 | Stopped chats, chat names, talks | [`chats-and-talks.md`](wiki/chats-and-talks.md) | Moved (#268) |
+| 9 | Typing into a session, an answer, sent back to you, and the known gap | [`typing-into-sessions.md`](wiki/typing-into-sessions.md) | Moved (#268) |
+| 9 | Models and effort | [`models-and-effort.md`](wiki/models-and-effort.md) | Moved (#268) |
 | [10](#10-checkout-slots) | All of it, with the trial merge | [`checkout-slots.md`](wiki/checkout-slots.md) | Moved (#266) |
 | [11](#11-pair-lifecycle) | The reconciler, how step 7 runs, how steps 2 to 4 run | `reconciler.md` | Not moved yet (#269) |
 | 11 | The queue, waiting for blockers | `queue.md` | Not moved yet (#269) |
@@ -144,416 +146,13 @@ Moved to three pages of the wiki: [`issue-list.md`](wiki/issue-list.md),
 
 ## 9. Sessions
 
-A session is a Claude Code background session started by the app:
-
-```
-claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> "<kickoff>"
-```
-
-run with the project's base folder as working directory. `--plugin-dir` is
-there for a session with a role only (below).
-
-- **Name:** `hecaton-<project>-<number>-<role>` for a pair agent in a project
-  with one repo, and `hecaton-<project>-<repo>-<number>-<role>` in a project
-  with several, lower case. `hecaton-` marks the app's sessions and
-  `<project>` is the project id, so in the Hecaton project a name still reads
-  `hecaton-hecaton-131-worker`. The repo part (#140), from the pure `repoPart`:
-  none when the project has one repo, since it would only repeat the project;
-  with several, the repo's slug with `<project>-` taken off its front when it
-  starts with that (`finansberegner-backend` in the project `finansberegner`
-  is `backend`). The full slug is kept when what is left would be empty or the
-  same as another repo's part, shortened or not, so two repos never get the
-  same part. Plain sessions you start yourself: `hecaton-<project>-chat-<n>`.
-  An agent started from the agent bar with a role (#201), built-in or yours,
-  as one started with your own roles before it:
-  `hecaton-<project>-<role>-<n>`, such as `hecaton-memini-worker-2`, or
-  `hecaton-memini-planner-1` for a planner (#205). The
-  number counts per role and project, from 1, and is never used again while
-  an agent with it is listed, stopped or not. The name ends in a number, so
-  it is never a pair agent's, which ends in its role, and `chat` is a
-  reserved name, so it is never a chat's. Such agents are also recorded in
-  `agents/<project>.json`, and the app lists,
-  stops, removes or resumes one only when that record names its session, so a
-  session that merely has a matching name is never touched. A talk about an
-  issue (#123): `hecaton-<project>-<number>-talk`, or
-  `hecaton-<project>-<repo>-<number>-talk` with several repos, named as a pair
-  agent whose role is `talk`, which is why no role may be named so
-  ([section 13](#13-roles)). It ends in a word, so it is never a chat's or the
-  name of an agent started from the bar, which end in a number. Talks are
-  recorded in `agents/<project>.json` too, and the app touches a talk only
-  when that record names its session and the session's name is a talk's, as
-  for an agent started from the bar. The pure `talkSessionName` and `isTalkSessionName` decide.
-  A planner on an issue (#206) is named as a pair agent whose role is
-  `planner`, from `pairSessionName`: `hecaton-<project>-<number>-planner`,
-  such as `hecaton-memini-12-planner`, with the repo part when the project
-  has several repos. It is a pair agent: its team's record names its session,
-  as for a worker. So is the taskmaster that leads a team (#211), named
-  `hecaton-<project>-<number>-taskmaster`.
-- **Names from before #140 stay.** Until #140 every pair agent and talk had
-  the repo part, also in a project with one repo
-  (`hecaton-memini-memini-12-worker`). Sessions keep the name they were
-  started with: a pair keeps its agents' session names in its record and
-  starts and restarts them with those, and `isTalkSessionName` takes a talk
-  name with or without the repo part, so a talk started before is still one.
-- **Only the app's own sessions are shown.** Sessions whose name does not start
-  with `hecaton-` are ignored.
-- **State** comes from `claude agents --json --all`, polled every few seconds.
-  `--all` keeps stopped sessions in the list, with no `status`, so a stopped
-  session (which `claude attach` resumes) is told apart from one that is gone.
-- **A failed listing (#110)** keeps the last list and shows nothing at first.
-  One slow listing is not worth a message: a listing that runs while the Mac
-  sleeps is past its 15 second limit when it wakes. When three listings in a
-  row have failed, the selected project's agents pane says "Could not list
-  sessions" with the latest reason, and updates it on each further failure, so
-  a real problem (Claude Code missing, the daemon down) still shows. The
-  message goes as soon as a listing works. Other messages in the pane, such as
-  a chat that could not start, are not cleared by a listing.
-- **Terminal:** each visible session has a pseudo-terminal running
-  `claude attach <id>`, drawn with xterm.js.
-- **Untrusted folder:** when the start is refused, the app opens an interactive
-  `claude` in a terminal in that folder so you can accept the trust prompt, then
-  retries. This holds for a chat, a talk and an agent started from the agent
-  bar with a role (#201), whose button in the agents pane then reads
-  **Start Worker**, after the role's title.
-- **Report command:** a pair's sessions start with `--allowed-tools` set to
-  the report command, so reporting never stops on a permission prompt (see
-  [`claude-code-permissions.md`](wiki/claude-code-permissions.md)). The prompt goes before that flag. A chat starts the same way
-  with the chat-name command (#144). An agent whose role is at step `lead`
-  (#208), and a question librarian (#220), gets the request command too,
-  `Bash(<request program> *)` next to the report command's rule, at every
-  start: the first, after its session was removed, and on another model. No
-  other agent gets it
-  ([section 12](#12-event-log-and-the-report-command)). Every session of a
-  team also gets `Read(//<its team's messages folder>/**)` (#209), the pure
-  `folderReadRule`, at every start, so it reads an answer's message file with
-  no prompt: the folder is in the app's data folder, outside the base folder,
-  and reading there stops on a prompt in `manual` mode
-  ([`claude-code-permissions.md`](wiki/claude-code-permissions.md)). An agent of a
-  team whose role's brief uses `{{status}}` (#210) gets the status command's
-  rule, `Bash(<status program> *)`, the same way, so it reads where its issue
-  stands with no permission prompt. A brief without it gets no rule for it.
-- **The skills that ship with the app (#202, decision 40):** a session with a
-  role, that is a pair's agent and an agent started from the agent bar with a
-  role (#201), starts with `--plugin-dir` set to the app's skills folder,
-  `resources/skills/` ([section 13](#13-roles)), so it has the app's skills,
-  for that session only. Every start of one does: the first, a pair agent
-  started again after its session was removed, and a **Model and effort**
-  change, since a copy started with `--resume` keeps no plugin
-  ([`claude-code-plugins.md`](wiki/claude-code-plugins.md)). A
-  Restart that attaches to a stopped session keeps the one it had. A chat and
-  a talk have no role and get none, so a chat stays a session with no special
-  skills (#113). The folder is an absolute path, one item of the argument
-  array, never through a shell, and comes before the prompt: `--plugin-dir`
-  takes one value, so it cannot swallow it. A run from the source folder
-  points at that checkout's `resources/skills/`. The pure `roleStartOptions`
-  turns a role's brief file, the skills folder, its model and its effort into
-  start options, and every start of a session with a role goes through it, so
-  none leaves the skills out.
-- **The taskmaster's session (#211).** In a team led by the taskmaster,
-  Start starts its session alone, on the model and effort the project gives
-  the role, with its brief ([section 13](#13-roles)) and the fixed first
-  prompt, with only the issue's key filled in (`leadKickoff`): "Lead issue
-  `<key>`. Read it and decide whether it is planned first. Your brief has the
-  steps." It starts with the rules for the report, request and status
-  commands and for its team's messages folder, as above. When its session
-  was removed, Restart starts it again with a first prompt of its own,
-  `leadRestartKickoff`: "You were started again. Run the status command and
-  continue from what is there. Your brief has the steps." It has no branch
-  or pull request of its own to read again, so it does not get the one the
-  other agents get ([section 11](#11-pair-lifecycle)).
-- **A question librarian's session (#220).** A librarian the taskmaster asks
-  a question ([section 11](#11-pair-lifecycle)) is started in the base
-  folder, as every agent of a team is, on the model and effort the project
-  gives its role, with its question brief ([section 13](#13-roles)) and the
-  fixed first prompt that names the question's file, never its text
-  (`questionKickoff`): "Answer the question in `<file>` in your messages
-  folder. Your brief says how." Its session is named after the team's, with
-  its id at the end: `hecaton-<project>-<number>-librarian-q1`. It starts with
-  the rules for the report and request commands and for its team's messages
-  folder. When its session was removed, Restart starts it again the same way.
-- **Environment:** sessions start without the variables that mark a process as
-  running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
-  `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
-  `CLAUDE_CODE_CHILD_SESSION` and the messaging socket and token. They are
-  matched by name, because Claude Code adds new ones
-  ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)).
-  `CLAUDE_EFFORT`, which a session also sets, is left alone: every session sets
-  its own (#99). Only the ones in the app's own environment are
-  removed, which it inherits when it is launched from inside a session. A
-  setting your shell profile adds, such as `CLAUDE_CODE_USE_BEDROCK`, still
-  reaches the sessions of an app started from the Dock. The same applies to
-  `claude attach` and to the `claude` that asks you to trust a folder.
-
-**Stopped chats and role agents (#102).** A chat, a talk (#123) or an agent
-started from the agent bar with a role (#201) whose session is stopped, by Stop in the app or
-in any other way, is listed under **Done** in the agents pane
-([section 16](#16-the-window)), not with what runs.
-
-- **Restart** on it attaches, which resumes the session on the same
-  conversation ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)). It is back in the top list at once, as "starting"
-  while Claude Code still lists it as stopped, for at most 30 seconds. If the
-  attach ends before the session runs, it goes back under Done.
-- Stop's confirmation says where it goes: "Stop Chat 1? Its conversation is
-  kept, and you can restart it from Done."
-- A session removed outside the app is gone and listed nowhere, as before.
-- `--all` keeps stopped sessions in the list, so after the app restarts the
-  same agents are under Done.
-- A pure `agentGroup` decides: the session, and whether it is being restarted,
-  in; the top list, Done or nowhere out.
-- **When it stopped (#150).** Claude Code's listing has no stop time, so the
-  app keeps one: the first listing that shows a session stopped that the
-  listing before showed running gives it the time of that listing. It is kept
-  by session id in `agents/<project>.json`, for every project, so it survives
-  a restart of the app. It is forgotten on Remove and on a **Model and
-  effort** change (a new session), cleared on Restart, and dropped once the
-  session runs again or is no longer listed. A session that stopped while the
-  app was closed, or before #150, has none. The pure `stopTimes` decides,
-  from the times kept, the listing before and this one.
-- A stopped pair still leaves the agents pane. Its agents are restarted from
-  the pair ([section 11](#11-pair-lifecycle)).
-
-**Names you give chats (#115).** A chat is "Chat N", from the number in its
-session's name, until it names itself (#144, below) or you give it a name of
-your own with **Rename** ([section 16](#16-the-window)). The name is one line,
-trimmed, at most 60 characters. Saved empty, the chat shows the name it gave
-itself again, or "Chat N" if it has none. The app keeps it in
-`agents/<project>.json` by session id and shows it wherever the chat's name
-shows: the agents pane, the title above the terminal, "... is stopped. Its
-conversation is kept." and what needs you. The name stays inside the app. It is
-never passed to `claude`, and the session keeps its own name, by which the app
-finds the chat; so the list stays sorted by session, and a renamed chat keeps
-its place. The name is kept across a restart of the app, a restart from Done
-and a **Model and effort** change, which starts a new session and carries the
-name over.
-Remove forgets it. Chats are renamed with **Rename**, not with Claude Code's
-`/rename`: that changes the session's own name
-([`claude-code-sessions.md`](wiki/claude-code-sessions.md)), and the chat would
-drop out of the app. Agents started from the bar with a role, talks and pair
-agents keep the names the app gives them, for now.
-
-**Chats name themselves (#144).** The app cannot take a name from Claude Code,
-whose session list has no title ([`claude-code-sessions.md`](wiki/claude-code-sessions.md)), nor from what you type, which it
-passes to the terminal key by key; and reading Claude Code's own conversation
-files would tie it to an internal format. The chat knows what it is about, so
-it names itself, the way pair agents report: by running a command.
-
-- Every new chat, however it is started, gets a random key and a short brief,
-  written to `briefs/<project>/<session-name>.md` and passed with
-  `--append-system-prompt-file`, so it is not part of the conversation. The
-  brief gives it the chat-name command with its own name file,
-  `chat-names/<key>.json` ([section 12](#12-event-log-and-the-report-command)),
-  and says: as soon as you know what this conversation is about, usually from
-  the first request, name it in a few words by running the command; run it
-  again only when the conversation moves to a clearly different subject; do
-  not mention the name or the command unless asked. The chat starts with
-  `--allowed-tools` set to that command, so naming never stops on a
-  permission prompt ([`claude-code-permissions.md`](wiki/claude-code-permissions.md)). The key goes in `agents/<project>.json`
-  with the chat.
-- The app watches `chat-names/`, and reads it every 10 seconds in case the
-  file system gives no notice. A name it reads follows the rules for a name
-  from **Rename**: one line, trimmed, at most 60 characters. An empty one is
-  ignored and the name the chat had stays. It is kept in
-  `agents/<project>.json` by session, next to yours but apart from it.
-- **A name you give with Rename always wins.** The chat's own name never
-  overwrites yours. Save yours empty and the chat's own name shows again, or
-  "Chat N" if it has none. The order is: yours, then its own, then
-  "Chat N".
-- It shows wherever a renamed chat's name shows, and is kept and forgotten
-  like one: across a restart of the app, a restart from Done (the same
-  session, which keeps its brief) and a **Model and effort** change, which
-  passes the brief again, with the same key, and carries the name and key
-  over. **Remove** forgets both and deletes the name file.
-- A chat started before #144 has no key: it gets no brief on a model change,
-  and stays "Chat N" until you rename it. Talks, agents started from the bar
-  with a role and pair agents get no chat brief.
-- The name is text from an agent. The app shows it as text; it never reaches
-  a shell or `claude`, and the session keeps its own name, by which the app
-  finds the chat.
-
-**Talks (#123).** **Talk about it** on the issue view
-([section 16](#16-the-window)) starts a talk: a chat, a session with no role in
-the project's base folder, whose first prompt points it at the issue. It is a
-stand-in for the planner of the roles round
-([section 22](#22-the-roles-round)). In a project with a role at the before
-step on, **Clarify** takes its place and starts that role on the issue
-(#206, [section 11](#11-pair-lifecycle)). A talk already started stays in the
-agents pane.
-
-- The prompt is fixed app text with only the issue's key filled in, never its
-  title or description, and goes to `claude` as one item of the argument
-  array: "Read issue `<owner>/<repo>#<n>` on GitHub, with its comments and any
-  issues it links to. Then tell me in a few lines what it asks for and what
-  looks unclear or missing, and ask what I want to do with it. We may refine
-  it, split it, or just talk it through. Do not change the issue or file new
-  ones until I say so, and show me the change before you make it. Do not
-  change any files." The agent reads the issue itself with `gh`. The pure
-  `talkPrompt` refuses anything that is not a key.
-- It runs on your Claude Code default model and effort. **Model and effort**
-  changes it afterwards, as for any chat; the record follows it to its new
-  session.
-- One talk per issue. The main process decides: while the record names a
-  session that is listed, stopped or not, the button opens that one and starts
-  nothing. A talk removed with **Remove** is forgotten, and so is one whose
-  session was removed outside the app; the next click starts a new one. Two
-  clicks at once start one talk.
-- It is listed with the chats as "Talk #12", "Talk app#12" when the project has
-  several repos, with the same actions as a chat but **Rename**: **Model and
-  effort**, **Stop**, **Remove**, and **Restart** under Done. It survives a
-  restart of the app and a model change, like a chat.
-- A folder not trusted yet is asked about as for a chat; the button in the
-  agents pane then reads **Start talk**, and starts the talk.
-
-**Typing into a session.** The app writes to a session's terminal in exactly two
-cases: you typed it, or the app delivers a hand-off line
-([section 11](#11-pair-lifecycle)), the answer line (#209) among them. A hand-off is only written when the session
-is `idle`. It is never written to a session that is `busy`, and above all never
-to one that is `waiting`, because a carriage return would answer its permission
-prompt.
-
-The delivery code checks this itself, with a fresh `claude agents` rather than
-the last poll, right before it types. It uses the session's attach terminal
-when one is open. Otherwise it opens one, waits until the screen has drawn,
-looks at the session list again, types, and closes the terminal shortly after.
-It types the line, then a carriage return 250 ms later. A line is one line of
-plain text.
-
-**An answer (#209).** When the agent that leads the issue has answered
-another agent's question ([section 11](#11-pair-lifecycle)), the app tells
-that agent with one fixed line, the pure `answerLine`, worded from the role of
-the agent that answered:
-
-```
-The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.
-```
-
-A question librarian's answer to the taskmaster (#220) gets the same line,
-worded from its role: "The librarian answered your question. Read
-002-librarian-q1-to-taskmaster-1.md in your messages folder and continue."
-
-It names the message file, never its full path: the delivery takes printable
-ASCII only, and a home folder can hold other characters. Nothing of the
-answer is in it (decisions 19 and 31): the role is a role name, and the
-file's name is made by the app from a number and two agent ids. It is a
-hand-off like the others, named by the request, so it is typed only when the
-session is `idle`, once, with its `handoff-delivered` event, which names the
-file as `message`, and never twice after a restart. One waiting on a stopped
-or gone session raises the same alert as any hand-off.
-
-**Sent back to you (#208).** When the agent that leads the issue asks the app
-to start a step whose agent is idle, stopped or gone, the app brings that
-agent back with one fixed line, the pure `sentBackLine`:
-
-```
-Issue <owner>/<repo>#<n> was sent back to you. Read it again and continue.
-```
-
-It is a hand-off like the others, named by the request (`<agent> request
-<time>`), so it is typed by the same delivery, only when the session is
-`idle`, once, with its `handoff-delivered` event, and never twice after a
-restart. A stopped session is resumed first; one that stays stopped, or is
-gone, raises the same alert as any hand-off waiting on it.
-
-**Models (#39).** A session starts with `--model <model>` when one is chosen,
-and with no `--model` for your Claude Code default. The model comes from, the
-strongest first: the choice made for this one agent (under an icon of the
-agent bar (#113), or when it was restarted on another model), the project's
-setting for its role
-([`project-settings.md`](wiki/project-settings.md)), the role file's `model`
-([section 13](#13-roles)), and else your default. The app keeps no list of
-model names: it offers Claude Code's aliases and takes a full name as text. A
-pair's agents get theirs in the team's assignment, which keeps one model per
-role, and each agent in the team record keeps the model it runs on. The
-taskmaster does not choose models (decision 35, #211).
-
-**The Model field (#164)** is the same in the agent bar, in **Model and
-effort** on a running agent, and for a role in a project's settings: a text
-field with an arrow at its right end, and a list of the default and the
-aliases, in the ARIA combobox pattern. The Effort field next to it in all
-three places looks the same (#179, under Effort below). Empty means the default, which the
-placeholder says: "Default model" in the agent bar, "Default" in **Model and
-effort**, and "Default" or the role file's model in the settings. The list's
-first entry is that default (#169), with the same text as the placeholder, so
-there is a way back to it, as the Effort field has with its first choice.
-Picking it empties the field, which then shows its placeholder, and an agent
-started then gets no `--model`. It looks like the aliases under it, and is the
-current entry while the field is empty. Opening the list, by the arrow,
-Alt+Down, or Down while it is closed, always offers every entry, whatever the
-field holds, with the current one marked and highlighted. Typing narrows it to
-the entries whose text contains what was typed, so "def" offers the default,
-and clearing the field offers them all again; when what was typed is already
-the one alias it matches, the list closes, since it has nothing else to offer.
-A full model name is typed as before and checked the same way. Enter or a
-click picks the highlighted entry; Escape, Tab and a click outside close the
-list and keep what is in the field. The field used a browser datalist before,
-which offers only the entries that match what the field holds, so a field
-holding `opus` offered nothing else. The list is a popover in the top layer,
-placed under the field, or over it when only there it fits, so no bar, dialog
-or pane edge cuts it off, and it is drawn in the window's colour variables, in
-light and dark mode ([section 16](#16-the-window)). The pure `listEntries`,
-`shownEntries`, `listAfter` and `listPlace` decide what it holds, what it
-offers, which entry is highlighted, and where it goes.
-
-**Effort (#103).** The same holds for the effort, Claude Code's `--effort`
-with its five levels `low`, `medium`, `high`, `xhigh` and `max`. A session
-starts with `--effort <level>` when one is chosen, and with no `--effort` for
-your Claude Code default. The effort comes from the same sources in the same
-order as the model: the choice for this one agent, the project's setting for
-its role (`roleEfforts`), the role file's `effort`, and else your default. A
-pair's assignment keeps one effort per role next to its model, and each agent
-in the team record keeps the effort it runs at. Unlike models, the levels are
-a fixed list, so the app offers exactly these and accepts nothing else.
-`CLAUDE_EFFORT` in the app's environment does not reach a session
-([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)), so the app leaves it alone and "default" means your own setting.
-The pure `chooseModel` and `chooseEffort` decide the order, and `startArgs` the
-command line.
-
-**The Effort field (#179)** is a select, with the default as its first
-choice, and it looks like the Model field next to it, in the agent bar, in
-**Model and effort** and in the settings. While the default is chosen its
-text is muted, as the Model field's placeholder is, and a chosen level such
-as "high" is normal text, as a typed model is. It drops the system's look
-(`appearance: none`), so its text starts where the Model field's does, at
-the form's padding and nothing more: macOS added 4 px of its own before. It
-has the Model field's arrow, the same 8 by 5 chevron in the same place,
-with the same 18 px kept on the right so the text never runs under it. It is
-muted, and normal text while the pointer is on the field. The arrow is only
-drawn: a click anywhere on the field, the arrow too, opens the system's list,
-whose choices keep the normal text colour.
-Disabled, its text is muted, and its focus ring, tooltip and accessible name
-are the select's own.
-
-Each agent shows the model and effort it really runs on its model line, from
-its status line (`model.display_name` and `effort.level`): "Opus 5.5, high
-effort". Until that arrives it shows the ones asked for, "not confirmed yet".
-If they differ it shows both: "Sonnet 5.5 (asked for opus)", "Opus 5.5, low
-effort (asked for high)". A status line that names no effort shows the effort
-asked for, or none for your default. The pure `modelLine` decides.
-
-**Restarting on another model or effort.** Typing `/model` into a session asks
-a question on screen ([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)), so the app never changes a running session's
-model that way. **Model and effort** on a selected agent restarts it instead,
-starting from the model and effort it runs on, so changing one keeps the
-other. The app stops the session, starts it again under the same name on the
-same conversation with `--resume <sessionId>` and the new `--model` and
-`--effort` (and a role's brief again), and removes the old session so the
-agent is listed once. Its conversation is kept. A restart passes the effort
-again, since one without `--effort` runs at your default
-([`claude-code-models-and-effort.md`](wiki/claude-code-models-and-effort.md)). It does
-this only when the session is `idle` or stopped, by a fresh `claude agents`
-right before. While it is `busy` or `waiting` the change shows as pending on
-the agent, naming what changes ("Restarts on sonnet when idle", "Restarts on
-high effort when idle"), and is made when the agent is next idle; nothing is
-typed and nothing is stopped meanwhile. A pending change lasts while the app
-runs. The pure `whenToRestart` decides now, pending or gone, and `pendingLine`
-says it. A pair's agent is restarted in the pair's own reconciler run, which
-records the new session, model and effort on the agent and writes a
-`model-changed` event with both. The window keeps showing the agent across the
-restart, although its session id is new.
-
-**Known gap:** `claude agents` cannot see text you have typed into a session's
-terminal but not sent. A hand-off typed into that terminal is added to your
-text and sent with it. Holding hand-offs while such text is waiting is left for
-later.
+Moved to seven pages of the wiki: [`sessions.md`](wiki/sessions.md),
+[`session-names.md`](wiki/session-names.md),
+[`chats-and-talks.md`](wiki/chats-and-talks.md),
+[`typing-into-sessions.md`](wiki/typing-into-sessions.md) and
+[`models-and-effort.md`](wiki/models-and-effort.md), with the taskmaster's
+session in [`taskmaster.md`](wiki/taskmaster.md) and a question librarian's
+in [`asking-a-librarian.md`](wiki/asking-a-librarian.md).
 
 ## 10. Checkout slots
 
@@ -808,7 +407,8 @@ on the team's assignment and on role facts, never on a role's name.
   joins a running team when a request or the round limit brings it in
   (#208, #207).
   The default assignment puts each on the model and effort of
-  [section 9](#9-sessions), which gives the worker and the reviewer, the
+  [`models-and-effort.md`](wiki/models-and-effort.md), which gives the worker
+  and the reviewer, the
   worker alone with the reviewer switched off, and the librarian after
   them when it is switched on.
 - **A team keeps the roles it started with.** A pair's record holds role
@@ -836,7 +436,8 @@ on the team's assignment and on role facts, never on a role's name.
   role at `lead` on, Start runs its checks, the queue and "Teams at once" as
   before, and prepares the checkout and branch, so the checkout is held
   while the issue is planned. It starts only the taskmaster
-  ([section 9](#9-sessions)). The other agents are in the team's record from
+  ([`taskmaster.md`](wiki/taskmaster.md)). The other agents are in the team's
+  record from
   Start, with no session. With the taskmaster off, Start is as before.
   - **The before decision.** The taskmaster makes one request ("Requests"
     below): skip the before step, or start it. The agents at `build` wait
@@ -1004,7 +605,8 @@ on the team's assignment and on role facts, never on a role's name.
     files, so it takes no turns in the team's checkout: a taskmaster at work
     holds back no fix, no after step and no docs redo.
   - **When it fails or stops,** it needs you as any agent of a team, with
-    Restart ([section 9](#9-sessions) has its first prompt then). Until the
+    Restart ([`taskmaster.md`](wiki/taskmaster.md) has its first prompt then).
+    Until the
     before step is settled, a failed or gone taskmaster holds the team. After
     that the team never waits for it: its badge still shows it, and
     hand-offs, gates and the merge go on, and the after step runs without
@@ -1109,7 +711,8 @@ decides; two clicks at once start one team.
   event log starts with `started`, and its brief, the role's brief for an
   issue (#205), is in `briefs/`.
 - **Its session** is `hecaton-<project>-<number>-planner`
-  ([section 9](#9-sessions)), in the project's base folder, with the first
+  ([`session-names.md`](wiki/session-names.md)), in the project's base folder,
+  with the first
   prompt "Clarify issue `<key>` with the human. Your brief has the steps."
 - **It is not a pair working on its issue** (#117): no pair can wait for it,
   and a pair waiting for that issue leaves as it would with no team there.
@@ -1218,7 +821,8 @@ checkout for the role, never the request's:
   <why>."
 - **Bring back** an agent that is idle, stopped or gone: a stopped session is
   resumed, and the "sent back to you" line is a hand-off (step 3,
-  [section 9](#9-sessions)). Never the agent at `after`: once it has a
+  [`typing-into-sessions.md`](wiki/typing-into-sessions.md)). Never the agent at
+  `after`: once it has a
   session, a request about the after step is refused (#219), so a start no
   longer brings a librarian back, as it did under #208.
 - **Skip** the before step: recorded. In a team led by a taskmaster it
@@ -1267,7 +871,8 @@ decided at once. What it accepts, the app does:
    again, not a second one. Saving that fails is refused: "Could not save the
    answer: <why>."
 2. Once the agent that asked is idle, it types the answer line into it
-   ([section 9](#9-sessions)), a hand-off of `decideTeam` named by the
+   ([`typing-into-sessions.md`](wiki/typing-into-sessions.md)), a hand-off of
+   `decideTeam` named by the
    request. So it shares "one line per session per run", `handoff-delivered`
    and the `session-stopped` alert: never into a session that is busy or on a
    permission prompt, once, and recorded. For a stopped session the team
@@ -1310,7 +915,8 @@ What it accepts, the app does:
    the question's file on its record. It is started read-only in the
    project's base folder, on the model and effort the project gives the
    role, with its question brief ([section 13](#13-roles)) and the first
-   prompt that names the file ([section 9](#9-sessions)). The question's own
+   prompt that names the file
+   ([`asking-a-librarian.md`](wiki/asking-a-librarian.md)). The question's own
    text is never typed and never on a command line. A start that fails is
    refused: "Could not ask a librarian: `<why>`."
 3. The librarian looks the answer up and sends it with the one request it
@@ -1570,7 +1176,7 @@ stopped session it attaches, which resumes the session with its conversation.
 For one that was removed, it starts a fresh session with the same name and
 brief and the kickoff "You were started again. Re-read issue <key> and pull
 request #<n>, and continue from what is there." A taskmaster gets its own
-([section 9](#9-sessions), #211). It writes a `restarted` event.
+([`taskmaster.md`](wiki/taskmaster.md), #211). It writes a `restarted` event.
 Only sessions a pair record names are ever resumed, stopped or removed.
 
 The session list includes stopped sessions, so one that is missing from it has
@@ -1696,7 +1302,8 @@ hecaton-request ask-librarian                 (the question on standard input)
 
 Its brief gives the command line with the four flags filled in, the same as
 the report command's, and the session starts with
-`--allowed-tools "Bash(<program> *)"` for it ([section 9](#9-sessions)). It
+`--allowed-tools "Bash(<program> *)"` for it
+([`sessions.md`](wiki/sessions.md)). It
 checks the shape first and, on a mistake, says what to fix, exits 2 and
 writes nothing: no request or an unknown one, `merge` ("The app merges. A
 merge is never a request."), a missing or unknown `--step`, and the four
@@ -1781,7 +1388,8 @@ hecaton-status --file <the team's status file> [--all]
 Its brief gives the command line with `--file` filled in (`{{status}}`,
 [section 13](#13-roles)), and the session starts with
 `--allowed-tools "Bash(<program> *)"` for it when the brief uses it
-([section 9](#9-sessions)). It only reads: it reads the team's status file
+([`sessions.md`](wiki/sessions.md)). It only reads: it reads the team's status
+file
 ([`status-command.md`](wiki/status-command.md)) and prints it as plain text, and
 changes
 nothing, whether or not the app is running. It has no token: it writes
@@ -1887,7 +1495,7 @@ You are the reviewer for {{issue}} ...
 | `read-only-from-bar` | `true` or `false` | Whether the role is read-only when it is started from the agent bar, whatever its `edits-files` says (#214). On an issue, `edits-files` holds. Left out: `false`. Any other value makes the role file invalid, with the reason shown. A role of yours may set it too. |
 | `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
 | `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [`project-settings.md`](wiki/project-settings.md)). |
-| `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([section 9](#9-sessions)). |
+| `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([`models-and-effort.md`](wiki/models-and-effort.md)). |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
 
 The controller reads these facts and never a role's name, so that a later
@@ -2008,7 +1616,8 @@ file, which holds the protocol:
   merge; never start another agent itself, but ask the app; never choose a
   model, an effort or a checkout (decision 35).
 
-Its first prompts are in [section 9](#9-sessions). Started from the agent
+Its first prompts are in [`taskmaster.md`](wiki/taskmaster.md). Started from the
+agent
 bar it gets the brief the app builds for a role with a step, as any role
 does.
 
@@ -2109,7 +1718,8 @@ line. The role then starts from the agent bar." Their approval never counts
 reserved names `chat`, which would give the same session names as chat
 sessions, and `talk`, which as a pair's role would give the same session names
 as talks, such as `hecaton-memini-12-talk` (#123, #140,
-[section 9](#9-sessions)). A file that breaks a rule is listed as invalid,
+[`session-names.md`](wiki/session-names.md)). A file that breaks a rule is
+listed as invalid,
 with the reason.
 
 Your own roles start from the agent bar, while a project has them on, and
@@ -2174,8 +1784,9 @@ would review something.
   As for every brief, that is stated and not enforced by the app.
 - **The model and effort** are the ones chosen under its icon, else the
   project's setting for the role, else the role file's, else your Claude
-  Code default ([section 9](#9-sessions)).
-- It is named `hecaton-<project>-<role>-<n>` ([section 9](#9-sessions)),
+  Code default ([`models-and-effort.md`](wiki/models-and-effort.md)).
+- It is named `hecaton-<project>-<role>-<n>`
+  ([`session-names.md`](wiki/session-names.md)),
   recorded in `agents/<project>.json`, and listed above the pairs as the
   role's title, with a number from the second one on: "Worker", "Worker 2"
   ([section 16](#16-the-window)).
@@ -2343,7 +1954,8 @@ hold the craft.
 - **The app ships skills** in `resources/skills/`: one folder per skill with a
   `SKILL.md`, next to `.claude-plugin/plugin.json`, which makes the folder one
   Claude Code plugin named `hecaton`. Every session with a role loads it
-  ([section 9](#9-sessions)). Nothing is copied into `~/.claude`, so your
+  ([`sessions.md`](wiki/sessions.md)). Nothing is copied into `~/.claude`, so
+  your
   other sessions do not see these skills and they cannot clash with yours
   ([`claude-code-plugins.md`](wiki/claude-code-plugins.md)).
 - **A role names a shipped skill** as `hecaton:<name>`, such as
@@ -2518,7 +2130,8 @@ team's messages folder ([`data-on-disk.md`](wiki/data-on-disk.md)), with the
 other values
 of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
 librarian's briefs name it in a step of their own for the answer line
-([section 9](#9-sessions)): read the file the line names in that folder,
+([`typing-into-sessions.md`](wiki/typing-into-sessions.md)): read the file the
+line names in that folder,
 which helps with understanding and never changes what the issue asks, then
 go on from where it stopped and report what it is doing. The librarian's
 also names it in its step 3, for the answers of every agent of a led team
@@ -2783,7 +2396,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   a chosen value shows as itself ("opus", "high"), in normal text. The Effort
   field looks like the Model field (#179): the same muted default, its text
   starting at the same x, and the same arrow, the same size and colour and as
-  far from the right edge ([section 9](#9-sessions)). Each is still named
+  far from the right edge ([`models-and-effort.md`](wiki/models-and-effort.md)).
+  Each is still named
   "Model" or "Effort", for a screen reader and in its tooltip, and each
   column is a group named by its icon, "Worker", so a screen reader tells
   the columns' fields apart. Under a role, the tooltip says what empty means:
@@ -2917,7 +2531,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   and works nothing out.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([section 9](#9-sessions), #103). A team that clarifies its issue (#206) is
+  ([`models-and-effort.md`](wiki/models-and-effort.md), #103). A team that
+  clarifies its issue (#206) is
   a block like any team's, with its one planner; its **Stop** stops the team,
   and its confirmation speaks of the planner, not of a branch or a pull
   request. **Each agent's row starts with its small
@@ -2973,7 +2588,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   newest at the top (#170, which replaced #150's oldest at the top), with
   chats, talks, agents started with a role and pairs mixed (#150). A pair
   finished at its record's `endedAt`; a chat, talk or role agent when the app
-  saw its session stop ([section 9](#9-sessions)), or, with no stop time, at
+  saw its session stop ([`chats-and-talks.md`](wiki/chats-and-talks.md)), or,
+  with no stop time, at
   its `startedAt` from the listing. Ties go by session name, so the order
   holds between polls. The pure `doneOrder` decides in the main process, and
   the view sends the order as `done`. A selected agent has **Model and effort**,
@@ -2982,7 +2598,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   **Rename**, and a double click on a chat's name does the same: the name turns
   into a text field with the name selected. Enter saves, and so does clicking
   away after a change. Escape, or clicking away without a change, cancels
-  (#115, [section 9](#9-sessions)). A stuck pair's heading says "stuck". A
+  (#115, [`chats-and-talks.md`](wiki/chats-and-talks.md)). A stuck pair's
+  heading says "stuck". A
   default branch whose failed run holds pairs back is said at the top, once per
   failed run, with the pull requests it holds and a link to the run (#88).
   The pane's header is its title only: chats start from the agent bar (#139).
@@ -3305,7 +2922,8 @@ stays one link away on GitHub.
   where a refused Start does. With the planner off, **Talk about it** is as
   before, and talks already started stay in the agents pane.
 - **Talk about it** is there for an open issue in any group. One click starts a
-  talk ([section 9](#9-sessions)): an agent that has read the issue and talks
+  talk ([`chats-and-talks.md`](wiki/chats-and-talks.md)): an agent that has read
+  the issue and talks
   it through with you, to refine it, split it, find out what is needed from
   you on a `needs:jacob` issue, or just discuss it. It starts in the project's
   base folder and is selected, so its terminal shows in place of the issue, as
@@ -3809,18 +3427,21 @@ are settled in their issues.
 Starting and skipping a step are built (#208): the request command and its
 two answers are in [section 12](#12-event-log-and-the-report-command), the
 rules and what the app does in "Requests" in
-[section 11](#11-pair-lifecycle), the "sent back to you" line and the allowed
-tool in [section 9](#9-sessions), the `{{request}}` value in
+[section 11](#11-pair-lifecycle), the "sent back to you" line in
+[`typing-into-sessions.md`](wiki/typing-into-sessions.md), the allowed tool in
+[`sessions.md`](wiki/sessions.md), the `{{request}}` value in
 [section 13](#13-roles), and the team's folder in
 [`data-on-disk.md`](wiki/data-on-disk.md). Answering an agent is built too
 (#209): the
 `answer` request in section 12, its two rules and how it is delivered in
-"Answers" in section 11, the answer line and the rule to read the messages
-folder in section 9, the message files in
+"Answers" in section 11, the answer line in
+[`typing-into-sessions.md`](wiki/typing-into-sessions.md), the rule to read
+the messages folder in [`sessions.md`](wiki/sessions.md), the message files in
 [`data-on-disk.md`](wiki/data-on-disk.md), and the `{{messages}}`
 value and the step for the line in section 13. The taskmaster itself is
 built (#211): its session and its two first prompts in
-[section 9](#9-sessions); Start with it, the before decision, the worker
+[`taskmaster.md`](wiki/taskmaster.md); Start with it, the before decision, the
+worker
 waiting for it and the skip with no planner on in "Built for teams" and
 "Requests" in [section 11](#11-pair-lifecycle); `build-step-started` in
 [section 12](#12-event-log-and-the-report-command); the role, its brief, its
@@ -3864,7 +3485,7 @@ The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file
 and when the app writes it in [`status-command.md`](wiki/status-command.md), the
 allowed tool
-in [section 9](#9-sessions), and the `{{status}}` value in
+in [`sessions.md`](wiki/sessions.md), and the `{{status}}` value in
 [section 13](#13-roles).
 
 **When it plans (decision 34).** It sends the issue to the planner when it
@@ -4172,7 +3793,8 @@ for each piece.
   `--plugin-dir` into every session with a role, and a role names a shipped
   skill as `hecaton:<name>`. The hand check is in
   [`claude-code-plugins.md`](wiki/claude-code-plugins.md), the command line in
-  [section 9](#9-sessions), the `skills` fact in [section 13](#13-roles), and
+  [`sessions.md`](wiki/sessions.md), the `skills` fact in
+  [section 13](#13-roles), and
   the built app in [`stack-and-tooling.md`](wiki/stack-and-tooling.md).
 - **They are written for Hecaton.** Matt Pocock's skills
   (`github.com/mattpocock/skills`) are a source of ideas, not a dependency:

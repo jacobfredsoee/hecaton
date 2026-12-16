@@ -62,59 +62,6 @@ writes what the app does into the design section it belongs to.
     tests included, slowed every team and added no gate. Ruled out: the
     reviewer and the librarian running them too, and the librarian running
     none at all, which left the code of its merge unchecked.
-- For `taskmaster.md` (#273):
-  - 2026-12-15 (#211): a team led by the taskmaster gets its checkout at
-    Start, as any team, so the checkout is held while the issue is planned.
-    The issue chose this as the default, and Jacob may change it. Ruled out,
-    for now: preparing the checkout when the worker starts.
-  - 2026-12-15 (#211): the taskmaster reports only `needs-you` and `failed`,
-    and a request of its closes a question or a failure it reported before.
-    `describePair` words "waiting for" from whose approval counts, so a
-    `waiting` of its would read "waiting for reviewer"; and without the close
-    its badge would stay "needs you" after it went on, which holds
-    auto-merge. Ruled out: a `waiting` report for the taskmaster.
-  - 2026-12-15 (#211): the strip says "deciding" until the taskmaster's
-    request is carried out, then "planning" while the planner it brought in
-    plans, as for Clarify and the round limit. The issue said "deciding"
-    until the before step is settled, "then what it says today"; "planning"
-    is what the strip says while a planner works. Ruled out: "deciding" until
-    the planner is done, since the decision has been made by then.
-  - 2026-12-15 (#212): when another agent of a led team fails, you are
-    notified as before and the taskmaster is woken too. The issue chose
-    this as the default, and Jacob may change it so that a failure goes to
-    the taskmaster first, as a question does in #213. Ruled out, for now:
-    the failure going to the taskmaster alone.
-  - 2026-12-15 (#212): a silent taskmaster needs you after five minutes
-    from its session's start, only while the before step is still
-    deciding, and nothing is typed into it. A refused request does not end
-    the silence, since it still has to decide. The wait reuses the
-    service's `stuckAfterMs`, so `HECATON_E2E_STUCK_MS` shortens both.
-    Ruled out: a test variable of its own.
-  - 2026-12-15 (#212): a failed worker during a planning round still shows
-    the team as `failed`, which ranks above `planning`, and still needs you,
-    as the issue said to leave it.
-  - 2026-12-16 (#219): in a led team the taskmaster decides whether the
-    after step runs (decision 25). One pure `afterStepCall` says `ask`,
-    `waiting`, `skipped` or `undecided`, and `mergeHold` reads the same
-    skip; the skip is read from the log each time, as the before step's
-    is. Ruled out: keeping it in the team's record, which the issue left
-    open.
-  - 2026-12-16 (#219): a taskmaster stopped, gone or failed lets the
-    librarian run at once, and is not handed the line, so no "A hand-off is
-    waiting" shows. Ruled out: the line waiting for a Restart, which would
-    hold the issue up (decision 25).
-  - 2026-12-16 (#219): the wait after the line is #212's five minutes
-    through `silentSince`, counted only while the taskmaster is idle, and
-    only an accepted request ends it. This follows the issue's rule over its
-    summary ("five minutes at the most"), as #212 and #213 do. Ruled out: a
-    wait of its own.
-  - 2026-12-16 (#219): the line is worded from the role at `after`, "signed
-    off" alone when no approval counts. Ruled out: "librarian" written into
-    it, since the decisions read a role's step, never its name.
-  - 2026-12-16 (#219): the skill's rule, as the issue words it: skip the
-    filing only when every part of every sign-off says "Nothing."; in doubt
-    it runs. Ruled out: a skip decided at the start of the issue, before
-    there are sign-offs to read.
 - For `librarian.md` (#273):
   - 2026-12-16 (#219): in a led team the librarian reads the taskmaster's
     answers, the message files in the messages folder, through one more
@@ -183,8 +130,9 @@ Nothing yet. Why entries wait here is a decision of [[moving-the-design]].
 ## Gotchas
 
 - A page can be named by two parts in the map, such as `requests.md` (#270,
-  #271) or `taskmaster.md` (#273, #276). The first part to write it takes
-  its entries.
+  #271), or be written first by a part the map names for only a piece of
+  it, as #268 wrote `taskmaster.md` with the taskmaster's session. The
+  first part to write it takes its entries, as #268 took the taskmaster's.
 
 ## Known debt
 

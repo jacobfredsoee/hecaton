@@ -33,9 +33,15 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
+- [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
+- [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
+- [[chats-and-talks]]: chats, talks and agents from the agent bar once they stop, Done and when each stopped, the names of chats, and talks about an issue.
+- [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
+- [[models-and-effort]]: where an agent's model and effort come from, the Model and Effort fields, the model line, and a restart on another model or effort.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; and which rules read when an agent was started.
+- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about it.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
 - [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, how its one answer comes back, and when the app stops it.

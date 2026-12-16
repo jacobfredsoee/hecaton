@@ -1,5 +1,6 @@
 // Talks (#123): a chat about one issue, started from the issue view with a
-// first prompt that points it at the issue. Design sections 9 and 16. Pure
+// first prompt that points it at the issue. See docs/wiki/chats-and-talks.md,
+// and design section 16. Pure
 // functions, so the prompt and the session name are unit tested.
 
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'

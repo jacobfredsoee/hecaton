@@ -1,7 +1,7 @@
 ---
 title: Moving the design into the wiki
 summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and where a dated decision waits for a page not written yet.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -34,11 +34,11 @@ three places:
   the page, such as `// See docs/wiki/merge-gates.md.` Only comments change.
 - **The design itself.** Links and "(section N)" in the sections not moved
   yet. #263 repointed those to section 3, #264 the 16 to section 4, #265 the
-  27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15, and
-  #267 the 3 to sections 18 and 20. A plain citation, such as "(section 8)"
-  or "section 15" wrapped over two lines, has no link to repoint: rewrite it
-  to link the page that holds the fact, as #266 did with four in sections 11
-  and 16.
+  27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15,
+  #267 the 3 to sections 18 and 20, and #268 the 27 to section 9. A plain
+  citation, such as "(section 8)" or "section 15" wrapped over two lines,
+  has no link to repoint: rewrite it to link the page that holds the fact,
+  as #266 did with four in sections 11 and 16.
 - **The wiki.** Pages that cite "design section N", such as a glossary row or
   a librarian's page made from another issue.
 
@@ -53,13 +53,12 @@ numbers, allowing for a list such as "sections 11 and 19": #267 used
 **What a moved section concludes about the app.** When a moved paragraph ends
 with what the app does about it ("So the app ...") and a section not moved yet
 decides that, the new page keeps one line that points there, such as "So the
-app lists with `--all` (design section 9)." The `claude-code-*` pages have
-such lines for section 9. A fact a new page needs from a section not moved
-yet is linked the same way, with the part that moves it: [[security]] links
-section 9 for the rules of a name from **Rename** (#268), and
-[[end-to-end-tests]] links section 16 for how the window should look (#274,
-#275). The part that moves that section repoints them, and the search above
-finds them.
+app lists with `--all` (design section 9)." The `claude-code-*` pages had
+such lines for section 9, which #268 repointed to its pages. A fact a new
+page needs from a section not moved yet is linked the same way, with the
+part that moves it: [[end-to-end-tests]] links section 16 for how the window
+should look (#274, #275). The part that moves that section repoints them,
+and the search above finds them.
 
 **A list of what is not built** becomes issues, not a page, since the wiki
 describes the present. #267 did this with section 21. What of an item is
@@ -144,10 +143,6 @@ that page's Decisions as it stands, and takes it off the list.
 
 ## Known debt
 
-- 2026-12-15 (#285): six prose lines of section 9 in `docs/design.md` run
-  past the wrap width, where "(section 4)" became a link to a `claude-code-*`
-  page. Prettier keeps prose as it is, so `format:check` passes. They can be
-  rewrapped when #268 moves section 9.
 - 2026-12-15 (#289, #294): the lines #265 and #266 split in
   `docs/design.md` leave short tails, such as "really", "librarian" and
   "**Refresh**. Nothing in the" in section 16, "the" and "decide as" in

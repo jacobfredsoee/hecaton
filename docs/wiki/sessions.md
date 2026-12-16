@@ -1,0 +1,174 @@
+---
+title: Sessions
+summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
+updated: 2026-12-16
+---
+
+## What it does
+
+A session is one Claude Code background session that the app starts and
+owns ([[glossary]]): each agent of a team, each agent started from the
+agent bar, each chat and each talk. The app starts it with `claude --bg`,
+follows it with `claude agents --json --all`, shows it with `claude attach`,
+and stops and removes it with `claude stop` and `claude rm`. What Claude
+Code was seen to do with each is on [[claude-code-sessions]].
+
+This page holds what every session shares. Chats and talks are on
+[[chats-and-talks]], what the app types into a session on
+[[typing-into-sessions]], and the model and effort on [[models-and-effort]].
+How a team's agent gets its brief and session is on [[agent-start]], and
+which start does what on [[team-agent-starts]].
+
+## Where the code is
+
+- `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
+  `SessionRunner`: `start`, `list`, `stop`, `remove` and `attachCommand`;
+  and `startArgs`, the command line of a start.
+- `src/main/sessions/runner.ts`: `StartOptions`, `SESSION_PREFIX`,
+  `SessionStartError`, `WorkspaceNotTrustedError`, `isSessionMarker` and
+  `sessionEnv`. `src/main/sessions/parse.ts`: `parseStartOutput`,
+  `parseNotTrusted` and `parseAgentsJson`.
+- `src/main/sessions/agents.ts`, on `AgentService`: `newChat`,
+  `newRoleAgent` and `talk`; `startInBaseFolder` and `terminalExited`, for
+  an untrusted folder; `sync` and `attach`, the terminals.
+- `src/main/sessions/poller.ts`: `SessionPoller` and
+  `FAILED_LISTINGS_REPORTED`.
+- `src/main/sessions/terminals.ts`: `TerminalManager`, over
+  `src/main/platform/pty.ts`. `src/renderer/src/terminals/TerminalView.tsx`
+  draws a terminal with xterm.js.
+- `src/main/pairs/service.ts`: `allowedTools`, a team agent's allow rules.
+  `src/main/events/command.ts`: the rules themselves ([[agent-commands]]).
+- `src/main/roles/skills.ts`: `roleStartOptions`. `src/main/index.ts`:
+  `skillsDir`.
+- `src/shared/agents.ts`: `trustStartLabel`.
+- Tests: `claude.test.ts`, `parse.test.ts`, `poller.test.ts`,
+  `agents.test.ts` and `terminals.test.ts` in `src/main/sessions/`;
+  `skills.test.ts` and `command.test.ts`; end to end, `e2e/agents.spec.ts`,
+  `e2e/agent-bar.spec.ts` and `e2e/skills.spec.ts`.
+
+## How it works
+
+**The start.** Every session starts in the project's base folder (decision
+2, see [[decisions]]), with one command line that `startArgs` builds as an
+argument array, never through a shell:
+
+```
+claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> --model <model> --effort <level> --resume <sessionId> --settings <status line> "<first prompt>" --allowed-tools <rules>
+```
+
+After the name, each part is there only when it is given: the brief for
+every session but a talk; the skills folder for a session with a role
+(below); the model and effort when chosen and `--resume` on another model
+([[models-and-effort]]); the status line command
+([[claude-code-status-line]]); the first prompt, which a chat has none of;
+and the allow rules, last, since `--allowed-tools` takes a list and would
+swallow a prompt after it ([[claude-code-permissions]]). `startArgs`
+refuses a name that does not start with `hecaton-`, a first prompt that
+starts with a dash, a model or effort the app does not take, a resume value
+that is not a session id, and a skills folder that is not absolute.
+
+**Names.** Each kind of session has a name of its own, which starts with
+`hecaton-` and says whose session it is: see [[session-names]].
+
+**The listing.** `list` runs `claude agents --json --all`, every 3 seconds
+(`SessionPoller`), with 15 seconds to answer, and keeps only the sessions
+whose name starts with `hecaton-`. `--all` keeps stopped sessions in the
+list, with no `status`, so a stopped session, which `claude attach`
+resumes, is told apart from one that is gone ([[claude-code-sessions]],
+[[agent-session-state]]).
+
+**A failed listing (#110)** keeps the last list and shows nothing at first.
+When three listings in a row have failed (`FAILED_LISTINGS_REPORTED`), the
+selected project's agents pane says "Could not list sessions: <reason>",
+and updates it on each further failure, so a real problem, such as Claude
+Code missing or its service down, still shows. The message goes as soon as
+a listing works. Other messages in the pane, such as a chat that could not
+start, are not cleared by a listing; starting a chat, a talk or an agent
+from the bar clears any.
+
+**The terminal.** Each running session of the selected project, of every
+kind, has a pseudo-terminal running `claude attach <id>` in the base folder,
+drawn with xterm.js. A stopped session has none. A terminal is closed when
+its session stops or goes, or its project is no longer selected, except for
+30 seconds after a Restart (`RESUME_GRACE_MS`, [[chats-and-talks]]). What
+the terminal does is on [[claude-code-terminal]], and how it keeps its
+output across a reload on [[restart-and-reload]].
+
+**An untrusted folder.** When `claude --bg` refuses a folder Claude Code
+does not trust (`parseNotTrusted`), the app opens an interactive `claude`
+in a terminal in the folder Claude Code names, so you can accept the trust
+prompt. The agents pane then has a button after what is started
+(`trustStartLabel`): **Start chat**, **Start talk**, or the role's title,
+such as **Start Worker**. That button, or the end of the trust terminal,
+tries the start once more, and the terminal closes once the session runs.
+If the folder is still not trusted, the pane says so: "Claude Code still
+does not trust <folder>. Choose Generalist in the agent bar, to be asked
+again.", with the role's title or "Talk about it on the issue" for the
+others. This holds for a chat, a talk and an agent from the bar with a
+role.
+
+**Allow rules.** A session runs these with no permission prompt (decision
+17), at every start: the first, after its session was removed, and on
+another model. Each command's rule is `Bash(<program> *)`
+([[agent-commands]]).
+
+| Session | Allow rules |
+| --- | --- |
+| Every agent of a team | The report command, and `Read(//<its team's messages folder>/**)` (#209, `folderReadRule`) |
+| A team's agent at the lead step (#208), and a question librarian (#220) | The request command too |
+| A team's agent whose role's brief uses `{{status}}` (#210) | The status command too |
+| A chat (#144) | The chat-name command |
+| An agent from the bar, a talk | None |
+
+The Read rule is there because the messages folder is in the app's data
+folder, outside the base folder, where reading stops on a prompt in
+`manual` mode ([[claude-code-permissions]]). With it, an agent reads an
+answer's message file ([[typing-into-sessions]]) with no prompt.
+
+**The skills that ship with the app (#202, decision 40).** A session with a
+role, a team's agent or an agent from the bar with a role, starts with
+`--plugin-dir` set to the app's skills folder, `resources/skills/`, so it has
+the app's skills for that session only ([[claude-code-plugins]]). Every
+start of one does: the first, a team's agent started again after its
+session was removed, and a change of model or effort, since a copy started
+with `--resume` keeps no plugin. A Restart that attaches to a stopped
+session keeps the one it had. A chat and a talk have no role and get none,
+so a chat stays a session with no special skills (#113). The folder is an
+absolute path, one item of the argument array, and comes before the
+prompt: `--plugin-dir` takes one value, so it cannot swallow it. Packaged,
+it is unpacked next to the app's archive (`skillsDir`); a run from the
+source folder points at that checkout's `resources/skills/`.
+`roleStartOptions` turns a role's brief file, the skills folder, its model
+and its effort into start options, and every start of a session with a role
+goes through it, so none leaves the skills out.
+
+**The environment.** Every `claude` the app runs, the start, the listing,
+`claude stop`, `claude rm`, `claude attach` and the `claude` that asks you
+to trust a folder, runs without the session markers ([[glossary]]):
+`CLAUDECODE`, `CLAUDE_PID`, `AI_AGENT`, `CLAUDE_JOB_DIR` and every
+`CLAUDE_CODE_*`, such as `CLAUDE_CODE_CHILD_SESSION` and the messaging
+socket and token (`sessionEnv`). Only the ones in the app's own
+environment are removed, which it inherits when it is launched from inside
+a session. A setting your shell profile adds, such as
+`CLAUDE_CODE_USE_BEDROCK`, still reaches the sessions of an app started from
+the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
+[[claude-code-models-and-effort]]).
+
+## Decisions
+
+- 2026-12-12 (#84): the markers are matched by name (`isSessionMarker`),
+  since Claude Code adds new ones ([[claude-code-sessions]]). Ruled out: a
+  fixed list, which missed `CLAUDE_CODE_HOST_SHORT_TEMP_DIRS`.
+- 2026-12-12 (#110): a failed listing shows only after three in a row. One
+  slow listing is not worth a message: a listing that runs while the Mac
+  sleeps is past its 15 seconds when it wakes. Ruled out: a message on the
+  first failure.
+
+## Gotchas
+
+- An error in what the app does with a listing, not in the listing itself,
+  shows "Could not list sessions" at once, not after three.
+
+## Known debt
+
+Nothing yet.

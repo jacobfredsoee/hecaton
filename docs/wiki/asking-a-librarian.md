@@ -100,14 +100,15 @@ number comes from the log, so a run that stopped before its answer writes
 the same file again. It makes the agent with `newTeamAgent`
 ([[new-team-agent]]), on the model and effort the project gives the role
 (`chooseModel`, `chooseEffort`), then sets its id, ends its session name in
-the same `-q<n>`, and puts the file on it as `question`. It saves the
-record before the session starts, so the librarian's answer is checked
-against its token. `startQuestionLibrarian` writes the brief with
-`questionBrief`, not `writeAgentBrief`, and starts the session with
-`startAgentSession` ([[agent-start]]) and `questionKickoff(file)`.
-`allowedTools` gives it the report command, the messages folder and the
-request command. `requestDone` then writes the app's answer, with the
-outcome `asked-librarian`.
+the same `-q<n>` ([[session-names]]), and puts the file on it as
+`question`. It saves the record before the session starts, so the
+librarian's answer is checked against its token. `startQuestionLibrarian`
+writes the brief with `questionBrief`, not `writeAgentBrief`, and starts the
+session with `startAgentSession` ([[agent-start]]) and `questionKickoff`:
+"Answer the question in `<file>` in your messages folder. Your brief says
+how." `allowedTools` gives it the report command, the messages folder and
+the request command ([[sessions]]). `requestDone` then writes the app's
+answer, with the outcome `asked-librarian`.
 
 **Its brief.** `questionBrief` starts from the brief an agent of the role
 gets from the agent bar ([[roles]]), read-only: for a role with a step,
