@@ -1,4 +1,4 @@
-// The skills that ship with the app (decision 40, design section 13). They
+// The skills that ship with the app (decision 40, docs/wiki/skills.md). They
 // live in resources/skills/, which is one Claude Code plugin named `hecaton`,
 // and are loaded into the app's own sessions with a role through --plugin-dir
 // (docs/wiki/sessions.md and docs/wiki/claude-code-plugins.md). Nothing is copied

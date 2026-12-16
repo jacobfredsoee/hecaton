@@ -57,8 +57,7 @@ a role off changes the issues started afterwards, and a queued issue gets
 its team when it starts ([[queue]]). So whether a team has the after step is
 settled at Start (#217).
 
-**What each fact decides** ([`docs/design.md`](../design.md#13-roles),
-section 13, has the role files):
+**What each fact decides** ([[role-files]] has the role files):
 
 - `step`: when the role runs, and so who is handed what. The role at `lead`
   starts at Start, and the role at `build` once the lead has settled the

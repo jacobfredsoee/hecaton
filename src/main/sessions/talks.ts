@@ -8,7 +8,8 @@ import { pairSessionName } from '../pairs/naming'
 
 /**
  * The word a talk's session name ends in. A role named so would give a pair
- * agent the same session name as a talk, so it is reserved (design section 13).
+ * agent the same session name as a talk, so it is reserved
+ * (docs/wiki/role-files.md).
  */
 export const TALK_WORD = 'talk'
 

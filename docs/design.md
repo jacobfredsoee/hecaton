@@ -66,9 +66,9 @@ its line.
 | 12 | A question for a librarian | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), filled in | Moved (#271) |
 | 12 | The status command | [`status-command.md`](wiki/status-command.md) | Moved (#271) |
 | 12 | The chat-name command | [`chat-names.md`](wiki/chat-names.md), split off [`chats-and-talks.md`](wiki/chats-and-talks.md) with the names of chats | Moved (#271) |
-| [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | `roles.md` | Not moved yet (#272) |
-| 13 | Briefs, their values, the wiki paragraph | `briefs.md` | Not moved yet (#272) |
-| 13 | Skills | `skills.md` | Not moved yet (#272) |
+| [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | [`roles.md`](wiki/roles.md), and the role files with their facts, the built-in roles, your own and the roles folder's example in [`role-files.md`](wiki/role-files.md), split off it | Moved (#272) |
+| 13 | Briefs, their values, the wiki paragraph | [`briefs.md`](wiki/briefs.md), with the layout of a brief and the agent bar's brief, which were on [`roles.md`](wiki/roles.md); the values in [`brief-values.md`](wiki/brief-values.md), split off it | Moved (#272) |
+| 13 | Skills | [`skills.md`](wiki/skills.md) | Moved (#272) |
 | 13 | Who runs the pre-PR checks, rules for both roles, worker | `worker.md` | Not moved yet (#273) |
 | 13 | Reviewer | `reviewer.md` | Not moved yet (#273) |
 | 13 | The planner | `planner.md` | Not moved yet (#273) |
@@ -191,76 +191,8 @@ Moved to seven pages of the wiki: [`event-log.md`](wiki/event-log.md),
 
 ## 13. Roles
 
-Every agent has a role: the job it does. A role is one Markdown file with a few
-facts at the top and a brief below them.
-
-```
----
-name: reviewer
-title: Reviewer
-description: Reviews the pull request and gives a verdict
-step: review
-edits-files: false
-approval-counts: true
-skills: [hecaton:reviewing]
----
-You are the reviewer for {{issue}} ...
-```
-
-| Fact | Values | Meaning |
-| --- | --- | --- |
-| `name` | lower-case letters, digits, dashes | The role's id. Unique. |
-| `title`, `description` | text | Shown in the app. |
-| `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at ([section 22](#the-path)), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and you start it by hand. Any other value makes the role file invalid, with the reason shown. |
-| `edits-files` | `true` or `false` | Whether the role may change files. Stated in the brief. |
-| `read-only-from-bar` | `true` or `false` | Whether the role is read-only when it is started from the agent bar, whatever its `edits-files` says (#214). On an issue, `edits-files` holds. Left out: `false`. Any other value makes the role file invalid, with the reason shown. A role of yours may set it too. |
-| `approval-counts` | `true` or `false` | Whether this role's verdict is what the Approved gate reads. |
-| `skills` | a list of Claude Code skill names | Skills the role uses. The brief tells the session to load them. `hecaton:<name>` is a skill that ships with the app; any other name is one of yours (below). A project can add more skills to a role, but not change or remove these (#196, [`project-settings.md`](wiki/project-settings.md)). |
-| `model` | an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full model name such as `claude-opus-5-5` | The model the role runs on (#39). Left out: your Claude Code default. A project's setting for the role overrides it ([`models-and-effort.md`](wiki/models-and-effort.md)). |
-| `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort the role runs at (#103). Left out: your Claude Code default. A project's setting for the role overrides it. Any other value makes the role file invalid, with the reason shown. |
-
-The controller reads these facts and never a role's name, so that a later
-version can put other roles in an issue's path. Each fact answers one question
-(#198). `step`: when the role runs, and so who is handed what: the role at
-`lead` is started at Start when the project has one on (#211), else the role
-at `build`; the roles at `review` are started on a pull request, handed its
-pushes and alone may report a verdict ([`teams.md`](wiki/teams.md)). `approval-counts`: whose verdict the
-Approved gate reads ([`approval.md`](wiki/approval.md)). `edits-files`:
-what the role may change.
-
-`step` took the place of the facts `belongs-to` and `started-by` (#194).
-Whether an agent belongs to an issue, and who started it, is a matter of how
-it was started, not of its role. A role file that still has them stays valid:
-the two lines are read and ignored, whatever they say. Every valid role of
-yours had `belongs-to: project` and `started-by: you`, which is what no step
-means, so nothing changes for it.
-
-Every fact but `step`, `read-only-from-bar`, `skills`, `model` and `effort`
-is required; `skills` defaults to an empty list. An unknown fact is an error, so a typo is caught.
-Placeholders in the brief are written `{{name}}`. When a brief is filled in,
-every placeholder needs a value, and each value goes in as one line of plain
-text, so text from GitHub cannot add placeholders or start a heading, a list or
-a code block of its own.
-
-**Built-in roles** ship in `resources/roles/`: `taskmaster` at `step: lead`
-(#211), with `edits-files: false`, `approval-counts: false` and
-`skills: [hecaton:leading-an-issue]`, `planner` at `step: before`
-(#205), with `edits-files: false`, `approval-counts: false` and
-`skills: [hecaton:interviewing, hecaton:writing-issues]`, `worker` at
-`step: build`, with `skills: [hecaton:implementing]`, `reviewer` at
-`step: review`, with `skills: [hecaton:reviewing]`, and `librarian` at
-`step: after` (#214), with `edits-files: true`, `read-only-from-bar: true`,
-`approval-counts: false` and `skills: [hecaton:wiki]`. The worker and the
-reviewer replace the `duo` skill. An issue's path is the role at build, then
-the roles at review the project has on, then the roles at after it has on,
-then merge, which gives worker, reviewer, merge, or worker, merge with the
-reviewer switched off ([`teams.md`](wiki/teams.md), #198), and the
-librarian before the merge when it is switched on (#217). The taskmaster,
-when it is switched on, leads the team and starts first (#211). Start never
-starts a planner, since `teamRoles` takes the roles at lead, build, review
-and after only. The before step runs when something brings the planner in:
-the taskmaster's request (#211), the round limit (#207), or **Clarify**,
-where it runs alone (#206).
+Role files, their facts and the built-in roles moved to
+[`role-files.md`](wiki/role-files.md).
 
 **The taskmaster** (#211, [section 22](#the-taskmaster)), titled
 "Taskmaster", "Leads the issue and decides which steps run", is on in a new
@@ -434,126 +366,10 @@ have said yes to the list of what was decided:
 It edits the body and posts the comment with `gh`, passing the text on
 standard input, so it writes no file.
 
-**Your own roles** are files in `roles/` in the app's data folder. They cannot
-have a step yet (decision 43, until #222): a file of yours with one is listed
-as invalid, with "Your own roles cannot have a step yet. Remove the "step"
-line. The role then starts from the agent bar." Their approval never counts
-(`approval-counts: false`), and they cannot reuse a built-in name or the
-reserved names `chat`, which would give the same session names as chat
-sessions, and `talk`, which as a pair's role would give the same session names
-as talks, such as `hecaton-memini-12-talk` (#123, #140,
-[`session-names.md`](wiki/session-names.md)). A file that breaks a rule is
-listed as invalid,
-with the reason.
-
-Your own roles start from the agent bar, while a project has them on, and
-from nowhere else (#201, decision 43, [section 16](#16-the-window)). From #139
-until then the window started them nowhere. The main process keeps them
-current: a role file added, changed or removed is picked up within a few
-seconds ([`wiki/roles.md`](wiki/roles.md) says when the library reloads), and
-every project's agent bar follows. Agents started with your roles
-before #201 stay listed, as they are, with Stop, Remove and Restart as for
-chats.
-
-**Every project switches each role on or off** (#195, decision 41). The
-built-in roles and yours are one library, and a project's settings have a row
-per role in it, with a switch
-([`project-settings.md`](wiki/project-settings.md)). The worker,
-the role at `build`, is always on. Every other built-in role is on in a new
-project and can be switched off (#198, #326), and your own roles are off
-until you switch them on, in each project by itself. A project added before
-#326 keeps the switches it had then
-([`project-settings.md`](wiki/project-settings.md)). A file in your roles
-folder that is not a valid role is listed
-under the rows with its reason, where the New agent menu listed it until #139.
-
-**Started from the agent bar (#201, decision 42).** Every role a project has
-on is in its agent bar, built-in or yours, and one click starts an agent of
-it with no issue: a session in the project's base folder that waits for you,
-like a chat, with no checkout of its own, no report command and no hand-offs.
-A worker started this way does what you ask; a reviewer can tell you how it
-would review something.
-
-- **The main process decides.** The pure `barRoles` gives the bar's roles:
-  every role `roleIsOn` says is on, in the order of the settings' Roles part,
-  each with its emblem (#200). The project store sends them with the project
-  as `barRoles`, so the bar changes within a few seconds when a role is
-  switched on or off, or a role file is added or removed. The start refuses a
-  role that is off in the project or not in the library, with the reason,
-  such as "The Reviewer is switched off in this project." (`barStartRefusal`).
-- **Which brief.** A role with a `step` has a brief written for an issue's
-  path, so started from the bar it gets a brief the app builds. A role with
-  no step, which is every role of yours in this round, is started on its own
-  brief, with `{{project}}`, `{{baseFolder}}` and `{{repos}}` filled in: it
-  is written for exactly this. Either way the brief ends with the Skills
-  paragraph for the role's skills in the project, from `chooseSkills`. The
-  rule reads the step, never the role's name, and not whether it is built in
-  (`barBrief`).
-- **The brief the app builds** (`builtBarBrief`) holds the role's title and
-  description; that there is no issue and no path here, so no pull request
-  to open or review, nothing to report and no hand-off, and that you talk to
-  it directly; the project's name, base folder and repos; whether it may
-  change files; and the Skills paragraph for the role's skills in the
-  project: its own, then the project's more skills for it (#196), after the
-  Wiki paragraph when a wiki is found (#214, below). Nothing of the role
-  file's own brief is used. It is filled in as a brief with
-  placeholders, so the title and the description go in as one line of plain
-  text each, as any value does.
-- **Changing files** follows the role's `edits-files`: the built brief says
-  the agent may change files, or that it may not. A role with
-  `read-only-from-bar: true`, such as the librarian, is read-only here
-  whatever its `edits-files` says (#214): in place of that sentence its brief
-  says "You are here to answer questions. Change no files, and do not commit
-  or push." A role of yours with the fact, on its own brief, gets the same
-  sentence under "## Changing files" after its brief. What the agent may do
-  is one value the brief is given (`barFiles`: may change, may not change,
-  or read-only), worked out from the facts and never from the role's name.
-  As for every brief, that is stated and not enforced by the app.
-- **The model and effort** are the ones chosen under its icon, else the
-  project's setting for the role, else the role file's, else your Claude
-  Code default ([`models-and-effort.md`](wiki/models-and-effort.md)).
-- It is named `hecaton-<project>-<role>-<n>`
-  ([`session-names.md`](wiki/session-names.md)),
-  recorded in `agents/<project>.json`, and listed above the pairs as the
-  role's title, with a number from the second one on: "Worker", "Worker 2"
-  ([section 16](#16-the-window)).
-
-**Open roles folder,** under the rows, puts `example.md.txt` in the folder
-and shows it. The example shows the format and is not loaded, since only `.md`
-files are roles. In a test run it opens nothing on screen. Its role is a
-researcher, which looks something up and reports what it found, with no step
-and its approval not counting; saved under a name ending in `.md` it is a
-valid role of yours. A file already there is kept, except the app's own
-earlier example, unchanged, which taught the retired facts: that one is
-replaced. The app keeps a hash of each example it wrote before to tell it from
-a file you changed.
-
-**Briefs.** A brief is filled in per session. It holds the role's protocol
-with the app: who it is, its steps, the report commands and the lines the app
-types. The craft, how to do the work well, is in the role's skills, not in its
-brief (#203). Project conventions are not in it either: sessions start in the
-base folder and read `CLAUDE.md` and memory as usual. A role with skills gets
-a standard paragraph at the end of its brief, "## Skills", which names each
-one as the role does and says to load each with the Skill tool before
-starting.
-
-- **The paragraph lists both** (#196): the role's own skills first, then the
-  project's more skills for the role, each name once. A role with no skills
-  of its own that gets one from the project has the paragraph; a role with
-  neither has none.
-- **One pure function decides.** `chooseSkills` takes the role and the
-  project's settings and gives the list, next to `chooseModel`. Every place
-  that fills in a brief for a role uses it, and `renderBrief` takes the list,
-  so no brief can miss the project's skills: the worker at Start, the
-  reviewer when the pull request is reported, an agent started again after
-  its session was removed (with the project's skills as they are then), and
-  an agent of any role started from the agent bar (#201), whether its brief
-  is the app's or its own.
-- **A running agent keeps the brief it started with.** The settings say
-  "Changes apply to teams started afterwards."
-- **A name cannot break out of the paragraph.** Each one is in backticks, and
-  the rule for a name allows no backtick, space or line break. A saved name
-  that breaks the rule, from a hand edit of `projects.json`, is left out.
+Your own roles, the switches, roles started from the agent bar and the
+roles folder moved to [`roles.md`](wiki/roles.md) and
+[`role-files.md`](wiki/role-files.md), and briefs to
+[`briefs.md`](wiki/briefs.md).
 
 **Sign-off (#215, decision 38).** In a team with a role at the `after` step,
 a librarian, the brief of the role at `build` and of each role at `review`
@@ -647,242 +463,9 @@ The steps in the role files say "if your brief has a Sign-off section", so a
 brief without one reads as before. The app does not read or check the text of
 a sign-off: it trusts the report, as it trusts a verdict posted as a comment.
 
-**Every brief points at the wiki (#214, decision 36).** When the app writes a
-brief, it looks for `index.md` in the wiki folder (`wikiFolder`,
-[`project-settings.md`](wiki/project-settings.md)) of each repo of the project.
-For the repo of
-the agent's issue it looks in the team's checkout, the copy the agent works
-in; for the other repos, and for an agent started from the agent bar, in the
-repo's own folder. Where it finds one, the brief gets a paragraph before the
-Skills paragraph:
-
-```
-## Wiki
-
-This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.
-
-- fredsoe-io/app: `/code/app/.claude/worktrees/hecaton-1/docs/wiki/index.md`
-```
-
-with one line per index found, in the project's order, by its full path and
-its repo's name. Where it finds none, the brief says nothing about a wiki.
-The paths come from the project registry and the setting, each as one line of
-plain text; nothing from GitHub goes into it. It holds for every brief the
-app writes: the worker at Start, the agents at review, an agent started again
-after its session was removed, and a role started from the agent bar, on the
-brief the app builds or on its own. The pure `wikiIndexPaths` says where to
-look, the pairs service's and the agent service's `fileExists` looks, and
-`wikiParagraph`, next to `skillsParagraph`, writes the paragraph. A chat and
-a talk about an issue have no role and get none.
-
-**Skills (#202, decision 40).** The brief holds the role's protocol, skills
-hold the craft.
-
-- **The app ships skills** in `resources/skills/`: one folder per skill with a
-  `SKILL.md`, next to `.claude-plugin/plugin.json`, which makes the folder one
-  Claude Code plugin named `hecaton`. Every session with a role loads it
-  ([`sessions.md`](wiki/sessions.md)). Nothing is copied into `~/.claude`, so
-  your
-  other sessions do not see these skills and they cannot clash with yours
-  ([`claude-code-plugins.md`](wiki/claude-code-plugins.md)).
-- **A role names a shipped skill** as `hecaton:<name>`, such as
-  `hecaton:skill-check`, which is also its name inside a session, so the skills
-  paragraph names it as the role does. The app knows these names are its own.
-  A role file that names a `hecaton:` skill the app does not ship is listed as
-  invalid, with the reason, so a typo is caught: `"hecaton:skil-check" is not
-  a skill that ships with the app. The app's skills are:
-  hecaton:skill-check.` This holds for built-in roles and yours alike.
-- **Bring your own.** Any other name is a skill of yours, in `~/.claude/skills`
-  or in a project's `.claude/skills`, as before. A skill of yours and a
-  shipped one with the same name do not clash: yours is `<name>`, the app's
-  `hecaton:<name>`.
-- **The proof skill** `skill-check`: asked to run the Hecaton skill check, a
-  session that has the app's skills answers with the one line "Hecaton skills
-  are loaded." It stays in the app as a way to see that a session has them. No
-  built-in role names it.
-- **The worker's skill** `implementing` (#203), which the worker names as
-  `hecaton:implementing`, is the craft of building a change in a project's
-  own style. It says, in this order: read before you write (the project's
-  rules, the wiki if there is one, where the instructions or `CLAUDE.md` say
-  or else at `docs/wiki/index.md`, the issue with its comments, and the code
-  around the change); match what is there, and follow a pattern that looks
-  wrong while saying so in the pull request, with the rule of three of
-  [section 22](#what-the-worker-and-the-reviewer-do-well) (#236); a test for
-  every behaviour the issue asks for, of what the code does and not how it
-  is built; a failing test first for a bug, seen to fail and then to pass;
-  keep the docs the change makes false up to date, unless the instructions
-  say someone else keeps them; and stay inside the issue. It names no report
-  command, no pull request marker and no role, so it would work in a repo
-  that has never heard of Hecaton, and it is kept under 100 lines, since
-  every worker session loads it. The limit was 80 until the rule of three
-  (#236) needed the room. Who keeps the docs is the brief's to say: in a team
-  with a librarian, the worker's Sign-off section leaves them to it (#217),
-  and otherwise the worker keeps them.
-- **The librarian's skill** `wiki` (#214), which the librarian names as
-  `hecaton:wiki`, is the craft of keeping a wiki, in seven parts: what goes
-  where (`CLAUDE.md`, the wiki, the other docs, and never Claude's memory);
-  the shape (`index.md` as the map, one topic per page with frontmatter of
-  `title`, `summary` and `updated`, the six headings `## What it does`,
-  `## Where the code is`, `## How it works`, `## Decisions`, `## Gotchas` and
-  `## Known debt` with "Nothing yet." under an empty one, dated Decisions
-  with what was ruled out, `glossary.md`, and `[[page]]` links); the rules
-  that keep it small and true; how it starts; Known debt; several repos; and
-  answering a question. It names no command of the app, so it would work in
-  a repo that has never heard of Hecaton. It is the section 22 rules of
-  [the wiki](#the-wiki), written for the session.
-- **The planner's skills** (#205), which it names as `hecaton:interviewing`
-  and `hecaton:writing-issues`. `interviewing` is how to ask a person until
-  nothing is left to guess: read first (the issue or the idea, the
-  project's rules, the wiki, the code, and related issues and pull
-  requests), never ask what can be looked up, and say what was looked up and
-  what is assumed; one question at a time, each with a recommended answer
-  and why; settle first what other answers depend on; ask what the thing
-  should do and what the person will see, and leave how it is built to the
-  builder; stop when nothing is left to guess, end with the list of what was
-  decided, and change nothing before the person says yes. `writing-issues`
-  is how to write and split issues: one issue is one pull request in one
-  repo; cut by behaviour a person can see, with "Blocked by" lines that name
-  direct blockers only; the project's own issue style and words; what an
-  issue holds, with notes for the builder kept apart; written for an agent
-  that has only the issue; search before proposing; from an idea, interview,
-  propose the list and file in blocker order once it is approved; and when
-  updating an issue, never delete the person's text and date what is added.
-  Neither names a command of the app or a role, so both would work in a repo
-  that has never heard of Hecaton.
-- **The taskmaster's skill** `leading-an-issue` (#211), which it names as
-  `hecaton:leading-an-issue`, holds the rule of decision 34 in full: read
-  the issue with every comment, its labels, and what it names or touches;
-  plan when you would have to guess what the owner wants, never when
-  something can only be looked up; plan first when the issue holds an open
-  choice only the owner can make, is too big for one pull request in one
-  repo, contradicts the wiki, the design or the project's rules, or is too
-  vague to tell what the problem is; do not plan when only the how is
-  missing, and a problem described clearly is enough with no stated "done";
-  a small gap with one obvious answer goes to the build, with the
-  assumption written in one comment on the issue that starts with
-  "Assumption:"; an issue labelled `needs:jacob` is always planned first;
-  and planning is rare. Its part "Going back later" (#212) says the first
-  decision is not the last: until the merge the same rule sends an issue
-  back to planning. When an agent fails, read its reason first: plan when it
-  is about what the issue asks (an open choice only the owner can make, a
-  contradiction with the wiki, the design or the project's rules, a scope
-  that does not fit one pull request); ask the owner, in one line with what
-  failed and a suggestion, for anything else, such as a broken tool, a
-  missing login or permission, or checks that keep failing; and never do
-  that agent's work. Its part "Questions from your team" (#213) gives each
-  question of the team one of four moves by the same rule: answer it when
-  the answer can be looked up in the issue and its comments, the code or the
-  wiki, after looking it up and saying where; an answer helps the agent
-  understand the work and never changes what the issue asks. Have it looked
-  up (#220) when the wiki did not answer it and it can be found in the code,
-  its history or old issues and pull requests, a search more than a glance:
-  ask whoever keeps the project's knowledge, in a question that stands
-  alone, and pass the answer on or use it. Send the issue
-  back to planning when the answer would change what is built. Pass it to
-  the owner when it cannot tell and planning is not the way, such as a
-  missing login or permission or a broken tool, with one line on why it
-  could not answer. Torn between answering and passing it on, it asks
-  whether it looked it up, or whether it can be looked up for it. A guess is
-  not an answer. Its part "Filing what the issue taught" (#219) decides, once
-  the pull request is approved and signed off, whether what the issue taught
-  is filed before the merge: read every sign-off first; skip the filing only
-  when every part of every sign-off says "Nothing."; let it run when any part
-  says something, however small, or a sign-off of an agent that built or
-  reviewed the pull request is missing; and in doubt, let it run. It names no
-  command of the app and no role, so it would work in a repo that has never
-  heard of Hecaton.
-- **The reviewer's skill** `reviewing` (#204), which the reviewer names as
-  `hecaton:reviewing`, holds how to review: the two readings, the rule of
-  three and the filing bar of
-  [section 22](#what-the-worker-and-the-reviewer-do-well), and how to write a
-  finding. It names no report command and no verdict marker, so it
-  would work in a repo that has never heard of Hecaton. What the bar needs
-  from this app is in the reviewer's brief (below).
-
-**Values filled in for the built-in roles:** issue key and title, repo path,
-checkout path, branch, default branch, pull request number (reviewer), the
-report command line, what the round limit does (`{{roundLimit}}`, #207),
-how to post the verdict
-([`approval.md`](wiki/approval.md)), and who reviews (worker,
-`{{whoReviews}}`, #198). A brief has placeholders and no conditions, so who
-reviews is one more value, from the team and not from a name: "A reviewer
-reviews the pull request." when the team has a role at `review`, else "Nobody
-reviews this pull request." The worker's lines about a verdict stay in its
-brief either way; in a team with nobody at review they never arrive. A worker
-started again after its session was removed is told the same, from its own
-team. What the round limit does is one more such value, from the project's
-switches when the brief is written: "After `<N>` rounds of requested changes
-the app starts a planning round with the human." with a role at `before` on,
-else "After `<N>` rounds of requested changes the app sends no more hand-offs
-and asks the human." Who gets the agent's question is one more (#213,
-`{{whoAnswers}}`), from the team and not from a name: with a role at `lead`
-in the team, "In this team your question goes to the taskmaster, which
-leads the issue: it answers it, sends the issue back to planning, or passes
-it to the human.", named by that role; else "Your question goes to the
-human, who answers in your terminal." The worker's, the reviewer's and the
-librarian's briefs put it after their rule to report `needs-you`, the
-librarian's too, since a question goes by the asker's step and not by its
-role. The librarian at the after step (#217, `librarianValues`) gets the
-worker's values with who reviews, the pull request number, the wiki's
-folder in the team's checkout (`{{wikiFolder}}`, from the project's
-`wikiFolder` setting), and a fixed command that prints the `needs-you` lines
-of the team's event log and nothing else (`{{questionsCommand}}`, a
-`grep -F` with the log's path quoted). Where the answers to those questions
-are is one more value (#219, `{{answers}}`, from `answersSentence`), since a
-brief has no conditions: with a role at `lead` in the team, "In this team
-the taskmaster answers questions with message files, in your messages
-folder, `<folder>`. Read every file there too: each holds a question and its
-answer, except a question the taskmaster asked a librarian, which holds only
-the question. The librarian's answer is in a later file, with the question
-on its `Question:` line." (#220), named by that role; else "The human
-answered them in the agents'
-terminals, so the log holds only the questions." The planner on an issue (#205,
-`plannerValues`) gets the issue key,
-number, link and title, the repo, the repo's own folder (`{{folder}}`) and
-its report command: it has no checkout, branch or pull request, and no
-rounds, so its brief has none of those placeholders. The taskmaster (#211,
-`leadValues`) gets the issue key, number, link and title, the repo, its
-report and request commands, and its team's messages folder, where a
-librarian's answer to it is saved (#220), with `{{status}}` from its team:
-it works in the base folder, with no checkout, branch, pull request or
-rounds. Your own roles get the project name
-(`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
-folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
-app builds for a role with a step started from the agent bar (#201) gets the
-same three, and the role's title and description.
-
-**The messages folder as a value (#209).** Every brief of a team's agent
-that builds, reviews or files gets `{{messages}}`: its
-team's messages folder ([`data-on-disk.md`](wiki/data-on-disk.md)), with the
-other values
-of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
-librarian's briefs name it in a step of their own for the answer line
-([`typing-into-sessions.md`](wiki/typing-into-sessions.md)): read the file the
-line names in that folder,
-which helps with understanding and never changes what the issue asks, then
-go on from where it stopped and report what it is doing. The librarian's
-also names it in its step 3, for the answers of every agent of a led team
-(#219, `{{answers}}` above). The planner's brief
-does not: its questions are for you, in its terminal (#205), also in a led
-team (#213). The taskmaster's (#211) sends answers, with the `answer`
-request in its step 8 (#213), and reads only the answer of a librarian it
-asked, in its step 10 (#220).
-
-**The request command as a value (#208).** A role at step `lead` in an
-issue's team gets one more value, `{{request}}`: the request command line
-with its log, agent, role and token filled in, as `{{report}}` is
-([`request-command.md`](wiki/request-command.md)). A brief may use it; no
-other role is given it, so a placeholder `{{request}}` in another role's
-brief is a missing value. The taskmaster (#211) uses it. A question
-librarian's brief (#220) has it too, for its one answer, but it is not a
-role's brief: `questionBrief` fills it in.
-
-**The status command as a value (#210).** Every brief of an issue's team,
-whatever its role, also gets `{{status}}`: the status command line with the
-team's status file filled in
-([`status-command.md`](wiki/status-command.md)). A brief may use it, and
-the agent is then allowed to run it with no permission prompt. The
-taskmaster's brief uses it (#211); no other built-in brief does yet.
+The Wiki paragraph and the values of a brief moved to
+[`briefs.md`](wiki/briefs.md) and [`brief-values.md`](wiki/brief-values.md),
+and skills to [`skills.md`](wiki/skills.md).
 
 **Who runs the pre-PR checks (#311).** Jacob decided on 2026-12-15 that only
 the worker runs them: it is the one that writes the code. The reviewer makes
@@ -1138,7 +721,7 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   list of agent types
   in `shared/agent-types.ts`, each with its icon, name and what it starts.
   The roles come from the main process, with the project (`barRoles`,
-  [section 13](#13-roles)), and the window draws them. Each icon's name is
+  [`roles.md`](wiki/roles.md)), and the window draws them. Each icon's name is
   written under its emblem, inside the button, small and on one line, in the
   emblem's cream (4.5:1 on the tile). It is the button's accessible name and
   the first line of its tooltip too, so what you see and what a screen reader
@@ -1156,7 +739,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   is the title, the description, then "Starts with no issue, on the model and
   effort chosen below." It is the one way to start a role by hand, built-in or
   yours; the New agent menu #139 removed is gone for good. One click starts
-  an agent of the role with no issue ([section 13](#13-roles)): it is listed
+  an agent of the role with no issue ([`roles.md`](wiki/roles.md)): it is
+  listed
   above the pairs as "Worker", "Worker 2", and selected, so its terminal
   shows. A folder not trusted yet is asked about as for Generalist, with
   **Start Worker** in the agents pane and "Choose Worker in the agent bar" to
@@ -1165,7 +749,7 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   changes the bar within a few seconds; an agent that runs stays listed when
   its role leaves the bar. The Librarian, switched on (#214), is one more
   icon with its open book; one click starts it read-only, to answer
-  questions ([section 13](#13-roles)).
+  questions ([`briefs.md`](wiki/briefs.md)).
 - **Settings** has a **Wiki folder** field (#214), under Maximum review
   rounds: a text field holding `docs/wiki` in a new project, with "Where each
   repo keeps its wiki. The librarian writes here, and every agent reads it."
@@ -2095,7 +1679,8 @@ before (planner) -> build (worker) -> review (reviewer) -> after (librarian) -> 
 ```
 
 - A role file names its step with the fact `step`: `lead`, `before`,
-  `build`, `review` or `after` ([section 13](#13-roles), #194). A role with no
+  `build`, `review` or `after` ([`role-files.md`](wiki/role-files.md), #194).
+  A role with no
   step is started from the agent bar only. The controller reads the fact and
   never a role's name, as before.
 - **Build** always runs. **Review** runs when the project has a role at that
@@ -2159,7 +1744,7 @@ rules and what the app does in [`requests.md`](wiki/requests.md), the
 "sent back to you" line in
 [`typing-into-sessions.md`](wiki/typing-into-sessions.md), the allowed tool in
 [`sessions.md`](wiki/sessions.md), the `{{request}}` value in
-[section 13](#13-roles), and the team's folder in
+[`brief-values.md`](wiki/brief-values.md), and the team's folder in
 [`data-on-disk.md`](wiki/data-on-disk.md). Answering an agent is built too
 (#209): the
 `answer` request, its rules and how it is delivered in
@@ -2167,23 +1752,26 @@ rules and what the app does in [`requests.md`](wiki/requests.md), the
 [`typing-into-sessions.md`](wiki/typing-into-sessions.md), the rule to read
 the messages folder in [`sessions.md`](wiki/sessions.md), the message files in
 [`data-on-disk.md`](wiki/data-on-disk.md), and the `{{messages}}`
-value and the step for the line in section 13. The taskmaster itself is
+value in [`brief-values.md`](wiki/brief-values.md) and the step for the line
+in section 13. The taskmaster itself is
 built (#211): its session and its two first prompts in
 [`taskmaster.md`](wiki/taskmaster.md); Start with it, the before decision, the
 worker
 waiting for it and the skip with no planner on in
 [`led-teams.md`](wiki/led-teams.md) and [`requests.md`](wiki/requests.md);
 `build-step-started` in
-[`event-log.md`](wiki/event-log.md); the role, its brief, its
-values and its skill in [section 13](#13-roles); and the pane in path
+[`event-log.md`](wiki/event-log.md); the role and its brief in
+[section 13](#13-roles), its values in [`brief-values.md`](wiki/brief-values.md)
+and its skill in [`skills.md`](wiki/skills.md); and the pane in path
 order, its badge and "deciding" in [section 16](#16-the-window). Being woken
 when an agent fails, going back to planning later and the silent taskmaster
 are built (#212): the failed line, going back to planning with a round the
 taskmaster began, and the silent taskmaster in
 [`led-teams.md`](wiki/led-teams.md) and
 [`round-limit.md`](wiki/round-limit.md);
-the brief's steps 6 and 7 and the skill's "Going back later" in
-[section 13](#13-roles); "planning" in [section 16](#16-the-window); and
+the brief's steps 6 and 7 in [section 13](#13-roles) and the skill's "Going
+back later" in [`skills.md`](wiki/skills.md); "planning" in
+[section 16](#16-the-window); and
 the `lead-silent` need, which opens the taskmaster's terminal, in
 [section 17](#17-notifications). The team's questions are built (#213):
 where a question goes, the line, the three moves, how it still reaches you
@@ -2192,9 +1780,10 @@ and `teamQuestions` in [`questions.md`](wiki/questions.md) and
 [`hand-offs.md`](wiki/hand-offs.md); how a passed-on
 question is read from the log, and "Open questions" in the status command,
 in [`questions.md`](wiki/questions.md) and
-[`status-command.md`](wiki/status-command.md); `{{whoAnswers}}`, the
-brief's step 8 and the skill's "Questions from your team" in
-[section 13](#13-roles); the badges, the strip and the Questions list in
+[`status-command.md`](wiki/status-command.md); `{{whoAnswers}}` in
+[`brief-values.md`](wiki/brief-values.md), the brief's step 8 in
+[section 13](#13-roles) and the skill's "Questions from your team" in
+[`skills.md`](wiki/skills.md); the badges, the strip and the Questions list in
 [section 16](#16-the-window); what still notifies you in
 [section 17](#17-notifications); and the code in
 [`questions.md`](wiki/questions.md). Deciding whether the librarian runs is
@@ -2204,8 +1793,9 @@ built (#219): the line, the five minutes and `afterStepCall` in
 [`requests.md`](wiki/requests.md); `after-step-started` with
 `undecided`, and how the history shows
 it and the line, in [`event-log.md`](wiki/event-log.md); the
-brief's step 9, the skill's "Filing what the issue taught" and the
-librarian's `{{answers}}` in [section 13](#13-roles); and "Waiting for the
+brief's step 9 in [section 13](#13-roles), the skill's "Filing what the
+issue taught" in [`skills.md`](wiki/skills.md) and the librarian's
+`{{answers}}` in [`brief-values.md`](wiki/brief-values.md); and "Waiting for the
 taskmaster." in [section 16](#16-the-window) and
 [`merge-gates.md`](wiki/merge-gates.md). Asking a librarian is built
 (#220): the request, its refusals, the exception for the librarian's one
@@ -2222,7 +1812,7 @@ status file and when the app writes it in
 [`status-command.md`](wiki/status-command.md), the
 allowed tool
 in [`sessions.md`](wiki/sessions.md), and the `{{status}}` value in
-[section 13](#13-roles).
+[`brief-values.md`](wiki/brief-values.md).
 
 **When it plans (decision 34).** It sends the issue to the planner when it
 would have to guess what you want, and not when something can only be looked
@@ -2361,8 +1951,8 @@ there.
 
 Built by #214: the `wikiFolder` setting in
 [`project-settings.md`](wiki/project-settings.md), the
-Wiki paragraph in every brief and the `wiki` skill, which holds these rules,
-in [section 13](#13-roles).
+Wiki paragraph in every brief in [`briefs.md`](wiki/briefs.md), and the `wiki`
+skill, which holds these rules, in [`skills.md`](wiki/skills.md).
 
 ### The librarian
 
@@ -2395,13 +1985,16 @@ code, git history and closed issues and pull requests, and answers. It changes
 nothing. When an answer is worth keeping, it files a small documentation
 issue, so the wiki only changes through a reviewed pull request.
 
-Built by #214: the role file, the `read-only-from-bar` fact and the
-read-only start from the agent bar, in [section 13](#13-roles). The after
+Built by #214: the role file and the `read-only-from-bar` fact in
+[`role-files.md`](wiki/role-files.md), the read-only start from the agent bar
+in [`briefs.md`](wiki/briefs.md), and its brief in [section 13](#13-roles). The
+after
 step by #217: its start, the hold on the merge and the librarian's steps, in
 [`path.md`](wiki/path.md), [section 13](#13-roles) and
 [`merge-gates.md`](wiki/merge-gates.md). The taskmaster deciding whether it
 runs, and the librarian reading its answers, by #219, in
-[`led-teams.md`](wiki/led-teams.md), section 13 and `merge-gates.md`.
+[`led-teams.md`](wiki/led-teams.md), section 13,
+[`brief-values.md`](wiki/brief-values.md) and `merge-gates.md`.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
 (decision 38). The librarian files each under **Known debt** on the page of
@@ -2530,7 +2123,7 @@ for each piece.
   skill as `hecaton:<name>`. The hand check is in
   [`claude-code-plugins.md`](wiki/claude-code-plugins.md), the command line in
   [`sessions.md`](wiki/sessions.md), the `skills` fact in
-  [section 13](#13-roles), and
+  [`role-files.md`](wiki/role-files.md), and
   the built app in [`stack-and-tooling.md`](wiki/stack-and-tooling.md).
 - **They are written for Hecaton.** Matt Pocock's skills
   (`github.com/mattpocock/skills`) are a source of ideas, not a dependency:
@@ -2554,7 +2147,7 @@ library:
 - **More skills:** skill names that are added to the role's own for this
   project, such as `ui-components-preference` for memini's worker. Built by
   #196: [`project-settings.md`](wiki/project-settings.md) for the field and
-  [section 13](#13-roles) for the brief.
+  [`briefs.md`](wiki/briefs.md) for the brief.
 
 **Gate switches (decision 29).** The project's settings get a switch for each
 merge gate ([`merge-gates.md`](wiki/merge-gates.md)): Approved, Checks, Blockers

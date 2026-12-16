@@ -23,7 +23,7 @@ restarts it is on [[question-librarian]]. Where the questions stand
 meanwhile is on [[questions]] and [[question-wait]], and the request
 command itself on [[request-command]]. In [`docs/design.md`](../design.md)
 until their parts move: the taskmaster's steps 8 and 10 and the question
-librarian's brief in section 13 (#272, #273), and the Questions list in
+librarian's brief in section 13 (#273), and the Questions list in
 section 16 (#275).
 
 ## Where the code is
@@ -111,7 +111,7 @@ answer, with the outcome `asked-librarian`, the librarian as `agent`,
 refused: "Could not ask a librarian: `<why>`."
 
 **Its brief.** `questionBrief` starts from the brief an agent of the role
-gets from the agent bar ([[roles]]), read-only: for a role with a step,
+gets from the agent bar ([[briefs]]), read-only: for a role with a step,
 `builtTemplate` with `STARTED_FOR_QUESTION` in place of the sentence about
 the bar; for a role of yours, its own brief, the read-only paragraph and
 that sentence. `QUESTION_STEPS` follows, then the Wiki paragraph, with each

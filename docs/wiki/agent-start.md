@@ -20,9 +20,8 @@ team are built from the team's record in one method too, `startFromBrief`
 (#283). A planner's are built in `startPlannerSession`. Which method starts
 an agent when, with which first prompt, is on [[team-agent-starts]].
 
-What a brief says, and each of its values, are in
-[`docs/design.md`](../design.md), section 13, until #272 moves them to a page
-of their own.
+What a brief says is on [[briefs]], and each of its values on
+[[brief-values]].
 
 An agent you start from the agent bar with a role (#201) is not in a team.
 `AgentService` in `src/main/sessions/agents.ts` writes its brief (`barBrief`)

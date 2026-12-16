@@ -15,10 +15,10 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
-| Role | The job an agent has, defined by a role file: a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own. |
+| Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
-| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([`docs/design.md`](../design.md#13-roles), section 13). Tests read one with `shippedSkill(name)`: see [[test-helpers]]. |
+| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[test-helpers]]. |
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
 | Chat | A session with no role that you start from the agent bar (Generalist). It names itself from what it is about, unless you rename it (#115, #144). See [[chats-and-talks]], and for its name [[chat-names]]. |
 | Talk | A chat about one issue, started with **Talk about it** on the issue view (#123). See [[chats-and-talks]]. |
@@ -54,7 +54,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Script step | One entry of the script from which the fake `claude` plays a team's agents, or a chat, in an end-to-end test, the type `Step` in `e2e/fix-setup.ts`: what one role reports and requests, or the name a chat gives itself (`chatName`), when its session starts or a line is typed into it. Not a step of the path. See [[fake-agents]]. |
 | Request record | What the fake `claude` keeps of each request its agents ran, one line in `claude-requests.jsonl`: the session's `id`, `args`, `status`, `stdout` and `stderr`. A spec reads them with `requests`. See [[fake-agents]]. |
 | Pre-PR checks | The checks in `CLAUDE.md`, which the worker runs before every push (#311). With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
-| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. A team's agent gets its brief as a file: see [[agent-start]]. |
+| Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. What it holds is on [[briefs]]. A team's agent gets its brief as a file: see [[agent-start]]. |
 | Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[team-agent-starts]]. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). See [[path]]. |
 | Step | One place in the path. A role file names the step its role works at with the fact `step`: `before`, `build`, `review`, `after`, or `lead` for the role that leads a team. A role with no step is started from the agent bar only. Not a numbered step of a brief, such as step 7 of the librarian's brief, which is one item under its `## Steps` heading ([[roles]]), nor a script step. |

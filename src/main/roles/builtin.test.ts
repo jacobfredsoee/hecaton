@@ -126,7 +126,7 @@ const reviewerContext: PairBriefContext = {
 }
 
 describe('the built-in roles', () => {
-  it('pass the role validator, with the facts design section 13 gives them', () => {
+  it('pass the role validator, with the facts docs/wiki/role-files.md gives them', () => {
     expect(
       roles.map(({ name, step, editsFiles, readOnlyFromBar, approvalCounts, skills }) => ({
         name,
