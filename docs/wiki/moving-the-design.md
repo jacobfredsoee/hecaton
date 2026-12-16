@@ -65,9 +65,10 @@ such as one an issue added after 2026-12-15, goes to the page of its topic.
 When that page is one the map gives a later part, the part writes it with
 only what moves now, and the later part fills it in, not over: #268 wrote
 [[taskmaster]] with only the taskmaster's session, which #273 fills in, and
-the map's rows for both parts name it. A page an earlier part wrote is
-filled in the same way, as #268 did with [[asking-a-librarian]]. Either
-way, the part that writes a page takes the entries waiting for it on
+the map's rows for both parts name it. A page that is already there, made
+by a librarian or by an earlier part, is filled in the same way: #268
+filled in [[asking-a-librarian]], which #332 added for #220. Either way,
+the part that writes a page takes the entries waiting for it on
 [[waiting-decisions]] (below).
 
 **A list of what is not built** becomes issues, not a page, since the wiki
