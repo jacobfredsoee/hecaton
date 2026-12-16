@@ -7,16 +7,9 @@
 // The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FakeScenario } from '../test/helpers/fakes'
+import { requests, script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -24,27 +17,6 @@ const SLOW = { timeout: 20_000 }
 const REFUSAL = 'Only the role that leads the issue can make a request.'
 /** An answer about code: quotes, backticks and several lines. */
 const TEXT = 'The helper is `formatDate` in "src/shared/dates.ts".\nIt takes a \'Date\'.\n'
-
-interface Step {
-  role: string
-  on: string
-  reports: string[][]
-  requests?: (string[] | { args: string[]; stdin: string })[]
-}
-
-function script(scenario: FakeScenario, steps: Step[]): void {
-  writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
-}
-
-/** What each request the fake agents ran printed, and its exit code. */
-function requests(scenario: FakeScenario): { args: string[]; status: number; stdout: string }[] {
-  const file = join(scenario.dir, 'claude-requests.jsonl')
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
-}
 
 test('a worker that answers is refused: only the role that leads the issue can, and nothing is saved', async () => {
   const { base, work, scenario } = setup()

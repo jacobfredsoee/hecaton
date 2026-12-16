@@ -25,18 +25,26 @@ stops it and restarts it. The ask, its brief and its one answer are on
   `decideLibrarianStops`, the sessions to stop (`LibrarianStop`).
 - `src/main/pairs/service.ts`, on `PairService`: the stop loop over
   `decideLibrarianStops` in the team's run, and the branch of `restartAgent`
-  for a question librarian. Also `agentFacts` (`forQuestion`),
-  `updateStuck` and the sign-offs, which each keep it off the path.
-- `src/main/pairs/record.ts`: the agent's `question`, the file that holds
-  its question. `src/shared/pairs.ts`: `PairAgentView.question`.
-- `src/main/pairs/team.ts`: `TeamAgentFacts.forQuestion`, and `inTurns`.
-  `src/main/pairs/events.ts`: `PairEventFollower`. `src/main/index.ts`: the
-  window's pair source. Both give a question librarian no step.
+  for a question librarian. Also `agentFacts`, which calls `agentStep` and
+  sets `forQuestion`, `updateStuck`, which reads `forQuestion`, and
+  `startFromBrief` (the roles that sign off), which each keep it off the
+  path.
+- `src/main/pairs/record.ts`: `agentStep`, an agent's step on the path,
+  which holds the rule that an agent with `question` is at no step (#330);
+  and the agent's `question`, the file that holds its question.
+  `src/shared/pairs.ts`: `PairAgentView.question`.
+- `src/main/pairs/team.ts`: `TeamAgentFacts.step` and
+  `TeamAgentFacts.forQuestion`, and `inTurns` in `decideTeam`.
+  `src/main/pairs/events.ts`: `PairEventFollower`. `src/main/index.ts`:
+  `pairSource`, the window's pair source. Both call `agentStep`.
+- `src/main/sessions/agents.ts`: `inPathOrder`, which lists an agent with no
+  step last.
 - `src/shared/events.ts`: `agent-stopped` in `APP_EVENT_TYPES`.
   `src/main/pairs/describe.ts`: `appText` shows the stop as "Stopped
   librarian-q1".
-- Tests: `src/main/pairs/librarian.test.ts`, `questions.test.ts`, the #220
-  cases in `service.test.ts`, `team.test.ts` and `describe.test.ts`,
+- Tests: `src/main/pairs/librarian.test.ts`, `questions.test.ts`, the
+  `agentStep (#330)` block in `record.test.ts`, the #220 cases in
+  `service.test.ts`, `team.test.ts` and `describe.test.ts`,
   `PairStrip.test.tsx`, and `e2e/ask-librarian.spec.ts`
   ([[end-to-end-tests]]).
 
@@ -64,17 +72,39 @@ with the `agent` and the line that made it done as `source`. A stop that
 fails is tried in the next run. A librarian you restart afterwards runs on,
 since the log says it was stopped once.
 
-**Off the path.** `agentFacts` gives a question librarian no step and
-`forQuestion`, and the event follower and the window's pair source give it
-no step. So it takes no turn in the team's checkout (`inTurns` in
-`decideTeam`), is handed no push, verdict or fix, is asked for no sign-off
-and is not counted among the roles that sign off, is left out of
-`updateStuck`'s check that every agent is idle, and is listed last under the
-issue (`inPathOrder`). The after step's code (#219), `mergeHold` in
-`hold.ts`, `afterStepCall` and the after step's request rules, reads agents
-by step, so it never takes a question librarian for the librarian at the
-after step. A report only a step may make, such as `filing`, is rejected
-from it.
+**Off the path: no step.** One pure function holds the rule (#330):
+`agentStep(agent, roleStep)` in `record.ts` is null for an agent with
+`question`, and else `roleStep(agent.role)`. The three places that turn an
+agent on the record into its step call it, each with its own way of reading
+a role's step:
+
+- `agentFacts`, with the role facts it already found by name: the step
+  that `decideTeam`, the requests and the gates read.
+- `PairEventFollower`, with its `step` option: the step a report is checked
+  against.
+- `pairSource`, with `step`: the step on the pair that the window, the
+  needs and the status file read ([[status-command]]).
+
+With no step, a question librarian is handed no push, verdict or fix, is
+listed last under the issue (`inPathOrder`), and a report only a step may
+make, such as `filing`, is rejected from it. The after step's code (#219),
+`mergeHold` in `hold.ts`, `afterStepCall` and the after step's request
+rules, reads agents by step, so it never takes a question librarian for the
+librarian at the after step.
+
+**Off the path: no turn.** `agentFacts` also sets `forQuestion`.
+`decideTeam` leaves an agent with it out of `inTurns`, the agents that take
+turns in the team's checkout, so one at work holds no hand-off, fix or step
+back. `updateStuck` leaves it out of its check that every started agent is
+idle, since the app stops it once it is done.
+
+**Its other readers.** These read `question` themselves, since each decides
+something other than a step: `startQuestionLibrarian` reads the question's
+file ([[asking-a-librarian]]); `restartAgent` starts a removed one again on
+it (below); `startFromBrief` leaves question librarians out of the team's
+roles that `signOff` reads, so the role of one does not count as a role at
+the after step, which decides whether a brief asks for a sign-off (#215);
+and `allowedTools` gives it the request command, as it gives the lead.
 
 **Restart.** A question librarian whose session was removed starts again
 through `startQuestionLibrarian`, with its question brief and first prompt,
@@ -94,8 +124,25 @@ in the team's log." A stopped one is attached to like any agent
   `agent-stopped`, so a librarian you restart keeps running. Ruled out:
   stopping it on every run while its answer stands, which would stop a
   restarted one again.
+- 2026-12-16 (#330): the rule that an agent started for a question is at
+  no step is written once, in `agentStep`, and the three step readers call
+  it, so the next kind of agent outside the path is added in one place. It
+  takes the caller's way of reading a role's step, not a flag, so
+  `agentFacts` does not look the role up again. Ruled out: three copies of
+  `agent.question === undefined`, which had to change together; and
+  `agentStep` for the other readers of `question`, which find no step but
+  decide something else.
 
 ## Gotchas
+
+- Code that turns an agent on a team's record into its step calls
+  `agentStep`, never its role's step alone, or a question librarian gets the
+  step of its role, such as the librarian's after step.
+- No step is not the same as no turn: `inTurns` reads `forQuestion`, not
+  the step. Only the `agentStep (#330)` block in
+  `src/main/pairs/record.test.ts` checks on its own that a question
+  librarian has no step: in the tests of `decideTeam`, `forQuestion` keeps
+  it out of the turns either way.
 
 - A question librarian whose session stops or is removed without an answer
   or a `failed` keeps its questions "with a librarian": its wait counts only
@@ -107,4 +154,8 @@ in the team's log." A stopped one is attached to like any agent
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#346): in `agentFacts` in `src/main/pairs/service.ts`, the
+  comment "A librarian started for a question is at no step of the path
+  (#220)." still sits above the `forQuestion` flag, though the no-step rule
+  is now in `agentStep`. It could say what the flag is for: keeping the agent
+  out of the turns.

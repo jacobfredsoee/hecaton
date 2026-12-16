@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, and which spec covers what.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, and which spec covers what.
 updated: 2026-12-16
 ---
 
@@ -10,8 +10,8 @@ The end-to-end tests launch the real, built app with Playwright, with the
 fake `claude`, `gh` and `caffeinate` first on the `PATH` ([[testing]]). They
 run three test files at a time, and the app's window is never shown, so a
 test run never takes your keyboard. The fake `claude` can play a team's
-agents from a script, so `e2e/flow.spec.ts` runs the whole flow, from adding
-a project to a cleaned-up merge.
+agents from a script ([[fake-agents]]), so `e2e/flow.spec.ts` runs the whole
+flow, from adding a project to a cleaned-up merge.
 
 ## Where the code is
 
@@ -21,11 +21,12 @@ a project to a cleaned-up merge.
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through, and
   which removes what it made once the app closes.
 - `e2e/pair-setup.ts`, `e2e/fix-setup.ts` and `e2e/colours.ts`: the helpers
-  the specs share, such as `setup`, `script` and `typedByRole`
-  ([[end-to-end-helpers]]). A spec imports a helper from there instead of
-  writing its own copy.
+  the specs share, such as `setup` ([[end-to-end-helpers]]), and `script`
+  and `requests` for a team the fake `claude` plays ([[fake-agents]]). A
+  spec imports a helper from there instead of writing its own copy.
 - `test/fakes/fake-program.cjs`: what the fake programs do, with the
-  scenario folder and the script that plays the agents described at its top.
+  scenario folder and the script that plays the agents described at its top
+  ([[fake-agents]]).
 - `test/fakes/shell/fake-login-shell.sh`: the login shell a launched app
   reads its environment from.
 - `src/main/window.ts`: `launchedByTest`, and `testLoadDelayMs`.
@@ -89,26 +90,12 @@ does, and most specs in which something needs you do not yet
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).
 
-**The fake `claude` plays the agents.** A script in the scenario folder,
-`claude-script.json`, is a list of steps, each for a role. A step runs when a
-session whose name ends in that role starts, or when a line containing its
-text is typed into one. A session's role is the last word of its name, after
-the dashes, once a `-q<n>` at the end is taken off (#220): `...-worker` plays
-`worker`, and a question librarian's `...-librarian-q1` plays `librarian`.
-A chat's `...-chat-<n>` plays `chat`. Its reports run with the real report command from
-the session's own brief, its requests with the real request command next to
-it (#208), and the session then finishes its turn. The fake finds the report
-command as the first line of the brief that matches `node … --token …`, and
-the request command as that line with `report.cjs` swapped for
-`request.cjs`. What each request printed, and its exit code, is appended to
-`claude-requests.jsonl` in the scenario folder, for the test to read. A
-chat has the role `chat`, and a step can have it name itself with the real
-chat-name command from its brief (#144). Steps that match the same typed
-text run in order, the first not yet run first, so a role can act
-differently on the same line the second time; the steps that ran are kept
-in `claude-script-done.json`. A spec writes the script with `script`, and
-reads what the app typed into which role with `typedByRole`
-([[end-to-end-helpers]]).
+**The fake `claude` plays the agents** of a team from a script the spec
+writes with `script`, with the real report and request commands from each
+session's brief. A spec reads back what each request printed with
+`requests`, and what the app typed into which role with `typedByRole`. How
+the fake reads the script, and the record it keeps of each request, are on
+[[fake-agents]].
 
 **Which spec covers what.** `e2e/` has a spec for each part of the app. These
 cover the flow and the cases a unit test cannot show:

@@ -14,6 +14,7 @@ import type { PairView } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { newToken } from '../events/tokens'
 import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import type { Step } from '../roles/format'
 import { agentId, pairSessionName, repoPart } from './naming'
 
 const agentSchema = z.object({
@@ -117,6 +118,18 @@ const fileSchema = z.object({
 export type AgentRecord = z.infer<typeof agentSchema>
 export type Assignment = z.infer<typeof assignmentSchema>
 export type PairRecord = z.infer<typeof recordSchema>
+
+/**
+ * An agent's step on the issue's path (#330): null for an agent started for a
+ * question (#220), which is at no step, else its role's step, read the way the
+ * caller reads one.
+ */
+export function agentStep(
+  agent: { role: string; question?: string },
+  roleStep: (role: string) => Step | null
+): Step | null {
+  return agent.question === undefined ? roleStep(agent.role) : null
+}
 
 /**
  * The fields every new team record shares (#251): its issue, its repo, and

@@ -3,7 +3,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Repo } from '../../shared/projects'
-import { newTeamAgent, newTeamRecord, PairStore, toPairView, type PairRecord } from './record'
+import {
+  agentStep,
+  newTeamAgent,
+  newTeamRecord,
+  PairStore,
+  toPairView,
+  type PairRecord
+} from './record'
 
 let dir: { path: string; cleanup(): void }
 beforeEach(() => {
@@ -218,5 +225,20 @@ describe('newTeamAgent (#254)', () => {
     expect(agent).toMatchObject({ sessionId: null, startedAt: null })
     expect(agent.token).toMatch(/^[0-9a-f]{32}$/)
     expect(make().token).not.toBe(agent.token)
+  })
+})
+
+describe('agentStep (#330)', () => {
+  const roleStep = (role: string) => (role === 'librarian' ? 'after' : null)
+
+  it("is the agent's role's step, read the way the caller reads one", () => {
+    expect(agentStep({ role: 'librarian' }, roleStep)).toBe('after')
+    expect(agentStep({ role: 'gone' }, roleStep)).toBeNull()
+  })
+
+  it('is no step for an agent started for a question (#220), whatever its role', () => {
+    expect(
+      agentStep({ role: 'librarian', question: '001-taskmaster-1-to-librarian-q1.md' }, roleStep)
+    ).toBeNull()
   })
 })

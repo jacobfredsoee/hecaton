@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, `script` and `typedByRole` for a team the fake `claude` plays, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
 updated: 2026-12-16
 ---
 
@@ -33,14 +33,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   the checks, a conflict and the default branch's latest run, which the test
   sets, with `SHA1` and `SHA2` for heads, and `wikiConflict` makes a commit
   that conflicts with `main` in one wiki page alone (#218). For a team the
-  fake `claude` plays:
-  - `script(scenario, steps)`: writes the fake `claude`'s script,
-    `claude-script.json`, from `Step`s. A step can play the taskmaster and
-    make requests, an answer with its text on standard input among them
-    (#213).
-  - `typedByRole(scenario)`: every line typed into the team's sessions, in
-    order, as `[role, line]`, the role being the last part of the session's
-    name (#320).
+  fake `claude` plays, it holds `Step`, `script`, which writes the script,
+  `requests`, which reads what each request printed, and `typedByRole`,
+  which reads what the app typed into each role: they are on
+  [[fake-agents]].
 - `e2e/colours.ts`: the window's colours as tests read them (`variable`,
   `computedColour`), and View > Appearance as tests choose it
   (`chooseInMenu`).
@@ -68,33 +64,19 @@ helpers, which the unit tests use too, are in `test/helpers/`
   the switch before it saves writes the steps inline; one that does not yet
   is under Known debt.
 - **A spec that plays a team** writes the fake `claude`'s script with
-  `script`, and checks the hand-offs ([[glossary]]) the app typed with
-  `typedByRole`, such as
-  `['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.']`.
-  How the fake reads the script is on [[end-to-end-tests]].
-- **What you typed is left out at the call.** `typedByRole` takes no flag. A
-  spec that checks only what the app typed filters the lines at the call:
-  `appLines` in `e2e/round-limit.spec.ts` and in `e2e/taskmaster.spec.ts` are
-  each `typedByRole(scenario).filter(([role]) => role !== 'planner')`, since the
-  planner's lines are what you typed.
+  `script`, and reads back what happened with `requests` and `typedByRole`
+  ([[fake-agents]]).
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
   the typed lines by role one `typedByRole`, #322, which made three
-  recorders of the notifications one `recordNotifications`, and #323, which
-  made six helpers that switch a role on one `switchRolesOn`.
+  recorders of the notifications one `recordNotifications`, #323, which
+  made six helpers that switch a role on one `switchRolesOn`, and #331,
+  which made four readers of the requests the fake agents ran one
+  `requests`.
 
 ## Decisions
 
-- 2026-12-16 (#320): the lines typed into a team's sessions are paired with
-  their role in one place, `typedByRole` in `e2e/fix-setup.ts`, next to
-  `script`, which the specs that play a team already import. It keeps the
-  `?? ''` that two of the copies had, so it returns `[string, string][]`.
-  Ruled out: the six copies in `fixes`, `flow`, `round-limit` and
-  `taskmaster`, which had to change together when a session's name or what
-  `typed()` records changed; a flag to leave out the planner, which the
-  call does with a filter; and folding in the lines paired with the full
-  session name, or `sessions()` by role, which are not the same mapping.
 - 2026-12-16 (#323): a role is switched on in one place, `switchRolesOn` in
   `e2e/pair-setup.ts`, in place of its `switchLibrarianOn`, and takes the
   roles a spec needs, so one visit to the dialog switches them all. It looks
@@ -131,38 +113,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `exact: true`, which is a whole, case-sensitive match: `'Librarian'`, not
   `'librarian'`, the role's name. A role of yours is named by the title in
   its role file, as `e2e/agent-bar.spec.ts` names `'triage desk'`.
-- `typedByRole` takes the last part of the session's name as it is. It does
-  not take off a `-q<n>` as the fake `claude` does, so a line typed into a
-  question librarian, `...-librarian-q1`, would come back with the role
-  `q1` ([[asking-a-librarian]]). The app types nothing into one today.
-- `fix-setup.ts`'s `Step` takes the five roles of a team, not `chat`, and
-  has no `chatName`, so a chat's step, which the fake `claude` reads, cannot
-  be written with `script` yet: `e2e/chat-name.spec.ts` writes it inline
-  (#339).
 
 ## Known debt
 
-- 2026-12-16 (#338): five specs write `claude-script.json` themselves, each
-  with its own `Step`, although `fix-setup.ts` exports `script`:
-  `e2e/flow.spec.ts`, `e2e/taskmaster.spec.ts`, `e2e/requests.spec.ts`,
-  `e2e/clarify.spec.ts`, and `e2e/chat-name.spec.ts` inline, for one chat
-  step. `e2e/answer.spec.ts` is a sixth, which #331 settles. Filed as #339,
-  labelled `tech-debt`.
-- 2026-12-16 (#338): `typed()` is paired with the session's full name, not
-  its role, in four places: `typedByApp` (below), and inline polls in
-  `e2e/sign-off.spec.ts` and `e2e/review.spec.ts`. A plain pick of two
-  fields, not the role mapping, so it was let go.
-- 2026-12-16 (#338): `appLines` in `e2e/round-limit.spec.ts` and
-  `e2e/taskmaster.spec.ts` are the same one line. Two copies, fine, and the
-  issue asked for the filter at the call.
-- 2026-12-16 (#338): `e2e/fixes.spec.ts` keeps
-  `const lines = () => typedByRole(scenario)` in two tests, only a wrapper.
-  It could pass `() => typedByRole(scenario)` to the poll, as
-  `e2e/flow.spec.ts` does. Taste.
-- 2026-12-16 (#332): `typedByApp`, the lines the app typed less your own,
-  is written in both `e2e/questions.spec.ts` and `e2e/ask-librarian.spec.ts`.
-  Two copies, fine for now. The spec's reader of `claude-requests.jsonl` is
-  one of the four that #331 makes one.
+- The copies of the fake agents' helpers in specs are on [[fake-agents]].
 - 2026-12-16 (#343): the second test of `e2e/planner.spec.ts` ("puts the
   Planner in the bar when it is on...") opens the settings, checks Planner,
   saves and waits, written inside the test: the same steps as
