@@ -48,13 +48,12 @@ while the issue is planned. It starts only the taskmaster, whose session is
 on [[taskmaster]]. The other agents are in the team's record from Start,
 with no session ([[team-records]]).
 
-**The before decision.** The taskmaster makes one request ("Requests" in
-[`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #270
-moves it). A skip settles the before step. A start brings the planner into
-the team as a request starts any step, with Clarify's first prompt, and it
-asks you in its terminal as for Clarify ([[teams]]); its `planned` settles
-the step. In a project with no role on at `before` the start is refused,
-and the taskmaster asks you with `needs-you`; a skip still works.
+**The before decision.** The taskmaster makes one request
+([[requests]]). A skip settles the before step. A start brings the planner
+into the team as a request starts any step, with Clarify's first prompt,
+and it asks you in its terminal as for Clarify ([[teams]]); its `planned`
+settles the step. In a project with no role on at `before` the start is
+refused, and the taskmaster asks you with `needs-you`; a skip still works.
 `nextBeforeStep` reads where it stands from the log: `deciding` until the
 app has carried out the taskmaster's request, `planning` while the planner
 it started or brought back plans, and `settled` after. A request that
@@ -83,9 +82,8 @@ before.
 **Back to planning, later on (#212).** The taskmaster may ask to start the
 before step again at any time before the merge, with the same request. The
 app starts the planner, or brings it back, and its answer begins a planning
-round ("A planning round the taskmaster began" in section 11, until #270
-moves it). With no role on at `before` the request is refused, and the
-taskmaster asks you with `needs-you`.
+round ([[round-limit]]). With no role on at `before` the request is
+refused, and the taskmaster asks you with `needs-you`.
 
 **A silent taskmaster (#212).** The decision at the start is the one place
 a led team waits for its taskmaster until you act (decision 25). When its

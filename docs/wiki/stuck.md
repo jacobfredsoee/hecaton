@@ -1,0 +1,145 @@
+---
+title: Stuck, and Restart
+summary: When a running team counts as stuck, the other reasons a running team needs you, and how Restart brings back an agent whose session stopped or is gone.
+updated: 2026-12-16
+---
+
+## What it does
+
+A running team is stuck when its pull request is open, every agent's session
+that was started is idle, nothing else about it needs you, and the first
+closed merge gate the project has on has been closed for five minutes with
+nobody acting on it (#88). Then it needs you, and the strip names the gate
+and its reason. A team that waits on something under way, such as CI, gets
+30 minutes instead.
+
+This page also holds what else makes a running team need you, and Restart,
+which brings back an agent whose session stopped or is gone.
+
+## Where the code is
+
+- `src/main/pairs/stuck.ts`: `decideStuck`, pure, with `StuckInput`,
+  `STUCK_AFTER_MS`, `STUCK_IN_PROGRESS_MS` and `AFTER_STEP_LABEL`.
+- `src/main/pairs/service.ts`, on `PairService`: `updateStuck`, which builds
+  the input in each team's run and keeps the answer on the merge view;
+  `closedSince`, set in `gatherGates`, when each closed gate and the hold
+  were first seen; `activeAt`, when a hand-off was last typed or an agent
+  seen at work; and `restart` and `restartAgent`.
+- `src/main/pairs/gates.ts`: the gates marked `inProgress`.
+- `src/shared/pairs.ts`: `PairStuck`, `MergeView.stuck` and
+  `PairAttention`. `src/shared/ipc.ts`: `pairs.restartAgent`.
+- `src/main/notifications/needs.ts`: `listNeeds`, the stuck item, and the
+  default branch's failure said once for the project.
+- `src/main/index.ts`: `stuckAfterMs`, read from `HECATON_E2E_STUCK_MS`.
+- `src/main/roles/builtin.ts`: `restartKickoff`.
+- Tests: `src/main/pairs/stuck.test.ts`, `gates.test.ts`,
+  "PairService.restart" in `service.test.ts`, and `e2e/stuck.spec.ts` and
+  `e2e/recover.spec.ts` ([[end-to-end-tests]]).
+
+## How it works
+
+**When a team is stuck.** `decideStuck` decides, from times the executor
+keeps per team in memory. All of these hold:
+
+- Every started agent's session is listed and idle, with at least one
+  started, and the session list has loaded once. A question librarian is
+  left out, since the app stops it once it is done
+  ([[question-librarian]]). An agent not started yet, such as a librarian
+  waiting for its start, is not at work.
+- Nothing else about the team needs you: no attention, and no phase that
+  does.
+- The pull request is open.
+- The first closed gate the project has on, in order, has been closed for
+  `STUCK_AFTER_MS`, five minutes, counted from when it was first seen
+  closed or from the last time anyone acted, whichever is later: a line in
+  the log, a hand-off typed, or an agent seen at work. With every gate
+  open, the after step's hold counts as a closed gate, named "After step",
+  so a librarian that never reports is noticed (#217, [[merge-gates]]).
+
+Then the strip says so, with the gate's reason, the team's heading in the
+agents pane says "stuck", and it needs you: "Nobody is acting on it.
+`<gate>`: `<reason>`" (section 17 of
+[`docs/design.md`](../design.md#17-notifications) until #275 moves it).
+
+- A gate that something under way will settle counts only after
+  `STUCK_IN_PROGRESS_MS`, 30 minutes, so CI that never finishes is still
+  noticed: checks or the default branch's run still running, failed checks
+  while others still run, GitHub still working out conflicts, no checks
+  registered yet on a new head, or every open blocker worked on by a running
+  team of the project. `computeGates` marks these `inProgress`.
+- A gate the project has off is not in the list, so a team is never stuck
+  on it (#197). Switched off and on again, its five minutes start afresh.
+- When Main healthy holds a team back because the default branch's latest
+  run failed, it is said once for the project per failed run, with a link to
+  the run on GitHub, not once per waiting team. No hand-off goes to the team:
+  no one in it can fix it.
+
+**The wait in tests.** `PairService` takes `stuckAfterMs` in place of the
+five minutes, and uses it for a silent taskmaster (#212, [[led-teams]]) and
+a question's wait (#213, [[question-wait]]) too. Only the end-to-end tests
+set it, through `HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once
+and gives to the window's agents view too (`questionWaitMs`), so the strip
+and the reconciler say the same ([[end-to-end-tests]]). The taskmaster's
+five minutes at the after step (#219) are not shortened by it.
+
+**What else makes a running team need you.** It keeps its place under
+"Teams at once" ([[queue]]) and shows why under the terminal, as its
+`PairAttention`:
+
+- the review token file is missing (`review-token-missing`, [[approval]]);
+- the reported pull request is not the open one from the team's branch
+  (`pull-request-mismatch`);
+- the round limit (`round-limit`, [[round-limit]]) or the checks limit
+  (`checks-limit`, [[fixes-and-conflicts]]);
+- a hand-off waits for a stopped or gone session, or a planning round for a
+  stopped or gone planner (`session-stopped`, [[hand-offs]]);
+- the build step, the review step, the after step or a planning round could
+  not be started (`start-failed`, [[team-agent-starts]]);
+- its taskmaster stays silent at its decision (`lead-silent`, #212,
+  [[led-teams]]);
+- or it is stuck, which is kept on the merge view, not as an attention.
+
+A question that comes to you, a failed agent, a permission prompt and a
+gone session need you through the team's phase instead ([[questions]],
+[[agent-session-state]]). A merged team whose clean-up fails needs you too
+(`cleanup-failed`, [[reconciler]]).
+
+**Restart.** A stopped or gone session of a team's agent is shown as such,
+with a Restart action. `restartAgent` looks at the session list again, and
+touches only a session the team's record names. For a stopped session it
+attaches, which resumes the session with its conversation. For one that was
+removed, it starts a fresh session with the same name and brief and the
+first prompt `restartKickoff`:
+
+```
+You were started again. Re-read issue <key> and pull request #<n>, and continue from what is there. Your brief has the steps.
+```
+
+Before a pull request is reported, it says "issue `<key>` and your branch"
+instead. A taskmaster gets its own ([[taskmaster]]), a planner that
+clarifies its issue its own ([[teams]]), and a question librarian starts
+again on its question ([[question-librarian]]). A fresh start writes
+`restarted`, which the timeline shows as "An agent was restarted". Restart
+is refused for a team that is not running, an agent never started ("This
+agent has not been started yet.") and a session that runs ("Its session is
+running."). Which method starts what is on [[team-agent-starts]], and why a
+session missing from the list counts as gone after 45 seconds on
+[[agent-session-state]].
+
+## Decisions
+
+Nothing yet.
+
+## Gotchas
+
+- The 30 minutes of a gate in progress are not shortened by
+  `HECATON_E2E_STUCK_MS`: `decideStuck` takes the longer of the two.
+- `closedSince` and `activeAt` are kept in memory only, so after the app
+  restarts every gate's five minutes start afresh.
+- A Restart that resumes a stopped session writes no `restarted`: only a
+  fresh start does.
+
+## Known debt
+
+Nothing yet. A taskmaster stopped by hand keeps its team from ever counting
+as stuck: that debt is on [[agent-session-state]].

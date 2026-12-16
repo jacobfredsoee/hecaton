@@ -229,7 +229,7 @@ export interface Requests {
   }
   /** Merges the pair's pull request, only when every gate is open on fresh reads. */
   'pairs.merge': { arg: { projectId: string; pairId: string }; result: MergeResult }
-  /** Starts a pair agent again whose session stopped or is gone (design section 11). */
+  /** Starts a pair agent again whose session stopped or is gone (docs/wiki/stuck.md). */
   'pairs.restartAgent': {
     arg: { projectId: string; pairId: string; agentId: string }
     result: RestartResult

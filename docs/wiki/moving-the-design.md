@@ -35,11 +35,11 @@ three places:
 - **The design itself.** Links and "(section N)" in the sections not moved
   yet. #263 repointed those to section 3, #264 the 16 to section 4, #265 the
   27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15,
-  #267 the 3 to sections 18 and 20, #268 the 27 to section 9, and #269 the
-  25 to the first half of section 11. A plain
-  citation, such as "(section 8)" or "section 15" wrapped over two lines,
-  has no link to repoint: rewrite it to link the page that holds the fact,
-  as #266 did with four in sections 11 and 16.
+  #267 the 3 to sections 18 and 20, #268 the 27 to section 9, #269 the 25
+  to the first half of section 11, and #270 the 17 to its second half. A
+  plain citation, such as "(section 8)" or "section 15" wrapped over two
+  lines, has no link to repoint: rewrite it to link the page that holds the
+  fact, as #266 did with four in sections 11 and 16.
 - **The wiki.** Pages that cite "design section N", such as a glossary row or
   a librarian's page made from another issue.
 
@@ -76,7 +76,7 @@ the part that writes a page takes the entries waiting for it on
 lines, the part splits it by topic, as #221's rules say, and the dated
 decisions about the text that moves go with it, so each has one place:
 #269 split [[hand-offs]] off [[reconciler]], and [[led-teams]] off
-[[taskmaster]] with nine of its decisions. [[led-teams]] is at 200 lines,
+[[taskmaster]] with nine of its decisions. [[led-teams]] is at 198 lines,
 so the part that next adds to it, #273 or #276, trims or splits it first.
 
 **A list of what is not built** becomes issues, not a page, since the wiki

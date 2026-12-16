@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
 summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and the trial merge.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -124,7 +124,7 @@ at 1.
 
 **The trial merge (#218)** tells which files a pull request's head conflicts
 in with the default branch, so a conflict goes to whoever wrote those files
-(design section 11). It runs in the repo's own folder, never in a slot:
+([[fixes-and-conflicts]]). It runs in the repo's own folder, never in a slot:
 `git fetch --quiet origin`, a check that the head commit is there
 (`git cat-file -e <head>^{commit}`), then
 `git merge-tree --write-tree --name-only -z --no-messages origin/<default branch> <head>`,

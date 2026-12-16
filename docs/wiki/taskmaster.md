@@ -1,6 +1,6 @@
 ---
 title: The taskmaster
-summary: The built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about the role itself. How its team runs is on led-teams.
+summary: The built-in role that leads a team: its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
 updated: 2026-12-16
 ---
 
@@ -11,13 +11,12 @@ In a project that has it on, Start begins with it alone: it reads the issue,
 decides whether it is planned first, and asks the app to start or skip the
 steps of the path (decisions 25, 27 and 34, see [[decisions]]).
 
-This page holds its session for now. How its team runs, from the before
-decision to the after step, is on [[led-teams]]. Its requests are in
-[`docs/design.md`](../design.md#11-pair-lifecycle): "Requests" in section 11
-until #270 moves them, its brief and its steps "The taskmaster" in section
-13 until #273, and section 22 until #276. Those parts fill this page in.
-How it asks a librarian is on [[asking-a-librarian]], and where its team's
-questions stand on [[questions]].
+This page holds its session and what it asks the app for, for now. How
+its team runs, from the before decision to the after step, is on
+[[led-teams]]. Its brief and its steps are "The taskmaster" in section 13
+of [`docs/design.md`](../design.md#13-roles) until #273, and section 22
+until #276. Those parts fill this page in. Where its team's questions stand
+is on [[questions]].
 
 ## Where the code is
 
@@ -60,6 +59,16 @@ It has no branch or pull request of its own to read again, so it does not
 get `restartKickoff`, which the other agents of a team get
 ([[team-agent-starts]], and the decision of #211 on [[agent-start]]).
 Restart of a stopped session attaches to it, as for any agent.
+
+**What it asks the app for.** It is the one agent of a team that makes
+requests ([[requests]]): to start or skip the before step, and later the
+after step; to send the issue back to planning, which begins a planning
+round ([[round-limit]]); to answer another agent's question ([[answers]]);
+and to ask a librarian one ([[asking-a-librarian]]). It reports only
+`needs-you` and `failed`, so a request of its closes a question or a
+failure it reported before: the request is what it did next. It is never
+asked to rule between the worker and the reviewer: at the round limit the
+planner settles it with you (decision 33).
 
 ## Decisions
 

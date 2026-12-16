@@ -1,6 +1,6 @@
 ---
 title: Asking a librarian
-summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the brief it gets, and how its one answer comes back.
+summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
 updated: 2026-12-16
 ---
 
@@ -17,17 +17,14 @@ to the taskmaster. The app saves it, types the answer's line to the
 taskmaster once it is idle, and stops the librarian's session, which stays
 listed with the team. The taskmaster passes the answer on, or uses it.
 
-This page is the ask and the answer. How the app knows a question librarian
-from the log, keeps it off the path, stops it and restarts it is on
-[[question-librarian]]. Where the questions stand meanwhile is on
-[[questions]] and [[question-wait]].
-
-What the app does and what you see, with the refusals and the brief, are in
-[`docs/design.md`](../design.md): "A question for a librarian" in section 11
-until #270 moves it, the request command in section 12 until #271, the
-taskmaster's steps 8 and 10 and the question librarian's brief in section 13
-until #272 and #273, and the Questions list in section 16 until #275. This
-page is the code.
+This page is the ask, its rules and the answer. How the app knows a
+question librarian from the log, keeps it off the path, stops it and
+restarts it is on [[question-librarian]]. Where the questions stand
+meanwhile is on [[questions]] and [[question-wait]]. In
+[`docs/design.md`](../design.md) until their parts move: the request
+command in section 12 (#271), the taskmaster's steps 8 and 10 and the
+question librarian's brief in section 13 (#272, #273), and the Questions
+list in section 16 (#275).
 
 ## Where the code is
 
@@ -64,16 +61,26 @@ page is the code.
 ## How it works
 
 **The ask.** `decideOne` checks the token and that the team is running,
-then that the asker leads the team, and hands an `ask-librarian` to
-`decideAsk`. It checks the text with `answerTextProblem(text, 'question')`,
-the role with `RequestState.questionRole`, which the service fills from
-`questionRole`, and with `atWork` whether an agent of that role is at work,
-or one was asked for earlier in the same run. The reason for the last names
-the role by its title. It waits, and decides nothing, while the session list
-has not loaded and an agent of the role has a session. The new agent's id is
-`<role>-q<n>`, one past the highest `-q` number of the team's agents. The
-question's file is named from the taskmaster to that id, numbered like an
-answer, and holds no `Question:` line ([[data-on-disk]]).
+then that the asker leads the team ([[requests]]), and hands an
+`ask-librarian` to `decideAsk`. It checks the text with
+`answerTextProblem(text, 'question')`, the role with
+`RequestState.questionRole`, which the service fills from `questionRole`,
+and with `atWork` whether an agent of that role is at work. The first that
+fails refuses:
+
+| The question is refused when | Reason |
+| --- | --- |
+| It holds no text | A question for a librarian holds its text. |
+| Its text is empty, more than 8,000 characters, or not plain text | What is wrong, as for an answer: "The question is empty. ..." |
+| The project has no role on that is read-only from the agent bar | This project has no librarian on. |
+| An agent of that role is at work in the team, the librarian at the after step included, or one was asked for earlier in the run | A Librarian is already at work on this issue. |
+
+The last reason names the role by its title. The ask waits, deciding nothing,
+while the session list has not loaded and an agent of the role has a
+session. The new agent's id is `<role>-q<n>`, one past the highest `-q`
+number of the team's agents. The question's file is named from the
+taskmaster to that id, numbered like an answer, and holds no `Question:`
+line ([[data-on-disk]]).
 
 **Carrying it out.** `askLibrarian` writes the question's file first: its
 number comes from the log, so a run that stopped before its answer writes
@@ -88,7 +95,9 @@ session with `startAgentSession` ([[agent-start]]) and `questionKickoff`:
 "Answer the question in `<file>` in your messages folder. Your brief says
 how." `allowedTools` gives it the report command, the messages folder and
 the request command ([[sessions]]). `requestDone` then writes the app's
-answer, with the outcome `asked-librarian`.
+answer, with the outcome `asked-librarian`, the librarian as `agent`,
+`fromRole` and the file's name as `message`. A start that fails is
+refused: "Could not ask a librarian: `<why>`."
 
 **Its brief.** `questionBrief` starts from the brief an agent of the role
 gets from the agent bar ([[roles]]), read-only: for a role with a step,
@@ -102,13 +111,30 @@ project's three, the title and description, `{{issue}}`, `{{messages}}`,
 
 **Its one answer.** For a request from a question librarian, `decideOne`
 calls `decideLibrarianAnswer` right after the token and running checks,
-before the lead check. It accepts only an `answer`, only to the agent that
-asked it, and only once: an answer already saved, or one accepted earlier in
-the run, refuses a second. Its text is checked like any answer's. It needs
-no open question of that agent: the accepted ask, which the log holds
-([[question-librarian]]), is what allows it. The file's `Question:` line is
-the taskmaster's question. The answer's line is the hand-off every answer
-gets in `decideTeam`.
+before the lead check: the one exception to the rule that only the lead
+makes requests. It needs no open question of the taskmaster: the accepted
+ask, which the log holds ([[question-librarian]]), is what allows it.
+
+| The librarian's request is refused when | Reason |
+| --- | --- |
+| It is not an answer | An agent started for a question can only answer it. |
+| It names no agent or holds no text, or its text breaks an answer's rules | As for an answer ([[answers]]) |
+| It is for any agent but the one that asked it | An agent started for a question can only answer taskmaster-1, which asked it. |
+| It has answered already, or earlier in the run | An agent started for a question answers it once. |
+
+**The answer comes back.** The app saves it as a message file, with the
+taskmaster's question on its `Question:` line, and types the answer line to
+the taskmaster once it is idle, as for every answer ([[answers]]): "The
+librarian answered your question. Read `<file>` in your messages folder and
+continue." It then stops the librarian's session once it has finished its
+turn, and the librarian stays listed with the team, stopped
+([[question-librarian]]). The taskmaster passes the answer on with an
+`answer` of its own, or uses it for its own decision. A librarian that
+cannot answer reports `failed` with a one-line reason: the taskmaster is
+woken with the line for a failed agent ([[led-teams]]), and the app stops
+the librarian as after an answer. The timeline shows "asked a librarian a
+question", "Done: asked librarian-q1 the question in
+001-taskmaster-1-to-librarian-q1.md." and "Stopped librarian-q1".
 
 ## Decisions
 

@@ -25,10 +25,9 @@ These are the agent commands ([[glossary]]):
 What each one does, its flags and the lines it writes are in section 12 of
 [`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
 #271 moves it here. The rules by which the app accepts or refuses a request,
-in order with their reasons, are under "Requests", "Answers" and "A
-question for a librarian" in [section 11](../design.md#11-pair-lifecycle)
-until #270 moves them, and are
-decided by `decideRequests` in `src/main/pairs/requests.ts`.
+in order with their reasons, are on [[requests]], [[answers]] and
+[[asking-a-librarian]], and are decided by `decideRequests` in
+`src/main/pairs/requests.ts`.
 
 The status line command, `statusline.cjs`, is built with
 them but is not an agent command: Claude Code runs it, see

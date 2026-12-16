@@ -55,8 +55,7 @@ nothing that agent wrote.
 The after step's line says "is signed off" when no agent's approval counts,
 and names the role at after. A conflict once an agent at after has pushed
 has three lines of its own, and the librarian may get a fourth, the redo
-("Conflicts" in [`docs/design.md`](../design.md#11-pair-lifecycle), section
-11, until #270 moves it). A `signed-off` report (#215) is no hand-off: it
+([[fixes-and-conflicts]]). A `signed-off` report (#215) is no hand-off: it
 types nothing, and is what the after step waits for ([[path]]).
 
 **Who a verdict goes to (#216).** An agent pushes a head when it reports
@@ -67,20 +66,11 @@ it, the agent that pushed last before the verdict gets it. This is worked
 out from the log alone, so a pair, where only the worker pushes, runs the
 same across a restart.
 
-**Failed checks stay with the agent that reported the pull request,**
-whoever pushed the head: the app cannot tell a failure in the docs from one
-in the code, and the worker can fix both. After `CHECK_FIX_LIMIT`, three
-such hand-offs on one pull request, the next is not delivered and the team
-needs you with the checks limit.
-
-**When a fix is due.** A hand-off to fix the head, failed checks or a
-conflict, is due once per head commit, and only once every agent at review
-has given its verdict on the head last pushed and no agent that takes turns
-in the team's checkout is at work: the team shares one checkout, in turns
-(decision 12). The taskmaster and a question librarian take no turns: they
-work in the base folder ([[agent-session-state]]). With nobody at review, a
-fix is due as soon as nobody works ([[teams]]). A conflict comes before
-failed checks on the same head, since updating the branch may fix them.
+**Fixes.** A hand-off to fix the head, failed checks or a conflict, is due
+once per head commit, once every agent at review has given its verdict on
+the head last pushed and no agent that takes turns in the team's checkout
+is at work. When, to whom, the checks limit and the lines of a conflict are
+on [[fixes-and-conflicts]].
 
 **How `decideTeam` delivers them.**
 
@@ -97,8 +87,8 @@ failed checks on the same head, since updating the branch may fix them.
   before the push. One started after it reviews the new head anyway.
 - Each session gets at most one hand-off per run, the first due in the
   order of the log, then the fixes, the redo and the after step's line.
-- At the round limit, nothing more is handed off until a planning round is
-  over ([[reconciler]]).
+- At the round limit, no push, verdict or fix is handed off until a
+  planning round is over ([[round-limit]]).
 - A hand-off due to a stopped session shows "A hand-off is waiting, but the
   worker session is stopped. Restart it to deliver the hand-off.", and to a
   gone one "... is gone, so it cannot be delivered.". Both need you. The

@@ -68,9 +68,8 @@ to, with their roles, the time of the request that sent it and, for an
 answer, the question it answers, each on a line of its own, then a `---`
 line and the text as the agent gave it. A question's file has no
 `Question:` line: its text is the question. The app writes a file once and
-never changes it, and it stays when the team ends. How an answer is made and delivered is in
-[`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #270
-moves it.
+never changes it, and it stays when the team ends. How an answer is made
+and delivered is on [[answers]].
 
 **Written for you only.** Files are created with mode `0600` and folders with
 `0700`. Review tokens are never stored: a project setting holds the path to

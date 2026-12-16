@@ -68,41 +68,6 @@ writes what the app does into the design section it belongs to.
     value, `{{answers}}`, worded by `answersSentence` with or without a
     lead, as `{{whoAnswers}}` is. Ruled out: a condition in the role file,
     which its format does not have.
-- For `round-limit.md` (#270):
-  - 2026-12-15 (#212): after a planning round the taskmaster began, every
-    agent at build that was started before the round began reads the issue
-    again, chosen by the `step` fact and its `startedAt`
-    ([[team-agent-starts]]). Ruled out: #207's rule, the agent that
-    reported the pull request, which would leave a worker that failed
-    before opening one waiting for ever.
-  - 2026-12-15 (#212): the line it gets is #207's `plannedLine` without the
-    review, which #207 left for this issue; its signature became
-    `plannedLine(issueKey, fromRole, reviewOn)`, since there may be no pull
-    request. Ruled out: a new line, and a change to the worker's brief.
-  - 2026-12-15 (#212): after such a round the count of rounds goes on, as
-    the issue said, unless the count reaches the round limit during the
-    round or already when it begins: the round is then one at the round
-    limit, so the review held back at the limit reaches the worker, the
-    count starts over, and `describePair` agrees with `decideTeam`
-    (`nextRounds` takes `maxRounds`). Found in review: the first version
-    kept the round's `request` reason to its end and lost the held-back
-    review. Ruled out: writing `planning-started` when the limit is reached
-    during the round, which would have typed the round-limit line into a
-    planner that is already planning.
-  - 2026-12-15 (#212): a round at the round limit stays one when the
-    taskmaster asks for planning during it, so the held-back review is never
-    lost.
-- For `requests.md` (#270):
-  - 2026-12-15 (#211): a request to skip the before step is accepted when
-    the project has no role on at that step; only a start needs one. A step
-    with no role is left out anyway, and without this a led team in a
-    project with the planner off could never reach its worker. Ruled out:
-    #208's rule, which refused the skip too.
-  - 2026-12-16 (#219): the after step can be skipped, and a start and a
-    skip of it are checked by three rules of their own. An agent at `after`
-    with a session counts as started, so a start no longer brings a
-    librarian back, as under #208. Ruled out: keeping that bring-back, since
-    the issue checks starts and skips by the same rules.
 - For `agents-pane.md` (#275):
   - 2026-12-15 (#211): every team's block lists its agents in the order of
     the path, by step (`inPathOrder` in `src/main/sessions/agents.ts`), not

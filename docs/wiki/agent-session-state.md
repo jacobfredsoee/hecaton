@@ -26,9 +26,9 @@ The session list includes stopped sessions, so an unlisted session was
 removed, has died, or was started a moment ago and is not listed yet. It counts
 as just started for the grace, `UNLISTED_GRACE_MS` (45 seconds), after its
 start, and as gone after that. One function, `pastGrace`, decides which (#255).
-Each caller still decides what to do with the answer. Why the app does this is
-in [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #270
-moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
+Each caller still decides what to do with the answer. The grace is there
+because a session just started can take a poll or two to be listed. What
+Claude Code was seen to do is on [[claude-code-sessions]].
 
 ## Where the code is
 

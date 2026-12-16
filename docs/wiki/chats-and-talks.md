@@ -71,7 +71,7 @@ nowhere out.
 - The listing keeps stopped sessions ([[sessions]]), so after the app
   restarts the same agents are under Done.
 - A stopped team leaves the agents pane. Its agents are restarted from the
-  team ([`docs/design.md`](../design.md#11-pair-lifecycle), section 11).
+  team ([[stuck]]).
 
 **When it stopped (#150).** Claude Code's listing has no stop time, so the
 app keeps one, by which Done is ordered (`doneOrder`, see section 16 of
