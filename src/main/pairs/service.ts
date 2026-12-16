@@ -106,6 +106,7 @@ import {
   type ReconcileState
 } from './decide'
 import {
+  agentStep,
   isActive,
   isClarify,
   newTeamAgent,
@@ -2487,7 +2488,7 @@ export class PairService {
       return {
         id: agent.id,
         role: agent.role,
-        step: forQuestion ? null : (facts?.step ?? null),
+        step: agentStep(agent, () => facts?.step ?? null),
         ...(forQuestion ? { forQuestion } : {}),
         approvalCounts: facts?.approvalCounts ?? false,
         sessionId: agent.sessionId,
