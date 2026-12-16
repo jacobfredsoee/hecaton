@@ -12,26 +12,13 @@
 // request command from the taskmaster's brief; the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, requests, SHA1, typedByRole } from './fix-setup'
+import { github, requests, script, SHA1, typedByRole, type Step } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const QUESTION = 'Round or square corners?'
-
-interface Step {
-  role: string
-  on: string
-  reports: string[][]
-  requests?: string[][]
-}
-
-function script(scenario: FakeScenario, steps: Step[]): void {
-  writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
-}
 
 /**
  * What each request the fake agents ran printed, and its exit code, as the

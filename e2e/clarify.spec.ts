@@ -5,25 +5,15 @@
 // on it. The fake `claude` plays the planner and the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FakeScenario } from '../test/helpers/fakes'
+import { script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, boxOf, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const TIP =
   'Starts the planner on this issue. It asks you until the issue is clear, then updates it.'
-
-interface Step {
-  role: string
-  on: string
-  reports: string[][]
-}
-
-function script(scenario: FakeScenario, steps: Step[]): void {
-  writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
-}
 
 function issueView(page: Page) {
   return page.getByRole('region', { name: 'Issue', exact: true })

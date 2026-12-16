@@ -6,11 +6,11 @@
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
-import { typedByRole } from './fix-setup'
+import { script, typedByRole, type Step } from './fix-setup'
 import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
 import { addProject, gate, item, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -18,12 +18,6 @@ const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
 const SLOW = { timeout: 30_000 }
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
-
-interface Step {
-  role: 'worker' | 'reviewer' | 'librarian'
-  on: string
-  reports: string[][]
-}
 
 /** The agents of a pair that goes through one round of changes, then is approved. */
 const ONE_ROUND: Step[] = [
@@ -148,10 +142,6 @@ function setup(appIssueBody = '') {
   ]
   const scenario = createFakeScenario({ gh: rules(true) })
   return { base, project, scenario, closeLibIssue: () => scenario.setRules('gh', rules(false)) }
-}
-
-function script(scenario: FakeScenario, steps: Step[]): void {
-  writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
 }
 
 const merges = (scenario: FakeScenario) =>

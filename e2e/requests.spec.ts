@@ -5,26 +5,12 @@
 // prints. The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { FakeScenario } from '../test/helpers/fakes'
-import { requests } from './fix-setup'
+import { requests, script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const REFUSAL = 'Only the role that leads the issue can make a request.'
-
-interface Step {
-  role: string
-  on: string
-  reports: string[][]
-  requests?: string[][]
-}
-
-function script(scenario: FakeScenario, steps: Step[]): void {
-  writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
-}
 
 test('a worker that asks to start the before step is refused: only the role that leads the issue can', async () => {
   const { base, work, scenario } = setup()

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
+import { script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, newChat } from './pair-setup'
 
@@ -34,10 +35,9 @@ test('a new chat names itself after your first request, and a name from Rename w
   const base = tempFolder('hecaton-chat-name-')
   const scenario = createFakeScenario()
   // The fake chat names itself when it is asked about the release test.
-  writeFileSync(
-    join(scenario.dir, 'claude-script.json'),
-    JSON.stringify([{ role: 'chat', on: 'release test', chatName: '  Queue release test  ' }])
-  )
+  script(scenario, [
+    { role: 'chat', on: 'release test', reports: [], chatName: '  Queue release test  ' }
+  ])
   const { app, page, userDataDir } = await launchApp({ scenario })
   try {
     await addProject(app, page, base.path)
