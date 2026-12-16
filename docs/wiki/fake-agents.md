@@ -63,7 +63,7 @@ JSON to `claude-requests.jsonl` in the scenario folder:
 | --- | --- |
 | `id` | The id of the session that ran it |
 | `args` | Its arguments, without the command |
-| `status` | Its exit code: `0` when the app carried it out, `1` when it refused, such as `Refused: Only the role that leads the issue can make a request.` |
+| `status` | The request command's exit code (`main` in `src/cli/request.ts`): `0` when the app carried it out, or gave no answer within 15 seconds (`REQUEST_WAIT_MS`), and `stdout` then says `No answer from the app in 15 seconds. ...`, or with `--help`, which prints the usage; `1` when the app refused it, such as `Refused: Only the role that leads the issue can make a request.`, or the log could not be written or its folder is missing; `2` with no arguments or on a mistake of shape ([[agent-commands]]). So `0` alone does not say the app carried it out: compare `stdout` too |
 | `stdout` | What it printed: the app's answer, such as `Done: skipped the before step.` |
 | `stderr` | What it printed on standard error |
 
