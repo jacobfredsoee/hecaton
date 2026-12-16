@@ -59,7 +59,7 @@ and its skip lets the merge go on (#219). The hold is not a gate.
 A closed gate disables the Merge button and names itself next to it. A gate
 that something already under way will settle, such as checks still running,
 is marked in progress, which gives it longer before the team counts as stuck
-(design section 11).
+([[stuck]]).
 
 **Checks.** When the repo reports no required checks, every check on the head
 commit counts instead, so its CI still has to pass. A skipped check counts as
@@ -130,7 +130,7 @@ which reads everything again ([[merging]]).
 the merge waits for each agent at that step from Start until it has reported
 its push (`pr-updated`) or `nothing-to-file`. It waits again from a conflict in
 code and in docs handed to the worker until an agent at the after step
-reports again (#218, design section 11). The pure `mergeHold` decides, from
+reports again (#218, [[fixes-and-conflicts]]). The pure `mergeHold` decides, from
 the team's agents and its log, and the strip gets it with the gates as `hold`.
 
 **In a team led by a taskmaster (#219)**, an agent at the lead step, the

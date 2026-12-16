@@ -40,7 +40,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
 - [[models-and-effort]]: where an agent's model and effort come from, the Model and Effort fields, the model line, and a restart on another model or effort.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
-- [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
+- [[agent-start]]: how a team's agent gets its brief and its session, which starts in the base folder whatever its step, where the brief's values from the team's record are built, and the one place to change each.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again after a minute; and which rules read when an agent was started.
 - [[reconciler]]: the run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, and the clean-up after a merge.
 - [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.
@@ -48,12 +48,17 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, how a verdict finds the agent that pushed, and how each is delivered once.
 - [[path]]: the steps an issue goes through, and for now the after step, in which the librarian files what the issue taught before the merge.
 - [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
-- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about the role itself.
+- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself.
+- [[requests]]: how the taskmaster asks the app to start, bring back or skip a step, the rules that refuse a request in order with their reasons, what the app does with one it accepts, and how each is answered once.
+- [[answers]]: how the taskmaster answers another agent's question, the rules that refuse an answer, the message file the app saves and the line that points the agent at it.
+- [[round-limit]]: how the rounds of requested changes are counted, what happens at the round limit, the planning round that brings the planner in, and how a planning round the taskmaster began differs.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
-- [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the brief it gets, and how its one answer comes back.
+- [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
 - [[question-librarian]]: a question librarian once it runs: how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
+- [[fixes-and-conflicts]]: how the app brings an agent back when a pull request cannot merge, when a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, with the trial merge, the docs redo and its hold.
+- [[stuck]]: when a running team counts as stuck, the other reasons a running team needs you, and Restart of a stopped or gone session.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
 - [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.

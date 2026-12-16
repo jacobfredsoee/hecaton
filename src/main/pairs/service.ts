@@ -1735,7 +1735,7 @@ export class PairService {
   }
 
   /**
-   * Restarts an agent whose session stopped or is gone (design section 11): a
+   * Restarts an agent whose session stopped or is gone (docs/wiki/stuck.md): a
    * stopped session is attached to, which resumes it with its conversation; a
    * removed one is started fresh with the same brief and a kickoff that tells
    * it to read where things stand and continue.

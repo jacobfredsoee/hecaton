@@ -98,9 +98,8 @@ ends the wait (#219).
 
 **The rest of the team's life.** Failed checks stay with the agent that
 reported the pull request, the worker, also on a head the librarian pushed.
-A conflict goes to whoever wrote the files that conflict (#218, decision 39;
-"Conflicts" in [`docs/design.md`](../design.md#11-pair-lifecycle), section
-11, until #270 moves it). No fix is handed to the worker while the librarian
+A conflict goes to whoever wrote the files that conflict (#218, decision 39,
+[[fixes-and-conflicts]]). No fix is handed to the worker while the librarian
 is at work: the team shares one checkout, in turns. A librarian that reports
 `needs-you` or `failed`, or whose session stopped or is gone, is handled as
 any agent of the team ([[questions]], [[agent-session-state]]), with

@@ -47,10 +47,8 @@ on in the project, the role at lead first (#211), then build, review and
 after (#217), the order of `TEAM_STEPS`. A role with no step, or at
 `before`, is left out. The role at `before` runs alone on an issue from
 Clarify (below), or joins a running team when a request or the round limit
-brings it in (#208, #207; "Requests" and "A planning round at the round
-limit" in [`docs/design.md`](../design.md#11-pair-lifecycle), section 11,
-until #270 moves them). Each role gets the model and effort of
-[[models-and-effort]].
+brings it in (#208, [[requests]]; #207, [[round-limit]]). Each role gets
+the model and effort of [[models-and-effort]].
 
 **A team keeps the roles it started with.** Its record holds role names
 ([[team-records]]), and their facts are read from the role library on every

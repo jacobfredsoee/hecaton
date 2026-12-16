@@ -1,10 +1,10 @@
-// Bringing the before step into a running team (#207, design section 11):
-// start the team's agent at before with its first prompt, or bring the one it
-// has back with a typed line. Pure, like decideTeam, which asks it at the
-// round limit; the executor in service.ts starts the agent or types the line,
-// then writes `planning-started`. The reason picks the first prompt and the
-// line, so #208 and #211, which bring the before step in for reasons of their
-// own, use the same decision.
+// Bringing the before step into a running team (#207,
+// docs/wiki/round-limit.md): start the team's agent at before with its first
+// prompt, or bring the one it has back with a typed line. Pure, like
+// decideTeam, which asks it at the round limit; the executor in service.ts
+// starts the agent or types the line, then writes `planning-started`. The
+// reason picks the first prompt and the line, so #208 and #211, which bring
+// the before step in for reasons of their own, use the same decision.
 
 import { planningKickoff, planningLine, type PlanningReason } from '../roles/builtin'
 import { pastGrace } from './describe'

@@ -30,9 +30,9 @@ planned ([[led-teams]]).
 Side states, each of which needs you: `needs you` (a question that comes to
 you; in a led team only one the taskmaster passed on or could not take,
 [[questions]]), `permission prompt` (from the session list), `round limit`,
-`checks limit`, `stuck`, `failed` and `stopped`. With a role at `before` on, the round
-limit is a `planning` round instead (#207), which needs you only when its
-planner asks.
+`checks limit`, `stuck`, `failed` and `stopped`. With a role at `before` on,
+the round limit is a `planning` round instead (#207), which needs you only
+when its planner asks.
 
 ## Where the code is
 
@@ -91,20 +91,17 @@ merge on; then the queue ([[queue]]); then the watch on the default branch
    request is approved and signed off ([[path]]); in a led team the
    taskmaster is asked instead (#219), and the agents at `build` start once
    it has settled the before step (#211, [[led-teams]]). A request of the
-   taskmaster starts a step as well (#208, "Requests" in
-   [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until
-   #270 moves it).
+   taskmaster starts a step as well (#208, [[requests]]).
 3. **Hand-offs.** When an agent reports what another must act on, the app
    types one fixed line into the other's session once it is idle
    ([[hand-offs]]).
 4. **Round limit.** Once the rounds reach `maxRounds`
-   ([[project-settings]]), no more hand-offs are delivered: the verdict that
-   reached it is held back. With a role at `before` on in the project, a
-   planning round begins (#207, "A planning round at the round limit" in
-   section 11, until #270 moves it). Else the team needs you, with a limit
-   of 3: "Changes were requested 3 times, the most this project allows. No
-   more hand-offs are delivered. Read the pull request and decide how to go
-   on."
+   ([[project-settings]]), the verdict that reached it is held back, and no
+   push, verdict or fix is handed off. With a role at `before` on in the
+   project, a planning round begins (#207, [[round-limit]]). Else the team
+   needs you, with a limit of 3: "Changes were requested 3 times, the most
+   this project allows. No more hand-offs are delivered. Read the pull
+   request and decide how to go on."
 5. **Gates.** The merge gates the project has on are gathered, from its
    settings as they are now (#197, [[merge-gates]]).
 6. **Merge.** With auto-merge on, the team merges when its approval is not
@@ -168,8 +165,8 @@ switched, the team shows "Cleaning up after the merge failed: `<why>` Fix
 it, and the app tries again.", which needs you, and the next run tries
 again. A done team is listed under Done in the agents pane, a group that
 starts collapsed ([`docs/design.md`](../design.md#16-the-window), section
-16), with its stopped sessions. Its last status file is written, and the issue list is
-fetched again ([[merging]]).
+16), with its stopped sessions. Its last status file is written, and the
+issue list is fetched again ([[merging]]).
 
 ## Decisions
 
@@ -192,6 +189,3 @@ Nothing yet. The numbered decisions behind it are 6, 7, 8 and 19
 - 2026-12-16 (#349): the header comment of `src/main/pairs/decide.ts` points
   only at [[queue]], though `decide` also stops and removes teams, step 1
   on this page.
-- 2026-12-16 (#349): the header comments of `src/main/pairs/describe.ts` and
-  `src/main/pairs/rounds.ts`, re-wrapped to name this page, leave short
-  lines in the middle of a paragraph.
