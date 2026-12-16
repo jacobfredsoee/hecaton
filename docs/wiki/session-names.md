@@ -46,8 +46,9 @@ sessions, then the project's id, so in the Hecaton project a worker is
 | A chat | `hecaton-<project>-chat-<n>` |
 | An agent from the bar with a role (#201) | `hecaton-<project>-<role>-<n>`, such as `hecaton-memini-worker-2` |
 
-- **The repo part (#140).** In a project with several repos, the first
-  three have it after `<project>`: `hecaton-<project>-<repo>-<number>-<role>`.
+- **The repo part (#140).** In a project with several repos, a team's
+  agent, a question librarian and a talk have it after `<project>`:
+  `hecaton-<project>-<repo>-<number>-<role>`.
   `repoPart` gives none for one repo, where it would only repeat the
   project; with several, the repo's slug, at most 40 characters, with
   `<project>-` taken off its front (`finansberegner-backend` in the project

@@ -101,11 +101,16 @@ prompt. The agents pane then has a button after what is started
 (`trustStartLabel`): **Start chat**, **Start talk**, or the role's title,
 such as **Start Worker**. That button, or the end of the trust terminal,
 tries the start once more, and the terminal closes once the session runs.
-If the folder is still not trusted, the pane says so: "Claude Code still
-does not trust <folder>. Choose Generalist in the agent bar, to be asked
-again.", with the role's title or "Talk about it on the issue" for the
-others. This holds for a chat, a talk and an agent from the bar with a
-role.
+If the folder is still not trusted, the pane says so:
+
+- Pressed while the trust terminal is still open: "Claude Code does not
+  trust <folder> yet. Choose Yes in the terminal, then press Start chat.",
+  with the button's own name.
+- Once the trust terminal has ended: "Claude Code still does not trust
+  <folder>. Choose Generalist in the agent bar, to be asked again.", with
+  the role's title, or "Talk about it on the issue" for a talk.
+
+This holds for a chat, a talk and an agent from the bar with a role.
 
 **Allow rules.** A session runs these with no permission prompt (decision
 17), at every start: the first, after its session was removed, and on

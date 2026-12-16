@@ -34,7 +34,8 @@ itself, is in section 12 of
 - `src/main/sessions/chat-names.ts`: `CHAT_KEY`, `chatBrief`,
   `parseChatNameFile`, `readChatNames` and `ChatNameWatcher`.
   `src/main/events/command.ts`: `chatNameCommandLine` and
-  `chatNameAllowRule`. `src/main/platform/paths.ts`: `chatNamesDir`,
+  `chatNameAllowRule`. `src/main/events/tokens.ts`: `newToken`, which makes
+  a chat's key. `src/main/platform/paths.ts`: `chatNamesDir`,
   `chatNameFile` and `agentBriefFile`.
 - `src/main/sessions/talks.ts`: `talkPrompt` and `talkLabel`, with the
   talk's session name ([[session-names]]).
@@ -103,7 +104,8 @@ agents of a team keep the names the app gives them.
 **Chats name themselves (#144).** The chat knows what it is about, so it
 names itself, the way an agent of a team reports: by running a command.
 
-- Every new chat gets a random key, `CHAT_KEY`, and a short brief, written
+- Every new chat gets a random key of 32 hex characters, made by
+  `newToken` and checked by `CHAT_KEY`, and a short brief, written
   to `briefs/<project-id>/<session-name>.md` and passed with
   `--append-system-prompt-file`, so it is not part of the conversation. The
   brief (`chatBrief`) gives it the chat-name command with its own name

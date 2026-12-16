@@ -65,8 +65,10 @@ role, and each agent in the team's record keeps the ones it runs on
 **Models and levels.** The app keeps no list of model names. It offers
 Claude Code's aliases, `MODEL_ALIASES` (`fable`, `opus`, `sonnet`, `haiku`),
 and takes a full model name as text. `MODEL_NAME` checks it in the field,
-in `changeModel` and in `startArgs`: "`"<x>" is not a model. Use an alias
-such as opus, or a full model name such as claude-opus-5-5.`" The levels
+in the settings, in `changeModel` and in `startArgs`. The field and the
+settings say "`"<x>" is not a model. Use an alias such as opus, or a full
+model name such as claude-opus-5-5.`"; `changeModel` and `startArgs` throw
+"`Not a model: <x>`". The levels
 are a fixed list, `EFFORT_LEVELS`: `low`, `medium`, `high`, `xhigh` and
 `max`. The app offers exactly these and accepts nothing else.
 `CLAUDE_EFFORT` in the app's environment does not reach a session
@@ -80,19 +82,24 @@ agent bar, "Default" in **Model and effort**, and "Role file: opus" or
 "Default" in the settings.
 
 - The list's first entry is that default (#169), with the placeholder's
-  text, so there is a way back to it. Picking it empties the field, and it
-  is the current entry while the field is empty.
+  text, so there is a way back to it. It looks like the aliases under it.
+  Picking it empties the field, which then shows its placeholder, and it is
+  the current entry while the field is empty. An agent started while the
+  field is empty gets no `--model` from the field: the order above decides,
+  and with nothing else chosen it gets none (see Gotchas).
 - Opening the list, by the arrow ("Show all aliases"), Alt+Down, or Down
   while it is closed, offers every entry, whatever the field holds, with
   the current one marked and highlighted. Typing narrows it to the entries
-  whose text contains what was typed, so "def" offers the default. When
-  what was typed is already the one alias it matches, the list closes.
+  whose text contains what was typed, so "def" offers the default, and
+  clearing the field offers them all again. When what was typed is already
+  the one alias it matches, the list closes.
 - Enter or a click picks the highlighted entry. Escape, Tab, Alt+Up and a
   click outside close the list and keep what is in the field. Escape does
   not close the dialog the field is in.
-- The list is a popover in the top layer, under the field, or over it when
-  only there it fits, and moved left so it never runs past the window's
-  right edge. It is drawn in the window's colour variables, in light and
+- The list is a popover in the top layer, so no bar, dialog or pane edge
+  cuts it off. It goes under the field, or over it when only there it fits,
+  and is moved left so it never runs past the window's right edge. It is
+  drawn in the window's colour variables, in light and
   dark mode. `listEntries`, `shownEntries`, `listAfter` and `listPlace`
   decide what it holds, what it offers, what is highlighted and where it
   goes.
@@ -109,8 +116,10 @@ field next to it:
 - It has the Model field's arrow, the same 8 by 5 chevron in the same place,
   with 18 px kept on the right so the text never runs under it. The arrow is
   muted, and normal text while the pointer is on the field. It is only
-  drawn: a click anywhere on the field opens the system's list.
-- Disabled, as in the agent bar with no project, its text is muted.
+  drawn: a click anywhere on the field opens the system's list, whose
+  choices keep the normal text colour.
+- Disabled, as in the agent bar with no project, its text is muted, and its
+  focus ring, tooltip and accessible name are the select's own.
 
 **The model line.** Each agent shows the model and effort it really runs
 on, from its status line (`model.display_name` and `effort.level`): "Opus
@@ -141,16 +150,16 @@ restarts it instead:
   `busy` or `waiting` the change shows as pending on the agent, naming what
   changes (`pendingLine`): "Restarts on sonnet when idle", "Restarts on high
   effort when idle". Nothing is typed and nothing is stopped meanwhile. The
-  pending changes are tried again on every session poll, a newer change for
-  the same agent replaces one, and they last while the app runs.
+  pending changes are tried again each time the session list changes, a
+  newer change for the same agent replaces one, and they last while the app
+  runs.
 - A team's agent is restarted in its project's reconciler run
   (`restartAgentOnModel`), which records the new session, model and effort
   on the agent and writes a `model-changed` event with them. The window
   keeps showing the agent across the restart, although its session id is
   new.
-- A session that is gone drops the change: "Could not restart on <model>,
-  <effort>: its session is gone." For a team's agent: "Its session is gone.
-  Restart it first."
+- A session that is gone drops the change, for any agent, a team's too:
+  "Could not restart on <model>, <effort>: its session is gone."
 
 ## Decisions
 
