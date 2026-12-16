@@ -37,15 +37,19 @@ go on. You report only these two events:
 ```
 
 The request command asks the app to start or skip a step of the issue's
-path, or to give another agent of your team your answer to its question,
-which you pass on standard input. It waits for the app's answer and prints
-it: `Done: <what the app did>` or `Refused: <why>`.
+path, to give another agent of your team your answer to its question, or to
+ask a librarian a question. You pass an answer and a question on standard
+input. It waits for the app's answer and prints it:
+`Done: <what the app did>` or `Refused: <why>`.
 
 ```sh
 {{request}} start-step --step before
 {{request}} skip-step --step before
 {{request}} answer --to <agent id> <<'EOF'
 <your answer>
+EOF
+{{request}} ask-librarian <<'EOF'
+<your question>
 EOF
 ```
 
@@ -114,6 +118,9 @@ the pull request, the gates and the events so far. It changes nothing. Add
      {{report}} needs-you --question "The <role> failed: <what failed>. I suggest <what to do>."
      ```
 
+   - **A librarian you asked a question failed:** it could not find the
+     answer. Make another of the moves of step 8 for the question it had.
+
 7. You may send the issue back to planning at any time before the merge.
    Do it when going on would mean guessing what the owner wants, not when
    something can be looked up, as the skill says. Ask the app to start the
@@ -133,7 +140,7 @@ the pull request, the gates and the events so far. It changes nothing. Add
    status command and decide." Run the status command: it lists every open
    question with the id of the agent that asked it. Decide each the way the
    `hecaton:leading-an-issue` skill says under "Questions from your team",
-   and make one of three moves for it, then stop:
+   and make one of four moves for it, then stop:
 
    - **Answer it,** when the answer can be looked up in the issue, the code
      or the wiki. Look it up first. The app saves your answer as a message
@@ -142,6 +149,17 @@ the pull request, the gates and the events so far. It changes nothing. Add
      ```sh
      {{request}} answer --to <agent id> <<'EOF'
      <your answer>
+     EOF
+     ```
+
+   - **Ask a librarian,** when the wiki does not answer it and it can be
+     looked up in the code, its history or old issues and pull requests.
+     Write the question so that it stands alone. The app starts a librarian
+     that changes no files, and brings its answer back to you, as in step 9:
+
+     ```sh
+     {{request}} ask-librarian <<'EOF'
+     <your question>
      EOF
      ```
 
@@ -155,6 +173,21 @@ the pull request, the gates and the events so far. It changes nothing. Add
      ```sh
      {{report}} needs-you --question "<why you could not answer>"
      ```
+
+9. When a librarian you asked has answered, the app types this line to you:
+   "The librarian answered your question. Read <file> in your messages
+   folder and continue." Your messages folder is `{{messages}}`. Read the
+   file the line names there, run the status command, and go on from where
+   you stopped:
+
+   - **The question was another agent's:** pass the answer on to that agent
+     with the answer request of step 8, in your own words or as it is, and
+     stop.
+   - **The question was yours:** use the answer for the decision you were
+     making.
+
+   If the answer changes what is built, bring in the planner as in step 7
+   instead. The app stops the librarian once it has answered.
 
 ## Rules
 

@@ -121,7 +121,9 @@ describe('teamQuestions (#213)', () => {
         lead: 'taskmaster',
         note: null,
         source: `worker-1 needs-you ${question.line.time}`,
-        sentToPlanningAt: null
+        sentToPlanningAt: null,
+        waitOn: `worker-1 needs-you ${question.line.time}`,
+        librarian: null
       }
     ])
     // Of any agent of the team that is not at the before step: by its step, not its name.
@@ -304,15 +306,206 @@ describe('teamQuestions (#213)', () => {
   it('labels each state as the Questions list says it', () => {
     expect(
       (
-        ['with-lead', 'answered', 'sent-to-planning', 'passed-on', 'with-you', 'closed'] as const
+        [
+          'with-lead',
+          'with-librarian',
+          'answered',
+          'sent-to-planning',
+          'passed-on',
+          'with-you',
+          'closed'
+        ] as const
       ).map((state) => questionLabel(state, 'taskmaster'))
     ).toEqual([
       'with the taskmaster',
+      'with a librarian',
       'answered',
       'sent to planning',
       'passed to you',
       'with you',
       'closed'
+    ])
+  })
+})
+
+/** The lead asks a librarian (#220), and the app starts `librarian-q1` for it. */
+function askLibrarian(text = 'Why are archived rows kept?'): TeamEvent[] {
+  const request = report('taskmaster-1', 'request', { request: 'ask-librarian', text })
+  return [
+    request,
+    app('request-done', {
+      request: `taskmaster-1 request ${request.line.time}`,
+      outcome: 'asked-librarian',
+      agent: 'librarian-q1',
+      fromRole: 'taskmaster',
+      message: '002-taskmaster-1-to-librarian-q1.md',
+      text: 'asked'
+    })
+  ]
+}
+/** The librarian's answer to the lead, and the app saving it. */
+function looksUp(text: string): TeamEvent[] {
+  const request = report('librarian-q1', 'request', { request: 'answer', to: 'taskmaster-1', text })
+  return [
+    request,
+    app('request-done', {
+      request: `librarian-q1 request ${request.line.time}`,
+      outcome: 'answered',
+      agent: 'taskmaster-1',
+      fromRole: 'librarian',
+      message: '003-librarian-q1-to-taskmaster-1.md',
+      text: 'saved'
+    })
+  ]
+}
+const librarian = (change: Partial<QuestionAgent> = {}) =>
+  agent('librarian-q1', null, { startedAt: NOW - 1_000, ...change })
+
+describe('teamQuestions: a question the lead asked a librarian about (#220)', () => {
+  it('is with a librarian once the app started one, and not before', () => {
+    clock = 0
+    const question = asks('worker-1', 'Why are archived rows kept?')
+    const team = [...led(), librarian()]
+    const [request, done] = askLibrarian()
+    expect(standing([question, request as TeamEvent], team)).toEqual([
+      ['worker-1', true, 'with-lead', 'with the taskmaster']
+    ])
+    expect(standing([question, request as TeamEvent, done as TeamEvent], team)).toEqual([
+      ['worker-1', true, 'with-librarian', 'with a librarian']
+    ])
+  })
+
+  it("pauses the lead's wait: a lead idle long after its line does not lose it to you", () => {
+    clock = 0
+    const question = asks('worker-1', 'x?')
+    const events = [question, told(question), ...askLibrarian()]
+    const typedAt = Date.parse(events[1]?.line.time ?? '')
+    const now = typedAt + 10 * SILENT_AFTER_MS
+    expect(
+      standing(events, [...led(), librarian({ session: busy, startedAt: now - 1_000 })], { now })
+    ).toEqual([['worker-1', true, 'with-librarian', 'with a librarian']])
+  })
+
+  it("is with the lead again once the librarian answered, with the librarian's answer in full", () => {
+    clock = 0
+    const events = [
+      asks('worker-1', 'Why are archived rows kept?'),
+      ...askLibrarian(),
+      ...looksUp('Since #41: the audit needs them.\nSee docs/wiki/data.md.\n')
+    ]
+    expect(questions(events, [...led(), librarian()]).questions[0]).toMatchObject({
+      open: true,
+      state: 'with-lead',
+      label: 'with the taskmaster',
+      note: null,
+      lookedUp: {
+        role: 'librarian',
+        text: 'Since #41: the audit needs them.\nSee docs/wiki/data.md.\n'
+      }
+    })
+    // The lead passes it on: answered, and what was looked up stays.
+    events.push(...answer('worker-1', 'Keep them: the audit needs them.'))
+    expect(questions(events, [...led(), librarian()]).questions[0]).toMatchObject({
+      state: 'answered',
+      note: { role: 'taskmaster', text: 'Keep them: the audit needs them.' },
+      lookedUp: { role: 'librarian' }
+    })
+  })
+
+  it("starts the lead's wait again when the line about the librarian's answer is typed", () => {
+    clock = 0
+    const question = asks('worker-1', 'x?')
+    const before = [question, told(question), ...askLibrarian()]
+    const looked = looksUp('Here.')
+    const events = [...before, ...looked]
+    const team = [...led(), librarian()]
+    const savedAt = Date.parse(looked[1]?.line.time ?? '')
+    // Not before that line is typed, however long ago the first one was.
+    expect(standing(events, team, { now: savedAt + 10 * SILENT_AFTER_MS })).toEqual([
+      ['worker-1', true, 'with-lead', 'with the taskmaster']
+    ])
+    events.push(
+      app('handoff-delivered', {
+        source: `librarian-q1 request ${looked[0]?.line.time}`,
+        to: 'taskmaster-1',
+        text: 'x'
+      })
+    )
+    const typedAt = Date.parse(events.at(-1)?.line.time ?? '')
+    const after = (ms: number) => questions(events, team, { now: typedAt + ms }).questions[0]
+    expect(after(SILENT_AFTER_MS - 1)?.state).toBe('with-lead')
+    expect(after(SILENT_AFTER_MS)).toMatchObject({
+      state: 'with-you',
+      note: { role: null, text: 'The taskmaster did not answer.' }
+    })
+  })
+
+  it('is with the lead again when the librarian failed, and its wait starts on that line', () => {
+    clock = 0
+    const question = asks('worker-1', 'x?')
+    const before = [question, told(question), ...askLibrarian()]
+    const failed = report('librarian-q1', 'failed', { reason: 'Not in the history.' })
+    const events = [...before, failed]
+    const team = [...led(), librarian()]
+    expect(standing(events, team)).toEqual([['worker-1', true, 'with-lead', 'with the taskmaster']])
+    events.push(
+      app('handoff-delivered', {
+        source: `librarian-q1 failed ${failed.line.time}`,
+        to: 'taskmaster-1',
+        text: 'x'
+      })
+    )
+    const typedAt = Date.parse(events.at(-1)?.line.time ?? '')
+    expect(standing(events, team, { now: typedAt + SILENT_AFTER_MS })).toEqual([
+      ['worker-1', true, 'with-you', 'with you']
+    ])
+  })
+
+  it('comes to you when the librarian sat idle the wait after its start, with no answer', () => {
+    clock = 0
+    const events = [asks('worker-1', 'x?'), ...askLibrarian()]
+    const by = (change: Partial<QuestionAgent>) =>
+      questions(events, [...led(), librarian(change)]).questions[0]
+    expect(by({ startedAt: NOW - SILENT_AFTER_MS + 1 })?.state).toBe('with-librarian')
+    expect(by({ startedAt: NOW - SILENT_AFTER_MS })).toMatchObject({
+      open: true,
+      state: 'with-you',
+      label: 'with you',
+      note: { role: null, text: 'The librarian did not answer.' }
+    })
+    // A librarian at work is not silent.
+    expect(by({ startedAt: NOW - SILENT_AFTER_MS, session: busy })?.state).toBe('with-librarian')
+  })
+
+  it('is sent to planning when the lead sends the issue back meanwhile', () => {
+    clock = 0
+    const events = [asks('worker-1', 'x?'), ...askLibrarian(), ...step('start-step', 'started')]
+    expect(standing(events, [...led(), planner(), librarian()])).toEqual([
+      ['worker-1', true, 'sent-to-planning', 'sent to planning']
+    ])
+  })
+
+  it('is closed when the agent that asked reports again', () => {
+    clock = 0
+    const events = [asks('worker-1', 'x?'), ...askLibrarian(), report('worker-1', 'implementing')]
+    expect(standing(events, [...led(), librarian()])).toEqual([
+      ['worker-1', false, 'closed', 'closed']
+    ])
+  })
+
+  it('takes with it only the questions with the lead, and leaves a later one with the lead', () => {
+    clock = 0
+    const events = [
+      asks('worker-1', 'x?'),
+      ...step('start-step', 'started'),
+      asks('reviewer-1', 'Which tests?'),
+      ...askLibrarian(),
+      asks('worker-1', 'y?')
+    ]
+    expect(standing(events, [...led(), planner(), librarian()])).toEqual([
+      ['worker-1', false, 'sent-to-planning', 'sent to planning'],
+      ['reviewer-1', true, 'with-librarian', 'with a librarian'],
+      ['worker-1', true, 'with-lead', 'with the taskmaster']
     ])
   })
 })

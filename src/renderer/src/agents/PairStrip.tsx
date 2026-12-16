@@ -38,7 +38,8 @@ function OpenQuestion({
   question: TeamQuestion
 }): JSX.Element | null {
   const who = roleOf(pair, question.agent)
-  if (question.state === 'with-lead') {
+  // With a librarian the lead asked (#220), it is still the lead's to answer.
+  if (question.state === 'with-lead' || question.state === 'with-librarian') {
     return (
       <p className="pair-asked">
         {who} asked the {question.lead}: {question.text}
@@ -81,6 +82,11 @@ function QuestionList({ pair }: { pair: PairAgentsView }): JSX.Element {
             {roleOf(pair, question.agent)}: {question.text}{' '}
             <span className="pair-question-state">{question.label}</span>
           </p>
+          {question.lookedUp ? (
+            <p className="pair-question-note">
+              {capitalized(question.lookedUp.role)}: {question.lookedUp.text}
+            </p>
+          ) : null}
           {question.note ? (
             <p className="pair-question-note">
               {question.note.role ? `${capitalized(question.note.role)}: ` : ''}

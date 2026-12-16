@@ -18,7 +18,9 @@
 // An answer to another agent (#209) is saved as a message file in the team's
 // folder, and its agent is told to read it with a hand-off. A team's lead
 // that sits idle without deciding whether its issue is planned first needs
-// you (#212).
+// you (#212). A question the lead asks a librarian (#220) is saved as a
+// message file, and a read-only librarian joins the team for it, which the
+// app stops once it has answered or failed.
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
@@ -66,6 +68,7 @@ import {
   librarianKickoff,
   librarianValues,
   plannerValues,
+  questionKickoff,
   restartKickoff,
   reviewerKickoff,
   reviewerValues,
@@ -74,6 +77,7 @@ import {
   workerValues,
   writeBrief
 } from '../roles/builtin'
+import { questionBrief } from '../roles/bar-brief'
 import type { LoadedRole } from '../roles/loader'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
@@ -85,6 +89,7 @@ import {
   clarifyAssignment,
   clarifyRole,
   defaultAssignment,
+  questionRole,
   startingRoles,
   stepRole,
   teamApprovers
@@ -115,6 +120,7 @@ import { describePair } from './describe'
 import { computeGates } from './gates'
 import { mergeHold } from './hold'
 import { decideSilentLead } from './lead'
+import { decideLibrarianStops, questionLibrarians } from './librarian'
 import { messageFileText } from './messages'
 import { decideRequests, requestDone, type RequestAnswer, type RequestDone } from './requests'
 import { decideStuck } from './stuck'
@@ -154,7 +160,7 @@ export interface PairServiceOptions {
   roles(): LoadedRole[]
   project(
     projectId: string
-  ): { baseFolder: string; repos: Repo[]; settings: ProjectSettings } | null
+  ): { name?: string; baseFolder: string; repos: Repo[]; settings: ProjectSettings } | null
   /** The issues the project's issue list knows, by key. */
   issues(projectId: string): Map<string, PairIssue>
   /**
@@ -906,7 +912,8 @@ export class PairService {
                 issue: facts,
                 repo: { owner: repo.owner, name: repo.name },
                 report,
-                request: requestCommandLine(this.options.reportRuntime, identity)
+                request: requestCommandLine(this.options.reportRuntime, identity),
+                messages: this.options.paths.messagesDir(projectId, pairId)
               })
             : workerValues({
                 issue: facts,
@@ -1275,6 +1282,24 @@ export class PairService {
       })
     }
 
+    // A librarian started for a question, once it has answered or failed and
+    // finished its turn (#220): its session is stopped, which keeps its
+    // conversation, and it stays listed with the team. Once, by the log.
+    for (const stop of decideLibrarianStops({ agents: state.agents, events: state.events })) {
+      const key = `${record.id} ${stop.source}>stop`
+      if (this.typed.has(key)) continue
+      const stopped = await this.options.runner.stop(stop.sessionId).then(
+        () => true,
+        (error: unknown) => {
+          console.warn(`${record.issueKey}: could not stop ${stop.agentId}:`, error)
+          return false
+        }
+      )
+      if (!stopped) continue
+      this.typed.add(key)
+      await appendAppEvent(log, 'agent-stopped', { agent: stop.agentId, source: stop.source })
+    }
+
     // A lead that stays silent at its decision needs you (#212), when nothing
     // else about the team does. Nothing is typed into it for this.
     attention ??= decideSilentLead({
@@ -1332,8 +1357,9 @@ export class PairService {
     const entry = this.merges.get(key)
     if (!entry) return
     // An agent never started is not at work: the agent at the after step
-    // waits for its start (#217), and the pair may be stuck on its hold.
-    const started = state.agents.filter((agent) => agent.session !== null)
+    // waits for its start (#217), and the pair may be stuck on its hold. A
+    // librarian started for a question (#220) is stopped once it is done.
+    const started = state.agents.filter((agent) => agent.session !== null && !agent.forQuestion)
     const allIdle =
       state.sessionsKnown &&
       started.length > 0 &&
@@ -1472,6 +1498,8 @@ export class PairService {
       const role = stepRole(roles, project.settings.rolesOn, step)
       if (role) stepRoles[step] = role.title
     }
+    // The role a question is asked of (#220), by its facts.
+    const asked = questionRole(roles, project.settings.rolesOn)
     const answers = decideRequests({
       running: record.status === 'running',
       agents: (path?.state.agents ?? this.agentFacts(record)).map((agent) => ({
@@ -1480,6 +1508,7 @@ export class PairService {
       })),
       events,
       stepRoles,
+      questionRole: asked ? { name: asked.name, title: asked.title } : null,
       reached: path?.decision.reached ?? { review: false, after: false },
       sessionsKnown: this.options.sessions() !== null,
       now: (this.options.now ?? Date.now)()
@@ -1504,13 +1533,15 @@ export class PairService {
               refused:
                 answer.type === 'answer'
                   ? `Could not save the answer: ${why}`
-                  : `Could not start the ${answer.step} step: ${why}`
+                  : answer.type === 'ask-librarian'
+                    ? `Could not ask a librarian: ${why}`
+                    : `Could not start the ${answer.step} step: ${why}`
             }
           }
         )
       }
       this.typed.add(key)
-      if (answer.type === 'start') changed = true
+      if (answer.type === 'start' || answer.type === 'ask-librarian') changed = true
       if ('refused' in result) {
         await appendAppEvent(log, 'request-refused', {
           request: answer.source,
@@ -1532,7 +1563,8 @@ export class PairService {
    * resumes its session if it is stopped; the line that tells it so is a
    * hand-off of decideTeam. A skip is only recorded. An answer is saved as
    * its message file (#209), readable by you only; the line that tells its
-   * agent to read it is a hand-off of decideTeam too.
+   * agent to read it is a hand-off of decideTeam too. A question for a
+   * librarian starts one (#220).
    */
   private async carryOutRequest(
     projectId: string,
@@ -1549,6 +1581,9 @@ export class PairService {
       const folder = this.options.paths.messagesDir(projectId, record.id)
       await writePrivateFile(join(folder, answer.message.name), messageFileText(answer.message))
       return { done: requestDone(answer, null) }
+    }
+    if (answer.type === 'ask-librarian') {
+      return this.askLibrarian(projectId, project, record, store, answer)
     }
     if (answer.type === 'bring-back') {
       if (answer.stopped && this.options.resume) {
@@ -1592,6 +1627,120 @@ export class PairService {
     )
     if ('refused' in started) return started
     return { done: requestDone(answer, { id: agent.id, title: roleFile.title }) }
+  }
+
+  /**
+   * Carries out a question for a librarian (#220): saves it as its message
+   * file, readable by you only, adds an agent of the role a question is asked
+   * of to the team as `<role>-q<n>`, with the file on it, on the model and
+   * effort the project gives the role, and starts it. Saved before its
+   * session starts, so its one answer is checked against its token. The file
+   * is saved first: its number comes from the log, so a run that stopped
+   * before its answer saves the same file again.
+   */
+  private async askLibrarian(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    answer: Extract<RequestAnswer, { type: 'ask-librarian' }>
+  ): Promise<{ done: RequestDone } | { refused: string }> {
+    const roleFile = this.options.roles().find((candidate) => candidate.name === answer.role)
+    if (!roleFile) return { refused: `The role ${answer.role} is not loaded.` }
+    const { message } = answer
+    const folder = this.options.paths.messagesDir(projectId, record.id)
+    await writePrivateFile(join(folder, message.name), messageFileText(message))
+    const { settings } = project
+    const made = newTeamAgent({
+      projectId,
+      repoName: record.repo.name,
+      repos: project.repos.map((candidate) => candidate.name),
+      issueNumber: record.issueNumber,
+      role: {
+        role: roleFile.name,
+        model: chooseModel({
+          project: settings.roleModels[roleFile.name],
+          roleFile: roleFile.model
+        }),
+        effort: chooseEffort({
+          project: settings.roleEfforts[roleFile.name],
+          roleFile: roleFile.effort
+        })
+      }
+    })
+    // Its own id, and a session name that ends in it: `...-librarian-q1`.
+    const agent = {
+      ...made,
+      id: answer.agentId,
+      sessionName: `${made.sessionName}${answer.agentId.slice(roleFile.name.length)}`,
+      question: message.name
+    }
+    const latest = store.get(record.id) ?? record
+    const current = { ...latest, agents: [...latest.agents, agent] }
+    await store.put(current)
+    this.options.onChange(projectId)
+    await this.startQuestionLibrarian(projectId, project, current, agent, roleFile, store, {
+      agent: message.from.agent,
+      role: message.from.role
+    })
+    return { done: requestDone(answer, null) }
+  }
+
+  /**
+   * Starts the session of a librarian started for a question (#220), read-only,
+   * in the project's base folder: its brief is the one an agent of its role
+   * started from the agent bar gets, said for the question, with the team's
+   * messages folder, the file and its report and request command lines. Its
+   * first prompt is the fixed line that names the file. Keeps the session on
+   * the agent in the team's record.
+   */
+  private async startQuestionLibrarian(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    agent: PairRecord['agents'][number],
+    roleFile: LoadedRole,
+    store: PairStore,
+    askedBy: { agent: string; role: string }
+  ): Promise<string> {
+    const file = agent.question
+    if (file === undefined) throw new Error(`${agent.id} was not started for a question.`)
+    const now = (this.options.now ?? Date.now)()
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const identity = { log, agent: agent.id, role: agent.role, token: agent.token }
+    const repos = project.repos.map((repo) => `${repo.owner}/${repo.name} at ${repo.path}`)
+    await writeBrief(
+      this.options.paths.briefFile(projectId, record.id, agent.id),
+      questionBrief(
+        roleFile,
+        {
+          project: project.name ?? projectId,
+          baseFolder: project.baseFolder,
+          repos: repos.length > 0 ? repos.join('; ') : 'none'
+        },
+        {
+          skills: chooseSkills(roleFile, project.settings),
+          // Read-only in the base folder: each repo's wiki in its own folder (#214).
+          wiki: await this.wikiIndexes(project, {
+            repoPath: record.repo.path,
+            path: record.repo.path
+          })
+        },
+        {
+          issue: record.issueKey,
+          messages: this.options.paths.messagesDir(projectId, record.id),
+          file,
+          askedBy,
+          report: reportCommandLine(this.options.reportRuntime, identity),
+          request: requestCommandLine(this.options.reportRuntime, identity)
+        }
+      )
+    )
+    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
+      kickoff: questionKickoff(file)
+    })
+    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
+    return sessionId
   }
 
   /**
@@ -1639,6 +1788,25 @@ export class PairService {
     // Removed: start it again with the same brief.
     const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
     if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
+    // A librarian started for a question starts on it again (#220).
+    if (agent.question !== undefined) {
+      const by = questionLibrarians(this.options.events(projectId, record.id)).get(agent.id)?.by
+      const asker = record.agents.find((candidate) => candidate.id === by)
+      if (!asker) return refuse("The question it was started for is not in the team's log.")
+      const sessionId = await this.startQuestionLibrarian(
+        projectId,
+        project,
+        record,
+        agent,
+        roleFile,
+        store,
+        { agent: asker.id, role: asker.role }
+      )
+      const log = this.options.paths.eventLog(projectId, record.id)
+      await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
+      this.options.onChange(projectId)
+      return { restarted: true, how: 'started' }
+    }
     // A planner alone on its issue has no checkout or pull request (#206).
     if (isClarify(record) || !record.branch || !record.slot) {
       return this.restartPlanner(projectId, project, record, agent, roleFile, store)
@@ -1763,10 +1931,11 @@ export class PairService {
       repoPath: record.repo.path,
       path: record.slot.path
     })
-    // Sign-offs as the team's roles are (#215).
+    // Sign-offs as the team's roles are (#215). A librarian started for a
+    // question (#220) is not at the after step.
     const signOff = this.signOff(
       roleFile,
-      record.agents.map((member) => member.role),
+      record.agents.filter((member) => member.question === undefined).map((member) => member.role),
       context,
       wikiFolderOf(project.settings)
     )
@@ -2241,10 +2410,13 @@ export class PairService {
       const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
       // Facts are read by name on every run, so a team keeps its roles (#198).
       const facts = roles.find((candidate) => candidate.name === agent.role)
+      // A librarian started for a question is at no step of the path (#220).
+      const forQuestion = agent.question !== undefined
       return {
         id: agent.id,
         role: agent.role,
-        step: facts?.step ?? null,
+        step: forQuestion ? null : (facts?.step ?? null),
+        ...(forQuestion ? { forQuestion } : {}),
         approvalCounts: facts?.approvalCounts ?? false,
         sessionId: agent.sessionId,
         startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
@@ -2637,7 +2809,7 @@ export class PairService {
         model: agent.model,
         effort: agent.effort
       }),
-      allowedTools: this.allowedTools(roleFile, projectId, pairId)
+      allowedTools: this.allowedTools(roleFile, agent, projectId, pairId)
     })
   }
 
@@ -2664,19 +2836,22 @@ export class PairService {
   /**
    * The tools a team's agent runs with no permission prompt: the report
    * command, reading its team's message files (#209), for a role at the
-   * lead step the request command too (#208), and for a role whose brief has
-   * the status command, that one (#210).
+   * lead step and a librarian started for a question (#220) the request
+   * command too (#208), and for a role whose brief has the status command,
+   * that one (#210).
    */
   private allowedTools(
     role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
+    agent: Pick<PairRecord['agents'][number], 'question'>,
     projectId: string,
     pairId: string
   ): string[] {
     const runtime = this.options.reportRuntime
+    const requests = role?.step === 'lead' || agent.question !== undefined
     return [
       reportAllowRule(runtime),
       folderReadRule(this.options.paths.messagesDir(projectId, pairId)),
-      ...(role?.step === 'lead' ? [requestAllowRule(runtime)] : []),
+      ...(requests ? [requestAllowRule(runtime)] : []),
       ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : [])
     ]
   }

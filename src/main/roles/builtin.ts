@@ -6,7 +6,7 @@
 // the one for an agent a request brought back (#208), the one for an agent
 // another answered (#209), the one that wakes the lead when an agent of its
 // team failed (#212) and the one that tells it of a question (#213) among
-// them.
+// them, and the first prompt of a librarian the lead asks a question (#220).
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -51,9 +51,10 @@ export interface PlannerBriefContext {
 
 /**
  * What the brief of the role that leads the issue is given (#211): the issue
- * and its repo, and its report and request commands. The status command is
- * the team's own value. It has no checkout, branch or pull request: it reads
- * where the issue stands with the status command.
+ * and its repo, its report and request commands, and the team's messages
+ * folder, where a librarian's answer to it is saved (#220). The status
+ * command is the team's own value. It has no checkout, branch or pull
+ * request: it reads where the issue stands with the status command.
  */
 export interface LeadBriefContext {
   issue: PairBriefContext['issue']
@@ -62,6 +63,8 @@ export interface LeadBriefContext {
   report: string
   /** The request command line for this agent, from requestCommandLine (#208). */
   request: string
+  /** The team's messages folder (#220). */
+  messages: string
 }
 
 /**
@@ -168,9 +171,17 @@ export function librarianValues(context: LibrarianBriefContext): Record<string, 
   }
 }
 
-/** The values of the role that leads the issue (#211): the issue, and its report and request commands. */
+/**
+ * The values of the role that leads the issue (#211): the issue, its report
+ * and request commands, and the team's messages folder (#220).
+ */
 export function leadValues(context: LeadBriefContext): Record<string, string> {
-  return { ...issueValues(context), report: context.report, request: context.request }
+  return {
+    ...issueValues(context),
+    report: context.report,
+    request: context.request,
+    messages: context.messages
+  }
 }
 
 /** The planner's values for its brief on an issue (#205). */
@@ -284,6 +295,16 @@ export function stepKickoff(
   return step === 'review'
     ? reviewerKickoff(pr, issueKey)
     : librarianKickoff(issueKey, pr, approved)
+}
+
+/**
+ * The first prompt of a librarian the lead asked a question (#220): the fixed
+ * line that names the message file the question is in. The question's own
+ * text is never typed: the file's name is made by the app from a number and
+ * two agent ids, so the line is one line of plain text.
+ */
+export function questionKickoff(file: string): string {
+  return `Answer the question in ${file} in your messages folder. Your brief says how.`
 }
 
 /** The first prompt of a session started again after the old one was removed. */

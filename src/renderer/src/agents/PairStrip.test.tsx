@@ -177,6 +177,10 @@ describe('the pair strip (#197)', () => {
       const markup = withQuestions([asked()])
       expect(markup).toContain('Worker asked the taskmaster: Include archived rows?')
       expect(markup).not.toContain('role="alert"')
+      // Also while a librarian the taskmaster asked looks it up (#220).
+      const looking = withQuestions([asked({ state: 'with-librarian', label: 'with a librarian' })])
+      expect(looking).toContain('Worker asked the taskmaster: Include archived rows?')
+      expect(looking).not.toContain('role="alert"')
     })
 
     it('says a question passed to you with the note of the taskmaster, as an alert', () => {
@@ -231,6 +235,25 @@ describe('the pair strip (#197)', () => {
       // A closed question is in the list only, never at the top.
       expect(markup).not.toContain('role="alert"')
       expect(markup).not.toContain('asked the taskmaster')
+    })
+
+    // #220: what a librarian the lead asked found, before the lead's answer.
+    it('shows what a librarian found, in full and as text, before the answer', () => {
+      const markup = withQuestions([
+        asked({
+          state: 'answered',
+          label: 'answered',
+          lookedUp: { role: 'librarian', text: 'Since #41: <i>the audit</i>.\n' },
+          note: { role: 'taskmaster', text: 'Keep them.' }
+        })
+      ])
+      const list = markup.slice(markup.indexOf('aria-label="Questions"'))
+      expect(list).toContain(
+        '<p class="pair-question-note">Librarian: Since #41: &lt;i&gt;the audit&lt;/i&gt;.\n</p><p class="pair-question-note">Taskmaster: Keep them.</p>'
+      )
+      expect(
+        withQuestions([asked({ state: 'with-librarian', label: 'with a librarian' })])
+      ).toContain('with a librarian')
     })
 
     it('has no Questions list for a team with no questions', () => {

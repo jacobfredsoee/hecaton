@@ -1523,3 +1523,116 @@ describe('describePair: questions (#213)', () => {
     ])
   })
 })
+
+describe('describePair: a question the lead asked a librarian about (#220)', () => {
+  const lead: DescribeAgent = {
+    id: 'taskmaster-1',
+    role: 'taskmaster',
+    step: 'lead',
+    startedAt: STARTED,
+    session: idle
+  }
+  const librarian = (session: DescribeAgent['session'] = idle): DescribeAgent => ({
+    id: 'librarian-q1',
+    role: 'librarian',
+    step: null,
+    startedAt: NOW - 1_000,
+    session
+  })
+  const QUESTION = 'Why are archived rows kept?\n'
+  const ANSWER = 'Since #41: the audit reads them.\n'
+
+  it('keeps the asker on "asked the taskmaster", lists it with a librarian, then with what it found', () => {
+    clock = 0
+    const skip = report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+    const events: TeamEvent[] = [
+      skip,
+      app('request-done', {
+        request: `taskmaster-1 request ${skip.line.time}`,
+        step: 'before',
+        outcome: 'skipped'
+      }),
+      report('worker-1', 'implementing'),
+      report('worker-1', 'needs-you', { question: 'Include archived rows?' })
+    ]
+    const ask = report('taskmaster-1', 'request', { request: 'ask-librarian', text: QUESTION })
+    const file = '001-taskmaster-1-to-librarian-q1.md'
+    events.push(
+      ask,
+      app('request-done', {
+        request: `taskmaster-1 request ${ask.line.time}`,
+        outcome: 'asked-librarian',
+        agent: 'librarian-q1',
+        fromRole: 'taskmaster',
+        message: file,
+        text: `asked librarian-q1 the question in ${file}.`
+      })
+    )
+    const d = describePair({
+      now: NOW,
+      agents: [lead, ...agents(), librarian({ status: 'busy', waitingFor: null })],
+      events,
+      maxRounds: 3
+    })
+    expect(d.agents.find((agent) => agent.id === 'worker-1')?.label).toBe('asked the taskmaster')
+    expect(d.phase).toBe('implementing')
+    expect(d.questions).toMatchObject([
+      { agent: 'worker-1', open: true, label: 'with a librarian' }
+    ])
+
+    const answer = report('librarian-q1', 'request', {
+      request: 'answer',
+      to: 'taskmaster-1',
+      text: ANSWER
+    })
+    const reply = '002-librarian-q1-to-taskmaster-1.md'
+    events.push(
+      answer,
+      app('request-done', {
+        request: `librarian-q1 request ${answer.line.time}`,
+        outcome: 'answered',
+        agent: 'taskmaster-1',
+        fromRole: 'librarian',
+        message: reply,
+        text: `saved ${reply} for taskmaster-1.`
+      }),
+      app('handoff-delivered', {
+        source: `librarian-q1 request ${answer.line.time}`,
+        to: 'taskmaster-1',
+        text: 'x',
+        message: reply
+      }),
+      app('agent-stopped', {
+        agent: 'librarian-q1',
+        source: `librarian-q1 request ${answer.line.time}`
+      })
+    )
+    const after = describePair({
+      now: NOW,
+      agents: [lead, ...agents(), librarian({ status: null, waitingFor: null })],
+      events,
+      maxRounds: 3
+    })
+    expect(after.agents.find((agent) => agent.id === 'worker-1')?.label).toBe(
+      'asked the taskmaster'
+    )
+    expect(after.questions).toEqual([
+      expect.objectContaining({
+        agent: 'worker-1',
+        open: true,
+        label: 'with the taskmaster',
+        lookedUp: { role: 'librarian', text: ANSWER }
+      })
+    ])
+    expect(after.timeline.slice(4).map((entry) => [entry.agent, entry.text])).toEqual([
+      ['taskmaster-1', 'asked a librarian a question'],
+      [null, `Done: asked librarian-q1 the question in ${file}.`],
+      ['librarian-q1', 'answered taskmaster-1'],
+      [null, `Done: saved ${reply} for taskmaster-1.`],
+      [null, 'Answer delivered to taskmaster-1'],
+      [null, 'Stopped librarian-q1']
+    ])
+    // The question and the answer are in their files, not on the timeline.
+    expect(JSON.stringify(after.timeline)).not.toMatch(/archived rows kept|audit/)
+  })
+})

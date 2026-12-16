@@ -15,6 +15,7 @@ import {
   librarianKickoff,
   librarianValues,
   plannedLine,
+  questionKickoff,
   questionLine,
   plannerValues,
   planningKickoff,
@@ -34,7 +35,7 @@ import {
 } from './builtin'
 import { startingRoles, teamRoles } from '../pairs/assignment'
 import { messageFileName } from '../pairs/messages'
-import { barBrief, barFiles } from './bar-brief'
+import { barBrief, barFiles, questionBrief } from './bar-brief'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
 import { chooseSignOff } from './sign-off'
@@ -1168,7 +1169,8 @@ describe('the taskmaster', () => {
     issue: context.issue,
     repo: { owner: 'fredsoe-io', name: 'memini' },
     report: reportCommandLine(runtime, identity),
-    request: requestCommandLine(runtime, identity)
+    request: requestCommandLine(runtime, identity),
+    messages: context.messages
   }
   // The team's own value (#210), as PairService adds it to every brief.
   const status = teamStatusCommandLine(
@@ -1301,6 +1303,32 @@ describe('the taskmaster', () => {
     expect(flat()).toContain('the open questions with the id of the agent that asked each')
   })
 
+  // #220: the fourth move, and the librarian's answer back.
+  it('can ask a librarian: the request with the question on standard input, and when to', () => {
+    expect(brief()).toContain(`${leadContext.request} ask-librarian <<'EOF'\n<your question>\nEOF`)
+    const step8 = stepOf(brief(), 8)
+    expect(step8).toContain('make one of four moves for it, then stop')
+    expect(step8).toContain(
+      '**Ask a librarian,** when the wiki does not answer it and it can be looked up in the code, its history or old issues and pull requests.'
+    )
+    expect(step8).toContain(`${leadContext.request} ask-librarian <<'EOF' <your question> EOF`)
+    expect(stepOf(brief(), 6)).toContain(
+      '**A librarian you asked a question failed:** it could not find the answer. Make another of the moves of step 8 for the question it had.'
+    )
+  })
+
+  it("has a step for the librarian's answer: read it in the messages folder, and pass it on", () => {
+    const step9 = stepOf(brief(), 9)
+    expect(step9).toContain(
+      `"${answerLine('librarian', '<file>')}" Your messages folder is \`${context.messages}\`.`
+    )
+    expect(step9).toContain(
+      "**The question was another agent's:** pass the answer on to that agent with the answer request of step 8"
+    )
+    expect(step9).toContain('**The question was yours:** use the answer for the decision')
+    expect(step9).toContain('The app stops the librarian once it has answered.')
+  })
+
   it('has the rules: no files, no approval or merge, no agent of its own, no model, effort or checkout', () => {
     expect(flat()).toContain('Change no files, and never commit or push.')
     expect(flat()).toContain('Never approve, and never merge. The app merges.')
@@ -1423,6 +1451,19 @@ describe('the leading-an-issue skill', () => {
     )
     expect(flat).toContain("Never do that agent's work yourself, however small the fix looks.")
     expect(facts).toMatch(/later on whether it goes back to planning/)
+  })
+
+  // #220: a question the wiki did not answer can be looked up for it.
+  it('holds when to have a question looked up, and that what changes the build still goes to planning', () => {
+    expect(flat).toContain('Each question gets one of four moves, by the same rule:')
+    expect(flat).toContain(
+      '**Have it looked up** when the wiki did not answer it, and it can be found in the code, its history, or old issues and pull requests'
+    )
+    expect(flat).toContain('in a question that stands alone')
+    expect(flat).toContain(
+      'What would change what is built still goes to planning, not to a search.'
+    )
+    expect(facts).toMatch(/having it looked up/)
   })
 })
 
@@ -1841,5 +1882,96 @@ describe('writeBrief', () => {
     await writeBrief(path, 'The brief.')
     expect(readFileSync(path, 'utf8')).toBe('The brief.\n')
     expect(statSync(path).mode & 0o777).toBe(0o600)
+  })
+})
+
+// #220: a librarian the taskmaster asks a question: read-only, in the base folder.
+describe('the librarian started for a question', () => {
+  const runtime = {
+    kind: 'node' as const,
+    script: '/Applications/Hecaton.app/Contents/Resources/out/cli/report.cjs'
+  }
+  const identity = {
+    log: '/Users/me/Library/Application Support/Hecaton/events/memini/pair-1.jsonl',
+    agent: 'librarian-q1',
+    role: 'librarian',
+    token: 'aabbccddeeff00112233445566778899'
+  }
+  const file = messageFileName(3, 'taskmaster-1', 'librarian-q1')
+  const project = {
+    project: 'memini',
+    baseFolder: '/Users/me/code',
+    repos: 'fredsoe-io/memini at /Users/me/code/memini'
+  }
+  const question = {
+    issue: context.issue.key,
+    messages: context.messages,
+    file,
+    askedBy: { agent: 'taskmaster-1', role: 'taskmaster' },
+    report: reportCommandLine(runtime, identity),
+    request: requestCommandLine(runtime, identity)
+  }
+  const wiki = [{ repo: 'fredsoe-io/memini', path: '/Users/me/code/memini/docs/wiki/index.md' }]
+  const brief = (): string =>
+    questionBrief(role('librarian'), project, { skills: role('librarian').skills, wiki }, question)
+  const flat = (): string => brief().replace(/\s+/g, ' ')
+
+  it('fills in every placeholder', () => {
+    expect(brief()).not.toMatch(/\{\{/)
+    expect(brief()).toMatchSnapshot()
+  })
+
+  it('is the brief of a bar start, read-only, said for the question instead of the bar', () => {
+    expect(brief()).toContain('# You are the Librarian')
+    expect(flat()).toContain(
+      `You were started by the app for one question of the team that works on issue ${context.issue.key}.`
+    )
+    expect(brief()).not.toContain('agent bar')
+    expect(brief()).toContain(
+      'You are here to answer questions. Change no files, and do not commit or push.'
+    )
+    expect(brief()).toContain('- Base folder: `/Users/me/code`')
+  })
+
+  it('says to read the file, answer with the one request, and report failed if it cannot', () => {
+    expect(flat()).toContain(
+      `Read the question: the file \`${file}\` in your messages folder, \`${context.messages}\`. It was asked by the taskmaster of the team, taskmaster-1.`
+    )
+    expect(brief()).toContain(
+      `${question.request} answer --to taskmaster-1 <<'EOF'\n<your answer>\nEOF`
+    )
+    expect(brief()).toContain(`${question.report} failed --reason "<one line>"`)
+    expect(flat()).toContain('the way the `hecaton:wiki` skill says under "Answering a question"')
+    expect(flat()).toContain(
+      'Make one request: your answer, to taskmaster-1, once. The app refuses any other request from you, and an answer to anyone else.'
+    )
+    // The report command comes first, as in every brief: the line a report is copied from.
+    expect(brief().indexOf(question.report)).toBeLessThan(brief().indexOf(question.request))
+  })
+
+  it('ends with the Wiki paragraph, then the Skills paragraph', () => {
+    expect(brief()).toContain('## Wiki')
+    expect(brief().endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}`)).toBe(true)
+  })
+
+  it('reads the fact, not the name: a role of yours gets its own brief, told the same', () => {
+    const own = {
+      ...role('librarian'),
+      name: 'archivist',
+      title: 'Archivist',
+      step: null,
+      brief: '# The archivist\n\nYou know the old code of {{project}}.',
+      placeholders: ['project']
+    }
+    const text = questionBrief(own, project, { skills: [] }, question)
+    expect(text.startsWith('# The archivist\n\nYou know the old code of memini.')).toBe(true)
+    expect(text).toContain('Change no files, and do not commit or push.')
+    expect(text).toContain(`${question.request} answer --to taskmaster-1`)
+  })
+
+  it('has a first prompt that names the file and nothing of the question', () => {
+    expect(questionKickoff(file)).toBe(
+      'Answer the question in 003-taskmaster-1-to-librarian-q1.md in your messages folder. Your brief says how.'
+    )
   })
 })

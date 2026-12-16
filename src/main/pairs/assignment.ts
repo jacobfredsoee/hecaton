@@ -55,6 +55,23 @@ export function teamRoles<Role extends TeamCandidate>(
 }
 
 /**
+ * The role a question is asked of (#220): the role the project has on that
+ * is read-only when started from the agent bar (`read-only-from-bar`, #214),
+ * by its facts and never by its name. With several, the first by name, as
+ * `clarifyRole` picks. Null when the project has none on.
+ */
+export function questionRole<Role extends TeamCandidate & Pick<RoleFacts, 'readOnlyFromBar'>>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>
+): Role | null {
+  return (
+    roles
+      .filter((role) => role.readOnlyFromBar && roleIsOn(role, rolesOn))
+      .sort((a, b) => a.name.localeCompare(b.name))[0] ?? null
+  )
+}
+
+/**
  * The role that clarifies an issue (#206): the role at the before step that
  * the project has on, by role facts and never by name. With several, the
  * first by name, as `teamRoles` orders a step's roles. Null when the project

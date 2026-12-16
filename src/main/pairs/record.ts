@@ -29,7 +29,13 @@ const agentSchema = z.object({
   /** When the session was started. Records written before this was kept have none. */
   startedAt: z.number().nullable().default(null),
   /** The agent's report token. A guard against mistakes, not a secret credential. */
-  token: z.string()
+  token: z.string(),
+  /**
+   * For a librarian the lead asked a question (#220): the message file that
+   * holds the question, which its first prompt names. It is at no step of the
+   * issue's path. Left out for every other agent.
+   */
+  question: z.string().optional()
 })
 
 const assignmentSchema = z.object({
@@ -230,15 +236,18 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
     place,
     waitsFor: pair.status === 'queued' ? pair.waitsFor : null,
     branch: pair.branch,
-    agents: pair.agents.map(({ id, role, sessionName, sessionId, startedAt, model, effort }) => ({
-      id,
-      role,
-      sessionName,
-      sessionId,
-      startedAt,
-      model,
-      effort
-    })),
+    agents: pair.agents.map(
+      ({ id, role, sessionName, sessionId, startedAt, model, effort, question }) => ({
+        id,
+        role,
+        sessionName,
+        sessionId,
+        startedAt,
+        model,
+        effort,
+        ...(question === undefined ? {} : { question })
+      })
+    ),
     createdAt: pair.createdAt
   }
 }

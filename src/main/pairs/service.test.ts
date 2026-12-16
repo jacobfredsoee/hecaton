@@ -72,7 +72,11 @@ async function events(pairId: string): Promise<TeamEvent[]> {
       {
         role: agent.role,
         token: agent.token,
-        step: roles.find((candidate) => candidate.name === agent.role)?.step ?? null
+        // As the follower reads it: a librarian started for a question is at no step (#220).
+        step:
+          agent.question === undefined
+            ? (roles.find((candidate) => candidate.name === agent.role)?.step ?? null)
+            : null
       }
     ])
   )
@@ -3780,6 +3784,205 @@ describe('PairService: requests (#208)', () => {
       expect(typed.at(-1)?.line).toBe(
         'The taskmaster answered your question. Read 002-taskmaster-1-to-worker-1.md in your messages folder and continue.'
       )
+    })
+  })
+
+  describe('asking a librarian (#220)', () => {
+    const FILE = '001-taskmaster-1-to-librarian-q1.md'
+    const REPLY = '002-librarian-q1-to-taskmaster-1.md'
+    const QUESTION = 'Why are archived rows kept?\nSince when?\n'
+    const ANSWER = 'Since #41: the audit reads them.\n'
+    const messages = () => paths.messagesDir('p', 'pair-1')
+    const saved = () => (existsSync(messages()) ? readdirSync(messages()) : [])
+    const askLibrarian = () =>
+      report('taskmaster-1', 'request', { request: 'ask-librarian', text: QUESTION })
+
+    beforeEach(() => {
+      settings.rolesOn = { planner: true, librarian: true }
+    })
+
+    /** The lead asked, and the app started the librarian: its session. */
+    async function asked(): Promise<string> {
+      await led()
+      await askLibrarian()
+      await service.reconcile('p')
+      return sessionOf('librarian-q1')
+    }
+
+    it('saves the question as a message file and starts a librarian for it, in the base folder, read-only', async () => {
+      const session = await asked()
+      expect(await answers()).toMatchObject([
+        {
+          type: 'request-done',
+          request: expect.stringMatching(/^taskmaster-1 request /),
+          outcome: 'asked-librarian',
+          agent: 'librarian-q1',
+          fromRole: 'taskmaster',
+          message: FILE,
+          text: `asked librarian-q1 the question in ${FILE}.`
+        }
+      ])
+      expect(saved()).toEqual([FILE])
+      const sent = (await events('pair-1')).find((event) => event.line.type === 'request')
+      expect(readFileSync(join(messages(), FILE), 'utf8')).toBe(
+        [
+          'From: taskmaster-1 (taskmaster)',
+          'To: librarian-q1 (librarian)',
+          `Time: ${sent?.line.time}`,
+          '',
+          '---',
+          '',
+          QUESTION
+        ].join('\n')
+      )
+
+      const librarian = (await record())?.agents.find((agent) => agent.id === 'librarian-q1')
+      expect(librarian).toMatchObject({
+        role: 'librarian',
+        sessionName: 'hecaton-p-3-librarian-q1',
+        sessionId: session,
+        question: FILE
+      })
+      expect(runner.started.at(-1)).toEqual(
+        expect.objectContaining({
+          name: 'hecaton-p-3-librarian-q1',
+          cwd: repo.path,
+          kickoff: `Answer the question in ${FILE} in your messages folder. Your brief says how.`,
+          allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), `Bash(node ${REQUEST} *)`]
+        })
+      )
+      const brief = readFileSync(paths.briefFile('p', 'pair-1', 'librarian-q1'), 'utf8')
+      expect(brief).toContain('# You are the Librarian')
+      expect(brief).toContain(
+        'You were started by the app for one question of the team that works on issue o/app#3.'
+      )
+      expect(brief).toContain('You are here to answer questions. Change no files')
+      expect(brief).toContain(`--agent librarian-q1 --role librarian --token ${librarian?.token}`)
+      expect(brief).toContain(`answer --to taskmaster-1 <<'EOF'`)
+      expect(brief).toContain(`Read the question: the file \`${FILE}\` in your messages folder`)
+      // Nothing of the question is in the brief or the kickoff: it is in the file.
+      expect(brief).not.toContain('archived rows')
+
+      // One at a time.
+      await askLibrarian()
+      await service.reconcile('p')
+      expect((await answers())[1]).toMatchObject({
+        type: 'request-refused',
+        reason: 'A Librarian is already at work on this issue.'
+      })
+    })
+
+    it('saves its answer for the lead, types the lead the line once it is idle, and stops the librarian once', async () => {
+      const session = await asked()
+      runner.update(session, { status: 'busy' })
+      await report('librarian-q1', 'request', {
+        request: 'answer',
+        to: 'taskmaster-1',
+        text: ANSWER
+      })
+      await service.reconcile('p')
+      expect((await answers())[1]).toMatchObject({
+        type: 'request-done',
+        outcome: 'answered',
+        agent: 'taskmaster-1',
+        fromRole: 'librarian',
+        message: REPLY
+      })
+      expect(readFileSync(join(messages(), REPLY), 'utf8')).toContain(
+        `To: taskmaster-1 (taskmaster)`
+      )
+      // Still at work on its turn: not stopped yet.
+      expect(runner.sessions.find((candidate) => candidate.id === session)?.status).toBe('busy')
+
+      runner.update(session, { status: 'idle' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(typed).toEqual([
+        {
+          sessionId: 'aaaa0001',
+          line: `The librarian answered your question. Read ${REPLY} in your messages folder and continue.`
+        }
+      ])
+      expect(runner.sessions.find((candidate) => candidate.id === session)?.status).toBeNull()
+      const stops = (await events('pair-1')).filter((event) => event.line.type === 'agent-stopped')
+      expect(stops).toMatchObject([
+        { line: { agent: 'librarian-q1', source: expect.stringMatching(/^librarian-q1 request /) } }
+      ])
+
+      // Once: restarted by you, it runs on.
+      runner.update(session, { status: 'idle' })
+      await service.reconcile('p')
+      expect(runner.sessions.find((candidate) => candidate.id === session)?.status).toBe('idle')
+      // One more agent of the team, beside the librarian of the after step, never started yet.
+      expect((await record())?.agents.map((agent) => [agent.id, agent.sessionId !== null])).toEqual(
+        [
+          ['taskmaster-1', true],
+          ['worker-1', true],
+          ['reviewer-1', false],
+          ['librarian-1', false],
+          ['librarian-q1', true]
+        ]
+      )
+    })
+
+    it('refuses any other request of it, and an answer to anyone else', async () => {
+      await asked()
+      await report('librarian-q1', 'request', { request: 'start-step', step: 'before' })
+      await report('librarian-q1', 'request', { request: 'answer', to: 'worker-1', text: 'x' })
+      await service.reconcile('p')
+      expect((await answers()).slice(1).map((given) => given['reason'])).toEqual([
+        'An agent started for a question can only answer it.',
+        'An agent started for a question can only answer taskmaster-1, which asked it.'
+      ])
+    })
+
+    it('stops a librarian that reported it failed, and wakes the lead', async () => {
+      const session = await asked()
+      // The app stamps its answer with the real time: the librarian reports after it.
+      clock = Date.now() + 1000
+      await report('librarian-q1', 'failed', { reason: 'Not in the history.' })
+      runner.update(session, { status: 'idle' })
+      await service.reconcile('p')
+      await service.reconcile('p')
+      expect(runner.sessions.find((candidate) => candidate.id === session)?.status).toBeNull()
+      expect(typed).toEqual([
+        {
+          sessionId: 'aaaa0001',
+          line: 'The librarian failed. Run the status command and decide what to do.'
+        }
+      ])
+    })
+
+    it('starts a removed librarian again with its question brief, and the first prompt for its file', async () => {
+      const session = await asked()
+      await runner.remove(session)
+      clock += 60_000
+      expect(await service.restart('p', 'pair-1', 'librarian-q1')).toEqual({
+        restarted: true,
+        how: 'started'
+      })
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-p-3-librarian-q1',
+        cwd: repo.path,
+        kickoff: `Answer the question in ${FILE} in your messages folder. Your brief says how.`
+      })
+      expect(readFileSync(paths.briefFile('p', 'pair-1', 'librarian-q1'), 'utf8')).toContain(
+        `answer --to taskmaster-1 <<'EOF'`
+      )
+      expect(
+        (await events('pair-1')).filter((event) => event.line.type === 'restarted')
+      ).toMatchObject([{ line: { agent: 'librarian-q1' } }])
+    })
+
+    it('refuses the question when no role that answers questions is on', async () => {
+      settings.rolesOn = { planner: true }
+      await led()
+      await askLibrarian()
+      await service.reconcile('p')
+      expect(await answers()).toMatchObject([
+        { type: 'request-refused', reason: 'This project has no librarian on.' }
+      ])
+      expect(saved()).toEqual([])
     })
   })
 })

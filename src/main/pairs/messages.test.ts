@@ -88,6 +88,46 @@ describe('message files (#209)', () => {
     })
     expect(file.split('\n')[3]).toBe('Question: Two lines')
   })
+
+  // #220: the lead's question for a librarian is a message file too.
+  it('hold no Question line when the file is itself the question', () => {
+    const text = 'Why are archived rows kept?\n'
+    expect(
+      messageFileText({
+        name: '002-taskmaster-1-to-librarian-q1.md',
+        from: { agent: 'taskmaster-1', role: 'taskmaster' },
+        to: { agent: 'librarian-q1', role: 'librarian' },
+        time: '2026-12-15T10:00:03.000Z',
+        question: null,
+        text
+      })
+    ).toBe(
+      [
+        'From: taskmaster-1 (taskmaster)',
+        'To: librarian-q1 (librarian)',
+        'Time: 2026-12-15T10:00:03.000Z',
+        '',
+        '---',
+        '',
+        text
+      ].join('\n')
+    )
+  })
+
+  it('number the questions for a librarian in the same row as the answers', () => {
+    const asked = app('request-done', {
+      request: 'taskmaster-1 request 2026-12-15T10:00:05.000Z',
+      outcome: 'asked-librarian',
+      agent: 'librarian-q1',
+      fromRole: 'taskmaster',
+      message: messageFileName(2, 'taskmaster-1', 'librarian-q1'),
+      text: 'asked'
+    })
+    expect(nextMessageNumber([saved(1), asked])).toBe(3)
+    // A line that names no file the app made is no file.
+    const odd = app('request-done', { request: 'x', outcome: 'asked-librarian', message: '../x' })
+    expect(nextMessageNumber([saved(1), odd])).toBe(2)
+  })
 })
 
 describe('savedAnswer (#209)', () => {
