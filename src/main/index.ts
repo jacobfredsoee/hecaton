@@ -535,6 +535,8 @@ void app.whenReady().then(async () => {
   const store = new ProjectStore(userDataPaths().projectsFile, {
     // Every role a project has on is in its agent bar (#201).
     barRoles: (settings) => barRoles(roleLibrary.roles.roles, settings.rolesOn),
+    // The projects added before #326 keep the role switches they had.
+    roles: () => roleLibrary.roles.roles,
     onChange: (state) => {
       emitEvent('projects.changed', state)
       for (const { id } of state.projects) {

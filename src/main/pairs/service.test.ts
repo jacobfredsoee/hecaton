@@ -33,6 +33,16 @@ const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
 const SKILLS = resolve(__dirname, '..', '..', '..', 'resources', 'skills')
 const SCRIPT = '/code/hecaton/out/cli/report.cjs'
 
+/**
+ * The role switches of a project whose team is the worker and the reviewer,
+ * as a new project's was before #326. A test switches on the roles it tests.
+ */
+const WORKER_AND_REVIEWER: Readonly<Record<string, boolean>> = {
+  taskmaster: false,
+  planner: false,
+  librarian: false
+}
+
 let base: { path: string; cleanup(): void }
 let repo: Repo
 let runner: FakeSessionRunner
@@ -112,7 +122,7 @@ beforeEach(async () => {
     maxRounds: 3,
     roleModels: {},
     roleEfforts: {},
-    rolesOn: {},
+    rolesOn: { ...WORKER_AND_REVIEWER },
     roleSkills: {},
     gates: { ...ALL_GATES_ON },
     wikiFolder: 'docs/wiki'
@@ -1610,7 +1620,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
     const YOURS = 'Nobody in this team gives approvals. Your click on Merge is the approval.'
     /** The worker alone: the project has its reviewer switched off (#198). */
     async function workerOnly(): Promise<void> {
-      settings.rolesOn = { reviewer: false }
+      settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
       passing()
       await pullRequest()
       expect((await service.records('p'))[0]?.agents.map((agent) => agent.role)).toEqual(['worker'])
@@ -1684,7 +1694,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
   })
 
   it('takes a worker alone from Start to a cleaned-up merge, with the reviewer off', async () => {
-    settings.rolesOn = { reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     expect(await service.start('p', 'o/app#3')).toEqual({ started: true, pairId: 'pair-1' })
     const record = (await service.records('p'))[0]
     expect(record?.assignment.roles.map(({ role }) => role)).toEqual(['worker'])
@@ -1741,7 +1751,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
   })
 
   it('hands failed checks to the worker alone at once, with no verdict to wait for', async () => {
-    settings.rolesOn = { reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     forge.checks.set('o/app#12', {
@@ -1761,7 +1771,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
   })
 
   it('starts a removed worker again with the brief of its team', async () => {
-    settings.rolesOn = { reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     await service.start('p', 'o/app#3')
     const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
     await runner.remove(worker)
@@ -1775,7 +1785,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
 
   it('keeps the reviewer of a pair that was running when the reviewer was switched off', async () => {
     await service.start('p', 'o/app#3')
-    settings.rolesOn = { reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
@@ -1790,7 +1800,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
     await service.start('p', 'o/app#1')
     expect(await service.start('p', 'o/app#2')).toMatchObject({ queued: true, place: 1 })
     // Switched off while #2 waits in line.
-    settings.rolesOn = { reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     clock += 5000
     await service.stop('p', 'pair-1')
     await service.reconcile('p')
@@ -2172,7 +2182,7 @@ describe('PairService: sign-offs (#215)', () => {
   })
 
   it('asks the worker and the reviewer, each for its own, with the librarian on', async () => {
-    settings.rolesOn = { librarian: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true }
     await inReview()
     // The librarian waits for the approval and the sign-off (#217).
     expect(runner.started.map((start) => start.name)).toEqual([
@@ -2197,7 +2207,7 @@ describe('PairService: sign-offs (#215)', () => {
   })
 
   it('asks a worker whose team has no approval to sign off right after its pull request', async () => {
-    settings.rolesOn = { librarian: true, reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true, reviewer: false }
     await service.start('p', 'o/app#3')
     expect(brief('worker-1')).toContain(
       'Nobody in this team gives an approval, so none will come. Sign off right after you report the pull request in step 5'
@@ -2210,7 +2220,7 @@ describe('PairService: sign-offs (#215)', () => {
     expect(brief('worker-1')).not.toContain('## Sign-off')
 
     // Switched on after the start: the team has no librarian, so nobody is asked.
-    settings.rolesOn = { librarian: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true }
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
@@ -2225,9 +2235,9 @@ describe('PairService: sign-offs (#215)', () => {
   })
 
   it('keeps asking a team that started with the librarian, after it is switched off', async () => {
-    settings.rolesOn = { librarian: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true }
     await service.start('p', 'o/app#3')
-    settings.rolesOn = { librarian: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: false }
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
@@ -2267,7 +2277,7 @@ describe('PairService: the after step (#217)', () => {
 
   /** The librarian on, the pull request approved, and the worker told of it. */
   async function approved(): Promise<void> {
-    settings.rolesOn = { librarian: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true }
     greenChecks()
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
@@ -2413,7 +2423,7 @@ describe('PairService: the after step (#217)', () => {
   })
 
   it('starts the librarian on the sign-off in a team with the reviewer off, and hands its push to no one', async () => {
-    settings.rolesOn = { librarian: true, reviewer: false }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true, reviewer: false }
     greenChecks()
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
@@ -2927,7 +2937,7 @@ describe('PairService.clarify (#206)', () => {
   let planned: string[]
 
   beforeEach(() => {
-    settings.rolesOn = { planner: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
     planned = []
     service = followed(
       new PairService({ ...serviceOptions, onPlanned: (projectId) => planned.push(projectId) }),
@@ -3052,7 +3062,7 @@ describe('PairService.clarify (#206)', () => {
   })
 
   it('refuses when the project has no role at the before step on', async () => {
-    settings.rolesOn = {}
+    settings.rolesOn = { ...WORKER_AND_REVIEWER }
     expect(await service.clarify('p', 'o/app#3')).toEqual({
       started: false,
       reason: 'No role in this project clarifies issues. Switch the Planner on in Settings.'
@@ -3194,7 +3204,7 @@ describe('PairService: a planning round at the round limit (#207)', () => {
 
   beforeEach(() => {
     settings.maxRounds = 1
-    settings.rolesOn = { planner: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
   })
 
   const record = async () => (await service.records('p'))[0]
@@ -3335,7 +3345,7 @@ describe('PairService: a planning round at the round limit (#207)', () => {
   })
 
   it('marks the pair at the round limit, as before, with the planner off', async () => {
-    settings.rolesOn = {}
+    settings.rolesOn = { ...WORKER_AND_REVIEWER }
     await atLimit()
     await service.reconcile('p')
     expect((await record())?.attention?.kind).toBe('round-limit')
@@ -3384,7 +3394,7 @@ describe('PairService: requests (#208)', () => {
   // The built-in taskmaster (#211) is the role at the lead step. It is off,
   // so Start starts the worker, and `led` puts the taskmaster in the team.
   beforeEach(() => {
-    settings.rolesOn = { planner: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
   })
 
   const record = async () => (await service.records('p'))[0]
@@ -3565,7 +3575,7 @@ describe('PairService: requests (#208)', () => {
 
   it('writes each refusal with its reason, once', async () => {
     await led()
-    settings.rolesOn = {}
+    settings.rolesOn = { ...WORKER_AND_REVIEWER }
     await ask('start-step', 'before', 'worker-1')
     // A line with a token that is not the agent's.
     clock += 1000
@@ -3847,7 +3857,7 @@ describe('PairService: requests (#208)', () => {
       report('taskmaster-1', 'request', { request: 'ask-librarian', text: QUESTION })
 
     beforeEach(() => {
-      settings.rolesOn = { planner: true, librarian: true }
+      settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true, librarian: true }
     })
 
     /** The lead asked, and the app started the librarian: its session. */
@@ -4024,7 +4034,7 @@ describe('PairService: requests (#208)', () => {
     })
 
     it('refuses the question when no role that answers questions is on', async () => {
-      settings.rolesOn = { planner: true }
+      settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
       await led()
       await askLibrarian()
       await service.reconcile('p')
@@ -4108,7 +4118,7 @@ describe("PairService: each team's status file (#210)", () => {
   })
 
   it('is written a last time when a team that clarifies its issue is done', async () => {
-    settings.rolesOn = { planner: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
     await service.clarify('p', 'o/app#3')
     await report('planner-1', 'planned')
     order = []
@@ -4154,7 +4164,7 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     'Lead issue o/app#3. Read it and decide whether it is planned first. Your brief has the steps.'
 
   beforeEach(() => {
-    settings.rolesOn = { taskmaster: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, taskmaster: true }
   })
 
   const record = async () => (await service.records('p'))[0]
@@ -4284,7 +4294,7 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
   })
 
   it('starts the planner in the team when the taskmaster asks for the before step, and the worker once it has planned', async () => {
-    settings.rolesOn = { taskmaster: true, planner: true }
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, taskmaster: true, planner: true }
     await service.start('p', 'o/app#3')
     await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
     await service.reconcile('p')
@@ -4391,7 +4401,7 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     })
 
     it('sends the issue back to planning: the planner joins, and the worker reads the issue again once it planned', async () => {
-      settings.rolesOn = { taskmaster: true, planner: true }
+      settings.rolesOn = { ...WORKER_AND_REVIEWER, taskmaster: true, planner: true }
       await building()
       await report('worker-1', 'failed', { reason: 'The issue says both A and B.' })
       await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })

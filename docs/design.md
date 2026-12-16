@@ -930,9 +930,9 @@ the taskmaster's request (#211), the round limit (#207), or **Clarify**,
 where it runs alone (#206).
 
 **The taskmaster** (#211, [section 22](#the-taskmaster)), titled
-"Taskmaster", "Leads the issue and decides which steps run", is off in every
-project until you switch it on. On an issue it gets the brief in its role
-file, which holds the protocol:
+"Taskmaster", "Leads the issue and decides which steps run", is on in a new
+project, like every built-in role (#326), and can be switched off. On an
+issue it gets the brief in its role file, which holds the protocol:
 
 - Who it is: it leads one issue, decides which steps of its path run, and
   the app runs them. The questions of its team's agents come to it (#213).
@@ -1010,8 +1010,8 @@ bar it gets the brief the app builds for a role with a step, as any role
 does.
 
 **The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
-"Keeps the wiki. Files what the issue taught.", is off in every project until
-you switch it on, like every role but the worker and the reviewer. Its one
+"Keeps the wiki. Files what the issue taught.", is on in a new project, like
+every built-in role (#326), and can be switched off. Its one
 brief is the brief for the after step ([`path.md`](wiki/path.md)):
 who it is; what it may change (the wiki, the other docs the change made
 false, and a rule in `CLAUDE.md` only when the pull request made it false,
@@ -1044,8 +1044,9 @@ the read-only paragraph, the same sentence and the same steps. The pure
 `questionBrief` in `src/main/roles/bar-brief.ts` writes it.
 
 **The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
-you until an issue is clear, or turns an idea into issues", is off in every
-project until you switch it on. It has three ways in.
+you until an issue is clear, or turns an idea into issues", is on in a new
+project, like every built-in role (#326), and can be switched off. It has
+three ways in.
 
 - **From the agent bar** it gets the brief the app builds for a role with a
   step: no issue, it may not change files, and the Skills paragraph with
@@ -1123,9 +1124,12 @@ chats.
 built-in roles and yours are one library, and a project's settings have a row
 per role in it, with a switch
 ([`project-settings.md`](wiki/project-settings.md)). The worker,
-the role at `build`, is always on. The reviewer is on by default and can be
-switched off (#198), and every other role, yours among them, is off until you
-switch it on, in each project by itself. A file in your roles folder that is not a valid role is listed
+the role at `build`, is always on. Every other built-in role is on in a new
+project and can be switched off (#198, #326), and your own roles are off
+until you switch them on, in each project by itself. A project added before
+#326 keeps the switches it had then
+([`project-settings.md`](wiki/project-settings.md)). A file in your roles
+folder that is not a valid role is listed
 under the rows with its reason, where the New agent menu listed it until #139.
 
 **Started from the agent bar (#201, decision 42).** Every role a project has
@@ -2742,8 +2746,9 @@ The decisions and their reasons are rows 25 to 43 in
 | Librarian | after | Keeps the wiki. Files what the issue taught. | the wiki and the docs | no |
 
 The worker is the one role every project has (decision 28). The others are
-switched on per project. A new project has the worker and the reviewer on,
-which is the pair the app runs today.
+switched on or off per project. A new project has all five on (#326), since the
+taskmaster is complete. Until then it had the worker and the reviewer on, the
+pair the app ran before the roles round.
 
 ### The path
 

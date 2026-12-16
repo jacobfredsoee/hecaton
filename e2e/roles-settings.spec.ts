@@ -1,5 +1,6 @@
 // The Roles part of a project's settings (#195): a row per role in the
-// library, with a switch that is kept per project across a restart.
+// library, with a switch that is kept per project across a restart. A new
+// project has every built-in role on (#326).
 
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -34,7 +35,7 @@ async function openSettings(page: Page) {
   return page.getByRole('dialog', { name: 'Project settings' })
 }
 
-test('shows a row per role, keeps a role of yours switched on per project, and lists a file that is not a role', async () => {
+test('shows a row per role, all five built-in roles on in a new project, keeps a role of yours switched on per project, and lists a file that is not a role', async () => {
   // Two projects and a restart.
   test.setTimeout(60_000)
   const base = tempFolder('hecaton-roles-settings-')
@@ -62,9 +63,9 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     }
     const first = await launchApp({ scenario, userDataDir })
     const tabs = first.page.getByRole('tablist', { name: 'Projects' })
-    await addProject(first.app, first.page, join(base.path, 'shop'))
+    await addProject(first.app, first.page, join(base.path, 'shop'), { fullSuite: true })
     await expect(tabs.getByRole('tab', { name: 'shop', selected: true })).toBeVisible()
-    await addProject(first.app, first.page, join(base.path, 'app'))
+    await addProject(first.app, first.page, join(base.path, 'app'), { fullSuite: true })
     await expect(tabs.getByRole('tab', { name: 'app', selected: true })).toBeVisible()
 
     const dialog = await openSettings(first.page)
@@ -102,17 +103,24 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     await expect(reviewer.getByRole('switch', { name: 'Reviewer' })).toBeEnabled()
     await expect(reviewer).not.toContainText('Cannot be switched off yet.')
 
-    // Built in, and off until you switch it on (#211).
+    // Built in, and on in a new project until you switch it off, as every
+    // built-in role is (#211, #326).
     const taskmaster = roles.getByRole('group', { name: 'Taskmaster', exact: true })
     await expect(taskmaster).toContainText('Leads the issue and decides which steps run')
     await expect(taskmaster).toContainText('Built-in')
-    await expect(taskmaster.getByRole('switch', { name: 'Taskmaster' })).not.toBeChecked()
+    await expect(taskmaster.getByRole('switch', { name: 'Taskmaster' })).toBeChecked()
     await expect(taskmaster.getByRole('switch', { name: 'Taskmaster' })).toBeEnabled()
 
-    // Built in, and off until you switch it on (#214).
+    // Built in, and on in a new project (#205, #326).
+    const planner = roles.getByRole('group', { name: 'Planner', exact: true })
+    await expect(planner).toContainText('Built-in')
+    await expect(planner.getByRole('switch', { name: 'Planner' })).toBeChecked()
+    await expect(planner.getByRole('switch', { name: 'Planner' })).toBeEnabled()
+
+    // Built in, and on in a new project (#214, #326).
     const librarian = roles.getByRole('group', { name: 'Librarian', exact: true })
     await expect(librarian).toContainText('Built-in')
-    await expect(librarian.getByRole('switch', { name: 'Librarian' })).not.toBeChecked()
+    await expect(librarian.getByRole('switch', { name: 'Librarian' })).toBeChecked()
     await expect(librarian.getByRole('switch', { name: 'Librarian' })).toBeEnabled()
 
     const yours = roles.getByRole('group', { name: 'Researcher', exact: true })
@@ -142,7 +150,7 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     await expect(again.getByRole('switch', { name: 'Worker' })).toBeChecked()
     await again.getByRole('button', { name: 'Close' }).click()
 
-    // Still off in the other project.
+    // Still off in the other project, which keeps the full suite across the restart.
     await second.page
       .getByRole('tablist', { name: 'Projects' })
       .getByRole('tab', { name: 'shop' })
@@ -150,6 +158,7 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     const other = await openSettings(second.page)
     await expect(other.getByRole('switch', { name: 'Researcher' })).not.toBeChecked()
     await expect(other.getByRole('switch', { name: 'Reviewer' })).toBeChecked()
+    await expect(other.getByRole('switch', { name: 'Taskmaster' })).toBeChecked()
     await second.app.close()
   } finally {
     base.cleanup()

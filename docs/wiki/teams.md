@@ -10,11 +10,13 @@ The app runs a team on an issue, not a fixed pair: the reconciler works on
 the team's assignment (decision 23, see [[decisions]]) and on the facts of
 its roles, never on a role's name ([[reconciler]]). Which roles take part
 comes from the loaded roles and the project's role switches (#198,
-[[project-settings]]). The default team is the worker and the reviewer; the
-worker alone with the reviewer switched off; and the librarian after them
-when it is on. A team led by a taskmaster is on [[led-teams]]. **Clarify**
-starts a team of its own: one planner that clarifies the issue with you
-(#206).
+[[project-settings]]). A new project has every built-in role on (#326), so
+its team is led by the taskmaster, with the planner, the worker, the
+reviewer and the librarian: see [[led-teams]]. A project added before #326
+keeps the team it had: the worker and the reviewer, the worker alone with
+the reviewer switched off, and the librarian after them when it is on.
+**Clarify** starts a team of its own: one planner that clarifies the issue
+with you (#206).
 
 ## Where the code is
 

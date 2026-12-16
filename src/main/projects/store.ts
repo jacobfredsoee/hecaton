@@ -19,6 +19,7 @@ import { slugify } from '../../shared/slug'
 import { writePrivateFile } from '../platform/files'
 import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
+import { withSwitchesBefore326, type SwitchFacts } from './roles'
 
 export const settingsSchema = z.object({
   pairsAtOnce: z.number().int().min(1).max(20).default(1),
@@ -87,7 +88,12 @@ const projectSchema = z.object({
 const registrySchema = z.object({
   version: z.literal(1),
   selectedProjectId: z.string().nullable().default(null),
-  projects: z.array(projectSchema).default([])
+  projects: z.array(projectSchema).default([]),
+  /**
+   * Whether the projects added before #326 have saved the role switches they
+   * had then. A file written before has not, so they are saved once, on load.
+   */
+  roleSwitchesSaved: z.boolean().default(false)
 })
 
 export type Project = z.infer<typeof projectSchema>
@@ -122,13 +128,24 @@ export interface ProjectStoreOptions {
    * pure `barRoles` over the role library. None when left out.
    */
   barRoles?: (settings: ProjectSettings) => BarRole[]
+  /**
+   * The roles in the library, for the one-time save of the role switches of
+   * the projects added before #326. Without it nothing is saved.
+   */
+  roles?: () => readonly SwitchFacts[]
   /** Called with the new state after every change. */
   onChange?: (state: ProjectsState) => void
   log?: (message: string) => void
 }
 
 export class ProjectStore {
-  private registry: Registry = { version: 1, selectedProjectId: null, projects: [] }
+  // With no file there is no project added before #326 to save the switches of.
+  private registry: Registry = {
+    version: 1,
+    selectedProjectId: null,
+    projects: [],
+    roleSwitchesSaved: true
+  }
   private writes: Promise<void> = Promise.resolve()
   private readonly discover: (baseFolder: string) => Promise<Discovery>
 
@@ -156,6 +173,7 @@ export class ProjectStore {
     }
     if (parsed.success) {
       this.registry = parsed.data
+      await this.saveRoleSwitchesOnce()
       return
     }
     const aside = `${this.file}.broken-${Date.now()}`
@@ -297,6 +315,25 @@ export class ProjectStore {
     }
   }
 
+  /**
+   * Once, on the first load since #326: every project in the file saves the
+   * switch of each built-in role it has nothing saved for, as it was by
+   * default before, so only projects added later start with the full suite.
+   * A library with no built-in role, as when the roles could not be read,
+   * saves nothing, and the next load tries again. Written without being
+   * announced, as a load is not.
+   */
+  private async saveRoleSwitchesOnce(): Promise<void> {
+    if (this.registry.roleSwitchesSaved) return
+    const roles = this.options.roles?.() ?? []
+    if (!roles.some((role) => role.source === 'built-in')) return
+    for (const project of this.registry.projects) {
+      project.settings.rolesOn = withSwitchesBefore326(roles, project.settings.rolesOn)
+    }
+    this.registry.roleSwitchesSaved = true
+    await this.write()
+  }
+
   private uniqueId(name: string): string {
     const slug = slugify(name, 50) || 'project'
     const taken = new Set(this.registry.projects.map((project) => project.id))
@@ -305,13 +342,19 @@ export class ProjectStore {
     return id
   }
 
-  // Writes happen one after another, each with the state at that moment.
+  /** Writes the file and announces the new state. */
   private save(): Promise<void> {
+    const write = this.write()
+    this.options.onChange?.(this.state())
+    return write
+  }
+
+  // Writes happen one after another, each with the state at that moment.
+  private write(): Promise<void> {
     const write = this.writes.then(() =>
       writePrivateFile(this.file, `${JSON.stringify(this.registry, null, 2)}\n`)
     )
     this.writes = write.catch(() => {})
-    this.options.onChange?.(this.state())
     return write
   }
 

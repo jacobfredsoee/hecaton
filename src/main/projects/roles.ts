@@ -4,9 +4,9 @@
 // (#201) read the same rule and can never disagree: the bar shows the roles
 // that are on, in the settings' order, and starts no other.
 //
-// The rule reads the roles' facts, never their names: a built-in role at the
-// build or the review step is on by default, every other role is off, and the
-// role at build is always on. An issue's team follows it (#198).
+// The rule reads the roles' facts, never their names: every built-in role is
+// on by default (#326), your own roles are off, and the role at build is
+// always on. An issue's team follows it (#198).
 
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
@@ -37,9 +37,40 @@ export function roleLock(role: SwitchFacts): string | null {
   return role.source === 'built-in' && role.step === 'build' ? ALWAYS_ON : null
 }
 
-/** Whether a role is on in a project that has nothing saved for it. */
+/**
+ * Whether a role is on in a project that has nothing saved for it: every
+ * built-in role is (#326), so a new project starts with the full suite, and
+ * your own roles are off until you switch them on.
+ */
 export function roleOnByDefault(role: SwitchFacts): boolean {
+  return role.source === 'built-in'
+}
+
+/**
+ * Whether a role was on by default before #326, when only the built-in roles
+ * at build and review were. Read only by the one-time save below.
+ */
+function onByDefaultBefore326(role: SwitchFacts): boolean {
   return role.source === 'built-in' && (role.step === 'build' || role.step === 'review')
+}
+
+/**
+ * The switches of a project added before #326, with the switch of every
+ * built-in role it has nothing saved for written as it was by default then,
+ * so its team stays what it was and the full suite reaches only projects
+ * added later. What is saved, and your own roles, which were off by default
+ * then as now, are left as they are.
+ */
+export function withSwitchesBefore326(
+  roles: readonly SwitchFacts[],
+  rolesOn: Readonly<Record<string, boolean>>
+): Record<string, boolean> {
+  const kept = { ...rolesOn }
+  for (const role of roles) {
+    if (role.source !== 'built-in' || saved(rolesOn, role.name) !== undefined) continue
+    kept[role.name] = onByDefaultBefore326(role)
+  }
+  return kept
 }
 
 /** Whether a role is on in a project: locked on, else what is saved, else its default. */

@@ -1147,9 +1147,10 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
-  it('starts the librarian read-only, with the wiki skill, once the project has it on (#214)', async () => {
+  it('starts the librarian read-only, with the wiki skill, while the project has it on (#214)', async () => {
     const { folder, service, project, brief } = barSetup()
     try {
+      project.settings.rolesOn.librarian = false
       await expect(service.newRoleAgent('app', 'librarian')).rejects.toThrow(RoleRefusedError)
       project.settings.rolesOn.librarian = true
       await service.newRoleAgent('app', 'librarian')
@@ -1169,9 +1170,10 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
-  it('starts the planner with no issue, changing no files and with both its skills, once the project has it on (#205)', async () => {
+  it('starts the planner with no issue, changing no files and with both its skills, while the project has it on (#205)', async () => {
     const { runner, folder, service, project, brief } = barSetup()
     try {
+      project.settings.rolesOn.planner = false
       await expect(service.newRoleAgent('app', 'planner')).rejects.toThrow(
         'The Planner is switched off in this project.'
       )
@@ -1291,10 +1293,12 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
   it('refuses a role that is off in the project, or not in the library, with the reason', async () => {
     const { runner, folder, service, project } = barSetup()
     try {
-      // A role of yours is off until it is switched on, and so is a built-in role at before.
+      // A role of yours is off until it is switched on, and a built-in role is
+      // on until it is switched off (#326).
       await expect(service.newRoleAgent('app', 'triage')).rejects.toThrow(
         new RoleRefusedError('The Triage is switched off in this project.')
       )
+      project.settings.rolesOn.scout = false
       await expect(service.newRoleAgent('app', 'scout')).rejects.toThrow(
         'The Scout is switched off in this project.'
       )

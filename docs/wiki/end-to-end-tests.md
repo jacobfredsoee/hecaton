@@ -72,7 +72,7 @@ focus, such as when the issue list is fetched, is unit tested as a pure
 function. The hidden window does not keep the system notifications and the
 Dock badge off your screen: only a spec that calls `recordNotifications`
 does, and most specs in which something needs you do not yet
-([[end-to-end-helpers]]).
+([[recording-notifications]]).
 
 **Variables for tests**, read only with `HECATON_E2E=1`:
 
@@ -116,7 +116,7 @@ cover the flow and the cases a unit test cannot show:
 | `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
-| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212). Once the pull request is approved and signed off, the taskmaster gets its line once and Merge waits for it: a skip of the after step merges with no librarian, and a start brings the librarian in, which files before the merge (#219) |
+| `taskmaster.spec.ts` | A new project's team begins with the taskmaster alone on Start (#326). A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212). Once the pull request is approved and signed off, the taskmaster gets its line once and Merge waits for it: a skip of the after step merges with no librarian, and a start brings the librarian in, which files before the merge (#219) |
 | `questions.spec.ts` | A led team's questions (#213): the taskmaster answers the worker's first question with the real request command and passes the second on. Only the second needs you, with one notification, the needs-you mark, the tab count and the Dock badge, and its click opens the worker's terminal. It checks the badges, the strip, the Questions list and exactly what the app typed. A second test leaves a question unanswered past the shortened wait, and it comes to you with "The taskmaster did not answer." |
 | `ask-librarian.spec.ts` | A led team's question looked up (#220): the worker asks the taskmaster, which asks a librarian with the real request command; the app saves the question's file, starts `librarian-q1`, which answers the taskmaster, types the answer's line to it and stops the librarian, and the taskmaster passes the answer on. It checks the files, the strip's "with a librarian" and what the librarian found, the librarian stopped with Restart, the timeline, that nothing needs you, and exactly what the app typed |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
@@ -154,6 +154,11 @@ How the window should look, which these specs check, is in
   `npx playwright test` tests whatever was built last, so build first.
 - A test must not depend on the window's size, which is not the same on
   every Mac: see [[measuring-the-window]].
+- Most specs depend on a new project's role switches: `addProject` leaves
+  the worker and the reviewer on and switches the other built-in roles off
+  ([[end-to-end-helpers]]). A change to a role's default, or to what
+  `addProject` switches, reaches every spec that adds a project
+  ([[project-settings]]).
 - The fake `claude`'s `attach` prints plain lines on the normal screen. It
   never switches to the alternate screen, as the real `claude attach` does
   ([[claude-code-terminal]]). So a session's terminal in a test has a

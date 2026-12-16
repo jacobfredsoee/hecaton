@@ -1,7 +1,7 @@
 ---
 title: Decisions
 summary: The 43 numbered decisions of the design and why, cited by number in code and issues.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 The numbered decisions of Hecaton's design, each with its reason. Code
@@ -49,7 +49,7 @@ How this page is kept:
 | 25 | A team with a taskmaster is led by it, but the taskmaster carries no messages. The app still delivers the routine hand-offs, and worker and reviewer talk through the pull request. The taskmaster starts the steps and makes the judgement calls. | An agent as a relay costs a turn for every hand-off, may soften what the reviewer said, and stops the whole issue when it stalls. |
 | 26 | An issue's path has a fixed order of steps: before (planner), build (worker), review (reviewer), after (librarian), merge. A role file names its step. The taskmaster may skip a step that is optional, and may go back to an earlier one. | The order and the gates stay in code, where no agent can talk around them, and the app stays one state machine that can be tested. Going back covers a worker's question that needs planning. |
 | 27 | Start begins with the taskmaster when the project has that role on. Otherwise it runs the steps the project has on, without the planner. | No second button and no question at every start. A project can keep the plain pair, and the planner and the librarian are useful before the taskmaster exists. |
-| 28 | The worker is the one role every project has. Every other role is switched on or off per project. | An issue always needs someone to do the work. Nothing else is needed by every project. |
+| 28 | The worker is the one role every project has. Every other role is switched on or off per project. Since #326 a new project has every built-in role on and your own off, and the projects added before keep the switches they had ([[project-settings]]). | An issue always needs someone to do the work. Nothing else is needed by every project. |
 | 29 | Each merge gate has a switch per project, all on by default. With the Approved gate on and no role whose approval counts, pressing Merge is the approval and auto-merge is not offered. With it off, a worker-only project can merge by itself on green checks. | Projects carry different risk, and Jacob wants a project that needs no review. Changes decisions 5 and 10: a gate can be switched off for a project, but a gate that is on can still not be bypassed. |
 | 30 | In a team with a taskmaster, a question from any agent goes to the taskmaster. It answers it, asks a librarian, brings in the planner, or passes it to you. | Most questions do not need you. The ones that change what is built end up in the issue. |
 | 31 | An answer from one agent to another is a message file, and the app types a fixed line that points at it. | Decision 19 holds: no text written by an agent is typed into a terminal. |
