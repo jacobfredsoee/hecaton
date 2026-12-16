@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, and how a test reads a shipped skill or one step of a brief.
+summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 updated: 2026-12-16
 ---
 
@@ -11,7 +11,8 @@ helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. Two helpers read
 what the app ships: `shippedSkill` reads a shipped skill, and `stepOf` cuts
 one step out of a brief. The kinds of tests, the fake programs and the
-pre-PR checks are in [[testing]].
+pre-PR checks are in [[testing]], and the helpers only the end-to-end specs
+share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Where the code is
 
@@ -21,7 +22,9 @@ pre-PR checks are in [[testing]].
     that says what the fake `claude` and `gh` answer), `createFakeShell` and
     `isRunning`.
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
-  - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`.
+  - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
+    whose `start` throws `WorkspaceNotTrustedError` for a folder in its
+    `untrusted` set.
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
   - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,
@@ -70,6 +73,13 @@ pre-PR checks are in [[testing]].
   indented, and a `## ` heading after the last. A cut by section heading,
   such as `## Sign-off`, or of a code block in a skill's body, is not a step,
   and is written out in its test.
+- A test of `PairService` makes an agent's start fail with
+  `runner.untrusted.add(repo.path)` on its `FakeSessionRunner`: every agent
+  of a team starts in the project's base folder ([[agent-start]]), which is
+  `repo.path` in `src/main/pairs/service.test.ts`, so the next start throws
+  `WorkspaceNotTrustedError`. `runner.untrusted.clear()` lets the start after
+  it go through. The tests of a failed start that is tried again after a
+  minute do this ([[team-agent-starts]]).
 
 ## Decisions
 

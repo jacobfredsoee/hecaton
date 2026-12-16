@@ -14,7 +14,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, SHA1 } from './fix-setup'
+import { github, SHA1, typedByRole } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -229,11 +229,8 @@ test('the taskmaster plans first: the planner settles it with you, then the work
 })
 
 /** The lines the app typed into the team's sessions, by role: not what you typed. */
-function appLines(scenario: FakeScenario): string[][] {
-  return scenario
-    .typed()
-    .map(({ name, line }) => [name.split('-').pop() ?? '', line])
-    .filter(([role]) => role !== 'planner')
+function appLines(scenario: FakeScenario): [role: string, line: string][] {
+  return typedByRole(scenario).filter(([role]) => role !== 'planner')
 }
 
 // #212: a worker that fails wakes the taskmaster, which sends the issue back to planning.
