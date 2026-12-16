@@ -1,7 +1,7 @@
 ---
 title: Architecture
-summary: The main process and the window, the modules of the main process, and the rules between them.
-updated: 2026-12-15
+summary: The main process and the window, the modules of the main process, the code they and the agent commands share, and the rules between them.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -51,9 +51,15 @@ typed contract.
 | `usage` | The usage bars, from the rate limit snapshots the status line command writes. |
 | `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first ([[security]]). |
 
-- `src/shared/`: types and pure functions both sides use. The contract itself
-  is `src/shared/ipc.ts`: every request and event is declared there, and a
-  missing handler is a type error.
+- `src/shared/`: types and pure functions that the main process, the window
+  and the agent commands use. The contract itself is `src/shared/ipc.ts`:
+  every request and event is declared there, and a missing handler is a type
+  error.
+- `src/shared/agents.ts`: the small text helpers all three share:
+  `firstCharacters`, the first characters of a text as you see them;
+  `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
+  name or a label with its first letter capitalised where it starts a line
+  you read (#325). A new helper of that kind goes here too.
 - `src/preload/index.ts`: the small typed API the window gets, as
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
@@ -101,6 +107,17 @@ typed contract.
 
 - The app is the controller (decision 6), opens no network port (decision 15)
   and is Electron with TypeScript (decision 16). See [[decisions]].
+- 2026-12-16 (#325): a role name or a label is capitalised for display by one
+  helper, `capitalized` in `src/shared/agents.ts`, beside `firstCharacters`
+  and `chatName`. The pair strip, the status command's line on where the team
+  stands, a notification's title and the lead's note in its body, and an
+  agent's label in the agents view all call it. So a change to how a role is
+  shown, such as a role whose name has a hyphen, is made once, and the text
+  shown stayed what it was. Ruled out: a copy in each place (`capitalized` in
+  `src/renderer/src/agents/PairStrip.tsx` and in `src/shared/team-status.ts`,
+  `role()` in `src/main/notifications/needs.ts`, and an inline one in
+  `AgentService` in `src/main/sessions/agents.ts`), four copies across the
+  main process, the shared code and the window that had to change together.
 
 ## Gotchas
 

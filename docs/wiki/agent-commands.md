@@ -100,9 +100,11 @@ wait for its answer.
   `out/cli/<name>.cjs`, as CommonJS for Node 22, with every dependency bundled
   in. Code that two or more commands import goes to a shared chunk in
   `out/cli/assets/`, which the entry files `require`: `command-<hash>.js` for
-  all four agent commands (#258), and `report-args-<hash>.js` for the report
-  and request commands (#208). A command is its entry file and its chunks,
-  and they ship and run together. The status line command loads no chunk.
+  all four agent commands (#258), `report-args-<hash>.js` for the report
+  and request commands (#208), and `agents-<hash>.js`, the text helpers of
+  `src/shared/agents.ts` ([[architecture]]), for the status and chat-name
+  commands (#325). A command is its entry file and its chunks, and they ship
+  and run together. The status line command loads no chunk.
 - **The command lines the app gives.** Each is a program and its flags. The
   program runs a script in `out/cli/` the way `ReportRuntime` says:
   `node <script>` in development,
@@ -157,6 +159,14 @@ wait for its answer.
   Ship, copy or unpack `out/cli/` whole. The header comment of
   `vite.cli.config.mts` still says one file with no dependencies: see Known
   debt.
+- **An import can add a chunk.** Vite splits the chunks itself: a file that
+  one command imports is inlined in its entry file, and once a second command
+  imports it, it moves to a new chunk that both load. So a command that starts
+  to import a file from `src/shared/` can add a chunk, as the status command
+  did with `agents-<hash>.js` (#325), and a command that loads a chunk also
+  runs what that file does when it loads. To see whether a change adds one,
+  compare a build of `main` with a build of the change, not two builds of the
+  change.
 - A new command in `src/cli/` is built only once it has an entry under
   `rollupOptions.input` in `vite.cli.config.mts`. A session gets it only
   through a command line in `src/main/events/command.ts`, with an allow rule
@@ -175,6 +185,10 @@ wait for its answer.
   one CommonJS file with no dependencies". It has been untrue since #208, and
   is now untrue for every agent command: each loads shared chunks from
   `out/cli/assets/`. Only the comment is wrong.
+- 2026-12-16 (#345): the status command loads `src/shared/agents.ts`, through
+  the `agents-<hash>.js` chunk, only for `capitalized`, so it also creates
+  that file's `Intl.Segmenter` (`graphemes`) when it loads, which it never
+  uses. The cost is negligible.
 - 2026-12-16 (#332): `parseRequestArgs` in `src/cli/request-args.ts` looks
   up the hint for a request given with more than one word in the plain
   object `ON_STANDARD_INPUT`, so a word such as `toString` adds the
