@@ -55,7 +55,7 @@ you in section 17, until #269, #275 and #276 move them.
   ([[status-command]]).
 - `src/renderer/src/agents/PairStrip.tsx`: `OpenQuestion` and
   `QuestionList`.
-- `resources/roles/taskmaster.md`, steps 8 and 9;
+- `resources/roles/taskmaster.md`, steps 8 and 10;
   `resources/skills/leading-an-issue/SKILL.md`, "Questions from your team";
   and `{{whoAnswers}}` in `worker.md`, `reviewer.md` and `librarian.md`.
 - Tests: `src/main/pairs/questions.test.ts`, the #213 and #220 cases in
@@ -177,6 +177,9 @@ and holds auto-merge.
 
 ## Known debt
 
+- 2026-12-16 (#328): `appText` in `src/main/pairs/describe.ts` reads a
+  hand-off's kind from its `source` twice, for "Question delivered to" and
+  for the after step's "After step put to" (#219). Two copies, fine for now.
 - 2026-12-16 (#324): the reviewer's and the librarian's briefs
   (`resources/roles/reviewer.md`, `resources/roles/librarian.md`) have no
   step for the planner's "read the issue again" line, which they can now

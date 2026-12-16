@@ -1,7 +1,7 @@
 ---
 title: Decisions waiting for their page
 summary: The dated decisions whose topic page the move into the wiki has not written yet, each under the page and the part that will write it.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -93,6 +93,34 @@ writes what the app does into the design section it belongs to.
   - 2026-12-15 (#212): a failed worker during a planning round still shows
     the team as `failed`, which ranks above `planning`, and still needs you,
     as the issue said to leave it.
+  - 2026-12-16 (#219): in a led team the taskmaster decides whether the
+    after step runs (decision 25). One pure `afterStepCall` says `ask`,
+    `waiting`, `skipped` or `undecided`, and `mergeHold` reads the same
+    skip; the skip is read from the log each time, as the before step's
+    is. Ruled out: keeping it in the team's record, which the issue left
+    open.
+  - 2026-12-16 (#219): a taskmaster stopped, gone or failed lets the
+    librarian run at once, and is not handed the line, so no "A hand-off is
+    waiting" shows. Ruled out: the line waiting for a Restart, which would
+    hold the issue up (decision 25).
+  - 2026-12-16 (#219): the wait after the line is #212's five minutes
+    through `silentSince`, counted only while the taskmaster is idle, and
+    only an accepted request ends it. This follows the issue's rule over its
+    summary ("five minutes at the most"), as #212 and #213 do. Ruled out: a
+    wait of its own.
+  - 2026-12-16 (#219): the line is worded from the role at `after`, "signed
+    off" alone when no approval counts. Ruled out: "librarian" written into
+    it, since the decisions read a role's step, never its name.
+  - 2026-12-16 (#219): the skill's rule, as the issue words it: skip the
+    filing only when every part of every sign-off says "Nothing."; in doubt
+    it runs. Ruled out: a skip decided at the start of the issue, before
+    there are sign-offs to read.
+- For `librarian.md` (#273):
+  - 2026-12-16 (#219): in a led team the librarian reads the taskmaster's
+    answers, the message files in the messages folder, through one more
+    value, `{{answers}}`, worded by `answersSentence` with or without a
+    lead, as `{{whoAnswers}}` is. Ruled out: a condition in the role file,
+    which its format does not have.
 - For `round-limit.md` (#270):
   - 2026-12-15 (#212): after a planning round the taskmaster began, every
     agent at build that was started before the round began reads the issue
@@ -123,6 +151,11 @@ writes what the app does into the design section it belongs to.
     with no role is left out anyway, and without this a led team in a
     project with the planner off could never reach its worker. Ruled out:
     #208's rule, which refused the skip too.
+  - 2026-12-16 (#219): the after step can be skipped, and a start and a
+    skip of it are checked by three rules of their own. An agent at `after`
+    with a session counts as started, so a start no longer brings a
+    librarian back, as under #208. Ruled out: keeping that bring-back, since
+    the issue checks starts and skips by the same rules.
 - For `agents-pane.md` (#275):
   - 2026-12-15 (#211): every team's block lists its agents in the order of
     the path, by step (`inPathOrder` in `src/main/sessions/agents.ts`), not

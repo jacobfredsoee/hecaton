@@ -88,6 +88,11 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
 
 ## Known debt
 
+- 2026-12-16 (#328): step 9 of the taskmaster's brief,
+  `resources/roles/taskmaster.md`, quotes the after step's line with
+  "librarian", but the app words it from the role at `after`
+  (`afterStepLine` in `src/main/roles/builtin.ts`). It matters only once
+  projects have roles of their own (#222).
 - 2026-12-15 (#321): step 7 of the worker's brief,
   `resources/roles/worker.md`, quotes only the round-limit form of the
   planner's line, with the latest review. The form without it, which the

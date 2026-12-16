@@ -74,7 +74,8 @@ section 12, until #271 moves them here.
   why, and since when nobody acted.
 - `gates` are the gates the project has on, in the merge view's order, or
   `null` before they are read. `hold` is the after step that holds the merge
-  (#217). `checks` and `conflicts` are `null` until read.
+  (#217), or in a led team the wait for the taskmaster's decision about it
+  (#219). `checks` and `conflicts` are `null` until read.
 - `events` is the team's whole timeline.
 
 **When it is written.** The reconciler writes it in each run, for each team

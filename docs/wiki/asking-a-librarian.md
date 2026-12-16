@@ -21,7 +21,7 @@ the questions stand meanwhile is on [[questions]] and [[question-wait]].
 What the app does and what you see, with the refusals and the brief, are in
 [`docs/design.md`](../design.md): "A question for a librarian" in section 11
 until #270 moves it, the request command in section 12 until #271, the
-taskmaster's steps 8 and 9 and the question librarian's brief in section 13
+taskmaster's steps 8 and 10 and the question librarian's brief in section 13
 until #272 and #273, and the Questions list in section 16 until #275. This
 page is the code.
 
@@ -60,7 +60,7 @@ page is the code.
   `parseRequestArgs` ([[agent-commands]]).
 - `src/main/pairs/describe.ts`: `agentText` shows the request as "asked a
   librarian a question", and `appText` the stop as "Stopped librarian-q1".
-- `resources/roles/taskmaster.md`, steps 6, 8 and 9, and
+- `resources/roles/taskmaster.md`, steps 6, 8 and 10, and
   `resources/skills/leading-an-issue/SKILL.md`, "Questions from your team".
 - Tests: `src/main/pairs/librarian.test.ts`, the #220 cases in
   `requests.test.ts`, `questions.test.ts`, `messages.test.ts`,
@@ -143,8 +143,11 @@ no step. So it takes no turn in the team's checkout (`inTurns` in
 `decideTeam`), is handed no push, verdict or fix, is asked for no sign-off
 and is not counted among the roles that sign off, is left out of
 `updateStuck`'s check that every agent is idle, and is listed last under the
-issue (`inPathOrder`). A report only a step may make, such as `filing`, is
-rejected from it.
+issue (`inPathOrder`). The after step's code (#219), `mergeHold` in
+`hold.ts`, `afterStepCall` and the after step's request rules, reads agents
+by step, so it never takes a question librarian for the librarian at the
+after step. A report only a step may make, such as `filing`, is rejected
+from it.
 
 **Restart.** A question librarian whose session was removed starts again
 through `startQuestionLibrarian`, with its question brief and first prompt,

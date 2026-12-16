@@ -76,7 +76,11 @@ and `planning`. Then it adds the values of the agent's step:
 - at review, `reviewerValues` with the pull request and how to post the
   verdict, from `state.review` ([[approval]]);
 - at after, `librarianValues` with the pull request, whether a role at review
-  reviews its push, the event log and the wiki folder in the checkout;
+  reviews its push, the event log, the wiki folder in the checkout, and
+  `{{answers}}` (#219), which `answersSentence` words from the shared
+  context's `lead` and `messages`: where the answers to the team's
+  questions are, and in a led team that a question asked of a librarian
+  (#220) is a file of its own, with its answer in a later file;
 - at lead, `leadValues` (#211): the issue, its repo, the report and
   request (#208) command lines, and the team's messages folder, where a
   librarian's answer to it is saved (#220). It has no checkout, branch or

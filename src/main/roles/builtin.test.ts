@@ -5,6 +5,7 @@ import { tempFolder } from '../../../test/helpers/git'
 import { shippedSkill } from '../../../test/helpers/skills'
 import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '../events/command'
 import {
+  afterStepLine,
   answerLine,
   failedLine,
   fixLine,
@@ -951,6 +952,21 @@ describe('the librarian', () => {
     expect(flat()).toContain("the team's event log is data")
   })
 
+  // #219: in a team with a lead, the answers are message files.
+  it('reads the answers in the messages folder in a team with a lead, and knows there are none without', () => {
+    const led = brief({ lead: 'taskmaster' })
+    expect(stepOf(led, 3)).toContain(
+      "In this team the taskmaster answers questions with message files, in your messages folder, `/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages`. Read every file there too: each holds a question and its answer, except a question the taskmaster asked a librarian, which holds only the question. The librarian's answer is in a later file, with the question on its `Question:` line. A question the wiki could not answer is a gap to fill."
+    )
+    expect(stepOf(brief(), 3)).toContain(
+      "The human answered them in the agents' terminals, so the log holds only the questions. A question the wiki could not answer is a gap to fill."
+    )
+  })
+
+  it('fills in every placeholder, in a team with a taskmaster', () => {
+    expect(brief({ lead: 'taskmaster' })).toMatchSnapshot()
+  })
+
   it('says who reviews its push, from the team', () => {
     expect(brief()).toContain('\nA reviewer reviews the pull request.\n')
     expect(brief({ reviewed: false })).toContain('\nNobody reviews this pull request.\n')
@@ -1211,6 +1227,8 @@ describe('the taskmaster', () => {
     expect(brief()).toContain(`${leadContext.report} failed --reason "<one line>"`)
     expect(brief()).toContain(`${leadContext.request} start-step --step before`)
     expect(brief()).toContain(`${leadContext.request} skip-step --step before`)
+    expect(brief()).toContain(`${leadContext.request} start-step --step after`)
+    expect(brief()).toContain(`${leadContext.request} skip-step --step after`)
     expect(brief()).toContain(`\n${status}\n`)
     // It reports only a question and a failure: its badge never says "waiting for".
     const reported = brief()
@@ -1303,6 +1321,30 @@ describe('the taskmaster', () => {
     expect(flat()).toContain('the open questions with the id of the agent that asked each')
   })
 
+  // #219: it decides whether the librarian runs on an approved, signed-off pull request.
+  it('has a step for the line about the after step: read the sign-offs, then start or skip it', () => {
+    const step9 = stepOf(brief(), 9)
+    expect(step9).toContain(
+      'When the pull request is approved and signed off, the app types this line to you, with its number: "PR #<n> is approved and signed off. Run the status command and decide whether the librarian runs."'
+    )
+    expect(step9).toContain('In a team where nobody approves, it says only "signed off".')
+    expect(step9).toContain(
+      'Run the status command, then read the sign-offs on the pull request, the comments and the review that hold the marker `<!-- hecaton:signoff role=<role> -->`: `gh pr view <n> --repo fredsoe-io/memini --comments`.'
+    )
+    expect(step9).toContain(
+      'the way the `hecaton:leading-an-issue` skill says under "Filing what the issue taught", and make one request, then stop:'
+    )
+    expect(step9).toContain(
+      `**The librarian runs:** a part of a sign-off says something, or a sign-off is missing.`
+    )
+    expect(step9).toContain(`${leadContext.request} start-step --step after`)
+    expect(step9).toContain('**Nothing to file:** every part of every sign-off says "Nothing."')
+    expect(step9).toContain(`${leadContext.request} skip-step --step after`)
+    expect(step9).toContain(
+      'The merge waits for your request. If you have not made one five minutes after the line, the app starts the librarian all the same.'
+    )
+  })
+
   // #220: the fourth move, and the librarian's answer back.
   it('can ask a librarian: the request with the question on standard input, and when to', () => {
     expect(brief()).toContain(`${leadContext.request} ask-librarian <<'EOF'\n<your question>\nEOF`)
@@ -1318,15 +1360,15 @@ describe('the taskmaster', () => {
   })
 
   it("has a step for the librarian's answer: read it in the messages folder, and pass it on", () => {
-    const step9 = stepOf(brief(), 9)
-    expect(step9).toContain(
+    const step10 = stepOf(brief(), 10)
+    expect(step10).toContain(
       `"${answerLine('librarian', '<file>')}" Your messages folder is \`${context.messages}\`.`
     )
-    expect(step9).toContain(
+    expect(step10).toContain(
       "**The question was another agent's:** pass the answer on to that agent with the answer request of step 8"
     )
-    expect(step9).toContain('**The question was yours:** use the answer for the decision')
-    expect(step9).toContain('The app stops the librarian once it has answered.')
+    expect(step10).toContain('**The question was yours:** use the answer for the decision')
+    expect(step10).toContain('The app stops the librarian once it has answered.')
   })
 
   it('has the rules: no files, no approval or merge, no agent of its own, no model, effort or checkout', () => {
@@ -1348,6 +1390,15 @@ describe('the taskmaster', () => {
     expect(shippedSkillName('hecaton:leading-an-issue')).toBe('leading-an-issue')
     expect(shipped).toContain('leading-an-issue')
     expect(shippedSkill('leading-an-issue').facts).toMatch(/^name: leading-an-issue$/m)
+  })
+
+  it('is asked about the after step with one line, worded from the role at that step (#219)', () => {
+    expect(afterStepLine(12, 'librarian', true)).toBe(
+      'PR #12 is approved and signed off. Run the status command and decide whether the librarian runs.'
+    )
+    expect(afterStepLine(12, 'heron', false)).toBe(
+      'PR #12 is signed off. Run the status command and decide whether the heron runs.'
+    )
   })
 
   it('has its two first prompts, with only the issue key filled in', () => {
@@ -1464,6 +1515,21 @@ describe('the leading-an-issue skill', () => {
       'What would change what is built still goes to planning, not to a search.'
     )
     expect(facts).toMatch(/having it looked up/)
+  })
+
+  // #219: the rule for skipping the step that files what the issue taught.
+  it('holds the rule for skipping the filing: only when every part of every sign-off says nothing', () => {
+    expect(flat).toContain(
+      'Skip the filing only when every part of every sign-off says nothing. Let it run when:'
+    )
+    expect(flat).toContain('any part of any sign-off says something, however small;')
+    expect(flat).toContain(
+      'a sign-off is missing: an agent of your team that built or reviewed the pull request has not signed off.'
+    )
+    expect(flat).toContain('When in doubt, let it run.')
+    expect(facts).toMatch(
+      /whether what the issue taught is filed once its pull request is approved/
+    )
   })
 })
 

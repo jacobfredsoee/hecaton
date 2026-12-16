@@ -1,6 +1,6 @@
 ---
 title: An agent's session state
-summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, and which decision reads which state.
+summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 updated: 2026-12-16
 ---
 
@@ -41,9 +41,13 @@ moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
 - `src/main/pairs/requests.ts`: `atWork`, the request command's check.
 - `src/main/pairs/lead.ts`: `decideSilentLead`, a lead that sits idle
   without deciding (#212), and `silentSince`, whether a lead's session has
-  sat idle for the wait, which it shares with `teamQuestions`.
-- `src/main/pairs/questions.ts`: `teamQuestions` and its `leadGone`, whether
-  the lead can take a question (#213, [[question-wait]]).
+  sat idle for the wait, which it shares with `teamQuestions` and
+  `afterStepCall`.
+- `src/main/pairs/questions.ts`: `teamQuestions` and `leadGone`, whether
+  the lead can take a question (#213, [[question-wait]]) or decide about the
+  after step (#219).
+- `src/main/pairs/after.ts`: `afterStepCall`, what a led team does with its
+  due after step (#219, design section 11, "Built for teams").
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
   `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
   `updateStuck` has an at-work check of its own. Clarify and clean-up get a
@@ -72,7 +76,7 @@ grace counts as gone. Both builders fall back to the team record's
 | `decideTeam`, its hand-offs (`team.ts`) | the hand-off waits | gone: the pair needs you, the hand-off cannot be delivered |
 | `decidePlanning` (`planning.ts`) | `wait` | `gone`: the planning round needs you, and Restart brings the agent back |
 | `atWork` (`requests.ts`) | at work: the request is refused | not at work: the agent can be brought back |
-| `leadGone` in `teamQuestions` (`questions.ts`), for the lead | a question stays with the lead | the lead cannot act: its questions come to you at once (#213) |
+| `leadGone` (`questions.ts`), for the lead, in `teamQuestions` and `afterStepCall` | a question stays with the lead, and a due after step waits for it | the lead cannot act: its questions come to you at once (#213), and the after step runs at once (#219) |
 
 Each of these five asks `pastGrace`. `atWork` asks the other way round:
 `!pastGrace(...)`.
@@ -95,13 +99,15 @@ librarian that failed ([[asking-a-librarian]]).
   every other agent, before a fix, the after step or the docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work
   nor idle, so a team with one is not stuck.
-- `silentSince` (`lead.ts`), for `decideSilentLead` (#212) and a
-  question's wait in `teamQuestions`, the lead's (#213) and a question
-  librarian's (#220, [[question-wait]]), counts only a listed session whose
-  status is `idle` as silent, and none before the session list has loaded.
-  An unlisted lead is not silent, in the grace or past it: past it, it is
-  gone, and needs you as any agent, and `leadGone` sends its questions to
-  you.
+- `silentSince` (`lead.ts`), for `decideSilentLead` (#212), a question's
+  wait in `teamQuestions`, the lead's (#213) and a question librarian's
+  (#220, [[question-wait]]), and the after step's wait in `afterStepCall`
+  (#219), counts only a listed session whose status is `idle` as silent,
+  and none before the session list has loaded. An unlisted lead is not
+  silent, in the grace or past it: past it, it is gone, and needs you as any
+  agent, `leadGone` sends its questions to you, and the after step runs. So
+  the five minutes are not "at most": a lead at work or on a permission
+  prompt holds each of its three waits for as long as it is busy.
 - Clarify and clean-up call a session that is not listed `gone`, and only
   stop the sessions that are `running`.
 - `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the
@@ -144,6 +150,18 @@ librarian that failed ([[asking-a-librarian]]).
 
 ## Known debt
 
+- 2026-12-16 (#328): two copies of "the lead's latest accepted line", in
+  `decideSilentLead` (`src/main/pairs/lead.ts`) and `afterStepCall`
+  (`src/main/pairs/after.ts`).
+- 2026-12-16 (#328): two copies of "the lead cannot act: its latest line is
+  `failed`, or `leadGone`", in `teamQuestions` (`src/main/pairs/questions.ts`)
+  and `afterStepCall`. Two copies of handing a session as `unknown` until
+  the session list has loaded, in `decideTeam` (`src/main/pairs/team.ts`,
+  for `teamQuestions`) and `afterStepCall`.
+- 2026-12-16 (#328): the opening comment of `src/main/pairs/lead.ts` says the
+  decision at the start is the one place a led team still waits for its
+  lead, and the comment on `SILENT_AFTER_MS` names only the start and a
+  question's line. Since #219 the after step's line is a third wait.
 - 2026-12-16 (#324): `src/main/pairs/describe.ts` and
   `src/main/pairs/questions.ts` import each other: `describePair` calls
   `teamQuestions`, and `leadGone` calls `pastGrace`. It works because both

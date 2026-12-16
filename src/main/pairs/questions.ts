@@ -252,11 +252,11 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
 }
 
 /**
- * Whether the lead's session cannot take a question: never started,
- * stopped, or missing from the list past the grace. Not while the list has
- * not loaded.
+ * Whether the lead's session cannot take a question, or decide about the
+ * after step (#219): never started, stopped, or missing from the list past
+ * the grace. Not while the list has not loaded.
  */
-function leadGone(lead: QuestionAgent, now: number): boolean {
+export function leadGone(lead: QuestionAgent, now: number): boolean {
   const { session } = lead
   if (session === 'unknown') return false
   if (session === null) return true

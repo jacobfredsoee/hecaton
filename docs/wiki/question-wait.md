@@ -21,7 +21,8 @@ its start with no answer, with "The librarian did not answer." (#220).
 - `src/main/pairs/questions.ts`: the loop after the walk in `teamQuestions`,
   `QuestionEntry.waitOn` and `leadGone`.
 - `src/main/pairs/lead.ts`: `silentSince` and `SILENT_AFTER_MS`, shared with
-  `decideSilentLead` ([[agent-session-state]]).
+  `decideSilentLead` and the after step's `afterStepCall` (#219,
+  [[agent-session-state]]).
 - `src/main/pairs/team.ts`: `decideTeam` names each hand-off by its
   `source`, which `waitOn` holds.
 - `src/main/pairs/service.ts`, on `PairService`: `noteQuestions` and

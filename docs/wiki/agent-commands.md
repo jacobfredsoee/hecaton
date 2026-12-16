@@ -1,6 +1,6 @@
 ---
 title: Agent commands
-summary: The commands an agent or a chat runs, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
+summary: The commands an agent or a chat runs, where the rules of a request are, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 updated: 2026-12-16
 ---
 
@@ -11,18 +11,26 @@ These are the agent commands ([[glossary]]):
 
 - the report command, `hecaton-report`: appends a report to the team's event
   log;
-- the request command, `hecaton-request` (#208): asks the app to start or skip
-  a step, to give another agent its answer (#209), or to ask a librarian a
-  question (`ask-librarian`, #220, [[asking-a-librarian]]), then waits for
-  the app's answer. An answer and a question come on standard input, checked
-  by one function, `answerTextProblem(text, what)` in `src/shared/events.ts`;
+- the request command, `hecaton-request` (#208): asks the app to start a
+  step or skip one (the before step, or the after step once the pull
+  request is approved and signed off, #219), to give another agent its
+  answer (#209), or to ask a librarian a question (`ask-librarian`, #220,
+  [[asking-a-librarian]]), then waits for the app's answer. An answer and a
+  question come on standard input, checked by one function,
+  `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
   stands, from the team's status file ([[status-command]]);
 - the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
 
 What each one does, its flags and the lines it writes are in section 12 of
 [`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
-#271 moves it here. The status line command, `statusline.cjs`, is built with
+#271 moves it here. The rules by which the app accepts or refuses a request,
+in order with their reasons, are under "Requests", "Answers" and "A
+question for a librarian" in [section 11](../design.md#11-pair-lifecycle)
+until #270 moves them, and are
+decided by `decideRequests` in `src/main/pairs/requests.ts`.
+
+The status line command, `statusline.cjs`, is built with
 them but is not an agent command: Claude Code runs it, see
 [[claude-code-status-line]].
 
