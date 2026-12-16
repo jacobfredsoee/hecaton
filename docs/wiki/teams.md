@@ -11,10 +11,12 @@ the team's assignment (decision 23, see [[decisions]]) and on the facts of
 its roles, never on a role's name ([[reconciler]]). Which roles take part
 comes from the loaded roles and the project's role switches (#198,
 [[project-settings]]). A new project has every built-in role on (#326), so
-its team is led by the taskmaster, with the planner, the worker, the
-reviewer and the librarian: see [[led-teams]]. A project added before #326
-keeps the team it had: the worker and the reviewer, the worker alone with
-the reviewer switched off, and the librarian after them when it is on.
+its team is the taskmaster, which leads it, the worker, the reviewer and
+the librarian. The planner joins only when the taskmaster has the issue
+planned first or sends it back to planning ([[led-teams]]), or at the round
+limit ([[reconciler]]). A project added before #326 keeps the team it had:
+the worker and the reviewer, the worker alone with the reviewer switched
+off, and the librarian after them when it is on.
 **Clarify** starts a team of its own: one planner that clarifies the issue
 with you (#206).
 
