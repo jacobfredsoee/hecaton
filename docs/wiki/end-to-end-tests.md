@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, which spec covers what, and where the helpers the specs share are.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, and which spec covers what.
 updated: 2026-12-16
 ---
 
@@ -20,20 +20,10 @@ a project to a cleaned-up merge.
   `npm run e2e` builds the app first, then runs them.
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through, and
   which removes what it made once the app closes.
-- `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
-  pair tests. The repo names GitHub as its origin but fetches from a local
-  bare repository, so the app runs real git with no network. The file also
-  holds most of the helpers that only the specs share: `addProject` and
-  `newChat`, finders such as `agentBar`, `item`, `teamBlock` and `gate`, and
-  the measuring helpers ([[measuring-the-window]]). A spec imports a helper
-  from here instead of writing its own copy (#314).
-- `e2e/fix-setup.ts`: a pair whose pull request's head, checks, conflict and
-  default branch run the test sets (#88), and `script`, which writes the fake
-  `claude`'s script from `Step`s. A step can play the taskmaster and make
-  requests, an answer with its text on standard input among them (#213). A
-  spec uses `script` instead of writing a copy of its own.
-- `e2e/colours.ts`: the window's colours as tests read them, and View >
-  Appearance as tests choose it.
+- `e2e/pair-setup.ts`, `e2e/fix-setup.ts` and `e2e/colours.ts`: the helpers
+  the specs share, such as `setup`, `script` and `typedByRole`
+  ([[end-to-end-helpers]]). A spec imports a helper from there instead of
+  writing its own copy.
 - `test/fakes/fake-program.cjs`: what the fake programs do, with the
   scenario folder and the script that plays the agents described at its top.
 - `test/fakes/shell/fake-login-shell.sh`: the login shell a launched app
@@ -113,7 +103,9 @@ chat has the role `chat`, and a step can have it name itself with the real
 chat-name command from its brief (#144). Steps that match the same typed
 text run in order, the first not yet run first, so a role can act
 differently on the same line the second time; the steps that ran are kept
-in `claude-script-done.json`.
+in `claude-script-done.json`. A spec writes the script with `script`, and
+reads what the app typed into which role with `typedByRole`
+([[end-to-end-helpers]]).
 
 **Which spec covers what.** `e2e/` has a spec for each part of the app. These
 cover the flow and the cases a unit test cannot show:
@@ -184,19 +176,6 @@ How the window should look, which these specs check, is in
 - 2026-12-16 (#328): the taskmaster's five minutes at the after step are not
   shortened by `HECATON_E2E_STUCK_MS`: `decideTeam` calls `afterStepCall`
   with no `waitMs`. No end-to-end test waits for them.
-- 2026-12-15 (#321): `appLines` in `e2e/taskmaster.spec.ts` is another copy
-  of the typed lines by role of `e2e/round-limit.spec.ts`. Filed as #320,
-  labelled `tech-debt`.
-- 2026-12-16 (#332): `typedByApp`, the lines the app typed less your own,
-  is written in both `e2e/questions.spec.ts` and `e2e/ask-librarian.spec.ts`.
-  Two copies, fine for now. The spec's reader of `claude-requests.jsonl` is
-  one of the four that #331 makes one.
-- 2026-12-16 (#324): `e2e/questions.spec.ts` adds a third recorder of the
-  notifications and the Dock badge, with `e2e/needs.spec.ts` and
-  `e2e/flow.spec.ts` (#322), and one more helper that switches a role on in
-  the project settings, with `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`,
-  `e2e/clarify.spec.ts` and `e2e/taskmaster.spec.ts` (#323). Both are filed,
-  labelled `tech-debt`.
 - 2026-12-16 (#329): in `e2e/scrollbar.spec.ts`, the comment above the chat
   test says every chat prints more lines than fit "as Claude Code draws its
   conversation". A real session draws on the alternate screen instead

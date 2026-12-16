@@ -47,8 +47,9 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   that left one ([[test-folders]]).
 - `e2e/`: the Playwright tests ([[end-to-end-tests]]). The helpers that only
   they share are in `e2e/` too, most of them in `e2e/pair-setup.ts`, the rest
-  in `launch.ts`, `fix-setup.ts` and `colours.ts`. The specs take the fakes
-  and the git helpers from `test/helpers/`, as the unit tests do.
+  in `launch.ts`, `fix-setup.ts` and `colours.ts` ([[end-to-end-helpers]]).
+  The specs take the fakes and the git helpers from `test/helpers/`, as the
+  unit tests do.
 - `.github/workflows/ci.yml`: runs only when started by hand (#158).
 
 ## How it works

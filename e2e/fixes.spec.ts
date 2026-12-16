@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
-import { github, script, SHA1, SHA2, wikiConflict } from './fix-setup'
+import { github, script, SHA1, SHA2, typedByRole, wikiConflict } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
 
@@ -52,7 +52,7 @@ test('failed checks after an approval: the worker is told, fixes, and the review
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const lines = () => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line])
+    const lines = () => typedByRole(scenario)
     await expect
       .poll(lines, SLOW)
       .toContainEqual(['worker', 'Checks failed on PR #12. Read them and fix.'])
@@ -118,7 +118,7 @@ test("a conflict in a wiki page after the librarian's push: the docs line goes t
     await expect(pair.getByRole('button', { name: /^Librarian/ })).toBeVisible(SLOW)
     scenario.setRules('gh', github({ head, checks: 'pass', main: 'success', conflicting: true }))
 
-    const lines = () => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line])
+    const lines = () => typedByRole(scenario)
     await expect.poll(lines, SLOW).toEqual([
       ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'],
       ['reviewer', 'The librarian pushed new commits to PR #12. Review the new head.'],
