@@ -149,6 +149,12 @@ How the window should look, which these specs check, is in
   `npx playwright test` tests whatever was built last, so build first.
 - A test must not depend on the window's size, which is not the same on
   every Mac: see [[measuring-the-window]].
+- The fake `claude`'s `attach` prints plain lines on the normal screen. It
+  never switches to the alternate screen, as the real `claude attach` does
+  ([[claude-code-terminal]]). So a session's terminal in a test has a
+  scrollback and a scrollbar that a real session's terminal does not, and no
+  spec shows a terminal on the alternate screen. The chat in
+  `scrollbar.spec.ts` passes for that reason.
 
 ## Known debt
 
@@ -161,3 +167,8 @@ How the window should look, which these specs check, is in
   the project settings, with `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`,
   `e2e/clarify.spec.ts` and `e2e/taskmaster.spec.ts` (#323). Both are filed,
   labelled `tech-debt`.
+- 2026-12-16 (#329): in `e2e/scrollbar.spec.ts`, the comment above the chat
+  test says every chat prints more lines than fit "as Claude Code draws its
+  conversation". A real session draws on the alternate screen instead
+  ([[claude-code-terminal]]). The test is still right about output on the
+  normal screen. Only the reason in the comment is out of date.

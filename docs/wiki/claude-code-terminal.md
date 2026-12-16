@@ -54,7 +54,7 @@ stopped and removed:
 - `claude attach <id>` switches to the alternate screen (`ESC [?1049h`), turns
   on mouse reports (`?1000h`, `?1002h`, `?1003h` and `?1006h`) and turns on
   bracketed paste (`?2004h`). (2.1.345, 2026-12-16, #327)
-- So a session's terminal shows Claude Code's own full-screen view. The
+- A session's terminal shows Claude Code's own full-screen view. The
   alternate screen has no scrollback, so xterm draws no scrollbar, and the
   mouse wheel goes to Claude Code, which scrolls its own view. (2.1.345,
   2026-12-16, #327)
@@ -133,4 +133,7 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#329): no one has checked whether the interactive `claude`, which
+  the app runs to ask you to trust a folder, also draws on the alternate
+  screen on 2.1.345. If it does, "The mouse wheel scrolls back through earlier
+  output" (2.1.332) under "The screen and typing" is out of date.
