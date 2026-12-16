@@ -25,7 +25,9 @@ pre-PR checks are in [[testing]].
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
   - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,
-    for temporary git repositories.
+    for temporary git repositories. `tempFolder(prefix)` is also how any
+    test makes a temporary folder, with a `hecaton-` prefix, and removes it
+    with its `cleanup()` ([[test-folders]]).
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it.
   - `issues.ts`: `rowPair(fields)`, the row's view of a pair
