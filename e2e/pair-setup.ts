@@ -3,7 +3,7 @@
 // runs real git with no network.
 
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseRoleFile } from '../src/main/roles/format'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
@@ -54,10 +54,18 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
   return { base, work: origin.work, origin: origin.origin, scenario }
 }
 
+/**
+ * Adds a base folder as a project through Add project. Its team is the worker
+ * and the reviewer, as a new project's was before #326: once it is the
+ * selected tab, the other built-in roles are switched off in its settings, so
+ * a spec switches on only the roles it tests. With `fullSuite` it keeps the
+ * switches a new project starts with: every built-in role on.
+ */
 export async function addProject(
   app: ElectronApplication,
   page: Page,
-  folder: string
+  folder: string,
+  { fullSuite = false }: { fullSuite?: boolean } = {}
 ): Promise<void> {
   await app.evaluate(({ dialog }, picked) => {
     dialog.showOpenDialog = (async () => ({
@@ -66,6 +74,19 @@ export async function addProject(
     })) as typeof dialog.showOpenDialog
   }, folder)
   await page.getByRole('button', { name: 'Add project' }).click()
+  if (fullSuite) return
+  // A tab's title is its project's base folder, as the app keeps it: the real path.
+  await expect(
+    page.getByRole('tablist', { name: 'Projects' }).getByRole('tab', { selected: true })
+  ).toHaveAttribute('title', realpathSync(folder))
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: 'Project settings' })
+  const roles = settings.getByRole('group', { name: 'Roles' })
+  for (const name of ['Taskmaster', 'Planner', 'Librarian']) {
+    await roles.getByRole('switch', { name }).uncheck()
+  }
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(settings).toHaveCount(0)
 }
 
 /** Switches the Librarian on in the project's settings (#217). */

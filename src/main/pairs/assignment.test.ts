@@ -59,13 +59,16 @@ describe('teamRoles (#198)', () => {
     ]
     const on = { lookout: true, 'planner-ish': true }
     expect(names(teamRoles(made, on))).toEqual(['lookout', 'zebra', 'aardvark'])
-    expect(names(teamRoles(made, { 'planner-ish': true }))).toEqual(['zebra', 'aardvark'])
+    expect(names(teamRoles(made, { lookout: false, 'planner-ish': true }))).toEqual([
+      'zebra',
+      'aardvark'
+    ])
   })
 
   it('takes a role at after that is on, last (#217)', () => {
     const made = [role('archivist', { step: 'after' }), ...roles]
     expect(names(teamRoles(made, { archivist: true }))).toEqual(['zebra', 'aardvark', 'archivist'])
-    expect(names(teamRoles(made, {}))).toEqual(['zebra', 'aardvark'])
+    expect(names(teamRoles(made, { archivist: false }))).toEqual(['zebra', 'aardvark'])
     expect(names(teamRoles(made, { archivist: true, aardvark: false }))).toEqual([
       'zebra',
       'archivist'
@@ -228,7 +231,7 @@ describe('startingRoles (#198)', () => {
     // Switched off, Start starts the roles at build, as before.
     const off = defaultAssignment({
       roles: made,
-      rolesOn: {},
+      rolesOn: { lookout: false },
       firstPairUsesMainCheckout: false,
       mainCheckoutInUse: false
     })
@@ -301,8 +304,11 @@ describe('clarifyRole (#206)', () => {
     expect(clarifyRole([...roles, asker], { heron: true })?.name).toBe('heron')
   })
 
-  it('is none while the role at before is off, as a role of the project is by default', () => {
-    expect(clarifyRole([...roles, asker], {})).toBeNull()
+  it('is the built-in role at before with nothing saved, as it is on by default (#326)', () => {
+    expect(clarifyRole([...roles, asker], {})?.name).toBe('heron')
+  })
+
+  it('is none while the role at before is switched off', () => {
     expect(clarifyRole([...roles, asker], { heron: false })).toBeNull()
   })
 
@@ -339,7 +345,7 @@ describe('clarifyAssignment (#206)', () => {
   })
 
   it('is none when the project has no role at before on', () => {
-    expect(clarifyAssignment({ roles: [...roles, asker], rolesOn: {} })).toBeNull()
+    expect(clarifyAssignment({ roles: [...roles, asker], rolesOn: { heron: false } })).toBeNull()
   })
 })
 
@@ -360,8 +366,8 @@ describe('stepRole (#208)', () => {
   })
 
   it('is none at a step whose role is off', () => {
-    expect(stepRole(made, {}, 'before')).toBeNull()
-    expect(stepRole(made, {}, 'after')).toBeNull()
+    expect(stepRole(made, { 'planner-ish': false }, 'before')).toBeNull()
+    expect(stepRole(made, { archivist: false }, 'after')).toBeNull()
     expect(stepRole(made, { aardvark: false }, 'review')).toBeNull()
   })
 })

@@ -459,7 +459,7 @@ You do the ${name} work for {{project}} in {{baseFolder}}. The repos: {{repos}}.
 `
 }
 
-test('shows Worker and Reviewer after Generalist in a new project, and starts one with one click (#201)', async () => {
+test('shows Worker and Reviewer after Generalist in a project with those two on, and starts one with one click (#201)', async () => {
   // Two projects, five agents and a restart.
   test.setTimeout(120_000)
   const one = tempFolder('hecaton-bar-roles-')

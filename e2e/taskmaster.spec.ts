@@ -7,7 +7,8 @@
 // and a taskmaster that makes no request needs you. #219: with the librarian
 // on, an approved and signed-off pull request is put to the taskmaster, which
 // skips the after step, and the pull request merges, or starts it, and the
-// librarian files. The fake `claude` plays every role, and runs the real
+// librarian files. #326: a new project has the taskmaster on, so its team on
+// Start begins with it. The fake `claude` plays every role, and runs the real
 // request command from the taskmaster's brief; the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
@@ -78,6 +79,34 @@ const TO_APPROVAL: Step[] = [
   },
   { role: 'worker', on: 'posted a verdict', reports: [] }
 ]
+
+test("a new project's team begins with the taskmaster alone on Start (#326)", async () => {
+  test.setTimeout(60_000)
+  const { base, work, scenario } = setup()
+  try {
+    script(scenario, [{ role: 'taskmaster', on: 'start', reports: [] }])
+    const { app, page } = await launchApp({ scenario })
+    // As added, with no switch changed: every built-in role is on.
+    await addProject(app, page, work, { fullSuite: true })
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    const team = teamBlock(page, 3)
+    const taskmaster = team.getByRole('button', { name: /^Taskmaster/ })
+    await expect(taskmaster).toBeVisible(SLOW)
+    await taskmaster.click()
+    await expect(teamStrip(page).locator('.pair-phase')).toHaveText('#3: deciding', SLOW)
+    expect(scenario.sessions().map((session) => session.name)).toEqual([
+      'hecaton-work-3-taskmaster'
+    ])
+    await expect(
+      team.getByRole('button', { name: /^(Planner|Worker|Reviewer|Librarian)/ })
+    ).toHaveCount(0)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
 
 test('the taskmaster skips planning: the strip says deciding until it does, then the worker builds and it merges', async () => {
   test.setTimeout(120_000)

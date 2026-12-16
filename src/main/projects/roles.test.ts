@@ -7,6 +7,8 @@ import {
   ownSkills,
   projectRoles,
   roleIsOn,
+  roleOnByDefault,
+  withSwitchesBefore326,
   type LibraryRole
 } from './roles'
 
@@ -50,11 +52,11 @@ describe('projectRoles', () => {
     ])
   })
 
-  it('has the built-in roles at the other steps off by default', () => {
+  it('has the built-in roles at the other steps on by default too: the full suite (#326)', () => {
     expect(summary([planner, taskmaster, librarian])).toEqual([
-      { name: 'taskmaster', on: false, locked: null },
-      { name: 'planner', on: false, locked: null },
-      { name: 'librarian', on: false, locked: null }
+      { name: 'taskmaster', on: true, locked: null },
+      { name: 'planner', on: true, locked: null },
+      { name: 'librarian', on: true, locked: null }
     ])
   })
 
@@ -104,12 +106,12 @@ describe('projectRoles', () => {
       role({ name: 'helper', title: 'Helper', source: 'built-in' })
     ]
     expect(summary(made)).toEqual([
-      { name: 'lookout', on: false, locked: null },
-      { name: 'scout', on: false, locked: null },
+      { name: 'lookout', on: true, locked: null },
+      { name: 'scout', on: true, locked: null },
       { name: 'zebra', on: true, locked: ALWAYS_ON },
       { name: 'aardvark', on: true, locked: null },
-      { name: 'archivist', on: false, locked: null },
-      { name: 'helper', on: false, locked: null }
+      { name: 'archivist', on: true, locked: null },
+      { name: 'helper', on: true, locked: null }
     ])
   })
 
@@ -143,7 +145,7 @@ describe('projectRoles', () => {
     ])
     // A new file of yours and a built-in role from a later issue.
     expect(summary([worker, reviewer, researcher, scribe, planner], rolesOn)).toEqual([
-      { name: 'planner', on: false, locked: null },
+      { name: 'planner', on: true, locked: null },
       { name: 'worker', on: true, locked: ALWAYS_ON },
       { name: 'reviewer', on: true, locked: null },
       { name: 'scribe', on: false, locked: null },
@@ -182,6 +184,79 @@ describe('projectRoles', () => {
   })
 })
 
+describe('roleOnByDefault (#326)', () => {
+  it('is on for a built-in role at every step, and with no step', () => {
+    // Made-up names, so nothing passes by being called after a built-in role.
+    for (const step of ['lead', 'before', 'build', 'review', 'after', null] as const) {
+      expect(roleOnByDefault({ name: 'heron', step, source: 'built-in' })).toBe(true)
+    }
+  })
+
+  it('is off for a role of yours, also one named like a built-in role', () => {
+    expect(roleOnByDefault({ name: 'researcher', step: null, source: 'yours' })).toBe(false)
+    expect(roleOnByDefault({ name: 'worker', step: null, source: 'yours' })).toBe(false)
+  })
+})
+
+describe('withSwitchesBefore326 (#326)', () => {
+  const library = [taskmaster, planner, worker, reviewer, librarian, researcher]
+  const on = (rolesOn: Record<string, boolean>) =>
+    library.map((candidate) => [candidate.name, roleIsOn(candidate, rolesOn)])
+
+  it('writes the switch of each built-in role with nothing saved, as it was by default then', () => {
+    expect(withSwitchesBefore326(library, {})).toEqual({
+      taskmaster: false,
+      planner: false,
+      worker: true,
+      reviewer: true,
+      librarian: false
+    })
+  })
+
+  it('keeps what is saved, also for roles of yours and roles whose file is gone', () => {
+    const rolesOn = { librarian: true, reviewer: false, researcher: true, gone: true }
+    expect(withSwitchesBefore326(library, rolesOn)).toEqual({
+      taskmaster: false,
+      planner: false,
+      worker: true,
+      reviewer: false,
+      librarian: true,
+      researcher: true,
+      gone: true
+    })
+    expect(rolesOn).toEqual({ librarian: true, reviewer: false, researcher: true, gone: true })
+  })
+
+  it('leaves the team the project had: the switches it had then are on, with the default of now', () => {
+    const before = [
+      ['taskmaster', false],
+      ['planner', false],
+      ['worker', true],
+      ['reviewer', true],
+      ['librarian', false],
+      ['researcher', false]
+    ]
+    expect(on(withSwitchesBefore326(library, {}))).toEqual(before)
+    expect(on(withSwitchesBefore326(library, { planner: true, researcher: true }))).toEqual([
+      ['taskmaster', false],
+      ['planner', true],
+      ['worker', true],
+      ['reviewer', true],
+      ['librarian', false],
+      ['researcher', true]
+    ])
+  })
+
+  it('reads the facts, not the names', () => {
+    const made = [
+      role({ name: 'lookout', title: 'Lookout', step: 'lead', source: 'built-in' }),
+      role({ name: 'aardvark', title: 'Aardvark', step: 'review', source: 'built-in' }),
+      role({ name: 'worker', title: 'Worker' })
+    ]
+    expect(withSwitchesBefore326(made, {})).toEqual({ lookout: false, aardvark: true })
+  })
+})
+
 describe('roleIsOn', () => {
   it('agrees with the rows', () => {
     const rolesOn = { researcher: true, reviewer: false }
@@ -204,13 +279,19 @@ describe('barRoles (#201)', () => {
   const names = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean> = {}) =>
     barRoles(roles, rolesOn).map((bar) => bar.name)
 
-  it('has the worker and the reviewer in a new project, the roles that are on by default', () => {
-    expect(names([researcher, reviewer, worker])).toEqual(['worker', 'reviewer'])
+  it('has every built-in role in a new project, the roles that are on by default, and none of yours (#326)', () => {
+    expect(names([researcher, librarian, reviewer, planner, worker, taskmaster])).toEqual([
+      'taskmaster',
+      'planner',
+      'worker',
+      'reviewer',
+      'librarian'
+    ])
   })
 
   it('has only the roles that are on, in the order of the Roles part', () => {
     const library = [scribe, librarian, researcher, reviewer, planner, worker, taskmaster]
-    const rolesOn = { librarian: true, researcher: true, scribe: true, taskmaster: true }
+    const rolesOn = { planner: false, researcher: true, scribe: true, taskmaster: true }
     expect(names(library, rolesOn)).toEqual(
       projectRoles(library, rolesOn)
         .filter((row) => row.on)
