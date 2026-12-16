@@ -140,4 +140,6 @@ code. The checks are the repo's: in this repo `CLAUDE.md`'s "Pre-PR checks"
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#409): step 7 of `resources/roles/worker.md` quotes only the
+  planner's line with the review, while `plannedLine` leaves the review out
+  after a planning round the taskmaster began (Gotchas).

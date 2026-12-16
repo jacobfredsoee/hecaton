@@ -117,4 +117,6 @@ a finding about the wiki and with debt and nits; their dated changes are on
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#409): step 6 of `resources/roles/reviewer.md` quotes only
+  the worker's push, while `handoffLine` names the role that pushed
+  (Gotchas).

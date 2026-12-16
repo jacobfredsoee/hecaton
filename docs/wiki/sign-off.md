@@ -6,9 +6,9 @@ updated: 2026-12-16
 
 ## What it does
 
-In a team with a role at `after`, the librarian, the worker and the reviewer
-end an approved issue with a sign-off on the pull request, and the librarian
-files what they say in the wiki (#215, decision 38, see [[decisions]]). Nits
+In a team with a role at `after` (the librarian), the worker and the
+reviewer end an approved issue with a sign-off on the pull request, and the
+librarian files what they say in the wiki (#215, decision 38, see [[decisions]]). Nits
 and debt go into the wiki as Known debt, not into issues. In a led team the
 taskmaster reads the sign-offs first, to decide whether the librarian runs
 (#219, [[led-teams]]).

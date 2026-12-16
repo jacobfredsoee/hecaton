@@ -119,4 +119,6 @@ reach it.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#409): step 6 of `resources/roles/librarian.md` states the
+  round limit with a fixed sentence, which is wrong with a planner on
+  (Gotchas). The worker's and the reviewer's briefs use `{{roundLimit}}`.
