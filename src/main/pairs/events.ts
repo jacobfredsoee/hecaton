@@ -4,7 +4,7 @@
 import { followEventLog, type TeamAgents, type TeamEvent } from '../events/log'
 import type { AppPaths } from '../platform/paths'
 import type { Step } from '../roles/format'
-import { isActive, type PairRecord } from './record'
+import { agentStep, isActive, type PairRecord } from './record'
 
 export interface PairEventFollowerOptions {
   paths: AppPaths
@@ -52,8 +52,7 @@ export class PairEventFollower {
               {
                 role: agent.role,
                 token: agent.token,
-                // A librarian started for a question is at no step (#220).
-                step: agent.question === undefined ? this.options.step(agent.role) : null
+                step: agentStep(agent, this.options.step)
               }
             ])
           ),

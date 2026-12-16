@@ -26,7 +26,7 @@ import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { TeamStatusWriter } from './pairs/team-status'
 import { clarifyRole, teamApprovers } from './pairs/assignment'
-import { isActive } from './pairs/record'
+import { agentStep, isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
 import type { Step } from './roles/format'
@@ -349,11 +349,7 @@ void app.whenReady().then(async () => {
     title: pair.title,
     branch: pair.branch,
     status: pair.status,
-    agents: pair.agents.map((agent) => ({
-      ...agent,
-      // A librarian started for a question is at no step of the path (#220).
-      step: agent.question === undefined ? step(agent.role) : null
-    })),
+    agents: pair.agents.map((agent) => ({ ...agent, step: agentStep(agent, step) })),
     createdAt: pair.createdAt,
     endedAt: pair.endedAt,
     events: follower.events(projectId, pair.id),
