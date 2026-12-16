@@ -64,9 +64,9 @@ request and decide how to go on."
 **It starts.** The planner joins the team as one more agent, `planner-1`
 with a fresh token, in the record before its session starts
 ([[new-team-agent]]). Its session, `hecaton-<project>-<number>-planner`
-([[session-names]]), runs in the base folder, as every agent of a team does,
-with its brief for an issue (#205), which names the repo's own folder, and
-the first prompt `planningKickoff`:
+([[session-names]]), runs in the base folder, as every agent of a team does
+([[agent-start]]), with its brief for an issue (#205), which names the
+repo's own folder, and the first prompt `planningKickoff`:
 
 ```
 Changes were requested <N> times on pull request #<n> for issue <key>. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.

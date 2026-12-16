@@ -121,6 +121,11 @@ ask, which the log holds ([[question-librarian]]), is what allows it.
 | It names no agent or holds no text, or its text breaks an answer's rules | As for an answer ([[answers]]) |
 | It is for any agent but the one that asked it | An agent started for a question can only answer taskmaster-1, which asked it. |
 | It has answered already, or earlier in the run | An agent started for a question answers it once. |
+| The agent that asked it is no longer in the team's record | `<to>` is not an agent of this team. |
+
+The last can only happen when the taskmaster that asked has left the
+team's record, since the rule before it has already checked that the answer
+is for that agent.
 
 **The answer comes back.** The app saves it as a message file, with the
 taskmaster's question on its `Question:` line, and types the answer line to
