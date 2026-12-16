@@ -7,9 +7,11 @@
 // those it accepts and writes every answer. The rules are checked in order,
 // and the first that fails refuses the request with its reason. Decided by
 // the steps of the team's agents and the facts of the project's roles, never
-// by a role's name; a reason names a role by its title. Only the role that
-// leads the issue makes requests, with one exception (#220): a librarian
-// started for a question sends its answer to the agent that asked it, once.
+// by a role's name; a reason names a role by its title. The after step (#219)
+// is started or skipped by three rules of its own: a role is on at it, it is
+// due, and its agent was not started yet. Only the role that leads the issue
+// makes requests, with one exception (#220): a librarian started for a
+// question sends its answer to the agent that asked it, once.
 
 import {
   answerTextProblem,
@@ -89,8 +91,8 @@ export type RequestAnswer =
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
 
-/** The only step that can be skipped. Skipping the after step comes with #219. */
-const SKIPPABLE: readonly RequestStep[] = ['before']
+/** The steps that can be skipped: the before step (#208), and the after step (#219). */
+const SKIPPABLE: readonly RequestStep[] = ['before', 'after']
 
 /**
  * The answers to the team's requests that have none in the log yet, oldest
@@ -169,6 +171,10 @@ function decideOne(event: AgentEvent, state: RequestState, run: Run): RequestAns
   }
   if (request === 'skip-step' && !SKIPPABLE.includes(step)) {
     return refuse(`The ${step} step cannot be skipped.`)
+  }
+  if (step === 'after') {
+    const reason = afterStepRefusal(state, run.taken)
+    if (reason !== null) return refuse(reason)
   }
   // A step with no role on is left out all the same, so skipping it is
   // allowed: the lead's team goes on to build in a project with no role at
@@ -336,6 +342,26 @@ function openQuestion(
   return latest.question ?? ''
 }
 
+/**
+ * The three rules of a request to start or skip the after step (#219), in
+ * order: the project has a role on at it, the pull request is approved and
+ * signed off, and no agent at it was started, before or in this run. Null
+ * when all three hold.
+ */
+function afterStepRefusal(
+  state: RequestState,
+  taken: ReadonlyMap<RequestStep, string>
+): string | null {
+  if (state.stepRoles.after === undefined) return 'This project has no role on at the after step.'
+  if (!state.reached.after) {
+    return 'There is nothing to decide yet. The pull request is not approved and signed off.'
+  }
+  const started =
+    taken.get('after') ??
+    state.agents.find((agent) => agent.step === 'after' && agent.sessionId !== null)?.title
+  return started === undefined ? null : `The ${started} was already started on this pull request.`
+}
+
 /** The last two rules, for a request to start a step, and what starting it means. */
 function decideStart(
   step: RequestStep,
@@ -344,11 +370,11 @@ function decideStart(
   taken: ReadonlyMap<RequestStep, string>,
   refuse: (reason: string) => RequestAnswer
 ): RequestAnswer | 'wait' {
-  // The path reaches a later step in its own order: review once a pull
-  // request is reported, after once it is approved and signed off.
-  const ahead =
-    (step === 'review' && !state.reached.review) || (step === 'after' && !state.reached.after)
-  if (ahead) return refuse(`The turn of the ${step} step has not come.`)
+  // The path reaches the review step once a pull request is reported. The
+  // after step has its own rule for it (#219).
+  if (step === 'review' && !state.reached.review) {
+    return refuse(`The turn of the ${step} step has not come.`)
+  }
 
   const atStep = state.agents.filter((agent) => agent.step === step)
   const takenBy = taken.get(step)

@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
 summary: How PairService writes a team agent's brief, starts its session and keeps it on the agent, and where the brief's values from the team's record are built.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -70,7 +70,10 @@ and `planning`. Then it adds the values of the agent's step:
 - at review, `reviewerValues` with the pull request and how to post the
   verdict, from `state.review` ([[approval]]);
 - at after, `librarianValues` with the pull request, whether a role at review
-  reviews its push, the event log and the wiki folder in the checkout;
+  reviews its push, the event log, the wiki folder in the checkout, and
+  `{{answers}}` (#219), which `answersSentence` words from the shared
+  context's `lead` and `messages`: where the answers to the team's
+  questions are;
 - at lead, `leadValues` (#211): the issue, its repo, and the report and
   request (#208) command lines. It has no checkout, branch, messages folder
   or rounds: it works in the base folder and reads where the issue stands

@@ -184,6 +184,9 @@ and gives it to the reconciler (`stuckAfterMs`) and to the window's view
 
 ## Known debt
 
+- 2026-12-16 (#328): `appText` in `src/main/pairs/describe.ts` reads a
+  hand-off's kind from its `source` twice, for "Question delivered to" and
+  for the after step's "After step put to" (#219). Two copies, fine for now.
 - 2026-12-16 (#324): `PairService.questionsSeen` in
   `src/main/pairs/service.ts` keeps one entry per pair and never drops it,
   and `noteQuestions` runs `describePair` once more per pair in every

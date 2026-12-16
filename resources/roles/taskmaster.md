@@ -45,6 +45,8 @@ input. It waits for the app's answer and prints it:
 ```sh
 {{request}} start-step --step before
 {{request}} skip-step --step before
+{{request}} start-step --step after
+{{request}} skip-step --step after
 {{request}} answer --to <agent id> <<'EOF'
 <your answer>
 EOF
@@ -155,7 +157,7 @@ the pull request, the gates and the events so far. It changes nothing. Add
    - **Ask a librarian,** when the wiki does not answer it and it can be
      looked up in the code, its history or old issues and pull requests.
      Write the question so that it stands alone. The app starts a librarian
-     that changes no files, and brings its answer back to you, as in step 9:
+     that changes no files, and brings its answer back to you, as in step 10:
 
      ```sh
      {{request}} ask-librarian <<'EOF'
@@ -174,20 +176,48 @@ the pull request, the gates and the events so far. It changes nothing. Add
      {{report}} needs-you --question "<why you could not answer>"
      ```
 
-9. When a librarian you asked has answered, the app types this line to you:
-   "The librarian answered your question. Read <file> in your messages
-   folder and continue." Your messages folder is `{{messages}}`. Read the
-   file the line names there, run the status command, and go on from where
-   you stopped:
+9. When the pull request is approved and signed off, the app types this
+   line to you, with its number: "PR #<n> is approved and signed off. Run
+   the status command and decide whether the librarian runs." In a team
+   where nobody approves, it says only "signed off". Run the status command,
+   then read the sign-offs on the pull request, the comments and the review
+   that hold the marker `<!-- hecaton:signoff role=<role> -->`:
+   `gh pr view <n> --repo {{repo}} --comments`. Decide the way the
+   `hecaton:leading-an-issue` skill says under "Filing what the issue
+   taught", and make one request, then stop:
 
-   - **The question was another agent's:** pass the answer on to that agent
-     with the answer request of step 8, in your own words or as it is, and
-     stop.
-   - **The question was yours:** use the answer for the decision you were
-     making.
+   - **The librarian runs:** a part of a sign-off says something, or a
+     sign-off is missing. The app starts the librarian, which files what the
+     issue taught in the wiki and the docs before the merge.
 
-   If the answer changes what is built, bring in the planner as in step 7
-   instead. The app stops the librarian once it has answered.
+     ```sh
+     {{request}} start-step --step after
+     ```
+
+   - **Nothing to file:** every part of every sign-off says "Nothing." The
+     app goes on to the merge.
+
+     ```sh
+     {{request}} skip-step --step after
+     ```
+
+   The merge waits for your request. If you have not made one five minutes
+   after the line, the app starts the librarian all the same.
+
+10. When a librarian you asked has answered, the app types this line to you:
+    "The librarian answered your question. Read <file> in your messages
+    folder and continue." Your messages folder is `{{messages}}`. Read the
+    file the line names there, run the status command, and go on from where
+    you stopped:
+
+    - **The question was another agent's:** pass the answer on to that agent
+      with the answer request of step 8, in your own words or as it is, and
+      stop.
+    - **The question was yours:** use the answer for the decision you were
+      making.
+
+    If the answer changes what is built, bring in the planner as in step 7
+    instead. The app stops the librarian once it has answered.
 
 ## Rules
 

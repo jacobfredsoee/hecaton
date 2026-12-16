@@ -552,6 +552,10 @@ function appText(line: AppEventLine): string {
     case 'reviewer-started':
       return 'Reviewer started'
     case 'after-step-started':
+      // Started because the lead did not decide whether it runs (#219).
+      if (typeof line['undecided'] === 'string' && typeof line['role'] === 'string') {
+        return `The ${line['undecided']} did not decide. The ${line['role']} runs.`
+      }
       return 'After step started'
     case 'handoff-delivered':
       if (typeof line['to'] !== 'string') return 'Hand-off delivered'
@@ -560,6 +564,10 @@ function appText(line: AppEventLine): string {
       // The line that tells the lead of a question (#213).
       if (typeof line['source'] === 'string' && line['source'].split(' ')[1] === 'needs-you') {
         return `Question delivered to ${line['to']}`
+      }
+      // The line that asks the lead whether the after step runs (#219).
+      if (typeof line['source'] === 'string' && line['source'].split(' ')[1] === 'after-step') {
+        return `After step put to ${line['to']}`
       }
       return 'Hand-off delivered'
     case 'merged':

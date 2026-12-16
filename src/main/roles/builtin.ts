@@ -5,8 +5,9 @@
 // running team (#207), and the lines the app types from design section 11,
 // the one for an agent a request brought back (#208), the one for an agent
 // another answered (#209), the one that wakes the lead when an agent of its
-// team failed (#212) and the one that tells it of a question (#213) among
-// them, and the first prompt of a librarian the lead asks a question (#220).
+// team failed (#212), the one that tells it of a question (#213) and the one
+// that asks it whether the after step runs (#219) among them, and the first
+// prompt of a librarian the lead asks a question (#220).
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -159,7 +160,8 @@ export function workerValues(
 /**
  * The librarian's values for the after step (#217). It reads the team's
  * questions with a fixed command: the event log's `needs-you` lines and
- * nothing else there.
+ * nothing else there. In a team with a lead it reads the answers too, which
+ * are message files in the team's messages folder (#219).
  */
 export function librarianValues(context: LibrarianBriefContext): Record<string, string> {
   return {
@@ -167,8 +169,22 @@ export function librarianValues(context: LibrarianBriefContext): Record<string, 
     whoReviews: context.reviewed ? WHO_REVIEWS.reviewed : WHO_REVIEWS.unreviewed,
     pr: String(context.pr),
     wikiFolder: context.wikiFolder,
-    questionsCommand: `grep -F '"type":"needs-you"' ${quote(context.log)}`
+    questionsCommand: `grep -F '"type":"needs-you"' ${quote(context.log)}`,
+    answers: answersSentence(context.lead, context.messages)
   }
+}
+
+/**
+ * Where the answers to the team's questions are, for the librarian (#219):
+ * in a team with a lead, the message files the lead's answers were saved as
+ * (#209), in the team's messages folder; else nowhere, since the human
+ * answered in the agents' terminals. A brief has no conditions, so this is
+ * one more value.
+ */
+export function answersSentence(lead: string | null, messages: string): string {
+  return lead === null
+    ? "The human answered them in the agents' terminals, so the log holds only the questions."
+    : `In this team the ${lead} answers questions with message files, in your messages folder, \`${messages}\`. Read every file there too: each holds a question and its answer.`
 }
 
 /**
@@ -344,6 +360,17 @@ export function failedLine(fromRole: string): string {
  */
 export function questionLine(fromRole: string): string {
   return `The ${fromRole} has a question. Run the status command and decide.`
+}
+
+/**
+ * The fixed line typed into the role that leads the issue once the after
+ * step is due (#219), worded from the role at that step. Its pull request is
+ * approved when the team has an agent whose approval counts, and signed off
+ * either way, as the first prompt of that role says. A number and a role name
+ * are printable text already, so the line is one line of plain text.
+ */
+export function afterStepLine(pr: number, afterRole: string, approved: boolean): string {
+  return `PR #${pr} is ${approved ? 'approved and signed off' : 'signed off'}. Run the status command and decide whether the ${afterRole} runs.`
 }
 
 /**

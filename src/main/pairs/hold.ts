@@ -5,17 +5,27 @@
 // again, from that hand-off until an agent at the after step has reported
 // again, having redone its changes to the docs. Then the gates decide as
 // always. It is not a gate with a switch: whether the team has the step was
-// settled at Start, by the role's own switch. Pure, from the team's agents and
-// its log, never from a role's name.
+// settled at Start, by the role's own switch. In a team led by an agent at
+// the lead step (#219), the lead decides whether the step runs: the merge
+// waits for the lead until an agent at after is started, and a skip the app
+// carried out lets it go. Pure, from the team's agents and its log, never from
+// a role's name.
 
 import type { MergeHold } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
+import { afterStepSkipped } from './after'
 
 /** Reports after which the merge no longer waits for an agent at the after step. */
 const DONE = new Set(['pr-updated', 'nothing-to-file'])
 
-type Agents = readonly { id: string; role: string; step: Step | null }[]
+type Agents = readonly {
+  id: string
+  role: string
+  step: Step | null
+  /** Its session, null until it is started. */
+  sessionId: string | null
+}[]
 
 /** A hand-off of a conflict in code and in docs (#218) that still owes the redo. */
 export interface OwedRedo {
@@ -60,6 +70,13 @@ export function mergeHold(agents: Agents, events: readonly TeamEvent[]): MergeHo
     )
   )
   const atAfter = agents.filter((agent) => agent.step === 'after')
+  // A led team (#219): until an agent at after is started, the lead decides.
+  const lead = agents.find((agent) => agent.step === 'lead')
+  if (lead && atAfter.length > 0 && atAfter.every((agent) => agent.sessionId === null)) {
+    return afterStepSkipped(events)
+      ? null
+      : { role: lead.role, reason: `Waiting for the ${lead.role}.` }
+  }
   const waiting =
     atAfter.find((agent) => !done.has(agent.id)) ??
     (owedRedo(agents, events) ? atAfter[0] : undefined)

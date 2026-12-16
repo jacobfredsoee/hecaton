@@ -576,6 +576,10 @@ then goes on as any team ("Built for teams" below):
                      deciding -> planning -> implementing -> ...
 ```
 
+With a librarian on, the taskmaster decides again once the pull request is
+approved and signed off: whether the librarian files, or the merge goes on
+without it (#219, "Built for teams" below).
+
 Side states, each of which needs you: `needs you` (a question that comes to
 you; in a team led by a taskmaster, only one it passed on or could not take,
 #213), `permission prompt` (from the session list), `round limit`, `checks
@@ -599,7 +603,10 @@ limit`, `stuck`, `failed`, `stopped`. With a role at `before` on, the round limi
    no review step: nobody is started, and GitHub is not asked for it.
    **After step start (#217):** in a team with a role at `after` (the
    librarian), start it once the pull request is approved and signed off,
-   with nothing to fix first ("The after step" below). **Build step start
+   with nothing to fix first ("The after step" below). In a team led by a
+   taskmaster, ask the taskmaster instead, and start it only when it does
+   not decide (#219, "Built for teams" below); its own request starts it as
+   any request does. **Build step start
    (#211):** in a team led by a taskmaster, start the agents at `build` once
    the taskmaster has settled the before step ("Built for teams" below).
 3. **Hand-offs.** When one role reports a hand-off event, type one fixed line
@@ -625,6 +632,10 @@ limit`, `stuck`, `failed`, `stopped`. With a role at `before` on, the round limi
      to the taskmaster (#213): tell the taskmaster, once per question, worded
      from the asking agent's role
      `The worker has a question. Run the status command and decide.`
+   - in a led team, the after step is due (#219): tell the taskmaster, once
+     per pull request, worded from the role at after, and "signed off" alone
+     when no agent's approval counts
+     `PR #<n> is approved and signed off. Run the status command and decide whether the librarian runs.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
    reported the pull request, once per head commit:
@@ -852,7 +863,9 @@ on the team's assignment and on role facts, never on a role's name.
     role on at `before` the request is refused, and the taskmaster asks you
     with `needs-you`.
   - **When it stays silent (#212).** The decision at the start is the one
-    place a led team waits for its taskmaster (decision 25). When the
+    place a led team waits for its taskmaster until you act (decision 25).
+    At the after step it waits only until the taskmaster has sat idle five
+    minutes after its line ("The after step" below, #219). When the
     taskmaster's session is idle, it was started at least five minutes ago
     (`SILENT_AFTER_MS`), and the before step is still `deciding`, the team
     needs you with the attention `lead-silent`: "The taskmaster has not
@@ -916,6 +929,49 @@ on the team's assignment and on role facts, never on a role's name.
       it, and the badges, the phase, the strip, the line, what needs you,
       auto-merge and the status file read them, so they never disagree
       ([`questions.md`](wiki/questions.md)).
+  - **The after step (#219, decision 25).** In a team with a role at
+    `after` on, the taskmaster decides whether it runs: it leads, and
+    decides which steps run. When the after step is due ("When it starts"
+    in "The after step" below: approved, signed off, nothing to fix first,
+    nobody at work), the app starts no librarian.
+    - **The line.** It types the taskmaster one fixed line, worded from the
+      role at after and holding nothing of the sign-offs: "PR #12 is
+      approved and signed off. Run the status command and decide whether
+      the librarian runs." ("is signed off" when no agent's approval
+      counts; `afterStepLine` in `src/main/roles/builtin.ts`). It is a
+      hand-off of `decideTeam`, keyed `app after-step <pr>`: typed once per
+      pull request, only into an idle taskmaster, and recorded with
+      `handoff-delivered`, which the timeline shows as "After step put to
+      taskmaster-1". You are not notified.
+    - **Its two answers.** The taskmaster reads the sign-offs and makes one
+      request ("Requests" below). A start brings the librarian in through
+      the request, with the after step's first prompt, and the rest of "The
+      after step" follows. A skip lets the merge go on: the hold lets go,
+      and the gates decide as always. The skip is read from the log each
+      time, a `request-done` with step `after` and outcome `skipped`
+      (`afterStepSkipped`), not kept in the team's record.
+    - **Until it answers** the merge waits, for Merge and for auto-merge,
+      and the strip says "Waiting for the taskmaster."
+      ([`merge-gates.md`](wiki/merge-gates.md)). That hold stands from
+      Start until an agent at after is started.
+    - **The librarian runs all the same** when the taskmaster does not
+      decide: at once when its session is stopped, never started or gone
+      past the grace, or its latest report is `failed`, before or after the
+      line (the line is then not handed off, so no "A hand-off is waiting"
+      shows); and when it sits idle five minutes after the line with no
+      accepted request (`SILENT_AFTER_MS`, through `silentSince`). A
+      refused request does not end the wait. A taskmaster at work or on a
+      permission prompt is not silent, so it can hold the step past the
+      five minutes, as at the start and for a question. The app then
+      starts the librarian itself, and its `after-step-started` names the
+      taskmaster's role as `undecided`, so the timeline says "The
+      taskmaster did not decide. The librarian runs."
+    - The pure `afterStepCall` in `src/main/pairs/after.ts` says what a
+      led team does with its due after step: `ask` (type the line),
+      `waiting`, `skipped`, or `undecided` (start it). `decideTeam` acts on
+      it, and `mergeHold` reads the same skip, so the two never disagree.
+      Both find the taskmaster and the librarian by their steps, never by a
+      name.
   - **It is woken for nothing else** (decision 25). It is handed no other
     hand-off: the app delivers each one. It works in the base folder and
     changes no files, so it takes no turns in the team's checkout: a
@@ -924,7 +980,8 @@ on the team's assignment and on role facts, never on a role's name.
     Restart ([section 9](#9-sessions) has its first prompt then). Until the
     before step is settled, a failed or gone taskmaster holds the team. After
     that the team never waits for it: its badge still shows it, and
-    hand-offs, gates and the merge go on. Stop, and the clean-up after a
+    hand-offs, gates and the merge go on, and the after step runs without
+    its decision (#219). Stop, and the clean-up after a
     merge, stop it with the rest of the team.
 
 **A team with no reviewer (#198).** In a project with the reviewer switched
@@ -959,6 +1016,9 @@ changes.
   do not hold it back. It is started once per pull request: only while it
   has no session. In a team where no agent's approval counts, such as the
   worker and the librarian with the reviewer off, the sign-off is enough.
+  In a team led by a taskmaster, this is when the taskmaster is asked
+  instead, and the app starts the librarian itself only when the taskmaster
+  does not decide (#219, "Built for teams" above).
 - **Its session** starts in the project's base folder like the team's
   others, on the model and effort the project gives the role, with the
   librarian's brief ([section 13](#13-roles)) and the kickoff "File what issue
@@ -966,7 +1026,10 @@ changes.
   the steps." ("is signed off" when no agent's approval counts). The start is
   written to the log as `after-step-started`, with the agent and the pull
   request, and the agents pane lists it as the team's last agent, by the
-  path order of [section 16](#16-the-window).
+  path order of [section 16](#16-the-window). When the taskmaster's request
+  starts it (#219), the same first prompt comes through the request
+  (`stepKickoff`), and the log has the app's `request-done` instead of
+  `after-step-started`.
 - **Its push** is reported with `pr-updated`, as the worker's is, and handed
   to the agents at review with "The librarian pushed new commits to PR #<n>.
   Review the new head." It is not a round: it counts nothing toward
@@ -978,7 +1041,9 @@ changes.
 - **The merge waits** from Start until it has reported its push or
   `nothing-to-file` ([`merge-gates.md`](wiki/merge-gates.md)). Then the gates
   decide as
-  always: the Approved gate needs the approval on the final head.
+  always: the Approved gate needs the approval on the final head. In a team
+  led by a taskmaster it waits for the taskmaster until the librarian is
+  started, and the taskmaster's skip ends the wait (#219).
 - **The rest of the team's life.** Failed checks stay with the agent that
   reported the pull request, the worker, also on a head the librarian
   pushed. A conflict goes to whoever wrote the files that conflict
@@ -987,12 +1052,13 @@ changes.
   `needs-you` or `failed`, or whose session stopped or is gone, needs you
   like any other agent, with Restart; the merge waits meanwhile. After the
   merge its session is stopped with the others.
-- **Out of it:** the taskmaster skipping the step (#219), and the step
-  running again after a later push by the worker, other than the redo after
-  a conflict in code and in docs (#218). To merge without it, switch the role off before
-  Start, or merge on GitHub.
+- **Out of it:** the step running again after a later push by the worker,
+  other than the redo after a conflict in code and in docs (#218). To merge
+  without it, switch the role off before Start, let the taskmaster of a led
+  team skip it (#219), or merge on GitHub.
 - Pure functions decide: `decideTeam` says when to start it (its `after`),
-  and `mergeHold` whether the merge still waits for it.
+  `afterStepCall` what a led team does instead (#219), and `mergeHold`
+  whether the merge still waits for it.
 
 **A team that clarifies its issue (#206).** **Clarify** on an issue's row or
 view ([`issue-list.md`](wiki/issue-list.md) and section 16) starts a team of
@@ -1071,6 +1137,22 @@ request as GitHub shows it after the team's latest report.
   files that conflict ("Conflicts" below, #218).
 - GitHub is asked about the pull request at most every 15 seconds per pair. A
   reviewer start that fails is tried again after a minute.
+- **The order of a run** (`advance` in `src/main/pairs/service.ts`): the
+  requests ("Requests" below), the pull request look-up, the gates, the
+  trial merge (#218), the step starts (build, review, after), the team's
+  status file (#210), a planning round at the round limit, the hand-offs,
+  the silent taskmaster (#212), stuck, and auto-merge. `decideTeam` is
+  worked out again after each read that adds to what it knows, and after
+  the requests only when a start changed the team's record: a skip, a
+  bring-back or an answer does not run it again in that run.
+- **A run does not see its own lines.** The event follower
+  (`PairEventFollower` in `src/main/pairs/events.ts`) reads each team's log
+  asynchronously and starts a run when it has read new lines. A line the app
+  appends during a run, such as a `request-done`, is not in that run's
+  `TeamState`; the next run sees it. So reading the team's state again in
+  the same run does not help. A skip of the after step reaches the gates at
+  once because the merge hold is one of their inputs (#219,
+  [`merge-gates.md`](wiki/merge-gates.md)).
 
 **Requests (#208).** The agent that leads the issue, the role at step
 `lead` (the taskmaster, #211), asks the app to start or skip a step with the
@@ -1088,9 +1170,12 @@ below). The first rule that fails refuses:
 | Its token or role is not the agent's | The token or role of the request does not match. |
 | The team is not running | The team is not running. |
 | The asker's role is not at `lead` | Only the role that leads the issue can make a request. |
-| It skips a step other than `before` | The build step cannot be skipped. |
+| It skips a step other than `before` or `after` | The build step cannot be skipped. |
+| It starts or skips `after`, and the project has no role on at `after` (#219) | This project has no role on at the after step. |
+| It starts or skips `after` before the pull request is approved and signed off (#219) | There is nothing to decide yet. The pull request is not approved and signed off. |
+| It starts or skips `after` once an agent at `after` has a session, or was started earlier in the same run (#219) | The Librarian was already started on this pull request. |
 | It starts a step the project has no role on at | This project has no role on at the before step. |
-| It starts review before a pull request is reported, or after before it is approved and signed off | The turn of the review step has not come. |
+| It starts review before a pull request is reported | The turn of the review step has not come. |
 | The step's agent is busy, on a permission prompt, or just started | The Planner is already at work on this issue. |
 
 Reasons name a role by its title, as the decisions read only its step. What
@@ -1105,12 +1190,18 @@ checkout for the role, never the request's:
   <why>."
 - **Bring back** an agent that is idle, stopped or gone: a stopped session is
   resumed, and the "sent back to you" line is a hand-off (step 3,
-  [section 9](#9-sessions)).
+  [section 9](#9-sessions)). Never the agent at `after`: once it has a
+  session, a request about the after step is refused (#219), so a start no
+  longer brings a librarian back, as it did under #208.
 - **Skip** the before step: recorded. In a team led by a taskmaster it
   settles the before step, and the worker starts ("Built for teams" above,
   #211). A skip needs no role on at the step: a step with none is left out
   anyway, so a led team in a project with the planner off still reaches its
-  worker. Skipping the after step comes with #219.
+  worker.
+- **Skip** the after step (#219): recorded, and the merge goes on without
+  it: the hold lets go, and the gates decide as always ("Built for teams"
+  above). Unlike the before step, it needs a role on at the step, as the
+  table says. The build and the review step can never be skipped.
 
 Each answer is written to the log, `request-done` or `request-refused`, named
 by the request (`<agent> request <time>`), and the request command prints it.
@@ -1350,7 +1441,8 @@ agent was last seen at work, in memory. The five minutes are
 and a question's wait (#213) too; only the end-to-end tests set it, through
 `HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once and gives to
 the window's agents view too (`questionWaitMs`), so the strip and the
-reconciler say the same.
+reconciler say the same. The taskmaster's five minutes at the after step
+(#219) are not shortened by it.
 
 - A gate that something under way will settle (checks or the default branch's
   run still running, GitHub still working out conflicts, no checks registered
@@ -1434,13 +1526,17 @@ The app writes its own events to the same log: `started` (with the issue and
 the team's agents, and `continued: true` when the issue's branch already had
 work, #64, #211), `build-step-started` (an agent at build of a team led by a
 taskmaster, once the before step is settled, #211), `reviewer-started`,
-`after-step-started` (the agent at after, with the pull request, #217),
+`after-step-started` (the agent at after, with the pull request, #217; when
+the taskmaster of a led team did not decide, also `undecided`, the
+taskmaster's role, and `role`, the started agent's, #219),
 `request-done` and `request-refused` (its answers to a request, #208, below),
 `handoff-delivered` (also for a fix the app asks for, #88; for a conflict
 with `conflict`, `docs`, `code` or `both`, and `why` when the files could not
 be worked out, #218; for an answer with its message file as `message`, #209;
 for a question to the taskmaster with its `needs-you` report as `source`,
-shown as "Question delivered to taskmaster-1", #213),
+shown as "Question delivered to taskmaster-1", #213; for the line that asks
+the taskmaster about the after step with `app after-step <pr>` as `source`,
+shown as "After step put to taskmaster-1", #219),
 `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103), and `planning-started` (#207) when a
@@ -1472,8 +1568,9 @@ the agent that reported the pull request, by the first accepted `pr-opened` in
 the log, may report `signed-off` (#215). The team's history shows a
 `signed-off` as "signed off", and where the pair stands does not change. It
 shows `filing` as "started on the wiki", `nothing-to-file` as "found nothing
-to file", the app's `after-step-started` as "After step started" (#217),
-and its `build-step-started` as "Build step started" (#211).
+to file", the app's `after-step-started` as "After step started" (#217), or
+with `undecided` as "The taskmaster did not decide. The librarian runs."
+(#219), and its `build-step-started` as "Build step started" (#211).
 Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
 only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
 reporting a verdict. It is not a security boundary: everything runs as one user.
@@ -1760,6 +1857,17 @@ file, which holds the protocol:
   send the issue back to planning as in step 7 when the answer changes what
   is built; or pass it to you with `needs-you` and one line on why it could
   not answer, and you answer that agent in its terminal.
+- Step 9 (#219): when the app types that the pull request is approved and
+  signed off, it runs the status command, reads the sign-offs on the pull
+  request (the comments and the review with
+  `<!-- hecaton:signoff role=<role> -->`) with
+  `gh pr view <n> --repo <repo> --comments`, decides the way its skill says
+  under "Filing what the issue taught", and makes one request, then stops:
+  start the after step, so the librarian files, or skip it, so the app goes
+  on to the merge. The step says that the merge waits for its request, and
+  that the app starts the librarian all the same five minutes after the
+  line. Its request lines list `start-step --step after` and
+  `skip-step --step after` with the others.
 - Its rules: change no files and never commit or push; never approve or
   merge; never start another agent itself, but ask the app; never choose a
   model, an effort or a checkout (decision 35).
@@ -2173,7 +2281,13 @@ hold the craft.
   back to planning when the answer would change what is built. Pass it to
   the owner when it cannot tell and planning is not the way, such as a
   missing login or permission or a broken tool, with one line on why it
-  could not answer. A guess is not an answer. It names no command of the
+  could not answer. A guess is not an answer. Its part "Filing what the
+  issue taught" (#219) decides, once the pull request is approved and
+  signed off, whether what the issue taught is filed before the merge: read
+  every sign-off first; skip the filing only when every part of every
+  sign-off says "Nothing."; let it run when any part says something,
+  however small, or a sign-off of an agent that built or reviewed the pull
+  request is missing; and in doubt, let it run. It names no command of the
   app and no role, so it would work in a repo that has never heard of
   Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
@@ -2212,7 +2326,13 @@ worker's values with who reviews, the pull request number, the wiki's
 folder in the team's checkout (`{{wikiFolder}}`, from the project's
 `wikiFolder` setting), and a fixed command that prints the `needs-you` lines
 of the team's event log and nothing else (`{{questionsCommand}}`, a
-`grep -F` with the log's path quoted). The planner on an issue (#205,
+`grep -F` with the log's path quoted). Where the answers to those questions
+are is one more value (#219, `{{answers}}`, from `answersSentence`), since a
+brief has no conditions: with a role at `lead` in the team, "In this team
+the taskmaster answers questions with message files, in your messages
+folder, `<folder>`. Read every file there too: each holds a question and its
+answer.", named by that role; else "The human answered them in the agents'
+terminals, so the log holds only the questions." The planner on an issue (#205,
 `plannerValues`) gets the issue key,
 number, link and title, the repo, the repo's own folder (`{{folder}}`) and
 its report command: it has no checkout, branch or pull request, and no
@@ -2234,7 +2354,9 @@ of the worker's, as `{{report}}` is. The worker's, the reviewer's and the
 librarian's briefs name it in a step of their own for the answer line
 ([section 9](#9-sessions)): read the file the line names in that folder,
 which helps with understanding and never changes what the issue asks, then
-go on from where it stopped and report what it is doing. The planner's brief
+go on from where it stopped and report what it is doing. The librarian's
+also names it in its step 3, for the answers of every agent of a led team
+(#219, `{{answers}}` above). The planner's brief
 does not: its questions are for you, in its terminal (#205), also in a led
 team (#213). Nor does the taskmaster's (#211): it reads no answers. It
 sends them, with the `answer` request in its step 8 (#213).
@@ -2396,8 +2518,10 @@ issue's checkout and pushes to the same pull request, and who reviews it
 2. Read the sign-offs on the pull request (the comments and the review with
    `<!-- hecaton:signoff role=<role> -->`), the issue and the diff.
 3. Read the team's questions: the `needs-you` lines of the event log, with
-   the command its brief gives, and nothing else there. A question the wiki
-   could not answer is a gap to fill.
+   the command its brief gives, and nothing else there. In a team with a
+   taskmaster, read its answers too: every message file in the team's
+   messages folder (#219, `{{answers}}`). A question the wiki could not
+   answer is a gap to fill.
 4. Update the wiki in its folder, and the other docs the change made false,
    the way the `hecaton:wiki` skill says, creating the wiki if it is not
    there. File the reviewer's debt and nits under Known debt. Change no code.
@@ -2720,6 +2844,9 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   auto-merge: your click on Merge is the approval." in its place (#197).
   While the after step holds the merge, Merge is disabled with "Waiting for
   the librarian." next to it (#217, [`merge-gates.md`](wiki/merge-gates.md)).
+  In a team led by a taskmaster it says "Waiting for the taskmaster." until
+  the librarian is started, or the taskmaster's skip lets the merge go on
+  (#219).
   During a planning round at the round limit (#207) the strip says
   "planning" where it would say "round limit", and the worker's and the
   reviewer's badges say "waiting for planner"; after `planned` the round is
@@ -2945,7 +3072,9 @@ team with no review step. Never "ready to merge" or "merging" while it holds.
 Before it starts, the librarian has no session, so it is not listed. Working
 on the wiki it says "working", after `nothing-to-file` "idle", and after its
 push "waiting for reviewer", with the pair "in review" again and the round
-unchanged.
+unchanged. In a team led by a taskmaster they wait for the taskmaster by its
+role until the librarian is started (#219): "approved, waiting for
+taskmaster"; after a skip, the gates alone decide.
 
 **Badges of a led team (#211).** The taskmaster's badge says "working"
 while it decides and "idle" at rest, and "needs you", "failed", "stopped" or
@@ -3073,6 +3202,14 @@ scrollbar works again when it is shown.
   scroll. It has no public way to do it, so `syncScrollbar` in
   `terminals/registry.ts` reaches into xterm, and does nothing if that changes.
   The e2e test `scrollbar.spec.ts` would then fail.
+- This scrollbar only matters for output outside the alternate screen, such as
+  a development terminal's. `claude attach` draws on the alternate screen,
+  which has no scrollback, and takes the mouse wheel
+  ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)). So a session's
+  terminal has no scrollbar, and the wheel scrolls Claude Code's own view.
+- The chat in `scrollbar.spec.ts` runs the fake `claude`, whose `attach`
+  prints plain lines and never switches screens, so it has a scrollbar that a
+  real session's terminal does not.
 
 **Shift+Enter starts a new line (#147).** In every terminal in the app,
 Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
@@ -3527,8 +3664,16 @@ brief's step 8 and the skill's "Questions from your team" in
 [section 13](#13-roles); the badges, the strip and the Questions list in
 [section 16](#16-the-window); what still notifies you in
 [section 17](#17-notifications); and the code in
-[`questions.md`](wiki/questions.md). Skipping the after step (#219) comes in
-its own issue.
+[`questions.md`](wiki/questions.md). Deciding whether the librarian runs is
+built (#219): the line, the five minutes and `afterStepCall` in "Built for
+teams" in [section 11](#11-pair-lifecycle), with the line among the
+hand-offs of step 3; skipping `after` and its three rules in "Requests" in
+section 11; `after-step-started` with `undecided`, and how the history shows
+it and the line, in [section 12](#12-event-log-and-the-report-command); the
+brief's step 9, the skill's "Filing what the issue taught" and the
+librarian's `{{answers}}` in [section 13](#13-roles); and "Waiting for the
+taskmaster." in [section 16](#16-the-window) and
+[`merge-gates.md`](wiki/merge-gates.md).
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file
@@ -3683,8 +3828,9 @@ It never runs all the time. It is started in one of two ways.
 **The after step: it writes.** Once the reviewer has approved and the
 sign-offs are posted, it is started in the issue's checkout.
 
-1. It reads the sign-offs on the pull request and the team's questions and
-   answers in the event log.
+1. It reads the sign-offs on the pull request and the team's questions in
+   the event log, and in a team with a taskmaster its answers, which are
+   message files in the team's messages folder.
 2. It updates the wiki, and the other docs the change made false, following
    the rules above.
 3. It commits, pushes to the issue's branch and reports it. That is a
@@ -3710,7 +3856,9 @@ Built by #214: the role file, the `read-only-from-bar` fact and the
 read-only start from the agent bar, in [section 13](#13-roles). The after
 step by #217: its start, the hold on the merge and the librarian's steps, in
 [section 11](#11-pair-lifecycle), [section 13](#13-roles) and
-[`merge-gates.md`](wiki/merge-gates.md). The taskmaster skipping it is #219.
+[`merge-gates.md`](wiki/merge-gates.md). The taskmaster deciding whether it
+runs, and the librarian reading its answers, by #219, in the same three
+places.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
 (decision 38). The librarian files each under **Known debt** on the page of

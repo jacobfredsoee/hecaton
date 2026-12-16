@@ -1,6 +1,6 @@
 ---
 name: leading-an-issue
-description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, later on whether it goes back to planning, such as when an agent of your team fails, or what to do with a question an agent of your team asked, such as answering it or having it looked up.
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, later on whether it goes back to planning, such as when an agent of your team fails, what to do with a question an agent of your team asked, such as answering it or having it looked up, or whether what the issue taught is filed once its pull request is approved and signed off.
 ---
 
 # Leading an issue
@@ -113,6 +113,23 @@ question gets one of four moves, by the same rule:
 When you are torn between answering and passing it on, ask yourself whether
 you looked it up, or whether it can be looked up for you. A guess is not an
 answer.
+
+## Filing what the issue taught
+
+Once the pull request is approved and signed off, you decide whether what
+the issue taught is filed in the wiki and the docs before the merge. Read
+every sign-off on the pull request first. Each part of a sign-off is under
+its own heading, and a part with nothing to say says "Nothing."
+
+Skip the filing only when every part of every sign-off says nothing. Let it
+run when:
+
+- any part of any sign-off says something, however small;
+- a sign-off is missing: an agent of your team that built or reviewed the
+  pull request has not signed off.
+
+When in doubt, let it run. Filing takes a few minutes; what the next agent
+has to dig out again takes longer.
 
 ## Before you decide
 

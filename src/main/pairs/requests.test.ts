@@ -116,13 +116,9 @@ describe('decideRequests: every rule, in order (#208)', () => {
     ).toMatchObject({ type: 'skip' })
   })
 
-  it('refuses to skip any step but before', () => {
+  it('refuses to skip the build or the review step', () => {
     expect(reason(request('skip-step', 'build'))).toBe('The build step cannot be skipped.')
     expect(reason(request('skip-step', 'review'))).toBe('The review step cannot be skipped.')
-    // Skipping the after step comes with #219.
-    expect(reason(request('skip-step', 'after'), { stepRoles: { after: 'Librarian' } })).toBe(
-      'The after step cannot be skipped.'
-    )
   })
 
   it('refuses to start a step the project has no role on at, and skips one all the same (#211)', () => {
@@ -140,20 +136,10 @@ describe('decideRequests: every rule, in order (#208)', () => {
     })
   })
 
-  it('refuses a step whose turn has not come: review before a pull request, after before the sign-off', () => {
-    const librarian = { stepRoles: { review: 'Reviewer', after: 'Librarian' } }
+  it('refuses the review step before a pull request is reported', () => {
     expect(reason(request('start-step', 'review'))).toBe(
       'The turn of the review step has not come.'
     )
-    expect(reason(request('start-step', 'after'), librarian)).toBe(
-      'The turn of the after step has not come.'
-    )
-    expect(
-      reason(request('start-step', 'after'), {
-        ...librarian,
-        reached: { review: true, after: false }
-      })
-    ).toBe('The turn of the after step has not come.')
   })
 
   it("refuses a step whose agent is at work, by its role's title, so a second one is never started", () => {
@@ -228,17 +214,6 @@ describe('decideRequests: what it accepts (#208)', () => {
     })
   })
 
-  it('brings back the after step once the pull request is approved and signed off', () => {
-    const librarian = agent('librarian-1', 'after')
-    expect(
-      answer(request('start-step', 'after'), {
-        agents: [taskmaster(), worker(), librarian],
-        stepRoles: { after: 'Librarian' },
-        reached: { review: true, after: true }
-      })
-    ).toMatchObject({ type: 'bring-back', agentId: 'librarian-1' })
-  })
-
   it('records a skip of the before step', () => {
     const given = request('skip-step', 'before')
     expect(answer(given)).toEqual({
@@ -246,6 +221,114 @@ describe('decideRequests: what it accepts (#208)', () => {
       source: requestSource(given.line),
       step: 'before'
     })
+  })
+})
+
+describe('decideRequests: the after step (#219)', () => {
+  const NOT_STARTED = { sessionId: null, session: null, startedAt: null }
+  const librarian = (change: Partial<RequestAgent> = {}) =>
+    agent('librarian-1', 'after', { ...NOT_STARTED, ...change })
+  /** Approved and signed off, with a librarian on and in the team, not started. */
+  const due: Partial<RequestState> = {
+    agents: [taskmaster(), worker({ session: idle }), reviewer(), librarian()],
+    stepRoles: { build: 'Worker', review: 'Reviewer', after: 'Librarian' },
+    reached: { review: true, after: true }
+  }
+
+  it('skips it, or starts its agent, once the pull request is approved and signed off', () => {
+    const skip = request('skip-step', 'after')
+    expect(answer(skip, due)).toEqual({
+      type: 'skip',
+      source: requestSource(skip.line),
+      step: 'after'
+    })
+    expect(answer(request('start-step', 'after'), due)).toMatchObject({
+      type: 'start',
+      step: 'after',
+      agentId: 'librarian-1'
+    })
+    // The role the project has on at after, when the team has no agent there.
+    const without = { ...due, agents: [taskmaster(), worker(), reviewer()] }
+    expect(answer(request('start-step', 'after'), without)).toMatchObject({
+      type: 'start',
+      agentId: null
+    })
+  })
+
+  it('refuses either with no role on at the after step', () => {
+    for (const kind of ['skip-step', 'start-step'] as const) {
+      expect(
+        reason(request(kind, 'after'), {
+          ...due,
+          stepRoles: { build: 'Worker', review: 'Reviewer' }
+        })
+      ).toBe('This project has no role on at the after step.')
+    }
+  })
+
+  it('refuses either before the pull request is approved and signed off', () => {
+    for (const kind of ['skip-step', 'start-step'] as const) {
+      for (const reached of [
+        { review: false, after: false },
+        { review: true, after: false }
+      ]) {
+        expect(reason(request(kind, 'after'), { ...due, reached })).toBe(
+          'There is nothing to decide yet. The pull request is not approved and signed off.'
+        )
+      }
+    }
+  })
+
+  it('refuses either once its agent was started on the pull request, at work or not', () => {
+    for (const kind of ['skip-step', 'start-step'] as const) {
+      for (const session of [idle, busy, { status: null }, 'unlisted' as const]) {
+        const started = librarian({ sessionId: 'librarian-session', startedAt: T0, session })
+        expect(
+          reason(request(kind, 'after'), {
+            ...due,
+            agents: [taskmaster(), worker(), reviewer(), started]
+          })
+        ).toBe('The Librarian was already started on this pull request.')
+      }
+    }
+  })
+
+  it('refuses a skip after a start in the same run, and a start after a start', () => {
+    const start = request('start-step', 'after')
+    const skip = request('skip-step', 'after')
+    const again = request('start-step', 'after')
+    const answers = decideRequests(state({ ...due, events: [start, skip, again] }))
+    expect(answers.map((given) => given.type)).toEqual(['start', 'refuse', 'refuse'])
+    for (const refused of answers.slice(1)) {
+      expect(refused).toMatchObject({
+        reason: 'The Librarian was already started on this pull request.'
+      })
+    }
+  })
+
+  it('checks the rules in order', () => {
+    // With no role on, not due and started, the first rule is the reason.
+    const started = librarian({ sessionId: 'librarian-session', startedAt: T0, session: idle })
+    expect(
+      reason(request('skip-step', 'after'), {
+        agents: [taskmaster(), worker(), started],
+        stepRoles: { build: 'Worker' },
+        reached: { review: false, after: false }
+      })
+    ).toBe('This project has no role on at the after step.')
+    expect(
+      reason(request('skip-step', 'after'), {
+        agents: [taskmaster(), worker(), started],
+        stepRoles: { after: 'Librarian' },
+        reached: { review: true, after: false }
+      })
+    ).toBe('There is nothing to decide yet. The pull request is not approved and signed off.')
+  })
+
+  it('still refuses a request of a role that does not lead the issue', () => {
+    expect(reason(request('skip-step', 'after', 'worker-1'), due)).toBe(
+      'Only the role that leads the issue can make a request.'
+    )
   })
 })
 
@@ -295,6 +378,11 @@ describe('requestDone and broughtBack (#208)', () => {
       step: 'before',
       outcome: 'skipped',
       text: 'skipped the before step.'
+    })
+    expect(requestDone({ type: 'skip', source, step: 'after' }, null)).toMatchObject({
+      step: 'after',
+      outcome: 'skipped',
+      text: 'skipped the after step.'
     })
     expect(
       requestDone(

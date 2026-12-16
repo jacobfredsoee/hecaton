@@ -1,7 +1,7 @@
 ---
 title: Which start does what
 summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, Restart and a change of model, and which rules read when an agent was started.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -22,7 +22,8 @@ method of `PairService`, and each goes through the parts of a start on
   failed one again.
 - `src/main/pairs/assignment.ts`: `startingRoles`, the roles Start starts.
 - `src/main/pairs/team.ts`: `decideTeam` says when a step's agents start, as
-  its `build` (#211), `start` (review) and `after`.
+  its `build` (#211), `start` (review) and `after`. In a led team its
+  `after` follows `afterStepCall` in `src/main/pairs/after.ts` (#219).
 - `src/main/roles/builtin.ts`: the first prompts: `workerKickoff`,
   `continueKickoff`, `leadKickoff`, `reviewerKickoff`, `librarianKickoff`,
   `clarifyKickoff`, `stepKickoff` (a step a request starts),
@@ -48,11 +49,11 @@ restart on another model.
 | --- | --- | --- |
 | `startPair` | Start: the role at lead when the project has one on (#211), else the roles at build | its own `save` |
 | `startClarify` | Clarify: a planner alone on its issue (#206) | its own `save` |
-| `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), and the agents at build, review and after when their step comes (#283, #211) | `saveAgentSession` |
+| `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), the after step among them (#219), and the agents at build, review and after when their step comes (#283, #211) | `saveAgentSession` |
 | `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `saveAgentSession` |
 | `startBuildStep` | The agents at build of a led team, once its lead has settled the before step (#211): each with `startFromBrief` and `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work | `startFromBrief` |
 | `startReviewers` | The agents at review, once the pull request is reported (#198): each with `startFromBrief` and `reviewerKickoff` | `startFromBrief` |
-| `startAfterStep` | The agents at after, on an approved, signed-off pull request (#217): each with `startFromBrief` and `librarianKickoff` | `startFromBrief` |
+| `startAfterStep` | The agents at after, on an approved, signed-off pull request (#217): each with `startFromBrief` and `librarianKickoff`. In a led team only when the lead did not decide (#219) | `startFromBrief` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
 
 `startBuildStep`, `startReviewers` and `startAfterStep` keep only what is
@@ -62,6 +63,17 @@ the change notice. A refusal from `startFromBrief` is thrown, so it becomes
 the step's `start-failed` attention, and `advance` tries the start again
 after a minute, keyed by `<pair> build`, the team's id (review),
 `<pair> after` or `<pair> planning`.
+
+**The librarian in a led team (#219).** Two starts can bring it in. The
+taskmaster's request starts it through `carryOutRequest` and
+`startFromBrief`, with `stepKickoff`, which gives the after step
+`librarianKickoff`, so its first prompt is the same; the log then has a
+`request-done` and no `after-step-started`. When the taskmaster does not
+decide, `decideTeam` gives `after` with `undecided`, the lead's role, and
+`startAfterStep` writes `after-step-started` with `undecided` and the
+started agent's `role`, which the timeline shows as "The taskmaster did not
+decide. The librarian runs." What decides between them is design section 11,
+"Built for teams".
 
 Restart of a stopped session attaches to it (`options.resume`) and goes
 through none of these: the session keeps the options it had.
@@ -112,6 +124,13 @@ record's `createdAt` (`agentFacts`). Three rules read it:
 
 ## Known debt
 
+- 2026-12-16 (#328): a skip does not run `decideTeam` again in the same run
+  of `advance` (`answerRequests` in `src/main/pairs/service.ts` counts only a
+  start as a change). When a run starts while a stale session list shows the
+  taskmaster idle past its five minutes, and answers its skip of the after
+  step in that same run, `startAfterStep` still starts the librarian after
+  the skip. Harmless, since the hold then waits for the librarian, but the
+  timeline shows both. Rare.
 - 2026-12-15 (#321): a worker whose model is changed during a planning round
   the taskmaster began gets a new `startedAt` (`restartAgentOnModel`), so it
   is not told to read the issue again when the planner is done. An agent at

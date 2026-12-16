@@ -4,9 +4,11 @@
 // worker starts once the planner has planned. The team's block lists the
 // taskmaster first, then the others in the order of the path. #212: a worker
 // that fails wakes the taskmaster, which can send the issue back to planning,
-// and a taskmaster that makes no request needs you. The fake `claude` plays
-// every role, and runs the real request command from the taskmaster's brief;
-// the fake `gh` is GitHub.
+// and a taskmaster that makes no request needs you. #219: with the librarian
+// on, an approved and signed-off pull request is put to the taskmaster, which
+// skips the after step, and the pull request merges, or starts it, and the
+// librarian files. The fake `claude` plays every role, and runs the real
+// request command from the taskmaster's brief; the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,7 +16,7 @@ import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const QUESTION = 'Round or square corners?'
@@ -354,6 +356,147 @@ test('a taskmaster that makes no request needs you, until it decides', async () 
     await expect(team.getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
     await expect(strip.getByRole('alert')).toHaveCount(0, SLOW)
     await expect(tab.getByLabel('1 need you')).toHaveCount(0)
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+// #219: the taskmaster decides whether the librarian runs.
+const AFTER_LINE =
+  'PR #12 is approved and signed off. Run the status command and decide whether the librarian runs.'
+
+/** The taskmaster skips planning, the worker opens the pull request, the reviewer approves, the worker signs off. */
+const TO_SIGN_OFF: Step[] = [
+  { role: 'taskmaster', on: 'start', reports: [], requests: [['skip-step', '--step', 'before']] },
+  ...TO_APPROVAL.slice(0, 2),
+  { role: 'worker', on: 'posted a verdict', reports: [['signed-off', '--pr', '12']] }
+]
+
+test('the taskmaster skips the after step: Merge waits for it, then the pull request merges with no librarian', async () => {
+  test.setTimeout(120_000)
+  const { base, work, scenario } = setup()
+  try {
+    scenario.setRules('gh', [
+      ...github({ head: SHA1, checks: 'pass', main: 'success' }),
+      { argsPrefix: ['pr', 'merge', '12'], stdout: '' }
+    ])
+    // Told of the sign-off, it waits; you tell it in its terminal to skip.
+    script(scenario, [
+      ...TO_SIGN_OFF,
+      { role: 'taskmaster', on: AFTER_LINE, reports: [] },
+      {
+        role: 'taskmaster',
+        on: 'Nothing to file',
+        reports: [],
+        requests: [['skip-step', '--step', 'after']]
+      }
+    ])
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await settings(page, false)
+    await switchLibrarianOn(page)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // The line goes to the taskmaster, once, and the librarian is not started.
+    await expect.poll(() => appLines(scenario), SLOW).toContainEqual(['taskmaster', AFTER_LINE])
+    const team = teamBlock(page, 3)
+    const taskmaster = team.getByRole('button', { name: /^Taskmaster/ })
+    await taskmaster.click()
+    const strip = teamStrip(page)
+    const merge = strip.getByRole('button', { name: 'Merge' })
+    await expect(strip.getByText('Waiting for the taskmaster.')).toBeVisible(SLOW)
+    await expect(merge).toBeDisabled()
+    await expect(team.getByRole('button', { name: /^Librarian/ })).toHaveCount(0)
+
+    // It skips the after step: the app says so, and the merge no longer waits.
+    await page.locator('[data-terminal-id]:visible').click()
+    await page.keyboard.type('Nothing to file')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => requests(scenario).at(-1), SLOW)
+      .toEqual({
+        args: ['skip-step', '--step', 'after'],
+        status: 0,
+        stdout: 'Done: skipped the after step.\n'
+      })
+    const timeline = strip.getByRole('list', { name: 'Timeline' })
+    await expect(timeline).toContainText('After step put to taskmaster-1')
+    await expect(timeline).toContainText('Taskmaster asked to skip the after step', SLOW)
+    await expect(timeline).toContainText('Done: skipped the after step.')
+    await expect(merge).toBeEnabled(SLOW)
+    await expect(strip.getByText('Waiting for the taskmaster.')).toHaveCount(0)
+
+    await merge.click()
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
+    expect(
+      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
+    ).toHaveLength(1)
+    expect(appLines(scenario).filter(([, line]) => line === AFTER_LINE)).toHaveLength(1)
+    expect(scenario.sessions().map((session) => session.name)).not.toContain(
+      'hecaton-work-3-librarian'
+    )
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('the taskmaster starts the after step: the librarian files, and the pull request merges once it reported', async () => {
+  test.setTimeout(120_000)
+  const { base, work, scenario } = setup()
+  try {
+    scenario.setRules('gh', [
+      ...github({ head: SHA1, checks: 'pass', main: 'success' }),
+      { argsPrefix: ['pr', 'merge', '12'], stdout: '' }
+    ])
+    script(scenario, [
+      ...TO_SIGN_OFF,
+      {
+        role: 'taskmaster',
+        on: AFTER_LINE,
+        reports: [],
+        requests: [['start-step', '--step', 'after']]
+      },
+      { role: 'librarian', on: 'start', reports: [['filing'], ['nothing-to-file']] }
+    ])
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await settings(page, false)
+    await switchLibrarianOn(page)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // Asked, it starts the after step: the app starts the librarian.
+    const team = teamBlock(page, 3)
+    const librarian = team.getByRole('button', { name: /^Librarian/ })
+    await expect(librarian).toBeVisible(SLOW)
+    await expect
+      .poll(() => requests(scenario).at(-1), SLOW)
+      .toEqual({
+        args: ['start-step', '--step', 'after'],
+        status: 0,
+        stdout: 'Done: started the after step.\n'
+      })
+    expect(appLines(scenario).filter(([, line]) => line === AFTER_LINE)).toEqual([
+      ['taskmaster', AFTER_LINE]
+    ])
+
+    // It finds nothing to file, and the pull request merges.
+    await librarian.click()
+    const strip = teamStrip(page)
+    const timeline = strip.getByRole('list', { name: 'Timeline' })
+    await expect(timeline).toContainText('Taskmaster asked to start the after step', SLOW)
+    await expect(timeline).toContainText('Done: started the after step.')
+    await expect(timeline).toContainText('Librarian found nothing to file', SLOW)
+    const merge = strip.getByRole('button', { name: 'Merge' })
+    await expect(merge).toBeEnabled(SLOW)
+    await merge.click()
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
+    expect(
+      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
+    ).toHaveLength(1)
     await app.close()
   } finally {
     base.cleanup()
