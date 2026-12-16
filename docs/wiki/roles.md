@@ -1,7 +1,7 @@
 ---
 title: Roles
-summary: The role library: where roles are loaded from, when they reload, how code finds a role, and the layout of a role's brief.
-updated: 2026-12-15
+summary: The role library: where roles are loaded from, when they reload, how code finds a role, the layout of a role's brief, and the brief built for the agent bar or a question.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -17,6 +17,8 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
 ## Where the code is
 
 - `src/main/roles/format.ts`: `parseRoleFile`, a role file's facts and brief.
+- `src/main/roles/bar-brief.ts`: `barBrief`, `builtBarBrief` and
+  `questionBrief`, the briefs that are not a role's brief on an issue.
 - `src/main/roles/loader.ts`: `loadRoles` reads both folders; `RoleLibrary`
   keeps the result current; `betaRuleBroken` and `RESERVED_NAMES` hold the
   rules for your own roles.
@@ -55,6 +57,18 @@ in [`docs/design.md`](../design.md), section 13, until #272 moves them here.
   `## Sign-off`, `## Wiki` and `## Skills`, in that order, each only when it
   applies ([[agent-start]]). A test reads one step of a brief with `stepOf`
   ([[test-helpers]]).
+- **A brief from `bar-brief.ts`.** An agent started from the agent bar
+  (#201), and a question librarian (#220), do not get the role's brief on an
+  issue. For a role with a step, the app builds one from a template
+  (`builtTemplate`): the title and description, where the agent was started,
+  the project's name, base folder and repos, and whether it may change
+  files. A role with no step, which is every role of yours, keeps its own
+  brief, with `## Changing files` after it when its role has
+  `read-only-from-bar`. `barBrief` picks for the bar. `questionBrief` says
+  the agent was started for a question instead, and adds `## Your two
+  commands`, `## Steps` and `## Rules` ([[asking-a-librarian]]). What the
+  bar's brief says is in [`docs/design.md`](../design.md#13-roles), section
+  13.
 
 ## Decisions
 

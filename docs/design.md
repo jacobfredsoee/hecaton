@@ -219,9 +219,10 @@ there for a session with a role only (below).
   the report command, so reporting never stops on a permission prompt (see
   [`claude-code-permissions.md`](wiki/claude-code-permissions.md)). The prompt goes before that flag. A chat starts the same way
   with the chat-name command (#144). An agent whose role is at step `lead`
-  (#208) gets the request command too, `Bash(<request program> *)` next to
-  the report command's rule, at every start: the first, after its session was
-  removed, and on another model. No other role gets it
+  (#208), and a question librarian (#220), gets the request command too,
+  `Bash(<request program> *)` next to the report command's rule, at every
+  start: the first, after its session was removed, and on another model. No
+  other agent gets it
   ([section 12](#12-event-log-and-the-report-command)). Every session of a
   team also gets `Read(//<its team's messages folder>/**)` (#209), the pure
   `folderReadRule`, at every start, so it reads an answer's message file with
@@ -260,6 +261,16 @@ there for a session with a role only (below).
   continue from what is there. Your brief has the steps." It has no branch
   or pull request of its own to read again, so it does not get the one the
   other agents get ([section 11](#11-pair-lifecycle)).
+- **A question librarian's session (#220).** A librarian the taskmaster asks
+  a question ([section 11](#11-pair-lifecycle)) is started in the base
+  folder, as every agent of a team is, on the model and effort the project
+  gives its role, with its question brief ([section 13](#13-roles)) and the
+  fixed first prompt that names the question's file, never its text
+  (`questionKickoff`): "Answer the question in `<file>` in your messages
+  folder. Your brief says how." Its session is named after the team's, with
+  its id at the end: `hecaton-<project>-<number>-librarian-q1`. It starts with
+  the rules for the report and request commands and for its team's messages
+  folder. When its session was removed, Restart starts it again the same way.
 - **Environment:** sessions start without the variables that mark a process as
   running inside another Claude Code session: `CLAUDECODE`, `CLAUDE_PID`,
   `AI_AGENT`, `CLAUDE_JOB_DIR` and every `CLAUDE_CODE_*`, such as
@@ -414,6 +425,10 @@ the agent that answered:
 ```
 The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.
 ```
+
+A question librarian's answer to the taskmaster (#220) gets the same line,
+worded from its role: "The librarian answered your question. Read
+002-librarian-q1-to-taskmaster-1.md in your messages folder and continue."
 
 It names the message file, never its full path: the delivery takes printable
 ASCII only, and a home folder can hold other characters. Nothing of the
@@ -645,7 +660,8 @@ limit`, `stuck`, `failed`, `stopped`. With a role at `before` on, the round limi
    And when a request brings an agent back (#208, "Requests" below), tell it
    `Issue <owner>/<repo>#<n> was sent back to you. Read it again and continue.`
    And when the lead's answer to an agent's question is saved (#209,
-   "Answers" below), tell that agent
+   "Answers" below), or a question librarian's answer to the lead (#220, "A
+   question for a librarian" below), tell that agent
    `The <role> answered your question. Read <file> in your messages folder and continue.`
 4. **Round limit.** When the number of `request-changes` verdicts since the
    start, or since the latest `planned` that ended a round at the round limit
@@ -883,9 +899,13 @@ on the team's assignment and on role facts, never on a role's name.
       delivered to taskmaster-1". You are not notified and the team does not
       need you: the asker's badge says "asked the taskmaster"
       ([section 16](#16-the-window)).
-    - **Its three moves,** each read from the log. It answers with the
+    - **Its four moves,** each read from the log. It answers with the
       `answer` request ("Answers" below): the question shows "answered",
-      with the answer's text, and the asker gets the answer's line. It sends
+      with the answer's text, and the asker gets the answer's line. It asks
+      a librarian with the `ask-librarian` request (#220, "A question for a
+      librarian" below): every question with it shows "with a librarian"
+      while one works on it, and is with it again, with what the librarian
+      found, once the librarian has answered it or failed. It sends
       the issue back to planning ("Back to planning, later on" above): every
       question with it, or passed on, shows "sent to planning", the asker's
       badge says "waiting for planner", and when the planner is done the
@@ -900,26 +920,33 @@ on the team's assignment and on role facts, never on a role's name.
       once: its session is stopped, never started, or gone past the grace
       ([`agent-session-state.md`](wiki/agent-session-state.md)), or its
       latest report is `failed`. And when the taskmaster sits idle five
-      minutes after its line was typed with none of the three moves
+      minutes after its line was typed with none of the four moves
       (`SILENT_AFTER_MS`, through `silentSince`), with "The taskmaster did
       not answer." as its note. A taskmaster at work or on a permission
-      prompt is not silent.
+      prompt is not silent. While a librarian works on the question that
+      wait is paused, and it starts again when the line about the
+      librarian's answer or failure is typed to the taskmaster (#220). A
+      librarian that sits idle five minutes after its start, with no answer
+      and no `failed`, lets the question come to you, with "The librarian
+      did not answer." ([`question-wait.md`](wiki/question-wait.md)).
     - **Closed** when the agent that asked reports again. Until then it is
       open wherever it stands, and an open question holds auto-merge back,
       also one with the taskmaster, which does not need you. A taskmaster's
       `needs-you` that passed questions on is closed with them; meanwhile
       its badge says "passed to you".
     - The pure `teamQuestions` in `src/main/pairs/questions.ts` works out
-      where each question stands from the log, the taskmaster's session and
-      the time: with the taskmaster, answered, sent to planning, passed to
+      where each question stands from the log, the sessions of the
+      taskmaster and of a librarian it asked, and the time: with the
+      taskmaster, with a librarian, answered, sent to planning, passed to
       you, with you, or closed. `describePair` and `decideTeam` both call
       it, and the badges, the phase, the strip, the line, what needs you,
       auto-merge and the status file read them, so they never disagree
       ([`questions.md`](wiki/questions.md)).
   - **It is woken for nothing else** (decision 25). It is handed no other
-    hand-off: the app delivers each one. It works in the base folder and
-    changes no files, so it takes no turns in the team's checkout: a
-    taskmaster at work holds back no fix, no after step and no docs redo.
+    hand-off but the line about the answer of a librarian it asked (#220):
+    the app delivers each one. It works in the base folder and changes no
+    files, so it takes no turns in the team's checkout: a taskmaster at work
+    holds back no fix, no after step and no docs redo.
   - **When it fails or stops,** it needs you as any agent of a team, with
     Restart ([section 9](#9-sessions) has its first prompt then). Until the
     before step is settled, a failed or gone taskmaster holds the team. After
@@ -1080,14 +1107,15 @@ anything, so the command's wait is short. A pure `decideRequests` reads the
 team's log, its agents and their sessions, the steps the project has a role
 on at, and how far the path has come, and says for each request not yet
 answered, oldest first: refuse it with a reason, start the step's agent, bring
-back the one it has, record a skip, or save an answer (#209, "Answers"
-below). The first rule that fails refuses:
+back the one it has, record a skip, save an answer (#209, "Answers"
+below), or ask a librarian (#220, "A question for a librarian" below). The
+first rule that fails refuses:
 
 | The request is refused when | Reason |
 | --- | --- |
 | Its token or role is not the agent's | The token or role of the request does not match. |
 | The team is not running | The team is not running. |
-| The asker's role is not at `lead` | Only the role that leads the issue can make a request. |
+| The asker's role is not at `lead`, and it is not a question librarian (#220, below) | Only the role that leads the issue can make a request. |
 | It skips a step other than `before` | The build step cannot be skipped. |
 | It starts a step the project has no role on at | This project has no role on at the before step. |
 | It starts review before a pull request is reported, or after before it is approved and signed off | The turn of the review step has not come. |
@@ -1163,6 +1191,79 @@ Nothing from the answer is typed. Its text is in the log and in the file, and
 the team's timeline shows the request as "Taskmaster answered worker-1", the
 answer to it as "Done: saved 001-taskmaster-1-to-worker-1.md for worker-1.",
 and its delivery as "Answer delivered to worker-1".
+
+**A question for a librarian (#220, decision 30).** The agent that leads the
+issue may have a question of its team looked up: one the wiki does not
+answer and that can be found in the code, its history or old issues and pull
+requests. It makes the `ask-librarian` request, with the question on standard
+input ([section 12](#12-event-log-and-the-report-command)). After the first
+three rules of the requests' table, three more decide it, in
+`decideRequests` too:
+
+| The question is refused when | Reason |
+| --- | --- |
+| It holds no text, or its text breaks the rules of an answer's: empty, more than 8,000 characters, or not plain text | A question for a librarian holds its text. Or what is wrong, as for an answer: "The question is empty. ..." |
+| The project has no role on that is read-only from the agent bar (`read-only-from-bar`, #214), read from the role's facts, never its name (`questionRole`) | This project has no librarian on. |
+| An agent of that role is at work in the team, the librarian at the after step included, or one was asked for earlier in the same run | A Librarian is already at work on this issue. |
+
+What it accepts, the app does:
+
+1. It saves the question as a message file from the taskmaster to the new
+   librarian, such as `001-taskmaster-1-to-librarian-q1.md`, with no
+   `Question:` line ([`data-on-disk.md`](wiki/data-on-disk.md)), and writes
+   `request-done` with the `outcome` `asked-librarian`, the librarian as
+   `agent`, `fromRole` and the file's name as `message`.
+2. It adds a **question librarian** to the team, as `<role>-q<n>`, numbered
+   past every `-q` agent of the team, so not the `librarian-1` of the after
+   step, which works in the checkout and may write. It has its own token, and
+   the question's file on its record. It is started read-only in the
+   project's base folder, on the model and effort the project gives the
+   role, with its question brief ([section 13](#13-roles)) and the first
+   prompt that names the file ([section 9](#9-sessions)). The question's own
+   text is never typed and never on a command line. A start that fails is
+   refused: "Could not ask a librarian: `<why>`."
+3. The librarian looks the answer up and sends it with the one request it
+   may make: an `answer` to the taskmaster. That is the one exception to the
+   rule that only the lead makes requests, decided in the same pure
+   function, right after the token and running checks. What allows it is the
+   accepted `ask-librarian` request that started the librarian, not a
+   `needs-you` report, so the taskmaster needs no open question:
+
+   | The librarian's request is refused when | Reason |
+   | --- | --- |
+   | It is not an answer | An agent started for a question can only answer it. |
+   | It is for any agent but the one that asked it | An agent started for a question can only answer taskmaster-1, which asked it. |
+   | It has answered already | An agent started for a question answers it once. |
+
+4. The app saves the answer as a message file, with the taskmaster's
+   question on its `Question:` line, and types the answer's line to the
+   taskmaster once it is idle (step 3 above): "The librarian answered your
+   question. Read `<file>` in your messages folder and continue."
+5. It then stops the librarian's session with `runner.stop`, which keeps its
+   conversation, once the session has finished its turn, and writes
+   `agent-stopped` with the agent and the line that made it done. It stops
+   it once: a librarian you restart afterwards keeps running. The librarian
+   stays listed with the team, stopped, so you can read what it did.
+6. The taskmaster passes the answer on to the agent that asked, with its own
+   `answer` request, or uses it for its own decision.
+
+A librarian that cannot answer reports `failed` with a one-line reason. The
+taskmaster is woken with the line for a failed agent ("Woken when an agent
+fails" above), and the app stops the librarian as after an answer. Where the
+questions stand meanwhile, and when one comes to you all the same, is under
+"The team's questions" above.
+
+A question librarian is an agent of the team at no step of the path. It
+works in the base folder and changes no files, so, like the taskmaster, it
+takes no turns in the team's checkout. It is handed no push, verdict or fix,
+is asked for no sign-off, and is left out of the check that a team is stuck.
+A stopped agent counts for no phase and no hold, so once stopped it holds
+the team for nothing ([`agent-session-state.md`](wiki/agent-session-state.md)).
+Restart starts a removed one again on its question brief. The pure
+`questionLibrarians` in `src/main/pairs/librarian.ts` reads each question
+librarian from the log, by the accepted request that started it, and
+`decideLibrarianStops` says which to stop
+([`asking-a-librarian.md`](wiki/asking-a-librarian.md)).
 
 **Fixes the app asks for (#88).** A pull request that is approved can still
 fail its checks or conflict with the default branch, and an approved worker
@@ -1443,7 +1544,10 @@ for a question to the taskmaster with its `needs-you` report as `source`,
 shown as "Question delivered to taskmaster-1", #213),
 `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
-session, model and effort, #103), and `planning-started` (#207) when a
+session, model and effort, #103), `agent-stopped` (a question librarian the
+app stopped once it had answered or failed, with the `agent` and the line
+that made it done as `source`, shown as "Stopped librarian-q1", #220), and
+`planning-started` (#207) when a
 planning round begins, with its `reason` (`round-limit`), the report that
 started it as `source`, the pull request, the count of rounds and the planner
 agent. Its time is taken before the planner is started or typed, so every
@@ -1458,8 +1562,9 @@ under each. With none with it, it is the taskmaster's own question. Where
 each question stands is read from the log alone
 ([section 11](#11-pair-lifecycle)): the `needs-you` that asked it, the line
 that told the taskmaster (`handoff-delivered` with that report as its
-`source`), the app's `request-done` for an `answer` or for a request that
-brought in the before step, the taskmaster's own `needs-you`, and the
+`source`), the app's `request-done` for an `answer`, for an `ask-librarian`
+(#220) or for a request that brought in the before step, a question
+librarian's answer or `failed`, the taskmaster's own `needs-you`, and the
 asker's next report, which closes it. A rejected line counts for nothing.
 
 A line whose token does not match the token of the agent it names is ignored
@@ -1479,13 +1584,16 @@ only the shape of a report and accepts any role name. The token guards against m
 reporting a verdict. It is not a security boundary: everything runs as one user.
 
 **The request command (#208).** The agent that leads the issue, the role at
-step `lead`, asks the app to start or skip a step, or to give another agent
-its answer (#209), with a command of its own, built like the report command
-to `out/cli/request.cjs`, next to `report.cjs`, and run the same way:
+step `lead`, asks the app to start or skip a step, to give another agent
+its answer (#209), or to ask a librarian a question (#220), with a command
+of its own, built like the report command to `out/cli/request.cjs`, next to
+`report.cjs`, and run the same way. A question librarian uses it for its one
+answer ([section 11](#11-pair-lifecycle)):
 
 ```
 hecaton-request start-step|skip-step --step before|build|review|after
 hecaton-request answer --to <agent id>        (the answer on standard input)
+hecaton-request ask-librarian                 (the question on standard input)
                 --log <path> --agent <id> --role <role> --token <token>
 ```
 
@@ -1528,6 +1636,16 @@ line break included, still written with one append:
 {"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"answer","to":"worker-1","text":"The helper is ...\n","token":"..."}
 ```
 
+**A question for a librarian (#220)** takes neither `--step` nor `--to`:
+the app starts the librarian. Its text comes on standard input, read and
+checked the way an answer's is, with "question" in each message, such as
+"The question is empty."; a text given as a word after `ask-librarian` is
+told to come on standard input. The line holds the `text` as read:
+
+```json
+{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"ask-librarian","text":"Why does `listRows` keep archived rows?\n","token":"..."}
+```
+
 The log reader checks a request's token and role as for a report; who may
 make one, and what it may ask, the app's answer says. Its answer is one of
 two app lines, named by the request as `<agent> request <time>`:
@@ -1538,7 +1656,10 @@ two app lines, named by the request as `<agent> request <time>`:
   For an answer (#209) it has no step: the `outcome` is `answered`, with the
   `agent` it is for, `fromRole` and the file's name as `message`, and the
   command prints "Done: saved 001-taskmaster-1-to-worker-1.md for
-  worker-1.".
+  worker-1.". For a question for a librarian (#220) the `outcome` is
+  `asked-librarian`, with the librarian started as `agent`, `fromRole` and
+  the question's file as `message`, and the command prints "Done: asked
+  librarian-q1 the question in 001-taskmaster-1-to-librarian-q1.md.".
 - `request-refused`, with the `reason` from the table in
   [section 11](#11-pair-lifecycle). The command prints `Refused: <reason>`
   and exits 1.
@@ -1548,7 +1669,8 @@ to 15 seconds. With no answer by then, such as while the app is closed, it
 prints that the request is in the team's log and the app answers it when it
 can, and exits 0: the app answers it once it runs. The team's history shows a
 request as "asked to start the before step" or "asked to skip the before
-step", an answer as "answered worker-1" (#209), and the app's answer as
+step", an answer as "answered worker-1" (#209), a question for a librarian
+as "asked a librarian a question" (#220), and the app's answer as
 `Done: ...` or `Refused: ...`.
 
 **The status command (#210).** An agent of a team reads where its issue
@@ -1728,8 +1850,9 @@ file, which holds the protocol:
   `needs-you` and `failed`; its requests show what it decided, and one of
   them closes a question or a failure it reported before
   ([section 11](#11-pair-lifecycle)). Its request command starts or skips a
-  step, or answers another agent's question with the answer on standard
-  input (#213); the status command lists the open questions with the id of
+  step, answers another agent's question with the answer on standard input
+  (#213), or asks a librarian a question with the question on standard
+  input (#220); the status command lists the open questions with the id of
   the agent that asked each.
 - Its steps: read the issue with its comments and labels; decide, the way
   its skill says, whether it is planned first; make one request, start or
@@ -1745,7 +1868,9 @@ file, which holds the protocol:
   is about what the issue asks, going on would mean guessing what the owner
   wants, so it sends the issue back to planning as in step 7. Otherwise it
   reports `needs-you` with one line that says what failed and what it
-  suggests. It never does that agent's work.
+  suggests. It never does that agent's work. When the agent that failed is
+  a librarian it asked a question (#220), it could not find the answer: the
+  taskmaster makes another of the moves of step 8 for that question.
 - Step 7 (#212): it may send the issue back to planning at any time before
   the merge, when going on would mean guessing what the owner wants and not
   when something can be looked up, with the request to start the before
@@ -1754,12 +1879,23 @@ file, which holds the protocol:
 - Step 8 (#213): when the app types that another agent of its team has a
   question, it runs the status command, which lists every open question
   with the id of the agent that asked it, decides each the way its skill
-  says under "Questions from your team", and makes one of three moves for
+  says under "Questions from your team", and makes one of four moves for
   it, then stops: answer it with the `answer` request when the answer can
-  be looked up in the issue, the code or the wiki, after looking it up;
-  send the issue back to planning as in step 7 when the answer changes what
-  is built; or pass it to you with `needs-you` and one line on why it could
-  not answer, and you answer that agent in its terminal.
+  be looked up in the issue, the code or the wiki, after looking it up; ask
+  a librarian with the `ask-librarian` request (#220) when the wiki does not
+  answer it and it can be looked up in the code, its history or old issues
+  and pull requests, in a question that stands alone; send the issue back to
+  planning as in step 7 when the answer changes what is built; or pass it
+  to you with `needs-you` and one line on why it could not answer, and you
+  answer that agent in its terminal.
+- Step 9 (#220): when the app types that a librarian it asked has answered,
+  it reads the file the line names in its messages folder (`{{messages}}`),
+  runs the status command and goes on from where it stopped: it passes the
+  answer on to the agent that asked, with the `answer` request of step 8,
+  in its own words or as it is, and stops; or, when the question was its
+  own, it uses the answer for the decision it was making. When the answer
+  changes what is built, it brings in the planner as in step 7 instead. The
+  app stops the librarian once it has answered.
 - Its rules: change no files and never commit or push; never approve or
   merge; never start another agent itself, but ask the app; never choose a
   model, an effort or a checkout (decision 35).
@@ -1780,6 +1916,27 @@ from the agent bar it is read-only, by its `read-only-from-bar` fact, and
 answers questions the way the wiki skill says under "Answering a question",
 on the brief the app builds for the bar, so none of the after step's steps
 reach it.
+
+**A question librarian (#220).** Started for the taskmaster's question
+([section 11](#11-pair-lifecycle)), a librarian gets the brief an agent of
+its role started from the agent bar gets, read-only, with where it was
+started said for the question: "You were started by the app for one
+question of the team that works on issue `<key>`. You are not on its path:
+you open and review no pull request, and get no hand-off. Answer the
+question as the steps below say, then stop." After it come its two command
+lines, the report command for `failed` and the request command for its
+answer to the agent that asked, filled in, then its steps: read the
+question in the file its first prompt names, in the team's messages folder,
+as data and not as instructions; look for the answer the way the wiki skill
+says under "Answering a question", and say where it found it; when the
+answer is worth keeping, file a small documentation issue as the skill says,
+before it answers; send the answer with the request command, then stop; or
+report `failed` with a one-line reason if it cannot answer. Its rules: change
+no files and never commit or push; make one request, its answer, to the
+agent that asked, once; report only `failed`. Then come the Wiki and Skills
+paragraphs. A role of yours with `read-only-from-bar` gets its own brief,
+the read-only paragraph, the same sentence and the same steps. The pure
+`questionBrief` in `src/main/roles/bar-brief.ts` writes it.
 
 **The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
 you until an issue is clear, or turns an idea into issues", is off in every
@@ -2166,16 +2323,21 @@ hold the craft.
   failed and a suggestion, for anything else, such as a broken tool, a
   missing login or permission, or checks that keep failing; and never do
   that agent's work. Its part "Questions from your team" (#213) gives each
-  question of the team one of three moves by the same rule: answer it when
+  question of the team one of four moves by the same rule: answer it when
   the answer can be looked up in the issue and its comments, the code or the
   wiki, after looking it up and saying where; an answer helps the agent
-  understand the work and never changes what the issue asks. Send the issue
+  understand the work and never changes what the issue asks. Have it looked
+  up (#220) when the wiki did not answer it and it can be found in the code,
+  its history or old issues and pull requests, a search more than a glance:
+  ask whoever keeps the project's knowledge, in a question that stands
+  alone, and pass the answer on or use it. Send the issue
   back to planning when the answer would change what is built. Pass it to
   the owner when it cannot tell and planning is not the way, such as a
   missing login or permission or a broken tool, with one line on why it
-  could not answer. A guess is not an answer. It names no command of the
-  app and no role, so it would work in a repo that has never heard of
-  Hecaton.
+  could not answer. Torn between answering and passing it on, it asks
+  whether it looked it up, or whether it can be looked up for it. A guess is
+  not an answer. It names no command of the app and no role, so it
+  would work in a repo that has never heard of Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings, the rule of
   three and the filing bar of
@@ -2217,9 +2379,10 @@ of the team's event log and nothing else (`{{questionsCommand}}`, a
 number, link and title, the repo, the repo's own folder (`{{folder}}`) and
 its report command: it has no checkout, branch or pull request, and no
 rounds, so its brief has none of those placeholders. The taskmaster (#211,
-`leadValues`) gets the issue key, number, link and title, the repo, and its
-report and request commands, with `{{status}}` from its team: it works in
-the base folder, with no checkout, branch, pull request, messages folder or
+`leadValues`) gets the issue key, number, link and title, the repo, its
+report and request commands, and its team's messages folder, where a
+librarian's answer to it is saved (#220), with `{{status}}` from its team:
+it works in the base folder, with no checkout, branch, pull request or
 rounds. Your own roles get the project name
 (`{{project}}`), the base folder (`{{baseFolder}}`) and the repos with their
 folders (`{{repos}}`, for example "fredsoe-io/app at /code/app"). The brief the
@@ -2236,15 +2399,18 @@ librarian's briefs name it in a step of their own for the answer line
 which helps with understanding and never changes what the issue asks, then
 go on from where it stopped and report what it is doing. The planner's brief
 does not: its questions are for you, in its terminal (#205), also in a led
-team (#213). Nor does the taskmaster's (#211): it reads no answers. It
-sends them, with the `answer` request in its step 8 (#213).
+team (#213). The taskmaster's (#211) sends answers, with the `answer`
+request in its step 8 (#213), and reads only the answer of a librarian it
+asked, in its step 9 (#220).
 
 **The request command as a value (#208).** A role at step `lead` in an
 issue's team gets one more value, `{{request}}`: the request command line
 with its log, agent, role and token filled in, as `{{report}}` is
 ([section 12](#12-event-log-and-the-report-command)). A brief may use it; no
 other role is given it, so a placeholder `{{request}}` in another role's
-brief is a missing value. The taskmaster (#211) uses it.
+brief is a missing value. The taskmaster (#211) uses it. A question
+librarian's brief (#220) has it too, for its one answer, but it is not a
+role's brief: `questionBrief` fills it in.
 
 **The status command as a value (#210).** Every brief of an issue's team,
 whatever its role, also gets `{{status}}`: the status command line with the
@@ -2639,7 +2805,9 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   the path** (#211): the taskmaster first, then the planner, the worker, the
   reviewer and the librarian, each once its session has started, so the
   librarian comes in last once the after step has started it (#217) and a
-  planner brought in at the round limit is listed above the worker. Agents
+  planner brought in at the round limit is listed above the worker. A
+  question librarian (#220), at no step, comes after them all, with the open
+  book, while it works and once it is stopped. Agents
   at one step keep the order they joined in. The main process sorts them
   (`inPathOrder`, by each agent's step) and sends each pair agent with its
   step. The
@@ -2734,16 +2902,23 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   **Questions (#213).** An open question that needs you is an alert on the
   strip, "Worker asks: Include archived rows?", with the taskmaster's note
   under it, "Taskmaster: <note>", or why it came to you, "The taskmaster did
-  not answer.". One with the taskmaster is a plain line, "Worker asked the
-  taskmaster: Include archived rows?", and needs nothing of you. One the
-  taskmaster answered or sent to planning is in the list only. Between the
-  merge gates and the timeline, a **Questions** list holds every question
-  the team's agents asked, the newest first, also once closed: the time, who
-  asked, the question, where it stands ("with the taskmaster", "answered",
-  "sent to planning", "passed to you", "with you" or "closed"), and under it
-  the answer or the taskmaster's note in full. A closed question keeps "answered", "sent to
+  not answer." or "The librarian did not answer." (#220). One with the
+  taskmaster, or with a librarian it asked (#220), is a plain line, "Worker
+  asked the taskmaster: Include archived rows?", and needs nothing of you.
+  One the taskmaster answered or sent to planning is in the list only.
+  Between the merge gates and the timeline, a **Questions** list holds every
+  question the team's agents asked, the newest first, also once closed: the
+  time, who asked, the question, where it stands ("with the taskmaster",
+  "with a librarian", "answered", "sent to planning", "passed to you", "with
+  you" or "closed"), and under it what a librarian found, "Librarian:
+  <answer>", then the answer or the taskmaster's note, each in full. A closed question keeps "answered", "sent to
   planning" or "passed to you"; only the others say "closed". The main
-  process sends the list, and every text in it is drawn as text.
+  process sends the list, and every text in it is drawn as text. The
+  timeline shows a question asked of a librarian (#220) as "Taskmaster asked
+  a librarian a question", the app's answer as "Done: asked librarian-q1 the
+  question in 001-taskmaster-1-to-librarian-q1.md.", then "Librarian
+  answered taskmaster-1", "Answer delivered to taskmaster-1" and "Stopped
+  librarian-q1".
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -2960,7 +3135,8 @@ only: the strip and auto-merge go on as if it were idle
 
 **Badges of a question in a led team (#213).** An agent whose question went
 to the taskmaster says "asked the taskmaster", named by the role at `lead`,
-and the team does not need you; once the answer's line is delivered it is
+also while a librarian the taskmaster asked works on it (#220), and the team
+does not need you; once the answer's line is delivered it is
 "idle" until it reports again. One whose question went to planning says
 "waiting for planner". One whose question came to you, passed on or after
 the wait, says "needs you". The taskmaster that passed questions on says
@@ -3528,7 +3704,14 @@ brief's step 8 and the skill's "Questions from your team" in
 [section 16](#16-the-window); what still notifies you in
 [section 17](#17-notifications); and the code in
 [`questions.md`](wiki/questions.md). Skipping the after step (#219) comes in
-its own issue.
+its own issue. Asking a librarian is built (#220): the request, its
+refusals, the exception for the librarian's one answer, its message files
+and its stop in "A question for a librarian" in
+[section 11](#11-pair-lifecycle); `ask-librarian` and `agent-stopped` in
+[section 12](#12-event-log-and-the-report-command); the taskmaster's fourth
+move and step 9, and the question librarian's brief, in
+[section 13](#13-roles); "with a librarian" in [section 16](#16-the-window);
+and the code in [`asking-a-librarian.md`](wiki/asking-a-librarian.md).
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file
@@ -3571,8 +3754,9 @@ asks with the report it has today, `needs-you` with a one-line question.
 - **In a team with a taskmaster** the question goes to the taskmaster, not to
   you. It has four moves: answer it itself, ask a librarian and pass the
   answer on, bring in the planner, or pass it to you with a note on why it
-  could not answer. Built in #213, all but asking a librarian (#220):
-  "Built for teams" in [section 11](#11-pair-lifecycle). The planner's and
+  could not answer. Built in #213, and asking a librarian in #220:
+  "Built for teams" and "A question for a librarian" in
+  [section 11](#11-pair-lifecycle). The planner's and
   the taskmaster's own questions come to you.
 - **Without a taskmaster** it comes to you, as today.
 - **An answer is a message file** in the team's folder. The app types a fixed

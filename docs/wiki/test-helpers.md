@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, and how a test reads a shipped skill or one step of a brief.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -92,6 +92,13 @@ pre-PR checks are in [[testing]].
 - The rules in a `SKILL.md` are wrapped to fit the file, so a sentence can
   break across lines. A test that looks for a sentence matches `flat`, not
   `body`.
+- A shipped skill must work in a repo that has never heard of the app, and
+  its test in `src/main/roles/builtin.test.ts` fails on a word that says
+  otherwise: no `{{placeholder}}`, no `<!--` marker, no command of the app
+  (`report.cjs`, `--token`, `needs-you` and the like) and no "hecaton", in
+  any case. The tests of `leading-an-issue`, `interviewing` and
+  `writing-issues` also refuse the built-in roles' names as words: write
+  "whoever keeps the project's knowledge", not "the librarian" (#220).
 - `shippedSkill` does not throw when the split fails. A `SKILL.md` that does
   not start with `---` and a line break, or that has Windows line endings,
   gives an empty `facts` and `body`, so a test fails on what it checks in

@@ -1,7 +1,7 @@
 ---
 title: Agent commands
 summary: The commands an agent or a chat runs, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -12,8 +12,10 @@ These are the agent commands ([[glossary]]):
 - the report command, `hecaton-report`: appends a report to the team's event
   log;
 - the request command, `hecaton-request` (#208): asks the app to start or skip
-  a step, or to give another agent its answer (#209), then waits for the
-  app's answer;
+  a step, to give another agent its answer (#209), or to ask a librarian a
+  question (`ask-librarian`, #220, [[asking-a-librarian]]), then waits for
+  the app's answer. An answer and a question come on standard input, checked
+  by one function, `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
   stands, from the team's status file ([[status-command]]);
 - the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
@@ -165,6 +167,11 @@ wait for its answer.
   one CommonJS file with no dependencies". It has been untrue since #208, and
   is now untrue for every agent command: each loads shared chunks from
   `out/cli/assets/`. Only the comment is wrong.
+- 2026-12-16 (#332): `parseRequestArgs` in `src/cli/request-args.ts` looks
+  up the hint for a request given with more than one word in the plain
+  object `ON_STANDARD_INPUT`, so a word such as `toString` adds the
+  function's source to the error message. `Object.hasOwn` or a `Map` would
+  fix it.
 - 2026-12-15 (#291): `src/cli/command.test.ts:75`, the test "is true and
   prints nothing when the folder is there, whether or not the file is", only
   checks a folder whose file is not there.

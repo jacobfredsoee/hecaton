@@ -73,11 +73,11 @@ function.
 
 - `HECATON_E2E_STUCK_MS`: how long a team waits before it counts as stuck,
   a taskmaster may sit idle without deciding before it needs you (#212),
-  and a taskmaster may sit idle after a question's line before the question
-  comes to you (#213). It becomes `PairService`'s `stuckAfterMs`, in place
-  of `STUCK_AFTER_MS` and `SILENT_AFTER_MS`, and the window's
-  `questionWaitMs`, so the strip says what the reconciler does
-  ([[questions]]).
+  and a taskmaster may sit idle after a question's line, or a question
+  librarian after its start, before the question comes to you (#213, #220).
+  It becomes `PairService`'s `stuckAfterMs`, in place of `STUCK_AFTER_MS`
+  and `SILENT_AFTER_MS`, and the window's `questionWaitMs`, so the strip
+  says what the reconciler does ([[question-wait]]).
 - `HECATON_E2E_LOAD_DELAY_MS`: holds the window's page back, so a terminal
   can print before the window listens (#97).
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
@@ -87,7 +87,10 @@ function.
 **The fake `claude` plays the agents.** A script in the scenario folder,
 `claude-script.json`, is a list of steps, each for a role. A step runs when a
 session whose name ends in that role starts, or when a line containing its
-text is typed into one. Its reports run with the real report command from
+text is typed into one. A session's role is the last word of its name, after
+the dashes, once a `-q<n>` at the end is taken off (#220): `...-worker` plays
+`worker`, and a question librarian's `...-librarian-q1` plays `librarian`.
+A chat's `...-chat-<n>` plays `chat`. Its reports run with the real report command from
 the session's own brief, its requests with the real request command next to
 it (#208), and the session then finishes its turn. The fake finds the report
 command as the first line of the brief that matches `node … --token …`, and
@@ -121,6 +124,7 @@ cover the flow and the cases a unit test cannot show:
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
 | `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212) |
 | `questions.spec.ts` | A led team's questions (#213): the taskmaster answers the worker's first question with the real request command and passes the second on. Only the second needs you, with one notification, the needs-you mark, the tab count and the Dock badge, and its click opens the worker's terminal. It checks the badges, the strip, the Questions list and exactly what the app typed. A second test leaves a question unanswered past the shortened wait, and it comes to you with "The taskmaster did not answer." |
+| `ask-librarian.spec.ts` | A led team's question looked up (#220): the worker asks the taskmaster, which asks a librarian with the real request command; the app saves the question's file, starts `librarian-q1`, which answers the taskmaster, types the answer's line to it and stops the librarian, and the taskmaster passes the answer on. It checks the files, the strip's "with a librarian" and what the librarian found, the librarian stopped with Restart, the timeline, that nothing needs you, and exactly what the app typed |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is in
@@ -155,6 +159,10 @@ How the window should look, which these specs check, is in
 - 2026-12-15 (#321): `appLines` in `e2e/taskmaster.spec.ts` is another copy
   of the typed lines by role of `e2e/round-limit.spec.ts`. Filed as #320,
   labelled `tech-debt`.
+- 2026-12-16 (#332): `typedByApp`, the lines the app typed less your own,
+  is written in both `e2e/questions.spec.ts` and `e2e/ask-librarian.spec.ts`.
+  Two copies, fine for now. The spec's reader of `claude-requests.jsonl` is
+  one of the four that #331 makes one.
 - 2026-12-16 (#324): `e2e/questions.spec.ts` adds a third recorder of the
   notifications and the Dock badge, with `e2e/needs.spec.ts` and
   `e2e/flow.spec.ts` (#322), and one more helper that switches a role on in

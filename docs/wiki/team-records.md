@@ -1,7 +1,7 @@
 ---
 title: Team records
 summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -12,7 +12,8 @@ made of, and where it stands. The records of a project are one file,
 the teams and the queue survive a restart.
 
 A record holds the issue, the repo, the assignment, the slot, the branch, the
-list of agents (role, model, effort, session, report token), the auto-merge
+list of agents (role, model, effort, session, report token, and for a
+question librarian the file that holds its question, #220), the auto-merge
 switch, the status, an error and what needs you, and when it was created and
 ended.
 
@@ -28,7 +29,9 @@ ended.
   before step, and checkout `none`: no slot and no branch.
 - A led team (#211) is a record whose first agent is at the lead step, the
   taskmaster. Its agents at build, review and after are in the record from
-  Start, with no session until their step starts them.
+  Start, with no session until their step starts them. A question librarian
+  the taskmaster asks (#220) is added to it later, with `question` set, and
+  stays in it once stopped ([[asking-a-librarian]]).
 
 ## Where the code is
 
