@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Hecaton
@@ -36,6 +36,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the three places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, Restart and a change of model; and which rules read when an agent was started.
+- [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`, how a question with the taskmaster still reaches you, and who reads it.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), and which decision reads which state.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step holds the merge.

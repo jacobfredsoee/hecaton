@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, the variables for tests, how the fake `claude` plays the agents, which spec covers what, and where the helpers the specs share are.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -26,7 +26,10 @@ a project to a cleaned-up merge.
   the measuring helpers ([[measuring-the-window]]). A spec imports a helper
   from here instead of writing its own copy (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request's head, checks, conflict and
-  default branch run the test sets (#88).
+  default branch run the test sets (#88), and `script`, which writes the fake
+  `claude`'s script from `Step`s. A step can play the taskmaster and make
+  requests, an answer with its text on standard input among them (#213). A
+  spec uses `script` instead of writing a copy of its own.
 - `e2e/colours.ts`: the window's colours as tests read them, and View >
   Appearance as tests choose it.
 - `test/fakes/fake-program.cjs`: what the fake programs do, with the
@@ -34,8 +37,9 @@ a project to a cleaned-up merge.
 - `test/fakes/shell/fake-login-shell.sh`: the login shell a launched app
   reads its environment from.
 - `src/main/window.ts`: `launchedByTest`, and `testLoadDelayMs`.
-  `src/main/index.ts`: the stuck wait, which a silent taskmaster's shares,
-  and keep awake's availability for tests.
+  `src/main/index.ts`: `stuckAfterMs`, the stuck wait, which a silent
+  taskmaster's and a question's share, and keep awake's availability for
+  tests.
 
 ## How it works
 
@@ -68,9 +72,12 @@ function.
 **Variables for tests**, read only with `HECATON_E2E=1`:
 
 - `HECATON_E2E_STUCK_MS`: how long a team waits before it counts as stuck,
-  and a taskmaster may sit idle without deciding before it needs you
-  (#212). It becomes `PairService`'s `stuckAfterMs`, in place of
-  `STUCK_AFTER_MS` and `SILENT_AFTER_MS`.
+  a taskmaster may sit idle without deciding before it needs you (#212),
+  and a taskmaster may sit idle after a question's line before the question
+  comes to you (#213). It becomes `PairService`'s `stuckAfterMs`, in place
+  of `STUCK_AFTER_MS` and `SILENT_AFTER_MS`, and the window's
+  `questionWaitMs`, so the strip says what the reconciler does
+  ([[questions]]).
 - `HECATON_E2E_LOAD_DELAY_MS`: holds the window's page back, so a terminal
   can print before the window listens (#97).
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
@@ -88,7 +95,10 @@ the request command as that line with `report.cjs` swapped for
 `request.cjs`. What each request printed, and its exit code, is appended to
 `claude-requests.jsonl` in the scenario folder, for the test to read. A
 chat has the role `chat`, and a step can have it name itself with the real
-chat-name command from its brief (#144).
+chat-name command from its brief (#144). Steps that match the same typed
+text run in order, the first not yet run first, so a role can act
+differently on the same line the second time; the steps that ran are kept
+in `claude-script-done.json`.
 
 **Which spec covers what.** `e2e/` has a spec for each part of the app. These
 cover the flow and the cases a unit test cannot show:
@@ -110,6 +120,7 @@ cover the flow and the cases a unit test cannot show:
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
 | `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212) |
+| `questions.spec.ts` | A led team's questions (#213): the taskmaster answers the worker's first question with the real request command and passes the second on. Only the second needs you, with one notification, the needs-you mark, the tab count and the Dock badge, and its click opens the worker's terminal. It checks the badges, the strip, the Questions list and exactly what the app typed. A second test leaves a question unanswered past the shortened wait, and it comes to you with "The taskmaster did not answer." |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is in
@@ -143,4 +154,10 @@ How the window should look, which these specs check, is in
 
 - 2026-12-15 (#321): `appLines` in `e2e/taskmaster.spec.ts` is another copy
   of the typed lines by role of `e2e/round-limit.spec.ts`. Filed as #320,
+  labelled `tech-debt`.
+- 2026-12-16 (#324): `e2e/questions.spec.ts` adds a third recorder of the
+  notifications and the Dock badge, with `e2e/needs.spec.ts` and
+  `e2e/flow.spec.ts` (#322), and one more helper that switches a role on in
+  the project settings, with `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`,
+  `e2e/clarify.spec.ts` and `e2e/taskmaster.spec.ts` (#323). Both are filed,
   labelled `tech-debt`.

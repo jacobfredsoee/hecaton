@@ -1,7 +1,7 @@
 ---
 title: An agent's session state
 summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, and which decision reads which state.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -16,8 +16,10 @@ On every run the app reads the session list, and the pure decisions in
 - **Listed with a status**: `busy`, `idle`, `waiting`, or a value not seen
   before.
 
-`describePair` has one more, **unknown** (`'unknown'`), for before the session
-list has loaded once. The other decisions take a `sessionsKnown` flag instead.
+`describePair` and `teamQuestions` have one more, **unknown** (`'unknown'`),
+for before the session list has loaded once. The other decisions take a
+`sessionsKnown` flag instead, and `decideTeam` hands `teamQuestions` its
+sessions as `unknown` until the list has loaded.
 Until the list has loaded, no session counts as stopped or gone.
 
 The session list includes stopped sessions, so an unlisted session was
@@ -38,7 +40,10 @@ moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
 - `src/main/pairs/planning.ts`: `decidePlanning`.
 - `src/main/pairs/requests.ts`: `atWork`, the request command's check.
 - `src/main/pairs/lead.ts`: `decideSilentLead`, a lead that sits idle
-  without deciding (#212).
+  without deciding (#212), and `silentSince`, whether a lead's session has
+  sat idle for the wait, which it shares with `teamQuestions`.
+- `src/main/pairs/questions.ts`: `teamQuestions` and its `leadGone`, whether
+  the lead can take a question (#213, [[questions]]).
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
   `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
   `updateStuck` has an at-work check of its own. Clarify and clean-up get a
@@ -67,8 +72,9 @@ grace counts as gone. Both builders fall back to the team record's
 | `decideTeam`, its hand-offs (`team.ts`) | the hand-off waits | gone: the pair needs you, the hand-off cannot be delivered |
 | `decidePlanning` (`planning.ts`) | `wait` | `gone`: the planning round needs you, and Restart brings the agent back |
 | `atWork` (`requests.ts`) | at work: the request is refused | not at work: the agent can be brought back |
+| `leadGone` in `teamQuestions` (`questions.ts`), for the lead | a question stays with the lead | the lead cannot act: its questions come to you at once (#213) |
 
-Each of these four asks `pastGrace`. `atWork` asks the other way round:
+Each of these five asks `pastGrace`. `atWork` asks the other way round:
 `!pastGrace(...)`.
 
 **Who reads it with no grace, on purpose:**
@@ -80,10 +86,11 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
   docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work
   nor idle, so a team with one is not stuck.
-- `decideSilentLead` (`lead.ts`, #212) counts only a listed lead whose
-  status is `idle` as silent, and none before the session list has loaded
-  (`sessionsKnown`). An unlisted lead is not silent, in the grace or past
-  it: past it, it is gone and needs you as any agent.
+- `silentSince` (`lead.ts`), for `decideSilentLead` (#212) and a question's
+  wait in `teamQuestions` (#213), counts only a listed lead whose status is
+  `idle` as silent, and none before the session list has loaded. An
+  unlisted lead is not silent, in the grace or past it: past it, it is gone,
+  and needs you as any agent, and `leadGone` sends its questions to you.
 - Clarify and clean-up call a session that is not listed `gone`, and only
   stop the sessions that are `running`.
 - `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the
@@ -122,6 +129,12 @@ Each of these four asks `pastGrace`. `atWork` asks the other way round:
 
 ## Known debt
 
+- 2026-12-16 (#324): `src/main/pairs/describe.ts` and
+  `src/main/pairs/questions.ts` import each other: `describePair` calls
+  `teamQuestions`, and `leadGone` calls `pastGrace`. It works because both
+  are used only at call time, and the build reports no cycle. `pastGrace`
+  stayed next to `UNLISTED_GRACE_MS` so this page's map stays true, but it
+  could live in a small module of its own.
 - 2026-12-15 (#288): two functions named "at work" disagree about an unlisted
   session within the grace. `atWork` in `src/main/pairs/requests.ts` counts it
   as at work, and the inline `atWork` in `updateStuck`
