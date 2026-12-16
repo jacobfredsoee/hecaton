@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `script` and `typedByRole` for a team the fake `claude` plays, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `script` and `typedByRole` for a team the fake `claude` plays, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
 updated: 2026-12-16
 ---
 
@@ -15,7 +15,13 @@ helpers, which the unit tests use too, are in `test/helpers/`
 ## Where the code is
 
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through
-  ([[end-to-end-tests]]), and `PROJECT_ROOT`.
+  ([[end-to-end-tests]]), and `PROJECT_ROOT`. Next to them,
+  `recordNotifications(app)` replaces the system notifications and the Dock
+  badge inside the app with a recorder, so none reaches your screen, and
+  returns a function that reads what it has recorded so far, a `Recorded`:
+  each notification's `title` and `body`, and each badge count, in order. It
+  keeps the notifications shown in the app as `globalThis.shown`, so a test
+  can click one (#322).
 - `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
   pair tests. The repo names GitHub as its origin but fetches from a local
   bare repository, so the app runs real git with no network. The file also
@@ -52,10 +58,24 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `appLines` in `e2e/round-limit.spec.ts` and in `e2e/taskmaster.spec.ts` are
   each `typedByRole(scenario).filter(([role]) => role !== 'planner')`, since the
   planner's lines are what you typed.
+- **A spec in which something needs you** calls `recordNotifications` right
+  after `launchApp`, before anything can notify, and uses it in one of three
+  ways, each at the call:
+  - It reads what is recorded: `e2e/needs.spec.ts` and
+    `e2e/questions.spec.ts` check the notifications and the badge counts.
+    `e2e/flow.spec.ts` maps them to their bodies at the call, as its
+    assertion compares bodies.
+  - It ignores what is recorded: `e2e/activity.spec.ts` calls it only to
+    keep the notifications and the Dock badge off your screen.
+  - It clicks a notification the app showed:
+    `globalThis.shown[0]?.emit('click')` inside `app.evaluate`, as in
+    `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. The app then opens that
+    agent's terminal.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
-  the typed lines by role one `typedByRole`.
+  the typed lines by role one `typedByRole`, and #322, which made three
+  recorders of the notifications one `recordNotifications`.
 
 ## Decisions
 
@@ -68,8 +88,31 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `typed()` records changed; a flag to leave out the planner, which the
   call does with a filter; and folding in the lines paired with the full
   session name, or `sessions()` by role, which are not the same mapping.
+- 2026-12-16 (#322): the system notifications and the Dock badge are
+  recorded in one place, `recordNotifications` in `e2e/launch.ts`, next to
+  `launchApp`, which every spec already imports. It is the recorder
+  `e2e/needs.spec.ts` had, the widest of the copies: titles, bodies, badge
+  counts and the shown notifications for a click. It has one shape: a spec
+  that needs only the bodies maps them at the call, and one that needs
+  nothing ignores the result, as with `typedByRole`. Ruled out: the copies in
+  `needs`, `questions` and `flow`, and the no-op `show` of `activity`, which
+  had to change together with how the app shows a notification; a "bodies
+  only" or "record nothing" option; and a `clickNotification` helper while
+  the click is written in two specs.
 
 ## Gotchas
+
+- `recordNotifications` replaces exactly what the app calls to notify you,
+  `electronNotifier` in `src/main/platform/notifier.ts`: the
+  `Notification.isSupported()` guard, which it makes return true, the
+  notification's `show()`, and `app.setBadgeCount`. When the notifier calls
+  something else, the recorder has to change with it, or the notifications
+  are no longer recorded and reach your screen.
+- A spec that does not call `recordNotifications` shows real system
+  notifications, and sets the real Dock badge, whenever something needs you,
+  although its window is never shown ([[end-to-end-tests]]).
+  `e2e/activity.spec.ts` used to replace only `show`, so it set the real
+  Dock badge (#322).
 
 - `typedByRole` takes the last part of the session's name as it is. It does
   not take off a `-q<n>` as the fake `claude` does, so a line typed into a
@@ -103,9 +146,15 @@ helpers, which the unit tests use too, are in `test/helpers/`
   is written in both `e2e/questions.spec.ts` and `e2e/ask-librarian.spec.ts`.
   Two copies, fine for now. The spec's reader of `claude-requests.jsonl` is
   one of the four that #331 makes one.
-- 2026-12-16 (#324): `e2e/questions.spec.ts` adds a third recorder of the
-  notifications and the Dock badge, with `e2e/needs.spec.ts` and
-  `e2e/flow.spec.ts` (#322), and one more helper that switches a role on in
-  the project settings, with `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`,
-  `e2e/clarify.spec.ts` and `e2e/taskmaster.spec.ts` (#323). Both are filed,
-  labelled `tech-debt`.
+- 2026-12-16 (#324): `e2e/questions.spec.ts` adds one more helper that
+  switches a role on in the project settings, `switchTaskmasterOn`, with
+  `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`, `e2e/clarify.spec.ts` and
+  `e2e/taskmaster.spec.ts`. Filed as #323, labelled `tech-debt`.
+- 2026-12-16 (#342): the click on a shown notification,
+  `globalThis.shown[0]?.emit('click')` with its cast, is written in
+  `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. Two copies, fine. A third
+  becomes a `tech-debt` issue for a small `clickNotification(app)` next to
+  `recordNotifications`.
+- 2026-12-16 (#342): `e2e/activity.spec.ts` builds notifications that it
+  never reads, and the recorder's `shown` and the notifier's own `shown` set
+  both keep them until the app closes. Harmless in a test.
