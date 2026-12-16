@@ -1,6 +1,6 @@
 ---
 title: Which start does what
-summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model, and which rules read when an agent was started.
+summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again; and which rules read when an agent was started.
 updated: 2026-12-16
 ---
 
@@ -16,11 +16,12 @@ method of `PairService`, and each goes through the parts of a start on
 ## Where the code is
 
 - `src/main/pairs/service.ts`, on `PairService`: `startPair`,
-  `startClarify`, `startFromBrief`, `startPlannerSession`, `startBuildStep`,
-  `startReviewers`, `startAfterStep`, `startQuestionLibrarian`,
-  `restartAgentOnModel`, and `addStepAgent` and `askLibrarian`, which add an
-  agent to the record before a request or a planning round starts it. `advance` runs the step starts and tries a
-  failed one again.
+  `startClarify`, `startFromBrief`, `startPlannerSession`, `startStepAgents`,
+  `startQuestionLibrarian`, `restartAgentOnModel`, and `addStepAgent` and
+  `askLibrarian`, which add an agent to the record before a request or a
+  planning round starts it. `advance` runs the step starts with
+  `startStepAgents`, and a planning round with `startPlanning`, each through
+  `retryStart`, which tries a failed start again after `START_RETRY_MS`.
 - `src/main/pairs/assignment.ts`: `startingRoles`, the roles Start starts.
 - `src/main/pairs/team.ts`: `decideTeam` says when a step's agents start, as
   its `build` (#211), `start` (review) and `after`. In a led team its
@@ -31,6 +32,10 @@ method of `PairService`, and each goes through the parts of a start on
   `questionKickoff` (a question librarian, #220), `restartKickoff` and
   `leadRestartKickoff`.
 - Tests: `src/main/pairs/service.test.ts` and `src/main/pairs/team.test.ts`.
+  Each retried start has a test of a failed start in `service.test.ts`, "says
+  so when the <agent> cannot be started, and tries again after a minute": the
+  worker (build), reviewer, librarian (after) and planner. [[test-helpers]]
+  says how such a test makes a start fail.
 
 ## How it works
 
@@ -53,19 +58,33 @@ restart on another model.
 | `startClarify` | Clarify: a planner alone on its issue (#206) | its own `save` |
 | `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), the after step among them (#219), and the agents at build, review and after when their step comes (#283, #211) | `saveAgentSession` |
 | `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `saveAgentSession` |
-| `startBuildStep` | The agents at build of a led team, once its lead has settled the before step (#211): each with `startFromBrief` and `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work | `startFromBrief` |
-| `startReviewers` | The agents at review, once the pull request is reported (#198): each with `startFromBrief` and `reviewerKickoff` | `startFromBrief` |
-| `startAfterStep` | The agents at after, on an approved, signed-off pull request (#217): each with `startFromBrief` and `librarianKickoff`. In a led team only when the lead did not decide (#219) | `startFromBrief` |
+| `startStepAgents` | A step's agents with no session, when `advance` comes to the step (#318), each with `startFromBrief`: at build of a led team, once its lead has settled the before step (#211), with `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work; at review, once the pull request is reported (#198), with `reviewerKickoff`; at after, on an approved, signed-off pull request (#217), with `librarianKickoff`, in a led team only when the lead did not decide (#219) | `startFromBrief` |
 | `startQuestionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one. Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `saveAgentSession` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
 
-`startBuildStep`, `startReviewers` and `startAfterStep` keep only what is
-their own: the loop over the step's agents with no session, the kickoff, the
-app event (`build-step-started`, `reviewer-started`, `after-step-started`) and
-the change notice. A refusal from `startFromBrief` is thrown, so it becomes
-the step's `start-failed` attention, and `advance` tries the start again
-after a minute, keyed by `<pair> build`, the team's id (review),
-`<pair> after` or `<pair> planning`.
+**A step's start (#318).** `advance` works out the step's kickoff once, for
+all its agents, and calls `startStepAgents` with the agents, the pull request
+(none at build), the kickoff and the app event as data: its type
+(`build-step-started`, `reviewer-started`, `after-step-started`) and the
+fields that are the same for every agent. For each agent with no session,
+`startStepAgents` calls `startFromBrief`, writes the event with the agent's
+id, and its `role` next to `undecided` (#219), and sends the change notice.
+It skips an agent that is gone or already has a session, and a team with no
+branch or slot. A role that is not loaded, or a refusal from
+`startFromBrief`, is thrown.
+
+**A failed start is tried again after a minute.** `advance` runs each step's
+start, and a planning round's, through `retryStart`, keyed by `<pair> build`,
+the team's id (review), `<pair> after` or `<pair> planning`. A start that
+throws becomes the team's `start-failed` attention, "Could not start the
+<what>: <why>. Trying again in a minute.", and `startFailedAt` keeps when, by
+its key. Until `START_RETRY_MS`, a minute, has passed, `retryStart` does not
+try again and the team keeps the attention it has. A start that goes through
+forgets the failure and clears the attention. The review's start also forgets
+the pull request read from GitHub (`pullRequests`), so the next run asks
+again. A planning round whose planner has a session is a line to type, not a
+start, and goes ahead at once, also within the minute after a failed start:
+`advance` deletes the `<pair> planning` key before it calls `retryStart`.
 
 **The librarian in a led team (#219).** Two starts can bring it in. The
 taskmaster's request starts it through `carryOutRequest` and
@@ -73,7 +92,7 @@ taskmaster's request starts it through `carryOutRequest` and
 `librarianKickoff`, so its first prompt is the same; the log then has a
 `request-done` and no `after-step-started`. When the taskmaster does not
 decide, `decideTeam` gives `after` with `undecided`, the lead's role, and
-`startAfterStep` writes `after-step-started` with `undecided` and the
+`startStepAgents` writes `after-step-started` with `undecided` and the
 started agent's `role`, which the timeline shows as "The taskmaster did not
 decide. The librarian runs." What decides between them is design section 11,
 "Built for teams".
@@ -108,26 +127,41 @@ record's `createdAt` (`agentFacts`). These rules read it:
 - 2026-12-15 (#283): the agents at review and after start with
   `startFromBrief`, so a new value in a team agent's brief, or a change to the
   reviewer's or the librarian's values, is one change. It takes no flags: it
-  already picks the values by the role's step. `startReviewers` takes the
-  `TeamState`, and `startFromBrief` reads the review identity from
-  `state.review` instead of asking `reviewIdentity` again. Ruled out:
+  already picks the values by the role's step. The step start,
+  `startStepAgents` since #318, takes the `TeamState`, and `startFromBrief`
+  reads the review identity from `state.review` instead of asking
+  `reviewIdentity` again. Ruled out:
   `startFromBrief` taking the identity as a parameter, which would have
   changed its two other callers, Restart and a lead's request.
 - 2026-12-15 (#283): the step starts throw a refusal from `startFromBrief`,
-  so it shows as the step's `start-failed` attention and is tried again. They
-  keep their own guard that skips a team with no branch or slot, so that case
-  stays a quiet skip. Ruled out: dropping the refusal unseen.
+  so it shows as the step's `start-failed` attention and is tried again.
+  `startStepAgents` keeps its own guard that skips a team with no branch or
+  slot, so that case stays a quiet skip. Ruled out: dropping the refusal
+  unseen.
 - 2026-12-15 (#211): the `started` event records `continued` when the
-  issue's branch had work at Start (#64), and `decideTeam` hands it to
-  `startBuildStep`, so the worker of a led team, started later, still carries
-  on from that work. Ruled out: asking the branch again when the build step
-  starts, since Start has made the branch by then.
+  issue's branch had work at Start (#64), and `decideTeam` hands it on in its
+  `build` decision, from which `advance` picks `continueKickoff`, so the
+  worker of a led team, started later, still carries on from that work.
+  Ruled out: asking the branch again when the build step starts, since Start
+  has made the branch by then.
+- 2026-12-16 (#318): a step's agents start in one loop, `startStepAgents`,
+  and every retried start in `advance` goes through one `retryStart`, so a
+  new step, or a change to how a failed start is retried or what it says, is
+  one change. The kickoff and the event are passed as data, so there is no
+  branch per step. The planning round's line to type going ahead at once
+  stays in `advance`. Ruled out: the three loops (`startBuildStep`,
+  `startReviewers`, `startAfterStep`) and four retry blocks that had to
+  change together, or kept as one-call wrappers; a "no wait" parameter on
+  `retryStart`, which would have changed the signature the issue gave; and a
+  function that builds the event's fields from the agent.
 
 ## Gotchas
 
 - `startFromBrief` asks the sign-off with the agents of the record it is
-  given, so the step starts pass the record as it is in the store now
-  (`current`), not the one their run began with.
+  given, so `startStepAgents` passes the record as it is in the store now
+  (`current`), not the one the run began with.
+- `startFailedAt` is kept in memory only, so after the app restarts a start
+  that failed is tried at once.
 - A change of model and a Restart of a removed session count as a new start
   for the rules that read `startedAt`: to them the agent was not at work
   before. See Known debt.
@@ -138,9 +172,9 @@ record's `createdAt` (`agentFacts`). These rules read it:
   of `advance` (`answerRequests` in `src/main/pairs/service.ts` counts only a
   start as a change). When a run starts while a stale session list shows the
   taskmaster idle past its five minutes, and answers its skip of the after
-  step in that same run, `startAfterStep` still starts the librarian after
-  the skip. Harmless, since the hold then waits for the librarian, but the
-  timeline shows both. Rare.
+  step in that same run, `advance` still starts the librarian at the after
+  step after the skip. Harmless, since the hold then waits for the
+  librarian, but the timeline shows both. Rare.
 - 2026-12-15 (#321): a worker whose model is changed during a planning round
   the taskmaster began gets a new `startedAt` (`restartAgentOnModel`), so it
   is not told to read the issue again when the planner is done. An agent at
@@ -151,17 +185,22 @@ record's `createdAt` (`agentFacts`). These rules read it:
   request's first prompt (`stepKickoff`, Clarify's), not the round-limit one
   that names the change requests. The line to the worker when it is done is
   right.
-- 2026-12-15 (#319): `startBuildStep` in `src/main/pairs/service.ts` is a
-  third copy of the loop of `startReviewers` and `startAfterStep`, and its
-  retry block in `advance` a fourth, next to those of review, after and the
-  planning round. Filed as #318, labelled `tech-debt`.
 - 2026-12-15 (#319): `stepKickoff` in `src/main/roles/builtin.ts` gives the
   build step `workerKickoff` even when the issue's branch had work. Only a
   lead's request to start the build step would reach it, and the
-  taskmaster's brief never makes one; the `build` decision gives
-  `continueKickoff` there.
-- 2026-12-15 (#308): `startReviewers` and `startAfterStep` in
-  `src/main/pairs/service.ts` check `branch` and `slot` on the record their
-  run began with, then hand `current`, read again from the store, to
-  `startFromBrief`, which checks them again. Both are the same team within
-  one serialized run, so they cannot disagree today. Taste.
+  taskmaster's brief never makes one; `advance` gives `continueKickoff`
+  there, from the `build` decision.
+- 2026-12-16 (#340): `startStepAgents` in `src/main/pairs/service.ts` checks
+  `branch` and `slot` on the record the run began with, which `advance`
+  already checked at its top, then hands `current`, read again from the
+  store, to `startFromBrief`, which checks them again. Both are the same team
+  within one serialized run, so they cannot disagree today. There is one
+  copy of the check now, where there were three (#308). Taste.
+- 2026-12-16 (#340): `advance` makes the planning round's line to type go
+  ahead at once by deleting the `<pair> planning` key of `startFailedAt`
+  before it calls `retryStart`: a change to the failures `retryStart` keeps,
+  made outside it. It behaves as before and keeps the signature #318 gave.
+  Taste.
+- 2026-12-16 (#340): `advance` works out each step's kickoff, and the after
+  step's `approved`, on every run, also while a start waits out its minute.
+  They are pure and cheap, so it costs nothing that matters.
