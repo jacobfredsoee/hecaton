@@ -2,7 +2,7 @@
 // its head, its checks, whether it conflicts and the default branch's latest
 // run set by the test (#88). The fake `claude` plays the agents from a script.
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
@@ -112,6 +112,22 @@ export function wikiConflict(base: string, origin: string): string {
 
 export function script(scenario: FakeScenario, steps: Step[]): void {
   writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
+}
+
+/**
+ * What each request the fake agents ran printed, and its exit code, in the
+ * order they ran, as the fake `claude` keeps them in `claude-requests.jsonl`:
+ * none before the first (#331). `id` is the session that ran it.
+ */
+export function requests(
+  scenario: FakeScenario
+): { id: string; args: string[]; status: number; stdout: string; stderr: string }[] {
+  const file = join(scenario.dir, 'claude-requests.jsonl')
+  if (!existsSync(file)) return []
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
 }
 
 /**
