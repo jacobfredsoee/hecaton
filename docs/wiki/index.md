@@ -25,7 +25,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
+- [[repointing-citations]]: what still points at text a part of the move takes out of the design or off a wiki page, in comments, the design, the wiki's citations of the design and its links between pages, and the searches that find each.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
@@ -67,7 +68,11 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its row.
 - [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
-- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, the layout of a role's brief, and the brief built for the agent bar or a question.
+- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, which roles each project has on, and a role started from the agent bar with no issue.
+- [[role-files]]: the format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, and the example in your roles folder.
+- [[briefs]]: what a brief holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
+- [[brief-values]]: the values filled into a brief: each built-in role's, the sentences that stand in for a condition, the messages folder, the request and status commands, and your own roles' three.
+- [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.

@@ -1,6 +1,6 @@
-// The role file format: design section 13. A role is one Markdown file with a
-// block of facts at the top and the brief below. Pure, so every rule is unit
-// tested. An error names the file and says what to fix.
+// The role file format (docs/wiki/role-files.md). A role is one Markdown file
+// with a block of facts at the top and the brief below. Pure, so every rule is
+// unit tested. An error names the file and says what to fix.
 
 import { EFFORT_LEVELS, isEffort, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'

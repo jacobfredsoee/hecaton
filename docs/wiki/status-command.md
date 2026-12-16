@@ -52,8 +52,7 @@ hecaton-status --file <the team's status file> [--all]
 It is built to `out/cli/status.cjs`, next to `report.cjs`, and run the same
 way ([[report-command]]). `status.cjs` is not `statusline.cjs`, the status
 line command. Every brief of a team gets the command line with `--file`
-filled in as `{{status}}` (section 13 of
-[`docs/design.md`](../design.md#13-roles) until #272 moves it), and a
+filled in as `{{status}}` ([[brief-values]]), and a
 session whose brief uses it starts with its allow rule ([[sessions]]). It
 has no token: it writes nothing, and the file is readable by you only.
 

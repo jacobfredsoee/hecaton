@@ -10,8 +10,7 @@ The app ships the skills of its built-in roles and loads them into its own
 sessions only (decision 40, see [[decisions]]). They reach a session as one
 Claude Code plugin, loaded from a folder with `--plugin-dir`. This page holds
 the hand check that chose that way and showed it works. Which sessions get the
-folder is on [[sessions]], and how a role names a skill in section 13 of
-[`docs/design.md`](../design.md#13-roles), until #272 moves it.
+folder is on [[sessions]], and how a role names a skill on [[skills]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.

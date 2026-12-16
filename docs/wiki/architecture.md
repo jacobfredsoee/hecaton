@@ -42,7 +42,7 @@ typed contract.
 | `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names and talks. |
 | `checkouts` | Checkout slots: created, prepared for an issue and released. Also branch names and the trial merge that finds conflicting files. |
 | `events` | The event log: reading, following and writing it, and the command lines a brief gives an agent. The commands themselves are in `src/cli/`. |
-| `roles` | The role library ([[roles]]): loading the built-in roles and yours, filling in briefs, skills, sign-offs and the wiki folder. |
+| `roles` | The role library ([[roles]]): loading the built-in roles and yours ([[role-files]]), filling in briefs ([[briefs]], [[brief-values]]), skills ([[skills]]), sign-offs and the wiki folder. |
 | `pairs` | Team records, the reconciler and its executor, gates, hand-offs, requests and answers, merge, cleanup, and each team's status file ([[status-command]]). |
 | `keep-awake` | The keep-awake toggle: whether its process runs, and `keep-awake.json` ([[keep-awake]]). |
 | `appearance` | Light or dark: the one choice that View > Appearance and the appearance switch set, kept in `appearance.json`, and the app's menu. |

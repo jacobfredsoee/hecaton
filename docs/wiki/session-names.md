@@ -60,8 +60,8 @@ sessions, then the project's id, so in the Hecaton project a worker is
   role recorded or listed.
 - **Never the same name.** A team agent's and a talk's end in a word, a
   chat's and a bar agent's in a number. `chat` and `talk` are reserved role
-  names (`RESERVED_NAMES`, [[roles]]), since a role so named would give the
-  names of chats or talks, such as `hecaton-memini-12-talk`.
+  names (`RESERVED_NAMES`, [[role-files]]), since a role so named would give
+  the names of chats or talks, such as `hecaton-memini-12-talk`.
 - **Whose session.** A team's agent is found by the session id in its
   team's record ([[team-records]]), a chat by its name (`chatNumber`). An
   agent from the bar and a talk are recorded in `agents/<project-id>.json`,

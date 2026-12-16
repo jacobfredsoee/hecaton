@@ -1,7 +1,7 @@
 // Loading roles: the built-in ones from resources/roles/ and your own from
-// roles/ in the app's data folder (docs/wiki/data-on-disk.md, and design
-// section 13). A file that breaks a rule is listed as invalid with the reason.
-// It is never loaded, and never silently dropped.
+// roles/ in the app's data folder (docs/wiki/data-on-disk.md and
+// docs/wiki/role-files.md). A file that breaks a rule is listed as invalid with
+// the reason. It is never loaded, and never silently dropped.
 
 import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
@@ -61,7 +61,7 @@ export function betaRuleBroken(role: RoleFile, builtInNames: ReadonlySet<string>
  * Reads both folders and applies every rule. Missing folders have no roles.
  * With the app's skills folder, a role that names a skill as the app's own
  * (`hecaton:<name>`) that the app does not ship is invalid, so a typo is
- * caught (design section 13).
+ * caught (docs/wiki/skills.md).
  */
 export async function loadRoles(
   builtInDir: string,

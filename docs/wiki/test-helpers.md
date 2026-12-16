@@ -75,7 +75,7 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   `## `, whichever comes first, with every run of white space made one space,
   so a test matches a sentence that breaks across lines. It throws
   `No step n` when the brief has no such step, as `role()` throws for a
-  missing role. It relies on the layout of a brief ([[roles]]): steps
+  missing role. It relies on the layout of a brief ([[briefs]]): steps
   numbered at column 0, one after another, every other line of a step
   indented, and a `## ` heading after the last. A cut by section heading,
   such as `## Sign-off`, or of a code block in a skill's body, is not a step,

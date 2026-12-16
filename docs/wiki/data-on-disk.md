@@ -55,7 +55,7 @@ single-instance lock, which is per data folder. A folder given with
 | `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, a team that clarifies its issue too. It stays when the team ends, as its event log does. |
 | `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer, or a question for a librarian (#220). See "Message files" below. |
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |
-| `roles/` | Your own role files, with the example the app puts there ([[roles]]). |
+| `roles/` | Your own role files, with the example the app puts there ([[role-files]]). |
 | `logs/` | Named in `appPaths`, but nothing writes it: the app logs to the console. |
 
 **Message files.** An answer from one agent of a team to another's question,
