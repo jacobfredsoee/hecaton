@@ -37,8 +37,9 @@ ended.
 
 - `src/main/pairs/record.ts`: the record's zod schema and its type
   `PairRecord`; `newTeamRecord`, the fields every new record shares;
-  `isActive` and `isClarify`; `toPairView`, the record as the window shows
-  it; and `PairStore`, the file of one project.
+  `isActive` and `isClarify`; `agentStep`, an agent's step on the path,
+  none for a question librarian ([[off-the-path]]); `toPairView`, the record
+  as the window shows it; and `PairStore`, the file of one project.
 - `src/main/pairs/service.ts`: the three places a new record is built, each
   in `PairService`:
   - `queuePair`: a queued team, status `queued`.

@@ -39,14 +39,11 @@ page is the code.
 - `src/main/pairs/service.ts`, on `PairService`: `askLibrarian` carries out
   the request, `startQuestionLibrarian` writes the brief and starts the
   session, the stop loop over `decideLibrarianStops` in the team's run, and
-  the branch of `restartAgent` for a question librarian. Also `agentFacts`
-  (`forQuestion`), `allowedTools`, `updateStuck` and the sign-offs, which
-  each keep it off the path.
+  the branch of `restartAgent` for a question librarian.
 - `src/main/pairs/record.ts`: the agent's `question`, the file that holds
-  its question. `src/shared/pairs.ts`: `PairAgentView.question`.
-- `src/main/pairs/team.ts`: `TeamAgentFacts.forQuestion`, and `inTurns`.
-  `src/main/pairs/events.ts`: `PairEventFollower`. `src/main/index.ts`: the
-  window's pair source. Both give a question librarian no step.
+  its question. `src/shared/pairs.ts`: `PairAgentView.question`. What keeps
+  it off the path, `agentStep` and `forQuestion` among them, is on
+  [[off-the-path]].
 - `src/main/pairs/messages.ts`: `MessageFile.question`, null for the
   question's own file, and `nextMessageNumber`, which counts every saved
   file.
@@ -81,7 +78,7 @@ it (`by`) and the question. Its answer is a later `request-done` that
 take it from there: `decideRequests` for its one answer, `teamQuestions`
 for where the questions stand, and `decideLibrarianStops` for the stop. The
 `question` field on its record plays no part in these: it only keeps the
-agent off the path.
+agent off the path ([[off-the-path]]).
 
 **The ask.** `decideOne` checks the token and that the team is running,
 then that the asker leads the team, and hands an `ask-librarian` to
@@ -137,17 +134,12 @@ with the `agent` and the line that made it done as `source`. A stop that
 fails is tried in the next run. A librarian you restart afterwards runs on,
 since the log says it was stopped once.
 
-**Off the path.** `agentFacts` gives a question librarian no step and
-`forQuestion`, and the event follower and the window's pair source give it
-no step. So it takes no turn in the team's checkout (`inTurns` in
-`decideTeam`), is handed no push, verdict or fix, is asked for no sign-off
-and is not counted among the roles that sign off, is left out of
-`updateStuck`'s check that every agent is idle, and is listed last under the
-issue (`inPathOrder`). The after step's code (#219), `mergeHold` in
-`hold.ts`, `afterStepCall` and the after step's request rules, reads agents
-by step, so it never takes a question librarian for the librarian at the
-after step. A report only a step may make, such as `filing`, is rejected
-from it.
+**Off the path.** A question librarian has no step, from `agentStep`, and
+takes no turn in the team's checkout, from `forQuestion`. So it is handed
+no push, verdict or fix, is never taken for the librarian at the after step,
+and a report only a step may make, such as `filing`, is rejected from it.
+How, and the other places that read its `question`, are on
+[[off-the-path]].
 
 **Restart.** A question librarian whose session was removed starts again
 through `startQuestionLibrarian`, with its question brief and first prompt,
