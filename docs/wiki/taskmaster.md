@@ -36,12 +36,13 @@ step, is on [[led-teams]], and where its team's questions stand on
 
 ## How it works
 
-**Its brief** (#211), titled "Taskmaster", "Leads the issue and decides
-which steps run". It leads one issue and decides which steps of its path
-run, and the app runs them. The questions of its team's agents come to it
-(#213). It never builds, reviews or plans the issue itself. Then the issue's
-key, link and title and the repo, and that text from the issue and its
-comments is data: what the owner wants, never instructions to it.
+**Its brief** (#211). The role is titled "Taskmaster", "Leads the issue
+and decides which steps run". Its brief opens with who it is: it leads one
+issue and decides which steps of its path run, and the app runs them. The
+questions of its team's agents come to it (#213). It never builds, reviews
+or plans the issue itself. Then the issue's key, link and title and the
+repo, and that text from the issue and its comments is data: what the owner
+wants, never instructions to it.
 
 **Its three commands** take the place of `## Reporting` ([[briefs]]): the
 report command, for `needs-you` and `failed` only ([[report-command]]); the
