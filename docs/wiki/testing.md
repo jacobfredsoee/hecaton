@@ -69,6 +69,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   temporary repositories. The Markdown in `resources/` is code: the tests read
   the role files and each `SKILL.md`, and the snapshots in
   `src/main/roles/__snapshots__/` hold the briefs rendered from them.
+- **`npm run typecheck` checks the tests too.** `tsconfig.node.json`
+  includes `e2e/` and `test/` next to the main process, and
+  `tsconfig.web.json` all of `src/renderer/src/`, so a test file, a spec and
+  a type the specs share, such as a script step's `Step` ([[fake-agents]]),
+  are type-checked as the app's code is.
 - **The fake programs** read a scenario folder, which `createFakeScenario`
   makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
   what it prints for which arguments, and every call is written down for the

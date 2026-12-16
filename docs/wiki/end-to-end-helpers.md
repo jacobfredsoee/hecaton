@@ -35,8 +35,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `gh` shows it (#88). `github` makes the fake `gh`'s rules from the head,
   the checks, a conflict and the default branch's latest run, which the test
   sets, with `SHA1` and `SHA2` for heads, and `wikiConflict` makes a commit
-  that conflicts with `main` in one wiki page alone (#218). For a team the
-  fake `claude` plays, it holds `Step`, `script`, which writes the script,
+  that conflicts with `main` in one wiki page alone (#218). For a team, or a
+  chat, the fake `claude` plays, it holds `Step`, `script`, which writes the
+  script,
   `requests`, which reads what each request printed, and `typedByRole`,
   which reads what the app typed into each role: they are on
   [[fake-agents]].
@@ -81,9 +82,12 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `e2e/agent-bar.spec.ts` also switches a role off. A test that asserts on
   the switch before it saves writes the steps inline; one that does not yet
   is under Known debt.
-- **A spec that plays a team** writes the fake `claude`'s script with
-  `script`, and reads back what happened with `requests` and `typedByRole`
-  ([[fake-agents]]).
+- **A spec that plays a team or a chat** writes the fake `claude`'s script
+  with `script`. A spec that plays a team reads back what happened with
+  `requests` and `typedByRole` ([[fake-agents]]). A chat runs no request,
+  and `typedByRole` would give its `...-chat-<n>` the role `<n>`, so
+  `e2e/chat-name.spec.ts` reads the chat's name from the window and the
+  app's data.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -91,7 +95,8 @@ helpers, which the unit tests use too, are in `test/helpers/`
   recorders of the notifications one `recordNotifications`, #323, which
   made six helpers that switch a role on one `switchRolesOn`, #331,
   which made four readers of the requests the fake agents ran one
-  `requests`, and #344, which made twenty-one openers of the settings one
+  `requests`, #339, which made six writers of the fake `claude`'s script
+  one `script`, and #344, which made twenty-one openers of the settings one
   `openSettings` and three copies of `autoMergeByDefault` one.
 
 ## Decisions
@@ -182,3 +187,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - 2026-12-16 (#348): `addProject` now opens the settings once in every spec
   that adds a project without `fullSuite`: one more dialog round trip per
   spec.
+- 2026-12-16 (#350): `e2e/flow.spec.ts` declares its own `SHA1` and `SHA2`,
+  with the values `e2e/fix-setup.ts` exports, and
+  `src/main/pairs/team.test.ts` declares `SHA1` in eight `describe` blocks
+  and `SHA2` in five of them. They are
+  arbitrary fake heads that need not change together, as `flow.spec.ts`
+  builds its own `gh` rules, not copied logic, so they were let go.

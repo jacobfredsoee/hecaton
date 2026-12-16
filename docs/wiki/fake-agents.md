@@ -1,6 +1,6 @@
 ---
 title: Fake agents
-summary: How the fake `claude` plays a team's agents in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+summary: How the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 updated: 2026-12-16
 ---
 
@@ -19,11 +19,13 @@ runs the whole flow, from adding a project to a cleaned-up merge
 - `test/fakes/fake-program.cjs`: the fake programs ([[testing]]). The script
   and the requests file are described at its top. `runRequests` runs a
   step's requests and writes their records.
-- `e2e/fix-setup.ts`, the helpers for a team the fake plays (the rest of the
-  file is on [[end-to-end-helpers]]):
-  - `Step`: one script step, for one of the five roles of a team.
+- `e2e/fix-setup.ts`, the helpers for a team, or a chat, the fake plays (the
+  rest of the file is on [[end-to-end-helpers]]):
+  - `Step`: one script step, for one of the five roles of a team or for a
+    chat, the role `chat`, which can name itself with `chatName` (#339).
   - `script(scenario, steps)`: writes the script, `claude-script.json`, from
-    `Step`s. A step can play the taskmaster and make requests, an answer
+    `Step`s. It is the only code in `e2e/` and `test/` that writes the file
+    (#339). A step can play the taskmaster and make requests, an answer
     with its text on standard input among them (#213).
   - `requests(scenario)`: reads `claude-requests.jsonl`, one request record
     per request the fake agents ran, in the order they ran, or none before
@@ -40,8 +42,10 @@ that role starts (`on: 'start'`), or when a line containing its `on` text is
 typed into one. A session's role is the last word of its name, after the
 dashes, once a `-q<n>` at the end is taken off (#220): `...-worker` plays
 `worker`, and a question librarian's `...-librarian-q1` plays `librarian`.
-A chat's `...-chat-<n>` plays `chat`, and its step can have it name itself
-with the real chat-name command from its brief (#144). Steps that match the
+A chat's `...-chat-<n>` plays `chat`: its step names it with `chatName`,
+which the fake passes to the real chat-name command from its brief (#144),
+and does nothing else, since a chat's brief has no report or request
+command (Known debt). Steps that match the
 same typed text run in order, the first not yet run first, so a role can act
 differently on the same line the second time. The steps that ran are kept in
 `claude-script-done.json`.
@@ -56,6 +60,13 @@ answer is passed (#209). Each request waits for the app's answer, so they run
 one after another in the background, as in a real background session, and
 the session finishes its turn once they are done.
 
+**A step that reports nothing** writes `reports: []`, since `Step` keeps
+`reports` required. The fake runs reports only when the list is not empty
+(`runScript` in `test/fakes/fake-program.cjs`), so `reports: []` runs as no
+`reports` did: with no requests either, the session finishes its turn at
+once. Most specs that play a team have such a step, and a chat's step that
+only names itself is one too.
+
 **The request record.** For each request, `runRequests` appends one line of
 JSON to `claude-requests.jsonl` in the scenario folder:
 
@@ -68,6 +79,8 @@ JSON to `claude-requests.jsonl` in the scenario folder:
 | `stderr` | What it printed on standard error |
 
 **A spec that plays a team** writes the script with `script` before Start,
+as a spec that plays a chat does, and never writes the file itself. It types
+its steps as `Step`, which `npm run typecheck` checks ([[testing]]). It
 checks the hand-offs ([[glossary]]) the app typed with `typedByRole`, such as
 `['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.']`,
 and polls `requests`, since the requests run in the background:
@@ -107,6 +120,18 @@ the call:
   changed what it records; the three-field type the copies declared, which
   was narrower than what they returned; and the same `.map` in each of
   `taskmaster`'s four polls, which has one `printed` instead.
+- 2026-12-16 (#339): the script is written in one place, `script` in
+  `e2e/fix-setup.ts`, with one `Step` for every role, the chat included:
+  its `role` is the union of the five roles of a team and `chat`, and
+  `chatName` is optional on any step, as the fake reads one shape. So a
+  change to the file's name or to what a step holds is made once.
+  `reports` stays required, and a step that reports nothing writes
+  `reports: []`. Ruled out: the copies in `flow`, `taskmaster`, `requests`
+  and `clarify`, each with its own `Step` and `script`, three of them typing
+  `role` as any `string`, and the inline write in `chat-name`, which all had
+  to change together; a second type for a chat's step, more type code than
+  the one shape needs; and making `reports` optional, which would loosen
+  every team step to save one `[]`.
 
 ## Gotchas
 
@@ -120,17 +145,17 @@ the call:
   not take off a `-q<n>` as the fake `claude` does, so a line typed into a
   question librarian, `...-librarian-q1`, would come back with the role
   `q1` ([[asking-a-librarian]]). The app types nothing into one today.
-- `fix-setup.ts`'s `Step` takes the five roles of a team, not `chat`, and
-  has no `chatName`, so a chat's step cannot be written with `script` yet:
-  `e2e/chat-name.spec.ts` writes it inline (#339).
 
 ## Known debt
 
-- 2026-12-16 (#338): five specs write `claude-script.json` themselves, each
-  with its own `Step`, although `fix-setup.ts` exports `script`:
-  `e2e/flow.spec.ts`, `e2e/taskmaster.spec.ts`, `e2e/requests.spec.ts`,
-  `e2e/clarify.spec.ts`, and `e2e/chat-name.spec.ts` inline, for one chat
-  step. Filed as #339, labelled `tech-debt`.
+- 2026-12-16 (#350): `Step` is looser than what the fake can run. With one
+  `Step` for every role, the type lets a team step carry `chatName` and a
+  chat's step carry reports or `requests`, which no spec writes. The fake
+  would fail such a step with `No command like ... in <brief>`
+  (`commandFromBrief` in `test/fakes/fake-program.cjs`), because the
+  session's brief lacks the command: only a chat's brief (`chatBrief` in
+  `src/main/sessions/chat-names.ts`) has the chat-name command, and it has
+  no report or request command.
 - 2026-12-16 (#338): `typed()` is paired with the session's full name, not
   its role, in four places: `typedByApp` (below), and inline polls in
   `e2e/sign-off.spec.ts` and `e2e/review.spec.ts`. A plain pick of two

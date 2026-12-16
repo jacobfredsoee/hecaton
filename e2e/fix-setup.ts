@@ -12,7 +12,7 @@ export const SHA2 = 'bbb2222222222222222222222222222222222222'
 export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
 
 export interface Step {
-  role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner'
+  role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner' | 'chat'
   on: string
   reports: string[][]
   /**
@@ -20,6 +20,8 @@ export interface Step {
    * standard input, as an answer is passed (#209).
    */
   requests?: (string[] | { args: string[]; stdin: string })[]
+  /** The name a chat gives itself with the chat-name command from its brief (#144). */
+  chatName?: string
 }
 
 export interface GitHub {
