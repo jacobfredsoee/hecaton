@@ -26,48 +26,6 @@ Decisions as it stands, and takes it off this list. A librarian that files a
 decision for a page not written yet adds it here, under that page, and
 writes what the app does into the design section it belongs to.
 
-- For `sign-off.md` (#273):
-  - 2026-12-15 (#290): decision 37 changed. In a team with a librarian, a
-    finding about the wiki or the docs never requests changes of the worker,
-    also one the change made untrue, unless the issue is itself about the wiki
-    or the docs: it goes under "Wiki errors" in the reviewer's sign-off, and
-    the librarian fixes it before the merge. On #287 a review that asked the
-    worker for two wiki lines could not end: the worker leaves the wiki to the
-    librarian, and the librarian starts only after the approval. On a head the
-    librarian pushed, such a finding requests changes of the librarian as
-    usual. Ruled out: "never requests changes" alone, which also stopped the
-    review of the librarian's push; and a change to the filing bar of the
-    `reviewing` skill, which would have reached teams without a librarian.
-  - 2026-12-15 (#311): the reviewer's rule for the checks on a head the
-    librarian pushed is a bullet of its Sign-off section, not of its role
-    file, so a reviewer in a team without a librarian reads nothing about
-    one. Without it, a reviewer would request changes on every push of only
-    the docs, since no checks ran on that head. Ruled out: "no check reads
-    them" in that bullet, since the built-in roles serve every project and
-    another repo's checks may read its docs.
-  - 2026-12-15 (#311): an issue whose "What to build" names a doc outside
-    the wiki, such as `CLAUDE.md` or a section of `docs/design.md` not moved
-    yet, is about that doc, so the worker changes it in its pull request. The
-    wiki stays the librarian's. #311 named both, and the reviewer approved
-    the worker's change to them. Ruled out: leaving them to the librarian, as
-    the worker's brief does with the docs of an issue not about them.
-- For `worker.md` (#273), which `reviewer.md` and `librarian.md` link:
-  - 2026-12-15 (#311): only the worker runs the pre-PR checks, before every
-    push, and names on the pull request the checks and the head commit they
-    passed on. The reviewer checks that word for the head it reviews and
-    requests changes when it is missing or a check failed. The librarian runs
-    them only before a push that merges the default branch, which brings code
-    in, and says which passed. Jacob decided it: the worker writes the code,
-    and the reviewer and the librarian running the full checks, end-to-end
-    tests included, slowed every team and added no gate. Ruled out: the
-    reviewer and the librarian running them too, and the librarian running
-    none at all, which left the code of its merge unchecked.
-- For `librarian.md` (#273):
-  - 2026-12-16 (#219): in a led team the librarian reads the taskmaster's
-    answers, the message files in the messages folder, through one more
-    value, `{{answers}}`, worded by `answersSentence` with or without a
-    lead, as `{{whoAnswers}}` is. Ruled out: a condition in the role file,
-    which its format does not have.
 - For `agents-pane.md` (#275):
   - 2026-12-15 (#211): every team's block lists its agents in the order of
     the path, by step (`inPathOrder` in `src/main/sessions/agents.ts`), not

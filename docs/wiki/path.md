@@ -65,9 +65,8 @@ app starts the librarian itself only when the taskmaster does not decide
 
 **Its session** starts in the project's base folder like the team's
 others, on the model and effort the project gives the role
-([[models-and-effort]]), with the librarian's brief
-([`docs/design.md`](../design.md#13-roles), section 13) and the first
-prompt:
+([[models-and-effort]]), with the librarian's brief ([[librarian]]) and
+the first prompt:
 
 ```
 File what issue <key> taught. Pull request #12 is approved and signed off. Your brief has the steps.

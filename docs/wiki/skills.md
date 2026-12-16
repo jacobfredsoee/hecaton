@@ -74,9 +74,8 @@ What the app needs of a role is in its brief.
   false up to date, unless the instructions say someone else keeps them.
   Stay inside the issue. Every worker session loads it, so it is kept under
   100 lines. Who keeps the docs is the brief's to say: in a team with a
-  librarian, the worker's Sign-off section leaves them to it (section 13 of
-  [`docs/design.md`](../design.md#13-roles) until #273), and otherwise the
-  worker keeps them.
+  librarian, the worker's Sign-off section leaves them to it
+  ([[sign-off]]), and otherwise the worker keeps them.
 - **`reviewing`** (#204), the reviewer's: two readings kept apart, whether
   the change does what its issue asks, judged against the issue, and whether
   it is good work, with the rule of three; the filing bar, which decides what
