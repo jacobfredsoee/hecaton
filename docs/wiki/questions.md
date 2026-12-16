@@ -112,7 +112,7 @@ line: `passing` while a question it passed on is open, so its badge says
 | `listNeeds` | The open question of an agent that needs you, from `PairDescription.questions`: the title "passed on by the taskmaster" and the note under the question. The item is keyed by the question's time. |
 | `decideAutoMerge` | Holds while any question is open: "An agent has an open question." |
 | `teamStatus` | The open questions, the oldest first, each with `agent`, `text` and its label as `state`. |
-| `PairStrip` | The open ones at the top, and every one in the Questions list. |
+| `PairStrip` | At the top, `OpenQuestion` draws an open question with the lead as a plain line, and one with you or passed on as an alert. An open question that is answered or sent to planning is in the list only. `QuestionList` holds every question. |
 
 **After the answer's line.** `describePair` counts a hand-off delivered to
 the asker since its `needs-you` as what it waited for, as after `waiting`
