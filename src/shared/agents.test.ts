@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agentLine,
+  capitalized,
   CHAT_NAME_MAX,
   chatName,
   firstCharacters,
@@ -36,6 +37,20 @@ describe('chatName (#115)', () => {
   it('is null when nothing is left, for "Chat N"', () => {
     expect(chatName('')).toBeNull()
     expect(chatName(' \n\t ')).toBeNull()
+  })
+})
+
+describe('capitalized (#325)', () => {
+  it('capitalises the first letter and keeps the rest as it is', () => {
+    expect(capitalized('worker')).toBe('Worker')
+    expect(capitalized('code-reviewer')).toBe('Code-reviewer')
+    expect(capitalized('in review, round 1')).toBe('In review, round 1')
+    expect(capitalized('Taskmaster')).toBe('Taskmaster')
+    expect(capitalized('qA')).toBe('QA')
+  })
+
+  it('leaves an empty text empty', () => {
+    expect(capitalized('')).toBe('')
   })
 })
 

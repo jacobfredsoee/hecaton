@@ -34,6 +34,15 @@ export function chatName(text: string): string | null {
   return firstCharacters(line, CHAT_NAME_MAX).trim() || null
 }
 
+/**
+ * A role name or a label with its first letter capitalised, for where it
+ * starts a line you read (#325): `worker` is `Worker`. The rest is kept as it
+ * is.
+ */
+export function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 /** A short word for an agent's state, or Claude Code's own words when they are unknown. */
 export type AgentBadge =
   'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})
