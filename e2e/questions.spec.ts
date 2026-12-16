@@ -6,10 +6,10 @@
 // you. A question the taskmaster does not answer comes to you after the wait,
 // which the test shortens. The fake `gh` is GitHub.
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, script, SHA1 } from './fix-setup'
-import { launchApp } from './launch'
+import { launchApp, recordNotifications } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -21,33 +21,6 @@ const NOTE = 'The issue does not say, and only the owner knows.'
 const ASKED = 'The worker has a question. Run the status command and decide.'
 const ANSWERED =
   'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
-
-interface Recorded {
-  notifications: { title: string; body: string }[]
-  badges: number[]
-}
-
-/** Replaces the system notifications and the Dock badge with a recorder, inside the app. */
-async function recordNotifications(app: ElectronApplication): Promise<() => Promise<Recorded>> {
-  await app.evaluate(({ app: electronApp, Notification }) => {
-    const shown: Electron.Notification[] = []
-    const recorded = {
-      notifications: [] as { title: string; body: string }[],
-      badges: [] as number[]
-    }
-    Object.assign(globalThis, { recorded, shown })
-    Notification.isSupported = () => true
-    Notification.prototype.show = function (this: Electron.Notification) {
-      shown.push(this)
-      recorded.notifications.push({ title: this.title, body: this.body })
-    }
-    electronApp.setBadgeCount = (count?: number) => {
-      recorded.badges.push(count ?? 0)
-      return true
-    }
-  })
-  return () => app.evaluate(() => (globalThis as unknown as { recorded: Recorded }).recorded)
-}
 
 /** Switches the Taskmaster on in the project's settings. */
 async function switchTaskmasterOn(page: Page): Promise<void> {

@@ -68,7 +68,10 @@ the app under test. The page still draws and keeps its timers, and Playwright
 drives it without focus. The packaged app ignores the variable. A test that
 needs the window focused sets that state itself. Logic that depends on
 focus, such as when the issue list is fetched, is unit tested as a pure
-function.
+function. The hidden window does not keep the system notifications and the
+Dock badge off your screen: only a spec that calls `recordNotifications`
+does, and most specs in which something needs you do not yet
+([[end-to-end-helpers]]).
 
 **Variables for tests**, read only with `HECATON_E2E=1`:
 

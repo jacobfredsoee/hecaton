@@ -93,3 +93,40 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   const page = await app.firstWindow()
   return { app, page, userDataDir, scenario }
 }
+
+/** What `recordNotifications` has recorded so far, in order. */
+export interface Recorded {
+  /** The system notifications the app showed. */
+  notifications: { title: string; body: string }[]
+  /** The counts the app set on the Dock badge. */
+  badges: number[]
+}
+
+/**
+ * Replaces the system notifications and the Dock badge with a recorder, inside
+ * the app, so none reaches your screen. The notifications shown are kept in the
+ * app as `globalThis.shown`, so a test can click one. Returns a function that
+ * reads what has been recorded so far (#322).
+ */
+export async function recordNotifications(
+  app: ElectronApplication
+): Promise<() => Promise<Recorded>> {
+  await app.evaluate(({ app: electronApp, Notification }) => {
+    const shown: Electron.Notification[] = []
+    const recorded = {
+      notifications: [] as { title: string; body: string }[],
+      badges: [] as number[]
+    }
+    Object.assign(globalThis, { recorded, shown })
+    Notification.isSupported = () => true
+    Notification.prototype.show = function (this: Electron.Notification) {
+      shown.push(this)
+      recorded.notifications.push({ title: this.title, body: this.body })
+    }
+    electronApp.setBadgeCount = (count?: number) => {
+      recorded.badges.push(count ?? 0)
+      return true
+    }
+  })
+  return () => app.evaluate(() => (globalThis as unknown as { recorded: Recorded }).recorded)
+}
