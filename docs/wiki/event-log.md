@@ -53,7 +53,7 @@ when it writes; the agent commands never make one ([[agent-commands]]).
 
 **Reported by agents.** Each type takes the flags `REQUIRED_FIELDS` names and
 no other ([[report-command]]). Who reports which is in the briefs of the
-role files in `resources/roles/` ([[roles]]); the command checks none of it,
+role files in `resources/roles/` ([[role-files]]); the command checks none of it,
 and the app only what **Read and checked** below says.
 
 | Type | Flags | Who | What it says | On the timeline |
