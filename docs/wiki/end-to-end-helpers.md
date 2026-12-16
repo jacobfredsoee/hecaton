@@ -121,7 +121,7 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `pair-setup.ts` and its copy in `sign-off`, `switchPlannerOn` in
   `clarify`, `settings(page, planner)` in `taskmaster`, `switchTaskmasterOn`
   in `questions` and `switchRolesOn(page)` in `ask-librarian`, which had to
-  change together with the dialog, four of them searching the whole dialog;
+  change together with the dialog, three of them searching the whole dialog;
   a flag for an optional role, `...(planner ? ['Planner'] : [])`, as every
   call knows its roles; and folding in `round-limit`'s `settings` and
   `agent-bar`'s `switchRole`, which would need a helper with modes.
