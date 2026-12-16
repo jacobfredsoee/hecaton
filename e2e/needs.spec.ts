@@ -1,38 +1,11 @@
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
 import { addProject, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
-
-interface Recorded {
-  notifications: { title: string; body: string }[]
-  badges: number[]
-}
-
-/** Replaces the system notifications and the Dock badge with a recorder, inside the app. */
-async function recordNotifications(app: ElectronApplication): Promise<() => Promise<Recorded>> {
-  await app.evaluate(({ app: electronApp, Notification }) => {
-    const shown: Electron.Notification[] = []
-    const recorded = {
-      notifications: [] as { title: string; body: string }[],
-      badges: [] as number[]
-    }
-    Object.assign(globalThis, { recorded, shown })
-    Notification.isSupported = () => true
-    Notification.prototype.show = function (this: Electron.Notification) {
-      shown.push(this)
-      recorded.notifications.push({ title: this.title, body: this.body })
-    }
-    electronApp.setBadgeCount = (count?: number) => {
-      recorded.badges.push(count ?? 0)
-      return true
-    }
-  })
-  return () => app.evaluate(() => (globalThis as unknown as { recorded: Recorded }).recorded)
-}
 
 test('notifies once when an agent needs you, shows the three badges, and clears them', async () => {
   const { base, work, scenario } = setup()

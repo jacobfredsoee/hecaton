@@ -4,14 +4,14 @@
 // agents: at scripted moments its sessions run the real report command from
 // their briefs.
 
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { typedByRole } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
 import { addProject, gate, item, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
@@ -191,19 +191,6 @@ function firstTeam(userDataDir: string) {
         .map((line) => JSON.parse(line).type as string)
     }
   }
-}
-
-/** Replaces the system notifications with a recorder, inside the app. */
-async function recordNotifications(app: ElectronApplication): Promise<() => Promise<string[]>> {
-  await app.evaluate(({ Notification }) => {
-    const bodies: string[] = []
-    Object.assign(globalThis, { bodies })
-    Notification.isSupported = () => true
-    Notification.prototype.show = function (this: Electron.Notification) {
-      bodies.push(this.body)
-    }
-  })
-  return () => app.evaluate(() => (globalThis as unknown as { bodies: string[] }).bodies)
 }
 
 test('the button path: two repos, a pair through one round of changes, merged and cleaned up', async () => {
@@ -389,7 +376,9 @@ test('needing you: the question shows in the strip, with one notification', asyn
       }
     ])
     const { app, page } = await launchApp({ scenario })
-    const notifications = await recordNotifications(app)
+    const recorded = await recordNotifications(app)
+    const notifications = async () =>
+      (await recorded()).notifications.map((notification) => notification.body)
     await addProject(app, page, project)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
