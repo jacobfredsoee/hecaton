@@ -22,6 +22,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
 | Chat | A session with no role that you start from the agent bar (Generalist). It names itself from what it is about, unless you rename it (#115, #144). See [[chats-and-talks]], and for its name [[chat-names]]. |
 | Talk | A chat about one issue, started with **Talk about it** on the issue view (#123). See [[chats-and-talks]]. |
+| Agent bar | The bar under the project tabs: Generalist and every role the project has on, each started with one click, and the toggles for the whole app (#113, #201). See [[agent-bar]]. |
+| Emblem | The picture on an icon of the agent bar, drawn in the app icon's style, and its small drawing in front of each agent's name (#131, #200). See [[icons-and-emblems]]. |
 | Unlisted session | An agent's session that the app started, by its id, and that the session list does not have. The list includes stopped sessions, so the session was removed, has died, or was started a moment ago. See [[agent-session-state]]. |
 | Grace | How long an unlisted session counts as just started: `UNLISTED_GRACE_MS`, 45 seconds from its start. `pastGrace` says when it is over. See [[agent-session-state]]. |
 | Gone | An unlisted session past the grace. The window's agent state calls it `vanished`, and shows it as "session gone". See [[agent-session-state]]. |

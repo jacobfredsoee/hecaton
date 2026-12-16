@@ -41,7 +41,7 @@ single-instance lock, which is per data folder. A folder given with
 
 | Path | What it holds |
 | --- | --- |
-| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices. The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326; see "Older and newer files" below. |
+| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326; see "Older and newer files" below. |
 | `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
@@ -126,8 +126,8 @@ saved, so it is harmless.
   cannot have a step, so only a team led by a taskmaster writes message
   files.
 - A value that does not fit is not always a broken file: the agent bar's
-  choices and the wiki folder read a bad value as Default
-  ([[project-settings]]), and `layout.json` keeps its widths within the
+  choices ([[agent-bar]]) and the wiki folder ([[project-settings]]) read a
+  bad value as Default, and `layout.json` keeps its widths within the
   limits.
 
 ## Known debt

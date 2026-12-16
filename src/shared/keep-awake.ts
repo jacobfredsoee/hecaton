@@ -1,6 +1,7 @@
-// Keep awake (#114, design section 16): a toggle at the right end of the agent
-// bar that keeps the Mac from going to sleep while it is idle, so agents keep
-// working while you are away. One for the whole app, not one per project.
+// Keep awake (#114, see docs/wiki/keep-awake.md): a toggle at the right end of
+// the agent bar that keeps the Mac from going to sleep while it is idle, so
+// agents keep working while you are away. One for the whole app, not one per
+// project.
 
 import {
   EMBLEM_LINE_WIDTH,

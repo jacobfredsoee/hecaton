@@ -37,7 +37,7 @@ its line.
 | [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md), and the team records in [`team-records.md`](wiki/team-records.md); the order of an event log in [`event-log.md`](wiki/event-log.md) since #271 | Moved (#265) |
 | 6 | After a restart, after a reload | [`restart-and-reload.md`](wiki/restart-and-reload.md) | Moved (#265) |
 | 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
-| 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
+| 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md); the agent bar's choices in [`agent-bar.md`](wiki/agent-bar.md) since #274 | Moved (#265) |
 | [7](#7-projects-and-repos) | All of it, with moving the tabs | [`projects-and-repos.md`](wiki/projects-and-repos.md) | Moved (#266) |
 | [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md), and the filter in [`label-filter.md`](wiki/label-filter.md) | Moved (#266) |
 | 8 | "Blocked by" lines, start when unblocked | [`blocked-by.md`](wiki/blocked-by.md) | Moved (#266) |
@@ -79,11 +79,12 @@ its line.
 | [14](#14-whose-approval-counts) | All of it, with who approves | [`approval.md`](wiki/approval.md) | Moved (#266) |
 | [15](#15-merging) | Gates, a gate switched off, the after step holds the merge | [`merge-gates.md`](wiki/merge-gates.md) | Moved (#266) |
 | 15 | Merge, the Merge button, after a merge, auto-merge | [`merging.md`](wiki/merging.md) | Moved (#266) |
-| [16](#16-the-window) | The drawing, project tabs, status bar | `window.md` | Not moved yet (#274) |
-| 16 | The agent bar | `agent-bar.md` | Not moved yet (#274) |
-| 16 | Icons and emblems | `icons-and-emblems.md` | Not moved yet (#274) |
-| 16 | Keep awake | `keep-awake.md` | Not moved yet (#274) |
-| 16 | Contrast, light mode, label colours | `colours-and-themes.md` | Not moved yet (#274) |
+| [16](#16-the-window) | The drawing, project tabs, status bar | [`window.md`](wiki/window.md) | Moved (#274) |
+| 16 | The agent bar | [`agent-bar.md`](wiki/agent-bar.md), with the agent bar's choices, which were on [`project-settings.md`](wiki/project-settings.md) | Moved (#274) |
+| 16 | Settings, its Wiki folder field | [`project-settings.md`](wiki/project-settings.md), which held most of it | Moved (#274) |
+| 16 | Icons and emblems | [`icons-and-emblems.md`](wiki/icons-and-emblems.md) | Moved (#274) |
+| 16 | Keep awake | [`keep-awake.md`](wiki/keep-awake.md), filled in | Moved (#274) |
+| 16 | Contrast, light mode, label colours | [`colours-and-themes.md`](wiki/colours-and-themes.md), and the label colours in [`label-colours.md`](wiki/label-colours.md), split off it | Moved (#274) |
 | 16 | The agents pane, what runs where | `agents-pane.md` | Not moved yet (#275) |
 | 16 | Badges | `badges.md` | Not moved yet (#275) |
 | 16 | The issue view | `issue-view.md` | Not moved yet (#275) |
@@ -214,195 +215,14 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
 
 ## 16. The window
 
-```
-[ memini ] [ finansberegner ] [ + ]                                    settings
--------------------------------------------------------------------------------
-    [  (chat)  ] [ (hammer) ] [ (glass)  ]                        [  (cup)   ]
-    [Generalist] [  Worker  ] [ Reviewer ]                        [Keep awake]
- Model  opus      Model        Model                           (sun-[pc]-moon)
- Effort high      Effort       Effort
------------+------------------------------------+------------------------------
- AGENTS    | #556 Mirror figure - worker        | +--------------------------+
-           | +--------------------------------+ | | > ~/code/memini [Rescan] |
- Chat 1    | |                                | | +--------------------------+
-           | |                                | | ISSUES
- #556      | |   live Claude Code terminal    | |
- * worker  | |                                | | RUNNING
-   NEEDS U | |                                | |  #556 Mirror figure
-   reviewer| |                                | |
-   waiting | +--------------------------------+ | READY
-           | "Include archived rows?"           |  #564 Detailed map
-           | PR #571  CI ok  round 1            |      [Start]
-           | started > PR opened > review > ... |  #543 Check-in
-           | [Stop]  [Merge] auto [ ]           |      [Start]
-           |                                    | BLOCKED
-           |                                    |  #547 (by #540)
-           |                                    |
-```
+The drawing, the project tabs and the status bar moved to
+[`window.md`](wiki/window.md), the agent bar to
+[`agent-bar.md`](wiki/agent-bar.md), the Wiki folder field of Settings to
+[`project-settings.md`](wiki/project-settings.md), and the type icons, the
+role emblems and their two sizes to
+[`icons-and-emblems.md`](wiki/icons-and-emblems.md). What is still here
+moves with #275.
 
-- **Top:** project tabs, each with a badge when something in it needs you,
-  and an icon when something runs in it (#82). They are **folder tabs**, as
-  Chrome's are (#182). The strip behind them has a colour of its own,
-  `--bg-strip`, darker than the agent bar under it, with a `--border` line
-  between the two. The selected tab has the agent bar's background and opens
-  into it with no line between them, so tab and bar read as one folder: it has
-  rounded top corners (8 px) and small outward curves at its bottom corners,
-  and its `--border` outline runs along its top and sides and curves out into
-  the line under the other tabs. The other tabs sit flat on the strip with
-  quieter text. A thin line, `--tab-separator`, stands between two tabs that
-  are not selected; it is hidden next to the selected tab and next to one
-  under the pointer, which gets a faint, rounded background. A tab holds its
-  name, the activity ring, the count of what needs you and × at its right end,
-  which gets a small round background under the pointer, and is as wide as
-  these need, so a name is never cut off. When there are more tabs than room,
-  the row scrolls. A tab can be dragged, or moved from the keyboard, into
-  another place, which is kept
-  ([`projects-and-repos.md`](wiki/projects-and-repos.md), #183).
-  `+` comes right after the last tab; the usage bar and
-  Settings stay at the strip's right end. Under them, across the window,
-  the **agent bar** (#113): at its left Generalist, then every role the
-  project has on (#201, decision 42), each icon with a small **Model** and
-  **Effort** choice under it. Under Generalist, Default is your Claude Code
-  default; under a role, it is the project's setting for the role, then its
-  role file, then your Claude Code default. The two fields have no labels (#165): empty, they say
-  "Default model" and "Default effort", in muted text that reaches 4.5:1, and
-  a chosen value shows as itself ("opus", "high"), in normal text. The Effort
-  field looks like the Model field (#179): the same muted default, its text
-  starting at the same x, and the same arrow, the same size and colour and as
-  far from the right edge ([`models-and-effort.md`](wiki/models-and-effort.md)).
-  Each is still named
-  "Model" or "Effort", for a screen reader and in its tooltip, and each
-  column is a group named by its icon, "Worker", so a screen reader tells
-  the columns' fields apart. Under a role, the tooltip says what empty means:
-  "Empty: the project's setting for this role, then the role file, then your
-  Claude Code default." Only the agent
-  bar drops the labels: **Model and effort** on a running agent and the
-  project settings keep theirs. One click on an icon starts a fresh agent of
-  that type or role in the selected project, on what is chosen under it.
-  Choosing starts nothing; it is kept per project and icon
-  ([`project-settings.md`](wiki/project-settings.md)). Generalist comes from a
-  list of agent types
-  in `shared/agent-types.ts`, each with its icon, name and what it starts.
-  The roles come from the main process, with the project (`barRoles`,
-  [`roles.md`](wiki/roles.md)), and the window draws them. Each icon's name is
-  written under its emblem, inside the button, small and on one line, in the
-  emblem's cream (4.5:1 on the tile). It is the button's accessible name and
-  the first line of its tooltip too, so what you see and what a screen reader
-  says match (#141). **Generalist** is general purpose (#154). Its tooltip
-  says "Generalist", then "Starts a chat with no role.", then "Starts on the
-  model and effort chosen below." It is the way to start a chat (#139): the
-  chat is listed and selected, as "Chat N" until it names itself (#144) or
-  you give it a name, a folder not trusted yet is asked about, with "Choose
-  Generalist in the agent bar" to be asked again, and a failed start is said
-  in the agents pane. Its key in the kept choices is still `general`.
-- **A role in the bar (#201)** is every role the project has on, built-in or
-  yours, in the order of the settings' Roles part: a new project has Worker
-  and Reviewer. Its icon is its large emblem (#200), the shared one with its
-  letter for a role of yours, with the role's title as its name. Its tooltip
-  is the title, the description, then "Starts with no issue, on the model and
-  effort chosen below." It is the one way to start a role by hand, built-in or
-  yours; the New agent menu #139 removed is gone for good. One click starts
-  an agent of the role with no issue ([`roles.md`](wiki/roles.md)): it is
-  listed
-  above the pairs as "Worker", "Worker 2", and selected, so its terminal
-  shows. A folder not trusted yet is asked about as for Generalist, with
-  **Start Worker** in the agents pane and "Choose Worker in the agent bar" to
-  be asked again, and a failed or refused start is said in the agents pane.
-  Switching a role on or off in the settings, or adding or removing its file,
-  changes the bar within a few seconds; an agent that runs stays listed when
-  its role leaves the bar. The Librarian, switched on (#214), is one more
-  icon with its open book; one click starts it read-only, to answer
-  questions ([`briefs.md`](wiki/briefs.md)).
-- **Settings** has a **Wiki folder** field (#214), under Maximum review
-  rounds: a text field holding `docs/wiki` in a new project, with "Where each
-  repo keeps its wiki. The librarian writes here, and every agent reads it."
-  under it as its description. A folder outside the repo is refused next to
-  it with "Enter a folder inside the repo, such as docs/wiki.", and the field
-  is marked invalid ([`project-settings.md`](wiki/project-settings.md)).
-- **Starting.** While one starts, its icon is busy and no icon starts
-  anything until it is done; with no project, every icon and its choices are
-  disabled, and the bar has Generalist alone. The bar's right end holds
-  toggles for the whole app: **Keep awake** (#114, below), and under it the
-  **appearance switch**, Light, System or Dark (#163, under Light mode
-  below).
-- **Room in the bar (#141).** Spacing is on a 4 px grid (`--space-1` to
-  `--space-4` in `styles.css`, used by the agent bar for now), and things
-  that belong together sit closer than things that do not. In a type's
-  column there are 8 px from the icon to its choices and 4 px between the
-  Model and Effort fields; the fields keep their 18 px. The bar has 8 px of padding above and below and 12 px at the sides,
-  and 16 px between two icons and before the toggles. At the window's
-  smallest width, 900 px, six icons fit. More than fit scroll sideways in
-  their part of the bar, as the project tabs do, with no scrollbar drawn, and
-  Keep awake and the appearance switch stay in view at the right end (#201).
-  The bar is always as wide as the window: it never grows with its icons.
-- **The type icons (#131)** are drawn in the app icon's style and colours
-  (`build/icon.svg`), as one set. Each is an emblem on the app icon's purple
-  tile, which is the button's background: one simple picture, its charge, in
-  the cream of the columns, the gold of the lintel and the purple drawn on
-  them. Emblems are square, with one picture and no arms or hands (#154). The
-  tile, the line weight and the colours are the same for every type, so the
-  types the roles round adds look like one family and differ in the picture,
-  one each, with no arms either. Generalist is a cream speech bubble with a
-  gold rim and a purple plus in it: a new chat. Every emblem button is the
-  same square, name included (`--bar-icon-size`, 104 px, #165), with 8 px of
-  room inside on every side and 4 px between the drawing and the name. The
-  square drawing (68 by 68) takes the height the name leaves, centred, and
-  the name is under it (#141), on one line at 11 px, its text at least 8 px
-  from the square's left and right edges. The same variable is the width of
-  a type's column: the icon and its Model and Effort fields take the
-  column's whole width, so the three are one column of one width, with their
-  left and right edges in line (#165). #165 asked for 96 px; it was made 104
-  because "Default effort" with macOS's own select arrow needed 101 px. With
-  the Model field's arrow (#179) it needs 95, and the width stays 104. If
-  "Keep awake", "Keeping awake", "Default model" or "Default effort" ever
-  does not fit, the one width grows for all of them, rather than any text getting smaller or
-  cut off with "...". The bar is 36 px taller than with #154's 68 px
-  squares, and the panes start right under it. The colours are variables in `styles.css`, and each
-  part of an emblem reaches 3:1 on the tile (WCAG 1.4.11). On hover the
-  button gets a gold rim and a glow. With no project it is grey and dim, name and all, so
-  no colour says it can be clicked. While a start runs the emblem dims under
-  the turning ring, which is centred on the emblem, not on the name, and
-  stands still with reduced motion. The emblems are inline SVG drawn from
-  data in `shared/emblems.ts`, never loaded from the network. One
-  component draws every emblem button, an agent type's or the keep-awake
-  toggle, so the two look alike.
-- **The role emblems (#200).** Each of the roles round's five roles
-  ([section 22](#22-the-roles-round)) has an emblem of the same family: the
-  taskmaster a cream banner with a swallowtail on a gold pole, with a purple
-  star on it; the planner a scroll, rolled at the top and the bottom, with
-  lines of writing; the worker a hammer, its handle cream and its head gold;
-  the reviewer a magnifying glass, a cream ring on a gold handle; the
-  librarian an open book. **Your own roles share one:** a plain cream shield
-  with a gold rim, and on it the first letter of the role's title in the
-  tile's purple, in upper case: "Planner" gives P. The letter is the first
-  character as you see it: an emoji or a letter with its accent stays whole,
-  a digit is shown as it is, and a letter whose upper case is two letters,
-  such as ß, stays as it is. It comes from a role file but is treated as
-  text all the same: one character, written as text by React, never as
-  markup. Every part of a drawing other than the purple reaches 3:1 on the
-  tile, the purple is drawn only on the emblem's own cream or gold, at 3:1
-  there, and the letter reaches 4.5:1 on the shield.
-- **Two sizes (#200).** Every emblem, Generalist's too, has a large drawing,
-  the 68 px one in the agent bar, where the roles are since #201, and a small
-  one for the agents pane. The small one is on a tile of its own: 18 px,
-  rounded (4 px), the app icon's purple, outlined in `--border` as the
-  buttons are, so it stands apart at 3:1 from the row behind it in both
-  modes, selected or not (a row under the pointer keeps its background). A
-  picture made for 68 px does not read at 16, so each small drawing is the
-  same picture with fewer parts and heavier lines: the banner loses its knob
-  and star, the glass its glint, and the scroll and the book keep fewer
-  lines of writing. Its thin line is 3.6 in the 48 by 48 view box, a little
-  over a pixel, where the large one's is 1.6; a bold line is twice the thin
-  one in both. Both sizes of an emblem are data in one place, `EMBLEMS` in
-  `shared/emblems.ts`, so a role's two drawings cannot drift apart. **The
-  main process decides** which emblem each agent has, and the letter: the
-  pure `roleEmblem` takes a role's name, its title and whether it is built
-  in, and gives the emblem, the letter if any and the tooltip, the role's
-  title. A built-in role is matched to its picture by its name. That is fine
-  here: the rule about never reading a role's name is for the controller's
-  decisions, and a picture is not one. A role with no picture of its own,
-  built in or yours, gets the shared emblem. The window draws what it is sent
-  and works nothing out.
 - **Left:** agents grouped by issue, with a state badge each and a model line
   under it: the model and effort each runs, "Opus 5.5, high effort"
   ([`models-and-effort.md`](wiki/models-and-effort.md), #103). A team that
@@ -572,66 +392,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   when it starts: "#113 starts after #111 and #103 are closed." A blocked
   issue's two starts are under its blockers, so its title keeps the row's
   width.
-- **Bottom:** a status bar with the app's name and version, "Hecaton 1.1.12",
-  so you can tell which build you are running. A build of anything but a
-  commit on `main`, such as a branch or a run from source with changes, shows
-  `-dev` after it: "Hecaton 1.1.12-dev"
-  ([`stack-and-tooling.md`](wiki/stack-and-tooling.md), #142).
 
-**Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
-the Mac awake, so agents keep working while you are away and the Mac does not
-doze off in the middle of a pair.
-
-- It is a toggle button named "Keeping awake" while on and "Keep awake"
-  while off (#172), drawn like an agent type's icon (#141): a square emblem the size of Generalist's, its top in line with it,
-  with no Model or Effort under it. The appearance switch is under it instead
-  (#163, under Light mode below). It is in the app icon's style, from the
-  same parts: the purple tile and one picture, a coffee cup on a saucer, low
-  in the square so the steam has room above it and does not touch the top
-  of the tile, with no arms (#154). It has the same rounded corners, border
-  and gold hover. Its name is under the emblem in cream: "Keeping awake"
-  while on, "Keep awake" while off (#172). This replaces #141's name that
-  was the same on and off. The name follows what the main process says, as
-  the cup does, so it changes when `caffeinate` starts or stops, also when it
-  ends by itself, and while a change runs it stays as it was. It is the
-  button's accessible name, so what you see is what voice control can say
-  (WCAG 2.5.3), and `aria-pressed` still says on or off: a screen reader
-  hears "Keeping awake, toggle button, pressed" or "Keep awake, toggle
-  button, not pressed". "Keeping awake" fits in the same square as "Keep
-  awake", with the same 8 px from its edges (#165). The names and the cup's
-  data are in `shared/keep-awake.ts`.
-- On and off differ in shape, not only in colour (#154): on, the cup is gold
-  and full, with wavy lines of steam above it, and the button has a steady
-  outline in the accent colour, so on is clear without hovering; off, the cup
-  is grey and empty, with no steam, and the button has its normal border.
-  The grey is `--emblem-grey`, the one emblem colour not in the app icon; it
-  and the gold each reach 3:1 on the tile. Off is not dimmed: the tile stays
-  purple, the name stays cream, and the gold rim and glow come on hover, so
-  it still reads as something you can click and does not look like
-  Generalist's disabled state, grey and dim with no project. This replaces
-  #141's "off in full colour", where the cup was cream on and off. While a
-  change runs, the emblem dims under the turning ring and a second click does
-  nothing.
-- Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
-  then "Closing the lid still puts it to sleep.", and why it turned off or
-  could not start, if it did.
-- On, the app runs `caffeinate -i -w <its process id>`; off, it stops it
-  ([`keep-awake.md`](wiki/keep-awake.md)). The cup shows whether `caffeinate`
-  really
-  runs: if it ends by itself, the cup turns off.
-- It works for the whole app, not one project, and is enabled whether or not a
-  project is selected. Off by default, and kept across restarts in
-  `keep-awake.json` ([`keep-awake.md`](wiki/keep-awake.md)).
-- `caffeinate` exists only on macOS. Elsewhere the toggle is hidden. Windows
-  support can come later through the same platform code.
-- What it cannot do: a MacBook still sleeps when you close the lid, unless it
-  is on power with an external display connected. That is how macOS works,
-  and `caffeinate -i` does not change it, so the tooltip says so.
-- Checked by hand on macOS 26.6 on 2026-12-12, on the built app: turned on,
-  `pmset -g assertions` lists `pid <n>(caffeinate): PreventUserIdleSystemSleep
-  named: "caffeinate command-line tool"`, "caffeinate asserting on behalf of
-  Process ID <the app's>". Turned off, after a normal quit, and after
-  `kill -9` of the app, the process and the assertion are gone.
+**Keep awake (#114)** moved to [`keep-awake.md`](wiki/keep-awake.md).
 
 **What runs where (#82).** A project's tab shows a small ring when something
 runs in it, so you see which projects have work in progress without opening
@@ -928,184 +690,9 @@ pair, so its Blockers gate and auto-merge do not stall; otherwise not until the
 window is focused again. A pure `issueRefreshDue` decides. Decided by Jacob on
 2026-12-12 (#63).
 
-**Contrast and selection (#83).** The window has higher contrast, in dark and
-in light mode (#157, below), and what is selected can be picked out at a
-glance. Asked for by Jacob during the beta check, when four project tabs made
-the selected one hard to find.
-
-- Every colour in the stylesheet is a variable in its `:root` rule, with its
-  light value in the light block after it, and the rules only use the
-  variables. The label colours (#125, below) are not in the
-  stylesheet but in `theme/labels.ts`. The terminal draws its own colours, which
-  belong to the program running in it; the terminal pane's background (`--bg`)
-  is the terminal's own background, so there is no seam around it.
-- Text, including muted text, labels, badges and placeholder text, reaches at
-  least 4.5:1 against every background it is drawn on: the window, the panes,
-  the bars, the strip behind the project tabs (#182) and the selection. Text on a filled shape of its own, such as the red
-  count of what needs you, reaches 4.5:1 against its fill.
-- Lines that separate panes or outline a control (buttons, inputs, tabs, label
-  chips and badges), and the drag handles, reach at least 3:1 against every
-  background. A badge or notice in colour is outlined in its own colour. Lines
-  that only space rows apart inside a list (`--border-quiet`) stay quiet, so
-  they do not compete with the selection.
-- The keyboard focus ring is a 2 px outline in the accent colour, at least 3:1.
-- Wherever one item of several is selected (project tabs, terminal tabs, the
-  agent in the agents pane, the issue in the list), the selected one has its own
-  background, at least 1.3:1 against the backgrounds around it (it was 1.1:1 to
-  1.25:1 before), full-strength text, and a shape that marks it, so it does not
-  depend on telling colours apart. For terminal tabs and rows the shape is an
-  accent line 2 px wide along one edge: the bottom of a terminal tab, the left
-  of a row. For project tabs it is the folder (#182): the raised, outlined tab
-  that opens into the agent bar while the strip's line runs under every other
-  tab. Its background is the agent bar's, `--bg-bar`, at least 1.3:1 against
-  the strip, and project tabs have no accent line.
-- The project tabs' colours are checked as a set (`PROJECT_TAB_RULES` in
-  `theme/palette.ts`, #182): the selected tab against the strip at 1.3:1, its
-  outline and the lines between tabs against the strip at 3:1, and the names
-  at 4.5:1 on the strip, on a tab under the pointer and on the selected tab.
-  The strip, `--bg-strip`, is darker than the agent bar in both modes, as
-  Chrome's is. In dark mode the bars, `--bg-bar`, became a little lighter
-  than the window for this (`#24272e`, they were the darkest colour), so the
-  strip could be darker than them, and the selection, `--bg-selected`, and
-  `--border` became a little lighter to keep their limits against the bars.
-  The usage bar's track, on the strip, has the agent bar's colour.
-- Tabs and agents that are not selected have quieter text. In the issue list
-  the other titles turn quieter only while an issue is shown, since the list is
-  also read on its own.
-- The pure `contrastRatio` (WCAG 2) and the limits are in
-  `src/renderer/src/theme/`. A unit test reads `styles.css` itself, checks every
-  pair against its limit, finds any colour written outside a variable, and fails
-  if `--border` or `--text-muted` is set back to its value from before #83.
-
-**Light mode (#157).** The window is light or dark. By default it follows the
-Mac: light when macOS is set to Light, dark when it is set to Dark, and it
-switches at once when macOS does, also with Auto.
-
-- **View > Appearance** overrides that for the whole app, with three radio
-  items: **System**, the default, **Light** and **Dark**. The choice is kept
-  across a restart in `appearance.json`
-  ([`data-on-disk.md`](wiki/data-on-disk.md)). It is
-  not per project.
-- **The appearance switch (#163)** sets the same choice from the window, so it
-  is not missed in the menu bar. It is under Keep awake at the right end of
-  the agent bar: a three-position switch, a track with a knob that sits
-  **left for Light, in the middle for System, and right for Dark**. A small
-  sun at the track's left end, a computer screen on a stand in its middle
-  (#171) and a moon at its right end say which place is which. It is as wide
-  as the Keep awake square and sits where Generalist's Model row is, 8 px
-  below the square and 18 px tall, so the bar does not grow. Where Keep awake
-  is hidden (not macOS) the switch is shown in the same place.
-  - A click on the left, middle or right third of the track moves the knob
-    there. The knob slides there in 120 ms, or jumps with reduced motion.
-  - For the keyboard and screen readers it is a slider named "Appearance"
-    with three steps, whose value is said as "Light", "System" or "Dark".
-    Left and Right move it one step (Down and Up too, as for any slider), and
-    Home and End go to Light and Dark. Its tooltip names the position, and
-    for System says it follows the system's own setting.
-  - The three icons are drawn alike: inline SVG in a 12 by 12 viewBox, 10 px
-    on the track, level with each other, the sun and moon at the ends and
-    the computer exactly in the middle, each where the knob sits for it. The
-    computer is a screen outline with a short stand and base, with the sun's
-    line width and round ends and nothing inside the screen, so it reads at
-    this size.
-  - The knob is filled, in `--text`, in all three places, and the sun,
-    computer or moon it sits on is drawn on it in `--bg`. Before #171 the
-    middle knob was half filled and half hollow, so System was not mistaken
-    for a switch stuck halfway; the computer on it says that now. The track is
-    drawn like a field: `--bg` inside a `--border` line, with the bar's gold
-    rim on hover. The knob and the three icons (`--text-muted`) reach 3:1 on
-    the track and the bar, and the window's focus ring shows around the
-    track, in both modes (`APPEARANCE_SWITCH` in `theme/palette.ts`).
-  - **The switch and View > Appearance are one choice** and always agree. The
-    main process keeps it: the switch shows the choice the main process sends
-    (`appearance.changed`) and sends back what you click (`appearance.set`).
-    A choice in either is applied at once, everywhere, and then saved: the
-    main process sets `nativeTheme.themeSource`, checks the menu's item and
-    tells the switch, before it writes `appearance.json`.
-- The menu bar is Electron's own menus, built from their roles, so copy, paste,
-  reload and the other defaults stay: the app menu on macOS, File, Edit, View
-  with Appearance at its end, and Window. Electron's Help menu, which links to
-  Electron's website, is left out. The pure `appMenuTemplate` gives the menu as
-  data.
-- The main process keeps the choice and sets `nativeTheme.themeSource` to
-  `system`, `light` or `dark`, before the window is made, so it opens as
-  chosen. That sets what `prefers-color-scheme` says in the window, and what
-  the native title bar and the menus are drawn in. The window holds no state
-  for it: the light values are a `@media (prefers-color-scheme: light)` block
-  over `:root` in `styles.css`, and `color-scheme` follows, so scrollbars, form
-  fields and native controls match.
-- Switching never reloads the window, restarts a terminal or loses scrollback.
-  Only the colours change.
-- Every colour variable has a light value, designed to the limits above: 4.5:1
-  for text, 3:1 for lines, 1.3:1 for the selection. `palette.test.ts` checks
-  both modes against them, and that no variable is left without a light value.
-- **Terminals** have a light theme: a white background, which is the light
-  `--bg`, dark text and cursor, the window's selection colour, and all 16 ANSI
-  colours, each chosen to reach 4.5:1 on white, which xterm's yellow and white
-  do not. An open terminal switches at once, on a change of
-  `matchMedia('(prefers-color-scheme: light)')`. The themes are data in
-  `theme/terminal.ts`, checked by `terminal.test.ts`. Dark mode keeps xterm's
-  own colours, as before.
-- **Label pills** keep their fills. Their black or white text is chosen against
-  the fill, so they need no change.
-- **Emblems** keep their colours in both modes: the app icon's purple tile,
-  cream, gold and purple ink, and the grey of the keep-awake cup when it is off
-  (`--emblem-grey`, #154). So does the ring that turns on the tile while an
-  agent starts. Only their border follows the window's, and their rim on hover,
-  which is a deeper gold in light mode so it reaches 3:1 on the light bar.
-- **Claude Code's own colours.** What Claude Code prints in a terminal is
-  coloured by your Claude Code theme (`/theme`), which the app does not change.
-  A dark Claude Code theme on the light terminal leaves inline code, paths and
-  parts of its menus pale blue or yellow on white, which is hard to read, and
-  its Auto (match terminal) theme does not follow the app's terminal through
-  `claude attach` ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)). So for
-  light mode you switch Claude Code to its light theme: `/theme`, then Light
-  mode, or Light mode (colorblind-friendly). That setting is Claude Code's own
-  and holds for all its sessions, also in other terminals.
-
-**Label colours (#125).** Each label is a pill filled in its colour, so an
-issue's labels can be told apart at a glance: in the issue list, the issue view,
-and the label filter, both its list of labels and the chips of the active
-filter. Labels with a meaning get a fixed colour, every other label one from a
-palette. The colours are from ColorBrewer's 12-class Paired.
-
-Labels are matched on their name, ignoring case. The first row that matches
-wins.
-
-| Meaning | Labels | Colour |
-| --- | --- | --- |
-| Bug | `bug`, or `bug` after `type:`, `kind:`, `type/` or `kind/` (`type:bug`) | red `#e31a1c` |
-| Blocked | `blocked`, or `blocked` after any `something:` or `something/` (`status:blocked`) | orange `#ff7f00` |
-| Waiting on a person | starts with `needs:`, `needs/` or `needs-` (`needs:jacob`) | yellow `#ffff99` |
-| High priority | `p0`, `p1`, or `priority` or `prio`, then `:`, `/`, `-` or `: `, then `critical`, `urgent`, `highest`, `high` or `must` | light red `#fb9a99` |
-| Medium priority | `p2`, or that prefix then `medium`, `normal` or `should` | light orange `#fdbf6f` |
-| Low priority | `p3`, or that prefix then `low`, `lowest`, `nice` or `could` | the grey outlined pill |
-
-- Every other label gets one of the Paired colours the table does not use:
-  `#a6cee3`, `#1f78b4`, `#b2df8a`, `#33a02c`, `#cab2d6`, `#6a3d9a`, `#b15928`.
-  The warm colours are kept for the table, so a red pill always means a bug and
-  an orange one always means blocked.
-- Which one comes from a hash (32-bit FNV-1a) of the name in lower case, so a
-  label has the same colour in the list, the issue view and the filter, in
-  every project and after a restart, whatever other labels there are. Two
-  labels can share a colour.
-- The text is black or white, whichever reads better on the fill. Every colour
-  reaches at least 4.5:1 with its text.
-- The pill keeps the shape, size and padding it had; only the colours change. A
-  chip of the active filter keeps its outline and its "only" or "hide", and
-  holds the label's pill, so a hidden label's chip still shows that it hides.
-  The repo name and the pull request link next to the labels are not labels and
-  stay as they were.
-- GitHub's own label colours are not used. They are set per repo, most are
-  GitHub's defaults, and many do not read on the window's dark background.
-  Choosing your own colours is left out.
-- The pure `labelColour` decides: a label name in, a fill and a text colour
-  out, or none for the grey pill. The table and the palette are plain data in
-  `src/renderer/src/theme/labels.ts`, so a colour is changed in one line, and
-  the pill gets its colours from there. `labels.test.ts` checks every colour
-  against its text with `contrastRatio`.
-
-All text in the app is English.
+**Contrast and selection (#83)** and **Light mode (#157)** moved to
+[`colours-and-themes.md`](wiki/colours-and-themes.md), and **Label colours
+(#125)** to [`label-colours.md`](wiki/label-colours.md).
 
 ## 17. Notifications
 
@@ -1753,11 +1340,12 @@ and section 16 say what the app does.
   an agent may change files follows the role, with one exception, stated as a
   role fact: a librarian started from the bar is read-only.
 - **Each built-in role has an emblem,** drawn as one family with Generalist's
-  ([section 16](#16-the-window), #131), in two sizes: the large one in the bar,
+  ([`icons-and-emblems.md`](wiki/icons-and-emblems.md), #131), in two sizes:
+  the large one in the bar,
   and a small one next to each agent of that role in the left pane, where it
   shows at a glance what is running. Your own roles share one emblem that
   carries the first letter of the role's title. They are drawn in
-  [section 16](#16-the-window) (#200).
+  [`icons-and-emblems.md`](wiki/icons-and-emblems.md) (#200).
 
 ### Your own roles
 

@@ -122,9 +122,11 @@ cover the flow and the cases a unit test cannot show:
 | `ask-librarian.spec.ts` | A led team's question looked up (#220): the worker asks the taskmaster, which asks a librarian with the real request command; the app saves the question's file, starts `librarian-q1`, which answers the taskmaster, types the answer's line to it and stops the librarian, and the taskmaster passes the answer on. It checks the files, the strip's "with a librarian" and what the librarian found, the librarian stopped with Restart, the timeline, that nothing needs you, and exactly what the app typed |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
-How the window should look, which these specs check, is in
-[`docs/design.md`](../design.md#16-the-window), section 16, until #274 and
-#275 move it. How a spec measures it is on [[measuring-the-window]].
+How the window should look, which these specs check, is on [[window]],
+[[agent-bar]], [[icons-and-emblems]], [[keep-awake]], [[colours-and-themes]]
+and [[label-colours]], and the panes in
+[`docs/design.md`](../design.md#16-the-window), section 16, until #275 moves
+them. How a spec measures it is on [[measuring-the-window]].
 
 ## Decisions
 

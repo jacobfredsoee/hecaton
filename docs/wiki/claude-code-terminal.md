@@ -10,10 +10,11 @@ The app shows every session in a real terminal (decision 9, see
 [[decisions]]): xterm.js 6 in the window, fed by node-pty in the main process,
 running `claude attach <id>` for a background session, or the interactive
 `claude` when it asks you to trust a folder. This page holds what was checked
-by hand about Claude Code in those terminals. How the terminal pane works, and
-what the app does about Shift+Enter and light mode, is in
-[`docs/design.md`](../design.md#16-the-window), section 16, until #274 and
-#275 move it.
+by hand about Claude Code in those terminals. The terminals' light theme,
+and what to do about Claude Code's own colours in light mode, are on
+[[colours-and-themes]]. How the terminal pane works, and what the app does
+about Shift+Enter, is in [`docs/design.md`](../design.md#16-the-window),
+section 16, until #275 moves it.
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.

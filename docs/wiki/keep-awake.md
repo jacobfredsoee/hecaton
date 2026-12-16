@@ -1,7 +1,7 @@
 ---
 title: Keep awake
-summary: How the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
-updated: 2026-12-15
+summary: How the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -13,9 +13,9 @@ per project, and it is on again after a restart if it was on when the app
 quit. It works on macOS only: elsewhere the toggle is hidden and nothing
 starts.
 
-The toggle in the window, its cup and its tooltip are in
-[`docs/design.md`](../design.md#16-the-window), section 16, until #274 moves
-them here.
+The toggle is a coffee cup at the right end of the agent bar
+([[agent-bar]]), drawn like an agent type's icon ([[icons-and-emblems]]). It
+is enabled whether or not a project is selected, and off by default.
 
 ## Where the code is
 
@@ -28,13 +28,18 @@ them here.
   and writes `keep-awake.json`, and decides at start with the pure
   `startsOnLaunch`.
 - `src/shared/keep-awake.ts`: `KeepAwakeView`, what the window draws:
-  `supported`, `on` and `problem`.
+  `supported`, `on` and `problem`; `KEEP_AWAKE_NAMES`, `keepAwakeTooltip`,
+  and the cup, `KEEP_AWAKE_EMBLEMS`, `KEEP_AWAKE_CUP_PAINT` and `STEAM`.
+- `src/renderer/src/keep-awake/`: `KeepAwakeToggle` and `KeepAwakeButton`,
+  drawn with `EmblemButton`, and `useKeepAwake`, which asks with
+  `keepAwake.get` and `keepAwake.set` and hears `keepAwake.changed`.
 - `src/main/index.ts`: creates the service, loads it without waiting, and
   calls `quit()` on `will-quit`. `keepAwakeAvailable` lets an end-to-end test
   say whether the computer can be kept awake.
 - Tests: `src/main/platform/keep-awake.test.ts`,
-  `src/main/keep-awake/service.test.ts`, `e2e/keep-awake.spec.ts`, and the
-  fake `test/fakes/bin/caffeinate`.
+  `src/main/keep-awake/service.test.ts`, `src/shared/keep-awake.test.ts`,
+  `src/renderer/src/keep-awake/KeepAwakeToggle.test.tsx`,
+  `e2e/keep-awake.spec.ts`, and the fake `test/fakes/bin/caffeinate`.
 
 ## How it works
 
@@ -45,6 +50,39 @@ and nothing else starts or stops it.
   still turn off and lock, and closing the lid still puts it to sleep.
 - `-w` makes it end by itself when the app's process ends, so a crash or a
   forced quit never leaves the Mac kept awake.
+- Checked by hand on macOS 26.6 on 2026-12-12, on the built app: turned
+  on, `pmset -g assertions` lists `pid <n>(caffeinate):
+  PreventUserIdleSystemSleep named: "caffeinate command-line tool"`,
+  "caffeinate asserting on behalf of Process ID <the app's>". Turned off,
+  after a normal quit, and after `kill -9` of the app, the process and the
+  assertion are gone.
+
+**The toggle (#114, #141, #154, #172).** A square emblem button the size of
+Generalist's, its top in line with it, with no Model or Effort under it: the
+appearance switch is there instead ([[colours-and-themes]]). Its picture is
+a coffee cup on a saucer, low in the square so the steam has room above it,
+with no arms.
+
+- On and off differ in shape, not only in colour. On, the cup is gold and
+  full, with wavy lines of steam above it, and the button has a steady
+  outline in the accent colour, so on is clear without hovering. Off, the cup
+  is grey (`--emblem-grey`) and empty, with no steam, and the button has its
+  normal border.
+- Off is not dimmed: the tile stays purple, the name cream, and the gold rim
+  and glow come on hover, so it reads as something you can click and does
+  not look like the agent bar's disabled icons.
+- Its name, under the cup, is "Keeping awake" while on and "Keep awake"
+  while off. It is the button's accessible name, so what you see is what
+  voice control can say (WCAG 2.5.3), and `aria-pressed` says on or off.
+- Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
+  then "Closing the lid still puts it to sleep.", then why it turned off or
+  could not start, if it did.
+- The cup and the name follow what the main process says, not the click, so
+  they change when `caffeinate` starts or stops, also when it ends by
+  itself. While a change runs they stay as they were, the emblem dims under
+  the turning ring, and a second click does nothing.
+- Where the computer cannot be kept awake, the toggle is hidden, and the
+  appearance switch keeps its place.
 
 **The state.** `KeepAwakeService` says on only once the process runs. The
 window sends on or off and draws what comes back. Turning on and off run one
@@ -67,7 +105,12 @@ on only if the file says on and the computer can be kept awake.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-13 (#172): the name says the state, "Keeping awake" while on.
+  Ruled out: #141's one name, "Keep awake", on and off.
+- 2026-12-13 (#154): off, the cup is grey and empty, and on, gold, full and
+  steaming. Ruled out: #141's cream cup, on and off, which kept off in full
+  colour so it would not look like a disabled button; the grey cup on an
+  undimmed purple tile does that now.
 
 ## Gotchas
 
@@ -76,12 +119,13 @@ Nothing yet.
   says. The change still fails.
 - At start the app does not wait for the toggle: it turns on in the window
   once `caffeinate` runs.
+- What it cannot do: a MacBook still sleeps when you close the lid, unless
+  it is on power with an external display connected. That is how macOS
+  works, and `caffeinate -i` does not change it, so the tooltip says so.
 - End-to-end tests set `HECATON_E2E_KEEP_AWAKE` to `1` or `0`, so a run on
   any system turns the toggle on and off against the fake `caffeinate`. It
   is read only when the app was launched by a test.
 
 ## Known debt
 
-- 2026-12-15 (#289): line 7 of the opening comment of
-  `src/main/keep-awake/service.ts` is the one word "atomically.", left from
-  a rewrap.
+Nothing yet.

@@ -1,12 +1,11 @@
-// Keep awake (#114, design section 16): the toggle's state for the whole app.
-// On, a process from the platform module keeps the computer from going to
-// sleep while it is idle; off, that process is stopped. The window sends on or
-// off and draws what this sends back.
+// Keep awake (#114, see docs/wiki/keep-awake.md): the toggle's state for the
+// whole app. On, a process from the platform module keeps the computer from
+// going to sleep while it is idle; off, that process is stopped. The window
+// sends on or off and draws what this sends back.
 //
-// The toggle is kept in keep-awake.json (docs/wiki/keep-awake.md), written
-// atomically.
-// The file says what the toggle shows, except across a quit: quitting ends the
-// process but keeps the file, so the app turns it back on when it starts.
+// The toggle is kept in keep-awake.json, written atomically. The file says
+// what the toggle shows, except across a quit: quitting ends the process but
+// keeps the file, so the app turns it back on when it starts.
 
 import { z } from 'zod'
 import type { KeepAwakeView } from '../../shared/keep-awake'

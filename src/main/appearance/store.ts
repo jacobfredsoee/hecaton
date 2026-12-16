@@ -1,7 +1,7 @@
-// The window's appearance (#157, #163, design section 16): System, Light or
-// Dark, chosen in View > Appearance or with the switch under Keep awake. They
-// are one choice, kept here. System follows the Mac. One choice for the whole
-// app, not per project, kept in appearance.json (see
+// The window's appearance (#157, #163, see docs/wiki/colours-and-themes.md):
+// System, Light or Dark, chosen in View > Appearance or with the switch under
+// Keep awake. They are one choice, kept here. System follows the Mac. One
+// choice for the whole app, not per project, kept in appearance.json (see
 // docs/wiki/data-on-disk.md), written atomically; an unreadable file is set
 // aside.
 

@@ -35,10 +35,11 @@ places:
   27 to sections 5 and 6, #266 the 23 to sections 7, 8, 10, 14 and 15,
   #267 the 3 to sections 18 and 20, #268 the 27 to section 9, #269 the 25
   to the first half of section 11, #270 the 17 to its second half, #271
-  the 12 to section 12, and #272 the 16 to section 13's parts about roles
-  in general. A plain citation, such as "(section 8)" or "section 15"
-  wrapped over two lines, has no link to repoint: rewrite it to link the
-  page that holds the fact, as #266 did with four in sections 11 and 16.
+  the 12 to section 12, #272 the 16 to section 13's parts about roles in
+  general, and #274 the 2 to the first half of section 16. A plain
+  citation, such as "(section 8)" or "section 15" wrapped over two lines,
+  has no link to repoint: rewrite it to link the page that holds the fact,
+  as #266 did with four in sections 11 and 16.
 - **The wiki's citations of the design.** Pages that cite "design section
   N", such as a glossary row or a librarian's page made from another issue.
 - **The wiki's links to a fact that moved.** When a part splits a page, or
@@ -104,10 +105,18 @@ and the search above finds them.
   "Shipped skill" glossary row and #284's [[agent-start]] both cited
   section 4, and during #265, #286's [[team-records]] cited section 6.
   Search `docs/wiki/` again after updating the branch from `main`.
+- A comment cites a section by its number alone, so in a section two parts
+  share ([[moving-the-design]]) it does not say which part's paragraph it is
+  about: the first part reads each and repoints only those about its pages.
+  After #274, the 18 lines in code that still cite section 16 are all about
+  what #275 moves: the agents pane, Done, the usage bars, the pane widths,
+  the ring on a project tab, the pair strip and when the issue list is
+  fetched.
 
 ## Known debt
 
-- 2026-12-15 (#289, #294): the lines #265 and #266 split in
-  `docs/design.md` leave short tails, such as "really", "librarian" and
-  "**Refresh**. Nothing in the" in section 16, and "and Main" in section
-  22. They go when those sections move. Section 11's went with #269.
+- 2026-12-15 (#289, #294, #410): the lines #265, #266 and #274 split in
+  `docs/design.md` leave short tails, such as "librarian" and "**Refresh**.
+  Nothing in the" in section 16, and "and Main" and "the large one in the
+  bar," in section 22. They go when those sections move. Section 11's went
+  with #269, and "really" in section 16 with #274.
