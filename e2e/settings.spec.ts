@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { builtInSkills } from './pair-setup'
+import { builtInSkills, openSettings } from './pair-setup'
 
 async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
   await app.evaluate(({ dialog }, picked) => {
@@ -55,8 +55,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     const ready = first.page.getByRole('region', { name: 'Ready' })
     await expect(ready).toContainText('Do it later')
 
-    await first.page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const dialog = first.page.getByRole('dialog', { name: 'Project settings' })
+    const dialog = await openSettings(first.page)
     await expect(dialog.getByLabel('Maximum review rounds')).toHaveValue('3')
     // No label is hidden by default (#77).
     await expect(dialog.getByLabel('Hidden labels (comma-separated)')).toHaveValue('')
@@ -93,8 +92,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await first.app.close()
 
     const second = await launchApp({ scenario, userDataDir: first.userDataDir })
-    await second.page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const again = second.page.getByRole('dialog', { name: 'Project settings' })
+    const again = await openSettings(second.page)
     await expect(again.getByLabel('Teams at once')).toHaveValue('2')
     await expect(again.getByLabel('Maximum review rounds')).toHaveValue('5')
     await expect(again.getByLabel('Merge method')).toHaveValue('rebase')
@@ -142,10 +140,6 @@ test('adds more skills to a role, refuses a name with a space next to its field,
   const userDataDir = data.path
   mkdirSync(join(userDataDir, 'roles'))
   writeFileSync(join(userDataDir, 'roles', 'researcher.md'), researcher)
-  const openSettings = async (page: Page) => {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    return page.getByRole('dialog', { name: 'Project settings' })
-  }
   // The worker's own skills, as its role file names them (#203).
   const workerOwn = builtInSkills('worker')
   const workerLine = `Skills of the role: ${workerOwn.length > 0 ? workerOwn.join(', ') : 'none'}`

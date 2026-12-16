@@ -15,6 +15,7 @@ import {
   fieldShape,
   keepAwakeToggle,
   modelArrow,
+  openSettings,
   optionColours,
   textEdges,
   textOverflow,
@@ -430,11 +431,6 @@ function columnNames(page: Page): Promise<string[]> {
   return agentBar(page)
     .getByRole('group')
     .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
-}
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
 }
 
 /** Switches a role on or off in the selected project's settings, and saves. */

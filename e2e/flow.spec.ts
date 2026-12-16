@@ -12,7 +12,15 @@ import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/he
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { typedByRole } from './fix-setup'
 import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
-import { addProject, gate, item, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  autoMergeByDefault,
+  gate,
+  item,
+  switchRolesOn,
+  teamBlock,
+  teamStrip
+} from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
@@ -156,14 +164,6 @@ function script(scenario: FakeScenario, steps: Step[]): void {
 
 const merges = (scenario: FakeScenario) =>
   scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-
-async function autoMergeByDefault(page: import('@playwright/test').Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings.getByLabel('Auto-merge by default').check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
-}
 
 /** The selected project's first team: its record, and its event log's types in order. */
 function firstTeam(userDataDir: string) {

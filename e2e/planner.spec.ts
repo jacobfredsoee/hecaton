@@ -10,16 +10,11 @@ import { join, resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import type { FakeCall } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, item, setup, teamBlock } from './pair-setup'
+import { addProject, agentBar, barColumn, item, openSettings, setup, teamBlock } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
-}
 
 /** The names of the agent bar's columns, from the left. */
 function columnNames(page: Page): Promise<string[]> {
