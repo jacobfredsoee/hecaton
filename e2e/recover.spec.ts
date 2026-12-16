@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
+import { tempFolder } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -81,8 +82,10 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
   // the default 30 (#92).
   test.setTimeout(60_000)
   const { base, work, scenario } = setup()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     await addProject(first.app, first.page, work)
     const { agent } = await pairInReview(first.page, scenario, first.userDataDir)
     await first.app.close()
@@ -109,13 +112,16 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
 test('shows a gone session and a stopped one, and Restart brings each back', async () => {
   const { base, work, scenario } = setup()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const appData = tempFolder('hecaton-e2e-')
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: appData.path })
     await addProject(first.app, first.page, work)
     const { pairsFile, agent } = await pairInReview(first.page, scenario, first.userDataDir)
     await first.app.close()
@@ -157,5 +163,6 @@ test('shows a gone session and a stopped one, and Restart brings each back', asy
   } finally {
     base.cleanup()
     scenario.cleanup()
+    appData.cleanup()
   }
 })

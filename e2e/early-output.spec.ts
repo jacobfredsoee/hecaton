@@ -29,11 +29,13 @@ test('a terminal attached at start shows what it printed before the window loade
   test.setTimeout(60_000)
   const base = tempFolder('hecaton-early-')
   const scenario = createFakeScenario()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   // The fake `claude attach` asks the terminal for its device attributes, and
   // waits for the answer, as Claude Code does when it starts (#127).
   scenario.attachPrints(DA1)
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     await addProject(first.app, first.page, base.path)
     await newChat(first.page)
     await expect(visibleTerminal(first.page)).toContainText('Attached to hecaton-')
@@ -85,5 +87,6 @@ test('a terminal attached at start shows what it printed before the window loade
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })

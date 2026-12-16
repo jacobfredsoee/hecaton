@@ -51,6 +51,8 @@ async function pickFolderWith(app: ElectronApplication, folder: string | null): 
 
 test('adds a project, shows its repos, keeps it across a restart and removes it', async () => {
   const base = tempFolder('hecaton-project-')
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
     createRepo(join(base.path, 'api'), {
       origin: 'git@github.com:fredsoe-io/finans-api.git',
@@ -63,7 +65,7 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     createRepo(join(base.path, 'scratch'))
     const name = base.path.split('/').at(-1) ?? ''
 
-    const first = await launchApp()
+    const first = await launchApp({ userDataDir: data.path })
     const tabs = first.page.getByRole('tablist', { name: 'Projects' })
     // The hint sits on top of the issue list, where the repos will be (#111).
     await expect(
@@ -138,6 +140,7 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     await second.app.close()
   } finally {
     base.cleanup()
+    data.cleanup()
   }
 })
 

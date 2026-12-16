@@ -2,8 +2,7 @@
 // library, with a switch that is kept per project across a restart.
 
 import { expect, test, type Page } from '@playwright/test'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
@@ -48,7 +47,8 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
     ]
   })
   // Your roles folder, in the test's own data folder.
-  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const data = tempFolder('hecaton-e2e-')
+  const userDataDir = data.path
   const rolesDir = join(userDataDir, 'roles')
   mkdirSync(rolesDir)
   writeFileSync(join(rolesDir, 'researcher.md'), researcher)
@@ -154,5 +154,6 @@ test('shows a row per role, keeps a role of yours switched on per project, and l
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })

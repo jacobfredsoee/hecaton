@@ -1,13 +1,13 @@
 import { UsageService } from '../usage/service'
 import { NeedsService } from '../notifications/service'
 import { ActivityService } from '../projects/activity'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
+import { tempFolder } from '../../../test/helpers/git'
 import { AgentService } from '../sessions/agents'
 import { RoleAgentStore } from '../sessions/role-agents'
 import { SlotManager } from '../checkouts/slots'
@@ -31,6 +31,19 @@ const environment = { source: 'login-shell' as const, shell: '/bin/zsh' }
 const discovery = {
   repos: [{ path: '/code/app', folder: 'app', owner: 'o', name: 'app', defaultBranch: 'main' }],
   unusable: []
+}
+
+// The folders a test makes, removed after it (#333).
+const folders: { cleanup(): void }[] = []
+afterEach(() => {
+  for (const folder of folders.splice(0)) folder.cleanup()
+})
+
+/** A new temporary folder, removed after the test. */
+function tempPath(prefix: string): string {
+  const folder = tempFolder(prefix)
+  folders.push(folder)
+  return folder.path
 }
 
 function setup(
@@ -58,12 +71,9 @@ function setup(
       updatedAt: '2026-12-01T00:00:00Z'
     }
   ])
-  const projects = new ProjectStore(
-    join(mkdtempSync(join(tmpdir(), 'hecaton-h-')), 'projects.json'),
-    {
-      discover: async () => discovery
-    }
-  )
+  const projects = new ProjectStore(join(tempPath('hecaton-h-'), 'projects.json'), {
+    discover: async () => discovery
+  })
   const issues = new IssueListService({
     forge,
     project: (id) => {
@@ -94,12 +104,12 @@ function setup(
     onChange: () => {},
     checkEnvironment: async () => [],
     roleAgents: {
-      store: new RoleAgentStore(join(mkdtempSync(join(tmpdir(), 'hecaton-agents-h-')), 'agents')),
+      store: new RoleAgentStore(join(tempPath('hecaton-agents-h-'), 'agents')),
       roles: () => ({ roles: [] }),
       briefFile: () => '/x/brief.md'
     }
   })
-  const dataDir = mkdtempSync(join(tmpdir(), 'hecaton-pairs-h-'))
+  const dataDir = tempPath('hecaton-pairs-h-')
   const awake = { started: 0, stopped: 0 }
   // What the main process applies, everywhere, for each choice (#163).
   const applied: Appearance[] = []
@@ -1189,7 +1199,7 @@ describe('settings requests', () => {
   it('never puts the token in a result', async () => {
     const { request } = setup()
     await request('projects.add')
-    const dir = mkdtempSync(join(tmpdir(), 'hecaton-token-'))
+    const dir = tempPath('hecaton-token-')
     const tokenFile = join(dir, 'token')
     writeFileSync(tokenFile, 'ghp_SECRETTOKEN123', { mode: 0o600 })
     const results = [

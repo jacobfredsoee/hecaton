@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tempFolder } from '../test/helpers/git'
 import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
 import { agentBar, boxOf, keepAwakeToggle } from './pair-setup'
@@ -130,7 +131,9 @@ async function expectChosen(
 test('sits under Keep awake, moves with a click on each third, agrees with View > Appearance, and is kept after a restart', async () => {
   // Two launches: CI runners are slow to start the app.
   test.setTimeout(90_000)
-  const first = await launchApp({ env: { HECATON_E2E_KEEP_AWAKE: '1' } })
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
+  const first = await launchApp({ userDataDir: data.path, env: { HECATON_E2E_KEEP_AWAKE: '1' } })
   const { app, page, userDataDir } = first
   try {
     const bar = agentBar(page)
@@ -226,6 +229,7 @@ test('sits under Keep awake, moves with a click on each third, agrees with View 
     await expectChosen(second.app, second.page, userDataDir, 'light', LIGHT_BG)
   } finally {
     await second.app.close()
+    data.cleanup()
   }
 })
 

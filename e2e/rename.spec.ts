@@ -27,9 +27,16 @@ async function allSelected(page: Page, label: string): Promise<boolean> {
     })
 }
 
-/** Launches the app on a new project and starts Chat 1 in it, selected. */
-async function withChat(folder: string, scenario: FakeScenario): Promise<LaunchedApp> {
-  const launched = await launchApp({ scenario })
+/**
+ * Launches the app on a new project and starts Chat 1 in it, selected. A
+ * test that restarts the app passes a data folder of its own (#333).
+ */
+async function withChat(
+  folder: string,
+  scenario: FakeScenario,
+  userDataDir?: string
+): Promise<LaunchedApp> {
+  const launched = await launchApp({ scenario, userDataDir })
   await addProject(launched.app, launched.page, folder)
   await newChat(launched.page)
   await expect(agentsPane(launched.page).getByRole('button', { name: /^Chat 1/ })).toContainText(
@@ -111,8 +118,10 @@ test('keeps the name across a model change, a restart from Done and of the app, 
   test.setTimeout(90_000)
   const base = tempFolder('hecaton-rename-kept-')
   const scenario = createFakeScenario()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
-    const first = await withChat(base.path, scenario)
+    const first = await withChat(base.path, scenario, data.path)
     let page = first.page
     let pane = agentsPane(page)
     const [started] = scenario.sessions()
@@ -186,5 +195,6 @@ test('keeps the name across a model change, a restart from Done and of the app, 
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })

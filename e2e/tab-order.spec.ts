@@ -39,7 +39,9 @@ async function pressAndMove(page: Page, name: string, dx: number, dy = 0): Promi
 
 test('drags a tab into another place, keeps it across a restart, and moves one with the keyboard', async () => {
   const base = tempFolder('hecaton-tab-order-')
-  const first = await launchApp()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
+  const first = await launchApp({ userDataDir: data.path })
   try {
     const { app, page } = first
     for (const name of NAMES) {
@@ -162,5 +164,6 @@ test('drags a tab into another place, keeps it across a restart, and moves one w
   } finally {
     await second.app.close()
     base.cleanup()
+    data.cleanup()
   }
 })

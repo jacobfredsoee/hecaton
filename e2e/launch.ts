@@ -2,7 +2,7 @@
 // here, so none of them runs your real login shell.
 
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFakeScenario, FAKE_LOGIN_SHELL, type FakeScenario } from '../test/helpers/fakes'
@@ -14,7 +14,10 @@ export const PROJECT_ROOT = join(__dirname, '..')
 export interface LaunchedApp {
   app: ElectronApplication
   page: Page
-  /** The app's data folder for this run. Pass it to the next launch to restart the same app. */
+  /**
+   * The app's data folder for this run. One the launch made is removed once
+   * the app has closed: to restart on the same data, pass a folder of your own.
+   */
   userDataDir: string
   /** The fake `gh` and `claude` this run uses. Add rules to it at any time. */
   scenario: FakeScenario
@@ -22,9 +25,14 @@ export interface LaunchedApp {
 
 export interface LaunchOptions {
   env?: Record<string, string>
-  /** Defaults to a new, empty temporary folder, so a test never touches your real app data. */
+  /**
+   * Defaults to a new, empty temporary folder, so a test never touches your
+   * real app data, removed once the app has closed. A test that restarts the
+   * app on the same data makes its own, passes it to each launch and removes
+   * it (#333).
+   */
   userDataDir?: string
-  /** The fake `gh` and `claude` to use. Defaults to one with no rules. */
+  /** The fake `gh` and `claude` to use. Defaults to one with no rules, removed once the app has closed. */
   scenario?: FakeScenario
   /**
    * Runs once the app has started, before the wait for its window, which
@@ -45,22 +53,37 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   // The fakes always come first on the PATH, so no e2e run can reach the real
   // `gh` or `claude`, even one that never asked for a fake.
   const scenario = options.scenario ?? createFakeScenario()
-  const app = await electron.launch({
-    args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`],
-    // Playwright would make the window light whatever the app says. The app
-    // decides, through View > Appearance and `nativeTheme`, as it does outside
-    // tests (#157).
-    colorScheme: null,
-    env: {
-      ...(process.env as Record<string, string>),
-      ...options.env,
-      ...scenario.env,
-      SHELL: FAKE_LOGIN_SHELL,
-      // The window is never shown, so it does not take the keyboard from you,
-      // and keys you press cannot reach the app under test (#66).
-      HECATON_E2E: '1'
-    }
-  })
+  // What this launch made is removed once its app has closed, also when the
+  // test failed: Playwright closes an app a test left open. A data folder or
+  // scenario passed in is the caller's to remove, such as the data folder a
+  // test restarts the app on (#333).
+  const removeOwn = (): void => {
+    if (!options.userDataDir) rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5 })
+    if (!options.scenario) scenario.cleanup()
+  }
+  let app: ElectronApplication
+  try {
+    app = await electron.launch({
+      args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`],
+      // Playwright would make the window light whatever the app says. The app
+      // decides, through View > Appearance and `nativeTheme`, as it does outside
+      // tests (#157).
+      colorScheme: null,
+      env: {
+        ...(process.env as Record<string, string>),
+        ...options.env,
+        ...scenario.env,
+        SHELL: FAKE_LOGIN_SHELL,
+        // The window is never shown, so it does not take the keyboard from you,
+        // and keys you press cannot reach the app under test (#66).
+        HECATON_E2E: '1'
+      }
+    })
+  } catch (error) {
+    removeOwn()
+    throw error
+  }
+  app.on('close', removeOwn)
   try {
     await options.beforeWindow?.(app)
   } catch (error) {

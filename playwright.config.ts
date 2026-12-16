@@ -3,6 +3,9 @@ import { defineConfig } from '@playwright/test'
 // End-to-end tests launch the built app (`out/`). `npm run e2e` builds it first.
 export default defineConfig({
   testDir: 'e2e',
+  // Removes stale test folders, gives the run a temp folder of its own and
+  // fails the run when a test leaves a folder behind (#333).
+  globalSetup: './test/global-setup.ts',
   timeout: 30_000,
   // Three test files at a time (#161). Every launch has its own data folder and
   // its own fakes' folder (e2e/launch.ts), so files can run side by side. The

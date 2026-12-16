@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
+import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pair-setup'
 
@@ -94,8 +95,10 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
   // Four launches: CI runners are slow to start the app.
   test.setTimeout(120_000)
   const scenario = createFakeScenario()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
-    const first = await launchApp({ scenario, env: AVAILABLE })
+    const first = await launchApp({ scenario, userDataDir: data.path, env: AVAILABLE })
     const { app, page, userDataDir } = first
     const button = keepAwakeToggle(page)
     const appPid = await app.evaluate(() => process.pid)
@@ -223,6 +226,7 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     await fourth.app.close()
   } finally {
     scenario.cleanup()
+    data.cleanup()
   }
 })
 

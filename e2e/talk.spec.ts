@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
+import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import { addProject, setup } from './pair-setup'
 
@@ -47,8 +48,10 @@ test('starts a talk about the issue with its key, and opens the same talk on the
   // Two launches: CI runners are slow at clicks.
   test.setTimeout(90_000)
   const { base, scenario } = setup()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     const { app, page } = first
     await addProject(app, page, base.path)
     const pane = agentsPane(page)
@@ -139,6 +142,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
