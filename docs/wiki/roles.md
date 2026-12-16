@@ -82,10 +82,10 @@ you how it would review something. Your own roles start from here only
   project's for the role, else the role file's, else your Claude Code
   default ([[models-and-effort]]).
 - It is named `hecaton-<project>-<role>-<n>` ([[session-names]]), recorded
-  in `agents/<project>.json` ([[chats-and-talks]]), and listed above the
-  teams as the role's title, with a number from the second one on: "Worker",
-  "Worker 2" (section 16 of [`docs/design.md`](../design.md#16-the-window)
-  until #275 moves it).
+  in `agents/<project>.json` ([[chats-and-talks]]), and listed as the
+  role's title, with a number from the second one on: "Worker", "Worker 2".
+  Where the agents pane lists it, above the teams, is in section 16 of
+  [`docs/design.md`](../design.md#16-the-window) until #275 moves it.
 
 ## Decisions
 

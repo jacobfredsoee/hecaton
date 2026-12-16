@@ -48,8 +48,8 @@ glance what runs. The keep-awake cup is drawn from the same parts.
   `.emblem-button`, `.emblem-art`, `.emblem-name`, `.agent-emblem` and
   `.emblem-letter`.
 - `src/renderer/src/theme/palette.ts`: the emblems' contrast rules,
-  `EMBLEM_TILE`, `EMBLEM_ON_TILE`, `EMBLEM_INK_ON`, `EMBLEM_LETTER` and
-  `SMALL_EMBLEM_RULES` ([[colours-and-themes]]).
+  `EMBLEM_TILE`, `EMBLEM_ON_TILE`, `EMBLEM_NAME`, `EMBLEM_INK_ON`,
+  `EMBLEM_LETTER` and `SMALL_EMBLEM_RULES` ([[colours-and-themes]]).
 - Tests: `src/shared/emblems.test.ts`, `src/renderer/src/theme/palette.test.ts`,
   `src/main/projects/roles.test.ts`, and `e2e/agent-bar.spec.ts`,
   `e2e/pairs.spec.ts` and `e2e/librarian.spec.ts`.
@@ -87,7 +87,8 @@ the app icon's purple, outlined in `--border` as the buttons are, so it
 stands apart at 3:1 from the row behind it in both modes, selected or not.
 Every row of the agents pane starts with one, so the names line up: a team's
 agents have their role's, an agent from the agent bar its role's, and a chat
-or a talk Generalist's bubble. Its tooltip is the role's title.
+or a talk Generalist's bubble. Its tooltip is the role's title, or
+"Generalist" for a chat or a talk (`agentTypeEmblem`).
 
 **The letter of your own roles.** The first character of the role's title as
 you see it, in upper case: "Planner" gives P. An emoji or a letter with its
@@ -106,7 +107,8 @@ shares with the main process.
 `--emblem-tile-top` and `--emblem-tile-bottom` for the tile, `--emblem-cream`,
 `--emblem-gold`, `--emblem-ink` for the purple drawn on them, and
 `--emblem-grey` for the keep-awake cup when it is off. Cream, gold and grey
-reach 3:1 on the tile (WCAG 1.4.11). The purple is the tile's own colour,
+reach 3:1 on the tile (WCAG 1.4.11), and the button's name, in cream, 4.5:1,
+as all text does (`EMBLEM_NAME`). The purple is the tile's own colour,
 so it is drawn on the emblem's cream or gold, at 3:1 there, and the letter
 reaches 4.5:1 on the shield. Only the border and the hover rim follow the
 window's mode ([[colours-and-themes]]).

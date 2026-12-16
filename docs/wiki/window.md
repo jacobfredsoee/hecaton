@@ -49,8 +49,9 @@ Hecaton has one window. From top to bottom it holds:
 The panes, the badges, the issue view, the terminal pane, the issue list
 around it and the usage bars are in section 16 of
 [`docs/design.md`](../design.md#16-the-window) until #275 moves them. The
-emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], and the
-colours, light mode and the label pills on [[colours-and-themes]].
+emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], the
+colours and light mode on [[colours-and-themes]], and the label pills'
+colours on [[label-colours]].
 
 ## Where the code is
 
