@@ -1,6 +1,7 @@
 // What a running team needs next, from its event log and its sessions: steps
-// 2, 3 and 4 of the reconciler in design section 11. Pure: it takes what is
-// known and returns what to do; the executor in service.ts does it.
+// 2, 3 and 4 of the reconciler (docs/wiki/reconciler.md and
+// docs/wiki/hand-offs.md). Pure: it takes what is known and returns what to
+// do; the executor in service.ts does it.
 //
 // Stated by role facts and events, never by the names worker and reviewer
 // (#198): the agents started when a pull request is reported are those at

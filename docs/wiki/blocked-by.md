@@ -1,7 +1,7 @@
 ---
 title: Blocked by
 summary: How a "Blocked by" line in an issue body names its blockers, how each blocker shows and when it counts as open, and how Start when unblocked queues an issue behind them.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -88,7 +88,7 @@ blockers, so a whole chain can be lined up in one go: #111, then #113
   An issue already queued or waiting is refused: "#113 is already queued."
 - While it waits, the issue is under Queued with "waits for #111, #103", its
   open blockers. Once none is open it moves on to the line. What happens while
-  it waits, and after, is in design section 11, "The queue".
+  it waits, and after, is on [[queue]].
 
 ## Decisions
 

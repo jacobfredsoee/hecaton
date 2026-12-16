@@ -2,7 +2,7 @@
 // (resources/roles/), the planner's for an issue (#205), the librarian's
 // for the after step (#217) and the taskmaster's, which leads the issue
 // (#211), their kickoff prompts, the planner's from Clarify (#206) and in a
-// running team (#207), and the lines the app types from design section 11,
+// running team (#207), and the lines the app types (docs/wiki/hand-offs.md),
 // the one for an agent a request brought back (#208), the one for an agent
 // another answered (#209), the one that wakes the lead when an agent of its
 // team failed (#212), the one that tells it of a question (#213) and the one
@@ -332,8 +332,9 @@ export function restartKickoff(issueKey: string, pr: number | null): string {
 }
 
 /**
- * The fixed line typed into a waiting session at a hand-off (design section
- * 11), worded from the role of the agent whose report it passes on.
+ * The fixed line typed into a waiting session at a hand-off
+ * (docs/wiki/hand-offs.md), worded from the role of the agent whose report it
+ * passes on.
  */
 export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRole: string): string {
   return event === 'pr-updated'

@@ -88,8 +88,8 @@ and gives it to the reconciler (`stuckAfterMs`) and to the window's view
   names them. A new line a question's wait should start on is named there,
   and `waitOn` set to the same name.
 - `decideTeam` delivers at most one hand-off per session per run, the oldest
-  first ([`docs/design.md`](../design.md#11-pair-lifecycle), "How steps 2 to
-  4 run"). With two questions open, the lead gets the second line in a later
+  first ([[hand-offs]]). With two questions open, the lead gets the second
+  line in a later
   run, once the first is delivered, and only if that question is still with
   it. Each question's wait starts when its own line is typed.
 - `decideTeam` calls `teamQuestions` with no wait, and needs none: it only

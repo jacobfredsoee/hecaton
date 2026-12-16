@@ -1,4 +1,4 @@
-// What a team that clarifies its issue (#206) needs next: design section 11.
+// What a team that clarifies its issue (#206) needs next: docs/wiki/teams.md.
 // Pure, like decideCleanup: from what is true now it returns the steps still
 // to do. Once its planner reports `planned`, the app stops its session,
 // keeping the conversation, and marks the team done. A step cut off halfway

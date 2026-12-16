@@ -1,7 +1,7 @@
 ---
 title: Merging
 summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up, the watch on the default branch and the red mark, and the issue list fetched again.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -26,7 +26,7 @@ bypass a gate that is on: to override one, merge on GitHub.
     `mergeView()`, what the strip shows.
   - `autoMerge()`, step 6 of the reconciler, and `AUTO_MERGE_RETRY_MS`;
     `setAutoMerge()`, the switch.
-  - `cleanUp()`, step 7 (design section 11); `watchDefaultBranches()` and
+  - `cleanUp()`, step 7 ([[reconciler]]); `watchDefaultBranches()` and
     `WATCH_AFTER_MERGE_MS`; `redRepos()`, the repos marked red.
 - `src/main/pairs/automerge.ts`: `decideAutoMerge`, pure, and `NO_AUTO_MERGE`.
 - `src/main/pairs/cleanup.ts`: `decideCleanup`, the clean-up's steps.
@@ -74,8 +74,8 @@ merged team stays in view, with its sessions, and its strip says "PR #N is
 merged." Once it is cleaned up it is listed under Done in the agents pane.
 A draft pull request keeps the Checks gate, or Conflicts, closed.
 
-**After a merge** the reconciler's next run cleans the team up (step 7, design
-section 11): it stops the team's sessions and keeps them, releases its slot,
+**After a merge** the reconciler's next run cleans the team up (step 7,
+[[reconciler]]): it stops the team's sessions and keeps them, releases its slot,
 writes `cleaned` and marks the team done. Then:
 
 - **The default branch is watched** for an hour after a merge, and for as long
