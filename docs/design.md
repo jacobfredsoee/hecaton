@@ -34,7 +34,7 @@ its line.
 | 4 | Not verified | Gotchas on [`claude-code-sessions.md`](wiki/claude-code-sessions.md), where both belong | Moved (#264) |
 | [5](#5-architecture) | Modules and rules | [`architecture.md`](wiki/architecture.md) | Moved (#265) |
 | 5, 6 | Keep awake, keep awake across a restart | [`keep-awake.md`](wiki/keep-awake.md) | Moved (#265) |
-| [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md), and the team records in [`team-records.md`](wiki/team-records.md) | Moved (#265) |
+| [6](#6-data-on-disk) | Data folders and files | [`data-on-disk.md`](wiki/data-on-disk.md), and the team records in [`team-records.md`](wiki/team-records.md); the order of an event log in [`event-log.md`](wiki/event-log.md) since #271 | Moved (#265) |
 | 6 | After a restart, after a reload | [`restart-and-reload.md`](wiki/restart-and-reload.md) | Moved (#265) |
 | 6 | The team's status file | [`status-command.md`](wiki/status-command.md) | Moved (#265) |
 | 6 | Per-project settings, the agent bar's choices, the wiki folder | [`project-settings.md`](wiki/project-settings.md) | Moved (#265) |
@@ -44,7 +44,7 @@ its line.
 | [9](#9-sessions) | Starting a session, names, state, terminal, environment | [`sessions.md`](wiki/sessions.md), and the names in [`session-names.md`](wiki/session-names.md) | Moved (#268) |
 | 9 | The taskmaster's session | [`taskmaster.md`](wiki/taskmaster.md), which #273 fills in | Moved (#268) |
 | 9 | A question librarian's session | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), filled in | Moved (#268) |
-| 9 | Stopped chats, chat names, talks | [`chats-and-talks.md`](wiki/chats-and-talks.md) | Moved (#268) |
+| 9 | Stopped chats, chat names, talks | [`chats-and-talks.md`](wiki/chats-and-talks.md), and the chat names in [`chat-names.md`](wiki/chat-names.md) since #271 | Moved (#268) |
 | 9 | Typing into a session, an answer, sent back to you, and the known gap | [`typing-into-sessions.md`](wiki/typing-into-sessions.md) | Moved (#268) |
 | 9 | Models and effort | [`models-and-effort.md`](wiki/models-and-effort.md) | Moved (#268) |
 | [10](#10-checkout-slots) | All of it, with the trial merge | [`checkout-slots.md`](wiki/checkout-slots.md) | Moved (#266) |
@@ -58,12 +58,14 @@ its line.
 | 11 | Fixes and conflicts | [`fixes-and-conflicts.md`](wiki/fixes-and-conflicts.md), with when a fix is due, which was on [`hand-offs.md`](wiki/hand-offs.md) | Moved (#270) |
 | 11 | A planning round at the round limit, a planning round the taskmaster began | [`round-limit.md`](wiki/round-limit.md) | Moved (#270) |
 | 11 | Stuck | [`stuck.md`](wiki/stuck.md), with Restart; why an unlisted session counts as gone in [`agent-session-state.md`](wiki/agent-session-state.md) | Moved (#270) |
-| [12](#12-event-log-and-the-report-command) | The log and its event types | `event-log.md` | Not moved yet (#271) |
-| 12 | The report command | `report-command.md` | Not moved yet (#271) |
-| 12 | The request command | `requests.md` | Not moved yet (#271) |
-| 12 | An answer | `answers.md` | Not moved yet (#271) |
-| 12 | The status command | `status-command.md` | Not moved yet (#271) |
-| 12 | The chat-name command | `chats-and-talks.md` | Not moved yet (#271) |
+| [12](#12-event-log-and-the-report-command) | The log and its event types | [`event-log.md`](wiki/event-log.md) | Moved (#271) |
+| 12 | The report command | [`report-command.md`](wiki/report-command.md) | Moved (#271) |
+| 12 | A question passed on | [`questions.md`](wiki/questions.md), which held it already | Moved (#271) |
+| 12 | The request command | [`request-command.md`](wiki/request-command.md), split off [`requests.md`](wiki/requests.md), which it would have taken past 200 lines | Moved (#271) |
+| 12 | An answer | [`answers.md`](wiki/answers.md) | Moved (#271) |
+| 12 | A question for a librarian | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), filled in | Moved (#271) |
+| 12 | The status command | [`status-command.md`](wiki/status-command.md) | Moved (#271) |
+| 12 | The chat-name command | [`chat-names.md`](wiki/chat-names.md), split off [`chats-and-talks.md`](wiki/chats-and-talks.md) with the names of chats | Moved (#271) |
 | [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | `roles.md` | Not moved yet (#272) |
 | 13 | Briefs, their values, the wiki paragraph | `briefs.md` | Not moved yet (#272) |
 | 13 | Skills | `skills.md` | Not moved yet (#272) |
@@ -133,7 +135,8 @@ Moved to six pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md),
 [`restart-and-reload.md`](wiki/restart-and-reload.md),
 [`keep-awake.md`](wiki/keep-awake.md),
 [`status-command.md`](wiki/status-command.md) and
-[`project-settings.md`](wiki/project-settings.md).
+[`project-settings.md`](wiki/project-settings.md), with the order of an
+event log in [`event-log.md`](wiki/event-log.md).
 
 ## 7. Projects and repos
 
@@ -147,9 +150,10 @@ Moved to three pages of the wiki: [`issue-list.md`](wiki/issue-list.md),
 
 ## 9. Sessions
 
-Moved to seven pages of the wiki: [`sessions.md`](wiki/sessions.md),
+Moved to eight pages of the wiki: [`sessions.md`](wiki/sessions.md),
 [`session-names.md`](wiki/session-names.md),
 [`chats-and-talks.md`](wiki/chats-and-talks.md),
+[`chat-names.md`](wiki/chat-names.md),
 [`typing-into-sessions.md`](wiki/typing-into-sessions.md) and
 [`models-and-effort.md`](wiki/models-and-effort.md), with the taskmaster's
 session in [`taskmaster.md`](wiki/taskmaster.md) and a question librarian's
@@ -176,288 +180,14 @@ why an unlisted session counts as gone in
 
 ## 12. Event log and the report command
 
-Agents record what they are doing by running the report command. The exact
-command line, with the pair's log path, role and token filled in, is given to
-each session in its brief.
-
-```
-hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-changes]
-               [--question "<one line>"] [--reason "<one line>"]
-               --log <path> --agent <id> --role <role> --token <token>
-```
-
-It appends one JSON line and exits. It validates its arguments, stamps the time,
-and fails loudly on a mistake so the agent can correct itself.
-
-A report line holds `time`, `agent`, `role`, `type`, the type's fields and
-`token`, in that order. The app's own lines hold `time`, `"by": "app"`, `type`
-and any details. The command is built to `out/cli/report.cjs`, and the code
-it shares with the other agent commands to chunks in `out/cli/assets/`, which
-ship and run with it ([`agent-commands.md`](wiki/agent-commands.md)). A brief
-runs it with `node` in development and with the app's own binary in Node mode
-(`ELECTRON_RUN_AS_NODE=1`) in a packaged app. It never creates folders, and it
-writes each report with one append, so reports written at the same moment stay
-whole lines.
-
-**Event types reported by agents**
-
-| Type | Who | Meaning |
-| --- | --- | --- |
-| `implementing` | worker | Working on the issue. |
-| `checks` | worker, librarian | Running the repo's pre-PR checks: the worker before every push, the librarian only before a push that merges the default branch (#311). Working. The app only shows it: no gate or hand-off reads it. |
-| `pr-opened` (`--pr`, `--sha`) | worker | Pull request exists. Hand-off. |
-| `addressing-feedback` | worker, librarian | Working on requested changes. |
-| `pr-updated` (`--pr`, `--sha`) | worker, librarian | New commits pushed. Hand-off. The librarian's also ends the merge's wait for it (#217). |
-| `reviewing` | reviewer | Reviewing the head commit. |
-| `verdict` (`--verdict`, `--sha`) | reviewer | Verdict posted on GitHub. Hand-off. |
-| `signed-off` (`--pr`) | the agent that reported the pull request | Sign-off posted on the pull request (#215). In a team with a role at after, what the after step waits for (#217). |
-| `planning` | planner | Reading, or writing the issue's update (#205). Working. |
-| `planned` | planner | The issue is updated (#205). |
-| `filing` | a role at after, the librarian | Started on the wiki (#217). Working. |
-| `nothing-to-file` | a role at after, the librarian | Found nothing to change (#217). Ends the merge's wait for it; the head does not move. |
-| `waiting` | worker, reviewer, librarian | Done for now, waiting for the other role. |
-| `needs-you` (`--question`) | any role | Blocked on a question. It is for you, or in a team led by a taskmaster for the taskmaster first (#213, [`questions.md`](wiki/questions.md)). The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
-| `failed` (`--reason`) | any role | Cannot continue. |
-
-The app writes its own events to the same log: `started` (with the issue and
-the team's agents, and `continued: true` when the issue's branch already had
-work, #64, #211), `build-step-started` (an agent at build of a team led by a
-taskmaster, once the before step is settled, #211), `reviewer-started`,
-`after-step-started` (the agent at after, with the pull request, #217; when
-the taskmaster of a led team did not decide, also `undecided`, the
-taskmaster's role, and `role`, the started agent's, #219),
-`request-done` and `request-refused` (its answers to a request, #208, below),
-`handoff-delivered` (also for a fix the app asks for, #88; for a conflict
-with `conflict`, `docs`, `code` or `both`, and `why` when the files could not
-be worked out, #218; for an answer with its message file as `message`, #209;
-for a question to the taskmaster with its `needs-you` report as `source`,
-shown as "Question delivered to taskmaster-1", #213; for the line that asks
-the taskmaster about the after step with `app after-step <pr>` as `source`,
-shown as "After step put to taskmaster-1", #219),
-`merged`,
-`cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
-session, model and effort, #103), `agent-stopped` (a question librarian the
-app stopped once it had answered or failed, with the `agent` and the line
-that made it done as `source`, shown as "Stopped librarian-q1", #220), and
-`planning-started` (#207) when a
-planning round begins, with its `reason` (`round-limit`), the report that
-started it as `source`, the pull request, the count of rounds and the planner
-agent. Its time is taken before the planner is started or typed, so every
-report of the round comes after it. The team's history shows it as "Planning
-round started".
-
-**A question passed on (#213).** The taskmaster passes a question on with
-the report it already has, with no flag that names it: a `needs-you` of the
-agent at `lead` while questions of other agents of its team are with it
-passes every one of them on to you, and its `--question` is the note shown
-under each. With none with it, it is the taskmaster's own question. Where
-each question stands is read from the log alone
-([`questions.md`](wiki/questions.md)): the `needs-you` that asked it, the line
-that told the taskmaster (`handoff-delivered` with that report as its
-`source`), the app's `request-done` for an `answer`, for an `ask-librarian`
-(#220) or for a request that brought in the before step, a question
-librarian's answer or `failed`, the taskmaster's own `needs-you`, and the
-asker's next report, which closes it. A rejected line counts for nothing.
-
-A line whose token does not match the token of the agent it names is ignored
-and logged as rejected. So is a type that the agent's role may not send: only a
-role at the `review` step may report a `verdict` (#198), only a role at the
-`before` step that an issue is `planned` (#205), and only a role at the
-`after` step `filing` and `nothing-to-file` (#217). One table, `ONLY_AT_STEP`,
-holds them, and the check reads the agent's step, never its role's name. Only
-the agent that reported the pull request, by the first accepted `pr-opened` in
-the log, may report `signed-off` (#215). The team's history shows a
-`signed-off` as "signed off", and where the pair stands does not change. It
-shows `filing` as "started on the wiki", `nothing-to-file` as "found nothing
-to file", the app's `after-step-started` as "After step started" (#217), or
-with `undecided` as "The taskmaster did not decide. The librarian runs."
-(#219), and its `build-step-started` as "Build step started" (#211).
-Whether the Approved gate reads a verdict is the role's `approval-counts`. The command itself checks
-only the shape of a report and accepts any role name. The token guards against mistakes, such as a worker
-reporting a verdict. It is not a security boundary: everything runs as one user.
-
-**The request command (#208).** The agent that leads the issue, the role at
-step `lead`, asks the app to start or skip a step, to give another agent
-its answer (#209), or to ask a librarian a question (#220), with a command
-of its own, built like the report command to `out/cli/request.cjs`, next to
-`report.cjs`, and run the same way. A question librarian uses it for its one
-answer ([`asking-a-librarian.md`](wiki/asking-a-librarian.md)):
-
-```
-hecaton-request start-step|skip-step --step before|build|review|after
-hecaton-request answer --to <agent id>        (the answer on standard input)
-hecaton-request ask-librarian                 (the question on standard input)
-                --log <path> --agent <id> --role <role> --token <token>
-```
-
-Its brief gives the command line with the four flags filled in, the same as
-the report command's, and the session starts with
-`--allowed-tools "Bash(<program> *)"` for it
-([`sessions.md`](wiki/sessions.md)). It
-checks the shape first and, on a mistake, says what to fix, exits 2 and
-writes nothing: no request or an unknown one, `merge` ("The app merges. A
-merge is never a request."), a missing or unknown `--step`, and the four
-flags as the report command checks them. It has no flag for an issue, a
-model, an effort or a checkout: a request is for the issue whose log it is
-written to, and the app chooses the rest as for any start. Then it stamps the
-time and appends one line with one append, as the report command does:
-
-```json
-{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"start-step","step":"before","token":"..."}
-```
-
-**An answer (#209)** takes `--to`, the id of the agent whose question it
-answers, and no `--step`; a start or a skip takes no `--to`. Its text comes
-on standard input, the way the reviewer passes its verdict, so quotes and
-backticks in an answer about code reach the app as written:
-
-```sh
-<request command> answer --to worker-1 <<'EOF'
-The helper is `formatDate` in "src/shared/dates.ts".
-EOF
-```
-
-The command reads standard input only for an answer whose arguments are
-right, and never waits on a terminal: one is read as empty. The text is plain
-text of at most 8,000 characters, counted as characters: tabs and line breaks
-are text, other control characters are not. An empty one, one that is too
-long and one with a control character are refused with what to fix, exit 2,
-and nothing written; a text given as a word after `answer` is told to come on
-standard input instead. The line holds `to` and the `text` as read, its last
-line break included, still written with one append:
-
-```json
-{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"answer","to":"worker-1","text":"The helper is ...\n","token":"..."}
-```
-
-**A question for a librarian (#220)** takes neither `--step` nor `--to`:
-the app starts the librarian. Its text comes on standard input, read and
-checked the way an answer's is, with "question" in each message, such as
-"The question is empty."; a text given as a word after `ask-librarian` is
-told to come on standard input. The line holds the `text` as read:
-
-```json
-{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"ask-librarian","text":"Why does `listRows` keep archived rows?\n","token":"..."}
-```
-
-The log reader checks a request's token and role as for a report; who may
-make one, and what it may ask, the app's answer says. Its answer is one of
-two app lines, named by the request as `<agent> request <time>`:
-
-- `request-done`, with the `step`, the `outcome` (`started`, `brought-back`
-  or `skipped`), the `agent` started or brought back, and a `text` such as
-  "started the before step.". The command prints `Done: <text>` and exits 0.
-  For an answer (#209) it has no step: the `outcome` is `answered`, with the
-  `agent` it is for, `fromRole` and the file's name as `message`, and the
-  command prints "Done: saved 001-taskmaster-1-to-worker-1.md for
-  worker-1.". For a question for a librarian (#220) the `outcome` is
-  `asked-librarian`, with the librarian started as `agent`, `fromRole` and
-  the question's file as `message`, and the command prints "Done: asked
-  librarian-q1 the question in 001-taskmaster-1-to-librarian-q1.md.".
-- `request-refused`, with the `reason` from the tables in
-  [`requests.md`](wiki/requests.md), [`answers.md`](wiki/answers.md) and
-  [`asking-a-librarian.md`](wiki/asking-a-librarian.md). The command
-  prints `Refused: <reason>` and exits 1.
-
-It waits for the answer, reading the log from where it wrote its line, for up
-to 15 seconds. With no answer by then, such as while the app is closed, it
-prints that the request is in the team's log and the app answers it when it
-can, and exits 0: the app answers it once it runs. The team's history shows a
-request as "asked to start the before step" or "asked to skip the before
-step", an answer as "answered worker-1" (#209), a question for a librarian
-as "asked a librarian a question" (#220), and the app's answer as
-`Done: ...` or `Refused: ...`.
-
-**The status command (#210).** An agent of a team reads where its issue
-stands with a command of its own, built like the report command to
-`out/cli/status.cjs`, next to `report.cjs`, and run the same way:
-
-```
-hecaton-status --file <the team's status file> [--all]
-```
-
-Its brief gives the command line with `--file` filled in (`{{status}}`,
-[section 13](#13-roles)), and the session starts with
-`--allowed-tools "Bash(<program> *)"` for it when the brief uses it
-([`sessions.md`](wiki/sessions.md)). It only reads: it reads the team's status
-file
-([`status-command.md`](wiki/status-command.md)) and prints it as plain text, and
-changes
-nothing, whether or not the app is running. It has no token: it writes
-nothing, and the file is readable by you only.
-
-```
-Issue fredsoe-io/app#12: Mirror figure
-Team pair-7: running. In review, round 1 of 3.
-As of 2026-12-14 10:32:05, 4 seconds ago.
-
-Agents
-  worker-1    worker    build   waiting for reviewer
-  reviewer-1  reviewer  review  working
-
-Open questions: none
-Needs you: nothing
-
-Pull request
-  #571 https://github.com/fredsoe-io/app/pull/571
-  Checks: running. Conflicts: none.
-
-Gates
-  open    Approved: reviewer-1 approved abc1234.
-  closed  Checks: 2 checks are still running.
-  open    Blockers: No open blockers.
-  open    Main healthy: The latest run on main passed.
-
-Events (the latest 40 of 52, oldest first)
-  10:14:03  worker-1    opened PR #571
-  ...
-```
-
-The team line adds where the team stands when it says more than its status,
-and the round while there are rounds. With open questions (#213) it prints
-`Open questions` and one line under it for each, the oldest first, with the
-id of the agent that asked it and where it stands, so the taskmaster knows
-whom to answer: `worker-1 asks (with the taskmaster): Include archived
-rows?`. "Needs you" is what the reconciler
-found and a stuck gate, as the strip shows them. Before a pull request it
-prints `Pull request: none yet` and `Gates: not read yet`, a gate the project
-has off is not printed, and the after step that holds the merge (#217) is one
-more closed row. It prints the latest 40 events, and every event with
-`--all`. When a running team's file is more than two minutes old it adds
-`This is old. The app may not be running.` under the time; a team that has
-ended keeps its last file, so its age says nothing. Every text from outside,
-such as the issue's title, is printed as one line with no control
-characters. The pure `formatTeamStatus` in `src/shared/team-status.ts` prints
-it, and `parseTeamStatus` checks the file first.
-
-It exits 0 when it printed. With no file yet in the team's folder it prints
-`No status yet. The app writes it within a few seconds. Try again.` and exits
-1. With no such folder, or a file that is not a status file, it says to
-check `--file` against the brief and exits 1, and a file it cannot read it
-names with the error and exits 1. A
-mistake of shape exits 2 and says what to fix: no `--file`, an unknown flag,
-any other argument, or a `--file` that is not an absolute path to a
-`status.json` in a folder under `teams/`.
-
-**The chat-name command (#144).** A chat names itself with a command of its
-own, built like the report command to `out/cli/chat-name.cjs`, and run the
-same way (`node` in development, the app's binary in Node mode when
-packaged):
-
-```
-hecaton-chat-name --file <its name file> "<a name of a few words>"
-```
-
-Its brief gives the command line with `--file` filled in, and the chat starts
-with `--allowed-tools "Bash(<program> *)"` for it. It checks that `--file` is
-an absolute path to a file named `<32 hex characters>.json` in a folder that
-exists, and that the name, made one line, trimmed and cut at 60 characters, is
-not empty. Then it writes `{ "name": "..." }` to a temporary file, readable by
-you only, renames it over the name file, prints `Named this chat: <name>` and
-exits. On a mistake it says what to fix, exits non-zero and writes nothing.
-It never creates folders. There is no token: the key in the file's name
-already ties it to one chat, and like the report token it guards only against
-mistakes.
+Moved to seven pages of the wiki: [`event-log.md`](wiki/event-log.md),
+[`report-command.md`](wiki/report-command.md),
+[`request-command.md`](wiki/request-command.md),
+[`answers.md`](wiki/answers.md),
+[`asking-a-librarian.md`](wiki/asking-a-librarian.md),
+[`status-command.md`](wiki/status-command.md) and
+[`chat-names.md`](wiki/chat-names.md), with a question passed on in
+[`questions.md`](wiki/questions.md).
 
 ## 13. Roles
 
@@ -666,7 +396,7 @@ three ways in.
   writes, `needs-you` with the question in one line each time it asks you
   something in its terminal and `planning` again once you have answered,
   `planned` once the issue is updated, and `failed` as the other roles do
-  ([section 12](#12-event-log-and-the-report-command)). It never starts work
+  ([`event-log.md`](wiki/event-log.md)). It never starts work
   on the issue, never merges, and stops after `planned`. A planner's
   question is always for you: it is at the before step, so in a led team its
   question never goes to the taskmaster (#213).
@@ -1141,7 +871,7 @@ asked, in its step 10 (#220).
 **The request command as a value (#208).** A role at step `lead` in an
 issue's team gets one more value, `{{request}}`: the request command line
 with its log, agent, role and token filled in, as `{{report}}` is
-([section 12](#12-event-log-and-the-report-command)). A brief may use it; no
+([`request-command.md`](wiki/request-command.md)). A brief may use it; no
 other role is given it, so a placeholder `{{request}}` in another role's
 brief is a missing value. The taskmaster (#211) uses it. A question
 librarian's brief (#220) has it too, for its one answer, but it is not a
@@ -1150,7 +880,7 @@ role's brief: `questionBrief` fills it in.
 **The status command as a value (#210).** Every brief of an issue's team,
 whatever its role, also gets `{{status}}`: the status command line with the
 team's status file filled in
-([section 12](#12-event-log-and-the-report-command)). A brief may use it, and
+([`status-command.md`](wiki/status-command.md)). A brief may use it, and
 the agent is then allowed to run it with no permission prompt. The
 taskmaster's brief uses it (#211); no other built-in brief does yet.
 
@@ -2406,7 +2136,7 @@ issue stands with a **status command**: read-only, it prints the team's
 agents and their states, the events so far, the pull request and the gates.
 
 **It acts through a request command**, built and run like the report command
-([section 12](#12-event-log-and-the-report-command)). A request is a line in
+([`request-command.md`](wiki/request-command.md)). A request is a line in
 the event log that the app checks and then carries out (decision 24):
 
 | Request | What the app does |
@@ -2424,7 +2154,7 @@ another issue, and a merge, which is never a request. The exact command lines
 are settled in their issues.
 
 Starting and skipping a step are built (#208): the request command and its
-two answers are in [section 12](#12-event-log-and-the-report-command), the
+two answers are in [`request-command.md`](wiki/request-command.md), the
 rules and what the app does in [`requests.md`](wiki/requests.md), the
 "sent back to you" line in
 [`typing-into-sessions.md`](wiki/typing-into-sessions.md), the allowed tool in
@@ -2432,7 +2162,7 @@ rules and what the app does in [`requests.md`](wiki/requests.md), the
 [section 13](#13-roles), and the team's folder in
 [`data-on-disk.md`](wiki/data-on-disk.md). Answering an agent is built too
 (#209): the
-`answer` request in section 12, its rules and how it is delivered in
+`answer` request, its rules and how it is delivered in
 [`answers.md`](wiki/answers.md), the answer line in
 [`typing-into-sessions.md`](wiki/typing-into-sessions.md), the rule to read
 the messages folder in [`sessions.md`](wiki/sessions.md), the message files in
@@ -2444,7 +2174,7 @@ worker
 waiting for it and the skip with no planner on in
 [`led-teams.md`](wiki/led-teams.md) and [`requests.md`](wiki/requests.md);
 `build-step-started` in
-[section 12](#12-event-log-and-the-report-command); the role, its brief, its
+[`event-log.md`](wiki/event-log.md); the role, its brief, its
 values and its skill in [section 13](#13-roles); and the pane in path
 order, its badge and "deciding" in [section 16](#16-the-window). Being woken
 when an agent fails, going back to planning later and the silent taskmaster
@@ -2461,7 +2191,8 @@ and `teamQuestions` in [`questions.md`](wiki/questions.md) and
 [`question-wait.md`](wiki/question-wait.md), with the question line in
 [`hand-offs.md`](wiki/hand-offs.md); how a passed-on
 question is read from the log, and "Open questions" in the status command,
-in [section 12](#12-event-log-and-the-report-command); `{{whoAnswers}}`, the
+in [`questions.md`](wiki/questions.md) and
+[`status-command.md`](wiki/status-command.md); `{{whoAnswers}}`, the
 brief's step 8 and the skill's "Questions from your team" in
 [section 13](#13-roles); the badges, the strip and the Questions list in
 [section 16](#16-the-window); what still notifies you in
@@ -2472,7 +2203,7 @@ built (#219): the line, the five minutes and `afterStepCall` in
 [`hand-offs.md`](wiki/hand-offs.md); skipping `after` and its three rules in
 [`requests.md`](wiki/requests.md); `after-step-started` with
 `undecided`, and how the history shows
-it and the line, in [section 12](#12-event-log-and-the-report-command); the
+it and the line, in [`event-log.md`](wiki/event-log.md); the
 brief's step 9, the skill's "Filing what the issue taught" and the
 librarian's `{{answers}}` in [section 13](#13-roles); and "Waiting for the
 taskmaster." in [section 16](#16-the-window) and
@@ -2481,13 +2212,14 @@ taskmaster." in [section 16](#16-the-window) and
 answer, its message files, its stop and the code in
 [`asking-a-librarian.md`](wiki/asking-a-librarian.md) and
 [`question-librarian.md`](wiki/question-librarian.md); `ask-librarian` and
-`agent-stopped` in section 12; the taskmaster's fourth move and step 10,
+`agent-stopped` in [`asking-a-librarian.md`](wiki/asking-a-librarian.md) and
+[`event-log.md`](wiki/event-log.md); the taskmaster's fourth move and step 10,
 and the question librarian's brief, in section 13; and "with a librarian"
 in section 16.
 
-The status command is built (#210): the command and what it prints are in
-[section 12](#12-event-log-and-the-report-command), the team's status file
-and when the app writes it in [`status-command.md`](wiki/status-command.md), the
+The status command is built (#210): the command, what it prints, the team's
+status file and when the app writes it in
+[`status-command.md`](wiki/status-command.md), the
 allowed tool
 in [`sessions.md`](wiki/sessions.md), and the `{{status}}` value in
 [section 13](#13-roles).
@@ -2698,7 +2430,7 @@ pull request. Sign-offs are only asked for in a team that has a librarian
 
 Built by #215: the Sign-off section of the briefs, its format and the rules
 for the worker and the reviewer, in [section 13](#13-roles), and the
-`signed-off` report, in [section 12](#12-event-log-and-the-report-command).
+`signed-off` report, in [`event-log.md`](wiki/event-log.md).
 The librarian is started on the sign-offs by #217.
 
 ### Conflicts

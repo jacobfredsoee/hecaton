@@ -29,14 +29,16 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
+- [[event-log]]: a team's event log, its lines, every event type an agent reports or the app writes with its words on the timeline, how the app reads and checks a line and which it rejects, and the order of the lines.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part, the agent bar's choices and the wiki folder.
 - [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, and how the project tabs are ordered and moved.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
-- [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
+- [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
 - [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
 - [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
-- [[chats-and-talks]]: chats, talks and agents from the agent bar once they stop, Done and when each stopped, the names of chats, and talks about an issue.
+- [[chats-and-talks]]: chats, talks and agents from the agent bar once they stop, Done and when each stopped, and talks about an issue.
+- [[chat-names]]: the name a chat shows, the one you give it with Rename and the one it gives itself with the chat-name command, which wins, and how each is kept and forgotten.
 - [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
 - [[models-and-effort]]: where an agent's model and effort come from, the Model and Effort fields, the model line, and a restart on another model or effort.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
@@ -50,7 +52,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
 - [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself.
 - [[requests]]: how the taskmaster asks the app to start, bring back or skip a step, the rules that refuse a request in order with their reasons, what the app does with one it accepts, and how each is answered once.
-- [[answers]]: how the taskmaster answers another agent's question, the rules that refuse an answer, the message file the app saves and the line that points the agent at it.
+- [[answers]]: how the taskmaster answers another agent's question with an `answer` request, its text on standard input, the rules that refuse an answer, the message file the app saves and the line that points the agent at it.
 - [[round-limit]]: how the rounds of requested changes are counted, what happens at the round limit, the planning round that brings the planner in, and how a planning round the taskmaster began differs.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
@@ -69,6 +71,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
+- [[report-command]]: how an agent runs the report command from the line its brief gives, what the command checks before it appends a report, and what it leaves to the app.
+- [[request-command]]: how the taskmaster, or a question librarian, runs the request command, its forms, what it checks, the request line, the app's two answer lines, what it prints and how long it waits.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
 - [[testing]]: the three kinds of tests, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red `main` from your own failure.

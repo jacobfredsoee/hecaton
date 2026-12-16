@@ -129,7 +129,7 @@ So the app lists with `--all` ([[sessions]]).
 
 So the app renames a chat with **Rename**, which leaves the session's name
 alone: after a `/rename` a chat would no longer match
-`hecaton-<project>-chat-<n>` and would drop out of the app ([[chats-and-talks]]).
+`hecaton-<project>-chat-<n>` and would drop out of the app ([[chat-names]]).
 
 **The trust prompt**
 

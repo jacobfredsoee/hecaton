@@ -1,18 +1,17 @@
-// Requests (#208, docs/wiki/requests.md, and design section 12): an agent asks
-// the app to start or skip a step of the issue's path with the request
-// command, or to give another agent of the team its answer as a message file
-// (#209), or to ask a librarian a question (#220), and the app answers each
-// request once, with a line of its own in the same log. Pure, like decideTeam:
-// it takes what is known and returns the answers, and the executor in
-// service.ts carries out those it accepts and writes every answer. The rules
+// Requests (#208, docs/wiki/requests.md and docs/wiki/request-command.md): an
+// agent asks the app to start or skip a step of the issue's path with the
+// request command, or to give another agent of the team its answer as a message
+// file (#209), or to ask a librarian a question (#220), and the app answers
+// each request once, with a line of its own in the same log. Pure, like
+// decideTeam: it takes what is known and returns the answers, and the executor
+// in service.ts carries out those it accepts and writes every answer. The rules
 // are checked in order, and the first that fails refuses the request with its
 // reason. Decided by the steps of the team's agents and the facts of the
 // project's roles, never by a role's name; a reason names a role by its title.
-// The after step (#219) is started or skipped by three rules of its own: a
-// role is on at it, it is due, and its agent was not started yet. Only the
-// role that leads the issue makes requests, with one exception (#220): a
-// librarian started for a question sends its answer to the agent that asked
-// it, once.
+// The after step (#219) is started or skipped by three rules of its own: a role
+// is on at it, it is due, and its agent was not started yet. Only the role that
+// leads the issue makes requests, with one exception (#220): a librarian
+// started for a question sends its answer to the agent that asked it, once.
 
 import {
   answerTextProblem,

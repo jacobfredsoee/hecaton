@@ -69,7 +69,7 @@ section 17, until #275 moves them, and the questions of section 22 until
 ## How it works
 
 **The walk.** `teamQuestions` walks the log in time order (`inTimeOrder`,
-[[data-on-disk]]). The lead is the first agent whose `step` is `lead`.
+[[event-log]]). The lead is the first agent whose `step` is `lead`.
 Rejected lines count for nothing.
 
 - A `needs-you` opens a question. It goes to the lead (`with-lead`, with

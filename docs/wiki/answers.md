@@ -16,10 +16,8 @@ it is doing, which closes its question.
 
 A question librarian answers the taskmaster's question with the same
 request, by rules of its own ([[asking-a-librarian]]). Where each question
-stands is on [[questions]]. The `answer` request's flag, how its text is
-read and what the command prints are in section 12 of
-[`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
-#271 moves them here.
+stands is on [[questions]], and the request command itself on
+[[request-command]].
 
 ## Where the code is
 
@@ -27,7 +25,9 @@ read and what the command prints are in section 12 of
   `openQuestion`, the question of the agent it is for; the `answer` case of
   `RequestAnswer` and of `requestDone`.
 - `src/shared/events.ts`: `answerTextProblem` and `MAX_ANSWER_TEXT`, which
-  the request command and the app both check.
+  the request command and the app both check, and
+  `ANSWER_ON_STANDARD_INPUT`. `src/cli/request-args.ts`: the `answer` case
+  of `parseRequestArgs`.
 - `src/main/pairs/messages.ts`: `MessageFile`, `messageFileName`,
   `nextMessageNumber`, `messageFileText`, and `savedAnswer`, which reads an
   answer back from its `request-done`.
@@ -39,10 +39,35 @@ read and what the command prints are in section 12 of
   timeline, and the asker's badge once the line is delivered.
 - Tests: the #209 cases in `src/main/pairs/requests.test.ts`,
   `messages.test.ts`, `team.test.ts` and `describe.test.ts`, "answering an
-  agent (#209)" in `service.test.ts`, and `e2e/answer.spec.ts` and
+  agent (#209)" in `service.test.ts`, the answer cases of
+  `src/cli/request-args.test.ts` and `test/request-cli.test.ts`, and
+  `e2e/answer.spec.ts` and
   `e2e/questions.spec.ts` ([[end-to-end-tests]]).
 
 ## How it works
+
+**The command.** An answer is an `answer` request ([[request-command]]) with
+`--to`, the id of the agent whose question it answers, and no `--step`. Its
+text comes on standard input, the way the reviewer passes its verdict, so
+quotes and backticks in an answer about code reach the app as written
+([[claude-code-permissions]]):
+
+```sh
+<request command> answer --to worker-1 <<'EOF'
+The helper is `formatDate` in "src/shared/dates.ts".
+EOF
+```
+
+The command reads standard input only once the arguments are right, and
+never waits on a terminal: one is read as empty. It checks the text with
+`answerTextProblem` and, on a mistake, says what to fix, exits 2 and writes
+nothing. A text given as a word after `answer` is told to come on standard
+input instead. The line holds `to` and the `text` as read, its last line
+break included:
+
+```json
+{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"answer","to":"worker-1","text":"The helper is ...\n","token":"..."}
+```
 
 **The rules.** After the first three rules of every request, the token,
 the team running and the lead ([[requests]]), `decideAnswer` decides an
@@ -56,11 +81,11 @@ the team running and the lead ([[requests]]), `decideAnswer` decides an
 | It names no other agent of the team | reviewer-2 is not an agent of this team. |
 | That agent has no open question: its latest report is not `needs-you`, or came after the answer was sent | worker-1 has no open question. |
 
-The request command refuses a bad text itself, says what to fix and writes
-nothing; a line written by hand that breaks the same rules is refused here
-with the same words. Plain text means tabs and line breaks, and no other
-control characters (`answerTextProblem`). An answer needs no session list,
-so it is decided at once.
+The request command refuses a bad text itself; a line written by hand that
+breaks the same rules is refused here with the same words. Plain text means
+tabs and line breaks, and no other control characters, and the length is
+counted in characters (`answerTextProblem`). An answer needs no session
+list, so it is decided at once.
 
 **What it accepts, the app does:**
 

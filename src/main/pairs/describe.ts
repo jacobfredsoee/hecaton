@@ -1,25 +1,25 @@
-// Where a pair stands: a pure function over its event log and its sessions,
-// and once it is approved, its merge gates (docs/wiki/reconciler.md,
-// docs/wiki/round-limit.md, and design sections 12 and 16, decision 8). Built
-// over the team's list of agents, however many there are, and worded from
-// roles and their steps, never from names. A team with no agent at the review
-// step (#198) is never in review or approved: once its pull request is
-// reported, it waits for its merge gates. A team with an agent at before and
-// none at build clarifies its issue (#206): it plans, has no pull request and
-// no rounds, and is planned once its planner says so. In a team with an agent
-// at the after step (#217), the badges also wait for it until it has reported
-// its push or that it found nothing to file. A team that builds is planning
-// too while a planning round runs at its round limit (#207), and its other
-// agents wait for the planner. A team led by an agent at the lead step (#211)
-// is deciding until its lead has settled the before step, and planning while a
-// planner it brought in plans, at the start or later on (#212), as at the
-// round limit. The lead's badge never says "waiting for": it waits for nobody,
-// and once the before step is settled the team never waits for it. A question
-// with the lead (#213) says "asked the taskmaster" on the badge of the agent
-// that asked, also while a librarian the lead asked works on it (#220), and
-// needs you only once it comes to you; the lead that passes it on says "passed
-// to you". Every question is listed with where it stands, and an open one
-// holds auto-merge back wherever it is.
+// Where a pair stands: a pure function over its event log and its sessions, and
+// once it is approved, its merge gates (docs/wiki/reconciler.md,
+// docs/wiki/round-limit.md, docs/wiki/event-log.md, and design section 16,
+// decision 8). Built over the team's list of agents, however many there are,
+// and worded from roles and their steps, never from names. A team with no agent
+// at the review step (#198) is never in review or approved: once its pull
+// request is reported, it waits for its merge gates. A team with an agent at
+// before and none at build clarifies its issue (#206): it plans, has no pull
+// request and no rounds, and is planned once its planner says so. In a team
+// with an agent at the after step (#217), the badges also wait for it until it
+// has reported its push or that it found nothing to file. A team that builds is
+// planning too while a planning round runs at its round limit (#207), and its
+// other agents wait for the planner. A team led by an agent at the lead step
+// (#211) is deciding until its lead has settled the before step, and planning
+// while a planner it brought in plans, at the start or later on (#212), as at
+// the round limit. The lead's badge never says "waiting for": it waits for
+// nobody, and once the before step is settled the team never waits for it. A
+// question with the lead (#213) says "asked the taskmaster" on the badge of the
+// agent that asked, also while a librarian the lead asked works on it (#220),
+// and needs you only once it comes to you; the lead that passes it on says
+// "passed to you". Every question is listed with where it stands, and an open
+// one holds auto-merge back wherever it is.
 
 import type {
   AgentState,

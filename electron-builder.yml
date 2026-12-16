@@ -11,7 +11,7 @@ files:
   - package.json
 asarUnpack:
   # The report command in the briefs runs this script with the app's own
-  # binary in Node mode, which needs a real file (design section 12).
+  # binary in Node mode, which needs a real file (docs/wiki/report-command.md).
   - out/cli/**
   # The built-in roles are read and watched as real files.
   - resources/roles/**

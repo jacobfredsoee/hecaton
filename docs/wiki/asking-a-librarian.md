@@ -20,11 +20,11 @@ listed with the team. The taskmaster passes the answer on, or uses it.
 This page is the ask, its rules and the answer. How the app knows a
 question librarian from the log, keeps it off the path, stops it and
 restarts it is on [[question-librarian]]. Where the questions stand
-meanwhile is on [[questions]] and [[question-wait]]. In
-[`docs/design.md`](../design.md) until their parts move: the request
-command in section 12 (#271), the taskmaster's steps 8 and 10 and the
-question librarian's brief in section 13 (#272, #273), and the Questions
-list in section 16 (#275).
+meanwhile is on [[questions]] and [[question-wait]], and the request
+command itself on [[request-command]]. In [`docs/design.md`](../design.md)
+until their parts move: the taskmaster's steps 8 and 10 and the question
+librarian's brief in section 13 (#272, #273), and the Questions list in
+section 16 (#275).
 
 ## Where the code is
 
@@ -47,7 +47,7 @@ list in section 16 (#275).
   gives the taskmaster `{{messages}}`.
 - `src/shared/events.ts`: `ask-librarian` in `REQUEST_KINDS`, `RequestText`,
   `answerTextProblem(text, what)` and `QUESTION_ON_STANDARD_INPUT`.
-  `src/cli/request-args.ts`: `parseRequestArgs` ([[agent-commands]]).
+  `src/cli/request-args.ts`: `parseRequestArgs` ([[request-command]]).
 - `src/main/pairs/describe.ts`: `agentText` shows the request as "asked a
   librarian a question".
 - `resources/roles/taskmaster.md`, steps 6, 8 and 10, and
@@ -59,6 +59,17 @@ list in section 16 (#275).
   ([[end-to-end-tests]]).
 
 ## How it works
+
+**The command.** An `ask-librarian` request ([[request-command]]) takes
+neither `--step` nor `--to`: the app starts the librarian. The question
+comes on standard input, read and checked as an answer's is ([[answers]]),
+with "question" in each message, such as "The question is empty."; a text
+given as a word after `ask-librarian` is told to come on standard input. The
+line holds the `text` as read:
+
+```json
+{"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"ask-librarian","text":"Why does `listRows` keep archived rows?\n","token":"..."}
+```
 
 **The ask.** `decideOne` checks the token and that the team is running,
 then that the asker leads the team ([[requests]]), and hands an

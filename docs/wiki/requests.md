@@ -16,10 +16,8 @@ reason. So the taskmaster moves its team along the path without carrying
 messages (decisions 25 and 26, see [[decisions]]).
 
 This page is the rules and what the app does with a start, a bring-back or
-a skip. The command itself, its flags, the lines it writes and what it
-prints are in section 12 of
-[`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
-#271 moves them here; how it is built and shipped is on [[agent-commands]].
+a skip. The command itself, its flags, the line it writes, the app's answer
+lines and what it prints are on [[request-command]].
 
 ## Where the code is
 
@@ -115,9 +113,8 @@ A start or a bring-back of the before step begins a planning round
 ([[round-limit]]).
 
 **Answered once.** Each answer is written to the log, `request-done` or
-`request-refused`, named by the request as `<agent> request <time>`
-(`requestSource`), and the command prints it: `Done: <text>` or
-`Refused: <reason>` (`requestAnswerText`). A request with an answer in the
+`request-refused`, named by the request, and the command prints it
+([[request-command]]). A request with an answer in the
 log is never decided again, also when the app restarts in between, and
 `answerRequests` keeps the requests it answered in this run of the app, in
 case writing an answer fails. An answer written means the step was started:
@@ -139,9 +136,8 @@ running.
 **What you see.** A request changes no agent's badge: it says nothing about
 where its agent stands. One of the taskmaster's closes a question or a
 failure it reported before (#211, [[taskmaster]]): it reports nothing else,
-so its request is what it did next. The timeline shows the request, such as
-"asked to start the before step", and the app's answer as it was printed,
-such as "Done: started the before step.".
+so its request is what it did next. The timeline shows the request and the
+app's answer ([[request-command]]).
 
 ## Decisions
 

@@ -1,11 +1,11 @@
-// hecaton-request: an agent asks the app to start or skip a step of the
-// issue's path (#208, design section 12), or to give another agent its
+// hecaton-request: an agent asks the app to start or skip a step of the issue's
+// path (#208, docs/wiki/request-command.md), or to give another agent its
 // answer (#209), whose text it reads from standard input. It appends one
-// request line to the team's event log, as the report command appends a
-// report, then waits up to 15 seconds for the app's answer and prints it. A
-// refusal exits non-zero. With no answer in time it says so and exits zero.
-// On a mistake of shape it says what to fix, exits non-zero and writes
-// nothing. It never creates folders.
+// request line to the team's event log, as the report command appends a report,
+// then waits up to 15 seconds for the app's answer and prints it. A refusal
+// exits non-zero. With no answer in time it says so and exits zero. On a
+// mistake of shape it says what to fix, exits non-zero and writes nothing. It
+// never creates folders.
 
 import {
   closeSync,
