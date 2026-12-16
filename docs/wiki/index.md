@@ -26,7 +26,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
 - [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and where a dated decision waits for a page not written yet.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
-- [[architecture]]: the main process and the window, the modules of the main process, and the rules between them.
+- [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
 - [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
 - [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, and how the project tabs are ordered and moved.

@@ -1,7 +1,7 @@
 // What needs you across all projects (design section 17), and which of it is
 // new. Pure: built from the agents views the window also gets.
 
-import type { AgentsView, PairAgentsView } from '../../shared/agents'
+import { capitalized, type AgentsView, type PairAgentsView } from '../../shared/agents'
 import type { NeedItem } from '../../shared/notifications'
 
 export interface ProjectNeedsSource {
@@ -59,7 +59,6 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
       const sessionOf = (agentId: string): string | null =>
         pair.agents.find((agent) => agent.agentId === agentId)?.sessionId ?? null
-      const role = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1)
       const add = (item: Omit<NeedItem, 'projectId'>): void => {
         items.push({ ...item, projectId })
       }
@@ -83,10 +82,10 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             kind: 'needs-you',
             sessionId,
             title: passedOn
-              ? `${heading}: ${role(agent.role)} asks, passed on by the ${passedOn}`
-              : `${heading}: ${role(agent.role)} asks`,
+              ? `${heading}: ${capitalized(agent.role)} asks, passed on by the ${passedOn}`
+              : `${heading}: ${capitalized(agent.role)} asks`,
             body: note
-              ? `${state.question}\n${note.role ? `${role(note.role)}: ` : ''}${note.text}`
+              ? `${state.question}\n${note.role ? `${capitalized(note.role)}: ` : ''}${note.text}`
               : state.question
           })
         } else if (state.kind === 'permission-prompt') {
@@ -94,7 +93,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             key: `${key} permission-prompt`,
             kind: 'permission-prompt',
             sessionId,
-            title: `${heading}: ${role(agent.role)} is waiting on a permission prompt`,
+            title: `${heading}: ${capitalized(agent.role)} is waiting on a permission prompt`,
             body: PERMISSION_BODY
           })
         } else if (state.kind === 'failed') {
@@ -102,7 +101,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             key: `${key} failed`,
             kind: 'failed',
             sessionId,
-            title: `${heading}: ${role(agent.role)} failed`,
+            title: `${heading}: ${capitalized(agent.role)} failed`,
             body: state.reason
           })
         } else if (state.kind === 'vanished') {

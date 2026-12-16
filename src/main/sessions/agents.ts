@@ -6,6 +6,7 @@ import { access, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
 import {
+  capitalized,
   trustStartLabel,
   type AgentBadge,
   type AgentsView,
@@ -1356,7 +1357,7 @@ export class AgentService {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
-        const label = agent.role.charAt(0).toUpperCase() + agent.role.slice(1)
+        const label = capitalized(agent.role)
         return [
           {
             sessionId: agent.sessionId,

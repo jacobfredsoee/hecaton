@@ -53,6 +53,13 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
   [[decisions]]), such as #281, which made three copies of the row's view of
   a pair one `rowPair()`.
+- A copy counts only when it would change with the others. Three builders
+  write a role's `title` from its name with the same expression as
+  `capitalized` ([[architecture]]): the `roleEmblem (#200)` test in
+  `src/shared/emblems.test.ts`, `agent()` in `src/main/pairs/requests.test.ts`
+  and `role()` in `src/main/projects/roles.test.ts`. They make fixture data
+  whose title each test picks, not text the app shows, so they would not
+  change with the display rule and do not call the helper (#325).
 - A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
   `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
   - `text`: the whole file.

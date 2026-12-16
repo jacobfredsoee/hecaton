@@ -3,6 +3,7 @@
 // the team; the command reads it, checks it and prints it as plain text. Pure,
 // so the command bundles it and every rule is unit tested without Electron.
 
+import { capitalized } from './agents'
 import type { GateName, PairStatus, TimelineEntry } from './pairs'
 
 /**
@@ -225,10 +226,6 @@ function columns(rows: string[][]): string[] {
       )
       .join('')
   )
-}
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** `Team pair-7: running. In review, round 1 of 3.` */

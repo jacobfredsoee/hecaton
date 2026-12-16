@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import type { PairAgentsView } from '../../../shared/agents'
+import { capitalized, type PairAgentsView } from '../../../shared/agents'
 import type { MergeView, PairStuck, TeamQuestion } from '../../../shared/pairs'
 
 interface PairStripProps {
@@ -18,10 +18,6 @@ function roleOf(pair: PairAgentsView, agentId: string | null): string {
   if (agentId === null) return 'App'
   const role = pair.description.agents.find((agent) => agent.id === agentId)?.role ?? agentId
   return capitalized(role)
-}
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /**
