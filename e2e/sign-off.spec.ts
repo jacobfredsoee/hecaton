@@ -3,27 +3,16 @@
 // types the verdict line to the worker, the worker reports `signed-off`, and
 // the team's history shows it. The fake `claude` and `gh` only.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 const VERDICT_LINE = 'The reviewer posted a verdict on PR #12. Read it and continue.'
-
-async function switchLibrarianOn(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings
-    .getByRole('group', { name: 'Roles' })
-    .getByRole('switch', { name: 'Librarian' })
-    .check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
-}
 
 test('asks the worker and the reviewer for a sign-off with the librarian on, and shows the worker signed off', async () => {
   test.setTimeout(90_000)
@@ -31,7 +20,7 @@ test('asks the worker and the reviewer for a sign-off with the librarian on, and
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Librarian')
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const team = teamBlock(page, 3)

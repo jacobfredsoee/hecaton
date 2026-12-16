@@ -6,11 +6,11 @@
 // you. A question the taskmaster does not answer comes to you after the wait,
 // which the test shortens. The fake `gh` is GitHub.
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const FIRST = 'Where is the date helper?'
@@ -47,15 +47,6 @@ async function recordNotifications(app: ElectronApplication): Promise<() => Prom
     }
   })
   return () => app.evaluate(() => (globalThis as unknown as { recorded: Recorded }).recorded)
-}
-
-/** Switches the Taskmaster on in the project's settings. */
-async function switchTaskmasterOn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Project settings' })
-  await dialog.getByRole('switch', { name: 'Taskmaster' }).check()
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
 }
 
 /** The lines the app typed, by the session they went to: not what you typed. */
@@ -102,7 +93,7 @@ test('the taskmaster answers one question and passes the other on: only that one
     const { app, page } = await launchApp({ scenario })
     const recorded = await recordNotifications(app)
     await addProject(app, page, work)
-    await switchTaskmasterOn(page)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // The worker asks: the question goes to the taskmaster, and nothing needs you.
@@ -213,7 +204,7 @@ test('a question the taskmaster does not answer comes to you after the wait, say
     const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_STUCK_MS: '1500' } })
     const recorded = await recordNotifications(app)
     await addProject(app, page, work)
-    await switchTaskmasterOn(page)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     const team = teamBlock(page, 3)

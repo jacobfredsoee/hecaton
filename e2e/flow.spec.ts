@@ -12,7 +12,7 @@ import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/he
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { typedByRole } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
+import { addProject, gate, item, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
@@ -296,7 +296,7 @@ test('the after step: the librarian is started, its push is reviewed, merged on 
     ])
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, project)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Librarian')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // Started after the approval and the worker's sign-off: the team's third agent.
@@ -351,7 +351,7 @@ test('the after step with nothing to file: auto-merge waits for the librarian, t
     ])
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, project)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Librarian')
     await autoMergeByDefault(page)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
