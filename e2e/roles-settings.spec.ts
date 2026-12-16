@@ -2,13 +2,13 @@
 // library, with a switch that is kept per project across a restart. A new
 // project has every built-in role on (#326).
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, openSettings } from './pair-setup'
 
 const researcher = `---
 name: researcher
@@ -29,11 +29,6 @@ approval-counts: false
 ---
 Plan it.
 `
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
-}
 
 test('shows a row per role, all five built-in roles on in a new project, keeps a role of yours switched on per project, and lists a file that is not a role', async () => {
   // Two projects and a restart.

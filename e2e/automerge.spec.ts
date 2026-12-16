@@ -1,22 +1,22 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  autoMergeByDefault,
+  gate,
+  item,
+  setup,
+  teamBlock,
+  teamStrip
+} from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-async function autoMergeByDefault(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings.getByLabel('Auto-merge by default').check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
-}
 
 /** GitHub as the pair's pull request needs it: open, green, and mergeable on HEAD. */
 function githubRules(scenario: FakeScenario, branch: string): FakeRule[] {

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { createRepo } from '../test/helpers/git'
 import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
-import { addProject, item, setup, teamBlock } from './pair-setup'
+import { addProject, autoMergeByDefault, item, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
@@ -34,11 +34,7 @@ test('shows a running pair on its project tab while another project is selected'
     await addProject(app, page, work)
 
     // Auto-merge, so the pair finishes while the other project is selected.
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Project settings' })
-    await settings.getByLabel('Auto-merge by default').check()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await autoMergeByDefault(page)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)

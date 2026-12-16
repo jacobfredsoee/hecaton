@@ -9,7 +9,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch'
 import { github, script, SHA1, SHA2, typedByRole, type Step } from './fix-setup'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
 import type { FakeScenario } from '../test/helpers/fakes'
 
 const SLOW = { timeout: 30_000 }
@@ -17,8 +17,7 @@ const QUESTION = 'Round or square corners?'
 
 /** The project's settings: a limit of one round, and the Planner on or off. */
 async function settings(page: Page, planner: boolean): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Project settings' })
+  const dialog = await openSettings(page)
   await dialog.getByLabel('Maximum review rounds').fill('1')
   if (planner) await dialog.getByRole('switch', { name: 'Planner' }).check()
   await dialog.getByRole('button', { name: 'Save' }).click()

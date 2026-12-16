@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, builtInSkills, item, setup, teamBlock } from './pair-setup'
+import { addProject, builtInSkills, item, openSettings, setup, teamBlock } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
@@ -34,8 +34,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
 
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Project settings' })
+    const dialog = await openSettings(page)
     await dialog.getByLabel('More skills for Worker').fill('ui-components-preference')
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)

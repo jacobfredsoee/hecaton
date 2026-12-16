@@ -7,16 +7,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, gate, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
-}
 
 /** GitHub as the pair's pull request needs it: open and mergeable on HEAD, with these checks. */
 function githubRules(

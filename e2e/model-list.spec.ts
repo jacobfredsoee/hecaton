@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, newChat, setup } from './pair-setup'
+import { addProject, agentBar, barColumn, newChat, openSettings, setup } from './pair-setup'
 
 // #164: the Model field's list offers every alias whenever it is opened, also
 // when the field already holds one, in all three places the field is used.
@@ -193,8 +193,7 @@ test('offers the default and every alias when the Model list is opened, in the a
 
     // A role's model in the settings: the default, with its field's placeholder
     // as its text, and all four, drawn over the dialog.
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Project settings' })
+    const dialog = await openSettings(page)
     const reviewer = dialog.getByLabel('Model for Reviewer')
     await expect(reviewer).toHaveAttribute('placeholder', 'Default')
     await arrowOf(reviewer).click()
@@ -218,7 +217,7 @@ test('offers the default and every alias when the Model list is opened, in the a
     await expect(list).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openSettings(page)
     await expect(dialog.getByLabel('Model for Worker')).toHaveValue('claude-opus-5-5')
     await expect(dialog.getByLabel('Model for Reviewer')).toHaveValue('opus')
     await app.close()

@@ -9,6 +9,7 @@ import {
   fieldShape,
   modelArrow,
   newChat,
+  openSettings,
   setup,
   variableColour
 } from './pair-setup'
@@ -79,8 +80,7 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     expect(scenario.typed()).toEqual([])
 
     // The same holds for a role's effort in the project's settings (#179).
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Project settings' })
+    const settings = await openSettings(page)
     const roleModel = settings.getByLabel('Model for Reviewer')
     const roleEffort = settings.getByLabel('Effort for Reviewer')
     await expect(roleEffort).toHaveValue('')
