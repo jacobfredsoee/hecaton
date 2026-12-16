@@ -11,16 +11,11 @@ import { join } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, item, setup, teamBlock } from './pair-setup'
+import { addProject, agentBar, barColumn, item, openSettings, setup, teamBlock } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const READ_ONLY = 'You are here to answer questions. Change no files, and do not commit or push.'
 const FOLDER_MESSAGE = 'Enter a folder inside the repo, such as docs/wiki.'
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
-}
 
 /** The names of the agent bar's columns, from the left. */
 function columnNames(page: Page): Promise<string[]> {

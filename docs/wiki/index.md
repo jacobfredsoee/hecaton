@@ -25,7 +25,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, and where a dated decision waits for a page not written yet.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
@@ -42,7 +42,13 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again after a minute; and which rules read when an agent was started.
-- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about it.
+- [[reconciler]]: the run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, and the clean-up after a merge.
+- [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.
+- [[teams]]: which roles make up a team, from role facts and never a name, what each fact decides, a team with no reviewer, and a team of one planner that clarifies its issue.
+- [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, how a verdict finds the agent that pushed, and how each is delivered once.
+- [[path]]: the steps an issue goes through, and for now the after step, in which the librarian files what the issue taught before the merge.
+- [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
+- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about the role itself.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
 - [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the brief it gets, and how its one answer comes back.
@@ -64,7 +70,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, the sweep of stale folders, the check that fails a run that left one, and how a test makes and removes its own.
 - [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, and which spec covers what.
-- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
+- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `openSettings` and `autoMergeByDefault` for the project's settings, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
 - [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
 - [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.

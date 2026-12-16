@@ -111,7 +111,7 @@ whose approval counts. It reads no role name and not the review account.
 
 A project with its reviewer switched off runs such a team (#198): the worker
 alone, with the librarian if the project has it on, since the reviewer is the
-only built-in role whose approval counts (design section 11).
+only built-in role whose approval counts ([[teams]]).
 
 **The counts.**
 

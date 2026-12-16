@@ -1,4 +1,4 @@
-// The reconciler's decisions: design section 11. Pure: it takes what is known
+// The reconciler's decisions: docs/wiki/queue.md. Pure: it takes what is known
 // and returns actions; the executor in service.ts carries them out. This
 // covers step 1, starting a pair, or queueing it when every place is taken
 // (#100); queueing a blocked issue to wait for its blockers, with "Start when

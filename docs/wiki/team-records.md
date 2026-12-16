@@ -22,9 +22,7 @@ ended.
   until it starts. So the queue survives a restart in the same order.
 - A team waiting for its blockers (#117) is a queued record with the open
   blockers it waits for, `waitsFor`, so it is still waiting after a restart.
-  How the queue uses them is in
-  [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
-  moves it.
+  How the queue uses them is on [[queue]].
 - A team that clarifies its issue (#206) is a record with one agent, at the
   before step, and checkout `none`: no slot and no branch.
 - A led team (#211) is a record whose first agent is at the lead step, the

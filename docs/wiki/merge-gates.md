@@ -85,7 +85,7 @@ at all, and closed when the run cannot be read. While the run failed or is
 running, the gate links it when its address is a page on
 `https://github.com/`.
 
-**Gathering the inputs.** Step 5 of the reconciler (design section 11) gathers
+**Gathering the inputs.** Step 5 of the reconciler ([[reconciler]]) gathers
 the inputs and calls `computeGates`; the strip shows the pull request's checks
 and conflicts, and each gate with its reason. The pull request, its checks and
 the review account's reviews are read from GitHub, and only what a gate that
@@ -109,7 +109,7 @@ which reads everything again ([[merging]]).
   Gotchas.
 - **Checks off:** the checks are not read, for the merge or for the strip, so
   there is no five-minute wait, and the worker is not told to fix a failed
-  check (design section 11). What only GitHub decides still stops a merge: a
+  check ([[hand-offs]]). What only GitHub decides still stops a merge: a
   conflict, GitHub still working out whether there is one, a draft, and a
   pull request that is not open. So Conflicts stands in place of Checks, and
   a conflict is still handed to whoever wrote the conflicting files.
@@ -134,8 +134,8 @@ reports again (#218, design section 11). The pure `mergeHold` decides, from
 the team's agents and its log, and the strip gets it with the gates as `hold`.
 
 **In a team led by a taskmaster (#219)**, an agent at the lead step, the
-taskmaster decides whether the after step runs (design section 11, "Built for
-teams"). From Start until an agent at `after` has a session, the hold waits
+taskmaster decides whether the after step runs ([[led-teams]]). From Start
+until an agent at `after` has a session, the hold waits
 for the taskmaster, by its role: "Waiting for the taskmaster.". Then:
 
 - a skip the app carried out (`request-done` with step `after` and outcome
@@ -179,8 +179,8 @@ What holds in either case:
   of the after step, an app event and not a report, gathers the gates again
   at once and Merge is not left disabled for up to 20 seconds. Ruled out:
   reading the team's state again after a skip in `answerRequests`, which
-  would not see the app's own `request-done` line in the same run (design
-  section 11, "How steps 2 to 4 run").
+  would not see the app's own `request-done` line in the same run
+  ([[reconciler]], "A run does not see its own lines").
 
 ## Gotchas
 

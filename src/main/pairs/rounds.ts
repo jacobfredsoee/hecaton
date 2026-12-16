@@ -1,4 +1,5 @@
-// Rounds of requested changes (design section 11, #207). A worker and a
+// Rounds of requested changes (docs/wiki/reconciler.md, and the planning round
+// in design section 11, #207). A worker and a
 // reviewer that keep disagreeing mean the issue was not well defined, so at
 // the round limit the issue can go back to a planning round, and the count
 // starts over once the planner is done. The team's lead can send the issue

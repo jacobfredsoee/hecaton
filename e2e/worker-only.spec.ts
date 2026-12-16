@@ -2,22 +2,17 @@
 // worker alone, from Start to a cleaned-up merge. With the Approved gate on,
 // your click on Merge is the approval. The fake `claude` and `gh` only.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { PROJECT_ROOT, launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  return page.getByRole('dialog', { name: 'Project settings' })
-}
 
 /** GitHub as the worker's pull request needs it: open and mergeable on HEAD, with one check. */
 function githubRules(

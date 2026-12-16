@@ -82,13 +82,18 @@ export async function addProject(
   await switchRolesOff(page, 'Taskmaster', 'Planner', 'Librarian')
 }
 
+/** Opens the selected project's settings, and returns the Project settings dialog (#344). */
+export async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Project settings' })
+}
+
 /**
  * Switches each role named, by its title, on in the selected project's
  * settings, and saves (#323).
  */
 export async function switchRolesOn(page: Page, ...roles: string[]): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
+  const settings = await openSettings(page)
   const group = settings.getByRole('group', { name: 'Roles' })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).check()
   await settings.getByRole('button', { name: 'Save' }).click()
@@ -100,10 +105,20 @@ export async function switchRolesOn(page: Page, ...roles: string[]): Promise<voi
  * settings, and saves (#326).
  */
 export async function switchRolesOff(page: Page, ...roles: string[]): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
+  const settings = await openSettings(page)
   const group = settings.getByRole('group', { name: 'Roles' })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).uncheck()
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(settings).toHaveCount(0)
+}
+
+/**
+ * Checks "Auto-merge by default" in the selected project's settings, and
+ * saves, so a pair merges by itself (#344).
+ */
+export async function autoMergeByDefault(page: Page): Promise<void> {
+  const settings = await openSettings(page)
+  await settings.getByLabel('Auto-merge by default').check()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings).toHaveCount(0)
 }

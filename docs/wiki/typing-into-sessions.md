@@ -14,10 +14,10 @@ when it is `waiting`, because a carriage return would answer its permission
 prompt ([[claude-code-permissions]]).
 
 Which hand-off is due when, and the alert when one waits on a stopped
-session, is decided by `decideTeam`: see "How steps 2 to 4 run", "Requests"
-and "Answers" in section 11 of
-[`docs/design.md`](../design.md#11-pair-lifecycle) until #269 and #270 move
-them. The line that brings a planner back at the round limit is typed the
+session, is decided by `decideTeam`: see [[hand-offs]], and "Requests" and
+"Answers" in section 11 of
+[`docs/design.md`](../design.md#11-pair-lifecycle) until #270 moves them.
+The line that brings a planner back at the round limit is typed the
 same way. This page holds how a line is typed, and two of the lines: the
 answer line and the sent-back line.
 

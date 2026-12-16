@@ -59,7 +59,7 @@ export interface IssueRow {
     id: string
     status: PairStatus
     error: string | null
-    /** Merged a while ago, yet the issue is still open (design section 11, step 7). */
+    /** Merged a while ago, yet the issue is still open (docs/wiki/merging.md). */
     stillOpenAfterMerge: boolean
     /** Its place in line while it is queued, 1 being next (#100); otherwise null. */
     place: number | null

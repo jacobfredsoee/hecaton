@@ -1,4 +1,4 @@
-// Step 6 of the reconciler (design section 11, docs/wiki/merging.md). Pure:
+// Step 6 of the reconciler (docs/wiki/reconciler.md and docs/wiki/merging.md). Pure:
 // whether a pair with auto-merge on is to be merged now. Never past a closed
 // gate or while the merge waits for the after step (#217), never a pair whose
 // approval is your click on Merge (#197), and never a pair that needs you, hit

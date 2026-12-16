@@ -1,4 +1,4 @@
-// Carrying out the reconciler's decisions for pairs (design section 11).
+// Carrying out the reconciler's decisions for pairs (docs/wiki/reconciler.md).
 // Start, stop and remove requests are held per project and handled one run at
 // a time: decide() says what to do, this does it. If a start fails at any
 // step, nothing is left half-made: the slot is freed and the record is marked
@@ -1118,7 +1118,7 @@ export class PairService {
     }
   }
 
-  /** Moves a running team on: steps 2 to 4 of design section 11. */
+  /** Moves a running team on: steps 2 to 4 of the reconciler (docs/wiki/reconciler.md). */
   private async advance(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,

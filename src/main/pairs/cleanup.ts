@@ -1,4 +1,4 @@
-// Step 7 of the reconciler, after a merge (design section 11). Pure: from what
+// Step 7 of the reconciler, after a merge (docs/wiki/reconciler.md). Pure: from what
 // is true now it returns the steps still to do, so a clean-up that was cut off
 // halfway simply runs again and skips what is already done.
 

@@ -5,7 +5,7 @@ import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
+import { addProject, item, newChat, openSettings, setup, teamBlock } from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
 function queuedPairs(page: Page) {
@@ -169,8 +169,7 @@ test('refuses to use a main checkout with uncommitted changes, and says why', as
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Project settings' })
+    const settings = await openSettings(page)
     await settings.getByLabel('Let the first team use the main checkout').check()
     await settings.getByRole('button', { name: 'Save' }).click()
     await expect(settings).toHaveCount(0)
@@ -195,8 +194,7 @@ test('draws each pair as a block with the line of an issue row under it, and its
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const settings = page.getByRole('dialog', { name: 'Project settings' })
+    const settings = await openSettings(page)
     await settings.getByLabel('Teams at once').fill('2')
     await settings.getByRole('button', { name: 'Save' }).click()
     await expect(settings).toHaveCount(0)

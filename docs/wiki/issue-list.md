@@ -1,7 +1,7 @@
 ---
 title: Issue list
 summary: How a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its issue's row.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -78,7 +78,7 @@ repos follows the order of the project's repos ([[projects-and-repos]]).
 planner, the rows under Ready, Blocked and Has open PR have **Clarify** next
 to their start buttons, with the tooltip "Starts the planner on this issue. It
 asks you until the issue is clear, then updates it." One click starts a team
-of one planner on the issue (design section 11), and the button says
+of one planner on the issue ([[teams]]), and the button says
 "Clarifying" while it starts. Whether a row has it comes from the main process
 with the row (`clarify`, from the pure `clarifyAction`):
 

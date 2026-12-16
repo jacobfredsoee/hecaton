@@ -27,7 +27,7 @@ removed, has died, or was started a moment ago and is not listed yet. It counts
 as just started for the grace, `UNLISTED_GRACE_MS` (45 seconds), after its
 start, and as gone after that. One function, `pastGrace`, decides which (#255).
 Each caller still decides what to do with the answer. Why the app does this is
-in [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #269
+in [`docs/design.md`](../design.md#11-pair-lifecycle), section 11, until #270
 moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
 
 ## Where the code is
@@ -47,7 +47,7 @@ moves it. What Claude Code was seen to do is on [[claude-code-sessions]].
   the lead can take a question (#213, [[question-wait]]) or decide about the
   after step (#219).
 - `src/main/pairs/after.ts`: `afterStepCall`, what a led team does with its
-  due after step (#219, design section 11, "Built for teams").
+  due after step (#219, [[led-teams]]).
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
   `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
   `updateStuck` has an at-work check of its own. Clarify and clean-up get a

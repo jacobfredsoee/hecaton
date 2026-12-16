@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `openSettings` and `autoMergeByDefault` for the project's settings, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
 updated: 2026-12-16
 ---
 
@@ -23,6 +23,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   bare repository, so the app runs real git with no network. The file also
   holds most of the helpers that only the specs share:
   `addProject(app, page, folder, { fullSuite })` (below),
+  `openSettings(page)`, which opens the selected project's settings and
+  returns the Project settings dialog, `autoMergeByDefault(page)`, which
+  checks "Auto-merge by default" there and saves (#344),
   `switchRolesOn(page, ...roles)` and `switchRolesOff(page, ...roles)`,
   which switch each role named on or off in the selected project's settings
   and save (#323, #326), `newChat`, finders such as
@@ -54,10 +57,25 @@ helpers, which the unit tests use too, are in `test/helpers/`
   with, every built-in role on ([[project-settings]]): so do
   `e2e/roles-settings.spec.ts` and the first test of
   `e2e/taskmaster.spec.ts`, which check that default.
+- **A spec opens the project's settings with `openSettings` (#344).** It
+  clicks the Settings button and returns the Project settings dialog, and
+  does nothing more: each spec does its own steps in the dialog, such as
+  Save and the wait for the dialog to close. No spec clicks Settings and
+  looks up the dialog itself, so a change to the button or to the dialog's
+  name is made in `openSettings` alone. The helpers below open the settings
+  through it, and so do the specs' own, such as `settings` in
+  `e2e/round-limit.spec.ts` and `switchRole` in `e2e/agent-bar.spec.ts`.
+- **A spec whose pair merges by itself** calls `autoMergeByDefault` after
+  `addProject` and before Start ([[merging]]), as `flow`, `automerge` and
+  `activity` do. It opens the settings, checks "Auto-merge by default",
+  saves and waits for the dialog to close. A visit that also changes
+  another setting checks the box in its own steps after `openSettings`:
+  `e2e/gate-switches.spec.ts`, which switches the Approved gate off in the
+  same visit, and `e2e/settings.spec.ts`.
 - **A spec that needs a role on** calls `switchRolesOn` after `addProject`
   and before Start, with each role's title as the dialog shows it, all in
   one visit: `switchRolesOn(page, 'Taskmaster', 'Librarian')`. It opens
-  Settings, checks each role's switch in the dialog's Roles group
+  the settings, checks each role's switch in the dialog's Roles group
   ([[project-settings]]), saves and waits for the dialog to close. Two
   specs keep their own, as each does more: `settings` in
   `e2e/round-limit.spec.ts` also sets the round limit, and `switchRole` in
@@ -77,8 +95,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   recorders of the notifications one `recordNotifications`, #323, which
   made six helpers that switch a role on one `switchRolesOn`, #331,
   which made four readers of the requests the fake agents ran one
-  `requests`, and #339, which made six writers of the fake `claude`'s
-  script one `script`.
+  `requests`, #339, which made six writers of the fake `claude`'s script
+  one `script`, and #344, which made twenty-one openers of the settings one
+  `openSettings` and three copies of `autoMergeByDefault` one.
 
 ## Decisions
 
@@ -103,6 +122,17 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `switchRolesOff` next to `switchRolesOn` once #323 came in from `main`.
   Ruled out: changing each spec by itself; and a test variable that sets a
   new project's role switches, as on [[project-settings]].
+- 2026-12-16 (#344): the project's settings are opened in one place,
+  `openSettings` in `e2e/pair-setup.ts`, which only opens the dialog and
+  takes no flag, so each place keeps what it does in the dialog.
+  `autoMergeByDefault` is built on it, for a visit that does nothing else.
+  `switchRolesOn` and `switchRolesOff` stay two helpers, each calling
+  `openSettings`. Ruled out: the seven local `openSettings` and the
+  fourteen other openers, which had to change together with the Settings
+  button and the dialog's name; one role helper with a check-or-uncheck
+  mode, as in #323, since two copies are fine by the rule of three; and
+  `autoMergeByDefault` in `gate-switches` and `settings`, which change other
+  settings in the same visit.
 
 ## Gotchas
 
@@ -118,30 +148,42 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `exact: true`, which is a whole, case-sensitive match: `'Librarian'`, not
   `'librarian'`, the role's name. A role of yours is named by the title in
   its role file, as `e2e/agent-bar.spec.ts` names `'triage desk'`.
+- `autoMergeByDefault` can check "Auto-merge by default" only while the
+  dialog offers it. With the Approved gate on and no role whose approval
+  counts, such as the worker alone, the box is disabled
+  ([[project-settings]]) and `check()` waits until the test times out.
+  `addProject` leaves the reviewer on, so a spec that calls it next is fine.
 
 ## Known debt
 
 - The copies of the fake agents' helpers in specs are on [[fake-agents]].
 - 2026-12-16 (#343): the second test of `e2e/planner.spec.ts` ("puts the
-  Planner in the bar when it is on...") opens the settings, checks Planner,
-  saves and waits, written inside the test: the same steps as
+  Planner in the bar when it is on...") calls `openSettings`, then checks
+  Planner, saves and waits, written inside the test: the same steps as
   `switchRolesOn(page, 'Planner')`. One line to change when someone is in
-  that file. The inline steps in `e2e/librarian.spec.ts`,
+  that file: #344 kept each place's own steps in the dialog.
+  The inline steps in `e2e/librarian.spec.ts`,
   `e2e/roles-settings.spec.ts` and `e2e/agent-bar.spec.ts` differ, as they
   assert on the switch first or do not wait for the dialog to close, and
   are fine as they are.
-- 2026-12-16 (#343): the two lines that open the project settings are
-  written in twenty-one places of `e2e/`, seven of them as a helper named
-  `openSettings`, and `autoMergeByDefault` three times, in
-  `e2e/flow.spec.ts`, `e2e/automerge.spec.ts` and inline in
-  `e2e/activity.spec.ts`. Filed as #344, labelled `tech-debt`; #348 added
-  `switchRolesOff`'s copy there.
 - 2026-12-16 (#343): `switchRolesOn` puts its loop and the `await` on one
   line. Taste.
 - 2026-12-16 (#348): `switchRolesOn` and `switchRolesOff` in
   `e2e/pair-setup.ts` are two copies of the same steps, differing only in
-  check or uncheck. A third copy makes them one helper. The opener they share
-  is in #344.
+  check or uncheck. A third copy makes them one helper. They share
+  `openSettings` (#344), and the `saveSettings` of #352 would shorten both.
+- 2026-12-16 (#351): nineteen places in `e2e/` click Save in the Project
+  settings dialog and wait for it to close, three of them the last steps of
+  `switchRolesOn`, `switchRolesOff` and `autoMergeByDefault`. And four specs,
+  `agents`, `agents-scroll`, `issue-view` and `settings`, keep a local
+  `addProject` with the same steps as
+  `addProject(app, page, folder, { fullSuite: true })`. Filed as #352,
+  labelled `tech-debt`.
+- 2026-12-16 (#351): `e2e/model-list.spec.ts` opens the settings a second
+  time with `await openSettings(page)`, drops the dialog it returns and
+  goes on with `dialog` from the first visit. It works, since a Locator is
+  a query that runs when it is used, but reads as if the dialog were not
+  looked up again. Taste.
 - 2026-12-16 (#348): `addProject` now opens the settings once in every spec
   that adds a project without `fullSuite`: one more dialog round trip per
   spec.
