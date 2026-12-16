@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
-summary: The tools the app is built with, how the macOS app is packaged and installed, and how its version `1.0.<n>` is worked out from git.
-updated: 2026-12-15
+summary: The tools the app is built with, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -76,27 +76,31 @@ its own, in `~/Library/Caches/hecaton-build`, and swaps the app into
 again afterwards. Its sessions keep running. It does nothing when that commit
 is already installed.
 
-**The version (#142)** is `1.0.<n>`. `package.json` holds the base, `1.0.0`.
-`<n>` counts the commits on `main`'s first-parent history since the commit
-that last changed the version in `package.json`, and is added to the base's
-last number. `main` takes only squash merges, so each merge is one commit:
-the merge that set `1.0.0` is `1.0.0`, the next merge `1.0.1`.
+**The version (#142)** is the base in `package.json` with a count added to
+its last number. The base is `1.1.0` since #336, so `main` builds as
+`1.1.<n>`. `<n>` counts the commits on `main`'s first-parent history since
+the commit that last changed the version in `package.json`. `main` takes only
+squash merges, so each merge is one commit: the merge that set `1.1.0` is
+`1.1.0`, the next merge `1.1.1`.
 
-- **To change the base**, to `1.1.0` or `2.0.0`, change the version in
-  `package.json`. The count starts again from the merge that lands it. Only
-  the top-level `"version"` line counts, indented by two spaces as Prettier
-  writes it, so a `"version"` key nested deeper never resets the count.
-- **A commit on `main`**, with no changes to the files git tracks, gets
-  `1.0.<n>`. `main` is `origin/main`, or the local `main` in a repo without
-  an origin.
+- **To change the base**, to `1.2.0` or `2.0.0`, change the version in
+  `package.json`, and the two root `"version"` fields of `package-lock.json`
+  with it (the top one and the one under `packages[""]`), as `npm version`
+  keeps them in step. The count starts again from the merge that lands it.
+  Only the top-level `"version"` line of `package.json` counts, indented by
+  two spaces as Prettier writes it, so a `"version"` key nested deeper never
+  resets the count, and the lockfile's fields never touch it.
+- **A commit on `main`**, with no changes to the files git tracks, gets the
+  base plus `<n>`, such as `1.1.12`. `main` is `origin/main`, or the local
+  `main` in a repo without an origin.
 - **A build off `main`**, such as a branch, a worktree or a run from source
   with changes to tracked files, gets the version of the newest commit on
-  `main` in its history, then `-dev`: `1.0.12-dev`. The base is read at that
+  `main` in its history, then `-dev`: `1.1.12-dev`. The base is read at that
   commit too, so a branch that changes the base still shows `main`'s version
   until it is merged.
 - **No history**, such as a shallow checkout, a folder that is not a repo or
-  no `main`: the base from `package.json` with `-dev`, `1.0.0-dev`. The
-  build does not fail.
+  no `main`: the base from `package.json` with `-dev`, such as `1.1.0-dev`.
+  The build does not fail.
 
 `scripts/version.mjs` prints the version and nothing else. It runs in the
 build tooling, never in the app, so it runs `git` itself, with an argument
@@ -119,6 +123,13 @@ the same number.
 - 2026-12-13 (#158): no CI on GitHub. The pre-PR checks run before every
   push, and running them again on GitHub only used up Actions minutes. The
   workflow stays, started by hand, and runs on Linux.
+- 2026-12-16 (#336): the base is `1.1.0`, for the roles round: teams with
+  a taskmaster, a planner and a librarian, the wiki, and the skills that ship
+  with the app (#211, #212, #213, #219, #220). The two root `"version"`
+  fields of `package-lock.json` move with the base, as `npm version` would
+  move them. Ruled out: leaving the lockfile at the old base. The count would
+  not change, but the lockfile would be the one file that disagrees with
+  `package.json`.
 
 ## Gotchas
 
@@ -126,7 +137,10 @@ the same number.
   never builds what you have in a checkout, and the installed app gets a
   clean number, not `-dev`.
 - A shallow checkout, as CI makes, has no history to count, so its build is
-  `1.0.0-dev` whatever `main` is.
+  the base with `-dev`, such as `1.1.0-dev`, whatever `main` is.
+- The comments in `scripts/version.mjs` keep `1.0.0` as their worked
+  example (#336). It still describes the rule, and is not the base: the base
+  is only in `package.json`.
 
 ## Known debt
 

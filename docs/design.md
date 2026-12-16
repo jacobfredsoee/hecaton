@@ -3081,10 +3081,10 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   when it starts: "#113 starts after #111 and #103 are closed." A blocked
   issue's two starts are under its blockers, so its title keeps the row's
   width.
-- **Bottom:** a status bar with the app's name and version, "Hecaton 1.0.12",
+- **Bottom:** a status bar with the app's name and version, "Hecaton 1.1.12",
   so you can tell which build you are running. A build of anything but a
   commit on `main`, such as a branch or a run from source with changes, shows
-  `-dev` after it: "Hecaton 1.0.12-dev"
+  `-dev` after it: "Hecaton 1.1.12-dev"
   ([`stack-and-tooling.md`](wiki/stack-and-tooling.md), #142).
 
 **Keep awake (#114).** A coffee cup at the right end of the agent bar keeps
