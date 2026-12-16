@@ -4,8 +4,9 @@
 // (#211), their kickoff prompts, the planner's from Clarify (#206) and in a
 // running team (#207), and the lines the app types from design section 11,
 // the one for an agent a request brought back (#208), the one for an agent
-// another answered (#209) and the one that wakes the lead when an agent of
-// its team failed (#212) among them.
+// another answered (#209), the one that wakes the lead when an agent of its
+// team failed (#212) and the one that tells it of a question (#213) among
+// them.
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -27,6 +28,11 @@ export interface PairBriefContext {
    * human, instead of asking the human to decide.
    */
   planning: boolean
+  /**
+   * The role of the team's agent at the lead step, which gets the agent's
+   * question (#213), or null when the question goes to the human.
+   */
+  lead: string | null
 }
 
 /**
@@ -100,8 +106,20 @@ function common(context: PairBriefContext): Record<string, string> {
     report: context.report,
     messages: context.messages,
     maxRounds: String(context.maxRounds),
-    roundLimit: roundLimitSentence(context.maxRounds, context.planning)
+    roundLimit: roundLimitSentence(context.maxRounds, context.planning),
+    whoAnswers: whoAnswersSentence(context.lead)
   }
+}
+
+/**
+ * Who gets the agent's question in its team (#213): the role that leads the
+ * issue, named by its role, or the human. A brief has no conditions, so this
+ * is one more value.
+ */
+export function whoAnswersSentence(lead: string | null): string {
+  return lead === null
+    ? 'Your question goes to the human, who answers in your terminal.'
+    : `In this team your question goes to the ${lead}, which leads the issue: it answers it, sends the issue back to planning, or passes it to the human.`
 }
 
 /**
@@ -294,6 +312,17 @@ export function handoffLine(event: 'pr-updated' | 'verdict', pr: number, fromRol
  */
 export function failedLine(fromRole: string): string {
   return `The ${fromRole} failed. Run the status command and decide what to do.`
+}
+
+/**
+ * The fixed line typed into the role that leads the issue when another agent
+ * of its team asked a question (#213), worded from that agent's role. It
+ * holds nothing of the question, which the lead reads with the status
+ * command: a role name is printable text already, so the line is one line of
+ * plain text.
+ */
+export function questionLine(fromRole: string): string {
+  return `The ${fromRole} has a question. Run the status command and decide.`
 }
 
 /**

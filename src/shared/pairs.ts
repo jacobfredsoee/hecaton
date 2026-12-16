@@ -154,6 +154,10 @@ export type AgentState =
   | { kind: 'working' }
   | { kind: 'waiting'; for: string[] }
   | { kind: 'needs-you'; question: string }
+  /** Its question went to the role that leads the issue (#213), named in `to`: `asked the taskmaster`. */
+  | { kind: 'asked'; to: string }
+  /** The role that leads the issue passed a teammate's question on to you (#213): `passed to you`. */
+  | { kind: 'passed-on' }
   | { kind: 'permission-prompt' }
   | { kind: 'failed'; reason: string }
   | { kind: 'stopped' }
@@ -205,6 +209,40 @@ export interface TimelineEntry {
   text: string
 }
 
+/**
+ * Where a question an agent asked with `needs-you` stands (#213), as the last
+ * thing that became of it: `with-lead`, with the role that leads the issue;
+ * `answered` by it with a message file; `sent-to-planning` by it;
+ * `passed-on` to you by it, with its note; `with-you`, as in a team with no
+ * lead; `closed` when the agent that asked reported again with none of
+ * these done for it but its coming to you.
+ */
+export type QuestionState =
+  'with-lead' | 'answered' | 'sent-to-planning' | 'passed-on' | 'with-you' | 'closed'
+
+/** One question an agent of a team asked (#213), with where it stands. */
+export interface TeamQuestion {
+  /** The agent that asked, and its role. */
+  agent: string
+  role: string
+  /** When it asked: the time of its `needs-you` report, which names the question. */
+  time: string
+  text: string
+  /** Until the agent that asked reports again. An open question holds auto-merge back. */
+  open: boolean
+  state: QuestionState
+  /** Where it stands as the Questions list says it: `with the taskmaster`, `passed to you`. */
+  label: string
+  /** The role that leads the issue, when the question went to it; null when it came to you. */
+  lead: string | null
+  /**
+   * What is said under it, in full, as plain text: the lead's answer or its
+   * note, by its role; or with no role, why it came to you: "The taskmaster
+   * did not answer."
+   */
+  note: { role: string | null; text: string } | null
+}
+
 /** Where a pair stands, from its event log and its sessions. */
 export interface PairDescription {
   phase: PairPhase
@@ -216,8 +254,8 @@ export interface PairDescription {
    */
   label: string
   agents: { id: string; role: string; state: AgentState; label: string }[]
-  /** The open question, when an agent reported needs-you. */
-  question: { agent: string; text: string } | null
+  /** Every question its agents asked, the newest first, also once closed (#213). */
+  questions: TeamQuestion[]
   pullRequest: number | null
   /** Its round of requested changes; null for a team with no review step, which has no rounds (#198). */
   round: { current: number; max: number } | null

@@ -5,8 +5,11 @@
 
 import type { GateName, PairStatus, TimelineEntry } from './pairs'
 
-/** The version of the status file's shape. A reader refuses any other. */
-export const TEAM_STATUS_VERSION = 1
+/**
+ * The version of the status file's shape. A reader refuses any other. 2: the
+ * open questions, each with where it stands, in place of one question (#213).
+ */
+export const TEAM_STATUS_VERSION = 2
 
 /** The status file's name in the team's folder, `teams/<project>/<pair>/`. */
 export const TEAM_STATUS_FILE = 'status.json'
@@ -33,8 +36,12 @@ export interface TeamStatus {
   }
   /** Each agent with its role, its role's step and its badge. */
   agents: { id: string; role: string; step: string | null; state: string }[]
-  /** The open question, with the agent that asked it. */
-  question: { agent: string; text: string } | null
+  /**
+   * Every open question, the oldest first (#213): the agent that asked it,
+   * so the lead knows whom to answer, its text, and where it stands, as the
+   * Questions list says it: `with the taskmaster`, `passed to you`.
+   */
+  questions: { agent: string; text: string; state: string }[]
   /** What the reconciler found needs you about the team, as the strip says it. */
   attention: string | null
   /** Set while the team is stuck (#88): what holds it, and since when nobody acted, in milliseconds. */
@@ -102,7 +109,11 @@ const isAgent = shaped<TeamStatus['agents'][number]>({
   step: (value) => orNull(value, isString),
   state: isString
 })
-const isQuestion = shaped<NonNullable<TeamStatus['question']>>({ agent: isString, text: isString })
+const isQuestion = shaped<TeamStatus['questions'][number]>({
+  agent: isString,
+  text: isString,
+  state: isString
+})
 const isStuck = shaped<NonNullable<TeamStatus['stuck']>>({
   label: isString,
   reason: isString,
@@ -142,7 +153,7 @@ export function parseTeamStatus(value: unknown): TeamStatus | null {
       round: (round) => orNull(round, isRound)
     })(value['team']) &&
     listOf(value['agents'], isAgent) &&
-    orNull(value['question'], isQuestion) &&
+    listOf(value['questions'], isQuestion) &&
     orNull(value['attention'], isString) &&
     orNull(value['stuck'], isStuck) &&
     orNull(value['pullRequest'], isPullRequest) &&
@@ -286,8 +297,8 @@ function events(list: readonly TimelineEntry[], all: boolean): string[] {
 
 /**
  * The status as the command prints it: the issue, the team and where it
- * stands, how old the picture is, its agents, the open question, what needs
- * you, the pull request, the gates and the latest 40 events, or every event
+ * stands, how old the picture is, its agents, the open questions with the
+ * agent that asked each and where it stands, what needs you, the pull request, the gates and the latest 40 events, or every event
  * with `all`. A running team's file older than two minutes says the app may
  * not be running. Every text from GitHub or an agent is printed as one line.
  */
@@ -310,9 +321,16 @@ export function formatTeamStatus(
             ])
           ).map((row) => `  ${row}`)
         ]
-  const question = status.question
-    ? `Open question: ${oneLine(status.question.agent)} asks: ${oneLine(status.question.text)}`
-    : 'Open question: none'
+  const questions =
+    status.questions.length === 0
+      ? ['Open questions: none']
+      : [
+          'Open questions',
+          ...status.questions.map(
+            (question) =>
+              `  ${oneLine(question.agent)} asks (${oneLine(question.state)}): ${oneLine(question.text)}`
+          )
+        ]
   return `${[
     `Issue ${oneLine(status.issue.key)}: ${oneLine(status.issue.title)}`,
     teamLine(status.team),
@@ -323,7 +341,7 @@ export function formatTeamStatus(
     '',
     ...agents,
     '',
-    question,
+    ...questions,
     needsYou(status),
     '',
     ...pullRequest(status.pullRequest),

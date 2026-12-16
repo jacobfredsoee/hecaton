@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { PairAgentsView } from '../../../shared/agents'
-import type { MergeView } from '../../../shared/pairs'
+import type { MergeView, TeamQuestion } from '../../../shared/pairs'
 import { PairStrip } from './PairStrip'
 
 function pair(change: Partial<PairAgentsView> = {}): PairAgentsView {
@@ -20,7 +20,7 @@ function pair(change: Partial<PairAgentsView> = {}): PairAgentsView {
       phase: 'in review',
       label: 'in review',
       agents: [],
-      question: null,
+      questions: [],
       pullRequest: 12,
       round: { current: 1, max: 3 },
       timeline: [],
@@ -30,6 +30,21 @@ function pair(change: Partial<PairAgentsView> = {}): PairAgentsView {
     merge: null,
     autoMerge: false,
     approver: 'team',
+    ...change
+  }
+}
+
+function asked(change: Partial<TeamQuestion> = {}): TeamQuestion {
+  return {
+    agent: 'worker-1',
+    role: 'worker',
+    time: '2026-12-15T10:05:00Z',
+    text: 'Include archived rows?',
+    open: true,
+    state: 'with-lead',
+    label: 'with the taskmaster',
+    lead: 'taskmaster',
+    note: null,
     ...change
   }
 }
@@ -121,7 +136,16 @@ describe('the pair strip (#197)', () => {
           phase: 'needs you',
           label: 'needs you',
           agents: [{ id: 'planner-1', role: 'planner', state: { kind: 'working' }, label: '' }],
-          question: { agent: 'planner-1', text: 'Archive or delete?' },
+          questions: [
+            asked({
+              agent: 'planner-1',
+              role: 'planner',
+              text: 'Archive or delete?',
+              state: 'with-you',
+              label: 'with you',
+              lead: null
+            })
+          ],
           pullRequest: null,
           round: null,
           timeline: [{ time: '2026-12-15T10:00:00Z', agent: 'planner-1', text: 'is planning' }]
@@ -132,5 +156,85 @@ describe('the pair strip (#197)', () => {
       expect(markup).toContain('is planning')
       expect(markup).not.toMatch(/PR #|round|uto-merge|type="checkbox"/)
     }
+  })
+
+  describe('questions (#213)', () => {
+    const team = pair()
+    const withQuestions = (questions: TeamQuestion[]) =>
+      html({
+        description: {
+          ...team.description,
+          agents: [
+            { id: 'worker-1', role: 'worker', state: { kind: 'working' }, label: '' },
+            { id: 'reviewer-1', role: 'reviewer', state: { kind: 'working' }, label: '' },
+            { id: 'taskmaster-1', role: 'taskmaster', state: { kind: 'idle' }, label: '' }
+          ],
+          questions
+        }
+      })
+
+    it('says a question with the taskmaster at the top, and not as something that needs you', () => {
+      const markup = withQuestions([asked()])
+      expect(markup).toContain('Worker asked the taskmaster: Include archived rows?')
+      expect(markup).not.toContain('role="alert"')
+    })
+
+    it('says a question passed to you with the note of the taskmaster, as an alert', () => {
+      const markup = withQuestions([
+        asked({
+          state: 'passed-on',
+          label: 'passed to you',
+          note: { role: 'taskmaster', text: 'The issue does not say.' }
+        })
+      ])
+      expect(markup).toMatch(
+        /role="alert"><p>Worker asks: Include archived rows\?<\/p><p class="pair-question-note">Taskmaster: The issue does not say.<\/p>/
+      )
+    })
+
+    it('says why a question with no answer came to you', () => {
+      const markup = withQuestions([
+        asked({
+          state: 'with-you',
+          label: 'with you',
+          note: { role: null, text: 'The taskmaster did not answer.' }
+        })
+      ])
+      expect(markup).toContain('role="alert"')
+      expect(markup).toContain('>The taskmaster did not answer.<')
+    })
+
+    it('lists every question, the newest first, with where it stands and the answer in full, as text', () => {
+      const markup = withQuestions([
+        asked({
+          agent: 'reviewer-1',
+          role: 'reviewer',
+          time: '2026-12-15T10:20:00Z',
+          text: 'Squash <b>or</b> not?',
+          open: false,
+          state: 'sent-to-planning',
+          label: 'sent to planning'
+        }),
+        asked({
+          open: false,
+          state: 'answered',
+          label: 'answered',
+          note: { role: 'taskmaster', text: 'Yes.\nSee <script>x</script> in the issue.' }
+        })
+      ])
+      const list = markup.slice(markup.indexOf('aria-label="Questions"'))
+      expect(list.indexOf('Reviewer: Squash')).toBeLessThan(list.indexOf('Worker: Include'))
+      expect(list).toContain('sent to planning')
+      expect(list).toContain('answered')
+      expect(list).toContain('Taskmaster: Yes.\nSee &lt;script&gt;x&lt;/script&gt; in the issue.')
+      expect(list).toContain('Squash &lt;b&gt;or&lt;/b&gt; not?')
+      // A closed question is in the list only, never at the top.
+      expect(markup).not.toContain('role="alert"')
+      expect(markup).not.toContain('asked the taskmaster')
+    })
+
+    it('has no Questions list for a team with no questions', () => {
+      expect(withQuestions([])).not.toContain('aria-label="Questions"')
+    })
   })
 })

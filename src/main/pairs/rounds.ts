@@ -78,8 +78,12 @@ function reasonAt(
   return count >= maxRounds ? 'round-limit' : reason
 }
 
-/** Whether the app's answer to a request started the before step or brought its agent back (#208). */
-function bringsInBefore(line: Extract<TeamEvent, { kind: 'app' }>['line']): boolean {
+/**
+ * Whether the app's answer to a request started the before step or brought
+ * its agent back (#208). It also sends the questions with the lead to
+ * planning (#213).
+ */
+export function bringsInBefore(line: Extract<TeamEvent, { kind: 'app' }>['line']): boolean {
   return (
     line.type === 'request-done' &&
     line['step'] === 'before' &&

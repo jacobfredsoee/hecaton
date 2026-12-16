@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main from your own failure.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -134,6 +134,15 @@ Nothing yet.
   them ([[data-on-disk]], the order of an event log). A test that needs an
   agent line after the app's answer sets the clock past now first, with
   `clock = Date.now()` (#211).
+- **A Mac that sleeps stalls the checks.** In a background session the Mac
+  can go to sleep, and wake only for short dark-wake windows, while the
+  checks run. On #213, three runs failed only because of that: tests that
+  take seconds stalled 10 to 16 minutes and timed out, in specs the change
+  did not touch too. `pmset -g log` shows the sleep. `caffeinate -i`, which
+  is what keep awake runs ([[keep-awake]]), was not enough;
+  `caffeinate -s -i <the checks>` on AC power kept the Mac awake, and the
+  run passed. Before you chase a timeout in a spec you did not change, look
+  at the log.
 
 ## Known debt
 

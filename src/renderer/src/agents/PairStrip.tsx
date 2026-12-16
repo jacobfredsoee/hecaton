@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react'
 import type { PairAgentsView } from '../../../shared/agents'
-import type { MergeView, PairStuck } from '../../../shared/pairs'
+import type { MergeView, PairStuck, TeamQuestion } from '../../../shared/pairs'
 
 interface PairStripProps {
   projectId: string
@@ -17,7 +17,80 @@ function clock(time: string): string {
 function roleOf(pair: PairAgentsView, agentId: string | null): string {
   if (agentId === null) return 'App'
   const role = pair.description.agents.find((agent) => agent.id === agentId)?.role ?? agentId
-  return role.charAt(0).toUpperCase() + role.slice(1)
+  return capitalized(role)
+}
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/**
+ * An open question at the top of the strip (#213): one that needs you, with
+ * the lead's note or why it came to you, or one with the lead, which does
+ * not. One the lead answered or sent to planning is in the Questions list
+ * only. Every text is drawn as text.
+ */
+function OpenQuestion({
+  pair,
+  question
+}: {
+  pair: PairAgentsView
+  question: TeamQuestion
+}): JSX.Element | null {
+  const who = roleOf(pair, question.agent)
+  if (question.state === 'with-lead') {
+    return (
+      <p className="pair-asked">
+        {who} asked the {question.lead}: {question.text}
+      </p>
+    )
+  }
+  if (question.state !== 'with-you' && question.state !== 'passed-on') return null
+  const { note } = question
+  return (
+    <div className="pair-question" role="alert">
+      <p>
+        {who} asks: {question.text}
+      </p>
+      {note ? (
+        <p className="pair-question-note">
+          {note.role ? `${capitalized(note.role)}: ` : ''}
+          {note.text}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Every question the team's agents asked, the newest first (#213): when, who
+ * asked, the question and where it stands, and under it the answer or the
+ * lead's note in full, as plain text. The list comes from the main process.
+ */
+function QuestionList({ pair }: { pair: PairAgentsView }): JSX.Element {
+  return (
+    <ol className="pair-questions" aria-label="Questions">
+      {pair.description.questions.map((question) => (
+        <li
+          key={`${question.agent} ${question.time}`}
+          data-state={question.state}
+          data-open={question.open}
+        >
+          <p>
+            <time dateTime={question.time}>{clock(question.time)}</time>{' '}
+            {roleOf(pair, question.agent)}: {question.text}{' '}
+            <span className="pair-question-state">{question.label}</span>
+          </p>
+          {question.note ? (
+            <p className="pair-question-note">
+              {question.note.role ? `${capitalized(question.note.role)}: ` : ''}
+              {question.note.text}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 /** A stuck pair (#88): the gate that holds it, and since when nobody has acted on it. */
@@ -57,11 +130,15 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
           {pair.attention.message}
         </p>
       ) : null}
-      {description.question ? (
-        <p className="pair-question" role="alert">
-          {roleOf(pair, description.question.agent)} asks: {description.question.text}
-        </p>
-      ) : null}
+      {description.questions
+        .filter((question) => question.open)
+        .map((question) => (
+          <OpenQuestion
+            key={`${question.agent} ${question.time}`}
+            pair={pair}
+            question={question}
+          />
+        ))}
       <div className="pair-facts">
         {/* A done pair's log is no longer read, so its own status says where it stands.
             Otherwise the same words as its agents' badges (#89). */}
@@ -111,6 +188,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         ) : null}
       </div>
       {pair.merge ? <MergeGates projectId={projectId} pair={pair} merge={pair.merge} /> : null}
+      {description.questions.length > 0 ? <QuestionList pair={pair} /> : null}
       {description.timeline.length > 0 ? (
         <ol className="pair-timeline" aria-label="Timeline">
           {description.timeline.map((entry, index) => (

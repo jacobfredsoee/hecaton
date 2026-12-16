@@ -14,7 +14,11 @@
 // step, and planning while a planner it brought in plans, at the start or
 // later on (#212), as at the round limit. The lead's badge
 // never says "waiting for": it waits for nobody, and once the before step is
-// settled the team never waits for it.
+// settled the team never waits for it. A question with the lead (#213) says
+// "asked the taskmaster" on the badge of the agent that asked, and needs you
+// only once it comes to you; the lead that passes it on says "passed to
+// you". Every question is listed with where it stands, and an open one holds
+// auto-merge back wherever it is.
 
 import type {
   AgentState,
@@ -22,12 +26,14 @@ import type {
   MergeHold,
   PairDescription,
   PairPhase,
+  TeamQuestion,
   TimelineEntry
 } from '../../shared/pairs'
 import { requestAnswerText, type AppEventLine } from '../../shared/events'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { nextBeforeStep, type BeforeStep } from './lead'
+import { teamQuestions } from './questions'
 import { NO_ROUNDS, nextRounds } from './rounds'
 
 /**
@@ -95,6 +101,12 @@ export interface DescribeInput {
    * planning round has begun.
    */
   beforeStepOn?: boolean
+  /**
+   * How long the lead may sit idle after the line about a question before
+   * the question comes to you (#213): SILENT_AFTER_MS unless a test
+   * shortens it.
+   */
+  questionWaitMs?: number
 }
 
 /**
@@ -136,7 +148,8 @@ export function describePair({
   maxRounds,
   now,
   merge = null,
-  beforeStepOn = false
+  beforeStepOn = false,
+  questionWaitMs
 }: DescribeInput): PairDescription {
   const ordered = inTimeOrder(events)
   const accepted = ordered.filter((event) => event.kind === 'app' || event.rejected === null)
@@ -207,11 +220,44 @@ export function describePair({
     timeline.push({ time: line.time, agent: line.agent, text: agentText(line) })
   }
 
+  // Where each question stands (#213). The lead's `needs-you` that passed
+  // questions on is closed with them.
+  const asked = teamQuestions({
+    agents,
+    events,
+    now,
+    ...(questionWaitMs !== undefined ? { waitMs: questionWaitMs } : {})
+  })
+  if (asked.lead === 'passed') for (const id of leads) lastByAgent.delete(id)
+  const openQuestions = new Map(
+    asked.questions
+      .filter((question) => question.open)
+      .map((question) => [question.agent, question])
+  )
+  /** What an agent's open question says on its badge: it needs you only once it comes to you. */
+  const asking = (agentId: string, text: string): AgentState => {
+    if (leads.has(agentId) && asked.lead === 'passing') return { kind: 'passed-on' }
+    const question = openQuestions.get(agentId)
+    if (question?.state === 'sent-to-planning') return { kind: 'waiting', for: rolesAt('before') }
+    if (question?.lead && (question.state === 'with-lead' || question.state === 'answered')) {
+      return { kind: 'asked', to: question.lead }
+    }
+    return { kind: 'needs-you', question: text }
+  }
+
   const described = agents.map((agent) => {
     const last = lastByAgent.get(agent.id)
-    // A hand-off since it reported that it waits is what it waited for (#88).
-    const answered = handedOff.has(agent.id) && last !== undefined && WAITS.has(last.line.type)
-    const reported = agentState(agent, answered ? undefined : last, waitsFor(agent), now)
+    // A hand-off since it reported that it waits is what it waited for
+    // (#88), and so is the answer's line or the planned line since it asked
+    // the lead (#213).
+    const waited =
+      last !== undefined &&
+      (WAITS.has(last.line.type) ||
+        (last.line.type === 'needs-you' &&
+          !leads.has(agent.id) &&
+          asking(agent.id, '').kind !== 'needs-you'))
+    const answered = handedOff.has(agent.id) && waited
+    const reported = agentState(agent, answered ? undefined : last, waitsFor(agent), now, asking)
     // The lead waits for nobody (#211): at rest, it is idle.
     const state: AgentState =
       leads.has(agent.id) && reported.kind === 'waiting' ? { kind: 'idle' } : reported
@@ -219,7 +265,9 @@ export function describePair({
     // session finishes its turn, so nothing merges meanwhile. Its badge says
     // working all the same.
     const standing =
-      state.kind === 'working' && last ? reportedState(last, []) : (state as AgentState | null)
+      state.kind === 'working' && last
+        ? reportedState(last, [], asking)
+        : (state as AgentState | null)
     return { id: agent.id, role: agent.role, state, label: stateLabel(state), standing }
   })
 
@@ -227,11 +275,7 @@ export function describePair({
   // 25): a lead that failed or whose session is gone shows on its badge, and
   // the team goes on to its merge.
   const holding = described.filter((agent) => !leads.has(agent.id) || before !== 'settled')
-  const asking = described.find((agent) => agent.standing?.kind === 'needs-you')
-  const question =
-    asking?.standing?.kind === 'needs-you'
-      ? { agent: asking.id, text: asking.standing.question }
-      : null
+  const needsYou = described.some((agent) => agent.standing?.kind === 'needs-you')
 
   // At the round limit, a planning round runs, or begins, with a role at
   // before on (#207); otherwise the team is at the limit and needs you. A
@@ -243,7 +287,7 @@ export function describePair({
   let phase: PairPhase
   if (described.some((agent) => agent.state.kind === 'permission-prompt'))
     phase = 'permission prompt'
-  else if (question) phase = 'needs you'
+  else if (needsYou) phase = 'needs you'
   else if (holding.some((agent) => agent.state.kind === 'vanished')) phase = 'session gone'
   else if (holding.some((agent) => agent.standing?.kind === 'failed')) phase = 'failed'
   else if (atLimit) phase = planningRound ? 'planning' : 'round limit'
@@ -260,12 +304,14 @@ export function describePair({
 
   // Approved, or with no review step past its pull request: the badges say
   // where the pair stands, not that each agent waits for the other (#89,
-  // #198). A new push or a change request ends an approval.
+  // #198). A new push or a change request ends an approval. An open question
+  // holds auto-merge back, wherever it is (#213).
+  const held = merge && { ...merge, held: merge.held || openQuestions.size > 0 }
   const stage =
     phase === 'approved'
-      ? mergeStage(merge, 'approved')
+      ? mergeStage(held, 'approved')
       : phase === 'waiting to merge'
-        ? mergeStage(merge, 'unreviewed')
+        ? mergeStage(held, 'unreviewed')
         : null
   // While a planning round runs, the others wait for the agents at before
   // (#207), once the team has one.
@@ -292,7 +338,19 @@ export function describePair({
     phase,
     label: stage ? stateLabel(stage) : phase,
     agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
-    question,
+    questions: asked.questions
+      .map(({ agent, role, time, text, open, state, label, lead, note }): TeamQuestion => ({
+        agent,
+        role,
+        time,
+        text,
+        open,
+        state,
+        label,
+        lead,
+        note
+      }))
+      .reverse(),
     pullRequest,
     // A team with no review step has no rounds (#198).
     round: review
@@ -347,18 +405,24 @@ function listed(words: string[]): string {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words.join('')
 }
 
+/** What a `needs-you` report says on the agent's badge, from where its question stands (#213). */
+type Asking = (agentId: string, question: string) => AgentState
+
+const ASKS_YOU: Asking = (_agentId, question) => ({ kind: 'needs-you', question })
+
 function agentState(
   agent: DescribeAgent,
   last: (TeamEvent & { kind: 'agent' }) | undefined,
   waitsFor: string[],
-  now: number
+  now: number,
+  asking: Asking
 ): AgentState {
   // What the session list says about the session itself comes first: a
   // permission prompt always wins over the last reported state.
   if (agent.session === null) return { kind: 'not-started' }
   // Until the session list has loaded, nothing is known to be gone: go by the reports.
   if (agent.session === 'unknown') {
-    return reportedState(last, waitsFor) ?? { kind: 'working' }
+    return reportedState(last, waitsFor, asking) ?? { kind: 'working' }
   }
   if (agent.session === 'unlisted') {
     // Not listed yet, just after its start, it counts as working. Missing
@@ -372,16 +436,17 @@ function agentState(
   // A busy session is working, whatever it last reported (#88).
   if (agent.session.status === 'busy') return { kind: 'working' }
   if (!last) return { kind: 'idle' }
-  return reportedState(last, waitsFor) ?? { kind: 'idle' }
+  return reportedState(last, waitsFor, asking) ?? { kind: 'idle' }
 }
 
 function reportedState(
   last: (TeamEvent & { kind: 'agent' }) | undefined,
-  waitsFor: string[]
+  waitsFor: string[],
+  asking: Asking = ASKS_YOU
 ): AgentState | null {
   if (!last) return null
   const { line } = last
-  if (line.type === 'needs-you') return { kind: 'needs-you', question: line.question ?? '' }
+  if (line.type === 'needs-you') return asking(line.agent, line.question ?? '')
   if (line.type === 'failed') return { kind: 'failed', reason: line.reason ?? '' }
   if (line.type === 'waiting' || HANDOFF.has(line.type)) return { kind: 'waiting', for: waitsFor }
   if (WORKING.has(line.type)) return { kind: 'working' }
@@ -400,6 +465,10 @@ export function stateLabel(state: AgentState): string {
       return state.for.length > 0 ? `waiting for ${listed(state.for)}` : 'waiting'
     case 'needs-you':
       return 'needs you'
+    case 'asked':
+      return `asked the ${state.to}`
+    case 'passed-on':
+      return 'passed to you'
     case 'permission-prompt':
       return 'permission prompt'
     case 'failed':
@@ -479,10 +548,14 @@ function appText(line: AppEventLine): string {
     case 'after-step-started':
       return 'After step started'
     case 'handoff-delivered':
+      if (typeof line['to'] !== 'string') return 'Hand-off delivered'
       // The line that points an agent at an answer (#209).
-      return typeof line['message'] === 'string' && typeof line['to'] === 'string'
-        ? `Answer delivered to ${line['to']}`
-        : 'Hand-off delivered'
+      if (typeof line['message'] === 'string') return `Answer delivered to ${line['to']}`
+      // The line that tells the lead of a question (#213).
+      if (typeof line['source'] === 'string' && line['source'].split(' ')[1] === 'needs-you') {
+        return `Question delivered to ${line['to']}`
+      }
+      return 'Hand-off delivered'
     case 'merged':
       return 'Merged'
     case 'cleaned':

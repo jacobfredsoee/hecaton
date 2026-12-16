@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Gate, GateName } from '../../shared/pairs'
+import { requestSource } from '../../shared/events'
 import type { TeamEvent } from '../events/log'
 import {
   describePair,
@@ -59,6 +60,10 @@ function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
   return { kind: 'app', line: { time: at(), by: 'app', type, ...fields } as never }
 }
 
+/** An open question that needs you, as the describer lists it (#213). */
+const withYou = (agent: string, text: string): unknown =>
+  expect.objectContaining({ agent, text, open: true, state: 'with-you', label: 'with you' })
+
 describe('describePair', () => {
   it('describes a pair that has just started', () => {
     const description = describePair({
@@ -69,7 +74,7 @@ describe('describePair', () => {
     })
     expect(description).toMatchObject({
       phase: 'implementing',
-      question: null,
+      questions: [],
       pullRequest: null,
       round: { current: 1, max: 3 },
       rejected: 0
@@ -126,12 +131,14 @@ describe('describePair', () => {
     d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
     expect(d).toMatchObject({
       phase: 'needs you',
-      question: { agent: 'planner-1', text: 'Archive or delete?' }
+      questions: [withYou('planner-1', 'Archive or delete?')]
     })
 
     events.push(report('planner-1', 'planning'), report('planner-1', 'planned'))
     d = describePair({ now: NOW, agents: planner, events, maxRounds: 3 })
-    expect(d.question).toBeNull()
+    expect(d.questions.map((question) => [question.open, question.label])).toEqual([
+      [false, 'closed']
+    ])
     expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
       ['planner-1', 'is planning'],
       ['planner-1', 'asks: Archive or delete?'],
@@ -171,7 +178,7 @@ describe('describePair', () => {
     })
     expect(d).toMatchObject({
       phase: 'needs you',
-      question: { agent: 'worker-1', text: 'Include archived rows?' }
+      questions: [withYou('worker-1', 'Include archived rows?')]
     })
     expect(d.agents[0]?.label).toBe('needs you')
   })
@@ -277,7 +284,7 @@ describe('describePair', () => {
     expect(d.agents[0]?.label).toBe('working')
     expect(d).toMatchObject({
       phase: 'needs you',
-      question: { agent: 'worker-1', text: 'Squash or not?' }
+      questions: [withYou('worker-1', 'Squash or not?')]
     })
   })
 
@@ -423,7 +430,7 @@ describe('describePair', () => {
       d = describePair({ now: NOW, agents: team({ session: idle }), events, maxRounds: 1 })
       expect(d).toMatchObject({
         phase: 'needs you',
-        question: { agent: 'planner-1', text: 'Which colour?' }
+        questions: [withYou('planner-1', 'Which colour?')]
       })
       expect(d.agents.map((agent) => agent.label)).toEqual([
         'waiting for planner',
@@ -603,6 +610,32 @@ describe('describePair', () => {
 
     it('says ready to merge when auto-merge is on but something holds it back', () => {
       expect(describeWith({ autoMerge: true, held: true }).phase).toBe('ready to merge')
+    })
+
+    it('says ready to merge, not merging, while a question is open, also one with the lead (#213)', () => {
+      const lead: DescribeAgent = {
+        id: 'taskmaster-1',
+        role: 'taskmaster',
+        step: 'lead',
+        startedAt: STARTED,
+        session: busy
+      }
+      const skip = report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+      const events = [
+        skip,
+        app('request-done', {
+          request: `taskmaster-1 request ${skip.line.time}`,
+          step: 'before',
+          outcome: 'skipped'
+        }),
+        ...approvedEvents(),
+        report('reviewer-1', 'needs-you', { question: 'x?' })
+      ]
+      const d = describeWith({ autoMerge: true }, events, [lead, ...agents()])
+      expect(d.phase).toBe('ready to merge')
+      expect(d.agents.find((agent) => agent.id === 'reviewer-1')?.label).toBe(
+        'asked the taskmaster'
+      )
     })
 
     it('says merging while the app merges it from the button', () => {
@@ -1011,16 +1044,20 @@ describe('describePair: answers (#209)', () => {
       session: idle
     }
     const file = '001-taskmaster-1-to-worker-1.md'
-    const events = [
+    const asked = [
       report('worker-1', 'implementing'),
-      report('worker-1', 'needs-you', { question: 'Where is the date helper?' }),
-      report('taskmaster-1', 'request', {
-        request: 'answer',
-        to: 'worker-1',
-        text: 'In src/shared/dates.ts.\n'
-      }),
+      report('worker-1', 'needs-you', { question: 'Where is the date helper?' })
+    ]
+    const answer = report('taskmaster-1', 'request', {
+      request: 'answer',
+      to: 'worker-1',
+      text: 'In src/shared/dates.ts.\n'
+    })
+    const events = [
+      ...asked,
+      answer,
       app('request-done', {
-        request: 'r',
+        request: requestSource(answer.kind === 'agent' ? answer.line : { agent: '', time: '' }),
         outcome: 'answered',
         agent: 'worker-1',
         fromRole: 'taskmaster',
@@ -1038,8 +1075,19 @@ describe('describePair: answers (#209)', () => {
       [null, 'Hand-off delivered']
     ])
     expect(JSON.stringify(d.timeline)).not.toContain('dates.ts')
-    // The question stands until the worker reports again.
-    expect(d.agents.find((agent) => agent.id === 'worker-1')?.state.kind).toBe('needs-you')
+    // The answer is for the worker, not you (#213): it is idle until it
+    // reads it, and the Questions list has the answer in full.
+    expect(d.agents.find((agent) => agent.id === 'worker-1')?.state.kind).toBe('idle')
+    expect(d.phase).not.toBe('needs you')
+    expect(d.questions).toEqual([
+      expect.objectContaining({
+        agent: 'worker-1',
+        open: true,
+        state: 'answered',
+        label: 'answered',
+        note: { role: 'taskmaster', text: 'In src/shared/dates.ts.\n' }
+      })
+    ])
   })
 })
 
@@ -1167,7 +1215,7 @@ describe('describePair: a team led by a taskmaster (#211)', () => {
       done('before', 'skipped')
     )
     const after = describeLed([lead(), ...notYet()], events)
-    expect(after.question).toBeNull()
+    expect(after.questions.filter((asked) => asked.open)).toEqual([])
     expect(labelOf(after, 'taskmaster-1')).toBe('idle')
   })
 
@@ -1289,5 +1337,189 @@ describe('pastGrace', () => {
   it('counts a session missing for longer than the grace as gone', () => {
     expect(pastGrace(STARTED, STARTED + UNLISTED_GRACE_MS + 1)).toBe(true)
     expect(pastGrace(STARTED, NOW)).toBe(true)
+  })
+})
+
+describe('describePair: questions (#213)', () => {
+  const lead = (change: Partial<DescribeAgent> = {}): DescribeAgent => ({
+    id: 'taskmaster-1',
+    role: 'taskmaster',
+    step: 'lead',
+    startedAt: STARTED,
+    session: idle,
+    ...change
+  })
+  const planner: DescribeAgent = {
+    id: 'planner-1',
+    role: 'planner',
+    step: 'before',
+    startedAt: STARTED,
+    session: idle
+  }
+  const team = (change: Partial<DescribeAgent> = {}) => [lead(change), ...agents()]
+  const labelOf = (d: ReturnType<typeof describePair>, id: string) =>
+    d.agents.find((agent) => agent.id === id)?.label
+  const told = (question: TeamEvent) =>
+    app('handoff-delivered', {
+      source: `${question.line.agent} needs-you ${question.line.time}`,
+      to: 'taskmaster-1',
+      text: 'x'
+    })
+  /** The lead skipped the before step: the team is past deciding. */
+  function skipped(): TeamEvent[] {
+    const skip = report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+    return [
+      skip,
+      app('request-done', {
+        request: `taskmaster-1 request ${skip.line.time}`,
+        step: 'before',
+        outcome: 'skipped'
+      })
+    ]
+  }
+
+  it('says the agent asked the taskmaster while its question is with it, and nothing needs you', () => {
+    clock = 0
+    const events = [...skipped(), report('worker-1', 'implementing')]
+    const question = report('worker-1', 'needs-you', { question: 'Include archived rows?' })
+    events.push(question, told(question))
+    const d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(labelOf(d, 'worker-1')).toBe('asked the taskmaster')
+    expect(d.agents[1]?.state).toEqual({ kind: 'asked', to: 'taskmaster' })
+    expect(d.phase).toBe('implementing')
+    expect(d.questions).toMatchObject([
+      {
+        agent: 'worker-1',
+        text: 'Include archived rows?',
+        open: true,
+        label: 'with the taskmaster'
+      }
+    ])
+    expect(d.timeline.map((entry) => [entry.agent, entry.text]).slice(3)).toEqual([
+      ['worker-1', 'asks: Include archived rows?'],
+      [null, 'Question delivered to taskmaster-1']
+    ])
+    // A busy session says working, and the team still does not need you.
+    const busyWorker = describePair({
+      now: NOW,
+      agents: [lead(), ...agents({ 'worker-1': { session: busy } })],
+      events,
+      maxRounds: 3
+    })
+    expect(labelOf(busyWorker, 'worker-1')).toBe('working')
+    expect(busyWorker.phase).toBe('implementing')
+  })
+
+  it('needs you once the lead passes it on, the lead saying passed to you until it is closed', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'implementing'),
+      report('worker-1', 'needs-you', { question: 'Include archived rows?' }),
+      report('taskmaster-1', 'needs-you', { question: 'Only the owner knows.' })
+    ]
+    let d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.phase).toBe('needs you')
+    expect(labelOf(d, 'worker-1')).toBe('needs you')
+    expect(labelOf(d, 'taskmaster-1')).toBe('passed to you')
+    expect(d.questions).toMatchObject([
+      {
+        agent: 'worker-1',
+        label: 'passed to you',
+        note: { role: 'taskmaster', text: 'Only the owner knows.' }
+      }
+    ])
+
+    // You answered the worker in its terminal, and it went on.
+    events.push(report('worker-1', 'implementing'))
+    d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.phase).toBe('implementing')
+    expect(labelOf(d, 'taskmaster-1')).toBe('idle')
+    expect(d.questions.map((question) => [question.open, question.label])).toEqual([
+      [false, 'passed to you']
+    ])
+  })
+
+  it('needs you once the lead sat idle the wait after its line, and says why', () => {
+    clock = 0
+    const events = skipped()
+    const question = report('worker-1', 'needs-you', { question: 'Include archived rows?' })
+    events.push(question, told(question))
+    const typedAt = Date.parse(events.at(-1)?.line.time ?? '')
+    const after = (ms: number, questionWaitMs?: number) =>
+      describePair({
+        now: typedAt + ms,
+        agents: team(),
+        events,
+        maxRounds: 3,
+        ...(questionWaitMs ? { questionWaitMs } : {})
+      })
+    expect(after(60_000).phase).not.toBe('needs you')
+    const late = after(5 * 60_000)
+    expect(late.phase).toBe('needs you')
+    expect(labelOf(late, 'worker-1')).toBe('needs you')
+    expect(late.questions[0]).toMatchObject({
+      label: 'with you',
+      note: { role: null, text: 'The taskmaster did not answer.' }
+    })
+    // A test shortens the wait.
+    expect(after(2_000, 2_000).phase).toBe('needs you')
+  })
+
+  it('needs you at once when the lead is stopped', () => {
+    clock = 0
+    const events = [...skipped(), report('worker-1', 'needs-you', { question: 'x?' })]
+    const d = describePair({
+      now: NOW,
+      agents: team({ session: { status: null, waitingFor: null } }),
+      events,
+      maxRounds: 3
+    })
+    expect(d.phase).toBe('needs you')
+    expect(labelOf(d, 'worker-1')).toBe('needs you')
+  })
+
+  it('has the agent wait for the planner when its question went to planning, until it is told', () => {
+    clock = 0
+    const asked = report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    const events = [
+      report('worker-1', 'implementing'),
+      report('worker-1', 'needs-you', { question: 'Round or square?' }),
+      asked,
+      app('request-done', {
+        request: `taskmaster-1 request ${asked.line.time}`,
+        step: 'before',
+        outcome: 'started',
+        agent: 'planner-1'
+      }),
+      report('planner-1', 'planning')
+    ]
+    let d = describePair({ now: NOW, agents: [...team(), planner], events, maxRounds: 3 })
+    expect(labelOf(d, 'worker-1')).toBe('waiting for planner')
+    expect(d.phase).toBe('planning')
+    expect(d.questions[0]).toMatchObject({ open: true, label: 'sent to planning', note: null })
+
+    const done = report('planner-1', 'planned')
+    events.push(
+      done,
+      app('handoff-delivered', { source: `planner-1 planned ${done.line.time}`, to: 'worker-1' })
+    )
+    d = describePair({ now: NOW, agents: [...team(), planner], events, maxRounds: 3 })
+    expect(labelOf(d, 'worker-1')).toBe('idle')
+  })
+
+  it('lists every question, the newest first', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'needs-you', { question: 'First?' }),
+      report('worker-1', 'implementing'),
+      report('reviewer-1', 'needs-you', { question: 'Second?' })
+    ]
+    const d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.questions.map((question) => [question.text, question.label])).toEqual([
+      ['Second?', 'with the taskmaster'],
+      ['First?', 'closed']
+    ])
   })
 })

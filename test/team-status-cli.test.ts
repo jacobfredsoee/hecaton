@@ -42,7 +42,7 @@ function teamFolder(pairId: string): string {
 
 function status(writtenAt: number): TeamStatus {
   return {
-    version: 1,
+    version: 2,
     writtenAt,
     issue: { key: 'fredsoe-io/app#12', title: 'Mirror figure' },
     team: { id: 'pair-7', status: 'running', standing: 'in review', round: { current: 1, max: 3 } },
@@ -50,7 +50,7 @@ function status(writtenAt: number): TeamStatus {
       { id: 'worker-1', role: 'worker', step: 'build', state: 'waiting for reviewer' },
       { id: 'reviewer-1', role: 'reviewer', step: 'review', state: 'working' }
     ],
-    question: null,
+    questions: [],
     attention: null,
     stuck: null,
     pullRequest: {

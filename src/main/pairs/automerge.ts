@@ -2,7 +2,8 @@
 // whether a pair with auto-merge on is to be merged now. Never past a closed
 // gate or while the merge waits for the after step (#217), never a pair whose
 // approval is your click on Merge (#197), and never a pair that needs you, hit
-// the round limit or plans at it (#207), failed or was stopped.
+// the round limit or plans at it (#207), failed or was stopped, or has an open
+// question, also one with the role that leads the issue (#213).
 
 import type { Approver } from '../../shared/approval'
 import type {
@@ -56,6 +57,10 @@ export function decideAutoMerge(state: AutoMergeState): AutoMergeDecision {
   if (state.attention) return hold(state.attention.message)
   const phase = HOLDING[state.description.phase]
   if (phase) return hold(phase)
+  // A question with the lead does not need you, but holds the merge all the same.
+  if (state.description.questions.some((question) => question.open)) {
+    return hold('An agent has an open question.')
+  }
   if (!state.gates) return hold('No pull request yet.')
   const closed = state.gates.find((gate) => !gate.open)
   if (closed) return hold(`Not ready to merge. ${closed.label}: ${closed.reason}`)

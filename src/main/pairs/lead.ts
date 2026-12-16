@@ -50,8 +50,26 @@ export function beforeStep(events: readonly TeamEvent[]): BeforeStep {
   return inTimeOrder(events).reduce<BeforeStep>(nextBeforeStep, 'deciding')
 }
 
-/** How long a lead may sit idle after its start without deciding before it needs you (#212). */
+/**
+ * How long a lead may sit idle without deciding before it needs you: after
+ * its start (#212), or after the line that told it of a question (#213).
+ */
 export const SILENT_AFTER_MS = 5 * 60_000
+
+/**
+ * Whether the lead has stayed silent: its session is listed as idle, and the
+ * wait has passed since `since`, in milliseconds. A lead at work, on a
+ * permission prompt, stopped, gone, or not listed yet is not silent.
+ */
+export function silentSince(
+  session: TeamAgentFacts['session'] | 'unknown',
+  since: number,
+  now: number,
+  waitMs: number = SILENT_AFTER_MS
+): boolean {
+  if (session === null || session === 'unlisted' || session === 'unknown') return false
+  return session.status === 'idle' && now - since >= waitMs
+}
 
 export interface SilentLeadInput {
   agents: readonly TeamAgentFacts[]
@@ -77,9 +95,7 @@ export interface SilentLeadInput {
 export function decideSilentLead(input: SilentLeadInput): PairAttention | null {
   const lead = input.agents.find((agent) => agent.step === 'lead')
   if (!lead || !input.sessionsKnown || lead.startedAt === null) return null
-  const { session } = lead
-  if (session === null || session === 'unlisted' || session.status !== 'idle') return null
-  if (input.now - lead.startedAt < (input.silentAfterMs ?? SILENT_AFTER_MS)) return null
+  if (!silentSince(lead.session, lead.startedAt, input.now, input.silentAfterMs)) return null
   if (beforeStep(input.events) !== 'deciding') return null
   const latest = inTimeOrder(input.events)
     .filter((event) => event.kind === 'agent' && event.rejected === null)

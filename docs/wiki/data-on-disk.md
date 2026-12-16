@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, and how each is written and read.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -84,9 +84,11 @@ for one, is stamped before the planner starts and appended after. The app
 puts a log in time order by one rule: the time each line was made decides,
 and lines with the same time keep their order in the log. `inTimeOrder` in
 `src/main/events/log.ts` is the one place the rule lives. It returns a sorted
-copy. The five decisions that put the log in time order call it and then
+copy. The decisions that put the log in time order call it and then
 filter for themselves: `describePair`, the Approved gate (`approved` in
-`gates.ts`), `decideTeam`, `decideRequests` and `openQuestion`.
+`gates.ts`), `decideTeam`, `decideRequests` and `openQuestion`
+(`requests.ts`), `beforeStep` and `decideSilentLead` (`lead.ts`), and
+`teamQuestions` (`questions.ts`, #213).
 
 Two readers go by the order of the file instead, on purpose. `owedRedo` in
 `src/main/pairs/hold.ts`, the redo owed after a conflict in code and in docs
@@ -120,9 +122,9 @@ The app then starts with an empty one. A missing file is the default.
   time order in passing: it changes what the redo, the merge hold and the
   sign-off do, so it is a change to the code for an issue of its own.
 - Only the role that leads an issue can send an answer, with the request
-  command. The taskmaster leads since #211, but its brief has no answer
-  request, and your own roles cannot have a step, so no team writes message
-  files until questions go to the taskmaster (#213).
+  command: the taskmaster, when another agent of its team asked it a
+  question (#213, [[questions]]). Your own roles cannot have a step, so only
+  a team led by a taskmaster writes message files.
 - A value that does not fit is not always a broken file: the agent bar's
   choices and the wiki folder read a bad value as Default
   ([[project-settings]]), and `layout.json` keeps its widths within the

@@ -3623,16 +3623,23 @@ describe('PairService: requests (#208)', () => {
       'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
     const TEXT = 'The helper is `formatDate` in "src/shared/dates.ts".\nIt takes a \'Date\'.\n'
     const QUESTION = 'Where is the date helper?'
+    const ASKED = 'The worker has a question. Run the status command and decide.'
     const answer = (to: string, agentId = 'taskmaster-1') =>
       report(agentId, 'request', { request: 'answer', to, text: TEXT })
     const messages = () => paths.messagesDir('p', 'pair-1')
     const saved = () => (existsSync(messages()) ? readdirSync(messages()) : [])
-    /** The lead's team, its worker asking a question and then at rest. */
+    /**
+     * The lead's team, its worker asking a question and then at rest, and
+     * the lead told of the question (#213).
+     */
     async function asked(): Promise<string> {
       await led()
       const worker = await sessionOf('worker-1')
       await report('worker-1', 'needs-you', { question: QUESTION })
       runner.update(worker, { status: 'idle' })
+      await service.reconcile('p')
+      expect(typed).toEqual([{ sessionId: 'aaaa0001', line: ASKED }])
+      typed.length = 0
       return worker
     }
 
@@ -3682,7 +3689,9 @@ describe('PairService: requests (#208)', () => {
       await service.reconcile('p')
       expect(typed).toEqual([{ sessionId: worker, line: LINE }])
       expect(
-        (await events('pair-1')).filter((event) => event.line.type === 'handoff-delivered')
+        (await events('pair-1')).filter(
+          (event) => event.line.type === 'handoff-delivered' && event.line['to'] === 'worker-1'
+        )
       ).toMatchObject([{ line: { to: 'worker-1', text: LINE, message: FILE } }])
 
       runner.update(worker, { status: 'idle' })
@@ -3723,7 +3732,8 @@ describe('PairService: requests (#208)', () => {
         ['request-refused', 'An agent cannot answer its own question.']
       ])
       expect(saved()).toEqual([])
-      expect(typed).toEqual([])
+      // Only the line that tells the lead of the question (#213).
+      expect(typed).toEqual([{ sessionId: 'aaaa0001', line: ASKED }])
     })
 
     it('saves no answer twice and types no line twice after the app restarts between saving and typing', async () => {

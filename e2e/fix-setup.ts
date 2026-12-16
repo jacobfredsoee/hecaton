@@ -12,9 +12,14 @@ export const SHA2 = 'bbb2222222222222222222222222222222222222'
 export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
 
 export interface Step {
-  role: 'worker' | 'reviewer' | 'librarian' | 'planner'
+  role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner'
   on: string
   reports: string[][]
+  /**
+   * Requests run after the reports (#208): their arguments, or with text on
+   * standard input, as an answer is passed (#209).
+   */
+  requests?: (string[] | { args: string[]; stdin: string })[]
 }
 
 export interface GitHub {

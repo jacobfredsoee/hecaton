@@ -1692,6 +1692,54 @@ body,
   overflow-y: auto;
 }
 
+/* A team's questions (#213): one that needs you, one with the taskmaster, and the list. */
+.pair-question p,
+.pair-questions p {
+  margin: 0;
+}
+
+.pair-question-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pair-asked {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.pair-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.pair-questions .pair-question-note {
+  padding-left: 12px;
+  color: var(--text);
+}
+
+.pair-question-state {
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+}
+
+.pair-questions li[data-open='true'][data-state='with-you'] .pair-question-state,
+.pair-questions li[data-open='true'][data-state='passed-on'] .pair-question-state {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
 .agent-badge[data-badge='needs you'],
 .agent-badge[data-badge='session gone'],
 .agent-badge[data-badge='failed'] {

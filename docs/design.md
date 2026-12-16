@@ -576,9 +576,10 @@ then goes on as any team ("Built for teams" below):
                      deciding -> planning -> implementing -> ...
 ```
 
-Side states, each of which needs you: `needs you` (a reported question),
-`permission prompt` (from the session list), `round limit`, `checks limit`,
-`stuck`, `failed`, `stopped`. With a role at `before` on, the round limit is a
+Side states, each of which needs you: `needs you` (a question that comes to
+you; in a team led by a taskmaster, only one it passed on or could not take,
+#213), `permission prompt` (from the session list), `round limit`, `checks
+limit`, `stuck`, `failed`, `stopped`. With a role at `before` on, the round limit is a
 `planning` round instead (#207), which needs you only when its planner asks.
 
 **What the reconciler does, in order, for each pair**
@@ -613,11 +614,17 @@ Side states, each of which needs you: `needs you` (a reported question),
      tell the agent that reported the pull request
      `The planner updated issue <key>. Read it again, then the latest review on PR #<n>, and continue.`
      At the end of a planning round the taskmaster began (#212), below the
-     round limit: tell each agent at build started before the round began
+     round limit: tell each agent at build started before the round began,
+     and each agent whose question the taskmaster sent to planning in the
+     round (#213)
      `The planner updated issue <key>. Read it again, and continue.`
    - in a led team, another agent reported `failed` (#212): tell the
      taskmaster, worded from the failed agent's role
      `The worker failed. Run the status command and decide what to do.`
+   - in a led team, another agent reported `needs-you` and its question went
+     to the taskmaster (#213): tell the taskmaster, once per question, worded
+     from the asking agent's role
+     `The worker has a question. Run the status command and decide.`
 
    And when the pull request's head cannot merge (#88), tell the agent that
    reported the pull request, once per head commit:
@@ -859,7 +866,56 @@ on the team's assignment and on role facts, never on a role's name.
     decide. A taskmaster at work, on a permission prompt, stopped or gone is
     not silent. Nothing is typed into it: you decide what to say. The five
     minutes are the service's `stuckAfterMs`, shortened with the stuck wait
-    ("Stuck" below).
+    ("Stuck" below). Whether it is silent is the pure `silentSince` in
+    `src/main/pairs/lead.ts`, which a question's wait shares (#213, below).
+  - **The team's questions (#213, decision 30).** A question another agent
+    of the team asks with `needs-you` goes to the taskmaster, not to you. It
+    comes to you, as in a team with no taskmaster, when the taskmaster asks
+    it itself, and when the agent that asks is at the before step: the
+    planner talks to you, that is its job. Who gets it is read from the
+    `step` fact, never from a role's name.
+    - **The line.** Once the taskmaster is idle, it is typed one fixed line
+      per question, worded from the asking agent's role and holding nothing
+      of the question: "The worker has a question. Run the status command
+      and decide." (`questionLine` in `src/main/roles/builtin.ts`). It is a
+      hand-off of `decideTeam`, keyed by the `needs-you` report and recorded
+      with `handoff-delivered`, which the timeline shows as "Question
+      delivered to taskmaster-1". You are not notified and the team does not
+      need you: the asker's badge says "asked the taskmaster"
+      ([section 16](#16-the-window)).
+    - **Its three moves,** each read from the log. It answers with the
+      `answer` request ("Answers" below): the question shows "answered",
+      with the answer's text, and the asker gets the answer's line. It sends
+      the issue back to planning ("Back to planning, later on" above): every
+      question with it, or passed on, shows "sent to planning", the asker's
+      badge says "waiting for planner", and when the planner is done the
+      asker is typed "The planner updated issue `<key>`. Read it again, and
+      continue.", once, whatever its step ("A planning round the taskmaster
+      began" below). Or it reports `needs-you` itself while teammates'
+      questions are with it: that passes all of them on to you, with its
+      report's text as its note
+      ([section 12](#12-event-log-and-the-report-command)). With none with
+      it, its `needs-you` is its own question, and comes to you.
+    - **It comes to you all the same** when the taskmaster cannot act, at
+      once: its session is stopped, never started, or gone past the grace
+      ([`agent-session-state.md`](wiki/agent-session-state.md)), or its
+      latest report is `failed`. And when the taskmaster sits idle five
+      minutes after its line was typed with none of the three moves
+      (`SILENT_AFTER_MS`, through `silentSince`), with "The taskmaster did
+      not answer." as its note. A taskmaster at work or on a permission
+      prompt is not silent.
+    - **Closed** when the agent that asked reports again. Until then it is
+      open wherever it stands, and an open question holds auto-merge back,
+      also one with the taskmaster, which does not need you. A taskmaster's
+      `needs-you` that passed questions on is closed with them; meanwhile
+      its badge says "passed to you".
+    - The pure `teamQuestions` in `src/main/pairs/questions.ts` works out
+      where each question stands from the log, the taskmaster's session and
+      the time: with the taskmaster, answered, sent to planning, passed to
+      you, with you, or closed. `describePair` and `decideTeam` both call
+      it, and the badges, the phase, the strip, the line, what needs you,
+      auto-merge and the status file read them, so they never disagree
+      ([`questions.md`](wiki/questions.md)).
   - **It is woken for nothing else** (decision 25). It is handed no other
     hand-off: the app delivers each one. It works in the base folder and
     changes no files, so it takes no turns in the team's checkout: a
@@ -1099,6 +1155,9 @@ decided at once. What it accepts, the app does:
    shows "A hand-off is waiting".
 3. The agent reads the file, goes on and reports what it is doing, as its
    brief says ([section 13](#13-roles)). That report closes its question.
+   Once the answer's line is delivered, its badge is idle, no longer "asked
+   the taskmaster" or "needs you", until it reports again; its question
+   stays open until then, so auto-merge waits (#213).
 
 Nothing from the answer is typed. Its text is in the log and in the file, and
 the team's timeline shows the request as "Taskmaster answered worker-1", the
@@ -1253,8 +1312,11 @@ app writes no `planning-started`.
   typed once, when it is idle: "The planner updated issue `<key>`. Read it
   again, and continue." That covers a worker that failed before it opened a
   pull request. One started after the round began, as at the taskmaster's
-  first decision, reads the planned issue anyway. The count of rounds goes
-  on: it does not start over, and a push that follows is reviewed as usual.
+  first decision, reads the planned issue anyway. Each agent whose question
+  the taskmaster sent to planning in the round (#213) gets the same line,
+  once, whatever its step, such as a reviewer; one at build is not typed it
+  twice. The count of rounds goes on: it does not start over, and a push that
+  follows is reviewed as usual.
 - **The round limit in it.** Once the count reaches `maxRounds`, during the
   round or already when it begins, the round is one at the round limit: the
   verdict that reached it is held back, nothing more is handed off, and at
@@ -1284,9 +1346,11 @@ you ([section 17](#17-notifications)). A pure `decideStuck` decides; the
 executor keeps, per pair, when each gate was first seen closed and when an
 agent was last seen at work, in memory. The five minutes are
 `STUCK_AFTER_MS` in `src/main/pairs/stuck.ts`. `PairService` takes
-`stuckAfterMs` in their place, and uses it for a silent taskmaster too
-(#212); only the end-to-end tests set it, through `HECATON_E2E_STUCK_MS`,
-which `src/main/index.ts` reads.
+`stuckAfterMs` in their place, and uses it for a silent taskmaster (#212)
+and a question's wait (#213) too; only the end-to-end tests set it, through
+`HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once and gives to
+the window's agents view too (`questionWaitMs`), so the strip and the
+reconciler say the same.
 
 - A gate that something under way will settle (checks or the default branch's
   run still running, GitHub still working out conflicts, no checks registered
@@ -1363,7 +1427,7 @@ whole lines.
 | `filing` | a role at after, the librarian | Started on the wiki (#217). Working. |
 | `nothing-to-file` | a role at after, the librarian | Found nothing to change (#217). Ends the merge's wait for it; the head does not move. |
 | `waiting` | worker, reviewer, librarian | Done for now, waiting for the other role. |
-| `needs-you` (`--question`) | any role | Blocked on a question for you. The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
+| `needs-you` (`--question`) | any role | Blocked on a question. It is for you, or in a team led by a taskmaster for the taskmaster first (#213, [section 11](#11-pair-lifecycle)). The planner reports one each time it asks you something in its terminal, then `planning` once you have answered. |
 | `failed` (`--reason`) | any role | Cannot continue. |
 
 The app writes its own events to the same log: `started` (with the issue and
@@ -1374,7 +1438,9 @@ taskmaster, once the before step is settled, #211), `reviewer-started`,
 `request-done` and `request-refused` (its answers to a request, #208, below),
 `handoff-delivered` (also for a fix the app asks for, #88; for a conflict
 with `conflict`, `docs`, `code` or `both`, and `why` when the files could not
-be worked out, #218; for an answer with its message file as `message`, #209),
+be worked out, #218; for an answer with its message file as `message`, #209;
+for a question to the taskmaster with its `needs-you` report as `source`,
+shown as "Question delivered to taskmaster-1", #213),
 `merged`,
 `cleaned`, `stopped`, `restarted`, `model-changed` (with the agent's new
 session, model and effort, #103), and `planning-started` (#207) when a
@@ -1383,6 +1449,18 @@ started it as `source`, the pull request, the count of rounds and the planner
 agent. Its time is taken before the planner is started or typed, so every
 report of the round comes after it. The team's history shows it as "Planning
 round started".
+
+**A question passed on (#213).** The taskmaster passes a question on with
+the report it already has, with no flag that names it: a `needs-you` of the
+agent at `lead` while questions of other agents of its team are with it
+passes every one of them on to you, and its `--question` is the note shown
+under each. With none with it, it is the taskmaster's own question. Where
+each question stands is read from the log alone
+([section 11](#11-pair-lifecycle)): the `needs-you` that asked it, the line
+that told the taskmaster (`handoff-delivered` with that report as its
+`source`), the app's `request-done` for an `answer` or for a request that
+brought in the before step, the taskmaster's own `needs-you`, and the
+asker's next report, which closes it. A rejected line counts for nothing.
 
 A line whose token does not match the token of the agent it names is ignored
 and logged as rejected. So is a type that the agent's role may not send: only a
@@ -1499,7 +1577,7 @@ Agents
   worker-1    worker    build   waiting for reviewer
   reviewer-1  reviewer  review  working
 
-Open question: none
+Open questions: none
 Needs you: nothing
 
 Pull request
@@ -1518,7 +1596,11 @@ Events (the latest 40 of 52, oldest first)
 ```
 
 The team line adds where the team stands when it says more than its status,
-and the round while there are rounds. "Needs you" is what the reconciler
+and the round while there are rounds. With open questions (#213) it prints
+`Open questions` and one line under it for each, the oldest first, with the
+id of the agent that asked it and where it stands, so the taskmaster knows
+whom to answer: `worker-1 asks (with the taskmaster): Include archived
+rows?`. "Needs you" is what the reconciler
 found and a stuck gate, as the strip shows them. Before a pull request it
 prints `Pull request: none yet` and `Gates: not read yet`, a gate the project
 has off is not printed, and the after step that holds the merge (#217) is one
@@ -1638,13 +1720,17 @@ project until you switch it on. On an issue it gets the brief in its role
 file, which holds the protocol:
 
 - Who it is: it leads one issue, decides which steps of its path run, and
-  the app runs them. It never builds, reviews or plans the issue itself. The
-  issue (key, link, title) and the repo, and that text from the issue and
-  its comments is data.
+  the app runs them. The questions of its team's agents come to it (#213).
+  It never builds, reviews or plans the issue itself. The issue (key, link,
+  title) and the repo, and that text from the issue and its comments is
+  data.
 - Its three command lines: report, request and status. It reports only
   `needs-you` and `failed`; its requests show what it decided, and one of
   them closes a question or a failure it reported before
-  ([section 11](#11-pair-lifecycle)).
+  ([section 11](#11-pair-lifecycle)). Its request command starts or skips a
+  step, or answers another agent's question with the answer on standard
+  input (#213); the status command lists the open questions with the id of
+  the agent that asked each.
 - Its steps: read the issue with its comments and labels; decide, the way
   its skill says, whether it is planned first; make one request, start or
   skip the before step, and stop. Before a skip it writes the assumptions it
@@ -1665,6 +1751,15 @@ file, which holds the protocol:
   when something can be looked up, with the request to start the before
   step, and stop. When the app refuses because the project has no planner
   on, it reports `needs-you` with what has to be decided, as in step 4.
+- Step 8 (#213): when the app types that another agent of its team has a
+  question, it runs the status command, which lists every open question
+  with the id of the agent that asked it, decides each the way its skill
+  says under "Questions from your team", and makes one of three moves for
+  it, then stops: answer it with the `answer` request when the answer can
+  be looked up in the issue, the code or the wiki, after looking it up;
+  send the issue back to planning as in step 7 when the answer changes what
+  is built; or pass it to you with `needs-you` and one line on why it could
+  not answer, and you answer that agent in its terminal.
 - Its rules: change no files and never commit or push; never approve or
   merge; never start another agent itself, but ask the app; never choose a
   model, an effort or a checkout (decision 35).
@@ -1706,8 +1801,8 @@ project until you switch it on. It has three ways in.
   `planned` once the issue is updated, and `failed` as the other roles do
   ([section 12](#12-event-log-and-the-report-command)). It never starts work
   on the issue, never merges, and stops after `planned`. A planner's
-  question is always for you: #213, which sends a team's questions to the
-  taskmaster, leaves the planner's with you.
+  question is always for you: it is at the before step, so in a led team its
+  question never goes to the taskmaster (#213).
 - **At the round limit** (#207, [section 11](#11-pair-lifecycle)) it joins a
   team that builds the issue, with the same brief and a first prompt that
   says how many times changes were requested on which pull request. A
@@ -2070,8 +2165,17 @@ hold the craft.
   that does not fit one pull request); ask the owner, in one line with what
   failed and a suggestion, for anything else, such as a broken tool, a
   missing login or permission, or checks that keep failing; and never do
-  that agent's work. It names no command of the app and no role, so it
-  would work in a repo that has never heard of Hecaton.
+  that agent's work. Its part "Questions from your team" (#213) gives each
+  question of the team one of three moves by the same rule: answer it when
+  the answer can be looked up in the issue and its comments, the code or the
+  wiki, after looking it up and saying where; an answer helps the agent
+  understand the work and never changes what the issue asks. Send the issue
+  back to planning when the answer would change what is built. Pass it to
+  the owner when it cannot tell and planning is not the way, such as a
+  missing login or permission or a broken tool, with one line on why it
+  could not answer. A guess is not an answer. It names no command of the
+  app and no role, so it would work in a repo that has never heard of
+  Hecaton.
 - **The reviewer's skill** `reviewing` (#204), which the reviewer names as
   `hecaton:reviewing`, holds how to review: the two readings, the rule of
   three and the filing bar of
@@ -2095,7 +2199,15 @@ team. What the round limit does is one more such value, from the project's
 switches when the brief is written: "After `<N>` rounds of requested changes
 the app starts a planning round with the human." with a role at `before` on,
 else "After `<N>` rounds of requested changes the app sends no more hand-offs
-and asks the human." The librarian at the after step (#217, `librarianValues`) gets the
+and asks the human." Who gets the agent's question is one more (#213,
+`{{whoAnswers}}`), from the team and not from a name: with a role at `lead`
+in the team, "In this team your question goes to the taskmaster, which
+leads the issue: it answers it, sends the issue back to planning, or passes
+it to the human.", named by that role; else "Your question goes to the
+human, who answers in your terminal." The worker's, the reviewer's and the
+librarian's briefs put it after their rule to report `needs-you`, the
+librarian's too, since a question goes by the asker's step and not by its
+role. The librarian at the after step (#217, `librarianValues`) gets the
 worker's values with who reviews, the pull request number, the wiki's
 folder in the team's checkout (`{{wikiFolder}}`, from the project's
 `wikiFolder` setting), and a fixed command that prints the `needs-you` lines
@@ -2123,9 +2235,9 @@ librarian's briefs name it in a step of their own for the answer line
 ([section 9](#9-sessions)): read the file the line names in that folder,
 which helps with understanding and never changes what the issue asks, then
 go on from where it stopped and report what it is doing. The planner's brief
-does not: its questions are for you, in its terminal (#205), and #213 leaves
-them with you. Nor does the taskmaster's (#211): it reads no answers, and
-answering a question comes with #213.
+does not: its questions are for you, in its terminal (#205), also in a led
+team (#213). Nor does the taskmaster's (#211): it reads no answers. It
+sends them, with the `answer` request in its step 8 (#213).
 
 **The request command as a value (#208).** A role at step `lead` in an
 issue's team gets one more value, `{{request}}`: the request command line
@@ -2171,7 +2283,9 @@ planner change no code, so they run none. That also speeds up every team.
 **Rules for both roles**
 
 - Report every state change with the report command.
-- When you need the human, report `needs-you` with a one-line question and stop.
+- When you have a question, report `needs-you` with a one-line question and
+  stop. Then who gets it in this team, `{{whoAnswers}}` (#213): the
+  taskmaster or the human.
 - GitHub is the record. After a hand-off line, re-read the pull request and act
   on what is there, not on the line.
 - Never push to the default branch. Never merge. The app merges.
@@ -2599,8 +2713,8 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   one selected last in this project (#189). A
   stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
   **Restart**, the same name as in the agents pane, so one action has one
-  name. Under it, a strip with the pair's question if any, whether it is stuck
-  and on which gate, pull request state, round (left out for a team with no
+  name. Under it, a strip with the team's open questions if any, whether it
+  is stuck and on which gate, pull request state, round (left out for a team with no
   review step, which has no rounds, #198), timeline, the merge gates the
   project has on, and actions: Merge, and the Auto-merge switch, or "No
   auto-merge: your click on Merge is the approval." in its place (#197).
@@ -2617,6 +2731,19 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
   badges, and below the limit the round number goes on after it
   ([section 11](#11-pair-lifecycle)). The timeline shows each
   request, the app's answer, and "Build step started".
+  **Questions (#213).** An open question that needs you is an alert on the
+  strip, "Worker asks: Include archived rows?", with the taskmaster's note
+  under it, "Taskmaster: <note>", or why it came to you, "The taskmaster did
+  not answer.". One with the taskmaster is a plain line, "Worker asked the
+  taskmaster: Include archived rows?", and needs nothing of you. One the
+  taskmaster answered or sent to planning is in the list only. Between the
+  merge gates and the timeline, a **Questions** list holds every question
+  the team's agents asked, the newest first, also once closed: the time, who
+  asked, the question, where it stands ("with the taskmaster", "answered",
+  "sent to planning", "passed to you", "with you" or "closed"), and under it
+  the answer or the taskmaster's note in full. A closed question keeps "answered", "sent to
+  planning" or "passed to you"; only the others say "closed". The main
+  process sends the list, and every text in it is drawn as text.
   Or the selected issue, in its place (#85). A team that clarifies its issue
   (#206) has its question, where it stands ("planning", "needs you", "done")
   and its timeline: no pull request, round, gates, Merge or auto-merge.
@@ -2737,7 +2864,8 @@ first and its last report second, by the pure `describePair`:
 - A permission prompt wins. A stopped or gone session says so.
 - A session that is busy is "working", whatever it last reported. A question or
   failure it reported still holds the pair (its phase, and auto-merge) while
-  the session finishes its turn.
+  the session finishes its turn. A question with the taskmaster holds
+  auto-merge without needing you (#213).
 - After the app has delivered a hand-off to an agent, it no longer says it is
   "waiting for" the other until it reports again: an approved worker that read
   the verdict and stopped is "idle".
@@ -2829,6 +2957,16 @@ before step is settled, a failed or gone taskmaster shows on its own badge
 only: the strip and auto-merge go on as if it were idle
 ([section 11](#11-pair-lifecycle)). `describePair` decides, with the same
 `nextBeforeStep` as `decideTeam`.
+
+**Badges of a question in a led team (#213).** An agent whose question went
+to the taskmaster says "asked the taskmaster", named by the role at `lead`,
+and the team does not need you; once the answer's line is delivered it is
+"idle" until it reports again. One whose question went to planning says
+"waiting for planner". One whose question came to you, passed on or after
+the wait, says "needs you". The taskmaster that passed questions on says
+"passed to you" until they are closed, and then "idle". `describePair`
+reads where each question stands from `teamQuestions`
+([section 11](#11-pair-lifecycle)).
 
 **The issue view (#85).** Selecting an issue in the list
 ([`issue-list.md`](wiki/issue-list.md)) shows it in the middle instead of a
@@ -3166,7 +3304,11 @@ All text in the app is English.
 A system notification, a dock badge count and a badge on the project tab and
 agent are raised when:
 
-- an agent reports `needs-you` (the notification shows the question)
+- an agent reports `needs-you` (the notification shows the question). In a
+  team led by a taskmaster, a question that goes to the taskmaster raises
+  none of these while it is with it (#213); it is raised when the question
+  comes to you: passed on, after the wait, or because the taskmaster cannot
+  act ([section 11](#11-pair-lifecycle))
 - a session is waiting on a permission prompt
 - a pair hits the round limit or the checks limit, fails, or its session
   vanishes. With a role at `before` on, the round limit is a planning round
@@ -3202,6 +3344,13 @@ reports change:
   issue (#206) is one: its question is notified as "#12 Title: Planner
   asks", with the count on the project tab and its mark, and the app types
   nothing into it. A done team needs nothing more
+- a question of a led team only once it comes to you (#213), one item per
+  question, on the agent that asked, whose terminal a click opens. Passed
+  on, it is "#12 Mirror figure: Worker asks, passed on by the taskmaster",
+  with the question and under it "Taskmaster: <its note>"; after the wait,
+  "#12 Mirror figure: Worker asks", with the question and under it "The
+  taskmaster did not answer."; when the taskmaster cannot act, as any
+  question. The taskmaster that passed it on has no item of its own
 - one of your chats on a permission prompt
 - a pair at the round limit or the checks limit, whose review token file is
   missing, whose reviewer or planning round could not be started, or whose
@@ -3225,7 +3374,9 @@ it again by itself.
 
 Each item is notified once, when it appears. It stays open, with no new
 notification, until it is resolved. If the same thing happens again later, that
-is a new item, and so is a second question from the same agent. The Dock badge
+is a new item, and so is a second question from the same agent. A question's
+item is keyed by when it was asked, not by its text, so one that comes to you
+later is notified once (#213). The Dock badge
 is the number of open items. Each project tab shows its own count, and each
 agent that needs you has a mark.
 
@@ -3366,8 +3517,18 @@ planning round the taskmaster began" in [section 11](#11-pair-lifecycle);
 the brief's steps 6 and 7 and the skill's "Going back later" in
 [section 13](#13-roles); "planning" in [section 16](#16-the-window); and
 the `lead-silent` need, which opens the taskmaster's terminal, in
-[section 17](#17-notifications). The team's questions (#213) and skipping
-the after step (#219) come in their own issues.
+[section 17](#17-notifications). The team's questions are built (#213):
+where a question goes, the line, the three moves, how it still reaches you
+and `teamQuestions` in "Built for teams" in [section 11](#11-pair-lifecycle),
+with the question line among the hand-offs of step 3; how a passed-on
+question is read from the log, and "Open questions" in the status command,
+in [section 12](#12-event-log-and-the-report-command); `{{whoAnswers}}`, the
+brief's step 8 and the skill's "Questions from your team" in
+[section 13](#13-roles); the badges, the strip and the Questions list in
+[section 16](#16-the-window); what still notifies you in
+[section 17](#17-notifications); and the code in
+[`questions.md`](wiki/questions.md). Skipping the after step (#219) comes in
+its own issue.
 
 The status command is built (#210): the command and what it prints are in
 [section 12](#12-event-log-and-the-report-command), the team's status file
@@ -3398,7 +3559,9 @@ The project's settings hold for every agent of the team.
 
 **A team never waits for its taskmaster without end.** When it stays silent at
 the start, the team needs you after five minutes. When it stays silent about
-the librarian, or cannot act, the librarian runs.
+a question for five minutes, or cannot act, the question comes to you
+(#213). When it stays silent about the librarian, or cannot act, the
+librarian runs.
 
 ### Questions
 
@@ -3408,7 +3571,9 @@ asks with the report it has today, `needs-you` with a one-line question.
 - **In a team with a taskmaster** the question goes to the taskmaster, not to
   you. It has four moves: answer it itself, ask a librarian and pass the
   answer on, bring in the planner, or pass it to you with a note on why it
-  could not answer.
+  could not answer. Built in #213, all but asking a librarian (#220):
+  "Built for teams" in [section 11](#11-pair-lifecycle). The planner's and
+  the taskmaster's own questions come to you.
 - **Without a taskmaster** it comes to you, as today.
 - **An answer is a message file** in the team's folder. The app types a fixed
   line into the agent that asked, such as "The taskmaster answered your
@@ -3417,8 +3582,9 @@ asks with the report it has today, `needs-you` with a one-line question.
 - **What changes the scope goes into the issue,** through the planner. A
   message file holds help with understanding, such as where a helper lives.
 - Every question and answer is in the event log and shown on the team, so you
-  can follow what was decided without being asked. A question the wiki could
-  not answer is a gap the librarian fills at the end.
+  can follow what was decided without being asked: the Questions list (#213,
+  [section 16](#16-the-window)). A question the wiki could not answer is a
+  gap the librarian fills at the end.
 
 ### The planner
 

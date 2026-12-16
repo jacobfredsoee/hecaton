@@ -12,7 +12,7 @@ export interface ParsedTeamStatus {
 }
 
 export const TEAM_STATUS_USAGE = `Usage: hecaton-status --file <path> [--all]
-Prints where your issue stands: the team's agents, the open question, the
+Prints where your issue stands: the team's agents, the open questions, the
 pull request, the merge gates and the latest 40 events, or every event with
 --all. It only reads. Copy --file exactly from your brief.`
 

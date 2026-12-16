@@ -1,7 +1,7 @@
 ---
 title: The status command
 summary: The team's status file, which the app writes for the status command to read, what it holds and when it is written.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -36,18 +36,19 @@ section 12, until #271 moves them here.
 
 ## How it works
 
-**What it holds.** Version 1:
+**What it holds.** Version 2 (#213):
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "writtenAt": 1797331715571,
   "issue": { "key": "fredsoe-io/app#12", "title": "Mirror figure" },
   "team": { "id": "pair-7", "status": "running", "standing": "in review",
             "round": { "current": 1, "max": 3 } },
   "agents": [{ "id": "worker-1", "role": "worker", "step": "build",
-               "state": "waiting for reviewer" }],
-  "question": null,
+               "state": "asked the taskmaster" }],
+  "questions": [{ "agent": "worker-1", "text": "Include archived rows?",
+                  "state": "with the taskmaster" }],
   "attention": null,
   "stuck": null,
   "pullRequest": { "number": 571, "url": "https://github.com/fredsoe-io/app/pull/571",
@@ -62,8 +63,12 @@ section 12, until #271 moves them here.
 - `standing` is the strip's line, or `done` for a done team. `round` is
   `null` for a team with no review step (#198).
 - `step` is the agent's role's step, `state` its label in the team's block.
-- `question` is the open question. `attention` is what the reconciler found
-  that needs you.
+- `questions` is every open question, the oldest first: the agent that
+  asked it, so the taskmaster knows whom to answer, its text, and where it
+  stands as the strip's Questions list says it, such as "with the
+  taskmaster" or "passed to you" ([[questions]]). The command prints them
+  under "Open questions", one line each, or "Open questions: none".
+- `attention` is what the reconciler found that needs you.
 - `stuck` is set while the team runs and is stuck: the gate that holds it,
   why, and since when nobody acted.
 - `gates` are the gates the project has on, in the merge view's order, or
@@ -90,7 +95,10 @@ again in the next run.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-16 (#213): version 2 holds every open question, each with where
+  it stands, in place of version 1's one `question`, since a team can have
+  several open at once and the taskmaster answers each by the asker's id.
+  Ruled out: keeping `question` next to the list.
 
 ## Gotchas
 
