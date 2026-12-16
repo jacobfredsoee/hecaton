@@ -12,8 +12,9 @@ decides whether the issue is planned first (decision 34) and makes one
 request: skip the before step, or start it. The agents at build wait until
 that is settled. From there the path runs as in any team ([[reconciler]]).
 The taskmaster carries no messages (decision 25): it is woken only when
-another agent of its team fails or has a question, when the after step is
-due, and when a librarian it asked has answered.
+another agent of its team fails or has a question, which goes to it first
+(#213, decision 30, [[questions]], [[question-wait]]), when the after step
+is due, and when a librarian it asked has answered.
 
 ```
 (queued) -> start -> deciding -> implementing -> ...
@@ -86,9 +87,6 @@ round ("A planning round the taskmaster began" in section 11, until #270
 moves it). With no role on at `before` the request is refused, and the
 taskmaster asks you with `needs-you`.
 
-**Its team's questions** (#213, decision 30) go to it first: see
-[[questions]] and [[question-wait]].
-
 **A silent taskmaster (#212).** The decision at the start is the one place
 a led team waits for its taskmaster until you act (decision 25). When its
 session is idle, it was started at least five minutes ago
@@ -157,8 +155,10 @@ team.
   for now: preparing the checkout when the worker starts.
 - 2026-12-15 (#211): the strip says "deciding" until the taskmaster's
   request is carried out, then "planning" while the planner it brought in
-  plans, as for Clarify and the round limit. Ruled out: "deciding" until
-  the planner is done, since the decision has been made by then.
+  plans, as for Clarify and the round limit: the issue said "then what it
+  says today", and that is "planning" while a planner works. Ruled out:
+  "deciding" until the planner is done, since the decision has been made
+  by then.
 - 2026-12-15 (#212): when another agent fails, you are notified as before
   and the taskmaster is woken too. Jacob may change it so that a failure
   goes to the taskmaster first, as a question does in #213. Ruled out, for
@@ -180,8 +180,9 @@ team.
   Restart, which would hold the issue up (decision 25).
 - 2026-12-16 (#219): the wait after the line is #212's five minutes through
   `silentSince`, counted only while the taskmaster is idle, and only an
-  accepted request ends it, as #212 and #213 do. Ruled out: a wait of its
-  own.
+  accepted request ends it, as #212 and #213 do. This follows the issue's
+  rule over its summary, "five minutes at the most". Ruled out: a wait of
+  its own.
 - 2026-12-16 (#219): the line is worded from the role at `after`, "signed
   off" alone when no approval counts. Ruled out: "librarian" written into
   it, since the decisions read a role's step, never its name.
@@ -196,5 +197,4 @@ team.
 
 ## Known debt
 
-Nothing yet. Its debt is on [[agent-session-state]] and
-[[team-agent-starts]].
+Nothing yet. Its debt is on [[agent-session-state]] and [[team-agent-starts]].

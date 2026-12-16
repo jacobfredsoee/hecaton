@@ -29,8 +29,8 @@ planned ([[led-teams]]).
 
 Side states, each of which needs you: `needs you` (a question that comes to
 you; in a led team only one the taskmaster passed on or could not take,
-[[questions]]), `permission prompt`, `round limit`, `checks limit`,
-`stuck`, `failed` and `stopped`. With a role at `before` on, the round
+[[questions]]), `permission prompt` (from the session list), `round limit`,
+`checks limit`, `stuck`, `failed` and `stopped`. With a role at `before` on, the round
 limit is a `planning` round instead (#207), which needs you only when its
 planner asks.
 
@@ -166,8 +166,9 @@ from the run after the merge, and does nothing while the session list has
 not loaded. When a step fails, such as a main checkout that cannot be
 switched, the team shows "Cleaning up after the merge failed: `<why>` Fix
 it, and the app tries again.", which needs you, and the next run tries
-again. A done team is listed under Done in the agents pane, with its
-stopped sessions. Its last status file is written, and the issue list is
+again. A done team is listed under Done in the agents pane, a group that
+starts collapsed ([`docs/design.md`](../design.md#16-the-window), section
+16), with its stopped sessions. Its last status file is written, and the issue list is
 fetched again ([[merging]]).
 
 ## Decisions
@@ -188,4 +189,9 @@ Nothing yet. The numbered decisions behind it are 6, 7, 8 and 19
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#349): the header comment of `src/main/pairs/decide.ts` points
+  only at [[queue]], though `decide` also stops and removes teams, step 1
+  on this page.
+- 2026-12-16 (#349): the header comments of `src/main/pairs/describe.ts` and
+  `src/main/pairs/rounds.ts`, re-wrapped to name this page, leave short
+  lines in the middle of a paragraph.

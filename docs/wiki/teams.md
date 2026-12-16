@@ -126,7 +126,8 @@ two clicks at once start one team.
   effort for it, with checkout `none`, so no slot and no branch: it reads
   the repo's own folder and changes no files. Its one agent is `planner-1`
   with a fresh token, and auto-merge is off. Its log starts with `started`,
-  and its brief is the role's brief for an issue (#205).
+  and its brief, the role's brief for an issue (#205), is written to
+  `briefs/` as any team agent's is ([[agent-start]]).
 - **Its session** is `hecaton-<project>-<number>-planner`
   ([[session-names]]), in the project's base folder, with the first prompt
   "Clarify issue `<key>` with the human. Your brief has the steps."

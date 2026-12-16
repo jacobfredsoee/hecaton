@@ -1,6 +1,6 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, and where a dated decision waits for a page not written yet.
+summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
 updated: 2026-12-16
 ---
 
@@ -71,6 +71,13 @@ by a librarian or by an earlier part, is filled in the same way: #268
 filled in [[asking-a-librarian]], which #332 added for #220. Either way,
 the part that writes a page takes the entries waiting for it on
 [[waiting-decisions]] (below).
+
+**A page split off another.** When a page the map names would pass 200
+lines, the part splits it by topic, as #221's rules say, and the dated
+decisions about the text that moves go with it, so each has one place:
+#269 split [[hand-offs]] off [[reconciler]], and [[led-teams]] off
+[[taskmaster]] with nine of its decisions. [[led-teams]] is at 200 lines,
+so the part that next adds to it, #273 or #276, trims or splits it first.
 
 **A list of what is not built** becomes issues, not a page, since the wiki
 describes the present. #267 did this with section 21. What of an item is
@@ -160,6 +167,12 @@ that page's Decisions as it stands, and takes it off the list.
   do not copy them.
 - A section's paragraph names are the bold words that open each paragraph, as
   they were on 2026-12-15. The map uses them to name a part.
+- A section two parts share is split at a named paragraph: section 11 at
+  "Requests (#208)", before it #269, from it on #270. Which part moves a
+  paragraph is settled only by where it sits in the design, so check a
+  pointer that names the part: [[agent-session-state]] named #269 for why
+  an unlisted session counts as gone, which sits under "Stuck (#88)", after
+  "Requests", so #270 moves it.
 - An issue can name the section a part moved from, even one written after
   the move: #290 asked to change decision 37 in `docs/design.md` after #263
   had moved it to [[decisions]]. The map at the top of the design says where
