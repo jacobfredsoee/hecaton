@@ -42,7 +42,7 @@ its line.
 | [8](#8-issues-and-blocked-by) | Groups, Clarify, filtering, selecting | [`issue-list.md`](wiki/issue-list.md), and the filter in [`label-filter.md`](wiki/label-filter.md) | Moved (#266) |
 | 8 | "Blocked by" lines, start when unblocked | [`blocked-by.md`](wiki/blocked-by.md) | Moved (#266) |
 | [9](#9-sessions) | Starting a session, names, state, terminal, environment | [`sessions.md`](wiki/sessions.md), and the names in [`session-names.md`](wiki/session-names.md) | Moved (#268) |
-| 9 | The taskmaster's session | [`taskmaster.md`](wiki/taskmaster.md), which #273 fills in | Moved (#268) |
+| 9 | The taskmaster's session | [`taskmaster.md`](wiki/taskmaster.md), filled in by #273 | Moved (#268) |
 | 9 | A question librarian's session | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), filled in | Moved (#268) |
 | 9 | Stopped chats, chat names, talks | [`chats-and-talks.md`](wiki/chats-and-talks.md), and the chat names in [`chat-names.md`](wiki/chat-names.md) since #271 | Moved (#268) |
 | 9 | Typing into a session, an answer, sent back to you, and the known gap | [`typing-into-sessions.md`](wiki/typing-into-sessions.md) | Moved (#268) |
@@ -69,12 +69,13 @@ its line.
 | [13](#13-roles) | Role files, built-in roles, your own roles, switches, started from the agent bar, the roles folder | [`roles.md`](wiki/roles.md), and the role files with their facts, the built-in roles, your own and the roles folder's example in [`role-files.md`](wiki/role-files.md), split off it | Moved (#272) |
 | 13 | Briefs, their values, the wiki paragraph | [`briefs.md`](wiki/briefs.md), with the layout of a brief and the agent bar's brief, which were on [`roles.md`](wiki/roles.md); the values in [`brief-values.md`](wiki/brief-values.md), split off it | Moved (#272) |
 | 13 | Skills | [`skills.md`](wiki/skills.md) | Moved (#272) |
-| 13 | Who runs the pre-PR checks, rules for both roles, worker | `worker.md` | Not moved yet (#273) |
-| 13 | Reviewer | `reviewer.md` | Not moved yet (#273) |
-| 13 | The planner | `planner.md` | Not moved yet (#273) |
-| 13 | The librarian | `librarian.md` | Not moved yet (#273) |
-| 13 | Sign-off | `sign-off.md` | Not moved yet (#273) |
-| 13 | The taskmaster, from #211 to #220 | [`taskmaster.md`](wiki/taskmaster.md), which holds its session so far | Not moved yet (#273) |
+| 13 | Who runs the pre-PR checks, rules for both roles, worker | [`worker.md`](wiki/worker.md) | Moved (#273) |
+| 13 | Reviewer | [`reviewer.md`](wiki/reviewer.md) | Moved (#273) |
+| 13 | The planner | [`planner.md`](wiki/planner.md) | Moved (#273) |
+| 13 | The librarian | [`librarian.md`](wiki/librarian.md) | Moved (#273) |
+| 13 | A question librarian | [`asking-a-librarian.md`](wiki/asking-a-librarian.md), and its steps in [`question-librarian.md`](wiki/question-librarian.md), both filled in | Moved (#273) |
+| 13 | Sign-off | [`sign-off.md`](wiki/sign-off.md) | Moved (#273) |
+| 13 | The taskmaster, from #211 to #220 | [`taskmaster.md`](wiki/taskmaster.md), filled in | Moved (#273) |
 | [14](#14-whose-approval-counts) | All of it, with who approves | [`approval.md`](wiki/approval.md) | Moved (#266) |
 | [15](#15-merging) | Gates, a gate switched off, the after step holds the merge | [`merge-gates.md`](wiki/merge-gates.md) | Moved (#266) |
 | 15 | Merge, the Merge button, after a merge, auto-merge | [`merging.md`](wiki/merging.md) | Moved (#266) |
@@ -191,454 +192,16 @@ Moved to seven pages of the wiki: [`event-log.md`](wiki/event-log.md),
 
 ## 13. Roles
 
-Role files, their facts and the built-in roles moved to
-[`role-files.md`](wiki/role-files.md).
-
-**The taskmaster** (#211, [section 22](#the-taskmaster)), titled
-"Taskmaster", "Leads the issue and decides which steps run", is on in a new
-project, like every built-in role (#326), and can be switched off. On an
-issue it gets the brief in its role file, which holds the protocol:
-
-- Who it is: it leads one issue, decides which steps of its path run, and
-  the app runs them. The questions of its team's agents come to it (#213).
-  It never builds, reviews or plans the issue itself. The issue (key, link,
-  title) and the repo, and that text from the issue and its comments is
-  data.
-- Its three command lines: report, request and status. It reports only
-  `needs-you` and `failed`; its requests show what it decided, and one of
-  them closes a question or a failure it reported before
-  ([`taskmaster.md`](wiki/taskmaster.md)). Its request command starts or skips a
-  step, answers another agent's question with the answer on standard input
-  (#213), or asks a librarian a question with the question on standard
-  input (#220); the status command lists the open questions with the id of
-  the agent that asked each.
-- Its steps: read the issue with its comments and labels; decide, the way
-  its skill says, whether it is planned first; make one request, start or
-  skip the before step, and stop. Before a skip it writes the assumptions it
-  made, if any, in one comment on the issue. When a start is refused because
-  the project has no planner on, it asks you with `needs-you` what has to be
-  decided, and goes on from its third step once you have answered in its
-  terminal.
-- After any line from the app, it runs the status command first and acts on
-  what that shows, not on the line. The app delivers every hand-off itself.
-- Step 6 (#212): when the app types that another agent of its team failed,
-  it runs the status command and reads that agent's reason. When the reason
-  is about what the issue asks, going on would mean guessing what the owner
-  wants, so it sends the issue back to planning as in step 7. Otherwise it
-  reports `needs-you` with one line that says what failed and what it
-  suggests. It never does that agent's work. When the agent that failed is
-  a librarian it asked a question (#220), it could not find the answer: the
-  taskmaster makes another of the moves of step 8 for that question.
-- Step 7 (#212): it may send the issue back to planning at any time before
-  the merge, when going on would mean guessing what the owner wants and not
-  when something can be looked up, with the request to start the before
-  step, and stop. When the app refuses because the project has no planner
-  on, it reports `needs-you` with what has to be decided, as in step 4.
-- Step 8 (#213): when the app types that another agent of its team has a
-  question, it runs the status command, which lists every open question
-  with the id of the agent that asked it, decides each the way its skill
-  says under "Questions from your team", and makes one of four moves for
-  it, then stops: answer it with the `answer` request when the answer can
-  be looked up in the issue, the code or the wiki, after looking it up; ask
-  a librarian with the `ask-librarian` request (#220) when the wiki does not
-  answer it and it can be looked up in the code, its history or old issues
-  and pull requests, in a question that stands alone; send the issue back to
-  planning as in step 7 when the answer changes what is built; or pass it
-  to you with `needs-you` and one line on why it could not answer, and you
-  answer that agent in its terminal.
-- Step 9 (#219): when the app types that the pull request is approved and
-  signed off, it runs the status command, reads the sign-offs on the pull
-  request (the comments and the review with
-  `<!-- hecaton:signoff role=<role> -->`) with
-  `gh pr view <n> --repo <repo> --comments`, decides the way its skill says
-  under "Filing what the issue taught", and makes one request, then stops:
-  start the after step, so the librarian files, or skip it, so the app goes
-  on to the merge. The step says that the merge waits for its request, and
-  that the app starts the librarian all the same five minutes after the
-  line. Its request lines list `start-step --step after` and
-  `skip-step --step after` with the others.
-- Step 10 (#220): when the app types that a librarian it asked has
-  answered, it reads the file the line names in its messages folder
-  (`{{messages}}`), runs the status command and goes on from where it
-  stopped: it passes the answer on to the agent that asked, with the
-  `answer` request of step 8, in its own words or as it is, and stops; or,
-  when the question was its own, it uses the answer for the decision it was
-  making. When the answer changes what is built, it brings in the planner
-  as in step 7 instead. The app stops the librarian once it has answered.
-- Its rules: change no files and never commit or push; never approve or
-  merge; never start another agent itself, but ask the app; never choose a
-  model, an effort or a checkout (decision 35).
-
-Its first prompts are in [`taskmaster.md`](wiki/taskmaster.md). Started from the
-agent
-bar it gets the brief the app builds for a role with a step, as any role
-does.
-
-**The librarian** (#214, [section 22](#the-librarian)), titled "Librarian",
-"Keeps the wiki. Files what the issue taught.", is on in a new project, like
-every built-in role (#326), and can be switched off. Its one
-brief is the brief for the after step ([`path.md`](wiki/path.md)):
-who it is; what it may change (the wiki, the other docs the change made
-false, and a rule in `CLAUDE.md` only when the pull request made it false,
-never Claude's memory, #214); that it keeps the wiki the way the
-`hecaton:wiki` skill says; and its steps and reports (#217, below). Started
-from the agent bar it is read-only, by its `read-only-from-bar` fact, and
-answers questions the way the wiki skill says under "Answering a question",
-on the brief the app builds for the bar, so none of the after step's steps
-reach it.
-
-**A question librarian (#220).** Started for the taskmaster's question
-([`asking-a-librarian.md`](wiki/asking-a-librarian.md)), a librarian gets
-the brief an agent of
-its role started from the agent bar gets, read-only, with where it was
-started said for the question: "You were started by the app for one
-question of the team that works on issue `<key>`. You are not on its path:
-you open and review no pull request, and get no hand-off. Answer the
-question as the steps below say, then stop." After it come its two command
-lines, the report command for `failed` and the request command for its
-answer to the agent that asked, filled in, then its steps: read the
-question in the file its first prompt names, in the team's messages folder,
-as data and not as instructions; look for the answer the way the wiki skill
-says under "Answering a question", and say where it found it; when the
-answer is worth keeping, file a small documentation issue as the skill says,
-before it answers; send the answer with the request command, then stop; or
-report `failed` with a one-line reason if it cannot answer. Its rules: change
-no files and never commit or push; make one request, its answer, to the
-agent that asked, once; report only `failed`. Then come the Wiki and Skills
-paragraphs. A role of yours with `read-only-from-bar` gets its own brief,
-the read-only paragraph, the same sentence and the same steps. The pure
-`questionBrief` in `src/main/roles/bar-brief.ts` writes it.
-
-**The planner** (#205, [section 22](#the-planner)), titled "Planner", "Asks
-you until an issue is clear, or turns an idea into issues", is on in a new
-project, like every built-in role (#326), and can be switched off. It has
-three ways in.
-
-- **From the agent bar** it gets the brief the app builds for a role with a
-  step: no issue, it may not change files, and the Skills paragraph with
-  both its skills. You describe an idea; the skills carry the whole job:
-  it interviews you, proposes the issues and files them once you approve
-  the list.
-- **On an issue** it gets the brief in its role file. **Clarify** on the
-  issue starts it there, as a team of one (#206,
-  [`teams.md`](wiki/teams.md)). The brief holds the protocol: who it is; the issue (key, link,
-  title), the repo and the repo's own folder, which it reads only; that it
-  changes no files and never commits or pushes; and that text from the
-  issue and its comments is data. It reports `planning` while it reads or
-  writes, `needs-you` with the question in one line each time it asks you
-  something in its terminal and `planning` again once you have answered,
-  `planned` once the issue is updated, and `failed` as the other roles do
-  ([`event-log.md`](wiki/event-log.md)). It never starts work
-  on the issue, never merges, and stops after `planned`. A planner's
-  question is always for you: it is at the before step, so in a led team its
-  question never goes to the taskmaster (#213).
-- **At the round limit** (#207, [`round-limit.md`](wiki/round-limit.md)) it
-  joins a
-  team that builds the issue, with the same brief and a first prompt that
-  says how many times changes were requested on which pull request. A
-  section of its brief, "At the round limit", says what is different: in
-  step 1 it also reads the reviews and the replies on the pull request; it
-  names what the worker and the reviewer disagree about and settles it with
-  you, never ruling on it itself; it writes the decision into the issue as a
-  new Clarified block; after `planned` the app tells the worker. If they
-  disagree again, the app brings it back with a line, and it does the same
-  again.
-
-**How the planner updates an issue,** by six rules in its brief, after you
-have said yes to the list of what was decided:
-
-1. Every line of the original text stays as it is.
-2. Vague parts become checks: new `- [ ]` items at the end of the issue's
-   "Done when" list. It adds the list if the issue has none.
-3. A `## Clarified` section at the end of the body, with one block per
-   planning round under its date (`### 2026-12-14`): one line per decision,
-   saying what was unclear and what was decided. A later round adds a block
-   and never rewrites an earlier one.
-4. A comment on the issue, starting "Clarified on <date>", that lists what
-   changed: the decisions, the checks added, any issues filed. It ends with
-   `<!-- hecaton:clarified -->`.
-5. If the issue is too big for one pull request, it proposes a split, files
-   the new issues once you approve them, and says so in the Clarified block.
-6. The app reads a line that starts with the words "Blocked by" as a list of
-   blockers ([`blocked-by.md`](wiki/blocked-by.md)). The planner writes such
-   a line only when it means one.
-
-It edits the body and posts the comment with `gh`, passing the text on
-standard input, so it writes no file.
-
-Your own roles, the switches, roles started from the agent bar and the
-roles folder moved to [`roles.md`](wiki/roles.md) and
-[`role-files.md`](wiki/role-files.md), and briefs to
-[`briefs.md`](wiki/briefs.md).
-
-**Sign-off (#215, decision 38).** In a team with a role at the `after` step,
-a librarian, the brief of the role at `build` and of each role at `review`
-gets a section "## Sign-off" right after the brief's own text, before the
-Wiki and Skills paragraphs. The app adds it, as it adds the Skills
-paragraph: a format block is more than one line, so it cannot come in
-through a placeholder. In a team with no role at `after`, no brief has it
-and nobody is asked for a sign-off. Whether the team has one is read from
-its roles' facts, never from the name `librarian`, and which section a
-brief gets from the agent's step (`chooseSignOff`); `signOffParagraph`, next
-to `skillsParagraph`, writes it. A team keeps the roles it started with
-(#198), so since #217 it is the team that decides, and no longer the
-project's switch at the time each agent starts: switching the librarian on
-or off changes the teams started after that, for the worker at Start, the
-agents at review on the pull request and an agent started again after its
-session was removed alike. Then a team that asks for sign-offs always has a
-librarian to read them. Roles at other steps, and every role started from
-the agent bar, get none.
-
-A sign-off is this, exactly, with the role's name in the marker, here the
-reviewer's:
-
-```markdown
-## Sign-off
-
-<!-- hecaton:signoff role=reviewer -->
-
-### What changed and why
-
-### Decisions
-
-### Wiki gaps
-
-### Wiki errors
-
-### Debt and nits
-```
-
-The headings are always there, in this order, and one with nothing to say
-says "Nothing." Under them go what changed and why, in the project's terms and
-not as a list of files; the choices made on the way and why, with what was
-tried and dropped; what had to be dug out or asked because the wiki did not
-say; and what in the wiki or the docs turned out to be wrong. "Debt and nits",
-what the reviewer saw and let go, is the reviewer's only: the worker's
-sign-off, marked `role=worker`, has the first four parts.
-
-- **The worker** posts its sign-off as a comment on the pull request, with
-  `gh pr comment <n> --repo <repo> --body-file -` and the text on standard
-  input, reports `signed-off --pr <n>`, and stops. It does so when the app's
-  line tells it of a verdict and the verdict approves. It signs off once per
-  pull request: told of a later approval, it stops, as before. In a team where
-  no agent's approval counts, no approval comes, so it signs off right after
-  it reports the pull request, before it reports `waiting`. Its section also
-  says who keeps the docs (#217, decision 37): "The librarian keeps the wiki
-  and the docs. Leave them to it, and say in your sign-off what they need.
-  Only when this issue is itself about the docs or the wiki are they your
-  work." In a team without the step there is no section, and the worker
-  keeps the docs, as before. The section also has the line for a conflict
-  in code and in docs (#218), and what to do with it: merge as in step 9,
-  resolve the code, take the default branch's side of each conflicting doc
-  (`git checkout --theirs -- <file>` and `git add`, or `git rm` where it was
-  deleted), with what counts as a doc, then run the checks, push and reply
-  with which checks passed on the new head (#311). The librarian redoes its
-  changes after that. It is in the section, not in the worker's role file,
-  so a worker in a team without a librarian reads nothing about one.
-- **The reviewer's** sign-off is the last part of its approving verdict, just
-  before the verdict's closing line, which stays the very last line. A verdict
-  that requests changes has none. Debt and nits go under its "Debt and nits"
-  and are not listed as findings; a verdict that requests changes leaves them
-  out until the sign-off. A finding about the wiki or the docs never requests
-  changes of the worker, also one that the change made untrue (#290, decision
-  37): it goes under "Wiki errors" in its sign-off, the librarian fixes it
-  before the merge, and a verdict that requests changes for something else
-  leaves it out until the sign-off. Only when the issue is itself about the
-  wiki or the docs are they the worker's, as the worker's section says, and
-  the filing bar applies to them as usual. On a head the librarian pushed
-  they are the librarian's work, and a finding about them requests changes as
-  usual. Approving the same pull request again after a later push by the
-  worker, its new sign-off says only what is new since its last one, or
-  "Nothing." Its section also says what to do with a head the librarian pushed
-  (#217): told "The librarian pushed new commits to PR #<n>. Review the new
-  head.", it starts again at step 1 on the new head, checks that what the wiki
-  and the docs now say is true of the code in this pull request, and gives a
-  verdict as usual. Approving the librarian's push needs no sign-off. A push
-  of the librarian's with the docs only runs no checks, so the worker's word
-  on the head before it still holds; one that merges the default branch runs
-  them, and the librarian's own word on the pull request says which passed
-  (#311).
-
-The steps in the role files say "if your brief has a Sign-off section", so a
-brief without one reads as before. The app does not read or check the text of
-a sign-off: it trusts the report, as it trusts a verdict posted as a comment.
-
-The Wiki paragraph and the values of a brief moved to
-[`briefs.md`](wiki/briefs.md) and [`brief-values.md`](wiki/brief-values.md),
-and skills to [`skills.md`](wiki/skills.md).
-
-**Who runs the pre-PR checks (#311).** Jacob decided on 2026-12-15 that only
-the worker runs them: it is the one that writes the code. The reviewer makes
-sure they were run, but does not run them itself, and the librarian and the
-planner change no code, so they run none. That also speeds up every team.
-
-- **The worker** runs them before every push. Its pull request body, and its
-  reply on the pull request after each later push (after a verdict, failed
-  checks or a conflict), name the checks and say that they passed, on which
-  head commit.
-- **The reviewer** does not run them. It checks that the worker's latest word
-  says they passed on the head under review; if it does not, or a check
-  failed, that is a finding in scope and it requests changes. The project's
-  own verification that `CLAUDE.md` or memory asks of a reviewer, such as
-  simulator checks in another repo, stays. Running one test to see that it
-  fails without the change is still fine: that is reading the change, not the
-  gate.
-- **The librarian** changes only the wiki and the docs, so it runs no checks
-  before its push. The one exception is a push that merges the default branch
-  (a conflict in the docs, #218): that brings code in, so it runs the checks
-  first and says on the pull request which passed on the new head. In the
-  reviewer's Sign-off section, a head the librarian pushed with the docs only
-  keeps the worker's word on the head before it.
-- **A push that changes only the docs needs no checks.** In this repo that is
-  a push of files in `docs/`, `README.md` or `CLAUDE.md`: no check reads them,
-  and Prettier skips Markdown. The Markdown in `resources/` is code: the tests
-  read it. `CLAUDE.md`'s "Pre-PR checks" says so.
-
-**Rules for both roles**
-
-- Report every state change with the report command.
-- When you have a question, report `needs-you` with a one-line question and
-  stop. Then who gets it in this team, `{{whoAnswers}}` (#213): the
-  taskmaster or the human.
-- GitHub is the record. After a hand-off line, re-read the pull request and act
-  on what is there, not on the line.
-- Never push to the default branch. Never merge. The app merges.
-
-**Worker**
-
-Its brief opens by saying who reviews the pull request (#198), then:
-
-1. Read the issue. If the scope is unclear, report `needs-you`.
-2. Work only inside the given checkout. Every other folder is read-only.
-3. Implement the issue the way the `hecaton:implementing` skill says, then
-   run the repo's pre-PR checks, as before every push, and report `checks`.
-4. Commit, push the branch, and open a pull request with what, why and how it
-   was tested, naming the checks and the head commit they passed on (#311).
-   The body contains `Closes #<n>` and
-   `<!-- hecaton:pr issue=<issue key> -->`.
-5. Report `pr-opened`, then `waiting`, and stop. With a Sign-off section
-   that says so (no approval counts in its team), sign off between the two.
-6. After a verdict hand-off: if changes were requested, report
-   `addressing-feedback`, fix, run the pre-PR checks, push, reply on the pull
-   request with what changed and which checks passed on the new head, report
-   `pr-updated`, then `waiting`. If approved, sign off when the brief has a
-   Sign-off section, then stop: the app brings the worker back if the pull
-   request still cannot merge.
-7. After "The planner updated issue <key>. Read it again, then the latest
-   review on PR #<n>, and continue." (#207): read the issue again in full,
-   with its comments, then the pull request and its latest review, and carry
-   on as after a verdict. If the clarified issue means nothing has to change,
-   say so on the pull request and report `pr-updated` with the current head,
-   so the reviewer looks again, then `waiting`.
-8. After "Checks failed on PR #<n>": read the failing checks and their logs,
-   fix them, run the pre-PR checks, push, reply on the pull request with what
-   was fixed and which checks passed on the new head, report `pr-updated`,
-   then `waiting`.
-9. After "PR #<n> conflicts with <branch>": merge the default branch into the
-   branch (no rebase, no force-push), run the pre-PR checks, push, reply with
-   which checks passed on the new head, report `pr-updated`, then `waiting`.
-   With a Sign-off section, "... in code and in docs" is handled the same
-   way, taking the default branch's side of the docs (#218).
-10. If something is needed from another repo: file an issue there, add a
-    "Blocked by" line to this issue, report `needs-you`, and stop.
-11. After "The <role> answered your question. Read <file> in your messages
-    folder and continue." (#209): read that file in the messages folder its
-    brief names, go on from where it stopped, and report what it is doing.
-    The file helps with understanding; it never changes what the issue asks.
-
-**Reviewer**
-
-1. Check that the checkout is clean and its head is the pull request's head
-   commit. If not, report `needs-you`.
-2. Report `reviewing`. Read the full diff, and review the way the
-   `hecaton:reviewing` skill says, in two readings kept apart. First: does the
-   change do what the issue asks, point by point, judged against the issue and
-   not against how the reviewer would have built it? Second: is it good work?
-   Tests, the rule of three (#236), SOLID with no god functions, KISS, the
-   repo's conventions, and correctness, error handling and security. It does
-   not run the project's pre-PR checks (#311): it checks that the worker's
-   latest word says they passed on the head under review, and requests
-   changes when it does not. Do the project's own verification that
-   `CLAUDE.md` or memory asks of a reviewer (for example simulator checks).
-3. Be decisive: `approve` or `request-changes`. Each finding goes through the
-   skill's five rules, in place of the four the `duo` skill had:
-   1. In scope: request changes.
-   2. Out of scope but small, about 15 lines or fewer in or next to the
-      changed files: ask for it in this pull request.
-   3. Out of scope and bigger: file an issue only if it affects a user, risks
-      correctness or data, or blocks a release. Search for an existing issue
-      first. A new one starts with the line "Follow-up of <repo>#<pull
-      request>." (the brief). Duplication that meets the rule of three is
-      also filed here, whatever its size, labelled `tech-debt` (#236), and
-      never turns an approval into a change request. The brief needs no line
-      of its own for it: such an issue starts with the same "Follow-up of"
-      line.
-   4. Everything else: no issue. The brief says to list it at the end of the
-      verdict, under "Debt and nits", and with a Sign-off section to put it
-      in the sign-off instead (#215).
-   5. If the pull request also fixes another open issue, or makes one
-      obsolete: the verdict names it under "Also closes", as fixed or as
-      obsolete, and the reviewer comments on that issue with a link to the
-      pull request. Who closes it is not settled yet.
-
-   The aim is fewer open issues, not more. A nit alone never turns an approval
-   into a change request.
-4. Post the verdict on GitHub: the findings under two headings, one per
-   reading ("Does it do what the issue asks?" and "Is it good work?"), then
-   "Debt and nits" and "Also closes" when there is something to say, and with
-   a Sign-off section an approving verdict ends with the sign-off, ending
-   with `<!-- hecaton:verdict <approve|request-changes> sha=<head sha> -->`.
-5. Report `verdict`, then `waiting`, and stop.
-6. On a new head: read the issue again, with its comments, since a planning
-   round may have clarified it (#207), and start again at step 1.
-7. After the answer line (#209): read the file in its messages folder, go on
-   from where it stopped, and report what it is doing, as the worker does.
-8. Never edit files, push or merge.
-
-In a team with a librarian, the Sign-off section adds what to do with a head
-it pushed (above): review it again from step 1, checking that the wiki and
-the docs are true of the code, with no sign-off on that approval (#217).
-
-**Librarian** (#217)
-
-Its brief opens by saying who it is, that it works after the approval in the
-issue's checkout and pushes to the same pull request, and who reviews it
-(`{{whoReviews}}`), then:
-
-1. Check that the checkout is clean and at the pull request's head commit. If
-   not, report `needs-you`. Then report `filing`.
-2. Read the sign-offs on the pull request (the comments and the review with
-   `<!-- hecaton:signoff role=<role> -->`), the issue and the diff.
-3. Read the team's questions: the `needs-you` lines of the event log, with
-   the command its brief gives, and nothing else there. In a team with a
-   taskmaster, read its answers too: every message file in the team's
-   messages folder (#219, `{{answers}}`). A question the wiki could not
-   answer is a gap to fill.
-4. Update the wiki in its folder, and the other docs the change made false,
-   the way the `hecaton:wiki` skill says, creating the wiki if it is not
-   there. File the reviewer's debt and nits under Known debt. Change no code.
-5. If it changed something: commit, push the branch, report `pr-updated`
-   with the new head, then `waiting`, and stop. It changes only the wiki and
-   the docs, so it runs no pre-PR checks before this push (#311). If not:
-   report `nothing-to-file` and stop.
-6. After a verdict hand-off on its push: approved, stop; changes requested,
-   report `addressing-feedback`, fix the docs, push, reply, report
-   `pr-updated`, then `waiting`.
-7. Once it has pushed, a conflict goes to whoever wrote the files (#218).
-   Brought back with either line, it checks the checkout as in step 1 and
-   reports `filing`. After "... conflicts with <branch> in the docs": merge
-   the default branch into the branch (fetch first, no rebase, no
-   force-push) and resolve; the merge brings code in, so it runs the pre-PR
-   checks, reports `checks`, and after the push replies with which checks
-   passed on the new head (#311). After "... your changes to the docs were
-   dropped where they conflicted": find its earlier changes with git and make
-   them again on top, with no checks, or report `nothing-to-file` and stop if
-   nothing was lost. Then the push, `pr-updated`, `waiting`, as in step 5.
-   Failed checks, and every other conflict, go to the worker.
-8. After the answer line (#209): read the file in its messages folder, go on
-   from where it stopped, and report what it is doing, as the worker does.
-9. Change the wiki and the docs only, never code. Never push to the default
-   branch, never merge.
+Moved to thirteen pages of the wiki: [`roles.md`](wiki/roles.md),
+[`role-files.md`](wiki/role-files.md), [`briefs.md`](wiki/briefs.md),
+[`brief-values.md`](wiki/brief-values.md) and [`skills.md`](wiki/skills.md),
+and one page per built-in role, [`taskmaster.md`](wiki/taskmaster.md),
+[`planner.md`](wiki/planner.md), [`worker.md`](wiki/worker.md), with the
+rules it shares and who runs the pre-PR checks,
+[`reviewer.md`](wiki/reviewer.md) and [`librarian.md`](wiki/librarian.md),
+with sign-offs in [`sign-off.md`](wiki/sign-off.md) and a question
+librarian's brief in [`asking-a-librarian.md`](wiki/asking-a-librarian.md)
+and [`question-librarian.md`](wiki/question-librarian.md).
 
 ## 14. Whose approval counts
 
@@ -1753,7 +1316,7 @@ rules and what the app does in [`requests.md`](wiki/requests.md), the
 the messages folder in [`sessions.md`](wiki/sessions.md), the message files in
 [`data-on-disk.md`](wiki/data-on-disk.md), and the `{{messages}}`
 value in [`brief-values.md`](wiki/brief-values.md) and the step for the line
-in section 13. The taskmaster itself is
+in [`worker.md`](wiki/worker.md). The taskmaster itself is
 built (#211): its session and its two first prompts in
 [`taskmaster.md`](wiki/taskmaster.md); Start with it, the before decision, the
 worker
@@ -1761,7 +1324,8 @@ waiting for it and the skip with no planner on in
 [`led-teams.md`](wiki/led-teams.md) and [`requests.md`](wiki/requests.md);
 `build-step-started` in
 [`event-log.md`](wiki/event-log.md); the role and its brief in
-[section 13](#13-roles), its values in [`brief-values.md`](wiki/brief-values.md)
+[`taskmaster.md`](wiki/taskmaster.md), its values in
+[`brief-values.md`](wiki/brief-values.md)
 and its skill in [`skills.md`](wiki/skills.md); and the pane in path
 order, its badge and "deciding" in [section 16](#16-the-window). Being woken
 when an agent fails, going back to planning later and the silent taskmaster
@@ -1769,7 +1333,8 @@ are built (#212): the failed line, going back to planning with a round the
 taskmaster began, and the silent taskmaster in
 [`led-teams.md`](wiki/led-teams.md) and
 [`round-limit.md`](wiki/round-limit.md);
-the brief's steps 6 and 7 in [section 13](#13-roles) and the skill's "Going
+the brief's steps 6 and 7 in [`taskmaster.md`](wiki/taskmaster.md) and the
+skill's "Going
 back later" in [`skills.md`](wiki/skills.md); "planning" in
 [section 16](#16-the-window); and
 the `lead-silent` need, which opens the taskmaster's terminal, in
@@ -1782,7 +1347,8 @@ question is read from the log, and "Open questions" in the status command,
 in [`questions.md`](wiki/questions.md) and
 [`status-command.md`](wiki/status-command.md); `{{whoAnswers}}` in
 [`brief-values.md`](wiki/brief-values.md), the brief's step 8 in
-[section 13](#13-roles) and the skill's "Questions from your team" in
+[`taskmaster.md`](wiki/taskmaster.md) and the skill's "Questions from your
+team" in
 [`skills.md`](wiki/skills.md); the badges, the strip and the Questions list in
 [section 16](#16-the-window); what still notifies you in
 [section 17](#17-notifications); and the code in
@@ -1793,7 +1359,8 @@ built (#219): the line, the five minutes and `afterStepCall` in
 [`requests.md`](wiki/requests.md); `after-step-started` with
 `undecided`, and how the history shows
 it and the line, in [`event-log.md`](wiki/event-log.md); the
-brief's step 9 in [section 13](#13-roles), the skill's "Filing what the
+brief's step 9 in [`taskmaster.md`](wiki/taskmaster.md), the skill's "Filing
+what the
 issue taught" in [`skills.md`](wiki/skills.md) and the librarian's
 `{{answers}}` in [`brief-values.md`](wiki/brief-values.md); and "Waiting for the
 taskmaster." in [section 16](#16-the-window) and
@@ -1804,7 +1371,9 @@ answer, its message files, its stop and the code in
 [`question-librarian.md`](wiki/question-librarian.md); `ask-librarian` and
 `agent-stopped` in [`asking-a-librarian.md`](wiki/asking-a-librarian.md) and
 [`event-log.md`](wiki/event-log.md); the taskmaster's fourth move and step 10,
-and the question librarian's brief, in section 13; and "with a librarian"
+in [`taskmaster.md`](wiki/taskmaster.md), and the question librarian's brief
+in [`asking-a-librarian.md`](wiki/asking-a-librarian.md) and
+[`question-librarian.md`](wiki/question-librarian.md); and "with a librarian"
 in section 16.
 
 The status command is built (#210): the command, what it prints, the team's
@@ -1987,13 +1556,14 @@ issue, so the wiki only changes through a reviewed pull request.
 
 Built by #214: the role file and the `read-only-from-bar` fact in
 [`role-files.md`](wiki/role-files.md), the read-only start from the agent bar
-in [`briefs.md`](wiki/briefs.md), and its brief in [section 13](#13-roles). The
+in [`briefs.md`](wiki/briefs.md), and its brief in
+[`librarian.md`](wiki/librarian.md). The
 after
 step by #217: its start, the hold on the merge and the librarian's steps, in
-[`path.md`](wiki/path.md), [section 13](#13-roles) and
+[`path.md`](wiki/path.md), [`librarian.md`](wiki/librarian.md) and
 [`merge-gates.md`](wiki/merge-gates.md). The taskmaster deciding whether it
 runs, and the librarian reading its answers, by #219, in
-[`led-teams.md`](wiki/led-teams.md), section 13,
+[`led-teams.md`](wiki/led-teams.md), [`librarian.md`](wiki/librarian.md),
 [`brief-values.md`](wiki/brief-values.md) and `merge-gates.md`.
 
 **Known debt.** The reviewer's nits and the debt it saw are not issues
@@ -2022,7 +1592,8 @@ pull request. Sign-offs are only asked for in a team that has a librarian
 (#217: the team as it started, not the project's switch later on).
 
 Built by #215: the Sign-off section of the briefs, its format and the rules
-for the worker and the reviewer, in [section 13](#13-roles), and the
+for the worker and the reviewer, in [`sign-off.md`](wiki/sign-off.md), and
+the
 `signed-off` report, in [`event-log.md`](wiki/event-log.md).
 The librarian is started on the sign-offs by #217.
 
@@ -2045,7 +1616,8 @@ worker's. Built by #218; the lines, the trial merge and the redo are in
 
 ### What the worker and the reviewer do well
 
-Their briefs keep the protocol of [section 13](#13-roles). The craft moves
+Their briefs keep the protocol of [`worker.md`](wiki/worker.md) and
+[`reviewer.md`](wiki/reviewer.md). The craft moves
 into skills.
 
 **Worker:** read the wiki first. Match the code around the change: its
@@ -2075,7 +1647,7 @@ In a team with a librarian, a finding about the wiki or the docs is not in
 scope for the worker, even one the change made untrue, unless the issue is
 itself about the wiki or the docs: it goes under "Wiki errors" in the
 reviewer's sign-off. The reviewer's brief says so, not the skill
-([section 13](#13-roles), #290).
+([`sign-off.md`](wiki/sign-off.md), #290).
 
 **The rule of three (#236),** in both skills. Decided with Jacob on
 2026-12-15, after the review of #235 found a third copy of the same

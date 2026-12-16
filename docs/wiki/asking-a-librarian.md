@@ -21,10 +21,9 @@ This page is the ask, its rules and the answer. How the app knows a
 question librarian from the log, keeps it off the path, stops it and
 restarts it is on [[question-librarian]]. Where the questions stand
 meanwhile is on [[questions]] and [[question-wait]], and the request
-command itself on [[request-command]]. In [`docs/design.md`](../design.md)
-until their parts move: the taskmaster's steps 8 and 10 and the question
-librarian's brief in section 13 (#273), and the Questions list in
-section 16 (#275).
+command itself on [[request-command]]. The taskmaster's steps 8 and 10 are
+on [[taskmaster]], and the role on [[librarian]]. The Questions list is in
+section 16 of [`docs/design.md`](../design.md#16-the-window) until #275.
 
 ## Where the code is
 
@@ -114,8 +113,12 @@ refused: "Could not ask a librarian: `<why>`."
 gets from the agent bar ([[briefs]]), read-only: for a role with a step,
 `builtTemplate` with `STARTED_FOR_QUESTION` in place of the sentence about
 the bar; for a role of yours, its own brief, the read-only paragraph and
-that sentence. `QUESTION_STEPS` follows, then the Wiki paragraph, with each
-repo's wiki in its own folder, and the Skills paragraph. Its values are the
+that sentence: "You were started by the app for one question of the team
+that works on issue `<key>`. You are not on its path: you open and review no
+pull request, and get no hand-off. Answer the question as the steps below
+say, then stop." `QUESTION_STEPS` follows, its commands, steps and rules
+([[question-librarian]]), then the Wiki paragraph, with each repo's wiki in
+its own folder, and the Skills paragraph. Its values are the
 project's three, the title and description, `{{issue}}`, `{{messages}}`,
 `{{file}}`, `{{askedBy}}`, `{{askedByRole}}`, `{{report}}` and
 `{{request}}`.

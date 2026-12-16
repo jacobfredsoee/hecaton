@@ -105,9 +105,8 @@ list, so it is decided at once.
    session that is busy or on a permission prompt, once, and recorded. For
    a stopped session the team shows "A hand-off is waiting".
 3. The agent reads the file, goes on and reports what it is doing, as its
-   brief says (section 13 of
-   [`docs/design.md`](../design.md#13-roles) until #273 moves it). That
-   report closes its question.
+   brief says ([[worker]], [[reviewer]], [[librarian]]). That report closes
+   its question.
 
 Once the answer's line is delivered, the asker's badge is idle, no longer
 "asked the taskmaster" or "needs you", until it reports again. Its question

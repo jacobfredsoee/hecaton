@@ -82,9 +82,9 @@ effort:
 
 The librarian alone has `read-only-from-bar: true`. Which of them make up an
 issue's team, and when the planner joins, is on [[teams]]. Each is on in a
-new project, the worker always ([[roles]]). Their briefs and steps are in
-section 13 of [`docs/design.md`](../design.md#13-roles) until #273 moves
-them. Two built-in files with one name: the second is invalid.
+new project, the worker always ([[roles]]). Their briefs and steps are on
+[[taskmaster]], [[planner]], [[worker]], [[reviewer]] and [[librarian]].
+Two built-in files with one name: the second is invalid.
 
 **Your own roles** are role files in `roles/` in the app's data folder.
 `loadRoles` reads them after the built-in ones, and `betaRuleBroken` keeps

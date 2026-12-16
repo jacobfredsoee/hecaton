@@ -57,9 +57,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - **Who runs the pre-PR checks (#311):** the worker, which says on the pull
   request which passed on which head commit, for the reviewer to check. The
   librarian runs them only before a push that merges `main`. The rule is in
-  [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks), and each role's steps in
-  [`docs/design.md`](../design.md#13-roles), section 13, until #273 moves
-  them.
+  [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks), and who runs them, with
+  each role's part, on [[worker]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
   files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),

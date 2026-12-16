@@ -32,7 +32,7 @@ and the part adds its row to the map, even when an earlier part already put
 its facts there: #271 gave "A question passed on" a row naming [[questions]].
 When that page is one the map gives a later part, the part writes it with
 only what moves now, and the later part fills it in, not over: #268 wrote
-[[taskmaster]] with only the taskmaster's session, which #273 fills in, and
+[[taskmaster]] with only the taskmaster's session, which #273 filled in, and
 the map's rows for both parts name it. A page that is already there, made by
 a librarian or by an earlier part, is filled in the same way: #268 filled in
 [[asking-a-librarian]], which #332 added for #220, and #270 moved "A question
@@ -55,7 +55,7 @@ nine of its decisions; #271 [[request-command]] off [[requests]], and
 on other pages to what moved follow it too ([[repointing-citations]]). A
 page already past 200 lines that a part only cites, with no line added, is
 left as it is (#270), and whoever next adds to it trims or splits it first:
-[[led-teams]] (198 lines) by #273 or #276, [[event-log]] (199), and those
+[[led-teams]] (198 lines) by #276, [[event-log]] (199), and those
 under Known debt.
 
 **A list of what is not built** becomes issues, not a page, since the wiki

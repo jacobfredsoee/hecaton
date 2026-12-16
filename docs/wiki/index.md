@@ -51,14 +51,14 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, how a verdict finds the agent that pushed, and how each is delivered once.
 - [[path]]: the steps an issue goes through, and for now the after step, in which the librarian files what the issue taught before the merge.
 - [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
-- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself.
+- [[taskmaster]]: the built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself.
 - [[requests]]: how the taskmaster asks the app to start, bring back or skip a step, the rules that refuse a request in order with their reasons, what the app does with one it accepts, and how each is answered once.
 - [[answers]]: how the taskmaster answers another agent's question with an `answer` request, its text on standard input, the rules that refuse an answer, the message file the app saves and the line that points the agent at it.
 - [[round-limit]]: how the rounds of requested changes are counted, what happens at the round limit, the planning round that brings the planner in, and how a planning round the taskmaster began differs.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
 - [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
-- [[question-librarian]]: a question librarian once it runs: how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
+- [[question-librarian]]: a question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 - [[fixes-and-conflicts]]: how the app brings an agent back when a pull request cannot merge, when a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, with the trial merge, the docs redo and its hold.
 - [[stuck]]: when a running team counts as stuck, the other reasons a running team needs you, and Restart of a stopped or gone session.
@@ -73,6 +73,11 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[briefs]]: what a brief holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
 - [[brief-values]]: the values filled into a brief: each built-in role's, the sentences that stand in for a condition, the messages folder, the request and status commands, and your own roles' three.
 - [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
+- [[planner]]: the built-in role at the before step: from the agent bar, on an issue from Clarify or the taskmaster's request, and at the round limit, its brief and reports, and the six rules by which it updates an issue.
+- [[worker]]: the built-in role at the build step: its brief and its eleven steps, the rules it shares with the reviewer and the librarian, and who runs the pre-PR checks.
+- [[reviewer]]: the built-in role at the review step: its brief and its steps, the five rules that decide what each finding becomes, and how its verdict is posted.
+- [[librarian]]: the built-in role at the after step that keeps the wiki: what it may change, its steps when it files what an issue taught, and how it is read-only from the agent bar and for a question.
+- [[sign-off]]: what the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section, its exact format, what each role does with it, and what the app reads of it.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
 - [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
