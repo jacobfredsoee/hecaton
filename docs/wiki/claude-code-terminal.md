@@ -1,7 +1,7 @@
 ---
 title: Claude Code in a terminal
-summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, Shift+Enter, `/theme` and the colour queries.
-updated: 2026-12-15
+summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -46,6 +46,21 @@ pane (xterm.js 6, node-pty):
   with a backslash before Enter. (2.1.332, 2026-12-11, #5)
 - Resizing the window reflows the screen correctly. (2.1.332, 2026-12-11, #5)
 - The mouse wheel scrolls back through earlier output. (2.1.332, 2026-12-11, #5)
+
+**The screen of `claude attach`**, which is how the app shows every session,
+with a `hecaton-probe-` session attached in a pseudo-terminal of 120 x 40, then
+stopped and removed:
+
+- `claude attach <id>` switches to the alternate screen (`ESC [?1049h`), turns
+  on mouse reports (`?1000h`, `?1002h`, `?1003h` and `?1006h`) and turns on
+  bracketed paste (`?2004h`). (2.1.345, 2026-12-16, #327)
+- So a session's terminal shows Claude Code's own full-screen view. The
+  alternate screen has no scrollback, so xterm draws no scrollbar, and the
+  mouse wheel goes to Claude Code, which scrolls its own view. (2.1.345,
+  2026-12-16, #327)
+
+So the terminal pane's scrollbar only matters for output outside the alternate
+screen (design section 16).
 
 **Typing into a background session**
 
@@ -113,6 +128,8 @@ Nothing yet.
   that is hard to read.
 - `/theme`'s Auto reads the terminal's colours in an interactive `claude`, but
   not through `claude attach`, which is how the app shows its sessions.
+- A session's terminal has no scrollbar. That comes from Claude Code, which
+  draws on the alternate screen (above), not from a change in the app.
 
 ## Known debt
 

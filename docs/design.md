@@ -3073,6 +3073,14 @@ scrollbar works again when it is shown.
   scroll. It has no public way to do it, so `syncScrollbar` in
   `terminals/registry.ts` reaches into xterm, and does nothing if that changes.
   The e2e test `scrollbar.spec.ts` would then fail.
+- This scrollbar only matters for output outside the alternate screen, such as
+  a development terminal's. `claude attach` draws on the alternate screen,
+  which has no scrollback, and takes the mouse wheel
+  ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)). So a session's
+  terminal has no scrollbar, and the wheel scrolls Claude Code's own view.
+- The chat in `scrollbar.spec.ts` runs the fake `claude`, whose `attach`
+  prints plain lines and never switches screens, so it has a scrollbar that a
+  real session's terminal does not.
 
 **Shift+Enter starts a new line (#147).** In every terminal in the app,
 Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
