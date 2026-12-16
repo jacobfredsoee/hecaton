@@ -65,8 +65,11 @@ helpers, which the unit tests use too, are in `test/helpers/`
   the switch before it saves writes the steps inline; one that does not yet
   is under Known debt.
 - **A spec that plays a team or a chat** writes the fake `claude`'s script
-  with `script`, and reads back what happened with `requests` and `typedByRole`
-  ([[fake-agents]]).
+  with `script`. A spec that plays a team reads back what happened with
+  `requests` and `typedByRole` ([[fake-agents]]). A chat runs no request,
+  and `typedByRole` would give its `...-chat-<n>` the role `<n>`, so
+  `e2e/chat-name.spec.ts` reads the chat's name from the window and the
+  app's data.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -144,6 +147,7 @@ helpers, which the unit tests use too, are in `test/helpers/`
   spec.
 - 2026-12-16 (#350): `e2e/flow.spec.ts` declares its own `SHA1` and `SHA2`,
   with the values `e2e/fix-setup.ts` exports, and
-  `src/main/pairs/team.test.ts` declares the same two in eight tests. They are
+  `src/main/pairs/team.test.ts` declares `SHA1` in eight `describe` blocks
+  and `SHA2` in five of them. They are
   arbitrary fake heads that need not change together, as `flow.spec.ts`
   builds its own `gh` rules, not copied logic, so they were let go.

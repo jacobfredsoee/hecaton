@@ -90,10 +90,11 @@ does, and most specs in which something needs you do not yet
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).
 
-**The fake `claude` plays the agents** of a team, or a chat, from a script
-the spec writes with `script`, with the real report and request commands from each
-session's brief. A spec reads back what each request printed with
-`requests`, and what the app typed into which role with `typedByRole`. How
+**The fake `claude` plays the agents** of a team from a script the spec
+writes with `script`, with the real report and request commands from each
+session's brief, and a chat with the chat-name command from its own. A spec
+that plays a team reads back what each request printed with `requests`,
+and what the app typed into which role with `typedByRole`. How
 the fake reads the script, and the record it keeps of each request, are on
 [[fake-agents]].
 

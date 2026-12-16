@@ -42,9 +42,10 @@ that role starts (`on: 'start'`), or when a line containing its `on` text is
 typed into one. A session's role is the last word of its name, after the
 dashes, once a `-q<n>` at the end is taken off (#220): `...-worker` plays
 `worker`, and a question librarian's `...-librarian-q1` plays `librarian`.
-A chat's `...-chat-<n>` plays `chat`, and its step can have it name itself
-with `chatName`, which the fake passes to the real chat-name command from
-its brief before the step's reports (#144). Steps that match the
+A chat's `...-chat-<n>` plays `chat`: its step names it with `chatName`,
+which the fake passes to the real chat-name command from its brief (#144),
+and does nothing else, since a chat's brief has no report or request
+command (Known debt). Steps that match the
 same typed text run in order, the first not yet run first, so a role can act
 differently on the same line the second time. The steps that ran are kept in
 `claude-script-done.json`.
@@ -147,9 +148,14 @@ the call:
 
 ## Known debt
 
-- 2026-12-16 (#350): with one `Step` for every role, the type lets a team
-  step carry `chatName` and a chat's step carry `requests`, which no spec
-  does. Harmless: the fake runs either.
+- 2026-12-16 (#350): `Step` is looser than what the fake can run. With one
+  `Step` for every role, the type lets a team step carry `chatName` and a
+  chat's step carry reports or `requests`, which no spec writes. The fake
+  would fail such a step with `No command like ... in <brief>`
+  (`commandFromBrief` in `test/fakes/fake-program.cjs`), because the
+  session's brief lacks the command: only a chat's brief (`chatBrief` in
+  `src/main/sessions/chat-names.ts`) has the chat-name command, and it has
+  no report or request command.
 - 2026-12-16 (#338): `typed()` is paired with the session's full name, not
   its role, in four places: `typedByApp` (below), and inline polls in
   `e2e/sign-off.spec.ts` and `e2e/review.spec.ts`. A plain pick of two
