@@ -79,14 +79,7 @@ export async function addProject(
   await expect(
     page.getByRole('tablist', { name: 'Projects' }).getByRole('tab', { selected: true })
   ).toHaveAttribute('title', realpathSync(folder))
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  const roles = settings.getByRole('group', { name: 'Roles' })
-  for (const name of ['Taskmaster', 'Planner', 'Librarian']) {
-    await roles.getByRole('switch', { name }).uncheck()
-  }
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
+  await switchRolesOff(page, 'Taskmaster', 'Planner', 'Librarian')
 }
 
 /**
@@ -98,6 +91,19 @@ export async function switchRolesOn(page: Page, ...roles: string[]): Promise<voi
   const settings = page.getByRole('dialog', { name: 'Project settings' })
   const group = settings.getByRole('group', { name: 'Roles' })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).check()
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await expect(settings).toHaveCount(0)
+}
+
+/**
+ * Switches each role named, by its title, off in the selected project's
+ * settings, and saves (#326).
+ */
+export async function switchRolesOff(page: Page, ...roles: string[]): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: 'Project settings' })
+  const group = settings.getByRole('group', { name: 'Roles' })
+  for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).uncheck()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings).toHaveCount(0)
 }
