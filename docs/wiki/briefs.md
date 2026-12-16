@@ -92,15 +92,15 @@ looks for `index.md` in the wiki folder ([[project-settings]]) of each repo
 of the project (`wikiIndexPaths`): for the repo of the agent's issue in the
 team's checkout, the copy the agent works in; for the other repos, and for
 an agent with no checkout, in the repo's own folder. Where it finds one
-(`findWikiIndexes`, with the service's `fileExists`), the brief gets:
+(`findWikiIndexes`, with the service's `fileExists`), the brief gets this,
+shown here as an indented code block, so that a search for `^## ` finds
+only the six headings of this page:
 
-```
-## Wiki
+    ## Wiki
 
-This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.
+    This project keeps what it knows in a wiki. Read the index first and open the pages you need, before you search the code or ask.
 
-- fredsoe-io/app: `/code/app/.claude/worktrees/hecaton-1/docs/wiki/index.md`
-```
+    - fredsoe-io/app: `/code/app/.claude/worktrees/hecaton-1/docs/wiki/index.md`
 
 with one line per index found, in the project's order. Where it finds none,
 the brief says nothing about a wiki. The paths come from the project's
@@ -113,12 +113,10 @@ paragraph. Every brief of a role takes its list from it: a team's agent at
 its start and when started again, with the project's skills as they are
 then, and an agent from the agent bar.
 
-```
-## Skills
+    ## Skills
 
-This role uses these Claude Code skills: `hecaton:implementing`.
-Load each of them with the Skill tool before you start, and follow them where they apply.
-```
+    This role uses these Claude Code skills: `hecaton:implementing`.
+    Load each of them with the Skill tool before you start, and follow them where they apply.
 
 Each name is in backticks, and a skill's name allows no backtick, space or
 line break (`SKILL_NAME`), so none can break out of the paragraph. A saved

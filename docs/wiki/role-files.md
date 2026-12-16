@@ -59,8 +59,8 @@ You are the reviewer for {{issue}} ...
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | The effort it runs at (#103), overridden the same way. Left out: your Claude Code default. |
 
 - `name`, `title`, `description`, `edits-files` and `approval-counts` are
-  required. A list is `[a, b]`, or one `- item` a line under the fact; a
-  value may be quoted; a line that starts with `#` is a note.
+  required. A list is `[a, b]`, or one indented `- item` a line under the
+  fact; a value may be quoted; a line that starts with `#` is a note.
 - An unknown fact, a fact given twice, or a value it does not allow makes
   the file invalid, with the reason, so a typo is caught: `worker.md: "step"
   must be lead, before, build, review or after, not "biuld".`
@@ -123,6 +123,9 @@ facts, so `ensureExample` replaces one whose hash is in `EARLIER_EXAMPLES`.
 
 ## Gotchas
 
+- A list item must be indented, such as `  - hecaton:wiki`. `parseRoleFile`
+  reads a line that starts with `-` as a fact, so an item at column 0 makes
+  the file invalid: `Line 9: write each fact as "name: value".`
 - A role of yours whose brief uses a placeholder the agent bar does not
   fill in loads, but cannot start ([[brief-values]]).
 

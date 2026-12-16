@@ -11,8 +11,8 @@ decision 40, see [[decisions]]): how to build, review, plan, keep a wiki or
 lead an issue well. The app ships the skills of its built-in roles in
 `resources/skills/` and loads them into its own sessions with a role, and
 nowhere else. A role names the skills it uses in its `skills` fact
-([[role-files]]), a project can give a role more ([[project-settings]]), and the
-brief ends with a paragraph that tells the session to load them
+([[role-files]]), a project can give a role more ([[project-settings]]), and
+the brief ends with a paragraph that tells the session to load them
 ([[briefs]]).
 
 ## Where the code is
