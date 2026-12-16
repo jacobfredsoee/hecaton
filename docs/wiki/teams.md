@@ -79,7 +79,13 @@ counts are the same: the reviewer.
 
 **A team with no reviewer (#198).** In a project with the reviewer switched
 off, an issue's team is the worker alone from Start to merge, with the
-librarian after it when that is on.
+librarian after it when that is on. Once its pull request is reported it is
+"waiting to merge", then "ready to merge" once its gates are open, or
+"merging" with auto-merge on (`describePair`, `mergeStage`):
+
+```
+(queued) -> start -> implementing -> waiting to merge -> ready to merge -> merged -> cleaned up
+```
 
 - Start starts the worker, and the agents pane shows one agent under the
   issue.
