@@ -125,9 +125,9 @@ and of a merged one until it is cleaned up, with `followEventLog`: it reads
 what is there, then each line appended, on a file watch and a look every
 500 ms in case the file system gives no notice. It reads a line only once it
 is whole, and keeps the bytes of one not finished yet. A file that shrinks is
-read again from the start. Lines are checked against the team's record as it
-is now, so an agent added while the team runs, such as a planner brought in
-at the round limit, is known.
+read again from the start (see Known debt). Lines are checked against the
+team's record as it is now, so an agent added while the team runs, such as a
+planner brought in at the round limit, is known.
 
 **A question passed on (#213).** The taskmaster passes questions on with the
 `needs-you` it already has, with no flag that names one. Where each question
@@ -192,3 +192,8 @@ token-bound report gives decision 13 ([[decisions]]).
   string comparison of the ISO times would say the same without locale
   collation. Every time has one format, so the order is right today, and the
   change was left out because it changes behaviour.
+- 2026-12-16 (#354): when a log gets shorter, `followEventLog` in
+  `src/main/events/log.ts` reads it again from the start, but
+  `PairEventFollower` in `src/main/pairs/events.ts` adds what it reads to the
+  events it already holds, so each is counted twice. Only a log cut by hand
+  gets shorter.

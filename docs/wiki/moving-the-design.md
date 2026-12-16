@@ -62,20 +62,20 @@ should look (#274, #275). The part that moves that section repoints them,
 and the search above finds them.
 
 **A page the map gives a later part.** A paragraph the map does not name,
-such as one an issue added after 2026-12-15, goes to the page of its topic.
+such as one an issue added after 2026-12-15, goes to the page of its topic,
+and the part adds its row to the map, even when an earlier part already put
+its facts there: #271 gave "A question passed on" a row naming [[questions]].
 When that page is one the map gives a later part, the part writes it with
 only what moves now, and the later part fills it in, not over: #268 wrote
 [[taskmaster]] with only the taskmaster's session, which #273 fills in, and
-the map's rows for both parts name it. A page that is already there, made
-by a librarian or by an earlier part, is filled in the same way: #268
-filled in [[asking-a-librarian]], which #332 added for #220, and #270
-moved there "A question for a librarian", a paragraph with no row in the
-map, and added its row. A fact an earlier part put on a page of another
+the map's rows for both parts name it. A page that is already there, made by
+a librarian or by an earlier part, is filled in the same way: #268 filled in
+[[asking-a-librarian]], which #332 added for #220, and #270 moved "A question
+for a librarian" there. A fact an earlier part put on a page of another
 topic moves to the page of its topic with the part that writes it, and
 leaves a line that links it: #270 moved "When a fix is due" off
-[[hand-offs]] onto [[fixes-and-conflicts]]. Either way, the part that
-writes a page takes the entries waiting for it on [[waiting-decisions]]
-(below).
+[[hand-offs]] onto [[fixes-and-conflicts]]. Either way, the part that writes
+a page takes the entries waiting for it on [[waiting-decisions]] (below).
 
 **A page split off another.** When a page the map names would pass 200 lines,
 the part splits it by topic, as #221's rules say, and the dated decisions

@@ -46,9 +46,9 @@ hecaton-report <type> [--pr <n>] [--sha <sha>] [--verdict approve|request-change
                --log <path> --agent <id> --role <role> --token <token>
 ```
 
-**How it is run.** It is built to `out/cli/report.cjs`. The app runs it, and
-writes it into a brief, the way `ReportRuntime` says: `node <script>` in
-development, and in a packaged app
+**How it is run.** It is built to `out/cli/report.cjs`. An agent runs it; the
+app only writes its command line into the brief, the way `ReportRuntime`
+says: `node <script>` in development, and in a packaged app
 `ELECTRON_RUN_AS_NODE=1 <the app's binary> <script>`, the app's own binary in
 Node mode. That needs a real file, so `out/cli/` is unpacked from the app's
 archive. `reportCommandLine` quotes each value for a shell when it needs it,

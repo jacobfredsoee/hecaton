@@ -122,4 +122,6 @@ one decision 6, which makes the app the controller ([[decisions]]).
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#354): the opening comment of `src/cli/request.ts` names
+  starting or skipping a step and an answer (#209), but not `ask-librarian`
+  (#220).

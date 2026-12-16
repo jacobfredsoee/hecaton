@@ -96,9 +96,10 @@ Events (the latest 40 of 52, oldest first)
 - Before a pull request it prints `Pull request: none yet`, and before the
   gates are read `Gates: not read yet`. A gate the project has off is not
   printed, and the after step that holds the merge (#217) is one more closed
-  row.
+  row. With every gate off and no such hold it prints `Gates: none`.
 - It prints the latest 40 events (`STATUS_EVENTS`), and every event with
-  `--all`. The app's own events show as `app`.
+  `--all`; with none yet, `Events: none yet`. The app's own events show as
+  `app`.
 - When the file of a team that still runs, up to its clean-up after a
   merge (`statusRuns`), is more than two minutes old, it adds `This is old.
   The app may not be running.` under the time. A team that has ended keeps
