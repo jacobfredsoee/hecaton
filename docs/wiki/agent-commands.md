@@ -22,12 +22,10 @@ These are the agent commands ([[glossary]]):
   stands, from the team's status file ([[status-command]]);
 - the chat-name command, `hecaton-chat-name` (#144): a chat names itself.
 
-What each one does, its flags and the lines it writes are in section 12 of
-[`docs/design.md`](../design.md#12-event-log-and-the-report-command) until
-#271 moves it here. The rules by which the app accepts or refuses a request,
-in order with their reasons, are on [[requests]], [[answers]] and
-[[asking-a-librarian]], and are decided by `decideRequests` in
-`src/main/pairs/requests.ts`.
+What each one does, its flags and what it writes are on [[report-command]],
+[[request-command]], [[status-command]] and [[chat-names]], and the log on
+[[event-log]]. The rules by which the app accepts or refuses a request are
+on [[requests]], [[answers]] and [[asking-a-librarian]].
 
 The status line command, `statusline.cjs`, is built with
 them but is not an agent command: Claude Code runs it, see

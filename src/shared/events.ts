@@ -1,6 +1,6 @@
-// The event log: design section 12. The report command, the request command
-// (#208) and the app's reader share these definitions, so a line a command
-// accepts is one the app reads.
+// The event log: docs/wiki/event-log.md. The report command, the request
+// command (#208) and the app's reader share these definitions, so a line a
+// command accepts is one the app reads.
 
 /** Events agents report with `hecaton-report`. */
 export const AGENT_EVENT_TYPES = [
@@ -120,10 +120,10 @@ export const REQUIRED_FIELDS: Record<AgentEventType, readonly ReportField[]> = {
 }
 
 /**
- * Event types only a role at one step may report (design section 12): a
- * verdict from a role at review (#198), that an issue is planned from a role
- * at before (#205), and the after step's own two (#217) from a role at after.
- * The rule reads the agent's step, never its role's name.
+ * Event types only a role at one step may report (docs/wiki/event-log.md): a
+ * verdict from a role at review (#198), that an issue is planned from a role at
+ * before (#205), and the after step's own two (#217) from a role at after. The
+ * rule reads the agent's step, never its role's name.
  */
 export const ONLY_AT_STEP: Readonly<
   Partial<Record<AgentEventType, 'review' | 'before' | 'after'>>
@@ -136,7 +136,7 @@ export const ONLY_AT_STEP: Readonly<
 
 /**
  * Event types only the agent that reported the pull request may report: its
- * sign-off (design section 12, #215).
+ * sign-off (docs/wiki/event-log.md, #215).
  */
 export const PR_REPORTER_EVENT_TYPES: readonly AgentEventType[] = ['signed-off']
 

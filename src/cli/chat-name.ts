@@ -1,7 +1,7 @@
-// hecaton-chat-name: a chat names itself from what it is about (#144, design
-// section 12). It writes the name to the chat's own name file, which the app
-// reads, and exits. On a mistake it says what to fix, exits non-zero and
-// writes nothing. It never creates folders.
+// hecaton-chat-name: a chat names itself from what it is about (#144,
+// docs/wiki/chat-names.md). It writes the name to the chat's own name file,
+// which the app reads, and exits. On a mistake it says what to fix, exits
+// non-zero and writes nothing. It never creates folders.
 
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { CHAT_NAME_USAGE, parseChatNameArgs } from './chat-name-args'

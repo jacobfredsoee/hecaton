@@ -1,10 +1,10 @@
-// hecaton-status: an agent reads where its issue stands (#210, design section
-// 12). It reads the team's status file, which the app writes, and prints it
-// as plain text with how old it is. It only reads: it writes and creates
-// nothing, starts no program, asks GitHub nothing and needs no token, so it
-// works whether or not the app is running. On a mistake it says what to fix
-// and exits non-zero. Built to `status.cjs`, which is not `statusline.cjs`,
-// the status line command.
+// hecaton-status: an agent reads where its issue stands (#210,
+// docs/wiki/status-command.md). It reads the team's status file, which the app
+// writes, and prints it as plain text with how old it is. It only reads: it
+// writes and creates nothing, starts no program, asks GitHub nothing and needs
+// no token, so it works whether or not the app is running. On a mistake it says
+// what to fix and exits non-zero. Built to `status.cjs`, which is not
+// `statusline.cjs`, the status line command.
 
 import { readFileSync } from 'node:fs'
 import { formatTeamStatus, parseTeamStatus } from '../shared/team-status'

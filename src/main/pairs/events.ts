@@ -1,5 +1,5 @@
 // Follows the event log of every running pair, so the window can show where
-// each stands (design section 12).
+// each stands (docs/wiki/event-log.md).
 
 import { followEventLog, type TeamAgents, type TeamEvent } from '../events/log'
 import type { AppPaths } from '../platform/paths'

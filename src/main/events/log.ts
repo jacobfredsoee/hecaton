@@ -1,6 +1,6 @@
-// Reading, following and writing a team's event log: design section 12. One
-// log per team; every agent in the team writes to it with the report command,
-// and the app writes its own events.
+// Reading, following and writing a team's event log: docs/wiki/event-log.md.
+// One log per team; every agent in the team writes to it with the report
+// command, and the app writes its own events.
 
 import { open, stat } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'

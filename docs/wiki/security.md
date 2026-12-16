@@ -106,7 +106,7 @@ guards against mistakes and is not a secret ([[data-on-disk]]).
 **A chat's own name (#144)** is text from an agent, which the chat-name
 command writes to the chat's name file. The app reads it as data: one line,
 trimmed, at most 60 characters, by the rules for a name from **Rename**
-([[chats-and-talks]]). It shows the name as text, and it never reaches a
+([[chat-names]]). It shows the name as text, and it never reaches a
 shell or `claude`.
 
 ## Decisions

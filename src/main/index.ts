@@ -185,7 +185,7 @@ void app.whenReady().then(async () => {
   const roleAgentStore = new RoleAgentStore(paths.agentsDir)
 
   // The report command agents run: plain node in development, the app's own
-  // binary in Node mode when packaged (design section 12).
+  // binary in Node mode when packaged (docs/wiki/report-command.md).
   const reportScript = join(app.getAppPath(), 'out', 'cli', 'report.cjs')
   const reportRuntime: ReportRuntime = app.isPackaged
     ? {

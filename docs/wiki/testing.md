@@ -144,7 +144,7 @@ Nothing yet.
   The `PairService` tests set `now` to a fake clock on 2026-12-11 (`clock` in
   `src/main/pairs/service.test.ts`), so an agent line a test writes with that
   clock sorts before every app line, the app's answer to a request among
-  them ([[data-on-disk]], the order of an event log). A test that needs an
+  them ([[event-log]], the order of the lines). A test that needs an
   agent line after the app's answer sets the clock past now first, such as
   `clock = Date.now() + 1000` (#211, #220).
 - **A Mac that sleeps stalls the checks.** In a background session the Mac

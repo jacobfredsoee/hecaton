@@ -1,6 +1,7 @@
-// hecaton-report: agents record what they are doing (design section 12). It
-// appends one JSON line to the team's event log and exits. On a mistake it
-// says what to fix, exits non-zero and writes nothing. It never creates folders.
+// hecaton-report: agents record what they are doing
+// (docs/wiki/report-command.md). It appends one JSON line to the team's event
+// log and exits. On a mistake it says what to fix, exits non-zero and writes
+// nothing. It never creates folders.
 
 import { closeSync, constants, openSync, writeSync } from 'node:fs'
 import { folderExists, parseOrExit } from './command'
