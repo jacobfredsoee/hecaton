@@ -132,7 +132,7 @@ gets in `decideTeam`.
   typed and never on a command line: the first prompt names the file, and
   `askedLine` takes only a file name that matches `MESSAGE_FILE_NAME`.
 - The fake `claude` reads `...-librarian-q1` as the role `librarian`
-  ([[end-to-end-tests]]).
+  ([[fake-agents]]).
 
 ## Known debt
 

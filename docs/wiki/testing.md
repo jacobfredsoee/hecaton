@@ -75,7 +75,7 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   test to read. A call no rule matches prints its arguments and exits 99, so
   a test that forgot a rule fails loudly. With no rule the fake `claude`
   also keeps background sessions, as Claude Code does, and can play a team's
-  agents from a script ([[end-to-end-tests]]).
+  agents from a script ([[fake-agents]]).
 - **A test file that runs many git commands**, such as
   `test/version.test.ts`, opts into the `git` tag with a
   `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
