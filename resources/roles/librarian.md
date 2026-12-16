@@ -84,7 +84,7 @@ If it fails, it says what to fix. Fix it and run it again.
    {{questionsCommand}}
    ```
 
-   A question the wiki could not answer is a gap to fill.
+   {{answers}} A question the wiki could not answer is a gap to fill.
 
 4. Update the wiki in `{{wikiFolder}}`, and the other docs the change made
    false, the way the `hecaton:wiki` skill says. If there is no wiki there

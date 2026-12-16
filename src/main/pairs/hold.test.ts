@@ -22,7 +22,12 @@ function delivered(to: string, conflict?: string): TeamEvent {
   return { kind: 'app', line: (conflict ? { ...line, conflict } : line) as never }
 }
 
-const agent = (id: string, step: Step | null) => ({ id, role: id.split('-')[0] ?? '', step })
+const agent = (id: string, step: Step | null, sessionId: string | null = null) => ({
+  id,
+  role: id.split('-')[0] ?? '',
+  step,
+  sessionId
+})
 // Made-up names: the hold reads the step, never the role's name.
 const team = [agent('otter-1', 'build'), agent('owl-1', 'review'), agent('heron-1', 'after')]
 const WAITING = { role: 'heron', reason: 'Waiting for the heron.' }
@@ -110,5 +115,50 @@ describe('mergeHold after a conflict in code and in docs (#218)', () => {
     const both = delivered('otter-1', 'both')
     expect(mergeHold(team, [...filed(), both, late])).toBeNull()
     expect(mergeHold(team, [...filed(), late, both])).toEqual(WAITING)
+  })
+})
+
+describe('mergeHold in a led team (#219)', () => {
+  // Made-up names again: the lead is found by its step.
+  const led = [agent('falcon-1', 'lead', 'f1'), ...team]
+  const FOR_LEAD = { role: 'falcon', reason: 'Waiting for the falcon.' }
+  /** The app's answer to a request of the lead. */
+  function answer(type: string, fields: Record<string, unknown>): TeamEvent {
+    clock += 1
+    const time = new Date(clock * 1000).toISOString()
+    return { kind: 'app', line: { time, by: 'app', type, request: 'r', ...fields } as never }
+  }
+  const skipped = answer('request-done', { step: 'after', outcome: 'skipped' })
+
+  it('waits for the lead until it decides, while no agent at after was started', () => {
+    expect(mergeHold(led, [])).toEqual(FOR_LEAD)
+    expect(
+      mergeHold(led, [report('otter-1', 'pr-opened'), report('otter-1', 'signed-off')])
+    ).toEqual(FOR_LEAD)
+  })
+
+  it('lets go once the app carried out its skip of the after step', () => {
+    expect(mergeHold(led, [skipped])).toBeNull()
+    // A refusal, or a skip of another step, decides nothing about it.
+    expect(mergeHold(led, [answer('request-refused', { reason: 'No.' })])).toEqual(FOR_LEAD)
+    expect(
+      mergeHold(led, [answer('request-done', { step: 'before', outcome: 'skipped' })])
+    ).toEqual(FOR_LEAD)
+  })
+
+  it('waits for the agent at after once it is started, as in a team with no lead', () => {
+    const filing = [
+      agent('falcon-1', 'lead', 'f1'),
+      ...team.slice(0, 2),
+      agent('heron-1', 'after', 'h1')
+    ]
+    expect(mergeHold(filing, [])).toEqual(WAITING)
+    expect(mergeHold(filing, [report('heron-1', 'nothing-to-file')])).toBeNull()
+    // Started after a skip, it is waited for all the same.
+    expect(mergeHold(filing, [skipped])).toEqual(WAITING)
+  })
+
+  it('holds nothing in a led team with no agent at after', () => {
+    expect(mergeHold(led.slice(0, 3), [])).toBeNull()
   })
 })

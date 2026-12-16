@@ -44,6 +44,8 @@ it: `Done: <what the app did>` or `Refused: <why>`.
 ```sh
 {{request}} start-step --step before
 {{request}} skip-step --step before
+{{request}} start-step --step after
+{{request}} skip-step --step after
 {{request}} answer --to <agent id> <<'EOF'
 <your answer>
 EOF
@@ -155,6 +157,34 @@ the pull request, the gates and the events so far. It changes nothing. Add
      ```sh
      {{report}} needs-you --question "<why you could not answer>"
      ```
+
+9. When the pull request is approved and signed off, the app types this
+   line to you, with its number: "PR #<n> is approved and signed off. Run
+   the status command and decide whether the librarian runs." In a team
+   where nobody approves, it says only "signed off". Run the status command,
+   then read the sign-offs on the pull request, the comments and the review
+   that hold the marker `<!-- hecaton:signoff role=<role> -->`:
+   `gh pr view <n> --repo {{repo}} --comments`. Decide the way the
+   `hecaton:leading-an-issue` skill says under "Filing what the issue
+   taught", and make one request, then stop:
+
+   - **The librarian runs:** a part of a sign-off says something, or a
+     sign-off is missing. The app starts the librarian, which files what the
+     issue taught in the wiki and the docs before the merge.
+
+     ```sh
+     {{request}} start-step --step after
+     ```
+
+   - **Nothing to file:** every part of every sign-off says "Nothing." The
+     app goes on to the merge.
+
+     ```sh
+     {{request}} skip-step --step after
+     ```
+
+   The merge waits for your request. If you have not made one five minutes
+   after the line, the app starts the librarian all the same.
 
 ## Rules
 

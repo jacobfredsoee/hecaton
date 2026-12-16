@@ -5,11 +5,11 @@
 // failed with the reason. Each run then moves every running team on, as
 // decideTeam() says: starting the agents at the review step once the pull
 // request is confirmed, the agents at the after step once it is approved and
-// signed off (#217), and delivering hand-offs, with the trial merge that says
-// who a conflict goes to (#218). Last, queued pairs start
-// while there are free places (#100), and pairs waiting for their blockers
-// move on, or leave the queue, as those blockers close or lose their pair
-// (#117). A team that clarifies its issue (#206) is one planner with no
+// signed off (#217), unless the team's lead decides about them (#219), and
+// delivering hand-offs, with the trial merge that says who a conflict goes to
+// (#218). Last, queued pairs start while there are free places (#100), and
+// pairs waiting for their blockers move on, or leave the queue, as those
+// blockers close or lose their pair (#117). A team that clarifies its issue (#206) is one planner with no
 // checkout: it starts at once, and ends when its planner reports `planned`.
 // At the round limit, a team that builds brings its planner in for a planning
 // round (#207), when the project has a role at the before step on. A team's
@@ -2078,12 +2078,14 @@ export class PairService {
   /**
    * What the app itself knows that can change a gate: the agents' reports (not
    * the app's own events), the issue's blockers and the project's gate
-   * switches (#197). When it changes, the gates are gathered again at once.
+   * switches (#197), and the after step's hold, which a skip the app carried
+   * out lets go (#219). When it changes, the gates are gathered again at once.
    */
   private gateInputs(projectId: string, record: PairRecord, state: TeamState): string {
     const reports = state.events.filter((event) => event.kind === 'agent').length
     const blockers = this.options.issues(projectId).get(record.issueKey)?.blockers ?? null
-    return JSON.stringify([reports, blockers, state.gateSwitches])
+    const hold = mergeHold(state.agents, state.events)
+    return JSON.stringify([reports, blockers, state.gateSwitches, hold])
   }
 
   /** Reads what the gates need from GitHub and works them out. `fresh` reads the pipeline again too. */
@@ -2548,14 +2550,16 @@ export class PairService {
   /**
    * Starts the agents at the after step (#217), in the team's checkout, to
    * file what the issue taught in its approved, signed-off pull request, each
-   * with `startFromBrief`.
+   * with `startFromBrief`. Started because the lead of a led team did not
+   * decide whether it runs (#219), its event names that lead's role, so the
+   * timeline says so.
    */
   private async startAfterStep(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     record: PairRecord,
     store: PairStore,
-    start: { agentIds: string[]; pr: number },
+    start: NonNullable<TeamDecision['after']>,
     state: TeamState
   ): Promise<void> {
     const log = this.options.paths.eventLog(projectId, record.id)
@@ -2579,7 +2583,11 @@ export class PairService {
         librarianKickoff(record.issueKey, start.pr, approved)
       )
       if ('refused' in started) throw new Error(started.refused)
-      await appendAppEvent(log, 'after-step-started', { agent: agent.id, pr: start.pr })
+      await appendAppEvent(log, 'after-step-started', {
+        agent: agent.id,
+        pr: start.pr,
+        ...(start.undecided ? { undecided: start.undecided, role: agent.role } : {})
+      })
       this.options.onChange(projectId)
     }
   }
