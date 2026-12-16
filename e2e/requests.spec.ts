@@ -5,9 +5,10 @@
 // prints. The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
+import { requests } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -23,16 +24,6 @@ interface Step {
 
 function script(scenario: FakeScenario, steps: Step[]): void {
   writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
-}
-
-/** What each request the fake agents ran printed, and its exit code. */
-function requests(scenario: FakeScenario): { args: string[]; status: number; stdout: string }[] {
-  const file = join(scenario.dir, 'claude-requests.jsonl')
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
 }
 
 test('a worker that asks to start the before step is refused: only the role that leads the issue can', async () => {

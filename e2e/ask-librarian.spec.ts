@@ -8,10 +8,10 @@
 // The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, script, SHA1 } from './fix-setup'
+import { github, requests, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -34,16 +34,6 @@ function typedByApp(scenario: FakeScenario, yours: string[]): [string, string][]
     .typed()
     .filter(({ line }) => !yours.includes(line))
     .map(({ name, line }) => [name, line])
-}
-
-/** What each request the fake agents ran printed, and its exit code. */
-function requests(scenario: FakeScenario): { args: string[]; status: number; stdout: string }[] {
-  const file = join(scenario.dir, 'claude-requests.jsonl')
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
 }
 
 test('the taskmaster asks a librarian, which answers it in a message file and is stopped', async () => {

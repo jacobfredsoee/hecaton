@@ -11,10 +11,10 @@
 // request command from the taskmaster's brief; the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, SHA1, typedByRole } from './fix-setup'
+import { github, requests, SHA1, typedByRole } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -32,17 +32,13 @@ function script(scenario: FakeScenario, steps: Step[]): void {
   writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
 }
 
-/** What each request the fake agents ran printed, and its exit code. */
-function requests(scenario: FakeScenario): { args: string[]; status: number; stdout: string }[] {
-  const file = join(scenario.dir, 'claude-requests.jsonl')
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const { args, status, stdout } = JSON.parse(line)
-      return { args, status, stdout }
-    })
+/**
+ * What each request the fake agents ran printed, and its exit code, as the
+ * tests here compare them: without the session that ran it and its standard
+ * error.
+ */
+function printed(scenario: FakeScenario): { args: string[]; status: number; stdout: string }[] {
+  return requests(scenario).map(({ args, status, stdout }) => ({ args, status, stdout }))
 }
 
 /** The roles of the team's block, from the top. */
@@ -111,7 +107,7 @@ test('the taskmaster skips planning: the strip says deciding until it does, then
     await page.keyboard.type('Go ahead')
     await page.keyboard.press('Enter')
     await expect
-      .poll(() => requests(scenario), SLOW)
+      .poll(() => printed(scenario), SLOW)
       .toEqual([
         {
           args: ['skip-step', '--step', 'before'],
@@ -181,7 +177,7 @@ test('the taskmaster plans first: the planner settles it with you, then the work
     const strip = teamStrip(page)
     await expect(strip.getByRole('alert')).toHaveText(`Planner asks: ${QUESTION}`, SLOW)
     await expect
-      .poll(() => requests(scenario), SLOW)
+      .poll(() => printed(scenario), SLOW)
       .toEqual([
         {
           args: ['start-step', '--step', 'before'],
@@ -401,7 +397,7 @@ test('the taskmaster skips the after step: Merge waits for it, then the pull req
     await page.keyboard.type('Nothing to file')
     await page.keyboard.press('Enter')
     await expect
-      .poll(() => requests(scenario).at(-1), SLOW)
+      .poll(() => printed(scenario).at(-1), SLOW)
       .toEqual({
         args: ['skip-step', '--step', 'after'],
         status: 0,
@@ -458,7 +454,7 @@ test('the taskmaster starts the after step: the librarian files, and the pull re
     const librarian = team.getByRole('button', { name: /^Librarian/ })
     await expect(librarian).toBeVisible(SLOW)
     await expect
-      .poll(() => requests(scenario).at(-1), SLOW)
+      .poll(() => printed(scenario).at(-1), SLOW)
       .toEqual({
         args: ['start-step', '--step', 'after'],
         status: 0,
