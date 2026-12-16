@@ -1,15 +1,7 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
 import type { KeepAwakeView } from '../../shared/keep-awake'
 import { CommandError } from '../platform/exec'
 import type { AwakeExit, AwakeProcess } from '../platform/keep-awake'
@@ -46,8 +38,14 @@ class FakeAwake implements AwakeProcess {
   }
 }
 
+let dir: { path: string; cleanup(): void }
+beforeEach(() => {
+  dir = tempFolder('hecaton-awake-')
+})
+afterEach(() => dir.cleanup())
+
 function tempFile(): string {
-  return join(mkdtempSync(join(tmpdir(), 'hecaton-awake-')), 'keep-awake.json')
+  return join(dir.path, 'keep-awake.json')
 }
 
 function setup(options: Partial<KeepAwakeOptions> & { file?: string } = {}) {

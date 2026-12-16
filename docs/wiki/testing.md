@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main from your own failure.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main from your own failure.
 updated: 2026-12-16
 ---
 
@@ -16,9 +16,11 @@ updated: 2026-12-16
   fakes: see [[end-to-end-tests]].
 
 Unit and integration tests run with Vitest. **No test calls the real
-`claude` or `gh`**, so tests need no login, no network and no tokens. There
-is no CI on GitHub (#158): the pre-PR checks in
-[`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks) are the only gate, and the CI
+`claude` or `gh`**, so tests need no login, no network and no tokens.
+**Every temporary folder a test makes is removed**, passed or failed: each
+run gets a temp folder of its own, and a run that leaves a folder behind
+fails ([[test-folders]]). There is no CI on GitHub (#158): the pre-PR checks
+in [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks) are the only gate, and the CI
 workflow runs them on Linux only when started by hand.
 
 What only the real Claude Code can show is checked by hand once, and written
@@ -38,7 +40,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   runs `test/fakes/fake-program.cjs`, whose top says what they answer.
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
-- `vitest.config.mts`: which files are tests, and the `git` tag.
+- `vitest.config.mts`: which files are tests, the `git` tag, and the global
+  setup.
+- `test/global-setup.ts`: the global setup of both runs, Vitest's and
+  Playwright's, which removes the run's temporary folders and fails a run
+  that left one ([[test-folders]]).
 - `e2e/`: the Playwright tests ([[end-to-end-tests]]). The helpers that only
   they share are in `e2e/` too, most of them in `e2e/pair-setup.ts`, the rest
   in `launch.ts`, `fix-setup.ts` and `colours.ts`. The specs take the fakes
@@ -121,9 +127,10 @@ Nothing yet.
   only with a change to "Pre-PR checks" in `CLAUDE.md`.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
-  end-to-end test fail. A change to `e2e/`, `test/helpers/` or `test/fakes/`
-  can: the specs import `test/helpers/fakes.ts` and `test/helpers/git.ts`,
-  and run the programs in `test/fakes/bin/`.
+  end-to-end test fail. A change to `e2e/`, `test/helpers/`, `test/fakes/` or
+  `test/global-setup.ts` can: the specs import `test/helpers/fakes.ts` and
+  `test/helpers/git.ts`, run the programs in `test/fakes/bin/`, and run under
+  the global setup.
 - **The app stamps its own log lines with the real time.** `appendAppEvent`
   in `src/main/events/log.ts` takes `new Date()` unless a caller passes a
   clock, and `PairService` passes its `now` only for `planning-started`. Its

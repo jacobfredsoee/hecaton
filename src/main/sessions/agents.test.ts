@@ -1609,6 +1609,12 @@ You plan for {{project}}.
       )
       await vi.waitFor(() => expect(service.view('app').agents[0]?.pendingChange).toBeNull())
       service.stop()
+      // The restarted chat's model is written, so no write comes after the folder is removed (#333).
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).chats
+        ).toMatchObject([{ model: 'opus' }])
+      )
     } finally {
       folder.cleanup()
     }
@@ -2720,6 +2726,15 @@ describe('Done (#150)', () => {
         { kind: 'pair', pairId: 'pair-2' }
       ])
       expect(Object.fromEntries(store.stopTimes('app'))).toEqual({ [one]: 2_000, [two]: 3_000 })
+      // Written to agents/app.json, so no write comes after the folder is removed (#333).
+      await vi.waitFor(() =>
+        expect(
+          JSON.parse(readFileSync(join(folder.path, 'agents', 'app.json'), 'utf8')).stopped
+        ).toEqual([
+          { sessionId: one, at: 2_000 },
+          { sessionId: two, at: 3_000 }
+        ])
+      )
     } finally {
       folder.cleanup()
     }

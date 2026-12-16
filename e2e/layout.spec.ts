@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tempFolder } from '../test/helpers/git'
 import { launchApp, PROJECT_ROOT } from './launch'
 import { boxOf } from './pair-setup'
 
@@ -102,7 +103,9 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
 })
 
 test('the handles move with the keyboard, and the widths survive a restart', async () => {
-  const first = await launchApp()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
+  const first = await launchApp({ userDataDir: data.path })
   const { userDataDir } = first
   try {
     const agentsHandle = first.page.getByRole('separator', { name: 'Resize the agents pane' })
@@ -144,5 +147,6 @@ test('the handles move with the keyboard, and the widths survive a restart', asy
     await expect.poll(() => storedWidths(userDataDir)).toEqual({ agents: 240, issues: 352 })
   } finally {
     await second.app.close()
+    data.cleanup()
   }
 })

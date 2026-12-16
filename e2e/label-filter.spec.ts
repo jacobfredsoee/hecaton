@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import { addProject, item, setup } from './pair-setup'
 
@@ -53,8 +54,10 @@ function activeFilter(page: Page) {
 
 test('hides and narrows by label, counts what is shown, clears, and keeps the filter across a restart', async () => {
   const { base, work, scenario } = labelledSetup()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     let page = first.page
     await addProject(first.app, page, work)
 
@@ -146,6 +149,7 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 

@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, the variables for tests, how the fake `claude` plays the agents, which spec covers what, and where the helpers the specs share are.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, which spec covers what, and where the helpers the specs share are.
 updated: 2026-12-16
 ---
 
@@ -15,9 +15,11 @@ a project to a cleaned-up merge.
 
 ## Where the code is
 
-- `playwright.config.ts`: three workers, and the tests of one file in order.
+- `playwright.config.ts`: three workers, the tests of one file in order, and
+  the global setup in `test/global-setup.ts` ([[test-folders]]).
   `npm run e2e` builds the app first, then runs them.
-- `e2e/launch.ts`: `launchApp`, which every test starts the app through.
+- `e2e/launch.ts`: `launchApp`, which every test starts the app through, and
+  which removes what it made once the app closes.
 - `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
   pair tests. The repo names GitHub as its origin but fetches from a local
   bare repository, so the app runs real git with no network. The file also
@@ -44,13 +46,22 @@ a project to a cleaned-up merge.
 ## How it works
 
 **A launch.** `launchApp` starts the built app with a new, empty data folder
-of its own, which a test can pass to the next launch to restart the same
-app, and a fake scenario of its own. It sets `SHELL` to the fake login
-shell: your real shell config would put folders such as `/opt/homebrew/bin`
-ahead of the fakes and let a test reach the real `gh` or `claude`. The fakes
-always come first on the `PATH`, even for a test that asked for none. It
-sets `colorScheme: null`, since Playwright would make every page light on its
-own: the app decides, as it does outside tests.
+of its own and a fake scenario of its own. It removes both once the app has
+closed, on the app's `close` event, and also when the launch itself throws.
+That holds for a failed test too: Playwright closes an app a test left open,
+and the event fires. A data folder or scenario a test passes in is the
+test's to remove. So a test that restarts the app on the same data makes its
+own data folder with `tempFolder('hecaton-e2e-')`, passes it as
+`userDataDir` to each launch, and removes it in its last `finally`, as
+`e2e/layout.spec.ts` does. How the other temporary folders of a run are
+removed is on [[test-folders]].
+
+`launchApp` sets `SHELL` to the fake login shell: your real shell config
+would put folders such as `/opt/homebrew/bin` ahead of the fakes and let a
+test reach the real `gh` or `claude`. The fakes always come first on the
+`PATH`, even for a test that asked for none. It sets `colorScheme: null`,
+since Playwright would make every page light on its own: the app decides, as
+it does outside tests.
 
 **Three files at a time (#161).** Every launch has its own data folder and
 its own fakes' folder, and the app opens no port, so files can run side by
@@ -142,6 +153,13 @@ How the window should look, which these specs check, is in
   one worker. Ruled out: spreading one file's tests over workers
   (`fullyParallel`), which broke the files that share one app, and more than
   three workers, since several teams run the suite on one Mac at once.
+- 2026-12-16 (#333): `launchApp` removes the data folder and the scenario it
+  made on the app's `close` event, so no spec has to remember it, and a test
+  that restarts the app owns its data folder. Ruled out: a Playwright
+  fixture, which would have meant changing the `test` import of 61 specs;
+  removing the folder at the end of the test from inside `launch.ts`, which
+  Playwright has no hook for; and `launchApp` keeping its folder for a later
+  launch, which `close` cannot know about.
 
 ## Gotchas
 

@@ -1,6 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
@@ -38,6 +37,8 @@ const issues = JSON.stringify([
 
 test('changes settings, keeps them across a restart, and hides a label in the issue list', async () => {
   const base = tempFolder('hecaton-settings-')
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   const scenario = createFakeScenario({
     gh: [
       { argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'], stdout: issues },
@@ -49,7 +50,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
       origin: 'https://github.com/fredsoe-io/app.git',
       originHead: 'main'
     })
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     await addProject(first.app, first.page, base.path)
     const ready = first.page.getByRole('region', { name: 'Ready' })
     await expect(ready).toContainText('Do it later')
@@ -113,6 +114,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
@@ -136,7 +138,8 @@ test('adds more skills to a role, refuses a name with a space next to its field,
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ]
   })
-  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const data = tempFolder('hecaton-e2e-')
+  const userDataDir = data.path
   mkdirSync(join(userDataDir, 'roles'))
   writeFileSync(join(userDataDir, 'roles', 'researcher.md'), researcher)
   const openSettings = async (page: Page) => {
@@ -208,5 +211,6 @@ test('adds more skills to a role, refuses a name with a space next to its field,
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })

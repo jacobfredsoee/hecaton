@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { AGENT_TYPES, ROLE_CHOICE_EMPTY, ROLE_STARTS_ON } from '../src/shared/agent-types'
 import { EMBLEMS } from '../src/shared/emblems'
@@ -117,6 +116,8 @@ test('starts a chat with one click, on the model and effort chosen under the ico
   test.setTimeout(90_000)
   const base = tempFolder('hecaton-bar-')
   const scenario = createFakeScenario()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   // What Claude Code pipes to the status line. The fake names the model and
   // the effort it was started with, as Claude Code does, and this otherwise.
   writeFileSync(
@@ -124,7 +125,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
   )
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     const { app, page } = first
     const bar = agentBar(page)
     const icon = bar.getByRole('button', { name: 'Generalist' })
@@ -332,6 +333,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
@@ -463,13 +465,15 @@ test('shows Worker and Reviewer after Generalist in a new project, and starts on
   const one = tempFolder('hecaton-bar-roles-')
   const two = tempFolder('hecaton-bar-other-')
   const scenario = createFakeScenario()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
   // A status line, so an agent's model line confirms what it runs.
   writeFileSync(
     join(scenario.dir, 'claude-statusline.json'),
     JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
   )
   try {
-    const first = await launchApp({ scenario })
+    const first = await launchApp({ scenario, userDataDir: data.path })
     const { app, page, userDataDir } = first
     const bar = agentBar(page)
     // No project: Generalist alone, disabled.
@@ -586,6 +590,7 @@ test('shows Worker and Reviewer after Generalist in a new project, and starts on
     one.cleanup()
     two.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
@@ -594,7 +599,8 @@ test('shows a role of yours while it is switched on, with its letter, and starts
   const base = tempFolder('hecaton-bar-yours-')
   const scenario = createFakeScenario()
   // Your roles folder, in the test's own data folder.
-  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const data = tempFolder('hecaton-e2e-')
+  const userDataDir = data.path
   const rolesDir = join(userDataDir, 'roles')
   mkdirSync(rolesDir)
   writeFileSync(join(rolesDir, 'triage.md'), roleFile('triage', 'triage desk'))
@@ -648,6 +654,7 @@ test('shows a role of yours while it is switched on, with its letter, and starts
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })
 
@@ -655,7 +662,8 @@ test('fits six icons at the smallest width, and scrolls more sideways with the t
   test.setTimeout(90_000)
   const base = tempFolder('hecaton-bar-wide-')
   const scenario = createFakeScenario()
-  const userDataDir = mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
+  const data = tempFolder('hecaton-e2e-')
+  const userDataDir = data.path
   const rolesDir = join(userDataDir, 'roles')
   mkdirSync(rolesDir)
   const yours = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
@@ -738,5 +746,6 @@ test('fits six icons at the smallest width, and scrolls more sideways with the t
   } finally {
     base.cleanup()
     scenario.cleanup()
+    data.cleanup()
   }
 })

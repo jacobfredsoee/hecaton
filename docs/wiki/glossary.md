@@ -42,6 +42,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Approval that counts | A role whose file says `approval-counts: true`. The Approved gate reads the verdicts of the agents of such a role. Built in, only the reviewer has it. See [[approval]]. |
 | Approvers | The agents of a team whose role's approval counts, or for a team not started yet, the roles it would start whose approval counts. What `whoApproves` takes as a number. |
 | Who approves | `nobody`, `team` or `you`: the answer of `whoApproves`, and the type `Approver`. See [[approval]]. |
+| Test folder | A temporary folder a test makes, whose name starts with `hecaton-`, such as `hecaton-e2e-XXXXXX`. Every one is removed, passed or failed, and a run that leaves one fails. See [[test-folders]]. |
+| Run folder | The temp folder of its own that a test run, `npm run test` or `npm run e2e`, gets as `TMPDIR`: `hecaton-run-XXXXXX`, removed when the run ends. See [[test-folders]]. |
 | Pre-PR checks | The checks in `CLAUDE.md`, which the worker runs before every push (#311). With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. A team's agent gets its brief as a file: see [[agent-start]]. |
 | Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[team-agent-starts]]. |

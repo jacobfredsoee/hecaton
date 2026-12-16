@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tempFolder } from '../test/helpers/git'
 import { launchApp, PROJECT_ROOT } from './launch'
 
 // #157: View > Appearance forces Light or Dark, or follows the system. The
@@ -74,7 +75,9 @@ function saved(userDataDir: string): unknown {
 test('forces Light or Dark from View > Appearance, switches an open terminal at once, and is still light after a restart', async () => {
   // Two launches: CI runners are slow to start the app.
   test.setTimeout(90_000)
-  const first = await launchApp()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
+  const first = await launchApp({ userDataDir: data.path })
   const { app, page, userDataDir } = first
   try {
     // System is the default, and nothing is saved until you choose.
@@ -156,5 +159,6 @@ test('forces Light or Dark from View > Appearance, switches an open terminal at 
     await expect.poll(() => saved(userDataDir)).toEqual({ version: 1, appearance: 'system' })
   } finally {
     await second.app.close()
+    data.cleanup()
   }
 })

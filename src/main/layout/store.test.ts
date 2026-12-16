@@ -1,12 +1,18 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
 import { DEFAULT_PANE_WIDTHS, MIN_PANE_WIDTHS } from '../../shared/layout'
 import { LayoutStore } from './store'
 
+let dir: { path: string; cleanup(): void }
+beforeEach(() => {
+  dir = tempFolder('hecaton-layout-')
+})
+afterEach(() => dir.cleanup())
+
 function tempFile(): string {
-  return join(mkdtempSync(join(tmpdir(), 'hecaton-layout-')), 'layout.json')
+  return join(dir.path, 'layout.json')
 }
 
 function stored(file: string): unknown {

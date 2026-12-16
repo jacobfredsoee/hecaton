@@ -1,12 +1,18 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
 import { DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
 import { AppearanceStore, savedFile } from './store'
 
+let dir: { path: string; cleanup(): void }
+beforeEach(() => {
+  dir = tempFolder('hecaton-appearance-')
+})
+afterEach(() => dir.cleanup())
+
 function tempFile(): string {
-  return join(mkdtempSync(join(tmpdir(), 'hecaton-appearance-')), 'appearance.json')
+  return join(dir.path, 'appearance.json')
 }
 
 function stored(file: string): unknown {
