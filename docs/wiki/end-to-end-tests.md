@@ -77,7 +77,8 @@ function.
   comes to you (#213). It becomes `PairService`'s `stuckAfterMs`, in place
   of `STUCK_AFTER_MS` and `SILENT_AFTER_MS`, and the window's
   `questionWaitMs`, so the strip says what the reconciler does
-  ([[questions]]).
+  ([[questions]]). It does not shorten the taskmaster's five minutes at the
+  after step (#219): see Known debt.
 - `HECATON_E2E_LOAD_DELAY_MS`: holds the window's page back, so a terminal
   can print before the window listens (#97).
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
@@ -119,7 +120,7 @@ cover the flow and the cases a unit test cannot show:
 | `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
-| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212) |
+| `taskmaster.spec.ts` | A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212). Once the pull request is approved and signed off, the taskmaster gets its line once and Merge waits for it: a skip of the after step merges with no librarian, and a start brings the librarian in, which files before the merge (#219) |
 | `questions.spec.ts` | A led team's questions (#213): the taskmaster answers the worker's first question with the real request command and passes the second on. Only the second needs you, with one notification, the needs-you mark, the tab count and the Dock badge, and its click opens the worker's terminal. It checks the badges, the strip, the Questions list and exactly what the app typed. A second test leaves a question unanswered past the shortened wait, and it comes to you with "The taskmaster did not answer." |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
@@ -152,6 +153,9 @@ How the window should look, which these specs check, is in
 
 ## Known debt
 
+- 2026-12-16 (#328): the taskmaster's five minutes at the after step are not
+  shortened by `HECATON_E2E_STUCK_MS`: `decideTeam` calls `afterStepCall`
+  with no `waitMs`. No end-to-end test waits for them.
 - 2026-12-15 (#321): `appLines` in `e2e/taskmaster.spec.ts` is another copy
   of the typed lines by role of `e2e/round-limit.spec.ts`. Filed as #320,
   labelled `tech-debt`.
