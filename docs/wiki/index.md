@@ -7,9 +7,10 @@ updated: 2026-12-16
 # Hecaton
 
 Hecaton is a desktop app that runs Claude Code sessions on your issues. You
-pick an issue, it starts a team of agents on it, a worker and a reviewer by
-default, they take the issue to an approved pull request, and the app merges
-it. You watch and talk to every session in a terminal inside the app.
+pick an issue, it starts a team of agents on it, by default a taskmaster that
+leads it, a planner, a worker, a reviewer and a librarian, they take the issue
+to an approved pull request, and the app merges it. You watch and talk to
+every session in a terminal inside the app.
 
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
@@ -27,8 +28,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, and where a dated decision waits for a page not written yet.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
-- [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
-- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
+- [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
+- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part, the agent bar's choices and the wiki folder.
 - [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, and how the project tabs are ordered and moved.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
@@ -63,7 +64,8 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, the sweep of stale folders, the check that fails a run that left one, and how a test makes and removes its own.
 - [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, and which spec covers what.
-- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `switchRolesOn` for the roles a spec needs on, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
+- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
+- [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
 - [[fake-agents]]: how the fake `claude` plays a team's agents in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.

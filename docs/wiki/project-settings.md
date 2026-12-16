@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles and Merge gates parts, the agent bar's choices and the wiki folder.
-updated: 2026-12-15
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part, the agent bar's choices and the wiki folder.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -33,11 +33,12 @@ reconciler's next run ([[merge-gates]]).
   `ALL_GATES_ON` and the `RoleRow` the dialog draws.
 - `src/main/projects/store.ts`: `settingsSchema`, the defaults as read from
   `projects.json`, and `ProjectStore`, which keeps the settings and
-  `agentChoices`.
+  `agentChoices`, and whose `saveRoleSwitchesOnce` saves the role switches
+  of the projects added before #326.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
   dialog sends before anything is saved.
 - `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
-  `roleOnByDefault`, `barRoles` and `ALWAYS_ON`.
+  `roleOnByDefault`, `withSwitchesBefore326`, `barRoles` and `ALWAYS_ON`.
 - `src/main/projects/agent-choices.ts`: `agentChoice`, `withAgentChoice` and
   `agentChoices`.
 - `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
@@ -47,7 +48,8 @@ reconciler's next run ([[merge-gates]]).
   rows and `newTeamApprovers` ([[approval]]).
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
-  `agent-choices.test.ts`, and `e2e/settings.spec.ts`,
+  `agent-choices.test.ts`, `store.test.ts` for the one-time save, and
+  `e2e/settings.spec.ts`,
   `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
   `e2e/more-skills.spec.ts`.
 
@@ -70,12 +72,21 @@ the model and effort its role file names, or on your Claude Code default.
 - **The reviewer can be switched off** (#198). An issue started then has the
   worker alone. A running team keeps the reviewer it started with, and a
   queued issue gets the team of the moment it starts.
-- **On by default, by step.** A built-in role at `build` or `review` is on
-  until you switch it off; every other role, the taskmaster, the planner, the
-  librarian and yours, is off until you switch it on. A role with nothing
-  saved has its default, so a role that joins the library later shows up in
-  every project with its default, and no saved settings change. A switch
-  saved for a role whose file is gone is kept and shows nowhere.
+- **On by default: every built-in role (#326).** A new project has all five
+  on, so Start begins with the taskmaster (decision 27) and Clarify is
+  offered on its issues. Your own roles are off until you switch them on. A
+  role with nothing saved has its default (`roleOnByDefault`), so a role that
+  joins the library later shows up in every project with its default, and no
+  saved settings change. A switch saved for a role whose file is gone is
+  kept and shows nowhere.
+- **Projects added before #326 keep the team they had.** On the first load
+  of `projects.json` since #326, `saveRoleSwitchesOnce` writes, in each
+  project, the switch of every built-in role it has nothing saved for, at
+  the old default (`withSwitchesBefore326`): on at `build` and `review`, off
+  at lead, before and after. Your own roles are left alone. The file then
+  holds `roleSwitchesSaved: true`, so this runs once ([[data-on-disk]]). A
+  library with no built-in role, as when the role files cannot be read,
+  saves nothing, and the next load tries again.
 - **One rule.** `projectRoles` works out the rows from the library and
   `rolesOn`, and `roleIsOn` answers for one role, so the settings, an issue's
   team (`teamRoles`, #198) and the agent bar (`barRoles`, #201) never
@@ -154,16 +165,40 @@ Generalist's key. A role's choice is kept while the role is off.
 
 - 2026-12-12 (#77): a new project hides no label, so an issue labelled
   `needs:jacob` is listed. Before, `hiddenLabels` defaulted to
-  `["needs:jacob"]`, and a project saved then keeps it: the app never
-  changes a stored setting on its own. Clear the field to see those issues.
+  `["needs:jacob"]`, and a project saved then keeps it: a new default never
+  changes what an existing project does. Clear the field to see those
+  issues. The one time the app wrote a stored setting on its own, #326, it
+  wrote the old defaults, to keep that rule.
+- 2026-12-16 (#326): a new project starts with every built-in role on, the
+  team the roles round designed, now that the taskmaster is complete (#213,
+  #219, #220). Your own roles stay off. The default reads one fact, built-in
+  or yours. Projects added before keep their team by a one-time save, or the
+  taskmaster, the planner and the librarian would switch on in all of them,
+  and the librarian would start a wiki in a repo that had none. Ruled out: a
+  test variable for a new project's role switches under `HECATON_E2E`, as
+  the app would then behave differently under test in exactly what changed.
 
 ## Gotchas
 
 - The settings in the file are read with their defaults filled in, and the
-  file is only written again on a change.
+  file is only written again on a change, or once on the first load since
+  #326 (above).
+- Most tests depend on a new project's role switches: #326 broke 137 unit
+  tests and 50 of 122 end-to-end tests, all written for a worker and a
+  reviewer. Now they name their team: `src/main/pairs/service.test.ts`
+  starts from `WORKER_AND_REVIEWER`, other unit tests save explicit `false`
+  switches, and `addProject` switches the other three off unless given
+  `{ fullSuite: true }` ([[end-to-end-helpers]]).
 
 ## Known debt
 
+- 2026-12-16 (#348): a project added in a session whose role library had no
+  built-in role, which leaves `roleSwitchesSaved` false, gets the old
+  defaults written on the next load, not the full suite. That needs the
+  built-in role files to be unreadable, so it was let go.
+- 2026-12-16 (#348): `withSwitchesBefore326` and `onByDefaultBefore326` in
+  `src/main/projects/roles.ts` name an issue number. They read clearly.
+  Taste.
 - 2026-12-15 (#294): the dialog's "Gate switches apply at once, also to teams
   that are running." (`settings-gates-note` in
   `src/renderer/src/projects/SettingsDialog.tsx`) says "at once", but a

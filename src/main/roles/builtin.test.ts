@@ -987,12 +987,17 @@ describe('the librarian', () => {
     expect(bar.endsWith(`\n\n${skillsParagraph(['hecaton:wiki'])}`)).toBe(true)
   })
 
-  it("joins an issue's team when it is switched on, last (#217)", () => {
+  it("is in an issue's team while it is on, as in a new project, last (#217, #326)", () => {
     const team = (rolesOn: Record<string, boolean>) =>
       teamRoles(roles, rolesOn).map(({ name }) => name)
-    expect(team({})).toEqual(['worker', 'reviewer'])
-    expect(team({ librarian: true })).toEqual(['worker', 'reviewer', 'librarian'])
-    expect(team({ librarian: true, reviewer: false })).toEqual(['worker', 'librarian'])
+    expect(team({})).toEqual(['taskmaster', 'worker', 'reviewer', 'librarian'])
+    expect(team({ taskmaster: false, librarian: false })).toEqual(['worker', 'reviewer'])
+    expect(team({ taskmaster: false, librarian: true })).toEqual([
+      'worker',
+      'reviewer',
+      'librarian'
+    ])
+    expect(team({ taskmaster: false, reviewer: false })).toEqual(['worker', 'librarian'])
   })
 })
 
@@ -1139,9 +1144,10 @@ describe('the planner', () => {
   it("is never in an issue's team from Start, on or off: its step is not run yet", () => {
     const team = (rolesOn: Record<string, boolean>) =>
       teamRoles(roles, rolesOn).map(({ name }) => name)
-    expect(team({})).toEqual(['worker', 'reviewer'])
-    expect(team({ planner: true })).toEqual(['worker', 'reviewer'])
-    expect(team({ planner: true, reviewer: false })).toEqual(['worker'])
+    expect(team({})).toEqual(['taskmaster', 'worker', 'reviewer', 'librarian'])
+    expect(team({ planner: false })).toEqual(['taskmaster', 'worker', 'reviewer', 'librarian'])
+    expect(team({ taskmaster: false, librarian: false })).toEqual(['worker', 'reviewer'])
+    expect(team({ taskmaster: false, librarian: false, reviewer: false })).toEqual(['worker'])
   })
 
   it('makes a role of yours named planner invalid, with the reason', async () => {
@@ -1410,18 +1416,14 @@ describe('the taskmaster', () => {
     )
   })
 
-  it("is off in a new project, and leads an issue's team when it is switched on: first, and the only one Start starts", () => {
+  it("is on in a new project, and leads an issue's team: first, and the only one Start starts (#326)", () => {
     const team = (rolesOn: Record<string, boolean>) =>
       teamRoles(roles, rolesOn).map(({ name }) => name)
-    expect(team({})).toEqual(['worker', 'reviewer'])
-    expect(team({ taskmaster: true })).toEqual(['taskmaster', 'worker', 'reviewer'])
-    expect(team({ taskmaster: true, reviewer: false, librarian: true })).toEqual([
-      'taskmaster',
-      'worker',
-      'librarian'
-    ])
+    expect(team({})).toEqual(['taskmaster', 'worker', 'reviewer', 'librarian'])
+    expect(team({ taskmaster: false })).toEqual(['worker', 'reviewer', 'librarian'])
+    expect(team({ reviewer: false, librarian: false })).toEqual(['taskmaster', 'worker'])
     const assignment = {
-      roles: team({ taskmaster: true }).map((name) => ({ role: name, model: null, effort: null })),
+      roles: team({}).map((name) => ({ role: name, model: null, effort: null })),
       checkout: 'worktree' as const
     }
     expect(startingRoles(assignment, role)).toEqual(['taskmaster'])

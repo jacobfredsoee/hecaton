@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `switchRolesOn` for the roles a spec needs on, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, `switchRolesOn` and `switchRolesOff` for the roles a spec needs, and the copies in specs that should call them.
 updated: 2026-12-16
 ---
 
@@ -16,18 +16,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through
   ([[end-to-end-tests]]), and `PROJECT_ROOT`. Next to them,
-  `recordNotifications(app)` replaces the system notifications and the Dock
-  badge inside the app with a recorder, so none reaches your screen, and
-  returns a function that reads what it has recorded so far, a `Recorded`:
-  each notification's `title` and `body`, and each badge count, in order. It
-  keeps the notifications shown in the app as `globalThis.shown`, so a test
-  can click one (#322).
+  `recordNotifications`, which keeps the system notifications and the Dock
+  badge off your screen: see [[recording-notifications]].
 - `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
   pair tests. The repo names GitHub as its origin but fetches from a local
   bare repository, so the app runs real git with no network. The file also
-  holds most of the helpers that only the specs share: `addProject`,
-  `switchRolesOn(page, ...roles)`, which switches each role named on in the
-  selected project's settings and saves (#323), `newChat`, finders such as
+  holds most of the helpers that only the specs share:
+  `addProject(app, page, folder, { fullSuite })` (below),
+  `switchRolesOn(page, ...roles)` and `switchRolesOff(page, ...roles)`,
+  which switch each role named on or off in the selected project's settings
+  and save (#323, #326), `newChat`, finders such as
   `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, and the measuring
   helpers ([[measuring-the-window]]) (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request #12 is on GitHub as the fake
@@ -45,6 +43,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## How it works
 
+- **A spec's project has the worker and the reviewer on (#326).** Most
+  specs were written for that team, a new project's before #326. So
+  `addProject` stubs the folder dialog, clicks Add project, waits until the
+  selected project tab is the new project (Gotchas), and switches the
+  taskmaster, the planner and the librarian off with `switchRolesOff`. A spec
+  then switches on only the roles it tests. With `{ fullSuite: true }` it
+  returns after the click, and the project keeps what a new project starts
+  with, every built-in role on ([[project-settings]]): so do
+  `e2e/roles-settings.spec.ts` and the first test of
+  `e2e/taskmaster.spec.ts`, which check that default.
 - **A spec that needs a role on** calls `switchRolesOn` after `addProject`
   and before Start, with each role's title as the dialog shows it, all in
   one visit: `switchRolesOn(page, 'Taskmaster', 'Librarian')`. It opens
@@ -58,20 +66,6 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - **A spec that plays a team** writes the fake `claude`'s script with
   `script`, and reads back what happened with `requests` and `typedByRole`
   ([[fake-agents]]).
-- **Four specs call `recordNotifications`**, each right after `launchApp`,
-  before anything can notify, and use it in one of three ways, each at the
-  call. Other specs make something need you without it, and show real
-  notifications (Gotchas, Known debt).
-  - Reading what is recorded: `e2e/needs.spec.ts` and
-    `e2e/questions.spec.ts` check the notifications and the badge counts.
-    `e2e/flow.spec.ts` maps them to their bodies at the call, as its
-    assertion compares bodies.
-  - Ignoring what is recorded: `e2e/activity.spec.ts` calls it only to
-    keep the notifications and the Dock badge off your screen.
-  - Clicking a notification the app showed:
-    `globalThis.shown[0]?.emit('click')` inside `app.evaluate`, as in
-    `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. The app then opens that
-    agent's terminal.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -83,17 +77,6 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Decisions
 
-- 2026-12-16 (#322): the system notifications and the Dock badge are
-  recorded in one place, `recordNotifications` in `e2e/launch.ts`, next to
-  `launchApp`, which every spec already imports. It is the recorder
-  `e2e/needs.spec.ts` had, the widest of the copies: titles, bodies, badge
-  counts and the shown notifications for a click. It has one shape: a spec
-  that needs only the bodies maps them at the call, and one that needs
-  nothing ignores the result, as with `typedByRole`. Ruled out: the copies in
-  `needs`, `questions` and `flow`, and the no-op `show` of `activity`, which
-  had to change together with how the app shows a notification; a "bodies
-  only" or "record nothing" option; and a `clickNotification` helper while
-  the click is written in two specs.
 - 2026-12-16 (#323): a role is switched on in one place, `switchRolesOn` in
   `e2e/pair-setup.ts`, in place of its `switchLibrarianOn`, and takes the
   roles a spec needs, so one visit to the dialog switches them all. It looks
@@ -107,26 +90,29 @@ helpers, which the unit tests use too, are in `test/helpers/`
   a flag for an optional role, `...(planner ? ['Planner'] : [])`, as every
   call knows its roles; and folding in `round-limit`'s `settings` and
   `agent-bar`'s `switchRole`, which would need a helper with modes.
+- 2026-12-16 (#326): when a new project got every built-in role on, the
+  specs written for a worker and a reviewer kept that team through
+  `addProject`, which switches the other three off, with `fullSuite` for a
+  spec that wants the default ([[project-settings]], Gotchas). Its steps
+  were first written inline in `addProject`, and became
+  `switchRolesOff` next to `switchRolesOn` once #323 came in from `main`.
+  Ruled out: changing each spec by itself; and a test variable that sets a
+  new project's role switches, as on [[project-settings]].
 
 ## Gotchas
 
-- `switchRolesOn` finds a role by its title with `exact: true`, which is a
-  whole, case-sensitive match: `'Librarian'`, not `'librarian'`, the role's
-  name. A role of yours is named by the title in its role file, as
-  `e2e/agent-bar.spec.ts` names `'triage desk'`.
-- `recordNotifications` replaces exactly what the app calls to notify you,
-  `electronNotifier` in `src/main/platform/notifier.ts`: the
-  `Notification.isSupported()` guard, which it makes return true, the
-  notification's `show()`, and `app.setBadgeCount`. When the notifier calls
-  something else, the recorder has to change with it, or the notifications
-  are no longer recorded and reach your screen.
-- A spec that does not call `recordNotifications` shows real system
-  notifications, and sets the real Dock badge, whenever something needs you,
-  although its window is never shown ([[end-to-end-tests]]). The app uses
-  `electronNotifier` when a test launched it too (`src/main/index.ts`), and
-  nothing in `launchApp` replaces it. Most specs in which something needs
-  you do not call the recorder yet (Known debt). `e2e/activity.spec.ts` used
-  to replace only `show`, so it set the real Dock badge (#322).
+- Clicking Add project returns before the project exists. A spec that acts
+  on the new project first waits for its tab to be the selected one, as
+  `addProject` does: a tab's `title` is its project's base folder as the app
+  keeps it, the real path, so `/private/var/...` for a temporary folder on
+  macOS, and `addProject` compares it with `realpathSync(folder)`. Without
+  the wait, a second project's Settings click can land on the first project.
+  With `fullSuite` `addProject` does not wait, so the spec waits for the tab
+  itself, as `e2e/roles-settings.spec.ts` does.
+- `switchRolesOn` and `switchRolesOff` find a role by its title with
+  `exact: true`, which is a whole, case-sensitive match: `'Librarian'`, not
+  `'librarian'`, the role's name. A role of yours is named by the title in
+  its role file, as `e2e/agent-bar.spec.ts` names `'triage desk'`.
 
 ## Known debt
 
@@ -140,25 +126,17 @@ helpers, which the unit tests use too, are in `test/helpers/`
   assert on the switch first or do not wait for the dialog to close, and
   are fine as they are.
 - 2026-12-16 (#343): the two lines that open the project settings are
-  written in twenty places of `e2e/`, seven of them as a helper named
+  written in twenty-one places of `e2e/`, seven of them as a helper named
   `openSettings`, and `autoMergeByDefault` three times, in
   `e2e/flow.spec.ts`, `e2e/automerge.spec.ts` and inline in
-  `e2e/activity.spec.ts`. Filed as #344, labelled `tech-debt`.
+  `e2e/activity.spec.ts`. Filed as #344, labelled `tech-debt`; #348 added
+  `switchRolesOff`'s copy there.
 - 2026-12-16 (#343): `switchRolesOn` puts its loop and the `await` on one
   line. Taste.
-- 2026-12-16 (#342): the click on a shown notification,
-  `globalThis.shown[0]?.emit('click')` with its cast, is written in
-  `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. Two copies, fine. A third
-  becomes a `tech-debt` issue for a small `clickNotification(app)` next to
-  `recordNotifications`.
-- 2026-12-16 (#342): specs in which something needs you and that do not
-  call `recordNotifications` show real system notifications and set the real
-  Dock badge: `e2e/strip.spec.ts`, `e2e/round-limit.spec.ts`,
-  `e2e/taskmaster.spec.ts`, `e2e/answer.spec.ts` and `e2e/clarify.spec.ts`
-  report `needs-you` or leave a taskmaster that needs you,
-  `e2e/approved.spec.ts` has a pair ready to merge, and `e2e/stuck.spec.ts`
-  a stuck pair. The list may not be whole: a pair ready to merge with
-  auto-merge off needs you in other specs too. Not filed yet.
-- 2026-12-16 (#342): `e2e/activity.spec.ts` builds notifications that it
-  never reads, and the recorder's `shown` and the notifier's own `shown` set
-  both keep them until the app closes. Harmless in a test.
+- 2026-12-16 (#348): `switchRolesOn` and `switchRolesOff` in
+  `e2e/pair-setup.ts` are two copies of the same steps, differing only in
+  check or uncheck. A third copy makes them one helper. The opener they share
+  is in #344.
+- 2026-12-16 (#348): `addProject` now opens the settings once in every spec
+  that adds a project without `fullSuite`: one more dialog round trip per
+  spec.

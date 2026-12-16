@@ -43,7 +43,9 @@ function store(
   const projects = new ProjectStore(file, {
     discover:
       options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
-    ...(library ? { barRoles: (settings) => barRoles(library(), settings.rolesOn) } : {}),
+    ...(library
+      ? { barRoles: (settings) => barRoles(library(), settings.rolesOn), roles: library }
+      : {}),
     onChange,
     log
   })
@@ -80,7 +82,7 @@ describe('ProjectStore', () => {
       maxRounds: 3,
       roleModels: {},
       roleEfforts: {},
-      // Nothing saved per role: the worker and the reviewer are on by default (#195).
+      // Nothing saved per role: every built-in role is on by default (#195, #326).
       rolesOn: {},
       // No more skills for any role (#196).
       roleSkills: {},
@@ -623,6 +625,120 @@ describe('ProjectStore', () => {
     expect(projects.state()).toEqual({ selectedProjectId: null, projects: [] })
     expect(readdirSync(dir.path)).toEqual([expect.stringMatching(/^projects\.json\.broken-\d+$/)])
     expect(log).toHaveBeenCalledWith(expect.stringContaining('could not be read'))
+  })
+
+  describe('the role switches of the projects added before #326', () => {
+    const builtIn = (name: string, step: LibraryRole['step']): LibraryRole => ({
+      ...facts,
+      name,
+      title: name,
+      step,
+      source: 'built-in'
+    })
+    const fullSuite = [
+      builtIn('taskmaster', 'lead'),
+      builtIn('planner', 'before'),
+      builtIn('worker', 'build'),
+      builtIn('reviewer', 'review'),
+      builtIn('librarian', 'after'),
+      { ...facts, name: 'researcher', title: 'researcher', step: null, source: 'yours' as const }
+    ]
+    const suite = ['taskmaster', 'planner', 'worker', 'reviewer', 'librarian']
+    const on = (projects: ProjectStore, id: string) =>
+      projectRoles(fullSuite, projects.project(id).settings.rolesOn)
+        .filter((row) => row.on)
+        .map((row) => row.name)
+    // Written before #326: nothing says the switches are saved.
+    const before = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [
+        { id: 'old', name: 'old', baseFolder: '/code/old', settings: {} },
+        {
+          id: 'chosen',
+          name: 'chosen',
+          baseFolder: '/code/chosen',
+          settings: { rolesOn: { librarian: true, reviewer: false, researcher: true } }
+        }
+      ]
+    })
+
+    it('keeps the switches each one had, also those it never saved, after the first restart', async () => {
+      writeFileSync(file, before)
+      const { projects, onChange, log } = store({ library: () => fullSuite })
+      await projects.load()
+      expect(on(projects, 'old')).toEqual(['worker', 'reviewer'])
+      expect(on(projects, 'chosen')).toEqual(['worker', 'librarian', 'researcher'])
+
+      // Saved in the file, as a switch per built-in role, and not announced, as a load is not.
+      const saved = JSON.parse(readFileSync(file, 'utf8'))
+      expect(saved.roleSwitchesSaved).toBe(true)
+      expect(saved.projects[0].settings.rolesOn).toEqual({
+        taskmaster: false,
+        planner: false,
+        worker: true,
+        reviewer: true,
+        librarian: false
+      })
+      expect(saved.projects[1].settings.rolesOn).toEqual({
+        taskmaster: false,
+        planner: false,
+        worker: true,
+        reviewer: false,
+        librarian: true,
+        researcher: true
+      })
+      expect(onChange).not.toHaveBeenCalled()
+      expect(log).not.toHaveBeenCalled()
+    })
+
+    it('saves them once: a project added later starts with the full suite and keeps it across a restart', async () => {
+      writeFileSync(file, before)
+      const first = store({ library: () => fullSuite }).projects
+      await first.load()
+      await first.add('/code/new')
+      expect(first.project('new').settings.rolesOn).toEqual({})
+      expect(on(first, 'new')).toEqual(suite)
+      // Saved after: only the taskmaster's switch, so its others have the default of now.
+      await first.updateSettings('old', {
+        ...first.project('old').settings,
+        rolesOn: { taskmaster: true }
+      })
+
+      const written = readFileSync(file, 'utf8')
+      const second = store({ library: () => fullSuite }).projects
+      await second.load()
+      expect(readFileSync(file, 'utf8')).toBe(written)
+      expect(on(second, 'new')).toEqual(suite)
+      expect(on(second, 'old')).toEqual(suite)
+      expect(on(second, 'chosen')).toEqual(['worker', 'librarian', 'researcher'])
+    })
+
+    it('has nothing to save without a file: the first project starts with the full suite', async () => {
+      const first = store({ library: () => fullSuite }).projects
+      await first.load()
+      await first.add('/code/new')
+      expect(JSON.parse(readFileSync(file, 'utf8')).roleSwitchesSaved).toBe(true)
+
+      const second = store({ library: () => fullSuite }).projects
+      await second.load()
+      expect(second.project('new').settings.rolesOn).toEqual({})
+      expect(on(second, 'new')).toEqual(suite)
+    })
+
+    it('saves nothing while the library has no built-in role, and saves them on a later load', async () => {
+      writeFileSync(file, before)
+      const researcherOnly = fullSuite.filter((role) => role.source === 'yours')
+      const first = store({ library: () => researcherOnly }).projects
+      await first.load()
+      expect(first.project('old').settings.rolesOn).toEqual({})
+      expect(readFileSync(file, 'utf8')).toBe(before)
+
+      const second = store({ library: () => fullSuite }).projects
+      await second.load()
+      expect(on(second, 'old')).toEqual(['worker', 'reviewer'])
+      expect(JSON.parse(readFileSync(file, 'utf8')).roleSwitchesSaved).toBe(true)
+    })
   })
 
   it('saves the final state when changes overlap', async () => {
