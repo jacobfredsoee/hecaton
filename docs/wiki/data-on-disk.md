@@ -1,6 +1,6 @@
 ---
 title: Data on disk
-summary: The app's data folder, the two of them, every file in it, and how each is written and read.
+summary: The app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
 updated: 2026-12-16
 ---
 
@@ -41,7 +41,7 @@ single-instance lock, which is per data folder. A folder given with
 
 | Path | What it holds |
 | --- | --- |
-| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices. The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. |
+| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices. The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326; see "Older and newer files" below. |
 | `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
@@ -106,6 +106,27 @@ own `LogState` in `src/main/events/log.ts` takes the first accepted
 moved aside to `<file>.broken-<time>` and reported, never silently replaced.
 The app then starts with an empty one. A missing file is the default.
 
+**Older and newer files.** `projects.json` is read through zod schemas,
+`registrySchema`, `projectSchema` and `settingsSchema` in
+`src/main/projects/store.ts`. A key the file does not have gets the schema's
+default, so a file an older build wrote reads as it did then, plus the
+defaults of what it lacks, such as `gates` (#197) and `wikiFolder` (#214)
+([[project-settings]]). A key the schema does not know is dropped on reading
+(a zod object strips it) and is gone from the file at the next write, so an
+older build forgets what a newer one added. Only `agentChoices` keeps keys it
+does not know. A `version` other than `1` fails the schema, and the file is
+set aside as broken, so `version` stays `1` while builds still read each
+other's files.
+
+So a change that must run once against an older file is a flag with a
+default, not a new `version`. The one so far is `roleSwitchesSaved` in
+`projects.json` (#326, [[project-settings]]): missing, it reads as `false`,
+and the first load writes the role switches of every project in the file and
+sets it to `true`. With no file, the store starts with it `true`, as there
+is no older project. A downgrade drops the flag, so going back and forth runs
+the save once more. That only writes the old default for a role with nothing
+saved, so it is harmless.
+
 ## Decisions
 
 - 2026-12-15 (#261): the order of a team's events is one pure function,
@@ -117,6 +138,14 @@ The app then starts with an empty one. A missing file is the default.
   stable sort makes unneeded; a filter or "latest only" option on the
   function, since its callers filter for different reasons; and a place in
   `pairs/`, away from the type it orders.
+- 2026-12-16 (#326): the one-time save of the role switches is a flag in
+  `projects.json`, `roleSwitchesSaved`, read as `false` when it is missing.
+  Ruled out: `version: 2`, since `registrySchema` takes `version` as the
+  literal `1`, so an older build would set the whole file aside as broken.
+  The save at load is written without `projects.changed`, as the rest of a
+  load is: `ProjectStore`'s `save()` became `write()` and the announcement,
+  and `load()` calls `write()` alone. Announcing would have set off the
+  reconciler and an issue fetch from inside `load()`.
 
 ## Gotchas
 

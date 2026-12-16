@@ -1,9 +1,10 @@
 # Hecaton
 
 A desktop app that runs Claude Code sessions on your issues. Pick an issue and
-Hecaton starts a team of agents on it, a worker and a reviewer by default, shows
-each in a terminal inside the app, tells you when one of them needs you, and
-merges the pull request once it is approved and green.
+Hecaton starts a team of agents on it, by default a taskmaster that leads it, a
+planner, a worker, a reviewer and a librarian. It shows each in a terminal
+inside the app, tells you when one of them needs you, and merges the pull
+request once it is approved and green.
 
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
