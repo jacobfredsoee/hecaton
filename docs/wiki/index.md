@@ -35,7 +35,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
-- [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; and which rules read when an agent was started.
+- [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again after a minute; and which rules read when an agent was started.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
 - [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, how its one answer comes back, and when the app stops it.
@@ -54,7 +54,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[stack-and-tooling]]: the tools the app is built with, how the macOS app is packaged and installed, and how its version is worked out from git.
 - [[testing]]: the three kinds of tests, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red `main` from your own failure.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, the sweep of stale folders, the check that fails a run that left one, and how a test makes and removes its own.
-- [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, and how a test reads a shipped skill or one step of a brief.
+- [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, and which spec covers what.
 - [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `script` and `typedByRole` for a team the fake `claude` plays, and the copies in specs that should call them.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.

@@ -898,6 +898,32 @@ describe('PairService: the review', () => {
     )
   })
 
+  it('says so when the reviewer cannot be started, and tries again after a minute', async () => {
+    await service.start('p', 'o/app#3')
+    openPullRequest((await service.records('p'))[0]?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    runner.untrusted.add(repo.path)
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toEqual({
+      kind: 'start-failed',
+      message: `Could not start the review: ${new WorkspaceNotTrustedError(repo.path).message}. Trying again in a minute.`
+    })
+
+    runner.untrusted.clear()
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(1)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('start-failed')
+
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started.map((started) => started.name)).toEqual([
+      'hecaton-p-3-worker',
+      'hecaton-p-3-reviewer'
+    ])
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+  })
+
   it('marks the pair at the round limit and hands nothing more off', async () => {
     settings.maxRounds = 1
     await service.start('p', 'o/app#3')
@@ -2417,6 +2443,29 @@ describe('PairService: the after step (#217)', () => {
     await service.reconcile('p')
     expect(typed).toEqual([])
     expect(await service.merge('p', 'pair-1')).toEqual({ merged: true })
+  })
+
+  it('says so when the librarian cannot be started, and tries again after a minute', async () => {
+    await approved()
+    await report('worker-1', 'signed-off', { pr: 12 })
+    await idle('worker-1')
+    runner.untrusted.add(repo.path)
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toEqual({
+      kind: 'start-failed',
+      message: `Could not start the after step: ${new WorkspaceNotTrustedError(repo.path).message}. Trying again in a minute.`
+    })
+
+    runner.untrusted.clear()
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(2)
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('start-failed')
+
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started.at(-1)?.name).toBe('hecaton-p-3-librarian')
+    expect((await service.records('p'))[0]?.attention).toBeNull()
   })
 
   it('gives a librarian started again its own brief, and refuses before a pull request', async () => {
@@ -4184,6 +4233,34 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     // Once.
     await service.reconcile('p')
     expect(runner.started).toHaveLength(2)
+  })
+
+  it('says so when the worker cannot be started after the skip, and tries again after a minute', async () => {
+    await service.start('p', 'o/app#3')
+    await report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+    await service.reconcile('p')
+    runner.untrusted.add(repo.path)
+    await service.reconcile('p')
+    expect((await record())?.attention).toEqual({
+      kind: 'start-failed',
+      message: `Could not start the build step: ${new WorkspaceNotTrustedError(repo.path).message}. Trying again in a minute.`
+    })
+    expect(await types()).not.toContain('build-step-started')
+
+    runner.untrusted.clear()
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started).toHaveLength(1)
+    expect((await record())?.attention?.kind).toBe('start-failed')
+
+    clock += 30_000
+    await service.reconcile('p')
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-taskmaster',
+      'hecaton-p-3-worker'
+    ])
+    expect(await types()).toContain('build-step-started')
+    expect((await record())?.attention).toBeNull()
   })
 
   it('starts the worker after a skip in a project with the planner off, and refuses to start the before step there', async () => {

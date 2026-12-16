@@ -1,7 +1,7 @@
 ---
 title: Approval
 summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -170,7 +170,8 @@ only built-in role whose approval counts (design section 11).
 - `PairService.approver()` reads the role library again at each call. Code
   that already holds the team's facts, `state.agents` from `agentFacts`, can
   get a different answer if a role file changed in between: see [[roles]].
-- `carryOutRequest` and `startAfterStep` in `src/main/pairs/service.ts` ask
+- `carryOutRequest` and `advance`, for the after step's kickoff, in
+  `src/main/pairs/service.ts` ask
   `state.agents.some((agent) => agent.approvalCounts)`. They ask whether, from
   facts already looked up, and count nothing, so they do not use
   `teamApprovers`.

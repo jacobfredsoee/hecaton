@@ -27,7 +27,7 @@ import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart } from '../sessions/agents'
 import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { REQUEST_STEPS, type RequestStep } from '../../shared/events'
+import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
 import type { BlockerView } from '../../shared/issues'
 import type {
   ClarifyResult,
@@ -1170,60 +1170,59 @@ export class PairService {
 
     let attention = decision.attention
     const log = this.options.paths.eventLog(projectId, record.id)
-    // The build step of a led team, once its lead has settled the before step (#211).
+    // The build step of a led team, once its lead has settled the before step
+    // (#211), with the worker's first prompt: to carry on from the issue's
+    // branch when it had work at Start (#64).
     if (decision.build) {
-      const key = `${record.id} build`
-      const failedAt = this.startFailedAt.get(key)
-      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
-        try {
-          await this.startBuildStep(projectId, project, record, store, decision.build, state)
-          this.startFailedAt.delete(key)
-        } catch (error) {
-          this.startFailedAt.set(key, now)
-          attention = {
-            kind: 'start-failed',
-            message: `Could not start the build step: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
-          }
-        }
-      } else {
-        attention = store.get(record.id)?.attention ?? attention
-      }
+      const { agentIds, continued } = decision.build
+      const kickoff = continued
+        ? continueKickoff(record.issueKey, record.branch)
+        : workerKickoff(record.issueKey)
+      attention =
+        (await this.retryStart(`${record.id} build`, 'build step', now, record, store, () =>
+          this.startStepAgents(projectId, project, record, store, state, {
+            agentIds,
+            pr: null,
+            kickoff,
+            event: { type: 'build-step-started', fields: {} }
+          })
+        )) ?? attention
     }
+    // The review step, on the confirmed pull request (#198).
     if (decision.start) {
-      const failedAt = this.startFailedAt.get(record.id)
-      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
-        try {
-          await this.startReviewers(projectId, project, record, store, decision.start, state)
-          this.startFailedAt.delete(record.id)
+      const { agentIds, pr } = decision.start
+      const kickoff = reviewerKickoff(pr, record.issueKey)
+      attention =
+        (await this.retryStart(record.id, 'review', now, record, store, async () => {
+          await this.startStepAgents(projectId, project, record, store, state, {
+            agentIds,
+            pr,
+            kickoff,
+            event: { type: 'reviewer-started', fields: { pr } }
+          })
           this.pullRequests.delete(record.id)
-        } catch (error) {
-          this.startFailedAt.set(record.id, now)
-          attention = {
-            kind: 'start-failed',
-            message: `Could not start the review: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
-          }
-        }
-      } else {
-        attention = store.get(record.id)?.attention ?? attention
-      }
+        })) ?? attention
     }
+    // The after step (#217), on the approved, signed-off pull request. Started
+    // because the lead of a led team did not decide whether it runs (#219),
+    // its event names that lead's role, so the timeline says so.
     if (decision.after) {
-      const key = `${record.id} after`
-      const failedAt = this.startFailedAt.get(key)
-      if (failedAt === undefined || now - failedAt >= START_RETRY_MS) {
-        try {
-          await this.startAfterStep(projectId, project, record, store, decision.after, state)
-          this.startFailedAt.delete(key)
-        } catch (error) {
-          this.startFailedAt.set(key, now)
-          attention = {
-            kind: 'start-failed',
-            message: `Could not start the after step: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
-          }
-        }
-      } else {
-        attention = store.get(record.id)?.attention ?? attention
-      }
+      const { agentIds, pr, undecided } = decision.after
+      // Whether its pull request is approved: from the team.
+      const approved = state.agents.some((agent) => agent.approvalCounts)
+      const kickoff = librarianKickoff(record.issueKey, pr, approved)
+      attention =
+        (await this.retryStart(`${record.id} after`, 'after step', now, record, store, () =>
+          this.startStepAgents(projectId, project, record, store, state, {
+            agentIds,
+            pr,
+            kickoff,
+            event: {
+              type: 'after-step-started',
+              fields: { pr, ...(undecided ? { undecided } : {}) }
+            }
+          })
+        )) ?? attention
     }
 
     // The team's status file says what this run found before any line is
@@ -1233,26 +1232,14 @@ export class PairService {
     // A planning round at the round limit (#207). A start that fails is
     // tried again after a minute, as for the agents at review.
     if (decision.plan) {
+      const plan = decision.plan
       const key = `${record.id} planning`
-      const failedAt = this.startFailedAt.get(key)
-      if (
-        decision.plan.type === 'type' ||
-        failedAt === undefined ||
-        now - failedAt >= START_RETRY_MS
-      ) {
-        try {
-          await this.startPlanning(projectId, project, record, store, decision.plan)
-          this.startFailedAt.delete(key)
-        } catch (error) {
-          this.startFailedAt.set(key, now)
-          attention = {
-            kind: 'start-failed',
-            message: `Could not start the planning round: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
-          }
-        }
-      } else {
-        attention = store.get(record.id)?.attention ?? attention
-      }
+      // A line to type goes ahead at once, whenever a start last failed.
+      if (plan.type === 'type') this.startFailedAt.delete(key)
+      attention =
+        (await this.retryStart(key, 'planning round', now, record, store, () =>
+          this.startPlanning(projectId, project, record, store, plan)
+        )) ?? attention
     }
 
     for (const handoff of decision.deliver) {
@@ -1957,6 +1944,89 @@ export class PairService {
   }
 
   /**
+   * Starts the agents of a step that have no session yet, when the step's
+   * turn comes in `advance` (#318): each with `startFromBrief`, the step's
+   * pull request and first prompt, then writes the step's app event with the
+   * agent's id, and its role next to `undecided` (#219), and tells the window.
+   * A role that is not loaded, or a refusal, is thrown, so it becomes the
+   * step's `start-failed` attention in `retryStart`. A team with no branch or
+   * slot is skipped quietly.
+   */
+  private async startStepAgents(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    state: TeamState,
+    start: {
+      agentIds: readonly string[]
+      pr: number | null
+      kickoff: string
+      event: { type: AppEventType; fields: { pr?: number; undecided?: string } }
+    }
+  ): Promise<void> {
+    const log = this.options.paths.eventLog(projectId, record.id)
+    const { fields } = start.event
+    for (const agentId of start.agentIds) {
+      const current = store.get(record.id)
+      const agent = current?.agents.find((candidate) => candidate.id === agentId)
+      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
+      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
+      const started = await this.startFromBrief(
+        projectId,
+        project,
+        current,
+        agent,
+        roleFile,
+        store,
+        state,
+        start.pr,
+        start.kickoff
+      )
+      if ('refused' in started) throw new Error(started.refused)
+      await appendAppEvent(log, start.event.type, {
+        agent: agent.id,
+        ...fields,
+        ...(fields.undecided ? { role: agent.role } : {})
+      })
+      this.options.onChange(projectId)
+    }
+  }
+
+  /**
+   * A start in `advance`, tried again a minute after it failed (#318), by
+   * `key`: the team's id for the review, `<pair> build`, `<pair> after` or
+   * `<pair> planning`. Returns the attention to show: `start-failed` with the
+   * error when it fails, the team's own while it waits to try again, and null
+   * when it started.
+   */
+  private async retryStart(
+    key: string,
+    what: string,
+    now: number,
+    record: PairRecord,
+    store: PairStore,
+    start: () => Promise<void>
+  ): Promise<PairAttention | null> {
+    const failedAt = this.startFailedAt.get(key)
+    if (failedAt !== undefined && now - failedAt < START_RETRY_MS) {
+      return store.get(record.id)?.attention ?? null
+    }
+    try {
+      await start()
+      this.startFailedAt.delete(key)
+      return null
+    } catch (error) {
+      this.startFailedAt.set(key, now)
+      return {
+        kind: 'start-failed',
+        message: `Could not start the ${what}: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+      }
+    }
+  }
+
+  /**
    * Starts a removed planner of a team that clarifies its issue (#206) again,
    * with a kickoff to go on clarifying it. One brought into a team that
    * builds its issue (#207) is started again by `startFromBrief`.
@@ -2641,127 +2711,6 @@ export class PairService {
     }
     this.red.set(projectId, red)
     if (changed) this.options.onRepoHealth?.(projectId)
-  }
-
-  /**
-   * Starts the agents at the build step of a team led by a role at the lead
-   * step (#211), once the lead has settled the before step, each with
-   * `startFromBrief` and the worker's first prompt: to carry on from the
-   * issue's branch when it had work at Start (#64).
-   */
-  private async startBuildStep(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    store: PairStore,
-    start: NonNullable<TeamDecision['build']>,
-    state: TeamState
-  ): Promise<void> {
-    const log = this.options.paths.eventLog(projectId, record.id)
-    for (const agentId of start.agentIds) {
-      const current = store.get(record.id)
-      const agent = current?.agents.find((candidate) => candidate.id === agentId)
-      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
-      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
-      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const started = await this.startFromBrief(
-        projectId,
-        project,
-        current,
-        agent,
-        roleFile,
-        store,
-        state,
-        null,
-        start.continued
-          ? continueKickoff(record.issueKey, record.branch)
-          : workerKickoff(record.issueKey)
-      )
-      if ('refused' in started) throw new Error(started.refused)
-      await appendAppEvent(log, 'build-step-started', { agent: agent.id })
-      this.options.onChange(projectId)
-    }
-  }
-
-  /**
-   * Starts the agents at the review step, to review the confirmed pull
-   * request (#198), each with `startFromBrief`.
-   */
-  private async startReviewers(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    store: PairStore,
-    start: { agentIds: string[]; pr: number },
-    state: TeamState
-  ): Promise<void> {
-    const log = this.options.paths.eventLog(projectId, record.id)
-    for (const agentId of start.agentIds) {
-      const current = store.get(record.id)
-      const agent = current?.agents.find((candidate) => candidate.id === agentId)
-      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
-      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
-      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const started = await this.startFromBrief(
-        projectId,
-        project,
-        current,
-        agent,
-        roleFile,
-        store,
-        state,
-        start.pr,
-        reviewerKickoff(start.pr, record.issueKey)
-      )
-      if ('refused' in started) throw new Error(started.refused)
-      await appendAppEvent(log, 'reviewer-started', { agent: agent.id, pr: start.pr })
-      this.options.onChange(projectId)
-    }
-  }
-
-  /**
-   * Starts the agents at the after step (#217), in the team's checkout, to
-   * file what the issue taught in its approved, signed-off pull request, each
-   * with `startFromBrief`. Started because the lead of a led team did not
-   * decide whether it runs (#219), its event names that lead's role, so the
-   * timeline says so.
-   */
-  private async startAfterStep(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    store: PairStore,
-    start: NonNullable<TeamDecision['after']>,
-    state: TeamState
-  ): Promise<void> {
-    const log = this.options.paths.eventLog(projectId, record.id)
-    // Whether its pull request is approved: from the team.
-    const approved = state.agents.some((agent) => agent.approvalCounts)
-    for (const agentId of start.agentIds) {
-      const current = store.get(record.id)
-      const agent = current?.agents.find((candidate) => candidate.id === agentId)
-      if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
-      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
-      if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const started = await this.startFromBrief(
-        projectId,
-        project,
-        current,
-        agent,
-        roleFile,
-        store,
-        state,
-        start.pr,
-        librarianKickoff(record.issueKey, start.pr, approved)
-      )
-      if ('refused' in started) throw new Error(started.refused)
-      await appendAppEvent(log, 'after-step-started', {
-        agent: agent.id,
-        pr: start.pr,
-        ...(start.undecided ? { undecided: start.undecided, role: agent.role } : {})
-      })
-      this.options.onChange(projectId)
-    }
   }
 
   /**
