@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -10,8 +10,8 @@ Every agent and chat in the app is a Claude Code background session: the app
 starts it with `claude --bg`, follows it with `claude agents --json`, shows it
 with `claude attach`, and stops and removes it with `claude stop` and
 `claude rm`. This page holds what was checked by hand against the real Claude
-Code about those sessions. What the app builds on it is in
-[`docs/design.md`](../design.md#9-sessions), section 9, until #268 moves it.
+Code about those sessions. What the app builds on it is on [[sessions]] and
+the pages it links.
 
 The hand checks are on six pages: this one, [[claude-code-terminal]],
 [[claude-code-models-and-effort]], [[claude-code-status-line]],
@@ -91,7 +91,7 @@ most of them in a trusted folder that is not a git repository.
 - A session just started can be listed for a moment with no `status`, so it
   reads as stopped until the next poll. (2.1.332, 2026-12-11, #10)
 
-So the app lists with `--all` (design section 9).
+So the app lists with `--all` ([[sessions]]).
 
 **Attaching, stopping and removing**
 
@@ -129,7 +129,7 @@ So the app lists with `--all` (design section 9).
 
 So the app renames a chat with **Rename**, which leaves the session's name
 alone: after a `/rename` a chat would no longer match
-`hecaton-<project>-chat-<n>` and would drop out of the app (design section 9).
+`hecaton-<project>-chat-<n>` and would drop out of the app ([[chats-and-talks]]).
 
 **The trust prompt**
 
@@ -143,7 +143,7 @@ alone: after a `/rename` a chat would no longer match
 
 So the app does not wait for that `claude` to end: starting again tries once
 more, and closes its terminal once the session runs. If the prompt ends
-without trusting, the app tries once and then says so (design section 9).
+without trusting, the app tries once and then says so ([[sessions]]).
 
 **The environment**
 
@@ -169,7 +169,7 @@ without trusting, the app tries once and then says so (design section 9).
   2026-12-12, #99)
 
 So the app removes the markers, matched by name, and `CLAUDE_JOB_DIR` before
-it runs `claude` (`sessionEnv`, design section 9). What `CLAUDE_EFFORT` does is
+it runs `claude` (`sessionEnv`, [[sessions]]). What `CLAUDE_EFFORT` does is
 on [[claude-code-models-and-effort]].
 
 ## Decisions

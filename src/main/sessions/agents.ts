@@ -1,4 +1,5 @@
-// The agents of the selected project: design sections 9 and 16. The main
+// The agents of the selected project: docs/wiki/sessions.md, docs/wiki/chats-and-talks.md
+// and design section 16. The main
 // process owns the list and the terminal attached to each running session, so
 // the window can rebuild everything after a reload.
 
@@ -171,7 +172,7 @@ export interface RoleAgentsOptions {
   /**
    * The skills that ship with the app (decision 40): an agent started with
    * a role loads them, at its start and at every restart. A chat and a talk have no
-   * role and do not (design section 9).
+   * role and do not (docs/wiki/sessions.md).
    */
   skillsDir?: string
 }
@@ -368,12 +369,12 @@ export class AgentService {
   }
 
   /**
-   * Types one line into a session and sends it, as a hand-off (design section
-   * 9). Only into a session that is idle right now, by a fresh look at the
-   * session list: never into one that is busy, and never into one that is
-   * waiting, where a carriage return would answer its permission prompt. It
-   * uses the session's attach terminal when it has one, and otherwise opens
-   * one for the moment.
+   * Types one line into a session and sends it, as a hand-off
+   * (docs/wiki/typing-into-sessions.md). Only into a session that is idle
+   * right now, by a fresh look at the session list: never into one that is
+   * busy, and never into one that is waiting, where a carriage return would
+   * answer its permission prompt. It uses the session's attach terminal when
+   * it has one, and otherwise opens one for the moment.
    */
   async typeWhenIdle(sessionId: string, line: string, cwd: string): Promise<TypeResult> {
     if (!/^[\x20-\x7e]+$/.test(line)) throw new Error('A hand-off is one line of plain text.')
@@ -592,7 +593,7 @@ export class AgentService {
    * a chat. A role with a step gets the brief the app builds, a role with none
    * its own, filled in with the project's name, base folder and repos. A role
    * that is off or not in the library is refused, with the reason. A folder
-   * not trusted yet is asked about, as for a chat (design section 9).
+   * not trusted yet is asked about, as for a chat (docs/wiki/sessions.md).
    */
   async newRoleAgent(
     projectId: string,
@@ -686,7 +687,7 @@ export class AgentService {
    * Starts a plain session in the project's base folder, with a brief that
    * lets it name itself from what it is about (#144). If Claude Code does
    * not trust the folder yet, opens an interactive `claude` there instead
-   * (design section 9). While that terminal is open, calling this again tries
+   * (docs/wiki/sessions.md). While that terminal is open, calling this again tries
    * the start once more and closes the terminal when it works. When the
    * terminal ends, the start is tried once; if the folder is still not
    * trusted, the app says so and opens no new prompt.
@@ -759,7 +760,7 @@ export class AgentService {
    * forgotten and a new one starts. It runs on your Claude Code default model
    * and effort, in the project's base folder, and a folder not trusted yet is
    * asked about as for a chat. Its record in `agents/<project>.json` is what
-   * makes it a talk (design section 9).
+   * makes it a talk (docs/wiki/chats-and-talks.md).
    */
   async talk(
     projectId: string,
@@ -816,7 +817,7 @@ export class AgentService {
         this.fail(projectId, `The talk could not start: ${message(error)}`)
         throw error
       }
-      // Only a session whose name is a talk's is one (design section 9).
+      // Only a session whose name is a talk's is one (docs/wiki/session-names.md).
       const session = sessions.find((candidate) => candidate.id === known.sessionId)
       if (session && isTalkSessionName(projectId, session.name)) {
         // Opened: an earlier failure no longer stands, as after a start.
@@ -853,9 +854,9 @@ export class AgentService {
 
   /**
    * Starts a chat, a talk or an agent of a role from the agent bar in the
-   * project's base folder, with the untrusted-folder case of design section
-   * 9: an interactive `claude` asks to trust it, and the start is tried again
-   * from there.
+   * project's base folder, with the untrusted-folder case of
+   * docs/wiki/sessions.md: an interactive `claude` asks to trust it, and the
+   * start is tried again from there.
    */
   private async startInBaseFolder(
     projectId: string,

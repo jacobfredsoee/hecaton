@@ -1,4 +1,4 @@
-// Chats name themselves from what they are about (#144, design section 9).
+// Chats name themselves from what they are about (#144, docs/wiki/chats-and-talks.md).
 // A new chat starts with a short brief that gives it the chat-name command,
 // which writes the name to the chat's own name file, `<key>.json`, in one
 // folder. The watcher here reads that folder and hands the names, by key, to

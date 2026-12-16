@@ -1,5 +1,5 @@
 // The SessionRunner that drives Claude Code background sessions through the
-// `claude` command: design section 9, and docs/wiki/claude-code-sessions.md.
+// `claude` command: docs/wiki/sessions.md and docs/wiki/claude-code-sessions.md.
 
 import { isAbsolute } from 'node:path'
 import { isEffort } from '../../shared/effort'
@@ -81,7 +81,7 @@ export class ClaudeBackgroundRunner implements SessionRunner {
 }
 
 /**
- * The command line for `claude --bg` (design section 9). Pure. --model and
+ * The command line for `claude --bg` (docs/wiki/sessions.md). Pure. --model and
  * --effort are there only when one is chosen: left out, the session runs on
  * your Claude Code default (#39, #103). --plugin-dir is there for a session
  * with a role, which gets the skills that ship with the app (decision 40).

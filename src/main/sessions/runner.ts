@@ -125,7 +125,7 @@ export function isSessionMarker(name: string): boolean {
  *
  * Only inherited variables are removed. A setting such as
  * `CLAUDE_CODE_USE_BEDROCK` that your shell profile sets still reaches the
- * sessions of an app started from the Dock. See design section 9.
+ * sessions of an app started from the Dock. See docs/wiki/sessions.md.
  */
 export function sessionEnv(inherited: NodeJS.ProcessEnv = process.env): Record<string, undefined> {
   const changes: Record<string, undefined> = {}
