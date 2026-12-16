@@ -113,3 +113,11 @@ export function wikiConflict(base: string, origin: string): string {
 export function script(scenario: FakeScenario, steps: Step[]): void {
   writeFileSync(join(scenario.dir, 'claude-script.json'), JSON.stringify(steps))
 }
+
+/**
+ * Every line typed into the team's sessions, in order, with the role of the
+ * session it went to: the last part of the session's name (#320).
+ */
+export function typedByRole(scenario: FakeScenario): [role: string, line: string][] {
+  return scenario.typed().map(({ name, line }) => [name.split('-').pop() ?? '', line])
+}
