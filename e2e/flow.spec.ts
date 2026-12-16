@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { typedByRole } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, gate, item, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -223,7 +224,7 @@ test('the button path: two repos, a pair through one round of changes, merged an
     await expect(merge).toBeEnabled(SLOW)
     // The approval is handed to the worker while the gates open, so wait for it.
     await expect
-      .poll(() => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line]), SLOW)
+      .poll(() => typedByRole(scenario), SLOW)
       .toEqual([
         ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'],
         ['reviewer', 'The worker pushed new commits to PR #12. Review the new head.'],
@@ -314,7 +315,7 @@ test('the after step: the librarian is started, its push is reviewed, merged on 
     team.report('librarian-1', 'pr-updated', '--pr', '12', '--sha', SHA2)
     team.report('librarian-1', 'waiting')
     await expect
-      .poll(() => scenario.typed().map(({ name, line }) => [name.split('-').pop(), line]), SLOW)
+      .poll(() => typedByRole(scenario), SLOW)
       .toEqual([
         ['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'],
         ['reviewer', 'The librarian pushed new commits to PR #12. Review the new head.'],

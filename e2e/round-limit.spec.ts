@@ -8,7 +8,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch'
-import { github, script, SHA1, SHA2, type Step } from './fix-setup'
+import { github, script, SHA1, SHA2, typedByRole, type Step } from './fix-setup'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 import type { FakeScenario } from '../test/helpers/fakes'
 
@@ -26,11 +26,8 @@ async function settings(page: Page, planner: boolean): Promise<void> {
 }
 
 /** The lines the app typed into the team's sessions, by role: not what you typed. */
-function appLines(scenario: FakeScenario): string[][] {
-  return scenario
-    .typed()
-    .map(({ name, line }) => [name.split('-').pop() ?? '', line])
-    .filter(([role]) => role !== 'planner')
+function appLines(scenario: FakeScenario): [role: string, line: string][] {
+  return typedByRole(scenario).filter(([role]) => role !== 'planner')
 }
 
 /** The worker opens the pull request, and the reviewer asks for changes once: the limit. */

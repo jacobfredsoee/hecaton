@@ -11,7 +11,8 @@ helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. Two helpers read
 what the app ships: `shippedSkill` reads a shipped skill, and `stepOf` cuts
 one step out of a brief. The kinds of tests, the fake programs and the
-pre-PR checks are in [[testing]].
+pre-PR checks are in [[testing]], and the helpers only the end-to-end specs
+share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Where the code is
 
