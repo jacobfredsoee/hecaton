@@ -31,10 +31,14 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
 - [[event-log]]: a team's event log, its lines, every event type an agent reports or the app writes with its words on the timeline, how the app reads and checks a line and which it rejects, and the order of the lines.
-- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part, the agent bar's choices and the wiki folder.
+- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part and the wiki folder.
 - [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, and how the project tabs are ordered and moved.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
-- [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
+- [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar with its name and tooltip, and how it is kept across a restart.
+- [[window]]: the window's layout from top to bottom with its drawing, the project tabs as folder tabs, and the status bar with the app's version.
+- [[agent-bar]]: the bar that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room, and the toggles at its right end.
+- [[icons-and-emblems]]: the emblems of Generalist, the five built-in roles and your own roles, the emblem button and its sizes, each emblem's large and small drawing, and how the main process decides an agent's emblem.
+- [[colours-and-themes]]: the window's colours as variables, the contrast limits and how a selection is marked, their checks, light mode with View > Appearance and the appearance switch, and the terminals' themes.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
 - [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
 - [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
@@ -67,6 +71,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.
 - [[issue-list]]: how a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its row.
 - [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
+- [[label-colours]]: the colour of each label's pill: fixed colours for labels with a meaning, a palette picked by a hash for the rest, and the text on the fill.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
 - [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, which roles each project has on, and a role started from the agent bar with no issue.
 - [[role-files]]: the format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, and the example in your roles folder.

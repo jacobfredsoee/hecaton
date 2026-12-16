@@ -18,7 +18,7 @@ import { StatusBar } from './StatusBar'
 import { TerminalPane } from './terminals/TerminalPane'
 import { useNeeds } from './useNeeds'
 
-/** The window layout from design section 16. */
+/** The window's layout: see docs/wiki/window.md. */
 export function App(): JSX.Element {
   const projects = useProjects()
   const projectId = projects?.selectedProjectId ?? null

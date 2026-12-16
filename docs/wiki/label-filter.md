@@ -1,7 +1,7 @@
 ---
 title: Label filter
 summary: How the Filter control narrows a project's issue list by label, which groups it never touches, where the filter is kept, and how it differs from the labels a project hides.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -49,8 +49,7 @@ issue.
   reach the list, and their labels are not counted or offered.
 - Label names are text from GitHub. They are shown as text and never reach a
   command ([[security]]). A label's pill has the same colour as in the list
-  ([`docs/design.md`](../design.md#16-the-window), section 16, until #274
-  moves it).
+  ([[label-colours]]).
 
 ## Decisions
 

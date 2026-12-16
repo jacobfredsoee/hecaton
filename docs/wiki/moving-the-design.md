@@ -39,11 +39,12 @@ a librarian or by an earlier part, is filled in the same way: #268 filled in
 for a librarian" there. A fact an earlier part put on a page of another
 topic moves to the page of its topic with the part that writes it, with its
 Known debt, and leaves a line that links it: #270 moved "When a fix is due"
-off [[hand-offs]] onto [[fixes-and-conflicts]], and #272 the layout of a
+off [[hand-offs]] onto [[fixes-and-conflicts]], #272 the layout of a
 brief and the agent bar's brief off [[roles]] onto [[briefs]], with three
-entries of Known debt. Either way, the part that writes a page takes the
-entries waiting for it on [[waiting-decisions]] (below), and the links to a
-fact that moved follow it ([[repointing-citations]]).
+entries of Known debt, and #274 the agent bar's choices off
+[[project-settings]] onto [[agent-bar]]. Either way, the part that writes a
+page takes the entries waiting for it on [[waiting-decisions]] (below), and
+the links to a fact that moved follow it ([[repointing-citations]]).
 
 **A page split off another.** When a page the map names would pass 200 lines,
 the part splits it by topic, as #221's rules say, and the dated decisions
@@ -51,7 +52,8 @@ about the text that moves go with it, so each has one place: #269 split
 [[hand-offs]] off [[reconciler]], and [[led-teams]] off [[taskmaster]] with
 nine of its decisions; #271 [[request-command]] off [[requests]], and
 [[chat-names]] off [[chats-and-talks]] with its two decisions; #272
-[[role-files]] off [[roles]], and [[brief-values]] off [[briefs]]. The links
+[[role-files]] off [[roles]], and [[brief-values]] off [[briefs]]; #274
+[[label-colours]] off [[colours-and-themes]], with its decision. The links
 on other pages to what moved follow it too ([[repointing-citations]]). A
 page already past 200 lines that a part only cites, with no line added, is
 left as it is (#270), and whoever next adds to it trims or splits it first:
@@ -116,7 +118,7 @@ that page's Decisions as it stands, and takes it off the list.
 ## Gotchas
 
 - Before writing a page, search the sections not moved yet for its topic:
-  one of them can hold some of its facts. Section 16 holds the Rename field,
+  one of them can hold some of its facts. Section 16 held the Rename field,
   **Open talk**, the order of Done and the agent bar's placeholders, all
   topics of section 9, and #268 found them only by searching the design.
   Link them with the part that moves them, as [[chats-and-talks]] does, and
@@ -139,5 +141,6 @@ that page's Decisions as it stands, and takes it off the list.
 ## Known debt
 
 - 2026-12-16 (#353): [[issue-list]] (204 lines), [[team-agent-starts]]
-  (205), [[merge-gates]] (206) and [[project-settings]] (210) are past 200
-  lines. Whoever next adds to one splits it first (above).
+  (205) and [[merge-gates]] (206) are past 200 lines. Whoever next adds to
+  one splits it first (above). [[project-settings]] was 210 until #274
+  moved the agent bar's choices off it.

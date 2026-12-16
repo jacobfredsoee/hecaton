@@ -16,7 +16,7 @@ is hidden by default ([[project-settings]]), so an issue labelled
 `needs:jacob` is listed in the group its state puts it in, with its labels
 shown like any other, and you can ask an agent (with "New agent") to work out
 what it needs from you. The app reads no meaning into labels: only the colour
-of a label's pill depends on its name (design section 16, #125).
+of a label's pill depends on its name ([[label-colours]], #125).
 
 A row can be started, clarified and selected. Its "Blocked by" lines and
 **Start when unblocked** are on [[blocked-by]], and the **Filter** control

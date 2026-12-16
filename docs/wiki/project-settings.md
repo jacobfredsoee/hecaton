@@ -1,6 +1,6 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part, the agent bar's choices and the wiki folder.
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part and the wiki folder.
 updated: 2026-12-16
 ---
 
@@ -39,8 +39,6 @@ reconciler's next run ([[merge-gates]]).
   dialog sends before anything is saved.
 - `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
   `roleOnByDefault`, `withSwitchesBefore326`, `barRoles` and `ALWAYS_ON`.
-- `src/main/projects/agent-choices.ts`: `agentChoice`, `withAgentChoice` and
-  `agentChoices`.
 - `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
@@ -48,7 +46,7 @@ reconciler's next run ([[merge-gates]]).
   rows and `newTeamApprovers` ([[approval]]).
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
-  `agent-choices.test.ts`, `store.test.ts` for the one-time save, and
+  `store.test.ts` for the one-time save, and
   `e2e/settings.spec.ts`,
   `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
   `e2e/more-skills.spec.ts`.
@@ -137,29 +135,21 @@ auto-merge never merges such a team. The dialog asks `whoApproves` with
 Approved switch as it is in the dialog. So with the reviewer switched off,
 the note shows once that is saved, the next time the dialog opens.
 
-**The wiki folder (#214).** The field is under Maximum review rounds, with
-"Where each repo keeps its wiki. The librarian writes here, and every agent
-reads it." `checkWikiFolder` keeps a folder inside the repo: no leading `/`
-or `~`, no part made only of dots such as `..`, and only letters, digits,
-dots, dashes, underscores and slashes, with a slash at the end dropped.
-Anything else is refused with "Enter a folder inside the repo, such as
-docs/wiki." An empty field saves the default. A saved folder that breaks the
-rule, from a hand edit, is read as the default by `wikiFolderOf`, so a brief
-never points outside a repo. A folder per repo of one project is not built:
-#214 left it out.
+**The wiki folder (#214).** A text field under Maximum review rounds,
+holding `docs/wiki` in a new project, with "Where each repo keeps its wiki.
+The librarian writes here, and every agent reads it." under it as its
+description. `checkWikiFolder` keeps a folder inside the repo: no leading
+`/` or `~`, no part made only of dots such as `..`, and only letters,
+digits, dots, dashes, underscores and slashes, with a slash at the end
+dropped. Anything else is refused next to the field, which is marked
+invalid, with "Enter a folder inside the repo, such as docs/wiki." An empty
+field saves the default. A saved folder that breaks the rule, from a hand
+edit, is read as the default by `wikiFolderOf`, so a brief never points
+outside a repo. A folder per repo of one project is not built: #214 left it
+out.
 
-**The agent bar's choices (#113)** are not settings: the bar sets them, one
-icon at a time, and choosing starts nothing. They are kept per project in
-`projects.json` as `agentChoices`: by key, a `model` and an `effort`, each
-left out for Default. The keys are `general` for Generalist and
-`role:<name>` for a role in the bar (#201), so no role can take
-Generalist's key. A role's choice is kept while the role is off.
-
-- Default under a role means the project's setting for the role, then its
-  role file, then your Claude Code default.
-- A stored model that is not a model name, or an effort that is not one of
-  the five, reads as Default, so a hand edit never sets the file aside. A
-  key the app does not know is kept.
+**The agent bar's choices (#113)** are kept in `projects.json` too, but are
+not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Decisions
 

@@ -1,0 +1,131 @@
+---
+title: The window
+summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, and the status bar with the app's version.
+updated: 2026-12-16
+---
+
+## What it does
+
+Hecaton has one window. From top to bottom it holds:
+
+1. **The strip** with the project tabs, `+` to add a project, the usage bars
+   and **Settings**.
+2. **The agent bar**, which starts agents and holds the toggles for the
+   whole app ([[agent-bar]]).
+3. **Three panes**: the agents on the left, the selected agent's terminal or
+   the selected issue in the middle, and the project box with the issue list
+   on the right.
+4. **The status bar**, with the app's name and version.
+
+```
+[ memini ][ finansberegner ] [+]           Session [==   ] Week [=    ] Settings
+-------------------------------------------------------------------------------
+ +----------+ +----------+ +----------+                         +----------+
+ |  (chat)  | | (hammer) | | (glass)  |                         |  (cup)   |
+ |Generalist| |  Worker  | | Reviewer |                         |Keep awake|
+ +----------+ +----------+ +----------+                         +----------+
+ [opus     v] [Default model]  [Default model]                 (sun-[pc]-moon)
+ [high     v] [Default effort] [Default effort]
+-----------+------------------------------------+------------------------------
+ AGENTS    | #556 Mirror figure - worker        | +--------------------------+
+           | +--------------------------------+ | | > ~/code/memini [Rescan] |
+ Chat 1    | |                                | | +--------------------------+
+           | |                                | | ISSUES
+ #556      | |   live Claude Code terminal    | |
+ * worker  | |                                | | RUNNING
+   NEEDS U | |                                | |  #556 Mirror figure
+   reviewer| |                                | |
+   waiting | +--------------------------------+ | READY
+           | "Include archived rows?"           |  #564 Detailed map
+           | PR #571  CI ok  round 1            |      [Start]
+           | started > PR opened > review > ... |  #543 Check-in
+           | [Stop]  [Merge] auto [ ]           |      [Start]
+           |                                    | BLOCKED
+           |                                    |  #547 (by #540)
+-----------+------------------------------------+------------------------------
+ Hecaton 1.1.12
+```
+
+The panes, the badges, the issue view, the terminal pane, the issue list
+around it and the usage bars are in section 16 of
+[`docs/design.md`](../design.md#16-the-window) until #275 moves them. The
+emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], and the
+colours, light mode and the label pills on [[colours-and-themes]].
+
+## Where the code is
+
+- `src/renderer/src/App.tsx`: `App`, which lays out the strip, the agent bar,
+  the three panes and the status bar, and holds what is selected in each
+  project.
+- `src/renderer/src/styles.css`: `.app`, a grid of four rows: 36 px for the
+  strip, the agent bar's own height, the panes, and 24 px for the status bar.
+  The strip is `.tab-bar`, the tabs `.project-tabs` and `.project-tab`.
+- `src/renderer/src/projects/ProjectTabs.tsx`: `ProjectTabs`, with the tabs,
+  `+`, the usage bars and **Settings**, and `ActivityIcon`, the ring on a tab
+  where something runs. Dragging a tab is `tabDrag.ts` ([[projects-and-repos]]).
+- `src/renderer/src/StatusBar.tsx`: `StatusBar`. `src/renderer/src/appInfo.ts`:
+  `useAppInfo`, which asks the main process for the name and version once
+  (`app.getInfo` in `src/main/ipc/handlers.ts`).
+- `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
+  minimum of 900 x 600 ([[security]] for its settings).
+- Tests: `e2e/app.spec.ts` (the panes under the strip, the version),
+  `e2e/project-tabs.spec.ts` (the folder tabs in light and dark, a tab under
+  the pointer), and `src/renderer/src/projects/tabDrag.test.ts`.
+
+## How it works
+
+**The project tabs (#82, #182).** They are folder tabs, as Chrome's are.
+
+- The strip behind them has a colour of its own, `--bg-strip`, darker than
+  the agent bar under it, with a `--border` line between the two.
+- The selected tab has the agent bar's background, `--bg-bar`, and opens into
+  it with no line between them, so tab and bar read as one folder. It has
+  rounded top corners (8 px) and small outward curves at its bottom corners,
+  and its `--border` outline runs along its top and sides and curves out into
+  the line under the other tabs. That shape is what marks it, so it is seen
+  without telling colours apart ([[colours-and-themes]]).
+- The other tabs sit flat on the strip with quieter text. A thin line,
+  `--tab-separator`, stands between two tabs that are not selected. It is
+  hidden next to the selected tab and next to one under the pointer, which
+  gets a faint, rounded background (`--bg-tab-hover`).
+- A tab holds its project's name, the ring when something runs in it (#82),
+  the count of what needs you, and × at its right end, which gets a small
+  round background under the pointer. It is as wide as these need, so a name
+  is never cut off. Its tooltip is the project's base folder.
+- With more tabs than room, the row scrolls sideways, with no scrollbar
+  drawn.
+- A tab can be dragged, or moved from the keyboard, into another place,
+  which is kept ([[projects-and-repos]], #183). × asks before it forgets the
+  project.
+- `+` comes right after the last tab. The usage bars and **Settings** stay at
+  the strip's right end. **Settings** is there only while a project is
+  selected.
+
+When a tab shows its ring is in section 16 of
+[`docs/design.md`](../design.md#16-the-window) ("What runs where"), and
+what needs you in [section 17](../design.md#17-notifications), until #275
+moves them.
+
+**The status bar (#142).** Along the bottom, the app's name and version,
+"Hecaton 1.1.12", so you can tell which build you are running. A build of
+anything but a commit on `main`, such as a branch or a run from source with
+changes, shows `-dev` after it: "Hecaton 1.1.12-dev". How the version is
+worked out is on [[stack-and-tooling]].
+
+## Decisions
+
+- 2026-12-13 (#182): the project tabs are folder tabs, as Chrome's are, and
+  the selected one is marked by its shape, joined to the agent bar. Ruled
+  out: the 2 px accent line along the bottom of the selected tab, which #83
+  had given it; terminal tabs keep theirs.
+
+## Gotchas
+
+- The panes start right under the agent bar, whose height follows its
+  icons: a change to `--bar-icon-size` moves every pane ([[icons-and-emblems]]).
+- The window's size differs from Mac to Mac, so a test must not depend on it
+  ([[measuring-the-window]]).
+
+## Known debt
+
+Nothing yet.
