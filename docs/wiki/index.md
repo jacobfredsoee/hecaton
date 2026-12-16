@@ -24,7 +24,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and where a dated decision waits for a page not written yet.
+- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, and where a dated decision waits for a page not written yet.
 - [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, and how each is written and read.
@@ -33,12 +33,19 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[restart-and-reload]]: what the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, and how it is kept across a restart.
 - [[status-command]]: the team's status file, which the app writes for the status command to read, what it holds and when it is written.
+- [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
+- [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
+- [[chats-and-talks]]: chats, talks and agents from the agent bar once they stop, Done and when each stopped, the names of chats, and talks about an issue.
+- [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
+- [[models-and-effort]]: where an agent's model and effort come from, the Model and Effort fields, the model line, and a restart on another model or effort.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
 - [[agent-start]]: how a team's agent gets its brief and its session, where the brief's values from the team's record are built, and the one place to change each.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again after a minute; and which rules read when an agent was started.
+- [[taskmaster]]: the built-in role that leads a team: its session, its two first prompts and the tools it starts with, and the dated decisions about it.
 - [[questions]]: where each question an agent of a team asks stands, worked out from the log by `teamQuestions`: with the taskmaster, with a librarian, answered, sent to planning or with you; and who reads it.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
-- [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, how its one answer comes back, and when the app stops it.
+- [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the brief it gets, and how its one answer comes back.
+- [[question-librarian]]: a question librarian once it runs: how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
@@ -56,7 +63,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, the sweep of stale folders, the check that fails a run that left one, and how a test makes and removes its own.
 - [[test-helpers]]: the helpers tests share in `test/helpers/`, the builders that stay in their test file and when a copy becomes an issue, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, how the fake `claude` plays the agents, and which spec covers what.
-- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `script` and `typedByRole` for a team the fake `claude` plays, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
+- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `switchRolesOn` for the roles a spec needs on, `script` and `typedByRole` for a team the fake `claude` plays, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.

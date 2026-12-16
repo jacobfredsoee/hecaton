@@ -88,13 +88,13 @@ waits for it. Its badge and the phase no longer go by its latest report: an
 agent that reported `failed` holds the team as `failed` only until its
 session stops. Where its questions stand still goes by the log
 ([[questions]]). The app relies on this when it stops a question
-librarian that failed ([[asking-a-librarian]]).
+librarian that failed ([[question-librarian]]).
 
 **Who reads it with no grace, on purpose:**
 
 - `atRest` (`team.ts`) counts any unlisted session as at rest, for the shared
   checkout's turns. The agent at lead (#211) and a question librarian
-  (#220, [[asking-a-librarian]]) take no turns: they work in the base folder
+  (#220, [[question-librarian]]) take no turns: they work in the base folder
   and change no files, so `decideTeam` asks `atRest` only of `inTurns`,
   every other agent, before a fix, the after step or the docs redo.
 - `updateStuck` (`service.ts`) counts an unlisted session as neither at work

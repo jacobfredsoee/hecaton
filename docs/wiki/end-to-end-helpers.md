@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `script` and `typedByRole` for a team the fake `claude` plays, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `switchRolesOn` for the roles a spec needs on, `script` and `typedByRole` for a team the fake `claude` plays, `recordNotifications` for the system notifications and the Dock badge, and the copies in specs that should call them.
 updated: 2026-12-16
 ---
 
@@ -26,9 +26,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   pair tests. The repo names GitHub as its origin but fetches from a local
   bare repository, so the app runs real git with no network. The file also
   holds most of the helpers that only the specs share: `addProject`,
-  `switchLibrarianOn` and `newChat`, finders such as `agentBar`, `item`,
-  `teamBlock`, `teamStrip` and `gate`, and the measuring helpers
-  ([[measuring-the-window]]) (#314).
+  `switchRolesOn(page, ...roles)`, which switches each role named on in the
+  selected project's settings and saves (#323), `newChat`, finders such as
+  `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, and the measuring
+  helpers ([[measuring-the-window]]) (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request #12 is on GitHub as the fake
   `gh` shows it (#88). `github` makes the fake `gh`'s rules from the head,
   the checks, a conflict and the default branch's latest run, which the test
@@ -48,6 +49,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## How it works
 
+- **A spec that needs a role on** calls `switchRolesOn` after `addProject`
+  and before Start, with each role's title as the dialog shows it, all in
+  one visit: `switchRolesOn(page, 'Taskmaster', 'Librarian')`. It opens
+  Settings, checks each role's switch in the dialog's Roles group
+  ([[project-settings]]), saves and waits for the dialog to close. Two
+  specs keep their own, as each does more: `settings` in
+  `e2e/round-limit.spec.ts` also sets the round limit, and `switchRole` in
+  `e2e/agent-bar.spec.ts` also switches a role off. A test that asserts on
+  the switch before it saves writes the steps inline; one that does not yet
+  is under Known debt.
 - **A spec that plays a team** writes the fake `claude`'s script with
   `script`, and checks the hand-offs ([[glossary]]) the app typed with
   `typedByRole`, such as
@@ -75,8 +86,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
-  the typed lines by role one `typedByRole`, and #322, which made three
-  recorders of the notifications one `recordNotifications`.
+  the typed lines by role one `typedByRole`, #322, which made three
+  recorders of the notifications one `recordNotifications`, and #323, which
+  made six helpers that switch a role on one `switchRolesOn`.
 
 ## Decisions
 
@@ -100,9 +112,26 @@ helpers, which the unit tests use too, are in `test/helpers/`
   had to change together with how the app shows a notification; a "bodies
   only" or "record nothing" option; and a `clickNotification` helper while
   the click is written in two specs.
+- 2026-12-16 (#323): a role is switched on in one place, `switchRolesOn` in
+  `e2e/pair-setup.ts`, in place of its `switchLibrarianOn`, and takes the
+  roles a spec needs, so one visit to the dialog switches them all. It looks
+  for each switch in the Roles group, by its exact title: the dialog's
+  Merge gates part has switches too, and a role's switch is labelled by its
+  title alone. Ruled out: the six helpers, `switchLibrarianOn` in
+  `pair-setup.ts` and its copy in `sign-off`, `switchPlannerOn` in
+  `clarify`, `settings(page, planner)` in `taskmaster`, `switchTaskmasterOn`
+  in `questions` and `switchRolesOn(page)` in `ask-librarian`, which had to
+  change together with the dialog, three of them searching the whole dialog;
+  a flag for an optional role, `...(planner ? ['Planner'] : [])`, as every
+  call knows its roles; and folding in `round-limit`'s `settings` and
+  `agent-bar`'s `switchRole`, which would need a helper with modes.
 
 ## Gotchas
 
+- `switchRolesOn` finds a role by its title with `exact: true`, which is a
+  whole, case-sensitive match: `'Librarian'`, not `'librarian'`, the role's
+  name. A role of yours is named by the title in its role file, as
+  `e2e/agent-bar.spec.ts` names `'triage desk'`.
 - `recordNotifications` replaces exactly what the app calls to notify you,
   `electronNotifier` in `src/main/platform/notifier.ts`: the
   `Notification.isSupported()` guard, which it makes return true, the
@@ -149,10 +178,21 @@ helpers, which the unit tests use too, are in `test/helpers/`
   is written in both `e2e/questions.spec.ts` and `e2e/ask-librarian.spec.ts`.
   Two copies, fine for now. The spec's reader of `claude-requests.jsonl` is
   one of the four that #331 makes one.
-- 2026-12-16 (#324): `e2e/questions.spec.ts` adds one more helper that
-  switches a role on in the project settings, `switchTaskmasterOn`, with
-  `e2e/pair-setup.ts`, `e2e/sign-off.spec.ts`, `e2e/clarify.spec.ts` and
-  `e2e/taskmaster.spec.ts`. Filed as #323, labelled `tech-debt`.
+- 2026-12-16 (#343): the second test of `e2e/planner.spec.ts` ("puts the
+  Planner in the bar when it is on...") opens the settings, checks Planner,
+  saves and waits, written inside the test: the same steps as
+  `switchRolesOn(page, 'Planner')`. One line to change when someone is in
+  that file. The inline steps in `e2e/librarian.spec.ts`,
+  `e2e/roles-settings.spec.ts` and `e2e/agent-bar.spec.ts` differ, as they
+  assert on the switch first or do not wait for the dialog to close, and
+  are fine as they are.
+- 2026-12-16 (#343): the two lines that open the project settings are
+  written in twenty places of `e2e/`, seven of them as a helper named
+  `openSettings`, and `autoMergeByDefault` three times, in
+  `e2e/flow.spec.ts`, `e2e/automerge.spec.ts` and inline in
+  `e2e/activity.spec.ts`. Filed as #344, labelled `tech-debt`.
+- 2026-12-16 (#343): `switchRolesOn` puts its loop and the `await` on one
+  line. Taste.
 - 2026-12-16 (#342): the click on a shown notification,
   `globalThis.shown[0]?.emit('click')` with its cast, is written in
   `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. Two copies, fine. A third

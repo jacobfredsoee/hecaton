@@ -1,7 +1,7 @@
 // The skills that ship with the app (decision 40, design section 13). They
 // live in resources/skills/, which is one Claude Code plugin named `hecaton`,
 // and are loaded into the app's own sessions with a role through --plugin-dir
-// (design section 9, and docs/wiki/claude-code-plugins.md). Nothing is copied
+// (docs/wiki/sessions.md and docs/wiki/claude-code-plugins.md). Nothing is copied
 // into ~/.claude, so your other sessions never see them.
 
 import { access, readdir } from 'node:fs/promises'
@@ -87,7 +87,7 @@ export interface RoleStart {
  * that ship with the app, and its model and effort when one is chosen. Every
  * start and restart of a pair's agent and of an agent of your own roles goes
  * through here, so none can leave the skills out. A chat and a talk have no
- * role, and get no skills (design section 9).
+ * role, and get no skills (docs/wiki/sessions.md).
  */
 export function roleStartOptions({
   briefFile,

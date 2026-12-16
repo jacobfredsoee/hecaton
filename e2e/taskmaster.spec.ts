@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, SHA1, typedByRole } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const QUESTION = 'Round or square corners?'
@@ -44,16 +44,6 @@ function requests(scenario: FakeScenario): { args: string[]; status: number; std
       const { args, status, stdout } = JSON.parse(line)
       return { args, status, stdout }
     })
-}
-
-/** The project's settings: the Taskmaster on, and the Planner on or off. */
-async function settings(page: Page, planner: boolean): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Project settings' })
-  await dialog.getByRole('switch', { name: 'Taskmaster' }).check()
-  if (planner) await dialog.getByRole('switch', { name: 'Planner' }).check()
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
 }
 
 /** The roles of the team's block, from the top. */
@@ -129,7 +119,7 @@ test('the taskmaster skips planning: the strip says deciding until it does, then
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await settings(page, false)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // Only the taskmaster starts, and the team is deciding.
@@ -209,7 +199,7 @@ test('the taskmaster plans first: the planner settles it with you, then the work
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await settings(page, true)
+    await switchRolesOn(page, 'Taskmaster', 'Planner')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // The taskmaster asks for the before step: the planner joins the team and asks you.
@@ -299,7 +289,7 @@ test('a worker that fails wakes the taskmaster, which sends the issue back to pl
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await settings(page, true)
+    await switchRolesOn(page, 'Taskmaster', 'Planner')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // The worker fails: the taskmaster is told once, with nothing of the reason, and asks for planning.
@@ -359,7 +349,7 @@ test('a taskmaster that makes no request needs you, until it decides', async () 
     // The wait is shortened for the test.
     const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_STUCK_MS: '1500' } })
     await addProject(app, page, work)
-    await settings(page, false)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // It reads the issue and stops without a request: the team needs you, and nothing is typed into it.
@@ -421,8 +411,7 @@ test('the taskmaster skips the after step: Merge waits for it, then the pull req
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await settings(page, false)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Taskmaster', 'Librarian')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // The line goes to the taskmaster, once, and the librarian is not started.
@@ -490,8 +479,7 @@ test('the taskmaster starts the after step: the librarian files, and the pull re
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await settings(page, false)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Taskmaster', 'Librarian')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // Asked, it starts the after step: the app starts the librarian.

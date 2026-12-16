@@ -52,7 +52,7 @@ or on a permission prompt is not silent.
 **The librarian's wait.** An open question still `with-librarian` comes to
 you once `silentSince` says the librarian's own session sat idle the wait
 after its `startedAt`. A librarian whose session is stopped or gone is not
-silent, so its questions stay with it ([[asking-a-librarian]], Gotchas).
+silent, so its questions stay with it ([[question-librarian]], Gotchas).
 
 **A change with no new line.** The wait running out, or the lead stopping,
 changes where a question stands with nothing new in the log, and the

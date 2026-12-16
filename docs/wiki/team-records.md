@@ -31,7 +31,7 @@ ended.
   taskmaster. Its agents at build, review and after are in the record from
   Start, with no session until their step starts them. A question librarian
   the taskmaster asks (#220) is added to it later, with `question` set, and
-  stays in it once stopped ([[asking-a-librarian]]).
+  stays in it once stopped ([[question-librarian]]).
 
 ## Where the code is
 

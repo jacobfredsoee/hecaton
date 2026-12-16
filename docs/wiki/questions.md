@@ -37,7 +37,8 @@ you in section 17, until #269, #275 and #276 move them.
   `lookedUp` (#220), `PairDescription.questions`, and the agent states
   `asked` and `passed-on`.
 - `src/main/pairs/librarian.ts`: `askedLine` and `questionLibrarians`, the
-  librarians the lead asked ([[asking-a-librarian]]).
+  librarians the lead asked ([[asking-a-librarian]],
+  [[question-librarian]]).
 - `src/main/pairs/describe.ts`: `describePair` calls it for the badges (its
   `asking`), the phase, the `questions` list and the merge stage's `held`.
   `stateLabel` words "asked the taskmaster" and "passed to you", and

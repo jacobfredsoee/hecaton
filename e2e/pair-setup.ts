@@ -89,14 +89,15 @@ export async function addProject(
   await expect(settings).toHaveCount(0)
 }
 
-/** Switches the Librarian on in the project's settings (#217). */
-export async function switchLibrarianOn(page: Page): Promise<void> {
+/**
+ * Switches each role named, by its title, on in the selected project's
+ * settings, and saves (#323).
+ */
+export async function switchRolesOn(page: Page, ...roles: string[]): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings
-    .getByRole('group', { name: 'Roles' })
-    .getByRole('switch', { name: 'Librarian' })
-    .check()
+  const group = settings.getByRole('group', { name: 'Roles' })
+  for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).check()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings).toHaveCount(0)
 }

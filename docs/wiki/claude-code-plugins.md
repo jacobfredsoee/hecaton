@@ -1,7 +1,7 @@
 ---
 title: Claude Code plugins
 summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -10,8 +10,8 @@ The app ships the skills of its built-in roles and loads them into its own
 sessions only (decision 40, see [[decisions]]). They reach a session as one
 Claude Code plugin, loaded from a folder with `--plugin-dir`. This page holds
 the hand check that chose that way and showed it works. Which sessions get the
-folder is in [`docs/design.md`](../design.md#9-sessions), section 9, and how a
-role names a skill in section 13, until #268 and #272 move them.
+folder is on [[sessions]], and how a role names a skill in section 13 of
+[`docs/design.md`](../design.md#13-roles), until #272 moves it.
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -87,7 +87,7 @@ was offered, and which it called, was read from its transcript.
   chat-name rule) was not offered the skill and said it had none.
 
 So the app passes the folder on every start of a session with a role, a
-restart on another model or effort included (design section 9).
+restart on another model or effort included ([[sessions]]).
 
 ## Decisions
 
