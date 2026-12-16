@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
+import { SILENT_AFTER_MS } from './lead'
 import {
   CHECK_FIX_LIMIT,
   checksFailedOnHead,
@@ -1967,7 +1968,7 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
     expect(d.build).toBeNull()
   })
 
-  it('holds no fix or after step while the lead is at work: it works in no checkout', () => {
+  it('holds no fix while the lead is at work: it works in no checkout', () => {
     clock = 0
     const verdict = report('reviewer-1', 'verdict', { verdict: 'approve', sha: SHA1.slice(0, 7) })
     const events = [
@@ -1991,14 +1992,22 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
     expect(decideTeam(state({ agents: team, events, head })).deliver).toMatchObject([
       { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
     ])
+    // The after step is the lead's to decide (#219): it is asked once it rests.
     const filer: TeamAgentFacts = {
       ...reviewer({ id: 'librarian-1', role: 'librarian', step: 'after', approvalCounts: false })
     }
-    expect(
-      decideTeam(
-        state({ agents: [...team, filer], events, head: { ...head, checksFailed: false } })
-      ).after
-    ).toEqual({ agentIds: ['librarian-1'], pr: 12 })
+    const after = (agents: TeamAgentFacts[]) =>
+      decideTeam(state({ agents, events, head: { ...head, checksFailed: false } }))
+    expect(after([...team, filer])).toMatchObject({ after: null, deliver: [] })
+    expect(after([lead(), ...team.slice(1), filer])).toMatchObject({
+      after: null,
+      deliver: [
+        {
+          to: 'taskmaster-1',
+          line: 'PR #12 is approved and signed off. Run the status command and decide whether the librarian runs.'
+        }
+      ]
+    })
   })
 })
 
@@ -2454,6 +2463,178 @@ describe('decideTeam: a led team after its first decision (#212)', () => {
           ({ to, line }) => [to, line]
         )
       ).toEqual([['worker-1', PLANNED]])
+    })
+  })
+})
+
+describe('decideTeam: the after step in a led team (#219)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const LINE =
+    'PR #12 is approved and signed off. Run the status command and decide whether the heron runs.'
+  // Made-up names: the lead and the agent at after are found by their steps.
+  const falcon = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
+    id: 'falcon-1',
+    role: 'falcon',
+    step: 'lead',
+    approvalCounts: false,
+    sessionId: 'f1',
+    startedAt: T0,
+    session: idle,
+    ...change
+  })
+  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
+  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
+  const heron = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
+    reviewer({ id: 'heron-1', role: 'heron', step: 'after', approvalCounts: false, ...change })
+  const head: PullRequestHead = {
+    number: 12,
+    open: true,
+    sha: SHA1,
+    checksFailed: false,
+    conflicting: false
+  }
+  /** Opened, approved on its head by the owl, that hand-off delivered, and signed off by the otter. */
+  function signedOff(): TeamEvent[] {
+    clock = 0
+    const verdict = report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1 })
+    return [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      verdict,
+      app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+  }
+  /** The line, delivered to the lead: the time it was typed, and the log with it. */
+  function asked(): { at: number; events: TeamEvent[] } {
+    const line = app('handoff-delivered', { source: 'app after-step 12', to: 'falcon-1' })
+    return { at: Date.parse(line.line.time), events: [...signedOff(), line] }
+  }
+  /** A request of the lead about the after step, and the app's answer to it. */
+  function answered(request: string, answer: Record<string, unknown>): TeamEvent[] {
+    const sent = report('falcon-1', 'request', { request, step: 'after' })
+    const source = `falcon-1 request ${sent.line.time}`
+    return [
+      sent,
+      app(answer['reason'] ? 'request-refused' : 'request-done', { request: source, ...answer })
+    ]
+  }
+  const decide = (change: Partial<TeamState> = {}) =>
+    decideTeam(
+      state({ agents: [falcon(), otter, owl, heron()], events: signedOff(), head, ...change })
+    )
+
+  it('asks the idle lead with one line once the step is due, and starts nobody itself', () => {
+    const d = decide()
+    expect(d.after).toBeNull()
+    expect(d.deliver).toEqual<Handoff[]>([
+      { source: 'app after-step 12', to: 'falcon-1', sessionId: 'f1', line: LINE }
+    ])
+    expect(d.attention).toBeNull()
+  })
+
+  it('asks nothing before the step is due', () => {
+    const events = signedOff().slice(0, 3)
+    expect(decide({ events })).toMatchObject({ after: null, deliver: [] })
+    const failing = decide({ head: { ...head, checksFailed: true } })
+    expect(failing.deliver.map((handoff) => handoff.to)).toEqual(['otter-1'])
+  })
+
+  it('types the line only into an idle lead, and once', () => {
+    for (const session of [busy, { status: 'waiting' }]) {
+      expect(decide({ agents: [falcon({ session }), otter, owl, heron()] })).toMatchObject({
+        after: null,
+        deliver: []
+      })
+    }
+    // Recorded like a hand-off, it is never typed again, and the step waits for the lead.
+    const { at, events } = asked()
+    expect(decide({ events, now: at + 60_000 })).toMatchObject({ after: null, deliver: [] })
+  })
+
+  it('says only signed off in a team where no approval counts', () => {
+    clock = 0
+    const events = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('otter-1', 'signed-off', { pr: 12 })
+    ]
+    expect(decide({ agents: [falcon(), otter, heron()], events }).deliver).toMatchObject([
+      {
+        to: 'falcon-1',
+        line: 'PR #12 is signed off. Run the status command and decide whether the heron runs.'
+      }
+    ])
+  })
+
+  it('starts the agent at after once the lead sat idle the wait after the line, naming the lead', () => {
+    const { at, events } = asked()
+    expect(decide({ events, now: at + SILENT_AFTER_MS - 1 }).after).toBeNull()
+    expect(decide({ events, now: at + SILENT_AFTER_MS }).after).toEqual({
+      agentIds: ['heron-1'],
+      pr: 12,
+      undecided: 'falcon'
+    })
+    // At work when the wait is over: the step waits until it rests.
+    const busyLead = [falcon({ session: busy }), otter, owl, heron()]
+    expect(decide({ agents: busyLead, events, now: at + SILENT_AFTER_MS }).after).toBeNull()
+  })
+
+  it('starts it at once, with no line waiting, when the lead is stopped, gone or failed', () => {
+    const undecided = { agentIds: ['heron-1'], pr: 12, undecided: 'falcon' }
+    for (const lead of [
+      falcon({ session: { status: null } }),
+      falcon({ session: 'unlisted', startedAt: T0 }),
+      falcon({ sessionId: null, session: null })
+    ]) {
+      const d = decide({ agents: [lead, otter, owl, heron()], now: T0 + 600_000 })
+      expect(d.after).toEqual(undecided)
+      expect(d.deliver).toEqual([])
+      expect(d.attention).toBeNull()
+    }
+    // Its latest line a failure, before or after the line.
+    const failed = [...signedOff(), report('falcon-1', 'failed', { reason: 'x' })]
+    expect(decide({ events: failed })).toMatchObject({ after: undecided, deliver: [] })
+    const { events } = asked()
+    expect(
+      decide({ events: [...events, report('falcon-1', 'failed', { reason: 'x' })] }).after
+    ).toEqual(undecided)
+    // Not while the session list has not loaded, nor just after its start.
+    const unknown = [falcon({ session: 'unlisted', startedAt: T0 }), otter, owl, heron()]
+    expect(decide({ agents: unknown, sessionsKnown: false }).after).toBeNull()
+    expect(decide({ agents: unknown, now: T0 + 1_000 }).after).toBeNull()
+  })
+
+  it("starts nobody and asks nothing once the app carried out the lead's skip", () => {
+    const { at, events } = asked()
+    const skipped = [...events, ...answered('skip-step', { step: 'after', outcome: 'skipped' })]
+    for (const now of [at + 1_000, at + SILENT_AFTER_MS]) {
+      expect(decide({ events: skipped, now })).toMatchObject({ after: null, deliver: [] })
+    }
+    // Skipped, the step stays left out when the lead stops.
+    const stopped = [falcon({ session: { status: null } }), otter, owl, heron()]
+    expect(decide({ agents: stopped, events: skipped }).after).toBeNull()
+    // A skip the app refused leaves it to the wait.
+    const refused = [...events, ...answered('skip-step', { reason: 'No.' })]
+    expect(decide({ events: refused, now: at + SILENT_AFTER_MS }).after).toMatchObject({
+      undecided: 'falcon'
+    })
+  })
+
+  it("starts nothing more once the agent at after was started on the lead's request", () => {
+    const { at, events } = asked()
+    const done = [
+      ...events,
+      ...answered('start-step', { step: 'after', outcome: 'started', agent: 'heron-1' })
+    ]
+    const filing = heron({ sessionId: 'h1', startedAt: at + 2_000, session: idle })
+    expect(
+      decide({ agents: [falcon(), otter, owl, filing], events: done, now: at + SILENT_AFTER_MS })
+    ).toMatchObject({ after: null, deliver: [] })
+  })
+
+  it('starts the agent at after by itself in a team with no lead, as before', () => {
+    expect(decide({ agents: [otter, owl, heron()] })).toMatchObject({
+      after: { agentIds: ['heron-1'], pr: 12 },
+      deliver: []
     })
   })
 })

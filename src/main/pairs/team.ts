@@ -31,7 +31,11 @@
 // ends as a round at the limit does. The lead is also told once of each
 // question of another agent that goes to it (#213), as `teamQuestions` says,
 // and an agent whose question it sent to planning reads the issue again when
-// the planner is done, as the agents at build do.
+// the planner is done, as the agents at build do. Once the after step is due
+// in a led team (#219), the lead is asked with one line whether it runs, and
+// the agents at after are started only when it does not decide: `afterStepCall`
+// says what. Its request to start the step, or skip it, is carried out as
+// every request is.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -40,6 +44,7 @@ import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ChecksSummary } from '../forge/forge'
 import type { Step } from '../roles/format'
 import {
+  afterStepLine,
   answerLine,
   failedLine,
   fixLine,
@@ -48,6 +53,7 @@ import {
   questionLine,
   sentBackLine
 } from '../roles/builtin'
+import { afterStepCall, afterStepSource } from './after'
 import { conflictSide, type ConflictSide } from './conflicts'
 import { pastGrace } from './describe'
 import { sameCommit } from './gates'
@@ -181,9 +187,10 @@ export interface TeamDecision {
   /**
    * Agents at the after step to start now (#217), and the pull request they
    * file what the issue taught in: approved, signed off, and with nothing to
-   * fix first.
+   * fix first. In a led team (#219), `undecided` is the role of the lead that
+   * did not decide whether the step runs, so it runs all the same.
    */
-  after: { agentIds: string[]; pr: number } | null
+  after: { agentIds: string[]; pr: number; undecided?: string } | null
   /** Hand-offs to type now. Each target session is idle as far as is known. */
   deliver: Handoff[]
   /**
@@ -564,6 +571,47 @@ export function decideTeam(state: TeamState): TeamDecision {
     })
   }
 
+  // The after step (#217): once every agent whose approval counts has
+  // approved the head last pushed, the agent that reported the pull request
+  // has signed off, the head as GitHub shows it is open with no failed check
+  // and no conflict to fix first, and no agent is at work. Checks still
+  // running do not hold it back. Once per pull request: an agent at after is
+  // started only while it has no session. With nobody whose approval counts,
+  // the sign-off is enough. In a led team (#219) the lead decides: it is
+  // asked with a line, as a hand-off, and the step starts here only when it
+  // does not decide. Its request starts the step itself, or skips it.
+  let after: TeamDecision['after'] = null
+  const filersToStart = filers.filter((agent) => agent.sessionId === null)
+  const nextFiler = filersToStart[0]
+  if (
+    opened &&
+    pr !== undefined &&
+    nextFiler !== undefined &&
+    !roundLimit &&
+    approved &&
+    signedOff &&
+    head?.open &&
+    head.number === pr &&
+    !head.checksFailed &&
+    !head.conflicting &&
+    inTurns.every(atRest)
+  ) {
+    const agentIds = filersToStart.map((agent) => agent.id)
+    const lead = leads[0]
+    if (!lead) {
+      after = { agentIds, pr }
+    } else {
+      const { sessionsKnown, now } = state
+      const call = afterStepCall({ lead, events: state.events, pr, sessionsKnown, now })
+      if (call === 'undecided') after = { agentIds, pr, undecided: lead.role }
+      if (call === 'ask') {
+        const counts = state.agents.some((agent) => agent.approvalCounts)
+        const line = afterStepLine(pr, nextFiler.role, counts)
+        handoffs.push({ source: afterStepSource(pr), to: lead.id, line })
+      }
+    }
+  }
+
   // Hand-offs: one per target per run, in order, each only once, and only into an idle session.
   const deliver: Handoff[] = []
   const handled = new Set<string>()
@@ -615,31 +663,6 @@ export function decideTeam(state: TeamState): TeamDecision {
     } else {
       start = { agentIds: toStart.map((agent) => agent.id), pr: reported }
     }
-  }
-
-  // The after step (#217): once every agent whose approval counts has
-  // approved the head last pushed, the agent that reported the pull request
-  // has signed off, the head as GitHub shows it is open with no failed check
-  // and no conflict to fix first, and no agent is at work. Checks still
-  // running do not hold it back. Once per pull request: an agent at after is
-  // started only while it has no session. With nobody whose approval counts,
-  // the sign-off is enough.
-  let after: TeamDecision['after'] = null
-  const filersToStart = filers.filter((agent) => agent.sessionId === null)
-  if (
-    opened &&
-    pr !== undefined &&
-    filersToStart.length > 0 &&
-    !roundLimit &&
-    approved &&
-    signedOff &&
-    head?.open &&
-    head.number === pr &&
-    !head.checksFailed &&
-    !head.conflicting &&
-    inTurns.every(atRest)
-  ) {
-    after = { agentIds: filersToStart.map((agent) => agent.id), pr }
   }
 
   // The build step of a led team (#211): its agents at build wait until the

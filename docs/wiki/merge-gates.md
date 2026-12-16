@@ -1,7 +1,7 @@
 ---
 title: Merge gates
-summary: The gates a pull request must pass before the app merges it, how and how often their inputs are read, what each gate switch leaves out, and how the after step holds the merge.
-updated: 2026-12-15
+summary: The gates a pull request must pass before the app merges it, how and how often their inputs are read, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -18,7 +18,9 @@ gate that is on cannot be bypassed in the app: to override one, merge on
 GitHub.
 
 Next to the gates, a team with a role at the after step, the librarian, holds
-the merge until that role has reported (#217). The hold is not a gate.
+the merge until that role has reported (#217). In a team led by a taskmaster
+it holds first for the taskmaster, which decides whether the librarian runs,
+and its skip lets the merge go on (#219). The hold is not a gate.
 
 ## Where the code is
 
@@ -28,6 +30,8 @@ the merge until that role has reported (#217). The hold is not a gate.
   minutes; `YOUR_CLICK` ([[approval]]).
 - `src/main/pairs/hold.ts`: `mergeHold(agents, events)`, pure, and
   `owedRedo`, the redo owed after a conflict in code and in docs.
+  `src/main/pairs/after.ts`: `afterStepSkipped(events)`, whether the app
+  carried out a skip of the after step, which `mergeHold` reads (#219).
 - `src/main/pairs/service.ts`: step 5 of the reconciler, `updateGates`, with
   `gateInputs` and `gatherGates`, which reads what the gates need and works
   them out; `pipeline()`, the default branch's latest run, kept per repo;
@@ -40,6 +44,7 @@ the merge until that role has reported (#217). The hold is not a gate.
   pull request's checks and conflicts, and the Merge button.
 - Tests: `src/main/pairs/gates.test.ts` and `hold.test.ts`, and
   `e2e/gates.spec.ts`, `e2e/gate-switches.spec.ts` and `e2e/merge.spec.ts`.
+  The taskmaster's hold and skip: `e2e/taskmaster.spec.ts`.
 
 ## How it works
 
@@ -85,8 +90,10 @@ the inputs and calls `computeGates`; the strip shows the pull request's checks
 and conflicts, and each gate with its reason. The pull request, its checks and
 the review account's reviews are read from GitHub, and only what a gate that
 is on needs. The blockers come from the issue list as last fetched. The inputs
-are gathered again at once when what the app knows changes: an agent
-reported something, the issue's blockers changed, or the gate switches did.
+are gathered again at once when what the app knows changes, as `gateInputs`
+sees it: an agent reported something, the issue's blockers changed, the gate
+switches did, or the merge hold did (#219), such as when the app carried out
+a skip of the after step, which is an app event and not a report.
 Otherwise every 20 seconds, on the reconciler's 10-second timer. The default
 branch's run is read at most every 30 seconds per repo, except for a merge,
 which reads everything again ([[merging]]).
@@ -126,16 +133,32 @@ code and in docs handed to the worker until an agent at the after step
 reports again (#218, design section 11). The pure `mergeHold` decides, from
 the team's agents and its log, and the strip gets it with the gates as `hold`.
 
+**In a team led by a taskmaster (#219)**, an agent at the lead step, the
+taskmaster decides whether the after step runs (design section 11, "Built for
+teams"). From Start until an agent at `after` has a session, the hold waits
+for the taskmaster, by its role: "Waiting for the taskmaster.". Then:
+
+- a skip the app carried out (`request-done` with step `after` and outcome
+  `skipped`, read by `afterStepSkipped`) lets the hold go, and the gates
+  decide as always;
+- a start, by the taskmaster's request or because it did not decide within
+  its five minutes, makes the hold wait for the librarian as above.
+
+What holds in either case:
+
 - It is not a gate: it has no switch, is not in the strip's list of gates and
   is never the Approved gate's business.
 - It stands next to the gates: the Merge button is disabled with "Waiting for
-  the librarian." next to it, auto-merge holds back with the same reason, and
-  the badges wait for the librarian by its role (design section 16).
-- Merge refuses with "Not ready to merge. Waiting for the librarian." once
-  every gate is open; while one is closed, it names that gate first.
+  the librarian." (or "Waiting for the taskmaster.") next to it, auto-merge
+  holds back with the same reason, and the badges wait for that role, such
+  as "approved, waiting for librarian" (design section 16).
+- Merge refuses with "Not ready to merge." and the hold's reason, such as
+  "Waiting for the librarian.", once every gate is open; while one is
+  closed, it names that gate first.
 - Once it has reported, the gates decide as always: after its push the
   Approved gate needs an approval of the new head.
-- To merge without it, switch the role off before Start, or merge on GitHub.
+- To merge without it, switch the role off before Start, let the taskmaster
+  of a led team skip it, or merge on GitHub.
 
 ## Decisions
 
@@ -146,6 +169,18 @@ the team's agents and its log, and the strip gets it with the gates as `hold`.
   minutes start again, the safe direction. Decided by Jacob. Ruled out:
   counting from the commit's own date, since an old commit pushed now must
   still wait for its CI to register.
+- 2026-12-16 (#219): in a led team the hold says "Waiting for the
+  taskmaster." from Start until an agent at `after` has a session, not only
+  once the line asking the taskmaster is typed. This keeps `mergeHold` pure
+  on the team's agents and log. Ruled out: tying it to the typed line, since
+  a `handoff-delivered` does not gather the gates again, so the strip would
+  lag by up to 20 seconds.
+- 2026-12-16 (#219): the hold is one of the inputs of `gateInputs`, so a skip
+  of the after step, an app event and not a report, gathers the gates again
+  at once and Merge is not left disabled for up to 20 seconds. Ruled out:
+  reading the team's state again after a skip in `answerRequests`, which
+  would not see the app's own `request-done` line in the same run (design
+  section 11, "How steps 2 to 4 run").
 
 ## Gotchas
 

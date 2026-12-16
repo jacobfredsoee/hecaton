@@ -954,6 +954,23 @@ describe('describePair: the after step (#217)', () => {
     expect(d.rejected).toBe(0)
   })
 
+  it('says in the history that the lead was asked, and that it did not decide (#219)', () => {
+    const events = [
+      ...signedOff(),
+      app('handoff-delivered', { source: 'app after-step 12', to: 'falcon-1' }),
+      app('after-step-started', { agent: 'heron-1', pr: 12, undecided: 'falcon', role: 'heron' })
+    ]
+    const d = describePair({ now: NOW, agents: [...agents(), heron()], events, maxRounds: 3 })
+    expect(d.timeline.slice(-2)).toEqual([
+      { time: events.at(-2)?.line.time, agent: null, text: 'After step put to falcon-1' },
+      {
+        time: events.at(-1)?.line.time,
+        agent: null,
+        text: 'The falcon did not decide. The heron runs.'
+      }
+    ])
+  })
+
   it('says working while it files, and idle once it found nothing to file', () => {
     const filing = [...signedOff(), report('heron-1', 'filing')]
     const agentsNow = [...agents(), heron({ startedAt: STARTED, session: idle })]
