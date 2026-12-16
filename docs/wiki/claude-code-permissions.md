@@ -12,8 +12,7 @@ allowed with no prompt (decision 17, see [[decisions]]). The app types into a
 session only when it is idle, never on a prompt. This page holds what was
 checked by hand against the real Claude Code about what stops a session on a
 permission prompt and what lets it run with none. Which session gets which
-rule is in [`docs/design.md`](../design.md#9-sessions), section 9, until #268
-moves it.
+rule is on [[sessions]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -120,7 +119,7 @@ folder with spaces in its path (`~/Library/Application Support/Hecaton Probe
 
 So a team's agent starts with the report command's rule and the Read rule for
 its messages folder, a chat with the chat-name rule, and the prompt always
-comes before `--allowed-tools` (design section 9).
+comes before `--allowed-tools` ([[sessions]]).
 
 ## Decisions
 

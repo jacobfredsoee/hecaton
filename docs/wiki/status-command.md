@@ -63,7 +63,7 @@ section 12, until #271 moves them here.
 - `standing` is the strip's line, or `done` for a done team. `round` is
   `null` for a team with no review step (#198).
 - `step` is the agent's role's step, or `null` for a question librarian,
-  which is at no step (#220, `agentStep`, [[off-the-path]]). `state` is its label in the team's block.
+  which is at no step (#220, `agentStep`, [[question-librarian]]). `state` is its label in the team's block.
 - `questions` is every open question, the oldest first: the agent that
   asked it, so the taskmaster knows whom to answer, its text, and where it
   stands as the strip's Questions list says it, such as "with the

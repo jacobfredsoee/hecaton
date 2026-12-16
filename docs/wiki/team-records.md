@@ -31,14 +31,14 @@ ended.
   taskmaster. Its agents at build, review and after are in the record from
   Start, with no session until their step starts them. A question librarian
   the taskmaster asks (#220) is added to it later, with `question` set, and
-  stays in it once stopped ([[asking-a-librarian]]).
+  stays in it once stopped ([[question-librarian]]).
 
 ## Where the code is
 
 - `src/main/pairs/record.ts`: the record's zod schema and its type
   `PairRecord`; `newTeamRecord`, the fields every new record shares;
   `isActive` and `isClarify`; `agentStep`, an agent's step on the path,
-  none for a question librarian ([[off-the-path]]); `toPairView`, the record
+  none for a question librarian ([[question-librarian]]); `toPairView`, the record
   as the window shows it; and `PairStore`, the file of one project.
 - `src/main/pairs/service.ts`: the three places a new record is built, each
   in `PairService`:

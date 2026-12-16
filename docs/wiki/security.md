@@ -1,7 +1,7 @@
 ---
 title: Security
 summary: What keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What it does
@@ -106,8 +106,8 @@ guards against mistakes and is not a secret ([[data-on-disk]]).
 **A chat's own name (#144)** is text from an agent, which the chat-name
 command writes to the chat's name file. The app reads it as data: one line,
 trimmed, at most 60 characters, by the rules for a name from **Rename**
-([`docs/design.md`](../design.md#9-sessions), section 9, until #268 moves
-it). It shows the name as text, and it never reaches a shell or `claude`.
+([[chats-and-talks]]). It shows the name as text, and it never reaches a
+shell or `claude`.
 
 ## Decisions
 

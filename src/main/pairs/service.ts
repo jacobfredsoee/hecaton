@@ -177,7 +177,7 @@ export interface PairServiceOptions {
   reportRuntime: ReportRuntime
   /**
    * The skills that ship with the app (decision 40): every start and restart
-   * of a pair's agent loads them, with its brief (design section 9).
+   * of a pair's agent loads them, with its brief (docs/wiki/sessions.md).
    */
   skillsDir?: string
   onChange(projectId: string): void
@@ -223,7 +223,10 @@ export interface PairServiceOptions {
   events(projectId: string, pairId: string): TeamEvent[]
   /** The sessions as last listed, or null until the list has loaded once. */
   sessions(): SessionInfo[] | null
-  /** Types a hand-off line into a session, only if it is idle (design section 9). */
+  /**
+   * Types a hand-off line into a session, only if it is idle
+   * (docs/wiki/typing-into-sessions.md).
+   */
   typer: {
     typeWhenIdle(
       sessionId: string,
