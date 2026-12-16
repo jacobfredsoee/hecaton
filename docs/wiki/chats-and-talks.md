@@ -186,4 +186,10 @@ moves it.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#341): the comment on `AgentsView.done` in
+  `src/shared/agents.ts` says the one that finished first is at the top,
+  but `doneOrder` puts the one that finished last at the top (#170).
+- 2026-12-16 (#341): the comment on `'agents.rename'` in
+  `src/shared/ipc.ts` says an empty name takes a chat back to "Chat N". It
+  leaves out that the chat shows the name it gave itself, if it has one
+  (#144).

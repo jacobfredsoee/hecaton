@@ -1,6 +1,6 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, and where a dated decision waits for a page not written yet.
+summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, what to search for so nothing still cites the section it moved, how a page the map gives a later part is written, and where a dated decision waits for a page not written yet.
 updated: 2026-12-16
 ---
 
@@ -60,6 +60,16 @@ part that moves it: [[end-to-end-tests]] links section 16 for how the window
 should look (#274, #275). The part that moves that section repoints them,
 and the search above finds them.
 
+**A page the map gives a later part.** A paragraph the map does not name,
+such as one an issue added after 2026-12-15, goes to the page of its topic.
+When that page is one the map gives a later part, the part writes it with
+only what moves now, and the later part fills it in, not over: #268 wrote
+[[taskmaster]] with only the taskmaster's session, which #273 fills in, and
+the map's rows for both parts name it. A page an earlier part wrote is
+filled in the same way, as #268 did with [[asking-a-librarian]]. Either
+way, the part that writes a page takes the entries waiting for it on
+[[waiting-decisions]] (below).
+
 **A list of what is not built** becomes issues, not a page, since the wiki
 describes the present. #267 did this with section 21. What of an item is
 built is already on the page of the code that builds it, so nothing of it
@@ -82,6 +92,12 @@ that page's Decisions as it stands, and takes it off the list.
 
 ## Decisions
 
+- 2026-12-16 (#268): a paragraph the map puts on a page of another topic
+  goes to the page of its topic, and the map row says so. The Known gap of
+  section 9, a hand-off typed into a terminal that holds text you have not
+  sent, went to [[typing-into-sessions]], not to [[models-and-effort]] as
+  the map said. Ruled out: following the map, which put a fact about typing
+  on the page about models.
 - 2026-12-15 (#290): a dated decision whose topic page the move has not
   written yet waits under the page it belongs on, on a page the parts read:
   this one at first, [[waiting-decisions]] since this page passed 200 lines
@@ -134,6 +150,12 @@ that page's Decisions as it stands, and takes it off the list.
   "Shipped skill" glossary row and #284's [[agent-start]] both cited
   section 4, and during #265, #286's [[team-records]] cited section 6.
   Search `docs/wiki/` again after updating the branch from `main`.
+- Before writing a page, search the sections not moved yet for its topic:
+  one of them can hold some of its facts. Section 16 holds the Rename field,
+  **Open talk**, the order of Done and the agent bar's placeholders, all
+  topics of section 9, and #268 found them only by searching the design.
+  Link them with the part that moves them, as [[chats-and-talks]] does, and
+  do not copy them.
 - A section's paragraph names are the bold words that open each paragraph, as
   they were on 2026-12-15. The map uses them to name a part.
 - An issue can name the section a part moved from, even one written after

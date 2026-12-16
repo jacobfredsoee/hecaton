@@ -71,7 +71,7 @@ its line.
 | 13 | The planner | `planner.md` | Not moved yet (#273) |
 | 13 | The librarian | `librarian.md` | Not moved yet (#273) |
 | 13 | Sign-off | `sign-off.md` | Not moved yet (#273) |
-| 13 | The taskmaster, from #211 to #220 | `taskmaster.md` | Not moved yet (#273) |
+| 13 | The taskmaster, from #211 to #220 | [`taskmaster.md`](wiki/taskmaster.md), which holds its session so far | Not moved yet (#273) |
 | [14](#14-whose-approval-counts) | All of it, with who approves | [`approval.md`](wiki/approval.md) | Moved (#266) |
 | [15](#15-merging) | Gates, a gate switched off, the after step holds the merge | [`merge-gates.md`](wiki/merge-gates.md) | Moved (#266) |
 | 15 | Merge, the Merge button, after a merge, auto-merge | [`merging.md`](wiki/merging.md) | Moved (#266) |

@@ -154,6 +154,15 @@ Nothing yet.
 
 ## Known debt
 
+- 2026-12-16 (#341): two tests failed once each under load during #268's
+  checks, and passed when run again. If one fails again, look at it here
+  first.
+  - `e2e/questions.spec.ts`, "a question the taskmaster does not answer
+    comes to you after the wait, saying so": the Team status alert did not
+    show within 5 seconds, in 1 run of 3 alone. That was before #342
+    reworked the spec.
+  - `src/main/platform/exec.test.ts`, "runs in the given folder and writes
+    the input to stdin": the fake `claude` read an empty stdin.
 - 2026-12-15 (#313): "Pre-PR checks" in `CLAUDE.md` says the worker runs
   them "before every push", next to "a push that changes only files in
   `docs/` ... needs no checks", which reads a little at odds for the worker.

@@ -176,4 +176,9 @@ the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-16 (#341): the opening comments #268 repointed to this wiki were
+  rewrapped badly. In `src/main/sessions/agents.ts` and
+  `src/main/sessions/talks.ts` a long first line is followed by a short tail
+  ("and design section 16. The main", "and design section 16. Pure"), and
+  in `src/main/roles/skills.ts` the line that names
+  `docs/wiki/claude-code-plugins.md` runs past 80 columns.
