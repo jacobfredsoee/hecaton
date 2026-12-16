@@ -6,11 +6,11 @@
 // you. A question the taskmaster does not answer comes to you after the wait,
 // which the test shortens. The fake `gh` is GitHub.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const FIRST = 'Where is the date helper?'
@@ -21,15 +21,6 @@ const NOTE = 'The issue does not say, and only the owner knows.'
 const ASKED = 'The worker has a question. Run the status command and decide.'
 const ANSWERED =
   'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
-
-/** Switches the Taskmaster on in the project's settings. */
-async function switchTaskmasterOn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Project settings' })
-  await dialog.getByRole('switch', { name: 'Taskmaster' }).check()
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
-}
 
 /** The lines the app typed, by the session they went to: not what you typed. */
 function typedByApp(scenario: FakeScenario, yours: string[]): [string, string][] {
@@ -75,7 +66,7 @@ test('the taskmaster answers one question and passes the other on: only that one
     const { app, page } = await launchApp({ scenario })
     const recorded = await recordNotifications(app)
     await addProject(app, page, work)
-    await switchTaskmasterOn(page)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // The worker asks: the question goes to the taskmaster, and nothing needs you.
@@ -186,7 +177,7 @@ test('a question the taskmaster does not answer comes to you after the wait, say
     const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_STUCK_MS: '1500' } })
     const recorded = await recordNotifications(app)
     await addProject(app, page, work)
-    await switchTaskmasterOn(page)
+    await switchRolesOn(page, 'Taskmaster')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     const team = teamBlock(page, 3)

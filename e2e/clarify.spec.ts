@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, boxOf, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, boxOf, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const TIP =
@@ -37,14 +37,6 @@ async function selectIssue(page: Page, title: string): Promise<void> {
     .getByRole('button', { name: title })
     .click()
   await expect(issueView(page).getByRole('heading', { name: new RegExp(title) })).toBeVisible()
-}
-
-async function switchPlannerOn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Project settings' })
-  await settings.getByRole('switch', { name: 'Planner' }).check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
 }
 
 /** The selected project's id and its first team's record. */
@@ -79,7 +71,7 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     await expect(issueView(page).getByRole('button', { name: 'Talk about it' })).toBeVisible()
 
     // On: Clarify on the rows under Ready and Blocked, and in place of Talk about it.
-    await switchPlannerOn(page)
+    await switchRolesOn(page, 'Planner')
     await expect(issueView(page).getByRole('button', { name: 'Clarify' })).toBeVisible(SLOW)
     await expect(issueView(page).getByRole('button', { name: 'Talk about it' })).toHaveCount(0)
     await expect(row().getByRole('button', { name: 'Clarify' })).toHaveAttribute('title', TIP)
@@ -182,7 +174,7 @@ test('Clarify in the issue view is disabled, with why, while a team works on the
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await switchPlannerOn(page)
+    await switchRolesOn(page, 'Planner')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     await expect(teamBlock(page, 3).getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
 
@@ -205,7 +197,7 @@ test('Start and Clarify sit together at the right of a row with a short title', 
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await switchPlannerOn(page)
+    await switchRolesOn(page, 'Planner')
 
     const row = item(page, 'Ready', 'Check-in')
     const clarify = row.getByRole('button', { name: 'Clarify' })

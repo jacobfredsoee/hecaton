@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch'
-import { addProject, item, setup, switchLibrarianOn, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 import { github, script, SHA1, SHA2, typedByRole, wikiConflict } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -110,7 +110,7 @@ test("a conflict in a wiki page after the librarian's push: the docs line goes t
     ])
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    await switchLibrarianOn(page)
+    await switchRolesOn(page, 'Librarian')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
 
     // Once the librarian is started, GitHub shows its push, which conflicts with main.
