@@ -19,7 +19,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
 | Roles round | The design talk with Jacob on 2026-12-14 (#193) that decided the five built-in roles and the path: decisions 25 to 43. See [[path]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
-| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[test-helpers]]. |
+| Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[skill-and-brief-tests]]. |
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
 | Chat | A session with no role that you start from the agent bar (Generalist). It names itself from what it is about, unless you rename it (#115, #144). See [[chats-and-talks]], and for its name [[chat-names]]. |
 | Talk | A chat about one issue, started with **Talk about it** on the issue view (#123). See [[chats-and-talks]]. |

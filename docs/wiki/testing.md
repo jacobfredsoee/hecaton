@@ -98,8 +98,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   code the tests check, such as `forge`, `roles` or `ui`, or `e2e` for specs
   in `e2e/` (#61, #316).
 - The helpers tests share, the builders that stay in their test file, and
-  how a test reads a shipped skill or one step of a brief are in
-  [[test-helpers]].
+  how a test builds a team's log are in [[test-helpers]]. How a test reads a
+  shipped skill or one step of a brief is in [[skill-and-brief-tests]].
 
 ## Decisions
 

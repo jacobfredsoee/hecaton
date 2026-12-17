@@ -137,7 +137,7 @@ differs by team is a value is on [[brief-values]].
 
 - A test reads one step of a brief with `stepOf`, which relies on the
   layout above: a step numbered at column 0 and its other lines indented
-  three spaces ([[test-helpers]]).
+  three spaces ([[skill-and-brief-tests]]).
 
 ## Known debt
 
