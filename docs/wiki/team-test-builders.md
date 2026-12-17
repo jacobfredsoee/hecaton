@@ -1,6 +1,6 @@
 ---
 title: Team test builders
-summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, and the service, team source and role file of agents.test.ts, with their defaults.
+summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service, team source and role file of agents.test.ts, with their defaults.
 updated: 2026-12-17
 ---
 
@@ -32,6 +32,12 @@ and when a copy becomes an issue are on [[test-helpers]].
   of the file; `pairSource(change)`, every team's source for the agents pane
   (a `PairAgentsSource`, [[agents-pane]]); and `roleFile(text, file)`, a
   parsed role file ([[role-files]]).
+- `src/main/pairs/team.test.ts`: the fixtures at the top of the file, beside
+  `worker()` and `reviewer()`: `head(change)`, a `PullRequestHead`;
+  `lead(change)` and `planner(change)`, the `TeamAgentFacts` of those two
+  roles; `otter`, `owl` and `heron(change)`, the made-up roles of the
+  after-step tests; `signedOff()`, a team's log up to the worker's sign-off;
+  and the `HEAD` constant they default to.
 
 ## How it works
 
@@ -82,6 +88,24 @@ and when a copy becomes an issue are on [[test-helpers]].
   one's `runner` in `change`, as `doneSetup` and the #144 talk test do, and
   `talkSetup`'s `make` its `terminals` too, so only the first hears exits.
 
+- `team.test.ts` declares each fixture once, at the top, with defaults, and a
+  `describe` or test passes only the fields it is about. The defaults:
+  - `head()`: pull request 12, open, on `HEAD`, checks passing, no conflict.
+    A test that reads a head several times keeps it in a local constant,
+    such as `failing = head({ checksFailed: true })`, since a local `head`
+    would shadow the shared builder. The conflict `describe` has a one-line
+    `conflicting(change)` over `head({ sha: SHA2, conflicting: true, ... })`.
+  - `lead()`: `taskmaster-1`, step `lead`, started at `T0`, idle.
+  - `planner()`: `planner-1`, step `before`, started at `T0 + 50_000`, idle.
+    The `#211` describe passes `startedAt: T0 + 2000` and `session: busy`.
+  - `otter` is a `worker()`, `owl` a started `reviewer()`, both idle;
+    `heron()` is a reviewer at step `after` whose approval does not count.
+  - `signedOff()` resets the clock, and its verdict carries the 7-character
+    form of `HEAD`, as the real report does.
+  - `SHA1` to `SHA4` stay in their `describe` blocks (#350, see
+    [[end-to-end-helpers]]); `HEAD` has the value of `SHA1` only so that
+    `head()` and `signedOff()` have a default.
+
 ## Decisions
 
 - 2026-12-17 (#359): the agents pane's view of a team, its description and a
@@ -117,6 +141,17 @@ and when a copy becomes an issue are on [[test-helpers]].
   `checkEnvironment: async () => []` in each place, a copied line no
   assertion reads; and a `setup()` that returns the runner it was given,
   more code than its three callers need.
+
+- 2026-12-17 (#369): the pull request head, the lead, the planner, the
+  after-step team and its signed-off log are declared once at the top of
+  `team.test.ts`, so a new field of `PullRequestHead` or `TeamAgentFacts` is
+  added once, not in each `describe`. Same tests, same assertions; no
+  `PullRequestHead` literal with every field written out is left in the
+  file. The `lead()` copies built on `worker()` were dropped: `worker()`
+  already defaults to `approvalCounts: false` and `startedAt: T0`. Ruled out:
+  moving `SHA1` and `SHA2` up (#350 let them go); and sharing the verdict and
+  conflict `describe`s' heron with `heron()`, as it differs in its session
+  fields.
 
 ## Gotchas
 
@@ -159,3 +194,12 @@ and when a copy becomes an issue are on [[test-helpers]].
   `roleFile` is the third parse-and-unwrap of a role file, with
   `bar-brief.test.ts` and `e2e/pair-setup.ts`; #422 moves it to
   `test/helpers/roles.ts`.
+- 2026-12-17 (#434): the round-limit tests in `team.test.ts` still declare a
+  local `const head = failing('bbb2222')`, which shadows the shared `head()`
+  builder. It was there before #369 and is harmless.
+- 2026-12-17 (#434): `conflicting({ sha: SHA3, conflicting: false })` in the
+  conflict `describe` of `team.test.ts` reads oddly: `head({ sha: SHA3 })`
+  says it more plainly.
+- 2026-12-17 (#434): the verdict and conflict `describe`s of `team.test.ts`
+  each declare their own `heron` const, which shadows the top-level
+  `heron()`.
