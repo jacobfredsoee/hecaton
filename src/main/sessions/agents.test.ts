@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AgentsView } from '../../shared/agents'
+import { agentEvent } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { parseRoleFile } from '../roles/format'
@@ -415,22 +416,8 @@ describe('AgentService', () => {
     const runner = new FakeSessionRunner()
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
     runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-app-3-reviewer-1' })
-    const line = (
-      agent: string,
-      type: string,
-      fields: Record<string, unknown>,
-      second: number
-    ) => ({
-      kind: 'agent' as const,
-      line: {
-        time: new Date(Date.UTC(2026, 11, 12, 10, 0, second)).toISOString(),
-        agent,
-        role: agent.split('-')[0] ?? '',
-        type,
-        ...fields
-      } as never,
-      rejected: null
-    })
+    const line = (agent: string, type: string, fields: Record<string, unknown>, second: number) =>
+      agentEvent(new Date(Date.UTC(2026, 11, 12, 10, 0, second)).toISOString(), agent, type, fields)
     const gate = (name: 'approved' | 'checks', open: boolean) => ({
       name,
       label: name === 'approved' ? 'Approved' : 'Checks',
@@ -592,22 +579,13 @@ describe('AgentService', () => {
       runner.add({ id: sessionId, name: `hecaton-app-3-${role}` })
       return { id, role, sessionId, startedAt: 1, step: steps[role], model: null, effort: null }
     }
-    const line = (
-      agentId: string,
-      type: string,
-      fields: Record<string, unknown>,
-      second: number
-    ) => ({
-      kind: 'agent' as const,
-      line: {
-        time: new Date(Date.UTC(2026, 11, 15, 10, 0, second)).toISOString(),
-        agent: agentId,
-        role: agentId.split('-')[0] ?? '',
+    const line = (agentId: string, type: string, fields: Record<string, unknown>, second: number) =>
+      agentEvent(
+        new Date(Date.UTC(2026, 11, 15, 10, 0, second)).toISOString(),
+        agentId,
         type,
-        ...fields
-      } as never,
-      rejected: null
-    })
+        fields
+      )
     // In the order they joined the team: the planner a request of the taskmaster brought in.
     const source: PairAgentsSource = {
       pairId: 'pair-1',

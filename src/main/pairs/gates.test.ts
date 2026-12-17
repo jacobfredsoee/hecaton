@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { agentEvent } from '../../../test/helpers/events'
 import type { BlockerView } from '../../shared/issues'
 import { ALL_GATES_ON } from '../../shared/projects'
-import type { TeamEvent } from '../events/log'
+import type { RejectReason, TeamEvent } from '../events/log'
 import type { ChecksSummary, CheckRun, PullRequestInfo, Review } from '../forge/forge'
 import { clockTime, computeGates, NO_CHECKS_WAIT_MS, type GatesInput } from './gates'
 
@@ -33,22 +34,12 @@ let clock = 0
 function verdict(
   verdict: 'approve' | 'request-changes',
   sha: string,
-  change: { agent?: string; rejected?: string } = {}
+  change: { agent?: string; rejected?: RejectReason } = {}
 ): TeamEvent {
   clock += 1
+  const time = new Date(Date.UTC(2026, 11, 11, 18, 0, clock)).toISOString()
   const agent = change.agent ?? 'reviewer-1'
-  return {
-    kind: 'agent',
-    line: {
-      time: new Date(Date.UTC(2026, 11, 11, 18, 0, clock)).toISOString(),
-      agent,
-      role: agent.split('-')[0] ?? '',
-      type: 'verdict',
-      verdict,
-      sha
-    },
-    rejected: (change.rejected ?? null) as never
-  }
+  return agentEvent(time, agent, 'verdict', { verdict, sha }, change.rejected ?? null)
 }
 
 function review(author: string, state: string, commit: string, minute: number): Review {

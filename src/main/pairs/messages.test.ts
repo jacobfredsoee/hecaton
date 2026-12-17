@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { appEvent } from '../../../test/helpers/events'
 import type { AppEventLine } from '../../shared/events'
 import type { TeamEvent } from '../events/log'
 import {
@@ -9,12 +10,8 @@ import {
   savedAnswer
 } from './messages'
 
-function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
-  return {
-    kind: 'app',
-    line: { time: '2026-12-15T10:00:00.000Z', by: 'app', type, ...fields } as never
-  }
-}
+const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
+  appEvent('2026-12-15T10:00:00.000Z', type, fields)
 
 /** The `request-done` line of a saved answer, as the app writes it. */
 const saved = (number: number, to = 'worker-1') =>

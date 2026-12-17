@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import type { TeamEvent } from '../events/log'
+import { agentEvent, appEvent } from '../../../test/helpers/events'
+import type { RejectReason, TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { mergeHold, owedRedo } from './hold'
 
 let clock = 0
-function report(agent: string, type: string, rejected: string | null = null): TeamEvent {
+function at(): string {
   clock += 1
-  const role = agent.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: new Date(clock * 1000).toISOString(), agent, role, type, pr: 12 } as never,
-    rejected: rejected as never
-  }
+  return new Date(clock * 1000).toISOString()
 }
 
+const report = (agent: string, type: string, rejected: RejectReason | null = null): TeamEvent =>
+  agentEvent(at(), agent, type, { pr: 12 }, rejected)
+
 /** A hand-off the app delivered, with what its event records of a conflict (#218). */
-function delivered(to: string, conflict?: string): TeamEvent {
-  clock += 1
-  const time = new Date(clock * 1000).toISOString()
-  const line = { time, by: 'app', type: 'handoff-delivered', source: 'app conflict 12 abc', to }
-  return { kind: 'app', line: (conflict ? { ...line, conflict } : line) as never }
-}
+const delivered = (to: string, conflict?: string): TeamEvent =>
+  appEvent(at(), 'handoff-delivered', {
+    source: 'app conflict 12 abc',
+    to,
+    ...(conflict ? { conflict } : {})
+  })
 
 const agent = (id: string, step: Step | null, sessionId: string | null = null) => ({
   id,
@@ -123,11 +122,8 @@ describe('mergeHold in a led team (#219)', () => {
   const led = [agent('falcon-1', 'lead', 'f1'), ...team]
   const FOR_LEAD = { role: 'falcon', reason: 'Waiting for the falcon.' }
   /** The app's answer to a request of the lead. */
-  function answer(type: string, fields: Record<string, unknown>): TeamEvent {
-    clock += 1
-    const time = new Date(clock * 1000).toISOString()
-    return { kind: 'app', line: { time, by: 'app', type, request: 'r', ...fields } as never }
-  }
+  const answer = (type: string, fields: Record<string, unknown>): TeamEvent =>
+    appEvent(at(), type, { request: 'r', ...fields })
   const skipped = answer('request-done', { step: 'after', outcome: 'skipped' })
 
   it('waits for the lead until it decides, while no agent at after was started', () => {
