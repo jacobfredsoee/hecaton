@@ -199,8 +199,10 @@ restarts it instead:
 ## Gotchas
 
 - Never read a saved role setting as `settings.roleModels[name]`. Use
-  `roleSetting`. A role named `constructor` or `toString` reads the
-  prototype's function off a plain object ([[project-settings]]).
+  `roleSetting`. A role named `constructor`, the one property of
+  `Object.prototype` that `ROLE_NAME` lets through (lower-case words with
+  dashes), reads the prototype's function off a plain object
+  ([[project-settings]]).
 - Empty does not mean the same everywhere. Under a role's icon in the agent
   bar, and in the settings, it falls through to the project's setting and
   the role file (`ROLE_CHOICE_EMPTY` says so), though the agent bar's
