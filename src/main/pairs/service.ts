@@ -86,7 +86,7 @@ import {
 import { questionBrief } from '../roles/bar-brief'
 import type { Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
-import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
+import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
@@ -97,6 +97,7 @@ import {
   clarifyRole,
   defaultAssignment,
   questionRole,
+  roleAssignment,
   startingRoles,
   stepRole,
   teamApprovers
@@ -1681,17 +1682,7 @@ export class PairService {
       repoName: record.repo.name,
       repos: project.repos.map((candidate) => candidate.name),
       issueNumber: record.issueNumber,
-      role: {
-        role: roleFile.name,
-        model: chooseModel({
-          project: settings.roleModels[roleFile.name],
-          roleFile: roleFile.model
-        }),
-        effort: chooseEffort({
-          project: settings.roleEfforts[roleFile.name],
-          roleFile: roleFile.effort
-        })
-      }
+      role: roleAssignment(roleFile, settings)
     })
     // Its own id, and a session name that ends in it: `...-librarian-q1`.
     const agent = {
@@ -2204,11 +2195,7 @@ export class PairService {
       repoName: record.repo.name,
       repos: project.repos.map((candidate) => candidate.name),
       issueNumber: record.issueNumber,
-      role: {
-        role: role.name,
-        model: chooseModel({ project: settings.roleModels[role.name], roleFile: role.model }),
-        effort: chooseEffort({ project: settings.roleEfforts[role.name], roleFile: role.effort })
-      }
+      role: roleAssignment(role, settings)
     })
     const latest = store.get(record.id) ?? record
     const current = { ...latest, agents: [...latest.agents, agent] }

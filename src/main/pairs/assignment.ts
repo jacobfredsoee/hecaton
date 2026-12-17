@@ -4,6 +4,7 @@
 // carrying it out stays the same.
 
 import type { Effort } from '../../shared/effort'
+import { roleSetting } from '../../shared/projects'
 import { roleIsOn, type SwitchFacts } from '../projects/roles'
 import { chooseEffort, chooseModel } from '../roles/model'
 import type { RoleFacts, Step } from '../roles/format'
@@ -24,6 +25,28 @@ export interface AssignmentInput {
   roleModels?: Readonly<Record<string, string>>
   /** The project's effort per role (#103). */
   roleEfforts?: Readonly<Record<string, Effort>>
+}
+
+/**
+ * A role's assignment in a project: the project's setting for the role, then
+ * the role file's, else null for your Claude Code default. The one place the
+ * model and effort of a role are chosen, read without the prototype.
+ */
+export function roleAssignment(
+  role: Pick<RoleFacts, 'name' | 'model' | 'effort'>,
+  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>
+): Assignment['roles'][number] {
+  return {
+    role: role.name,
+    model: chooseModel({
+      project: roleSetting(settings.roleModels, role.name),
+      roleFile: role.model
+    }),
+    effort: chooseEffort({
+      project: roleSetting(settings.roleEfforts, role.name),
+      roleFile: role.effort
+    })
+  }
 }
 
 /**
@@ -113,13 +136,7 @@ export function clarifyAssignment(
   const role = clarifyRole(input.roles, input.rolesOn)
   if (!role) return null
   return {
-    roles: [
-      {
-        role: role.name,
-        model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model }),
-        effort: chooseEffort({ project: input.roleEfforts?.[role.name], roleFile: role.effort })
-      }
-    ],
+    roles: [roleAssignment(role, input)],
     checkout: 'none'
   }
 }
@@ -132,13 +149,7 @@ export function clarifyAssignment(
 export function defaultAssignment(
   input: AssignmentInput
 ): Assignment & { checkout: 'worktree' | 'main' } {
-  const roles = teamRoles(input.roles, input.rolesOn)
-    // The project's setting for the role, then the role file; null for the default.
-    .map((role) => ({
-      role: role.name,
-      model: chooseModel({ project: input.roleModels?.[role.name], roleFile: role.model }),
-      effort: chooseEffort({ project: input.roleEfforts?.[role.name], roleFile: role.effort })
-    }))
+  const roles = teamRoles(input.roles, input.rolesOn).map((role) => roleAssignment(role, input))
   return {
     roles,
     checkout: input.firstPairUsesMainCheckout && !input.mainCheckoutInUse ? 'main' : 'worktree'
