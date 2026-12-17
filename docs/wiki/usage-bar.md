@@ -26,7 +26,8 @@ and its JSON is on [[claude-code-status-line]].
 - `src/main/usage/service.ts`: `UsageService`, which reads the snapshots in
   the usage folder and sends the view on. `src/main/usage/view.ts`:
   `usageView`, `newestSnapshot` and `STALE_AFTER_MS`.
-- `src/shared/usage.ts`: `UsageView` and `UsageWindowView`.
+- `src/shared/usage.ts`: `UsageView` and `UsageWindowView`, whose `short` is
+  the name the bar draws (#380).
 - `src/renderer/src/usage/UsageBar.tsx`: `UsageBar` and `UsageMeter`.
   `UsageBar` follows the view with `useMainView` ([[architecture]]).
   `ProjectTabs.tsx` places it before **Settings**. Its styles are `.usage`,
@@ -60,7 +61,8 @@ the time into the bars:
 - A window whose reset time has passed: shown as "reset", not its old figure.
 - A window missing from the data: "none".
 
-Each bar shows its short name, its fill with the tick, and its value: the
+Each bar shows its short name, which the main process sends as
+`UsageWindowView.short` ("Session" or "Week", set in `windowView`), its fill with the tick, and its value: the
 percent, "reset" or "none". The reset time is in its tooltip and its
 accessible name only.
 

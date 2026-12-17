@@ -3,6 +3,8 @@
 export interface UsageWindowView {
   /** `Current session` or `This week`. */
   label: string
+  /** The label the bar draws on the meter: `Session` or `Week`. */
+  short: string
   /** ok: the figures below. reset: its reset time has passed. missing: not in the data. */
   state: 'ok' | 'reset' | 'missing'
   /** Percent used, 0 to 100, when ok. */

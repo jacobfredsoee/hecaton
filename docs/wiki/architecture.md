@@ -162,6 +162,14 @@ typed contract.
   map of events to requests, a second registry next to `Requests` and
   `Events` in `src/shared/ipc.ts`; and a project mode for `useIssues` and
   `useAgents`, a flag per caller for two copies.
+- 2026-12-17 (#380): a rule the window needs is worked out once, in the main
+  process, and sent in the view: `AgentsView.mainFailures` (from the pure
+  `mainFailures` in `src/main/sessions/main-failures.ts`, which `listNeeds`
+  calls too), `AgentView.canRestart` and `UsageWindowView.short`. The running
+  teams are the ones `AgentsView.done` does not name. So the window holds no
+  truth, and a notification and the pane cannot say different things
+  ([[agents-pane]], [[stuck]], [[usage-bar]]). Ruled out: a copy of each
+  rule in the window, which had to change with the main process's.
 
 ## Gotchas
 

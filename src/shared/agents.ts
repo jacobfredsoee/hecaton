@@ -95,6 +95,12 @@ export interface AgentView {
   pendingChange: ModelAndEffort | null
   /** Whether it can be restarted on another model or effort. */
   canChangeModel: boolean
+  /**
+   * Whether Restart is offered: an agent of a running team whose session is
+   * stopped or gone (docs/wiki/stuck.md). The main process decides it, from
+   * the rules `restart` refuses by.
+   */
+  canRestart: boolean
   /** The sessions this one replaced when it was restarted on another model or effort, for the window to follow. */
   replaces?: string[]
   /** For a talk (#123): the key of the issue it is about, `owner/repo#number`. */
@@ -167,6 +173,22 @@ export interface PairAgentsView {
   approver: Approver
 }
 
+/**
+ * A failing default branch (#88), once per failed run for the project, with
+ * the pull requests or issues it holds back: no agent in a team can fix it.
+ */
+export interface MainFailureView {
+  /** `owner/name`, then the failed run's link: one failure per key. */
+  key: string
+  /** `owner/name`. */
+  repo: string
+  reason: string
+  /** The failed run, when known. */
+  link?: string
+  /** What it holds back, each `PR #n` or `#n`. */
+  held: string[]
+}
+
 /** A row under Done (#150): a stopped agent, by its session, or a done pair. */
 export type DoneEntry = { kind: 'agent'; sessionId: string } | { kind: 'pair'; pairId: string }
 
@@ -202,6 +224,11 @@ export interface AgentsView {
    */
   stoppedAgents: AgentView[]
   pairs: PairAgentsView[]
+  /**
+   * The failing default branches that hold teams back, from `mainFailures`
+   * (#88), one per failed run. The window says each once, above the teams.
+   */
+  mainFailures: MainFailureView[]
   /**
    * What Done lists, in its order (#150): every stopped agent and every done
    * pair, mixed, the one that finished last at the top (#170).

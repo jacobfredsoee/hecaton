@@ -36,7 +36,13 @@ pane under the project box with the base folder, **Rescan** and the repos
 - `src/main/index.ts`: builds each `PairOfIssue` from the project's pairs, for
   the service's `pairs` option, and gives pairs the unfiltered groups.
 - `src/shared/issues.ts`: what the window gets, such as `IssueRow`,
-  `IssueListView`, `IssueDetail` and `IssueKey`.
+  `IssueListView`, `IssueDetail` and `IssueKey`. It also holds the one list of
+  the five groups, `ISSUE_GROUPS` (in the order the list shows them), the
+  type `IssueGroupName` derived from it, and `issueRows(groups)`, the rows of
+  every group in that order. `issue-list.ts`, `IssuesPane.tsx` (the order of
+  its groups and its empty check), `label-filter.ts` (counting labels) and
+  `issuesForPairs` in `index.ts` read from them. Its test is
+  `src/shared/issues.test.ts`.
 - `src/renderer/src/issues/`: `IssuesPane.tsx` draws the pane, the groups
   and a row's lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
   `ClarifyAction`, `ClarifyNote`, `StartAction` and `StartError`.
@@ -158,9 +164,23 @@ running `pair-1` with every other field null or false, which
   pushing right. Ruled out: a wrapper around the row's buttons, or a class of
   its own for Clarify, either of which changes the markup for what one rule
   does.
+- 2026-12-17 (#379): the five groups are named once, as `ISSUE_GROUPS` in
+  `src/shared/issues.ts`, with one reader `issueRows` of every row, since five
+  places each spelled them out and had to change together when `queued` came
+  (#100). `issuesForPairs` takes the existing `IssueGroups` type instead of its
+  own spelled-out shape. Ruled out: changing the `Object.fromEntries(...) as
+  IssueGroups` in `issue-list.ts`, which the issue did not ask for.
 
 ## Gotchas
 
+- **A new group is added in one place:** `ISSUE_GROUPS` in
+  `src/shared/issues.ts`, plus the field on `IssueListView`. Then the types
+  ask for the places that treat each group differently: `GROUP_TITLES` in
+  `IssueParts.tsx` (a `Record<IssueGroupName, string>`) and the return of
+  `filterIssues` in `label-filter.ts`. Do not spell the groups out again in a
+  list or a spread: that is what a group missed by the label filter (its
+  labels not counted) or by `issuesForPairs` (its issues not startable) came
+  from.
 - `hiddenLabels` hides an issue from pairs too, unlike the [[label-filter]]:
   Start is refused with "... is not in the issue list. Refresh it and try
   again.", and a running pair's Blockers gate stays closed ([[merge-gates]]).
@@ -181,6 +201,11 @@ running `pair-1` with every other field null or false, which
 
 ## Known debt
 
+- 2026-12-17 (#444): `IssuesPane.tsx` imports from `../../../shared/issues`
+  twice, once for values and once for types, where `label-filter.ts` merges
+  them with inline `type`. Taste only.
+- 2026-12-17 (#444): `src/shared/issues.test.ts` builds partial rows with
+  `as IssueRow`. Fine for a test of order.
 - 2026-12-15 (#277): the test's builder `pairOf` has the same name as the map
   `pairOf` inside `groupIssues`. They are in different modules, so nothing
   clashes, and the issue chose the name.

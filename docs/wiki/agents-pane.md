@@ -28,7 +28,8 @@ a ring while something runs in it (#82). The pane widths are on
 - `src/renderer/src/agents/AgentsPane.tsx`: `AgentsPane`; `AgentRow`, a
   row with its actions, `NameField` (Rename) and `ModelChanger`; `ModelLine`;
   `PairGroup`, a team's block; `QueuedPairs` and `QueuedPair`; `DoneGroup`;
-  `MainFailures`, the failing default branch; `TrustActions`.
+  `MainFailures`, which only draws the failing default branches the main
+  process sends; `TrustActions`.
 - `src/renderer/src/agents/DoneArea.tsx`: `DoneArea`, the open Done that
   keeps its place, with `keptScrollTop` from `keepPlace.ts`.
   `SmallEmblem.tsx` draws the emblem ([[icons-and-emblems]]).
@@ -37,8 +38,13 @@ a ring while something runs in it (#82). The pane widths are on
   `agentType`; `agentGroup` ([[chats-and-talks]]).
 - `src/main/sessions/done.ts`: `doneOrder`, with `stopTimes` for when each
   stopped.
-- `src/shared/agents.ts`: `AgentsView` (with `done`), `AgentView`,
-  `PairAgentsView`, `DoneEntry` and `agentLine`. `src/shared/agent-types.ts`:
+- `src/main/sessions/main-failures.ts`: `mainFailures`, pure: the teams in,
+  one failure per failed run out. `AgentService.view` sets it as
+  `AgentsView.mainFailures`, and `listNeeds` in
+  `src/main/notifications/needs.ts` calls the same function (#380).
+- `src/shared/agents.ts`: `AgentsView` (with `done` and `mainFailures`),
+  `AgentView` (with `canRestart`), `PairAgentsView`, `MainFailureView`,
+  `DoneEntry` and `agentLine`. `src/shared/agent-types.ts`:
   `AGENT_TYPES`. `src/shared/pairs.ts`: `placeInLine` and `waitsForText`.
   `src/main/index.ts`: `queuedPairs`.
 - `src/main/pairs/service.ts`: `PairService.agentsSource`, a team's facts for
@@ -58,7 +64,8 @@ a ring while something runs in it (#82). The pane widths are on
   `activity.changed`; `agents.stop`,
   `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
   `pairs.stop`, `pairs.restartAgent` and `pairs.remove`.
-- Tests: `agents.test.ts` and `done.test.ts` in `src/main/sessions/`,
+- Tests: `agents.test.ts`, `done.test.ts` and `main-failures.test.ts` in
+  `src/main/sessions/`,
   `src/shared/agents.test.ts`, `keepPlace.test.ts` and
   `src/main/projects/activity.test.ts`; end to end, `agents.spec.ts`,
   `agents-scroll.spec.ts`, `pairs.spec.ts`, `rename.spec.ts`,
@@ -124,7 +131,9 @@ the order as `done`. Each stopped agent there has **Restart**.
 **A selected agent.** It has **Model and effort**, which restarts it on
 another model or effort ([[models-and-effort]]). A chat, talk or role agent
 has **Stop**, or **Remove** once stopped. A team's agent that is stopped or
-gone has **Restart** while its team runs ([[stuck]]). A chat also has
+gone has **Restart** while its team runs ([[stuck]]); the main process decides it
+and sends it as `AgentView.canRestart`, and the window draws the button when
+it is true. A chat also has
 **Rename**, and so does a double click on its name: the name turns into a
 text field with the name selected. Enter saves, and so does clicking away
 after a change. Escape, or clicking away with no change, cancels. What a
@@ -133,7 +142,16 @@ name may be is on [[chat-names]].
 **The messages at the top.** Missing tools, a failed start, and a default
 branch whose failed run holds teams back: once per failed run, "<repo>:
 <reason> It holds back PR #12, #14, and no agent in a team can fix it.",
-with **Open the run** ([[merging]]).
+with **Open the run** ([[merging]]). The main process groups the failures
+(`mainFailures`, running teams only) and sends them as
+`AgentsView.mainFailures`, so the window only draws them and the
+notifications say the same ([[stuck]]).
+
+**What the window leaves to the main process (#380).** Which teams run is
+not worked out in the window: it draws the teams that `AgentsView.done`
+does not name, so Done and the running area follow one list. The window
+still reads `pair.status` to choose a label, such as "Merged" in place of
+**Stop**, never to choose a group.
 
 **Scrolling in its own areas (#150).** Nothing in the pane is drawn outside
 it, so the status bar and the terminal pane are never covered. What runs
@@ -180,6 +198,11 @@ under way without opening each.
 
 ## Decisions
 
+- 2026-12-17 (#380): the window draws what the main process works out:
+  the failing default branches (`AgentsView.mainFailures`), the running
+  teams (the ones `done` does not name) and Restart (`AgentView.canRestart`),
+  so the window holds no truth ([[architecture]]). Ruled out: a separate
+  `running` list, which would send every team twice over IPC.
 - 2026-12-13 (#170): Done is sorted newest first: the one that finished last
   is at the top. Ruled out: #150's oldest first, which put the one that had
   just finished at the bottom of a long list.
@@ -201,4 +224,9 @@ under way without opening each.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-17 (#380): the sentence "It holds back ..., and no agent in a team
+  can fix it." is written twice, in `MainFailures` in `AgentsPane.tsx` and in
+  `listNeeds` in `needs.ts`: two copies of text, not of a decision.
+- 2026-12-17 (#380): `AgentsPane.tsx` draws Restart on `agent.canRestart &&
+  agent.agentId`. The `agentId` part is redundant, since `canRestart` is true
+  only for a team agent, but it keeps the type narrow for the click handler.

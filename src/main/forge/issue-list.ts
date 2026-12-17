@@ -2,6 +2,7 @@
 // open issues and pull requests through the Forge, groups them, and refreshes.
 
 import {
+  ISSUE_GROUPS,
   issueKey,
   parseIssueKey,
   STILL_OPEN_AFTER_MERGE_MS,
@@ -241,14 +242,6 @@ export interface IssueListProject {
 
 /** The groups of a project's issue list, before the label filter. */
 export type IssueGroups = Pick<IssueListView, IssueGroupName>
-
-const ISSUE_GROUPS: readonly IssueGroupName[] = [
-  'running',
-  'queued',
-  'ready',
-  'blocked',
-  'hasOpenPr'
-]
 
 export interface IssueListOptions {
   forge: Forge

@@ -29,19 +29,21 @@ function clock(ms: number): string {
 
 function windowView(
   label: string,
+  short: string,
   window: RateWindow | null,
   lengthMs: number,
   resets: (resetsAtMs: number) => string,
   now: number
 ): UsageWindowView {
-  if (!window) return { label, state: 'missing', percent: null, resets: null, elapsed: null }
+  if (!window) return { label, short, state: 'missing', percent: null, resets: null, elapsed: null }
   const resetsAtMs = window.resetsAt * 1000
   // A window whose reset time has passed shows as reset, not its old figure.
   if (now >= resetsAtMs)
-    return { label, state: 'reset', percent: null, resets: null, elapsed: null }
+    return { label, short, state: 'reset', percent: null, resets: null, elapsed: null }
   const start = resetsAtMs - lengthMs
   return {
     label,
+    short,
     state: 'ok',
     percent: Math.round(Math.min(100, Math.max(0, window.usedPercentage))),
     resets: resets(resetsAtMs),
@@ -57,6 +59,7 @@ export function usageView(snapshot: UsageSnapshot | null, now: number): UsageVie
     windows: [
       windowView(
         'Current session',
+        'Session',
         snapshot.fiveHour,
         FIVE_HOURS_MS,
         (at) => `resets at ${clock(at)}`,
@@ -64,6 +67,7 @@ export function usageView(snapshot: UsageSnapshot | null, now: number): UsageVie
       ),
       windowView(
         'This week',
+        'Week',
         snapshot.sevenDay,
         SEVEN_DAYS_MS,
         (at) => `resets ${WEEKDAYS[new Date(at).getDay()]} ${clock(at)}`,

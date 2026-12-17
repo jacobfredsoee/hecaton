@@ -1,13 +1,14 @@
 // The issue list's label filter: docs/wiki/label-filter.md (#76). Pure functions:
 // the rule, setting one label, and narrowing the grouped list.
 
-import type {
-  IssueGroupName,
-  IssueListView,
-  IssueRow,
-  LabelChoice,
-  LabelFilter,
-  LabelState
+import {
+  issueRows,
+  type IssueGroupName,
+  type IssueListView,
+  type IssueRow,
+  type LabelChoice,
+  type LabelFilter,
+  type LabelState
 } from '../../shared/issues'
 
 export const EMPTY_LABEL_FILTER: LabelFilter = { only: [], hide: [] }
@@ -59,13 +60,7 @@ export function filterIssues(
   filter: LabelFilter
 ): Groups & Pick<IssueListView, 'filter' | 'labels' | 'filteredOut'> {
   const counts = new Map<string, number>()
-  for (const row of [
-    ...groups.running,
-    ...groups.queued,
-    ...groups.ready,
-    ...groups.blocked,
-    ...groups.hasOpenPr
-  ]) {
+  for (const row of issueRows(groups)) {
     for (const label of new Set(row.labels)) counts.set(label, (counts.get(label) ?? 0) + 1)
   }
   for (const label of [...filter.only, ...filter.hide]) {
