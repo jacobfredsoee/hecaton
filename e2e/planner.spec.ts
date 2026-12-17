@@ -47,7 +47,7 @@ function teamRoles(userDataDir: string) {
 }
 
 test('has no Planner in the agent bar while it is off, and Start starts no planner', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -79,14 +79,13 @@ test('has no Planner in the agent bar while it is off, and Start starts no plann
     await expect(team.getByRole('button', { name: /^Planner/ })).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('puts the Planner in the bar when it is on, starts it in one click with both its skills, and Start still starts no planner', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -133,7 +132,6 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
     await expect(team.getByRole('button', { name: /^Planner/ })).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

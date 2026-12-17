@@ -8,7 +8,7 @@ const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
 test('shows the merge gates in the strip, and shows them change', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -60,7 +60,6 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

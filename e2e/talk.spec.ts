@@ -34,7 +34,7 @@ async function selectIssue(page: Page, title: string): Promise<void> {
 test('starts a talk about the issue with its key, and opens the same talk on the next click and after a restart', async () => {
   // Two launches: CI runners are slow at clicks.
   test.setTimeout(90_000)
-  const { base, scenario } = setup()
+  const { base, scenario, cleanup } = setup()
   // The restart reuses the data folder, so it is the test's own (#333).
   const data = tempFolder('hecaton-e2e-')
   try {
@@ -127,14 +127,13 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     ).toBeVisible()
     await second.app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
     data.cleanup()
   }
 })
 
 test('shows a failed start in the agents pane, where a failed start from the agent bar shows it', async () => {
-  const { base, scenario } = setup()
+  const { base, scenario, cleanup } = setup()
   scenario.setRules('claude', [
     { argsPrefix: ['--bg'], stderr: 'Not logged in. Run claude login.\n', exitCode: 1 }
   ])
@@ -151,7 +150,6 @@ test('shows a failed start in the agents pane, where a failed start from the age
     await expect(issueView(page).getByRole('button', { name: 'Talk about it' })).toBeEnabled()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

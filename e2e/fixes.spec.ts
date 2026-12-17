@@ -13,7 +13,7 @@ const SLOW = { timeout: 30_000 }
 test('failed checks after an approval: the worker is told, fixes, and the reviewer gets the new head', async () => {
   // Four hand-offs, each when its session is next seen idle.
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'fail', main: 'success' }))
     script(scenario, [
@@ -71,14 +71,13 @@ test('failed checks after an approval: the worker is told, fixes, and the review
     await expect(strip.getByRole('button', { name: 'Merge' })).toBeEnabled(SLOW)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test("a conflict in a wiki page after the librarian's push: the docs line goes to the librarian", async () => {
   test.setTimeout(90_000)
-  const { base, work, origin, scenario } = setup()
+  const { base, work, origin, scenario, cleanup } = setup()
   try {
     // The librarian's push, a real commit, conflicts with main in docs/wiki/index.md only.
     const head = wikiConflict(base.path, origin)
@@ -129,7 +128,6 @@ test("a conflict in a wiki page after the librarian's push: the docs line goes t
     expect(lines().filter(([role]) => role === 'worker')).toHaveLength(1)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

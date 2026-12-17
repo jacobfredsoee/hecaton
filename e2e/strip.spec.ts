@@ -6,7 +6,7 @@ import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 test('shows where a pair stands as its agents report, with the real report command', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -66,7 +66,6 @@ test('shows where a pair stands as its agents report, with the real report comma
     )
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

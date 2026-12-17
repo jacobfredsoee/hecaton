@@ -4,7 +4,7 @@ import { launchApp, recordNotifications } from './launch'
 import { addProject, item, setup, teamBlock, terminalText } from './pair-setup'
 
 test('notifies once when an agent needs you, shows the three badges, and clears them', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     const recorded = await recordNotifications(app)
@@ -51,7 +51,6 @@ test('notifies once when an agent needs you, shows the three badges, and clears 
     expect((await recorded()).notifications).toHaveLength(1)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

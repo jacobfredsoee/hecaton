@@ -42,7 +42,7 @@ async function stopPair(page: Page, number: number): Promise<void> {
 }
 
 test('queues a chain of three with one place: B starts once A is closed, and C leaves when B is stopped', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   scenario.setRules('gh', chain([3, 4, 5]))
   try {
     const { app, page } = await launchApp({ scenario })
@@ -115,7 +115,6 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
     ])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

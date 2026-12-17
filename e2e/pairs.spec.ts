@@ -39,7 +39,7 @@ function styleOf(locator: Locator, properties: string[]): Promise<Record<string,
 const LINE = ['border-bottom-width', 'border-bottom-style', 'border-bottom-color']
 
 test('starts a pair, shows the worker under its issue, queues a second at the cap, and stopping the first starts it', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -103,13 +103,12 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     expect(second?.status).toBeDefined()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('removes a queued pair with no confirmation, and its issue is back under Ready (#100)', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -145,13 +144,12 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
     await expect(teamBlock(page, 3)).toBeVisible()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('starts a blocked issue with Start anyway, after naming its open blockers', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -165,13 +163,12 @@ test('starts a blocked issue with Start anyway, after naming its open blockers',
     await expect(teamBlock(page, 4)).toBeVisible()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('refuses to use a main checkout with uncommitted changes, and says why', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -188,14 +185,13 @@ test('refuses to use a main checkout with uncommitted changes, and says why', as
     expect(scenario.sessions()).toEqual([])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('draws each pair as a block with the line of an issue row under it, and its title as bright as an issue title (#146)', async () => {
   const long = 'Check-in with a title long enough to run past the edge of the agents pane'
-  const { base, work, scenario } = setup({ 6: long })
+  const { work, scenario, cleanup } = setup({ 6: long })
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -253,8 +249,7 @@ test('draws each pair as a block with the line of an issue row under it, and its
     expect(pane && stop && stop.x + stop.width <= pane.x + pane.width).toBe(true)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
@@ -291,7 +286,7 @@ async function inside(inner: Locator, outer: Locator): Promise<boolean> {
 test("starts each agent's row with its small emblem, and keeps the row in the pane at its smallest width (#200)", async () => {
   test.setTimeout(60_000)
   const SLOW = { timeout: 30_000 }
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     // The worker opens its pull request, and the reviewer starts and works.
@@ -371,7 +366,6 @@ test("starts each agent's row with its small emblem, and keeps the row in the pa
     expect(await inside(done.getByRole('button', { name: 'Restart Chat 1' }), pane)).toBe(true)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

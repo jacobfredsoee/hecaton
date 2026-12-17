@@ -63,7 +63,7 @@ const TO_APPROVAL: Step[] = [
 
 test("a new project's team begins with the taskmaster alone on Start (#326)", async () => {
   test.setTimeout(60_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     script(scenario, [{ role: 'taskmaster', on: 'start', reports: [] }])
     const { app, page } = await launchApp({ scenario })
@@ -84,14 +84,13 @@ test("a new project's team begins with the taskmaster alone on Start (#326)", as
     ).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('the taskmaster skips planning: the strip says deciding until it does, then the worker builds and it merges', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', [
       ...github({ head: SHA1, checks: 'pass', main: 'success' }),
@@ -159,14 +158,13 @@ test('the taskmaster skips planning: the strip says deciding until it does, then
       .toEqual([])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('the taskmaster plans first: the planner settles it with you, then the worker starts', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -227,8 +225,7 @@ test('the taskmaster plans first: the planner settles it with you, then the work
     await expect(team.getByRole('button', { name: /^Taskmaster/ })).not.toContainText('waiting for')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
@@ -240,7 +237,7 @@ function appLines(scenario: FakeScenario): [role: string, line: string][] {
 // #212: a worker that fails wakes the taskmaster, which sends the issue back to planning.
 test('a worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -309,14 +306,13 @@ test('a worker that fails wakes the taskmaster, which sends the issue back to pl
     await expect(worker).not.toContainText('failed')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('a taskmaster that makes no request needs you, until it decides', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -355,8 +351,7 @@ test('a taskmaster that makes no request needs you, until it decides', async () 
     await expect(tab.getByLabel('1 need you')).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
@@ -373,7 +368,7 @@ const TO_SIGN_OFF: Step[] = [
 
 test('the taskmaster skips the after step: Merge waits for it, then the pull request merges with no librarian', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', [
       ...github({ head: SHA1, checks: 'pass', main: 'success' }),
@@ -431,14 +426,13 @@ test('the taskmaster skips the after step: Merge waits for it, then the pull req
     )
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('the taskmaster starts the after step: the librarian files, and the pull request merges once it reported', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', [
       ...github({ head: SHA1, checks: 'pass', main: 'success' }),
@@ -488,7 +482,6 @@ test('the taskmaster starts the after step: the librarian files, and the pull re
     expect(merges(scenario)).toHaveLength(1)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

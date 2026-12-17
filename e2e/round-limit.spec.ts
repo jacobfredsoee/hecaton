@@ -57,7 +57,7 @@ const TO_THE_LIMIT: Step[] = [
 
 test('at the round limit the planner settles it with you, and the worker goes on to a merge', async () => {
   test.setTimeout(150_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', [
       ...github({ head: SHA2, checks: 'pass', main: 'success' }),
@@ -132,14 +132,13 @@ test('at the round limit the planner settles it with you, and the worker goes on
     expect(merges(scenario)).toHaveLength(1)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('with the Planner off, the team stops at the round limit, as before', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pass', main: 'success' }))
     script(scenario, TO_THE_LIMIT)
@@ -160,7 +159,6 @@ test('with the Planner off, the team stops at the round limit, as before', async
     expect(scenario.sessions()).toHaveLength(2)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

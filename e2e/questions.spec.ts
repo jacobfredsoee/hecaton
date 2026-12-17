@@ -41,7 +41,7 @@ function typedByApp(scenario: FakeScenario, yours: string[]): [string, string][]
 
 test('the taskmaster answers one question and passes the other on: only that one needs you', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -154,14 +154,13 @@ test('the taskmaster answers one question and passes the other on: only that one
     expect((await recorded()).notifications).toHaveLength(1)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('a question the taskmaster does not answer comes to you after the wait, saying so', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -207,7 +206,6 @@ test('a question the taskmaster does not answer comes to you after the wait, say
     ).toContainText(`Worker: ${SECOND} with you`)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

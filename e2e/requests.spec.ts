@@ -13,7 +13,7 @@ const SLOW = { timeout: 20_000 }
 const REFUSAL = 'Only the role that leads the issue can make a request.'
 
 test('a worker that asks to start the before step is refused: only the role that leads the issue can', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   script(scenario, [
     {
       role: 'worker',
@@ -50,7 +50,6 @@ test('a worker that asks to start the before step is refused: only the role that
     expect(scenario.sessions().map((session) => session.name)).toEqual(['hecaton-work-3-worker'])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

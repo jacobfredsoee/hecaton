@@ -46,7 +46,7 @@ function typedByApp(scenario: FakeScenario, yours: string[]): [string, string][]
 
 test('the taskmaster asks a librarian, which answers it in a message file and is stopped', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -163,7 +163,6 @@ test('the taskmaster asks a librarian, which answers it in a message file and is
     await expect(strip.getByRole('alert')).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

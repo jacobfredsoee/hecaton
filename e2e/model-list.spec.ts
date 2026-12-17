@@ -62,7 +62,7 @@ async function drawnOnTop(list: Locator): Promise<boolean[]> {
 test('offers the default and every alias when the Model list is opened, in the agent bar, on an agent and in the settings', async () => {
   // One launch for all three places, and a chat started in between.
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -220,7 +220,6 @@ test('offers the default and every alias when the Model list is opened, in the a
     await expect(dialog.getByLabel('Model for Reviewer')).toHaveValue('opus')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

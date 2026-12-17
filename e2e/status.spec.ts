@@ -16,7 +16,7 @@ const SLOW = { timeout: 30_000 }
 
 test("the status command prints the team's agents, pull request, gates and events, and follows the verdict", async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, [
@@ -97,7 +97,6 @@ test("the status command prints the team's agents, pull request, gates and event
     )
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

@@ -13,7 +13,7 @@ const VERDICT_LINE = 'The reviewer posted a verdict on PR #12. Read it and conti
 
 test('asks the worker and the reviewer for a sign-off with the librarian on, and shows the worker signed off', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -68,7 +68,6 @@ test('asks the worker and the reviewer for a sign-off with the librarian on, and
     expect(scenario.typed().map((typed) => typed.line)).toEqual([VERDICT_LINE])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

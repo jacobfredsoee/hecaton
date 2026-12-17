@@ -19,7 +19,7 @@ const REFUSAL = 'Only the role that leads the issue can make a request.'
 const TEXT = 'The helper is `formatDate` in "src/shared/dates.ts".\nIt takes a \'Date\'.\n'
 
 test('a worker that answers is refused: only the role that leads the issue can, and nothing is saved', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   script(scenario, [
     {
       role: 'worker',
@@ -74,7 +74,6 @@ test('a worker that answers is refused: only the role that leads the issue can, 
     expect(asked).toMatchObject({ request: 'answer', to: 'reviewer-1', text: TEXT })
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

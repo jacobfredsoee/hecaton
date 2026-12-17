@@ -39,7 +39,7 @@ async function expectWords(page: Page, words: string): Promise<void> {
 
 test('an approved pair waits for its checks, then is ready to merge and needs you', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', rules({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, APPROVED)
@@ -61,14 +61,13 @@ test('an approved pair waits for its checks, then is ready to merge and needs yo
     await expect(worker.getByRole('img', { name: 'Needs you' })).toBeVisible()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('an approved pair with auto-merge on says merging once its gates open', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', rules({ head: SHA1, checks: 'pending', main: 'success' }))
     script(scenario, APPROVED)
@@ -95,7 +94,6 @@ test('an approved pair with auto-merge on says merging once its gates open', asy
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
