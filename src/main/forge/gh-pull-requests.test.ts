@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../../../test/helpers/fakes'
-import { run, type RunOptions } from '../platform/exec'
 import { GhCliForge, pipelineStatus, summarizeChecks } from './gh'
 
 let scenario: FakeScenario | undefined
@@ -9,9 +8,7 @@ afterEach(() => scenario?.cleanup())
 function forgeWith(rules: FakeRule[]): GhCliForge {
   scenario = createFakeScenario({ gh: rules })
   const fake = scenario
-  return new GhCliForge((command, args, options: RunOptions = {}) =>
-    run(command, args, { ...options, env: { ...options.env, ...fake.env } })
-  )
+  return new GhCliForge(fake.run)
 }
 
 const repo = { owner: 'o', name: 'app' }

@@ -43,11 +43,9 @@ test('a new chat names itself after your first request, and a name from Rename w
 
     // Started with its brief, and with the command allowed so it never asks.
     const [session] = scenario.sessions()
-    const start = scenario
-      .calls()
-      .find((call) => call.program === 'claude' && call.args[0] === '--bg')
-    expect(start?.args).toContain('--append-system-prompt-file')
-    expect(start?.args.slice(-2)).toEqual([
+    const [start] = scenario.starts()
+    expect(start).toContain('--append-system-prompt-file')
+    expect(start?.slice(-2)).toEqual([
       '--allowed-tools',
       expect.stringMatching(/^Bash\(node \S*\/out\/cli\/chat-name\.cjs \*\)$/)
     ])

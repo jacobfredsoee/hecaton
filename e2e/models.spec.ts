@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
 import { addProject, barColumn, newChat, setup } from './pair-setup'
 
@@ -10,10 +9,7 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
   try {
     // What Claude Code pipes to the status line: the fake names the model it was
     // started with, as Claude Code does.
-    writeFileSync(
-      join(scenario.dir, 'claude-statusline.json'),
-      JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
-    )
+    scenario.statusLine({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     const pane = page.getByRole('region', { name: 'Agents' })
@@ -27,10 +23,7 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     const model = pane.getByLabel('Type and model of Chat 1')
     await expect(model).toHaveText('Generalist · Opus 5.5', { timeout: 20_000 })
     const [first] = scenario.sessions()
-    const start = scenario.calls().find((call) => call.args[0] === '--bg')
-    expect(
-      start?.args.slice(start.args.indexOf('--model'), start.args.indexOf('--model') + 2)
-    ).toEqual(['--model', 'opus'])
+    expect(flagValue(scenario.starts()[0], '--model')).toBe('opus')
 
     // Busy: the change waits, shown on the agent, and nothing is stopped or typed.
     scenario.updateSession(first?.id ?? '', { status: 'busy', state: 'working' })

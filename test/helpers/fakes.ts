@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { run, type RunOptions, type RunResult } from '../../src/main/platform/exec'
 
 export const FAKES_BIN = resolve(__dirname, '..', 'fakes', 'bin')
 export const FAKE_LOGIN_SHELL = resolve(__dirname, '..', 'fakes', 'shell', 'fake-login-shell.sh')
@@ -67,8 +68,15 @@ export interface FakeScenario {
   rules(program: 'claude' | 'gh'): FakeRule[]
   /** Environment changes that put the fakes first on the PATH. Pass as `run(..., { env })`. */
   env: Record<string, string>
+  /**
+   * The platform's `run` with the scenario's environment over the caller's,
+   * for the code under test: `new GhCliForge(scenario.run)`.
+   */
+  run(command: string, args: readonly string[], options?: RunOptions): Promise<RunResult>
   /** Every call the fakes received, in order. */
   calls(): FakeCall[]
+  /** The arguments of every `claude --bg` call that started a session, in order. */
+  starts(): string[][]
   /** The brief each fake session started with, by session name. */
   briefs(): Record<string, string>
   /** Every line typed into a fake session through `claude attach`, in order. */
@@ -79,6 +87,11 @@ export interface FakeScenario {
    * typed, as the start of that line in `typed()`.
    */
   attachPrints(text: string): void
+  /**
+   * What Claude Code pipes to the status line, as the fake `claude` prints it
+   * to the status line command of a session it starts.
+   */
+  statusLine(canned: object): void
   /** The fake `caffeinate` processes that run now (#114). */
   caffeinates(): { pid: number; args: string[] }[]
   cleanup(): void
@@ -93,6 +106,33 @@ function writeAtomic(file: string, text: string): void {
   const temporary = `${file}.${process.pid}.tmp`
   writeFileSync(temporary, text)
   renameSync(temporary, file)
+}
+
+/**
+ * The lines of a JSON Lines file the fakes write, parsed: none when the file
+ * is not there yet.
+ */
+export function jsonLines<T>(file: string): T[] {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+  return text
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as T)
+}
+
+/**
+ * The value after a flag in a call's arguments, such as `--model` in the
+ * start of a session: none when the flag is not there, or ends them.
+ */
+export function flagValue(args: readonly string[] | undefined, flag: string): string | undefined {
+  const at = args?.indexOf(flag) ?? -1
+  return at < 0 ? undefined : args?.[at + 1]
 }
 
 /** Creates a scenario folder with rules for the fake `claude` and `gh`. */
@@ -116,6 +156,11 @@ export function createFakeScenario(
     }
     return JSON.parse(text) as { next: number; sessions: FakeSession[] }
   }
+  const env = {
+    PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
+    HECATON_FAKE_DIR: dir
+  }
+  const calls = (): FakeCall[] => jsonLines<FakeCall>(join(dir, 'calls.jsonl'))
   return {
     dir,
     sessions: () => readSessions().sessions,
@@ -146,22 +191,14 @@ export function createFakeScenario(
       }
       return JSON.parse(text) as FakeRule[]
     },
-    env: {
-      PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
-      HECATON_FAKE_DIR: dir
-    },
-    calls: () => {
-      let text: string
-      try {
-        text = readFileSync(join(dir, 'calls.jsonl'), 'utf8')
-      } catch {
-        return []
-      }
-      return text
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as FakeCall)
-    },
+    env,
+    run: (command, args, options = {}) =>
+      run(command, args, { ...options, env: { ...options.env, ...env } }),
+    calls,
+    starts: () =>
+      calls()
+        .filter((call) => call.program === 'claude' && call.args[0] === '--bg')
+        .map((call) => call.args),
     briefs: () => {
       try {
         return JSON.parse(readFileSync(join(dir, 'claude-briefs.json'), 'utf8')) as Record<
@@ -172,20 +209,13 @@ export function createFakeScenario(
         return {}
       }
     },
-    typed: () => {
-      let text: string
-      try {
-        text = readFileSync(join(dir, 'claude-typed.jsonl'), 'utf8')
-      } catch {
-        return []
-      }
-      return text
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as { id: string; name: string; line: string })
-    },
+    typed: () =>
+      jsonLines<{ id: string; name: string; line: string }>(join(dir, 'claude-typed.jsonl')),
     attachPrints: (text) => {
       writeAtomic(join(dir, 'claude-attach.json'), JSON.stringify({ print: text }))
+    },
+    statusLine: (canned) => {
+      writeAtomic(join(dir, 'claude-statusline.json'), JSON.stringify(canned))
     },
     caffeinates: () => {
       const running = join(dir, 'caffeinate')

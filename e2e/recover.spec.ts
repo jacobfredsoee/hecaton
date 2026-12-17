@@ -118,10 +118,10 @@ test('shows a gone session and a stopped one, and Restart brings each back', asy
     await pair.getByRole('button', { name: 'Restart Worker' }).click()
     await expect(pair.getByRole('button', { name: 'Restart Worker' })).toHaveCount(0, SLOW)
     const restart = scenario
-      .calls()
-      .filter((call) => call.args[0] === '--bg' && call.args.includes(worker.sessionName))
+      .starts()
+      .filter((args) => args.includes(worker.sessionName))
       .at(-1)
-    expect(restart?.args).toContain(
+    expect(restart).toContain(
       'You were started again. Re-read issue fredsoe-io/app#3 and pull request #12, and continue from what is there. Your brief has the steps.'
     )
     expect(agent('worker-1').sessionId).not.toBe(worker.sessionId)

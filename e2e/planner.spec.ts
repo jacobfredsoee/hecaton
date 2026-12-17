@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
-import type { FakeCall } from '../test/helpers/fakes'
+import { flagValue } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
 import {
@@ -33,9 +33,8 @@ function columnNames(page: Page): Promise<string[]> {
 }
 
 /** The folder a `claude --bg` call loads with --plugin-dir, or null when it has none. */
-function pluginDir(call: FakeCall | undefined): string | null {
-  const at = call?.args.indexOf('--plugin-dir') ?? -1
-  return at === -1 ? null : (call?.args[at + 1] ?? null)
+function pluginDir(args: string[] | undefined): string | null {
+  return flagValue(args, '--plugin-dir') ?? null
 }
 
 /** The roles of the selected project's first team: those assigned, and its agents'. */
@@ -120,11 +119,7 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
     expect(brief.trimEnd()).toMatch(
       /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:interviewing`, `hecaton:writing-issues`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
     )
-    const [start] = scenario
-      .calls()
-      .filter(
-        (call) => call.args[0] === '--bg' && call.args[call.args.indexOf('--name') + 1] === name
-      )
+    const [start] = scenario.starts().filter((args) => flagValue(args, '--name') === name)
     expect(pluginDir(start)).toBe(SKILLS)
 
     // Start runs as before: the worker, and the reviewer on a pull request.

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { FakeScenario } from '../test/helpers/fakes'
+import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -57,14 +57,6 @@ async function drawnOnTop(list: Locator): Promise<boolean[]> {
       )
     })
   )
-}
-
-/** The `claude --bg` calls that started a session, in order. */
-function starts(scenario: FakeScenario): string[][] {
-  return scenario
-    .calls()
-    .filter((call) => call.program === 'claude' && call.args[0] === '--bg')
-    .map((call) => call.args)
 }
 
 test('offers the default and every alias when the Model list is opened, in the agent bar, on an agent and in the settings', async () => {
@@ -157,10 +149,9 @@ test('offers the default and every alias when the Model list is opened, in the a
     const pane = page.getByRole('region', { name: 'Agents' })
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
-    const started = starts(scenario)
+    const started = scenario.starts()
     expect(started).toHaveLength(1)
-    const at = started[0]?.indexOf('--model') ?? -1
-    expect(started[0]?.slice(at, at + 2)).toEqual(['--model', 'sonnet'])
+    expect(flagValue(started[0], '--model')).toBe('sonnet')
 
     // Back to the default (#169): its entry empties the field, which then says
     // "Default model", and the next chat starts with no model.
@@ -173,7 +164,7 @@ test('offers the default and every alias when the Model list is opened, in the a
     await expect(model).toHaveAttribute('placeholder', 'Default model')
     await newChat(page)
     await expect(pane.getByRole('button', { name: /^Chat 2/ })).toContainText('idle')
-    const next = starts(scenario)
+    const next = scenario.starts()
     expect(next).toHaveLength(2)
     expect(next[1]).not.toContain('--model')
     // Opened again on the empty field, the default is the current one.

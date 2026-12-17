@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import { addProject, setup, terminalText } from './pair-setup'
@@ -32,14 +31,6 @@ async function selectIssue(page: Page, title: string): Promise<void> {
   await expect(issueView(page).getByRole('heading', { name: new RegExp(title) })).toBeVisible()
 }
 
-/** The `claude --bg` calls that started a session, in order. */
-function starts(scenario: FakeScenario): string[][] {
-  return scenario
-    .calls()
-    .filter((call) => call.program === 'claude' && call.args[0] === '--bg')
-    .map((call) => call.args)
-}
-
 test('starts a talk about the issue with its key, and opens the same talk on the next click and after a restart', async () => {
   // Two launches: CI runners are slow at clicks.
   test.setTimeout(90_000)
@@ -70,8 +61,8 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     await expect(pane.getByLabel('Type and model of Talk #3')).toHaveText('Generalist')
     await expect(issueView(page)).toHaveCount(0)
     await expect(terminalText(page)).toContainText('Attached to hecaton-')
-    expect(starts(scenario)).toHaveLength(1)
-    const started = starts(scenario)[0] ?? []
+    expect(scenario.starts()).toHaveLength(1)
+    const started = scenario.starts()[0] ?? []
     // The prompt is one argument, with only the key in it: never the title.
     expect(started).toContain(PROMPT)
     expect(started.join(' ')).not.toContain('Mirror figure')
@@ -90,7 +81,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     await issueView(page).getByRole('button', { name: 'Open talk' }).click()
     await expect(talk).toHaveAttribute('data-selected', 'true')
     await expect(issueView(page)).toHaveCount(0)
-    expect(starts(scenario)).toHaveLength(1)
+    expect(scenario.starts()).toHaveLength(1)
     expect(scenario.sessions()).toHaveLength(1)
 
     // The same actions as a chat: Model and effort, Stop, then Restart and Remove from Done.
@@ -120,7 +111,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     await issueView(second.page).getByRole('button', { name: 'Open talk' }).click()
     await expect(second.page.getByText('Talk #3 is stopped.')).toBeVisible()
     await expect(stopped.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
-    expect(starts(scenario)).toHaveLength(1)
+    expect(scenario.starts()).toHaveLength(1)
     expect(scenario.sessions().map((session) => session.id)).toEqual([sessionId])
 
     // Removed, the issue can have a new talk.

@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { flagValue } from '../test/helpers/fakes'
 import { firstTeam, pullRequest } from './fix-setup'
 import { launchApp } from './launch'
 import {
@@ -46,12 +47,9 @@ test("ends the worker's brief with the project's more skills, and gives the revi
 
     /** The text of the file a session was started with by --append-system-prompt-file. */
     const brief = (session: string): string => {
-      const start = scenario
-        .calls()
-        .find((call) => call.args[0] === '--bg' && call.args.includes(session))
-      const at = start?.args.indexOf('--append-system-prompt-file') ?? -1
-      expect(at).toBeGreaterThan(0)
-      return readFileSync(start?.args[at + 1] ?? '', 'utf8')
+      const start = scenario.starts().find((args) => args.includes(session))
+      expect(start?.indexOf('--append-system-prompt-file')).toBeGreaterThan(0)
+      return readFileSync(flagValue(start, '--append-system-prompt-file') ?? '', 'utf8')
     }
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()

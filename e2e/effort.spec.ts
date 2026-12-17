@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -20,10 +19,7 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
   try {
     // What Claude Code pipes to the status line: the fake names the model and
     // the effort it was started with, as Claude Code does.
-    writeFileSync(
-      join(scenario.dir, 'claude-statusline.json'),
-      JSON.stringify({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } })
-    )
+    scenario.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } })
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     const pane = page.getByRole('region', { name: 'Agents' })
@@ -36,10 +32,9 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     const line = pane.getByLabel('Type and model of Chat 1')
     await expect(line).toHaveText('Generalist · Opus 5.5, high effort', { timeout: 20_000 })
     const [first] = scenario.sessions()
-    const start = scenario.calls().find((call) => call.args[0] === '--bg')
-    const at = start?.args.indexOf('--effort') ?? -1
-    expect(start?.args.slice(at, at + 2)).toEqual(['--effort', 'high'])
-    expect(start?.args).not.toContain('--model')
+    const [start] = scenario.starts()
+    expect(flagValue(start, '--effort')).toBe('high')
+    expect(start).not.toContain('--model')
 
     // Idle: changing it to low restarts it now, on the same conversation.
     await chat.click()
@@ -72,8 +67,8 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
       model: null,
       resumed: first?.sessionId
     })
-    const restart = scenario.calls().filter((call) => call.args[0] === '--bg')[1]
-    expect(restart?.args).toEqual(
+    const restart = scenario.starts()[1]
+    expect(restart).toEqual(
       expect.arrayContaining(['--resume', first?.sessionId, '--effort', 'low'])
     )
     await expect(chat).toHaveAttribute('data-selected', 'true')
