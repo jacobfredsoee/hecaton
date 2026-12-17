@@ -5,16 +5,12 @@ import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { firstTeam, script } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, newChat, terminalText, typeLine } from './pair-setup'
+import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
 
 // #144: a chat names itself from what it is about, with the command its brief
 // gives it. A name from Rename always wins.
 
 const SLOW = { timeout: 20_000 }
-
-function agentsPane(page: Page) {
-  return page.getByRole('region', { name: 'Agents' })
-}
 
 /** Gives the selected chat a name with Rename and Enter. */
 async function rename(page: Page, from: string, to: string): Promise<void> {

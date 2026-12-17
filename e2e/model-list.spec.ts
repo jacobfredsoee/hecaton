@@ -4,6 +4,7 @@ import { launchApp } from './launch'
 import {
   addProject,
   agentBar,
+  agentsPane,
   barColumn,
   newChat,
   openSettings,
@@ -146,7 +147,7 @@ test('offers the default and every alias when the Model list is opened, in the a
 
     // The chat starts on sonnet.
     await newChat(page)
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toContainText('idle')
     const started = scenario.starts()

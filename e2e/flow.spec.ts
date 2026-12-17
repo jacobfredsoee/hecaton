@@ -16,6 +16,7 @@ import {
   addProject,
   autoMergeByDefault,
   gate,
+  issuesPane,
   item,
   switchRolesOn,
   teamBlock,
@@ -202,10 +203,7 @@ test('the auto path: nothing merges until a blocker in the other repo closes', a
     expect(merges(scenario)).toEqual([])
 
     closeLibIssue()
-    await page
-      .getByRole('region', { name: 'Issues' })
-      .getByRole('button', { name: 'Refresh' })
-      .click()
+    await issuesPane(page).getByRole('button', { name: 'Refresh' }).click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     await app.close()

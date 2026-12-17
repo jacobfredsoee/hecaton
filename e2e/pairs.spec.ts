@@ -7,6 +7,9 @@ import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
+  agentsPane,
+  issueView,
+  issuesPane,
   item,
   newChat,
   openSettings,
@@ -18,9 +21,7 @@ import {
 
 /** The pairs waiting their turn, in the agents pane (#100). */
 function queuedPairs(page: Page) {
-  return page
-    .getByRole('region', { name: 'Agents', exact: true })
-    .getByRole('region', { name: 'Queued', exact: true })
+  return agentsPane(page).getByRole('region', { name: 'Queued', exact: true })
 }
 
 // `window.getComputedStyle`, as a type only: evaluate callbacks run inside the window.
@@ -117,7 +118,7 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
     await expect(item(page, 'Running', 'Mirror figure')).toBeVisible()
     // Started from the issue view (#85), which says it was queued and where.
     await item(page, 'Ready', 'Check-in').getByRole('button', { name: 'Check-in' }).click()
-    const view = page.getByRole('region', { name: 'Issue', exact: true })
+    const view = issueView(page)
     await view.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(view.getByRole('status')).toHaveText(
       'Queued, 1st in line. It starts when a place is free.'
@@ -135,9 +136,7 @@ test('removes a queued pair with no confirmation, and its issue is back under Re
     await expect(item(page, 'Ready', 'Check-in')).toBeVisible()
     await expect(view.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect(view.getByRole('status')).toHaveCount(0)
-    await expect(
-      page.getByRole('region', { name: 'Issues' }).getByRole('region', { name: 'Queued' })
-    ).toHaveCount(0)
+    await expect(issuesPane(page).getByRole('region', { name: 'Queued' })).toHaveCount(0)
     // Nothing was ever started for it, and the running pair goes on.
     expect(scenario.sessions()).toHaveLength(1)
     expect(git(work, 'branch', '--list', 'hecaton/6-*')).toBe('')
@@ -244,7 +243,7 @@ test('draws each pair as a block with the line of an issue row under it, and its
       'text-overflow': 'ellipsis'
     })
     expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true)
-    const pane = await page.getByRole('region', { name: 'Agents', exact: true }).boundingBox()
+    const pane = await agentsPane(page).boundingBox()
     const stop = await second.getByRole('button', { name: 'Stop', exact: true }).boundingBox()
     expect(pane && stop && stop.x + stop.width <= pane.x + pane.width).toBe(true)
     await app.close()
@@ -301,7 +300,7 @@ test("starts each agent's row with its small emblem, and keeps the row in the pa
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pane = page.getByRole('region', { name: 'Agents', exact: true })
+    const pane = agentsPane(page)
     const pair = teamBlock(pane, 3)
     // The emblem adds no words: each row's name still starts with its role.
     const worker = pair.getByRole('button', { name: /^Worker/ })

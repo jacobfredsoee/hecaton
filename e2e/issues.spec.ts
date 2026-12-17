@@ -4,7 +4,7 @@ import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { ghIssue, ghLabels } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, issueView, issuesPane } from './pair-setup'
 
 test('lists the open issues of every repo in the project, with repo names and labels', async () => {
   const base = tempFolder('hecaton-issues-')
@@ -62,7 +62,7 @@ test('lists the open issues of every repo in the project, with repo names and la
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, base.path, { fullSuite: true })
 
-    const pane = page.getByRole('region', { name: 'Issues' })
+    const pane = issuesPane(page)
     const ready = pane.getByRole('region', { name: 'Ready' })
     const hasOpenPr = pane.getByRole('region', { name: 'Has open PR' })
     await expect(ready.getByRole('listitem')).toHaveCount(3)
@@ -86,7 +86,7 @@ test('lists the open issues of every repo in the project, with repo names and la
     await expect(blocked).toHaveCSS('color', 'rgb(0, 0, 0)')
     // The title shows the issue in the middle (#85), where "Open on GitHub" links to it.
     await ready.getByRole('button', { name: 'Export to CSV' }).click()
-    const shown = page.getByRole('region', { name: 'Issue', exact: true })
+    const shown = issueView(page)
     await expect(shown.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/fredsoe-io/finans-api/issues/12'
@@ -143,7 +143,7 @@ test('shows a repo gh cannot read, and still lists the others', async () => {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, base.path, { fullSuite: true })
 
-    const pane = page.getByRole('region', { name: 'Issues' })
+    const pane = issuesPane(page)
     await expect(pane.getByRole('alert')).toContainText(
       'fredsoe-io/secret: No access to this repository'
     )

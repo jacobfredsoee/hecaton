@@ -4,14 +4,10 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
 import { launchApp, type LaunchedApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, agentsPane, newChat } from './pair-setup'
 import { tempFolder } from '../test/helpers/git'
 
 // #115: a name of your own for a chat, kept by the app next to the session.
-
-function agentsPane(page: Page) {
-  return page.getByRole('region', { name: 'Agents' })
-}
 
 /** Whether the whole text of a field is selected, so typing replaces it. */
 async function allSelected(page: Page, label: string): Promise<boolean> {

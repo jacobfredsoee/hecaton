@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
+import { addProject, agentsPane, item, newChat, setup, teamBlock } from './pair-setup'
 
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
@@ -43,7 +43,7 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
 
     // A chat has no role, and gets no skills.
     await newChat(page)
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
     const [chat] = startOf('hecaton-work-chat-1')
     expect(chat).toBeDefined()

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, setup, terminalText } from './pair-setup'
+import { addProject, agentsPane, issueView, issuesPane, setup, terminalText } from './pair-setup'
 
 // #123: Talk about it, on the issue view, starts an agent that discusses the
 // issue with you, and opens that one again after.
@@ -13,17 +13,8 @@ const PROMPT =
   'Do not change the issue or file new ones until I say so, and show me the change before you make it. ' +
   'Do not change any files.'
 
-function agentsPane(page: Page) {
-  return page.getByRole('region', { name: 'Agents' })
-}
-
-function issueView(page: Page) {
-  return page.getByRole('region', { name: 'Issue', exact: true })
-}
-
 async function selectIssue(page: Page, title: string): Promise<void> {
-  await page
-    .getByRole('region', { name: 'Issues' })
+  await issuesPane(page)
     .getByRole('listitem')
     .filter({ hasText: title })
     .getByRole('button', { name: title })

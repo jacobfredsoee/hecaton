@@ -4,11 +4,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat, terminalText, typeLine } from './pair-setup'
-
-function agentsPane(page: Page) {
-  return page.getByRole('region', { name: 'Agents' })
-}
+import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
 
 /**
  * The pane's header is its title only (#139): the agent bar starts chats, so

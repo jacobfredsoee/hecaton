@@ -1,10 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { ghIssue, ghLabels, type GhIssue } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
+  agentsPane,
+  issueView,
+  issuesPane,
   newChat,
   shownTerminal,
   terminalText,
@@ -43,14 +46,6 @@ function rules(issues: GhIssue[]): FakeRule[] {
   ]
 }
 
-function issuesPane(page: Page) {
-  return page.getByRole('region', { name: 'Issues' })
-}
-
-function issueView(page: Page) {
-  return page.getByRole('region', { name: 'Issue', exact: true })
-}
-
 test('shows the clicked issue in the middle, and brings the terminal back with what it printed meanwhile', async () => {
   const base = tempFolder('hecaton-issue-view-')
   const scenario = createFakeScenario({
@@ -62,7 +57,7 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
     await addProject(app, page, base.path, { fullSuite: true })
 
     // A chat whose terminal is shown before the issue is.
-    const agents = page.getByRole('region', { name: 'Agents' })
+    const agents = agentsPane(page)
     await newChat(page)
     await expect(terminalText(page)).toContainText('Attached to hecaton-')
     await typeLine(page, 'hello')

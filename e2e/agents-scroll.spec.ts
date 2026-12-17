@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario, type FakeSession } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, boxOf } from './pair-setup'
+import { addProject, agentsPane, boxOf } from './pair-setup'
 
 /** The project's folder is named `shop`, so its id, and its chats' session names, are known. */
 const PROJECT = 'shop'
@@ -62,7 +62,7 @@ function scrolling(locator: Locator) {
  * bottom, and it never grows past its own height.
  */
 async function expectInsidePane(page: Page): Promise<void> {
-  const pane = page.getByRole('region', { name: 'Agents' })
+  const pane = agentsPane(page)
   const paneBox = await boxOf(pane)
   const paneBottom = paneBox.y + paneBox.height
   expect(paneBottom).toBeLessThanOrEqual((await boxOf(page.locator('.status-bar'))).y + 0.5)
@@ -89,7 +89,7 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, folder, { fullSuite: true })
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     const done = pane.locator('details.agents-done')
     const summary = done.locator('summary')
     await expect(summary).toHaveText('Done (32)')
@@ -173,7 +173,7 @@ test('with many running agents and Done open, both areas scroll and nothing over
     // A short window, so what runs needs more than the pane has.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1200, 560))
     await addProject(app, page, folder, { fullSuite: true })
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     const running = pane.locator('.agents-running')
     const done = pane.locator('details.agents-done')
     await expect(running.getByRole('button', { name: /^Chat \d+/ })).toHaveCount(12)

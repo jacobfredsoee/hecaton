@@ -1,18 +1,13 @@
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, boxOf } from './pair-setup'
+import { addProject, boxOf, issuesPane } from './pair-setup'
 
 const GH_URL =
   'https://api.github.com/graphql?owner=fredsoe-io&name=finans-api&states=OPEN&first=100&after=Y3Vyc29yOnYyOpHOAAAAAA'
-
-/** The issues pane on the right, which holds the project's folder, repos and Rescan (#111). */
-function issuesPane(page: Page): Locator {
-  return page.getByRole('region', { name: 'Issues', exact: true })
-}
 
 /** Whether layout.json keeps the project box open (#126), or null without a file. */
 function storedBoxOpen(userDataDir: string): unknown {

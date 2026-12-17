@@ -9,6 +9,7 @@ import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import {
   addProject,
+  agentsPane,
   boxOf,
   newChat,
   openFakeTerminal,
@@ -117,8 +118,7 @@ test('a chat shown again after a switch of projects scrolls with its scrollbar (
     await page.getByRole('tab', { name: 'one' }).click()
     await expect(title).toHaveText('Chat 2', SLOW)
     await expect(terminalText(page)).toContainText('printed 120', SLOW)
-    await page
-      .getByRole('region', { name: 'Agents' })
+    await agentsPane(page)
       .getByRole('button', { name: /^Chat 1/ })
       .click()
     await expect(title).toHaveText('Chat 1')

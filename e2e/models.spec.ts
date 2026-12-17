@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, barColumn, newChat, setup } from './pair-setup'
+import { addProject, agentsPane, barColumn, newChat, setup } from './pair-setup'
 
 // #39: the model an agent runs, and restarting it on another one.
 test('shows the model an agent runs, and restarts it on another once it is no longer busy', async () => {
@@ -12,7 +12,7 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     scenario.statusLine({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
 
     // A chat on a model chosen under the agent bar's Generalist icon (#139).
     await barColumn(page, 'Generalist').getByLabel('Model').fill('opus')

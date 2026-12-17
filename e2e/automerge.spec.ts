@@ -5,6 +5,7 @@ import {
   addProject,
   autoMergeByDefault,
   gate,
+  issuesPane,
   item,
   setup,
   teamBlock,
@@ -101,10 +102,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
           : rule
       )
     )
-    await page
-      .getByRole('region', { name: 'Issues' })
-      .getByRole('button', { name: 'Refresh' })
-      .click()
+    await issuesPane(page).getByRole('button', { name: 'Refresh' }).click()
     await expect(teamStrip(page)).toContainText('PR #12 is merged.', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.

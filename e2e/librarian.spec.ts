@@ -5,7 +5,7 @@
 // in a repo with a wiki is pointed at its index in the team's checkout. The
 // fake `claude` and `gh` only.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
@@ -14,8 +14,9 @@ import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
-  agentBar,
+  agentsPane,
   barColumn,
+  columnNames,
   item,
   openSettings,
   saveSettings,
@@ -26,13 +27,6 @@ import {
 const SLOW = { timeout: 20_000 }
 const READ_ONLY = 'You are here to answer questions. Change no files, and do not commit or push.'
 const FOLDER_MESSAGE = 'Enter a folder inside the repo, such as docs/wiki.'
-
-/** The names of the agent bar's columns, from the left. */
-function columnNames(page: Page): Promise<string[]> {
-  return agentBar(page)
-    .getByRole('group')
-    .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
-}
 
 test('lists the Librarian off, puts it in the bar when on, starts it read-only, and puts it in the team at Start', async () => {
   test.setTimeout(90_000)
@@ -77,7 +71,7 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
 
     // One click: an agent whose brief says it changes no files and names the wiki skill.
     await icon.click()
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     await expect(pane.getByRole('button', { name: /^Librarian/ })).toHaveAttribute(
       'data-selected',
       'true'

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { tempFolder } from '../test/helpers/git'
 import { ghIssue, ghLabels } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup } from './pair-setup'
+import { addProject, issuesPane, item, setup } from './pair-setup'
 
 // The issue list's label filter (#76), with the fake `gh`.
 
@@ -24,22 +24,18 @@ function labelledSetup() {
   return setUp
 }
 
-function pane(page: Page) {
-  return page.getByRole('region', { name: 'Issues' })
-}
-
 function group(page: Page, name: string) {
-  return pane(page).getByRole('region', { name })
+  return issuesPane(page).getByRole('region', { name })
 }
 
 function label(page: Page, name: string) {
-  return pane(page)
+  return issuesPane(page)
     .getByRole('region', { name: 'Filter by label' })
     .getByRole('group', { name, exact: true })
 }
 
 function activeFilter(page: Page) {
-  return pane(page).getByRole('region', { name: 'Active filter' })
+  return issuesPane(page).getByRole('region', { name: 'Active filter' })
 }
 
 test('hides and narrows by label, counts what is shown, clears, and keeps the filter across a restart', async () => {
@@ -57,8 +53,8 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(activeFilter(page)).toHaveCount(0)
 
     // Every label on the listed issues, by name, with how many issues carry it.
-    await pane(page).getByRole('button', { name: 'Filter', exact: true }).click()
-    const labels = pane(page).getByRole('region', { name: 'Filter by label' })
+    await issuesPane(page).getByRole('button', { name: 'Filter', exact: true }).click()
+    const labels = issuesPane(page).getByRole('region', { name: 'Filter by label' })
     await expect(labels.getByRole('group')).toHaveText([
       'area:ui2OnlyHide',
       'blocked1OnlyHide',
@@ -93,7 +89,7 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(activeFilter(page)).toContainText('The filter leaves out 2 issues.')
 
     // The active filter stays in view with the control closed.
-    await pane(page).getByRole('button', { name: 'Filter', exact: true }).click()
+    await issuesPane(page).getByRole('button', { name: 'Filter', exact: true }).click()
     await expect(labels).toHaveCount(0)
     await expect(activeFilter(page)).toContainText('only priority:must')
     await expect(activeFilter(page)).toContainText('hide blocked')
@@ -115,7 +111,7 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(activeFilter(page)).toContainText('The filter leaves out 1 issue.')
 
     // A filter label that no open issue carries stays among the chips, so it can be removed.
-    await pane(page).getByRole('button', { name: 'Filter', exact: true }).click()
+    await issuesPane(page).getByRole('button', { name: 'Filter', exact: true }).click()
     await label(page, 'area:ui').getByRole('button', { name: 'Only' }).click()
     await expect(activeFilter(page)).toContainText('only area:ui')
     scenario.setRules('gh', [
@@ -127,8 +123,8 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ])
-    await pane(page).getByRole('button', { name: 'Refresh' }).click()
-    await expect(pane(page)).toContainText('No issue matches the filter.')
+    await issuesPane(page).getByRole('button', { name: 'Refresh' }).click()
+    await expect(issuesPane(page)).toContainText('No issue matches the filter.')
     await expect(activeFilter(page)).toContainText('only area:ui')
     await expect(label(page, 'area:ui')).toContainText('area:ui0')
 
@@ -153,7 +149,7 @@ test('keeps the issue of a running pair listed under a filter that would leave i
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     await expect(item(page, 'Running', 'Mirror figure')).toContainText('Running')
 
-    await pane(page).getByRole('button', { name: 'Filter', exact: true }).click()
+    await issuesPane(page).getByRole('button', { name: 'Filter', exact: true }).click()
     await label(page, 'priority:must').getByRole('button', { name: 'Hide' }).click()
     await expect(activeFilter(page)).toContainText('hide priority:must')
     // Map data carries the label too, and is left out; the running one stays.

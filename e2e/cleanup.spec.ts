@@ -6,7 +6,7 @@ import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
 import { pullRequest, REPORT } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, gate, issuesPane, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 
@@ -102,7 +102,7 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
 
     // The default branch fails after the merge: the repo is marked red on its issues.
     scenario.setRules('gh', rules(run('failure')))
-    const issues = page.getByRole('region', { name: 'Issues' })
+    const issues = issuesPane(page)
     await expect(
       issues.getByRole('alert').filter({ hasText: 'the default branch failed after a merge' })
     ).toBeVisible({

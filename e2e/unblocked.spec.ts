@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { FakeRule } from '../test/helpers/fakes'
 import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock } from './pair-setup'
+import { addProject, agentsPane, issueView, issuesPane, item, setup, teamBlock } from './pair-setup'
 
 /** A: #3. B: #4, blocked by #3. C: #5, blocked by #4. Closing A leaves #3 out of the list. */
 function chain(open: number[]): FakeRule[] {
@@ -26,9 +26,7 @@ function chain(open: number[]): FakeRule[] {
 
 /** The pairs listed under Queued in the agents pane. */
 function queuedPairs(page: Page) {
-  return page
-    .getByRole('region', { name: 'Agents', exact: true })
-    .getByRole('region', { name: 'Queued', exact: true })
+  return agentsPane(page).getByRole('region', { name: 'Queued', exact: true })
 }
 
 async function stopPair(page: Page, number: number): Promise<void> {
@@ -68,7 +66,7 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
     // Now C can wait for B. From the issue view, which says what happens.
     await expect(cWhen).toBeEnabled()
     await c.getByRole('button', { name: 'Map data' }).click()
-    const view = page.getByRole('region', { name: 'Issue', exact: true })
+    const view = issueView(page)
     await view.getByRole('button', { name: 'Start when unblocked' }).click()
     await expect(view.getByRole('status')).toHaveText('#5 starts after #4 is closed.')
     await expect(item(page, 'Queued', 'Map data')).toContainText('waits for #4')
@@ -82,10 +80,7 @@ test('queues a chain of three with one place: B starts once A is closed, and C l
 
     // A's issue closes on GitHub. B moves on into the line, behind A's place.
     scenario.setRules('gh', chain([4, 5]))
-    await page
-      .getByRole('region', { name: 'Issues' })
-      .getByRole('button', { name: 'Refresh' })
-      .click()
+    await issuesPane(page).getByRole('button', { name: 'Refresh' }).click()
     await expect(item(page, 'Queued', 'Detailed map')).toContainText('1st in line')
     await expect(queued.getByRole('listitem')).toHaveText([
       /#4 Detailed map\s*1st in line\s*Remove/,

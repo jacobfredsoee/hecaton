@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat, terminalText, typeLine } from './pair-setup'
+import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
 
 // The window's page loads this long after the window is made. The chat's
 // terminal is attached at start and prints well before that (#97).
@@ -58,8 +58,7 @@ test('a terminal attached at start shows what it printed before the window loade
       }
     })
 
-    await page
-      .getByRole('region', { name: 'Agents' })
+    await agentsPane(page)
       .getByRole('button', { name: /^Chat 1/ })
       .click(SLOW)
     await expect(terminalText(page)).toContainText(`Attached to ${session.name}`, SLOW)
