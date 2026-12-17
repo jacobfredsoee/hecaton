@@ -94,7 +94,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[sign-off]]: what the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section, its exact format, what each role does with it, and what the app reads of it.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
-- [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
+- [[agent-commands]]: the commands an agent or a chat runs, where the rules of a request are, the opening and the flag reader they share, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 - [[report-command]]: how an agent runs the report command from the line its brief gives, what the command checks before it appends a report, and what it leaves to the app.
 - [[request-command]]: how the taskmaster, or a question librarian, runs the request command, its forms, what it checks, the request line, the app's two answer lines, what it prints and how long it waits.
 - [[security]]: what keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.

@@ -25,8 +25,8 @@ Its opening, build and allow rule are shared with the other agent commands
 - `src/cli/request.ts`: `main`, the append and the wait, with
   `readStandardInput` and `readFrom`.
 - `src/cli/request-args.ts`: `REQUEST_USAGE` and `parseRequestArgs`, with
-  `readFlags` and `checkIdentity` from `src/cli/report-args.ts`
-  ([[report-command]]).
+  `readFlags` from `src/cli/command.ts` ([[agent-commands]]) and
+  `checkIdentity` from `src/cli/report-args.ts` ([[report-command]]).
 - `src/cli/request-answer.ts`: `findAnswer`, `waitForAnswer`,
   `REQUEST_WAIT_MS` and `REQUEST_POLL_MS`.
 - `src/shared/events.ts`: `REQUEST_KINDS`, `REQUEST_STEPS`, `requestSource`
