@@ -1,7 +1,7 @@
-// The agents of the selected project: docs/wiki/sessions.md, docs/wiki/chats-and-talks.md
-// and design section 16. The main
-// process owns the list and the terminal attached to each running session, so
-// the window can rebuild everything after a reload.
+// The agents of the selected project: docs/wiki/sessions.md,
+// docs/wiki/chats-and-talks.md and docs/wiki/agents-pane.md. The main process
+// owns the list and the terminal attached to each running session, so the
+// window can rebuild everything after a reload.
 
 import { access, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'

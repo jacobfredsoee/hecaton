@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, and which spec covers what.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -124,9 +124,9 @@ cover the flow and the cases a unit test cannot show:
 
 How the window should look, which these specs check, is on [[window]],
 [[agent-bar]], [[icons-and-emblems]], [[keep-awake]], [[colours-and-themes]]
-and [[label-colours]], and the panes in
-[`docs/design.md`](../design.md#16-the-window), section 16, until #275 moves
-them. How a spec measures it is on [[measuring-the-window]].
+and [[label-colours]], and the panes on [[agents-pane]], [[badges]],
+[[terminal-pane]], [[issue-view]], [[issue-list]] and [[usage-bar]]. How a
+spec measures it is on [[measuring-the-window]].
 
 ## Decisions
 

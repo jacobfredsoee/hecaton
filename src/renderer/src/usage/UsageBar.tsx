@@ -55,7 +55,7 @@ function UsageMeter({ window }: { window: UsageWindowView }): JSX.Element {
   )
 }
 
-/** In the top bar: the subscription's session and weekly limits (design section 16). */
+/** In the top bar: the subscription's session and weekly limits (docs/wiki/usage-bar.md). */
 export function UsageBar(): JSX.Element | null {
   const view = useUsage()
   if (!view) return null

@@ -1,7 +1,7 @@
 ---
 title: Measuring the window in tests
 summary: Why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -44,8 +44,8 @@ the row's gap as the space between the issue's number and its title.
   in view at the same pixel, and ignores a row that comes into view above
   them. When a running chat finishes, its row leaves what runs, so Done starts
   higher by that row's height and can show one more row on top. The pane is
-  right to do that ([`docs/design.md`](../design.md#16-the-window), section
-  16), and whether it happens depends on the window's height. Ruled out:
+  right to do that ([[agents-pane]]), and whether it happens depends on the
+  window's height. Ruled out:
   checking that exactly the same rows are in view, which passed on one Mac and
   failed on another; and pinning the test to one window size, since the
   comment on #280 asks for a check that gives the same result on any screen,

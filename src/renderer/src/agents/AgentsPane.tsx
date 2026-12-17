@@ -31,7 +31,7 @@ interface AgentsPaneProps {
   starter: AgentStarter
 }
 
-/** The mark on an agent that needs you (design section 17). */
+/** The mark on an agent that needs you (docs/wiki/notifications.md). */
 function NeedsMark(): JSX.Element {
   return (
     <span className="needs-mark" role="img" aria-label="Needs you">

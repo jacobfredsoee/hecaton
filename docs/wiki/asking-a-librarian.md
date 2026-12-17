@@ -1,7 +1,7 @@
 ---
 title: Asking a librarian
 summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -22,8 +22,8 @@ question librarian from the log, keeps it off the path, stops it and
 restarts it is on [[question-librarian]]. Where the questions stand
 meanwhile is on [[questions]] and [[question-wait]], and the request
 command itself on [[request-command]]. The taskmaster's steps 8 and 10 are
-on [[taskmaster]], and the role on [[librarian]]. The Questions list is in
-section 16 of [`docs/design.md`](../design.md#16-the-window) until #275.
+on [[taskmaster]], and the role on [[librarian]]. The Questions list is on
+[[terminal-pane]].
 
 ## Where the code is
 

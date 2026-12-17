@@ -1,7 +1,7 @@
 ---
 title: Merge gates
 summary: The gates a pull request must pass before the app merges it, how and how often their inputs are read, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -151,7 +151,7 @@ What holds in either case:
 - It stands next to the gates: the Merge button is disabled with "Waiting for
   the librarian." (or "Waiting for the taskmaster.") next to it, auto-merge
   holds back with the same reason, and the badges wait for that role, such
-  as "approved, waiting for librarian" (design section 16).
+  as "approved, waiting for librarian" ([[badges]]).
 - Merge refuses with "Not ready to merge." and the hold's reason, such as
   "Waiting for the librarian.", once every gate is open; while one is
   closed, it names that gate first.

@@ -1,7 +1,7 @@
 ---
 title: Claude Code status line
 summary: What was checked by hand about the status line command every session gets, the JSON Claude Code pipes to it, and the rate limits in it.
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -11,9 +11,7 @@ runs it and pipes it JSON about the session, and the command keeps what the
 app needs: the subscription's rate limits for the usage bars, and the model
 and effort the session really runs. This page holds what was checked by hand
 against the real Claude Code about that command, its JSON and the rate
-limits. How the usage bars show them is in
-[`docs/design.md`](../design.md#16-the-window), section 16, until #275 moves
-it.
+limits. How the usage bars show them is on [[usage-bar]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.

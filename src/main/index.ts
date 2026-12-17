@@ -495,7 +495,7 @@ void app.whenReady().then(async () => {
   })
   services.pairs = pairService
 
-  // What needs you, across all projects: notifications and badges (design section 17).
+  // What needs you, across all projects: notifications and badges (docs/wiki/notifications.md).
   const shown: { window?: BrowserWindow } = {}
   const needs = new NeedsService({
     collect: () =>

@@ -1,5 +1,6 @@
-// When a project's issue list is fetched again (design section 16, decided by
-// Jacob on 2026-12-12 in #63). Pure: it takes the facts and says yes or no.
+// When a project's issue list is fetched again (docs/wiki/issue-list-fetch.md,
+// decided by Jacob on 2026-12-12 in #63). Pure: it takes the facts and says yes
+// or no.
 
 /** How often an issue list is fetched while it is wanted. */
 export const REFRESH_EVERY_MS = 60_000

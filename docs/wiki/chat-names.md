@@ -1,7 +1,7 @@
 ---
 title: Chat names
 summary: The name a chat shows, the one you give it with Rename and the one it gives itself with the chat-name command, which wins, and how each is kept and forgotten.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -40,8 +40,7 @@ gives them ([[session-names]]).
 ## How it works
 
 **Names you give chats (#115).** **Rename** on a chat gives it a name of
-your own (the field is in section 16 of
-[`docs/design.md`](../design.md#16-the-window) until #275 moves it). The
+your own (the field is on [[agents-pane]]). The
 name is one line, trimmed, at most 60 characters (`chatName`, which counts
 an emoji as one). Saved empty, the
 chat shows the name it gave itself again, or "Chat N". The app keeps it in

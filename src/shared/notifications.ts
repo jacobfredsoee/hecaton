@@ -1,4 +1,4 @@
-// What needs you: design section 17.
+// What needs you: docs/wiki/notifications.md.
 
 export type NeedKind =
   | 'needs-you'

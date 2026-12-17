@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -24,6 +24,10 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Talk | A chat about one issue, started with **Talk about it** on the issue view (#123). See [[chats-and-talks]]. |
 | Agent bar | The bar under the project tabs: Generalist and every role the project has on, each started with one click, and the toggles for the whole app (#113, #201). See [[agent-bar]]. |
 | Emblem | The picture on an icon of the agent bar, drawn in the app icon's style, and its small drawing in front of each agent's name (#131, #200). See [[icons-and-emblems]]. |
+| Badge | The words next to a team agent's name in the agents pane, such as "working", "waiting for reviewer" or "approved, waiting for checks": where it stands, from its session first and its last report second (#88, #89). See [[badges]]. |
+| Strip | The part under a team agent's terminal that says where its team stands: its open questions, pull request, round, merge gates with Merge, Questions list and timeline. See [[terminal-pane]]. |
+| Issue view | The selected issue, shown in the middle of the window in place of a terminal, with its description and its actions (#85). See [[issue-view]]. |
+| What needs you | The items that need you across all projects, such as a question, a permission prompt or a team ready to merge. Each is notified once and counted on the Dock, its project's tab and its agent until it is resolved. See [[notifications]]. |
 | Unlisted session | An agent's session that the app started, by its id, and that the session list does not have. The list includes stopped sessions, so the session was removed, has died, or was started a moment ago. See [[agent-session-state]]. |
 | Grace | How long an unlisted session counts as just started: `UNLISTED_GRACE_MS`, 45 seconds from its start. `pastGrace` says when it is over. See [[agent-session-state]]. |
 | Gone | An unlisted session past the grace. The window's agent state calls it `vanished`, and shows it as "session gone". See [[agent-session-state]]. |

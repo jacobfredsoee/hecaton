@@ -1,5 +1,5 @@
-// Turns what needs you into notifications and badges (design section 17): a
-// system notification once per occurrence, never once per poll, and a count
+// Turns what needs you into notifications and badges (docs/wiki/notifications.md):
+// a system notification once per occurrence, never once per poll, and a count
 // on the Dock icon that falls as items are resolved.
 
 import type { NeedItem, NeedsView } from '../../shared/notifications'

@@ -1,7 +1,7 @@
 ---
 title: Roles
 summary: The role library: where roles are loaded from, when they reload, how code finds a role, which roles each project has on, and a role started from the agent bar with no issue.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -84,8 +84,7 @@ you how it would review something. Your own roles start from here only
 - It is named `hecaton-<project>-<role>-<n>` ([[session-names]]), recorded
   in `agents/<project>.json` ([[chats-and-talks]]), and listed as the
   role's title, with a number from the second one on: "Worker", "Worker 2".
-  Where the agents pane lists it, above the teams, is in section 16 of
-  [`docs/design.md`](../design.md#16-the-window) until #275 moves it.
+  The agents pane lists it above the teams ([[agents-pane]]).
 
 ## Decisions
 

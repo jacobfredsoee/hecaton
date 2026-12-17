@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
 summary: Chats, talks and agents from the agent bar once they stop, Done and when each stopped, and talks about an issue. The names of chats are on chat-names.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -61,10 +61,9 @@ nowhere out.
   team ([[stuck]]).
 
 **When it stopped (#150).** Claude Code's listing has no stop time, so the
-app keeps one, by which Done is ordered (`doneOrder`, see section 16 of
-[`docs/design.md`](../design.md#16-the-window) until #275 moves it). The
-first listing that shows a session stopped that the listing before showed
-running gives it the time of that listing. It is kept by session id in
+app keeps one, by which Done is ordered (`doneOrder`, see [[agents-pane]]).
+The first listing that shows a session stopped that the listing before
+showed running gives it the time of that listing. It is kept by session id in
 `agents/<project-id>.json`, for every project, so it survives a restart of
 the app. It is forgotten on **Remove** and on a **Model and effort** change
 (a new session), cleared on Restart, and dropped once the session runs
@@ -77,9 +76,8 @@ chat, a session with no role in the project's base folder, whose first
 prompt points it at the issue. It stands in for the planner: in a project
 with a role at the before step on, **Clarify** takes its place and starts
 that role on the issue (#206). A talk already started stays in the agents
-pane. The button, and **Open talk** once the issue has a talk, are in
-section 16 of [`docs/design.md`](../design.md#16-the-window) until #275
-moves it.
+pane. The button, and **Open talk** once the issue has a talk, are on
+[[issue-view]].
 
 - The first prompt is fixed app text with only the issue's key filled in,
   never its title or description, and goes to `claude` as one item of the

@@ -1,7 +1,7 @@
 ---
 title: Approval
 summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -105,7 +105,7 @@ whose approval counts. It reads no role name and not the review account.
   reviews are then not read.
 - The button still says **Merge**, and is enabled once the other gates that
   are on are open. While it waits for your click, the badges and the strip say
-  "ready to merge" (design section 16, #198).
+  "ready to merge" ([[badges]], #198).
 - Auto-merge is not offered ([[merging]]), and the settings say why
   ([[project-settings]]).
 

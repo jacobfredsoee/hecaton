@@ -1,0 +1,200 @@
+---
+title: The agents pane
+summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, how the pane scrolls in its own areas, and the ring on a project's tab while something runs in it.
+updated: 2026-12-17
+---
+
+## What it does
+
+The agents pane, on the left of the window ([[window]]), lists the selected
+project's agents, from top to bottom:
+
+1. The chats, talks and agents started from the agent bar with a role
+   (#123, #201), while they run ([[chats-and-talks]]).
+2. One block per team, under its issue (#146).
+3. **Queued**: the teams waiting their turn or their blockers ([[queue]]).
+4. **Done**, collapsed: the stopped agents and the done teams (#102, #150).
+
+Each row is one agent: its small emblem, its name, its badge ([[badges]])
+and a second line with its model. Selecting a row shows the agent's terminal
+in the middle ([[terminal-pane]]). The pane's header is its title only:
+chats start from the agent bar (#139, [[agent-bar]]). A project's tab shows
+a ring while something runs in it (#82). The pane widths are on
+[[terminal-pane]], and the mark on an agent that needs you on
+[[notifications]].
+
+## Where the code is
+
+- `src/renderer/src/agents/AgentsPane.tsx`: `AgentsPane`; `AgentRow`, a
+  row with its actions, `NameField` (Rename) and `ModelChanger`; `ModelLine`;
+  `PairGroup`, a team's block; `QueuedPairs` and `QueuedPair`; `DoneGroup`;
+  `MainFailures`, the failing default branch; `TrustActions`.
+- `src/renderer/src/agents/DoneArea.tsx`: `DoneArea`, the open Done that
+  keeps its place, with `keptScrollTop` from `keepPlace.ts`.
+  `SmallEmblem.tsx` draws the emblem ([[icons-and-emblems]]).
+- `src/main/sessions/agents.ts`: `AgentService.view`, the pane's view;
+  `inPathOrder`; `pairView`, each team agent with its `step`, emblem and
+  `agentType`; `agentGroup` ([[chats-and-talks]]).
+- `src/main/sessions/done.ts`: `doneOrder`, with `stopTimes` for when each
+  stopped.
+- `src/shared/agents.ts`: `AgentsView` (with `done`), `AgentView`,
+  `PairAgentsView`, `DoneEntry` and `agentLine`. `src/shared/agent-types.ts`:
+  `AGENT_TYPES`. `src/shared/pairs.ts`: `placeInLine` and `waitsForText`.
+  `src/main/index.ts`: `queuedPairs`.
+- `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
+  `.agent-badge`, `.agent-model`, `.agent-model-typed`, `.pair-group`,
+  `.pair-heading`, `.pair-title` and `.queued-pairs`.
+- `src/main/projects/activity.ts`: `projectActivity`, `activityLabel` and
+  `ActivityService`, with the types in `src/shared/activity.ts`. The ring is
+  `ActivityIcon` in `src/renderer/src/projects/ProjectTabs.tsx`, from
+  `useActivity.ts`, with `.activity-icon` in `styles.css`.
+- IPC: `agents.list` and the event `agents.changed`; `activity.list` and
+  `activity.changed`; `agents.stop`,
+  `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
+  `pairs.stop`, `pairs.restartAgent` and `pairs.remove`.
+- Tests: `agents.test.ts` and `done.test.ts` in `src/main/sessions/`,
+  `src/shared/agents.test.ts`, `keepPlace.test.ts` and
+  `src/main/projects/activity.test.ts`; end to end, `agents.spec.ts`,
+  `agents-scroll.spec.ts`, `pairs.spec.ts`, `rename.spec.ts`,
+  `taskmaster.spec.ts`, `stuck.spec.ts` and `activity.spec.ts`.
+
+## How it works
+
+**A row (#200).** Each starts with the agent's small emblem in front of its
+name ([[icons-and-emblems]]): a team's worker has the hammer, its reviewer
+the magnifying glass, its taskmaster the banner, its planner the scroll and
+its librarian the open book; an agent from the bar with a role has its
+role's; an agent of your own roles the shield with its letter; a chat or a
+talk Generalist's bubble. So every row starts with an emblem and the names
+line up. The emblem adds no words for a screen reader, since the name says
+the role. When the name and the badge do not fit on one line, as at the
+pane's smallest width (180 px), the badge goes under the name, at the right
+(`.agent` wraps), so a name is never cut in the middle of a word.
+
+**The second line (#103, #174).** A chat's or a talk's starts with its type
+and a middle dot, "Generalist · Opus 5.5, xhigh effort", or is the type
+alone, "Generalist", while nothing is known of its model. It is one muted
+line, cut with "..." at its end, with all of it in its tooltip, and named
+"Type and model of Chat 1". An agent of a role, from the bar or in a team,
+has no type there, since its name says its role: its line is the model
+alone, wraps, and is named "Model of Worker". The main process sends each
+agent's `agentType` (`general` for every chat and talk, null for the
+others), and the pure `agentLine` builds the line from the type's name in
+`AGENT_TYPES` and the model line ([[models-and-effort]]).
+
+**A team's block (#146).** Drawn like a row of the issue list: its heading
+has the issue's number, muted, and its title at an issue title's size on one
+line that ends in "..." when long, so **Stop** stays in view. Its agents are
+under it, and the quiet line under an issue row (`--border-quiet`) is under
+the whole block. A queued or done team's heading is drawn the same way. It
+says "stuck" for a stuck team ([[stuck]]), and "Merged" in place of **Stop**
+once it merged, until it is cleaned up. **Stop** asks first; for a team that
+clarifies its issue (#206), it speaks of its planner, not of a branch or a
+pull request ([[teams]]).
+
+**The order of a team's agents (#211).** In the order of the path: the
+taskmaster, then the planner, the worker, the reviewer and the librarian,
+each once its session has started. So the librarian comes in last once the
+after step starts it (#217), and a planner brought in at the round limit is
+listed above the worker. A question librarian (#220), at no step, comes
+after them all, while it works and once stopped. Agents at one step keep the
+order they joined in. The main process sorts them (`inPathOrder`, by step)
+and sends each team agent with its `step`.
+
+**Queued (#100, #117).** Below the running teams: the teams waiting their
+turn, each with its place ("1st in line") and **Remove**, then those waiting
+for their blockers, with "waits for #111, #103" in place of a place, then
+any that left the queue without starting, with why ([[queue]]).
+
+**Done (#102, #150, #170).** A collapsed group at the bottom with the
+stopped chats, talks and role agents and the done teams, counted together:
+"Done (3)". It is one list, the newest first. A team finished at its
+record's `endedAt`, the time it merged; a chat, talk or role agent when the
+app saw its session stop, or, with no stop time, at its start
+([[chats-and-talks]]). Ties go by session name, so the order holds between
+polls. The pure `doneOrder` decides in the main process, and the view sends
+the order as `done`. Each stopped agent there has **Restart**.
+
+**A selected agent.** It has **Model and effort**, which restarts it on
+another model or effort ([[models-and-effort]]). A chat, talk or role agent
+has **Stop**, or **Remove** once stopped. A team's agent that is stopped or
+gone has **Restart** while its team runs ([[stuck]]). A chat also has
+**Rename**, and so does a double click on its name: the name turns into a
+text field with the name selected. Enter saves, and so does clicking away
+after a change. Escape, or clicking away with no change, cancels. What a
+name may be is on [[chat-names]].
+
+**The messages at the top.** Missing tools, a failed start, and a default
+branch whose failed run holds teams back: once per failed run, "<repo>:
+<reason> It holds back PR #12, #14, and no agent in a team can fix it.",
+with **Open the run** ([[merging]]).
+
+**Scrolling in its own areas (#150).** Nothing in the pane is drawn outside
+it, so the status bar and the terminal pane are never covered. What runs
+(chats, teams and Queued) takes the height it needs and scrolls in its own
+area past that. Closed, Done is one line under it. Opened, Done fills the
+room left and scrolls on its own, with its "Done (N)" line at the top of
+that area, so it closes again without scrolling back. An open Done keeps
+room for that line and about three rows (`min-height: 264px`), however much
+runs: a stopped chat's row, with its type line and **Restart**, is 74 px, and
+four would not fit beside what runs in the smallest window. Both scroll
+positions are kept while the list updates.
+
+**Done keeps its place (#170).** Scrolled down, when one finishes and comes
+in on top, or what runs above grows or shrinks, the rows in view stay where
+they are on screen, and only the count and the top of the list change. At
+its top, the one that finished shows there. The window's own scroll
+anchoring is off for Done (`overflow-anchor: none`), since it keeps rows
+still within Done but not when Done itself moves: the pure `keptScrollTop`
+works out the scroll from where the rows in view were just before the
+change.
+
+**What runs, on a project's tab (#82).** A project's tab ([[window]]) shows
+a small ring while something runs in it, so you see which projects have work
+under way without opening each.
+
+- A project runs while it has a team that is starting or running (not
+  merged, done, stopped or failed), or a chat, talk or role agent from the
+  bar that is working.
+- The ring turns slowly while at least one of the project's agents is
+  working, and stands still while all of them wait: for checks, for a
+  review, for you. With "reduce motion" on in the system settings it never
+  turns.
+- Its text alternative and tooltip say what runs: "2 teams running, 1 agent
+  working", "1 team running, all agents waiting", "1 agent working".
+- The count of what needs you ([[notifications]]) stays next to it and is
+  the more noticeable of the two: a filled red pill with a number against a
+  small grey ring with none, so they differ in shape, not only in colour.
+- The main process works it out for every project, not only the selected
+  one, from the same agents views as what needs you, whenever those change
+  and every five seconds. The pure `projectActivity` decides: a project's
+  agents view in, the tab's state (none, waiting or working) and words out.
+  `ActivityService` sends it only when it changes, and the window only draws
+  it.
+
+## Decisions
+
+- 2026-12-13 (#170): Done is sorted newest first: the one that finished last
+  is at the top. Ruled out: #150's oldest first, which put the one that had
+  just finished at the bottom of a long list.
+- 2026-12-15 (#211): every team's block lists its agents in the order of
+  the path, by step (`inPathOrder`), not only a led team's, so a planner
+  brought in at the round limit is listed above the worker too. Ruled out:
+  the order of the record, where an agent that joins later is listed last.
+
+## Gotchas
+
+- A merged team stays with the running teams, with "Merged" where **Stop**
+  was, until it is cleaned up. Only then is it under Done, sorted by when it
+  merged, not by when it was cleaned up.
+- A stopped or failed team is in no group of the pane. A queued team that
+  failed to start is under Queued.
+- The top list is sorted by session name, its numbers as numbers, never by
+  the name you gave a chat, so a renamed chat keeps its place. The row
+  "Trust this folder" comes first and has no emblem ([[sessions]]).
+
+## Known debt
+
+- 2026-12-17 (#275): the comment on `AgentsView.done` in
+  `src/shared/agents.ts` says the one that finished first is at the top,
+  which was #150's order. `doneOrder` sorts the newest first (#170).

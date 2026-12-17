@@ -192,11 +192,11 @@ export interface Requests {
   /** Attaches to a stopped session, which resumes it. */
   'agents.resume': { arg: { projectId: string; sessionId: string }; result: null }
   'pairs.list': { arg: { projectId: string }; result: PairsView }
-  /** Everything that needs you, across all projects (design section 17). */
+  /** Everything that needs you, across all projects (docs/wiki/notifications.md). */
   'needs.list': { arg: undefined; result: NeedsView }
-  /** What runs in every project, for the project tabs (design section 16, #82). */
+  /** What runs in every project, for the project tabs (docs/wiki/agents-pane.md, #82). */
   'activity.list': { arg: undefined; result: ActivityView }
-  /** The subscription's usage limits, for the top bar (design section 16). */
+  /** The subscription's usage limits, for the top bar (docs/wiki/usage-bar.md). */
   'usage.get': { arg: undefined; result: UsageView }
   /**
    * Starts a pair on an issue. `force` is "Start anyway" for a blocked issue.

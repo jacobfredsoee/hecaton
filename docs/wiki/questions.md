@@ -1,7 +1,7 @@
 ---
 title: A team's questions
 summary: Where each question an agent of a team asks with `needs-you` stands, worked out from the log by `teamQuestions`, with the taskmaster, with a librarian it asked, answered, sent to planning or with you, and who reads it.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -24,9 +24,9 @@ taskmaster or a librarian comes to you all the same is on [[question-wait]].
 While a question is with the taskmaster or a librarian it asked, you are
 not notified and the team does not need you: the asker's badge says "asked
 the taskmaster". The line to the taskmaster is one of the [[hand-offs]]. The
-badges and the Questions list are in section 16 of
-[`docs/design.md`](../design.md#16-the-window), and what notifies you in
-section 17, until #275 moves them, and the questions of section 22 until
+badges are on [[badges]], the strip's questions and the Questions list on
+[[terminal-pane]], what notifies you on [[notifications]], and the questions
+of section 22 of [`docs/design.md`](../design.md#22-the-roles-round) until
 #276.
 
 ## Where the code is

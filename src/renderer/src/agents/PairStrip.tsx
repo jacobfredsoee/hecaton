@@ -117,8 +117,8 @@ function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
 }
 
 /**
- * Under the terminal: where the selected pair stands (design section 16). A
- * team that clarifies its issue (#206) has its question, where it stands and
+ * Under the terminal: where the selected pair stands (docs/wiki/terminal-pane.md).
+ * A team that clarifies its issue (#206) has its question, where it stands and
  * its timeline: no pull request, round, gates, Merge or auto-merge.
  */
 export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {

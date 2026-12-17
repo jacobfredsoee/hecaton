@@ -1,5 +1,5 @@
-// What needs you across all projects (design section 17), and which of it is
-// new. Pure: built from the agents views the window also gets.
+// What needs you across all projects (docs/wiki/notifications.md), and which of
+// it is new. Pure: built from the agents views the window also gets.
 
 import { capitalized, type AgentsView, type PairAgentsView } from '../../shared/agents'
 import type { NeedItem } from '../../shared/notifications'

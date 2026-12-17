@@ -1,4 +1,4 @@
-// The subscription's usage limits, as the top bar shows them (design section 16).
+// The subscription's usage limits, as the top bar shows them (docs/wiki/usage-bar.md).
 
 export interface UsageWindowView {
   /** `Current session` or `This week`. */

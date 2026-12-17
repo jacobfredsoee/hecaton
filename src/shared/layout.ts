@@ -1,8 +1,8 @@
-// The window's layout (design section 16): the widths of the side panes (#75),
-// and whether the project box on top of the issue list is open (#126). The
-// agents pane on the left and the issue list on the right have a chosen width
-// each; the terminal takes what is left. Pure: the window measures, these
-// functions decide.
+// The window's layout (docs/wiki/terminal-pane.md): the widths of the side
+// panes (#75), and whether the project box on top of the issue list is open
+// (#126, docs/wiki/projects-and-repos.md). The agents pane on the left and the
+// issue list on the right have a chosen width each; the terminal takes what is
+// left. Pure: the window measures, these functions decide.
 
 /** A side pane whose width can be chosen. */
 export type SidePane = 'agents' | 'issues'

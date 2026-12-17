@@ -1,7 +1,7 @@
 ---
 title: Stuck, and Restart
 summary: When a running team counts as stuck, the other reasons a running team needs you, and how Restart brings back an agent whose session stopped or is gone.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -58,8 +58,7 @@ keeps per team in memory. All of these hold:
 
 Then the strip says so, with the gate's reason, the team's heading in the
 agents pane says "stuck", and it needs you: "Nobody is acting on it.
-`<gate>`: `<reason>`" (section 17 of
-[`docs/design.md`](../design.md#17-notifications) until #275 moves it).
+`<gate>`: `<reason>`" ([[notifications]]).
 
 - A gate that something under way will settle counts only after
   `STUCK_IN_PROGRESS_MS`, 30 minutes, so CI that never finishes is still

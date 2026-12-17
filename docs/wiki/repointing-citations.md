@@ -1,7 +1,7 @@
 ---
 title: Repointing citations
 summary: What still points at text a part of the move takes out of `docs/design.md` or off a wiki page, in four places, the searches that find each, and how a part checks that none is left.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -36,7 +36,8 @@ places:
   #267 the 3 to sections 18 and 20, #268 the 27 to section 9, #269 the 25
   to the first half of section 11, #270 the 17 to its second half, #271
   the 12 to section 12, #272 the 16 to section 13's parts about roles in
-  general, and #274 the 2 to the first half of section 16. A plain
+  general, #274 the 2 to the first half of section 16, and #275 the 9 to
+  the rest of it and to section 17. A plain
   citation, such as "(section 8)" or "section 15" wrapped over two lines,
   has no link to repoint: rewrite it to link the page that holds the fact,
   as #266 did with four in sections 11 and 16.
@@ -70,9 +71,9 @@ decides that, the new page keeps one line that points there, such as "So the
 app lists with `--all` (design section 9)." The `claude-code-*` pages had
 such lines for section 9, which #268 repointed to its pages. A fact a new
 page needs from a section not moved yet is linked the same way, with the
-part that moves it: [[end-to-end-tests]] links section 16 for how the window
-should look (#274, #275). The part that moves that section repoints them,
-and the search above finds them.
+part that moves it: [[end-to-end-tests]] linked section 16 for how the
+panes should look until #275 moved them. The part that moves that section
+repoints them, and the search above finds them.
 
 ## Decisions
 
@@ -108,15 +109,14 @@ and the search above finds them.
 - A comment cites a section by its number alone, so in a section two parts
   share ([[moving-the-design]]) it does not say which part's paragraph it is
   about: the first part reads each and repoints only those about its pages.
-  After #274, the 18 lines in code that still cite section 16 are all about
-  what #275 moves: the agents pane, Done, the usage bars, the pane widths,
-  the ring on a project tab, the pair strip and when the issue list is
-  fetched.
+  #274 left 18 lines in code citing section 16, all about what #275 moved,
+  and #275 repointed them with the 6 that cited section 17. A comment about
+  two topics names both pages, as `src/main/layout/store.ts` names
+  [[terminal-pane]] for the widths and [[projects-and-repos]] for the box.
 
 ## Known debt
 
-- 2026-12-15 (#289, #294, #410): the lines #265, #266 and #274 split in
-  `docs/design.md` leave short tails, such as "librarian" and "**Refresh**.
-  Nothing in the" in section 16, and "and Main" and "the large one in the
-  bar," in section 22. They go when those sections move. Section 11's went
-  with #269, and "really" in section 16 with #274.
+- 2026-12-15 (#289, #294, #410): the lines #265, #266, #274 and #275 split
+  in `docs/design.md` leave short tails, such as "and Main", "the large one
+  in the bar," and "(#213):" in section 22. They go when #276 moves it.
+  Section 11's went with #269, and section 16's with #274 and #275.

@@ -1,6 +1,6 @@
-// What runs in each project, for its tab (design section 16, #82). Worked out
-// for every project, not only the selected one, from the same agents views the
-// window gets, so a tab that is not selected shows it too.
+// What runs in each project, for its tab (docs/wiki/agents-pane.md, #82).
+// Worked out for every project, not only the selected one, from the same agents
+// views the window gets, so a tab that is not selected shows it too.
 
 import type { AgentsView } from '../../shared/agents'
 import type { ActivityView, ProjectActivity } from '../../shared/activity'

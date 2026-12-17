@@ -1,7 +1,8 @@
-// The window's layout (#75, #126, design section 16): the chosen widths of the
-// agents pane and the issue list, and whether the project box is open. One
-// layout for the whole app, not one per project, in layout.json, written
-// atomically; an unreadable file is set aside.
+// The window's layout (#75, #126, see docs/wiki/terminal-pane.md and
+// docs/wiki/projects-and-repos.md): the chosen widths of the agents pane and
+// the issue list, and whether the project box is open. One layout for the
+// whole app, not one per project, in layout.json, written atomically; an
+// unreadable file is set aside.
 
 import { z } from 'zod'
 import {

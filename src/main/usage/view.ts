@@ -1,4 +1,4 @@
-// The usage bars from the newest rate limit snapshot (design section 16).
+// The usage bars from the newest rate limit snapshot (docs/wiki/usage-bar.md).
 // Pure: the snapshot and the time in, what the bars show out.
 
 import type { UsageView, UsageWindowView } from '../../shared/usage'

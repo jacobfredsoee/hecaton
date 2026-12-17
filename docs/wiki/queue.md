@@ -1,7 +1,7 @@
 ---
 title: The queue
 summary: How a project runs at most "Teams at once" teams and queues the rest, first in, first out; when a queued team starts or leaves; how a team waiting for its blockers moves on or leaves; which issues a team works on; and the pure functions that decide.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -49,8 +49,7 @@ time each was queued (`queueOrder`). A queued team has a record
 ([[team-records]]) but no slot, branch, tokens or sessions, and its event
 log starts when it starts. It gets its team when it starts, from the roles
 the project has on then ([[teams]]). It is listed under Queued in the agents
-pane, with its place, until it starts
-([`docs/design.md`](../design.md#16-the-window), section 16).
+pane, with its place, until it starts ([[agents-pane]]).
 
 **When the next one starts.** As soon as a place is free: a team is
 stopped, fails to start, or is cleaned up after its merge, or "Teams at
@@ -66,8 +65,7 @@ once" stops nothing: the queue waits until fewer teams run than the new cap.
 still in the list, has no open pull request, and is not blocked, unless it
 was queued with **Start anyway**. If one fails, the team leaves the queue:
 it is marked `failed` with the reason, still listed under Queued and on the
-issue, and you are notified
-([`docs/design.md`](../design.md#17-notifications), section 17). The next
+issue, and you are notified ([[notifications]]). The next
 one in line goes instead. A queued team whose start then fails, such as on
 a branch that moved on both sides, leaves the queue the same way.
 

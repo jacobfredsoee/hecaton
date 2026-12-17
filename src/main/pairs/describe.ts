@@ -1,6 +1,6 @@
 // Where a pair stands: a pure function over its event log and its sessions, and
 // once it is approved, its merge gates (docs/wiki/reconciler.md,
-// docs/wiki/round-limit.md, docs/wiki/event-log.md, and design section 16,
+// docs/wiki/round-limit.md, docs/wiki/event-log.md, docs/wiki/badges.md, and
 // decision 8). Built over the team's list of agents, however many there are,
 // and worded from roles and their steps, never from names. A team with no agent
 // at the review step (#198) is never in review or approved: once its pull
