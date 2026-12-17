@@ -1,24 +1,6 @@
-import { useEffect, useState, type JSX } from 'react'
-import type { UsageView, UsageWindowView } from '../../../shared/usage'
-
-/** The usage limits, as the main process last reported them. */
-function useUsage(): UsageView | null {
-  const [view, setView] = useState<UsageView | null>(null)
-  useEffect(() => {
-    let current = true
-    const unsubscribe = window.hecaton.subscribe('usage.changed', (next) => {
-      if (current) setView(next)
-    })
-    void window.hecaton.request('usage.get').then((result) => {
-      if (current && result.ok) setView(result.value)
-    })
-    return () => {
-      current = false
-      unsubscribe()
-    }
-  }, [])
-  return view
-}
+import type { JSX } from 'react'
+import type { UsageWindowView } from '../../../shared/usage'
+import { useMainView } from '../useMainView'
 
 function describe(window: UsageWindowView): string {
   if (window.state === 'missing') return `${window.label}: no figure`
@@ -57,7 +39,8 @@ function UsageMeter({ window }: { window: UsageWindowView }): JSX.Element {
 
 /** In the top bar: the subscription's session and weekly limits (docs/wiki/usage-bar.md). */
 export function UsageBar(): JSX.Element | null {
-  const view = useUsage()
+  // The usage limits, as the main process last reported them.
+  const view = useMainView('usage.changed', 'usage.get')
   if (!view) return null
   return (
     <div className="usage" aria-label="Usage">
