@@ -186,15 +186,6 @@ describe('teamStatus (#210)', () => {
       stuck: { label: 'Checks', reason: 'A check failed.', since: 1000 },
       hold: { label: 'After step', reason: 'Waiting for the librarian.' }
     })
-    // As the strip: a team that does not run is never stuck.
-    const merged = teamStatus({
-      view: view({
-        status: 'merged',
-        merge: { ...MERGE, stuck: { ...status.stuck!, gate: 'checks' } }
-      }),
-      steps: STEPS
-    })
-    expect(merged.stuck).toBeNull()
   })
 
   it('says a done team is done, as the strip does, and an agent of a role that is gone has no step', () => {

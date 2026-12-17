@@ -194,7 +194,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
 
       // Stuck: a gate holds it back and nobody acts on it (#88).
-      const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+      const stuck = pair.merge?.stuck
       if (stuck?.gate === 'main-healthy') {
         const key = `${projectId} main-failed ${pair.repo} ${stuck.link ?? ''}`
         const failure = mainFailures.get(key) ?? { repo: pair.repo, reason: stuck.reason, held: [] }

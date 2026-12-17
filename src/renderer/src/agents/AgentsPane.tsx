@@ -238,7 +238,7 @@ function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | nul
     { repo: string; reason: string; link?: string; held: string[] }
   >()
   for (const pair of pairs) {
-    const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+    const stuck = pair.merge?.stuck
     if (stuck?.gate !== 'main-healthy') continue
     const key = `${pair.repo} ${stuck.link ?? ''}`
     const failure = failures.get(key) ?? {
@@ -316,9 +316,7 @@ function PairGroup({
           <span className="pair-number">#{pair.issueNumber}</span> {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
-        {pair.status === 'running' && pair.merge?.stuck ? (
-          <span className="pair-stuck">stuck</span>
-        ) : null}
+        {pair.merge?.stuck ? <span className="pair-stuck">stuck</span> : null}
         {pair.status === 'merged' || pair.status === 'done' ? (
           <span className="pair-merged">{pair.status === 'done' ? 'Done' : 'Merged'}</span>
         ) : (

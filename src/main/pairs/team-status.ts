@@ -28,8 +28,7 @@ export function teamStatus({ view, steps }: TeamStatusSource): Omit<TeamStatus, 
   const { description, merge } = view
   const pr = merge?.pullRequest ?? null
   const number = pr?.number ?? description.pullRequest
-  // As the strip shows them: a stuck line only while the team runs.
-  const stuck = view.status === 'running' ? merge?.stuck : undefined
+  const stuck = merge?.stuck
   return {
     version: TEAM_STATUS_VERSION,
     issue: { key: view.issueKey, title: view.title },
