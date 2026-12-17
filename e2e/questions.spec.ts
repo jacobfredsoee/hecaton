@@ -10,7 +10,16 @@ import { expect, test } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
-import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  item,
+  setup,
+  switchRolesOn,
+  teamBlock,
+  teamStrip,
+  terminalText,
+  typeLine
+} from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const FIRST = 'Where is the date helper?'
@@ -96,9 +105,7 @@ test('the taskmaster answers one question and passes the other on: only that one
 
     // You tell the taskmaster to answer: the worker reads the answer, and asks again.
     await taskmaster.click()
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Answer it')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Answer it')
 
     // The taskmaster passes the second question on: now it needs you, once.
     await expect
@@ -142,9 +149,7 @@ test('the taskmaster answers one question and passes the other on: only that one
       shown[0]?.emit('click')
     })
     await expect(worker).toHaveAttribute('data-selected', 'true')
-    await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      'Attached to hecaton-work-3-worker'
-    )
+    await expect(terminalText(page)).toContainText('Attached to hecaton-work-3-worker')
     await page.waitForTimeout(6000)
     expect((await recorded()).notifications).toHaveLength(1)
     await app.close()

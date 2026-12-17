@@ -2,14 +2,16 @@ import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import {
+  addProject,
+  newChat,
+  shownTerminal,
+  terminalText,
+  typeLine,
+  writeToTerminal
+} from './pair-setup'
 
 // The issue view (#85): clicking an issue shows it in the middle of the window.
-
-// Only a type: evaluate callbacks run inside the window.
-interface Hecaton {
-  hecaton: { request(name: string, arg: unknown): Promise<unknown> }
-}
 
 const REPO = 'fredsoe-io/app'
 const LONG_WORD = `Rename${'x'.repeat(160)}`
@@ -59,10 +61,6 @@ function issueView(page: Page) {
   return page.getByRole('region', { name: 'Issue', exact: true })
 }
 
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible .xterm-rows')
-}
-
 test('shows the clicked issue in the middle, and brings the terminal back with what it printed meanwhile', async () => {
   const base = tempFolder('hecaton-issue-view-')
   const scenario = createFakeScenario({
@@ -76,14 +74,10 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
     // A chat whose terminal is shown before the issue is.
     const agents = page.getByRole('region', { name: 'Agents' })
     await newChat(page)
-    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('hello')
-    await page.keyboard.press('Enter')
-    await expect(visibleTerminal(page)).toContainText('heard: hello')
-    const terminalId = await page
-      .locator('[data-terminal-id]:visible')
-      .getAttribute('data-terminal-id')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
+    await typeLine(page, 'hello')
+    await expect(terminalText(page)).toContainText('heard: hello')
+    const terminalId = await shownTerminal(page).getAttribute('data-terminal-id')
 
     // Clicking the row selects the issue and shows it instead of the terminal.
     const row = issuesPane(page).getByRole('listitem').filter({ hasText: 'Mirror figure' })
@@ -94,7 +88,7 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
       'aria-current',
       'true'
     )
-    await expect(page.locator('[data-terminal-id]:visible')).toHaveCount(0)
+    await expect(shownTerminal(page)).toHaveCount(0)
     await expect(view).toContainText('Ready')
     await expect(view).toContainText('area:ui')
     await expect(view.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
@@ -130,21 +124,14 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
 
     // The chat keeps running while it is hidden: what it prints meanwhile is kept.
     // Typed straight to its terminal, as the keyboard would, while the issue is shown.
-    await page.evaluate(
-      (id) =>
-        (globalThis as unknown as Hecaton).hecaton.request('terminal.write', {
-          id,
-          data: 'meanwhile\r'
-        }),
-      terminalId
-    )
+    await writeToTerminal(page.locator(`[data-terminal-id="${terminalId}"]`), 'meanwhile\r')
     await expect.poll(() => scenario.typed().map((typed) => typed.line)).toContain('meanwhile')
 
     // Selecting the agent shows its terminal again, with that output.
     await agents.getByRole('button', { name: /^Chat 1/ }).click()
     await expect(view).toHaveCount(0)
-    await expect(visibleTerminal(page)).toContainText('heard: meanwhile')
-    await expect(visibleTerminal(page)).toContainText('heard: hello')
+    await expect(terminalText(page)).toContainText('heard: meanwhile')
+    await expect(terminalText(page)).toContainText('heard: hello')
     await expect(row.getByRole('button', { name: 'Mirror figure' })).not.toHaveAttribute(
       'aria-current',
       'true'
@@ -156,11 +143,8 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
     await expect(view.getByRole('heading', { name: '#7 Mirror figure' })).toBeVisible()
     await view.getByRole('button', { name: 'Close' }).click()
     await expect(view).toHaveCount(0)
-    await expect(page.locator('[data-terminal-id]:visible')).toHaveAttribute(
-      'data-terminal-id',
-      terminalId ?? ''
-    )
-    await expect(visibleTerminal(page)).toContainText('heard: meanwhile')
+    await expect(shownTerminal(page)).toHaveAttribute('data-terminal-id', terminalId ?? '')
+    await expect(terminalText(page)).toContainText('heard: meanwhile')
     await app.close()
   } finally {
     base.cleanup()

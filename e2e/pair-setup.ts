@@ -4,10 +4,12 @@
 
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync, realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseRoleFile } from '../src/main/roles/format'
+import type { HecatonApi } from '../src/shared/ipc'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { PROJECT_ROOT } from './launch'
 
 const GITHUB = 'https://github.com/fredsoe-io/app.git'
 
@@ -324,6 +326,55 @@ export function teamBlock(scope: Page | Locator, issueNumber: number): Locator {
 /** The strip under the terminal of the team that is open. */
 export function teamStrip(page: Page): Locator {
   return page.getByRole('region', { name: 'Team status' })
+}
+
+/** The terminal shown in the middle of the window: hidden terminals are left out (#363). */
+export function shownTerminal(page: Page): Locator {
+  return page.locator('[data-terminal-id]:visible')
+}
+
+/** What the terminal shown in the middle prints: its rows as xterm draws them (#363). */
+export function terminalText(page: Page): Locator {
+  return shownTerminal(page).locator('.xterm-rows')
+}
+
+/**
+ * Types a line into the terminal shown: a click gives it the keyboard, then
+ * the line and Enter (#363).
+ */
+export async function typeLine(page: Page, line: string): Promise<void> {
+  await shownTerminal(page).click()
+  await page.keyboard.type(line)
+  await page.keyboard.press('Enter')
+}
+
+/**
+ * Writes `data` to a terminal's program with the app's `terminal.write`
+ * request, as the keyboard would, also while the terminal is hidden (#363).
+ */
+export async function writeToTerminal(terminal: Locator, data: string): Promise<void> {
+  const id = await terminal.getAttribute('data-terminal-id')
+  if (!id) throw new Error('Not a terminal: it has no data-terminal-id')
+  // Only a type: the callback runs inside the window, where the preload put `hecaton`.
+  await terminal
+    .page()
+    .evaluate(
+      (arg) =>
+        (globalThis as unknown as { hecaton: HecatonApi }).hecaton.request('terminal.write', arg),
+      { id, data }
+    )
+}
+
+/** A program for terminal tests that prints `<label>:size=` and `<label>:got=<line>`. */
+const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
+
+/**
+ * Opens a terminal on the fake program with the development opener: its
+ * Command field and Open (#363).
+ */
+export async function openFakeTerminal(page: Page, label: string): Promise<void> {
+  await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} ${label}`)
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
 }
 
 /** One merge gate in the pair strip, by its label, such as "Approved". */

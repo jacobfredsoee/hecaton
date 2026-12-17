@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, newChat, shownTerminal, terminalText, typeLine } from './pair-setup'
 
 function issue(number: number, title: string) {
   return {
@@ -19,22 +19,10 @@ function issue(number: number, title: string) {
   }
 }
 
-/** The terminal shown in the middle. */
-function shownTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible')
-}
-
-/** What the terminal shown in the middle prints. */
-function shownText(page: Page) {
-  return shownTerminal(page).locator('.xterm-rows')
-}
-
 /** Types a line into the terminal shown, which the fake chat answers with "heard: <line>". */
 async function say(page: Page, line: string): Promise<void> {
-  await shownTerminal(page).click()
-  await page.keyboard.type(line)
-  await page.keyboard.press('Enter')
-  await expect(shownText(page)).toContainText(`heard: ${line}`)
+  await typeLine(page, line)
+  await expect(terminalText(page)).toContainText(`heard: ${line}`)
 }
 
 test('switching projects shows the chat that was open in each one', async () => {
@@ -85,8 +73,8 @@ test('switching projects shows the chat that was open in each one', async () => 
      */
     const showsChat = async (session: string, other: string): Promise<void> => {
       await expect(shownTerminal(page)).toHaveCount(1)
-      await expect(shownText(page)).toContainText(`(${session})`)
-      await expect(shownText(page)).not.toContainText(other)
+      await expect(terminalText(page)).toContainText(`(${session})`)
+      await expect(terminalText(page)).not.toContainText(other)
       await expect(selectedAgent).toContainText('Chat 1')
       await expect(nothingSelected).toHaveCount(0)
     }

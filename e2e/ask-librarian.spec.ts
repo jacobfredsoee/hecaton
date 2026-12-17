@@ -13,7 +13,15 @@ import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { firstTeam, github, requests, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  item,
+  setup,
+  switchRolesOn,
+  teamBlock,
+  teamStrip,
+  typeLine
+} from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const ASKED_BY_WORKER = 'Why are archived rows kept?'
@@ -126,9 +134,7 @@ test('the taskmaster asks a librarian, which answers it in a message file and is
     // You tell the librarian to answer: its answer goes to the taskmaster,
     // which passes it on to the worker.
     await librarian.click()
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Answer it')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Answer it')
 
     await expect
       .poll(() => typedByApp(scenario, ['Answer it']), SLOW)

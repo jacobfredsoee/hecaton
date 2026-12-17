@@ -1,8 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { join } from 'node:path'
-import { launchApp, PROJECT_ROOT } from './launch'
-
-const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
+import { launchApp } from './launch'
+import { openFakeTerminal, typeLine, writeToTerminal } from './pair-setup'
 
 let app: ElectronApplication
 let page: Page
@@ -19,12 +17,6 @@ test.afterAll(async () => {
   await app?.close()
 })
 
-/** Opens a terminal on the fake program through the development opener. */
-async function openFakeTerminal(label: string): Promise<void> {
-  await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} ${label}`)
-  await page.getByRole('button', { name: 'Open', exact: true }).click()
-}
-
 function terminal(index: number) {
   return page.locator('[data-terminal-id]').nth(index)
 }
@@ -39,7 +31,7 @@ async function reportedSizes(index: number, label: string): Promise<[number, num
 }
 
 test('runs a program in a terminal, sends what you type, and reports resizes', async () => {
-  await openFakeTerminal('A')
+  await openFakeTerminal(page, 'A')
   const view = terminal(0)
   await expect(view).toBeVisible()
   await expect(view.locator('.xterm-rows')).toContainText('A:size=')
@@ -51,9 +43,7 @@ test('runs a program in a terminal, sends what you type, and reports resizes', a
     .not.toBe(80)
   const before = (await reportedSizes(0, 'A')).at(-1)
 
-  await view.click()
-  await page.keyboard.type('hello')
-  await page.keyboard.press('Enter')
+  await typeLine(page, 'hello')
   await expect(view.locator('.xterm-rows')).toContainText('A:got=hello')
 
   await app.evaluate(({ BrowserWindow }) => {
@@ -77,7 +67,7 @@ test('runs a program in a terminal, sends what you type, and reports resizes', a
 })
 
 test('keeps output that arrives while a terminal is hidden', async () => {
-  await openFakeTerminal('B')
+  await openFakeTerminal(page, 'B')
   const first = terminal(0)
   const second = terminal(1)
   await expect(second).toBeVisible()
@@ -85,16 +75,7 @@ test('keeps output that arrives while a terminal is hidden', async () => {
   await expect(second.locator('.xterm-rows')).toContainText('B:size=')
 
   // Send a line to the hidden terminal's program.
-  const firstId = await first.getAttribute('data-terminal-id')
-  await page.evaluate(
-    (id) =>
-      (
-        globalThis as unknown as {
-          hecaton: { request(name: string, arg: unknown): Promise<unknown> }
-        }
-      ).hecaton.request('terminal.write', { id, data: 'while-hidden\r' }),
-    firstId
-  )
+  await writeToTerminal(first, 'while-hidden\r')
   // Give the output time to arrive while the terminal is still hidden.
   await page.waitForTimeout(500)
   await expect(first).toBeHidden()

@@ -12,7 +12,8 @@ import {
   openSettings,
   saveSettings,
   setup,
-  teamBlock
+  teamBlock,
+  terminalText
 } from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
@@ -51,9 +52,7 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     await expect(worker).toContainText('working')
     await worker.click()
     // The project "work" has one repo, so the name leaves the repo out (#140).
-    await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      'Attached to hecaton-work-3-worker'
-    )
+    await expect(terminalText(page)).toContainText('Attached to hecaton-work-3-worker')
 
     // The worker was started in the base folder with its brief and the report command allowed.
     const start = scenario.calls().find((call) => call.args[0] === '--bg')

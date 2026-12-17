@@ -5,7 +5,7 @@ import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { firstTeam, pullRequest } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip, terminalText } from './pair-setup'
 
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
@@ -77,9 +77,7 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
     const strip = teamStrip(page)
     await expect(strip).toContainText('#3: changes requested', SLOW)
     await expect(strip).toContainText('round 2 of 3')
-    await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      'Attached to hecaton-work-3-worker'
-    )
+    await expect(terminalText(page)).toContainText('Attached to hecaton-work-3-worker')
     // Long enough for several reconciler runs.
     await page.waitForTimeout(12_000)
     expect(scenario.typed().map((typed) => typed.line)).toEqual([VERDICT_LINE])

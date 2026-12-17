@@ -5,10 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempFolder } from '../test/helpers/git'
-import { launchApp, PROJECT_ROOT } from './launch'
-import { boxOf } from './pair-setup'
-
-const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
+import { launchApp } from './launch'
+import { boxOf, openFakeTerminal } from './pair-setup'
 
 /** Every size the fake program has reported, in order. */
 async function reportedSizes(page: Page, label: string): Promise<[number, number][]> {
@@ -58,8 +56,7 @@ test('dragging the issue list handle widens it, narrows the terminal, and resize
   const { app, page } = await launchApp()
   try {
     // A program in the terminal that prints its size whenever it changes.
-    await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} L`)
-    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await openFakeTerminal(page, 'L')
     await expect(page.locator('[data-terminal-id] .xterm-rows').first()).toContainText('L:size=', {
       timeout: 15_000
     })

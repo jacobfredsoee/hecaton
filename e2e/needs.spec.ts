@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { firstTeam } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
-import { addProject, item, setup, teamBlock } from './pair-setup'
+import { addProject, item, setup, teamBlock, terminalText } from './pair-setup'
 
 test('notifies once when an agent needs you, shows the three badges, and clears them', async () => {
   const { base, work, scenario } = setup()
@@ -41,9 +41,7 @@ test('notifies once when an agent needs you, shows the three badges, and clears 
       shown[0]?.emit('click')
     })
     await expect(worker).toHaveAttribute('data-selected', 'true')
-    await expect(page.locator('[data-terminal-id]:visible .xterm-rows')).toContainText(
-      'Attached to hecaton-work-3-worker'
-    )
+    await expect(terminalText(page)).toContainText('Attached to hecaton-work-3-worker')
 
     // Answered: the badges clear.
     report('worker-1', 'implementing')

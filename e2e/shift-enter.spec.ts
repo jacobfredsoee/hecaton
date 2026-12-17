@@ -1,17 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, newChat, shownTerminal, terminalText } from './pair-setup'
 
 // #147: Shift+Enter in a terminal sends ESC and a carriage return, which Claude
 // Code reads as a new line, instead of the carriage return Enter sends.
 
 const SLOW = { timeout: 20_000 }
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible')
-}
 
 test('Shift+Enter sends a new line to the program, and Enter still sends a carriage return (#147)', async () => {
   test.setTimeout(60_000)
@@ -21,12 +17,9 @@ test('Shift+Enter sends a new line to the program, and Enter still sends a carri
   try {
     await addProject(app, page, base.path)
     await newChat(page)
-    await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText(
-      'Attached to hecaton-',
-      SLOW
-    )
+    await expect(terminalText(page)).toContainText('Attached to hecaton-', SLOW)
 
-    await visibleTerminal(page).click()
+    await shownTerminal(page).click()
     await page.keyboard.type('first line')
     await page.keyboard.press('Shift+Enter')
     await page.keyboard.type('second line')
