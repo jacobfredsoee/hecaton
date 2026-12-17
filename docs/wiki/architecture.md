@@ -71,10 +71,12 @@ typed contract.
   a thrown value into text: an `Error`'s message, or `String(error)` for
   anything else (#387). Every `catch` in the main process that needs the text
   calls it, and so do the `.catch` callbacks, as in `PairService` and
-  `AgentService`. The one place that does not is the IPC registry in
-  `src/main/ipc/registry.ts`, which gives the window a fixed
-  `'Unexpected error'` for a value that is not an `Error`: that is a different
-  rule, not a copy.
+  `AgentService`. Three places keep their own rule, each a different rule and
+  not a copy: the IPC registry in `src/main/ipc/registry.ts` gives the window a
+  fixed `'Unexpected error'` for a value that is not an `Error`;
+  `src/main/platform/tools.ts` takes the message only of a `CommandError` and
+  `String(error)` of anything else; and `src/main/projects/store.ts` logs
+  `String(error)` alone, which keeps the `Error: ` prefix.
 - `src/preload/index.ts`: the small typed API the window gets, as
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
@@ -190,7 +192,8 @@ typed contract.
   OS code. Ruled out: leaving the copies, since they had to change together;
   and folding the IPC registry's fixed `'Unexpected error'` into it, since that
   is a different rule. `String(error)` alone, as in `src/cli/` and
-  `src/main/projects/store.ts`, is also left: it keeps the `Error: ` prefix.
+  `src/main/projects/store.ts`, and the `CommandError` check in
+  `src/main/platform/tools.ts`, are also left: they are other rules.
 
 ## Gotchas
 
