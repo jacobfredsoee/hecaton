@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { pairDescription, teamQuestion } from '../../../test/helpers/agents'
 import type { Gate, PairDescription } from '../../shared/pairs'
 import { decideAutoMerge, type AutoMergeState } from './automerge'
 
@@ -15,16 +16,8 @@ const gates: Gate[] = [
   open('main-healthy', 'Main healthy')
 ]
 
-const description = (phase: PairDescription['phase']): PairDescription => ({
-  phase,
-  label: phase,
-  agents: [],
-  questions: [],
-  pullRequest: 12,
-  round: { current: 1, max: 3 },
-  timeline: [],
-  rejected: 0
-})
+const description = (phase: PairDescription['phase']): PairDescription =>
+  pairDescription({ phase, label: phase })
 
 function state(change: Partial<AutoMergeState>): AutoMergeState {
   return {
@@ -59,17 +52,15 @@ describe('decideAutoMerge', () => {
     const asked = (open: boolean): PairDescription => ({
       ...description('approved'),
       questions: [
-        {
+        teamQuestion({
           agent: 'reviewer-1',
           role: 'reviewer',
           time: '2026-12-15T10:00:00.000Z',
           text: 'Squash or not?',
           open,
           state: open ? 'with-lead' : 'closed',
-          label: open ? 'with the taskmaster' : 'closed',
-          lead: 'taskmaster',
-          note: null
-        }
+          label: open ? 'with the taskmaster' : 'closed'
+        })
       ]
     })
     expect(decideAutoMerge(state({ description: asked(true) }))).toEqual({
