@@ -95,8 +95,9 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
 - A test that adds sessions before the service exists takes `runner` from
   `setup({ pairAgents: () => [source] })` and declares `source` below, as
   the gates (#89), emblems (#200) and taskmaster (#211) tests do: the
-  constructor never calls `pairAgents`, only `selectProject`, `refresh` and
-  `view` do. A service made again on the same sessions passes the first
+  constructor never calls `pairAgents`, so it is first read by a method the
+  test calls once `source` exists, such as `selectProject`, `refresh` or
+  `view`. A service made again on the same sessions passes the first
   one's `runner` in `change`, as `doneSetup` and the #144 talk test do, and
   `talkSetup`'s `make` its `terminals` too, so only the first hears exits.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
