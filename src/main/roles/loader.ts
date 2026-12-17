@@ -3,10 +3,10 @@
 // docs/wiki/role-files.md). A file that breaks a rule is listed as invalid with
 // the reason. It is never loaded, and never silently dropped.
 
-import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { RoleSource } from '../../shared/projects'
+import { watchFolder } from '../platform/watch'
 import { parseRoleFile, type RoleFile } from './format'
 import { readShippedSkills, shippedSkillProblem } from './skills'
 
@@ -148,9 +148,7 @@ export interface RoleLibraryOptions {
 /** The roles, kept current: reloaded when a file in your roles folder changes, and on demand. */
 export class RoleLibrary {
   private current: LoadedRoles = { roles: [], invalid: [] }
-  private watcher: FSWatcher | undefined
-  private timer: ReturnType<typeof setTimeout> | undefined
-  private poll: ReturnType<typeof setInterval> | undefined
+  private stopWatching: (() => void) | undefined
   private last = ''
 
   constructor(private readonly options: RoleLibraryOptions) {}
@@ -182,18 +180,14 @@ export class RoleLibrary {
   /** Loads, then watches your roles folder. The folder must exist. */
   async start(): Promise<void> {
     await this.reload()
-    this.watcher = watch(this.options.userDir, () => {
-      clearTimeout(this.timer)
-      this.timer = setTimeout(() => void this.reload(), this.options.debounceMs ?? 100)
+    this.stopWatching = watchFolder(this.options.userDir, () => void this.reload(), {
+      debounceMs: this.options.debounceMs ?? 100,
+      pollMs: this.options.pollMs ?? 5_000
     })
-    this.watcher.on('error', () => {})
-    this.poll = setInterval(() => void this.reload(), this.options.pollMs ?? 5_000)
   }
 
   stop(): void {
-    clearTimeout(this.timer)
-    clearInterval(this.poll)
-    this.watcher?.close()
-    this.watcher = undefined
+    this.stopWatching?.()
+    this.stopWatching = undefined
   }
 }
