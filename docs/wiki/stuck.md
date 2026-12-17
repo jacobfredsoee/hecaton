@@ -153,5 +153,12 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet. A taskmaster stopped by hand keeps its team from ever counting
-as stuck: that debt is on [[agent-session-state]].
+- 2026-12-17 (#448): `restartAgent` in `src/main/pairs/service.ts` reads a
+  question librarian's events with `record.id` and passes `pairId` to
+  `restarted`; both are the same id, but one name would read better.
+- 2026-12-17 (#448): `restarted` swallows a failed append of the
+  `restarted` event (`.catch(() => {})`), so a restart can leave no line in
+  the timeline. Not new; the restart itself has happened.
+
+A taskmaster stopped by hand keeps its team from ever counting as stuck: that
+debt is on [[agent-session-state]].

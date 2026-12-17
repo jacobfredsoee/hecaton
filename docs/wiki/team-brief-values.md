@@ -64,7 +64,7 @@ and `planning`. Then it adds the values of the agent's step:
 An agent at the before step goes to `startPlannerSession` instead, which
 builds the planner's values from the record itself: its brief is for an
 issue and it reads the repo's own folder (#207). A planning round
-(`startPlanning`) and Restart of a Clarify planner (`restartPlanner`) call
+(`startPlanning`) and Restart of a Clarify planner (`restartAgent`) call
 `startPlannerSession` directly. `startFromBrief` refuses a team with no
 checkout, and a step at review or after with no pull request.
 

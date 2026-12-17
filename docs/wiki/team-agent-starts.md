@@ -57,7 +57,7 @@ restart on another model.
 | `startPair` | Start: the role at lead when the project has one on (#211), else the roles at build | its own `save` |
 | `startClarify` | Clarify: a planner alone on its issue (#206) | its own `save` |
 | `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), the after step among them (#219), and the agents at build, review and after when their step comes (#283, #211) | `launch` (#366) |
-| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `launch` |
+| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (called from `restartAgent`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `launch` |
 | `startStepAgents` | A step's agents with no session, when `advance` comes to the step (#318), each with `startFromBrief`: at build of a led team, once its lead has settled the before step (#211), with `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work; at review, once the pull request is reported (#198), with `reviewerKickoff`; at after, on an approved, signed-off pull request (#217), with `librarianKickoff`, in a led team only when the lead did not decide (#219) | `startFromBrief` |
 | `startQuestionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one ([[question-librarian]]). Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `launch` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
@@ -100,7 +100,11 @@ Restart of a stopped session attaches to it (`options.resume`) and goes
 through none of these: the session keeps the options it had. `restartAgent`
 starts a removed question librarian again with `startQuestionLibrarian`,
 before it looks at the team's checkout, since the librarian works in the
-base folder.
+base folder. A planner alone on its issue it starts again with
+`startPlannerSession` and `clarifyRestartKickoff`, and any other agent with
+`startFromBrief`. All three ways end in the private `restarted`, which
+appends the `restarted` event, sends the change notice and answers
+`started`: what a restart records is in that one place (#383).
 
 **An agent's `startedAt`.** Every start in the table sets the agent's
 `startedAt` in its record to now: `startPair` and `startClarify`
