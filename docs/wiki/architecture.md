@@ -62,6 +62,15 @@ typed contract.
   and the agent commands use. The contract itself is `src/shared/ipc.ts`:
   every request and event is declared there, and a missing handler is a type
   error.
+- `src/main/ipc/handlers.ts`: `createHandlers`, one handler per request with
+  the zod schema of its argument. The argument of a request about a project
+  is `projectIdArg`, of one about a team `pairArg` (a project's id and a team's
+  id, the rule for which, `/^pair-\d{1,9}$/`, is written once there), and of
+  one about a session `sessionArg`, all three declared at the top of
+  `createHandlers`. A request with a field of its own spreads their `.shape`
+  into its own `z.strictObject`, as `pairs.restartAgent` and
+  `pairs.setAutoMerge` do with `pairArg` (#388). A change to a team's id
+  changes `pairArg` only.
 - `src/shared/agents.ts`: the small text helpers all three share:
   `firstCharacters`, the first characters of a text as you see them;
   `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
@@ -207,3 +216,8 @@ typed contract.
   from `src/main/events/log.ts`, which also holds the log's file reader and
   writer. So that module mixes pure code and code that reads and writes
   files.
+- 2026-12-17 (#453): in `createHandlers` in `src/main/ipc/handlers.ts`,
+  `sessionArg` and seven requests with a field of their own (`issues.*`
+  and `pairs.*` ones) still write `projectId: projectArg.shape.id` instead of
+  spreading `projectIdArg.shape`. Each reads the same project rule, so no rule
+  is copied; spreading it would only make them alike.
