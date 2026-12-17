@@ -2,19 +2,9 @@ import { expect, test } from '@playwright/test'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { ghIssue, ghLabels } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject } from './pair-setup'
-
-function issue(repo: string, number: number, title: string, labels: string[], updatedAt: string) {
-  return {
-    number,
-    title,
-    body: '',
-    labels: labels.map((name) => ({ id: name, name, description: '', color: 'ffffff' })),
-    url: `https://github.com/${repo}/issues/${number}`,
-    updatedAt
-  }
-}
 
 test('lists the open issues of every repo in the project, with repo names and labels', async () => {
   const base = tempFolder('hecaton-issues-')
@@ -23,33 +13,24 @@ test('lists the open issues of every repo in the project, with repo names and la
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/finans-api'],
         stdout: JSON.stringify([
-          issue(
-            'fredsoe-io/finans-api',
-            12,
-            'Export to CSV',
-            ['area:api', 'bug'],
-            '2026-12-11T10:00:00Z'
-          ),
-          issue(
-            'fredsoe-io/finans-api',
-            13,
-            'Waiting on Jacob',
-            ['needs:jacob'],
-            '2026-12-11T11:00:00Z'
-          )
+          ghIssue(12, 'Export to CSV', {
+            labels: ghLabels(['area:api', 'bug']),
+            url: 'https://github.com/fredsoe-io/finans-api/issues/12'
+          }),
+          ghIssue(13, 'Waiting on Jacob', {
+            labels: ghLabels(['needs:jacob']),
+            url: 'https://github.com/fredsoe-io/finans-api/issues/13'
+          })
         ])
       },
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/finans-web'],
         stdout: JSON.stringify([
-          issue(
-            'fredsoe-io/finans-web',
-            4,
-            'Dark mode',
-            ['area:ui', 'blocked'],
-            '2026-12-11T12:00:00Z'
-          ),
-          issue('fredsoe-io/finans-web', 5, 'Fix the chart', [], '2026-12-10T09:00:00Z')
+          ghIssue(4, 'Dark mode', {
+            labels: ghLabels(['area:ui', 'blocked']),
+            url: 'https://github.com/fredsoe-io/finans-web/issues/4'
+          }),
+          ghIssue(5, 'Fix the chart', { url: 'https://github.com/fredsoe-io/finans-web/issues/5' })
         ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/finans-api'], stdout: '[]' },
@@ -133,7 +114,7 @@ test('shows a repo gh cannot read, and still lists the others', async () => {
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/open'],
         stdout: JSON.stringify([
-          issue('fredsoe-io/open', 1, 'Visible issue', [], '2026-12-11T10:00:00Z')
+          ghIssue(1, 'Visible issue', { url: 'https://github.com/fredsoe-io/open/issues/1' })
         ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/open'], stdout: '[]' },

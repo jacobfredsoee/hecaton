@@ -1,20 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { tempFolder } from '../test/helpers/git'
+import { ghIssue, ghLabels } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup } from './pair-setup'
 
 // The issue list's label filter (#76), with the fake `gh`.
-
-function issue(number: number, title: string, labels: string[], body = '') {
-  return {
-    number,
-    title,
-    body,
-    labels: labels.map((name) => ({ id: name, name, description: '', color: 'ffffff' })),
-    url: `https://github.com/fredsoe-io/app/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`
-  }
-}
 
 /** The pair-setup project, with labels on its issues. */
 function labelledSetup() {
@@ -23,10 +13,10 @@ function labelledSetup() {
     {
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
       stdout: JSON.stringify([
-        issue(3, 'Mirror figure', ['priority:must']),
-        issue(4, 'Detailed map', ['blocked'], 'Blocked by #5'),
-        issue(5, 'Map data', ['priority:must', 'area:ui']),
-        issue(6, 'Check-in', ['area:ui'])
+        ghIssue(3, 'Mirror figure', { labels: ghLabels(['priority:must']) }),
+        ghIssue(4, 'Detailed map', { labels: ghLabels(['blocked']), body: 'Blocked by #5' }),
+        ghIssue(5, 'Map data', { labels: ghLabels(['priority:must', 'area:ui']) }),
+        ghIssue(6, 'Check-in', { labels: ghLabels(['area:ui']) })
       ])
     },
     { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
@@ -131,7 +121,9 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     scenario.setRules('gh', [
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify([issue(3, 'Mirror figure', ['priority:must'])])
+        stdout: JSON.stringify([
+          ghIssue(3, 'Mirror figure', { labels: ghLabels(['priority:must']) })
+        ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ])

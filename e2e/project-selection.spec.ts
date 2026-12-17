@@ -5,19 +5,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, newChat, shownTerminal, terminalText, typeLine } from './pair-setup'
-
-function issue(number: number, title: string) {
-  return {
-    number,
-    title,
-    body: 'Show the figure.',
-    labels: [],
-    url: `https://github.com/fredsoe-io/memini/issues/${number}`,
-    updatedAt: '2026-12-14T10:00:00Z'
-  }
-}
 
 /** Types a line into the terminal shown, which the fake chat answers with "heard: <line>". */
 async function say(page: Page, line: string): Promise<void> {
@@ -33,7 +23,12 @@ test('switching projects shows the chat that was open in each one', async () => 
     gh: [
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/memini'],
-        stdout: JSON.stringify([issue(7, 'Mirror figure')])
+        stdout: JSON.stringify([
+          ghIssue(7, 'Mirror figure', {
+            body: 'Show the figure.',
+            url: 'https://github.com/fredsoe-io/memini/issues/7'
+          })
+        ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/memini'], stdout: '[]' },
       { argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/shop'], stdout: '[]' },

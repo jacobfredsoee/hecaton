@@ -9,20 +9,10 @@ import { parseRoleFile } from '../src/main/roles/format'
 import type { HecatonApi } from '../src/shared/ipc'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { ghIssue } from './fix-setup'
 import { PROJECT_ROOT } from './launch'
 
 const GITHUB = 'https://github.com/fredsoe-io/app.git'
-
-function issue(number: number, title: string, body = '') {
-  return {
-    number,
-    title,
-    body,
-    labels: [],
-    url: `https://github.com/fredsoe-io/app/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`
-  }
-}
 
 /**
  * A project whose repo names GitHub as its origin but fetches from a local
@@ -44,10 +34,10 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
         stdout: JSON.stringify([
-          issue(3, titles[3] ?? 'Mirror figure'),
-          issue(4, titles[4] ?? 'Detailed map', 'Blocked by #5'),
-          issue(5, titles[5] ?? 'Map data'),
-          issue(6, titles[6] ?? 'Check-in')
+          ghIssue(3, titles[3] ?? 'Mirror figure'),
+          ghIssue(4, titles[4] ?? 'Detailed map', { body: 'Blocked by #5' }),
+          ghIssue(5, titles[5] ?? 'Map data'),
+          ghIssue(6, titles[6] ?? 'Check-in')
         ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }

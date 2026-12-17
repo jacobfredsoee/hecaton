@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
 import { firstTeam, merges, pullRequest, script, typedByRole, type Step } from './fix-setup'
+import { ghIssue } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
 import {
   addProject,
@@ -74,17 +75,6 @@ function signedOff(sha: string): Step[] {
   ]
 }
 
-function issue(repo: string, number: number, title: string, body = '') {
-  return {
-    number,
-    title,
-    body,
-    labels: [],
-    url: `https://github.com/fredsoe-io/${repo}/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`
-  }
-}
-
 /**
  * A project "shop" with two repos, app and lib, that name GitHub as their
  * origin but fetch from local bare repositories, and GitHub as the fake `gh`
@@ -107,12 +97,14 @@ function setup(appIssueBody = '') {
   const shown = pullRequest('hecaton/3-mirror-figure', SHA2)
   const libIssues = (open: boolean) => ({
     argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/lib'],
-    stdout: JSON.stringify(open ? [issue('lib', 2, 'Map data')] : [])
+    stdout: JSON.stringify(
+      open ? [ghIssue(2, 'Map data', { url: 'https://github.com/fredsoe-io/lib/issues/2' })] : []
+    )
   })
   const rules = (libOpen: boolean): FakeRule[] => [
     {
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify([issue('app', 3, 'Mirror figure', appIssueBody)])
+      stdout: JSON.stringify([ghIssue(3, 'Mirror figure', { body: appIssueBody })])
     },
     libIssues(libOpen),
     {

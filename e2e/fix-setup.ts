@@ -36,15 +36,35 @@ export interface GitHub {
   conflicting?: boolean
 }
 
-function issue(number: number, title: string) {
+/** An issue as `gh issue list --json` prints it: every field `issuesSchema` in `src/main/forge/gh.ts` reads. */
+export interface GhIssue {
+  number: number
+  title: string
+  body: string
+  labels: { id: string; name: string; description: string; color: string }[]
+  url: string
+  updatedAt: string
+}
+
+/**
+ * Issue `number` of `fredsoe-io/app` as the fake `gh` lists it: an empty body,
+ * no labels. A caller sets what it picks, such as another repo's `url`.
+ */
+export function ghIssue(number: number, title: string, fields: Partial<GhIssue> = {}): GhIssue {
   return {
     number,
     title,
     body: '',
     labels: [],
     url: `https://github.com/fredsoe-io/app/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`
+    updatedAt: `2026-12-11T1${number}:00:00Z`,
+    ...fields
   }
+}
+
+/** Labels as `gh` lists them, from their names. */
+export function ghLabels(names: string[]): GhIssue['labels'] {
+  return names.map((name) => ({ id: name, name, description: '', color: 'ffffff' }))
 }
 
 /**
@@ -112,7 +132,7 @@ export function github({ head, checks, main, conflicting = false }: GitHub): Fak
   return [
     {
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify([issue(3, 'Mirror figure')])
+      stdout: JSON.stringify([ghIssue(3, 'Mirror figure')])
     },
     {
       argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
