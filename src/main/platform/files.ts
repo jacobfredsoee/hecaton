@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
+import type { ZodType } from 'zod'
 
 export const PRIVATE_FILE_MODE = 0o600
 export const PRIVATE_DIR_MODE = 0o700
@@ -36,13 +37,29 @@ export async function appendPrivateFile(path: string, data: string): Promise<voi
 }
 
 /**
- * Reads a JSON file the app wrote. A missing file is null. A file that cannot
- * be read as `parse` expects is moved aside to `<file>.broken-<time>` and
- * reported, never silently replaced, and null is returned.
+ * A writer of one JSON file. Each call writes the value whole, as pretty JSON
+ * with a closing line break, turned into JSON when the write is asked for.
+ * Writes happen one after another, so the last one asked for is what stays,
+ * and a failed write does not stop the next.
+ */
+export function jsonFileWriter(path: string): (value: unknown) => Promise<void> {
+  let writes: Promise<void> = Promise.resolve()
+  return (value) => {
+    const data = `${JSON.stringify(value, null, 2)}\n`
+    const write = writes.then(() => writePrivateFile(path, data))
+    writes = write.catch(() => {})
+    return write
+  }
+}
+
+/**
+ * Reads a JSON file the app wrote. A missing file is null. A file that is not
+ * JSON, or does not fit the schema, is moved aside to `<file>.broken-<time>`
+ * and reported, never silently replaced, and null is returned.
  */
 export async function readJsonOrSetAside<T>(
   path: string,
-  parse: (value: unknown) => T | null,
+  schema: ZodType<T>,
   report: (message: string) => void
 ): Promise<T | null> {
   let text: string
@@ -52,13 +69,12 @@ export async function readJsonOrSetAside<T>(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
   }
-  let value: T | null
   try {
-    value = parse(JSON.parse(text))
+    const parsed = schema.safeParse(JSON.parse(text))
+    if (parsed.success) return parsed.data
   } catch {
-    value = null
+    // Not JSON: set aside as well.
   }
-  if (value !== null) return value
   const aside = `${path}.broken-${Date.now()}`
   await rename(path, aside)
   report(`${basename(path)} could not be read. It was moved to ${aside}.`)

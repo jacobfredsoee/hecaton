@@ -13,7 +13,7 @@ import { EFFORT_LEVELS } from '../../shared/effort'
 import type { PairView } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { newToken } from '../events/tokens'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import type { Step } from '../roles/format'
 import { agentId, pairSessionName, repoPart } from './naming'
 
@@ -269,25 +269,20 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
 export class PairStore {
   private file_: z.infer<typeof fileSchema> = { version: 1, next: 1, pairs: [] }
   private loaded = false
-  private writes: Promise<void> = Promise.resolve()
+  private readonly writeFile: (value: unknown) => Promise<void>
 
   constructor(
     private readonly path: string,
     private readonly report: (message: string) => void = (message) => console.warn(message)
-  ) {}
+  ) {
+    this.writeFile = jsonFileWriter(path)
+  }
 
   /** No file yet is an empty list. One that cannot be read is set aside and reported. */
   async load(): Promise<void> {
     if (this.loaded) return
     this.loaded = true
-    const file = await readJsonOrSetAside(
-      this.path,
-      (value) => {
-        const parsed = fileSchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
-      this.report
-    )
+    const file = await readJsonOrSetAside(this.path, fileSchema, this.report)
     if (file) this.file_ = file
   }
 
@@ -321,19 +316,12 @@ export class PairStore {
           (pair.status !== 'failed' && pair.status !== 'stopped')
       )
     }
-    await this.write()
+    await this.writeFile(this.file_)
   }
 
   /** Takes a record away, then writes the file. Only a queued pair is removed this way (#100). */
   async remove(id: string): Promise<void> {
     this.file_.pairs = this.file_.pairs.filter((pair) => pair.id !== id)
-    await this.write()
-  }
-
-  private async write(): Promise<void> {
-    const snapshot = JSON.stringify(this.file_, null, 2)
-    const write = this.writes.then(() => writePrivateFile(this.path, `${snapshot}\n`))
-    this.writes = write.catch(() => {})
-    await write
+    await this.writeFile(this.file_)
   }
 }

@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { chatName } from '../../shared/agents'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { ModelAndEffort } from '../../shared/models'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { safeId } from '../platform/paths'
 import { CHAT_KEY } from './chat-names'
 
@@ -97,6 +97,8 @@ export class RoleAgentStore {
   private readonly reading = new Map<string, Promise<RoleAgentRecord[]>>()
   /** The last write of each project's file: writes go one at a time, in order. */
   private readonly writes = new Map<string, Promise<void>>()
+  /** The writer of each project's file. */
+  private readonly writers = new Map<string, (value: unknown) => Promise<void>>()
 
   constructor(
     private readonly dir: string,
@@ -119,14 +121,7 @@ export class RoleAgentStore {
   }
 
   private async read(projectId: string): Promise<RoleAgentRecord[]> {
-    const file = await readJsonOrSetAside(
-      this.file(projectId),
-      (value) => {
-        const parsed = fileSchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
-      this.report
-    )
+    const file = await readJsonOrSetAside(this.file(projectId), fileSchema, this.report)
     const agents = file?.agents ?? []
     this.loaded.set(projectId, agents)
     this.chats.set(projectId, file?.chats ?? [])
@@ -416,10 +411,16 @@ export class RoleAgentStore {
     const chats = this.chatRecords(projectId)
     const talks = this.talks(projectId)
     const stopped = [...this.stopTimes(projectId)].map(([sessionId, at]) => ({ sessionId, at }))
-    await writePrivateFile(
-      this.file(projectId),
-      `${JSON.stringify({ version: 1, agents, chats, talks, stopped }, null, 2)}\n`
-    )
+    await this.writer(projectId)({ version: 1, agents, chats, talks, stopped })
+  }
+
+  private writer(projectId: string): (value: unknown) => Promise<void> {
+    let writer = this.writers.get(projectId)
+    if (!writer) {
+      writer = jsonFileWriter(this.file(projectId))
+      this.writers.set(projectId, writer)
+    }
+    return writer
   }
 
   private file(projectId: string): string {

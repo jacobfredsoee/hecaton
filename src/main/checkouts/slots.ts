@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
 import { CommandError, run } from '../platform/exec'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { issueBranch } from './branch'
 
 export type SlotKind = 'worktree' | 'main'
@@ -99,9 +99,11 @@ export class SlotManager {
   private loaded = false
   private queue: Promise<unknown> = Promise.resolve()
   private readonly git: (cwd: string, args: string[]) => Promise<string>
+  private readonly writeFile: (value: unknown) => Promise<void>
 
   constructor(private readonly options: SlotManagerOptions) {
     this.git = options.git ?? gitCommand
+    this.writeFile = jsonFileWriter(options.file)
   }
 
   /** The slots of a repo, as recorded. */
@@ -368,17 +370,14 @@ export class SlotManager {
     this.loaded = true
     const registry = await readJsonOrSetAside(
       this.options.file,
-      (value) => {
-        const parsed = registrySchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
+      registrySchema,
       this.options.report ?? ((message) => console.warn(message))
     )
     if (registry) this.registry = registry
   }
 
   private async save(): Promise<void> {
-    await writePrivateFile(this.options.file, `${JSON.stringify(this.registry, null, 2)}\n`)
+    await this.writeFile(this.registry)
   }
 }
 

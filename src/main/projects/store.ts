@@ -2,7 +2,7 @@
 // docs/wiki/projects-and-repos.md. Every change is written at once,
 // atomically, and announced to the window.
 
-import { readFile, realpath, rename } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
 import type { AgentChoiceKey, BarRole } from '../../shared/agent-types'
@@ -16,7 +16,7 @@ import {
   type ProjectView
 } from '../../shared/projects'
 import { slugify } from '../../shared/slug'
-import { writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
 import { withSwitchesBefore326, type SwitchFacts } from './roles'
@@ -146,39 +146,25 @@ export class ProjectStore {
     projects: [],
     roleSwitchesSaved: true
   }
-  private writes: Promise<void> = Promise.resolve()
+  private readonly writeFile: (value: unknown) => Promise<void>
   private readonly discover: (baseFolder: string) => Promise<Discovery>
 
   constructor(
     private readonly file: string,
     private readonly options: ProjectStoreOptions = {}
   ) {
+    this.writeFile = jsonFileWriter(file)
     this.discover = options.discover ?? discoverRepos
   }
 
   /** Reads projects.json. A missing file is an empty registry. A broken one is set aside. */
   async load(): Promise<void> {
-    let text: string
-    try {
-      text = await readFile(this.file, 'utf8')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
-      throw error
-    }
-    let parsed: ReturnType<typeof registrySchema.safeParse>
-    try {
-      parsed = registrySchema.safeParse(JSON.parse(text))
-    } catch {
-      parsed = registrySchema.safeParse(undefined)
-    }
-    if (parsed.success) {
-      this.registry = parsed.data
-      await this.saveRoleSwitchesOnce()
-      return
-    }
-    const aside = `${this.file}.broken-${Date.now()}`
-    await rename(this.file, aside)
-    this.options.log?.(`projects.json could not be read. It was moved to ${aside}.`)
+    const registry = await readJsonOrSetAside(this.file, registrySchema, (message) =>
+      this.options.log?.(message)
+    )
+    if (!registry) return
+    this.registry = registry
+    await this.saveRoleSwitchesOnce()
   }
 
   state(): ProjectsState {
@@ -349,13 +335,8 @@ export class ProjectStore {
     return write
   }
 
-  // Writes happen one after another, each with the state at that moment.
   private write(): Promise<void> {
-    const write = this.writes.then(() =>
-      writePrivateFile(this.file, `${JSON.stringify(this.registry, null, 2)}\n`)
-    )
-    this.writes = write.catch(() => {})
-    return write
+    return this.writeFile(this.registry)
   }
 
   /** A project as the window shows it, with the roles in its agent bar and the choices under each (#201). */
