@@ -1,7 +1,7 @@
 ---
 title: When a question comes to you
 summary: How a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, which line the wait starts on (`waitOn`), and how the window learns of a change with no new line.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -63,8 +63,9 @@ they differ. What needs you is collected from a fresh view every 5 seconds,
 so the notification would come without it, but the strip would lag.
 
 **The wait in tests.** `src/main/index.ts` reads `HECATON_E2E_STUCK_MS` once
-and gives it to the reconciler (`stuckAfterMs`) and to the window's view
-(`questionWaitMs` in `pairSource`).
+and gives it to `PairService` alone (`stuckAfterMs`). `PairService.questionWait()`
+is the one reader of it: the reconciler (`describe`) and the window's view
+(`questionWaitMs` in `PairService.agentsSource`) both take it from there.
 
 ## Decisions
 

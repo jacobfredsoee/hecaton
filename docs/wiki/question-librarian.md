@@ -38,8 +38,8 @@ built and its one answer are on [[asking-a-librarian]], and the role on
   `src/shared/pairs.ts`: `PairAgentView.question`.
 - `src/main/pairs/team.ts`: `TeamAgentFacts.step` and
   `TeamAgentFacts.forQuestion`, and `inTurns` in `decideTeam`.
-  `src/main/pairs/events.ts`: `PairEventFollower`. `src/main/index.ts`:
-  `pairSource`, the window's pair source. Both call `agentStep`.
+  `src/main/pairs/events.ts`: `PairEventFollower`. `src/main/pairs/service.ts`:
+  `PairService.agentsSource`, the window's pair source. Both call `agentStep`.
 - `src/main/sessions/agents.ts`: `inPathOrder`, which lists an agent with no
   step last.
 - `src/shared/events.ts`: `agent-stopped` in `APP_EVENT_TYPES`.
@@ -108,7 +108,7 @@ a role's step:
   that `decideTeam`, the requests and the gates read.
 - `PairEventFollower`, with its `step` option: the step a report is checked
   against.
-- `pairSource`, with `step`: the step on the pair that the window, the
+- `PairService.agentsSource`, with the role's `step` from `options.roles()`: the step on the pair that the window, the
   needs and the status file read ([[status-command]]).
 
 With no step, a question librarian is handed no push, verdict or fix, is
