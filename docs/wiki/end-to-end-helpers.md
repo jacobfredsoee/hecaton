@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, where the terminal helpers are, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -37,7 +37,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   checks)` is the fake `gh`'s rules for a merge of it: `pr list --head`,
   `pr view 12`, `pr checks 12` with these checks, a green latest run on
   main and a `pr merge 12` that goes through. `merges(scenario)` reads every
-  `gh pr merge` the fake received, in order (#358). `github` makes the fake
+  `gh pr merge` the fake received, in order (#358). `ghIssue(number, title,
+  fields)` is an issue as `gh issue list --json` prints it, of type `GhIssue`,
+  which lists the fields `issuesSchema` in `src/main/forge/gh.ts` reads, and
+  `ghLabels(names)` is labels as it prints them (#370). `github` makes the fake
   `gh`'s rules for issue #3 and pull request #12 from the head, the checks,
   a conflict and the default branch's latest run, which the test sets, with
   `SHA1` and `SHA2` for heads, and `wikiConflict` makes a commit
@@ -96,6 +99,14 @@ helpers, which the unit tests use too, are in `test/helpers/`
   changes mid-test and which shows a second pull request, #13, as a spread
   of `pullRequest`, and `more-skills`, `recover`, `review` and `sign-off`.
   A spec reads the merges the app made with `merges(scenario)`.
+- **A spec that lists an issue in the fake `gh`** builds it with
+  `ghIssue(number, title, fields)`, and its labels with `ghLabels(names)`.
+  The defaults are issue `number` of `fredsoe-io/app`: body `''`, no labels,
+  its `url` and `updatedAt` `2026-12-11T1${number}:00:00Z`. `fields` is a
+  `Partial<GhIssue>` spread last, so a spec sets only what it picks, such as
+  `body`, `labels` or, for an issue of another repo, that repo's `url`. No
+  spec writes the object out. `rules()` in `issue-view.spec.ts` stays its
+  own, typed with `GhIssue`.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -114,7 +125,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   eleven reads of `gh.json` one `scenario.rules('gh')` and nine readers of
   the merges one `merges`, and #363, which made fourteen local functions and
   about twenty inline copies that find, type into, write to and open a
-  terminal five helpers ([[end-to-end-terminal-helpers]]).
+  terminal five helpers ([[end-to-end-terminal-helpers]]), and #370, which made seven
+  `issue()` builders and four inline lists of issues one `ghIssue`, and
+  three mappings of label names one `ghLabels`.
 
 ## Decisions
 
@@ -147,6 +160,18 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `githubRules` as a wrapper, so every spec reads the same way; and
   `github`'s own list calling `mergeableRules`, since it differs in its
   issues, its catch-all `pr list` and its check's name.
+- 2026-12-17 (#370): an issue the fake `gh` lists is one
+  `ghIssue(number, title, fields)`, so a field `issuesSchema` gains is one
+  change, not eleven. It lives in `e2e/fix-setup.ts` with `pullRequest`, as
+  the builders of what the fake `gh` prints do, not in `test/helpers/`: it
+  is e2e-only. `pair-setup.ts` imports it from there, and `fix-setup.ts`
+  does not import `pair-setup.ts` back. It takes no `repo` argument: a spec
+  that lists an issue of another repo passes that repo's `url`, as callers
+  of `rowPair` pass what they pick. A spec that used another `updatedAt`
+  takes the default, since the app only passes it on and never sorts by it
+  or shows it. Ruled out: a `repo` argument for the few specs that need
+  another repo; and a copy in `test/helpers/issues.ts`, which holds the unit
+  tests' `rowPair`.
 
 ## Gotchas
 
@@ -164,6 +189,15 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Known debt
 
+- 2026-12-17 (#370): the default `updatedAt` of `ghIssue`,
+  `2026-12-11T1${number}:00:00Z`, is not a valid time for an issue number of
+  10 or more: `e2e/issues.spec.ts` lists #12 and #13 and gets
+  `2026-12-11T112:00:00Z`. Harmless while nothing parses `updatedAt`; if
+  anything sorts by it, change the default, for example to
+  `2026-12-11T10:${number}:00Z` or a fixed time.
+- 2026-12-17 (#370): `e2e/clarify.spec.ts` and `e2e/flow.spec.ts` import
+  from `./fix-setup` in two lines, where `ghIssue` could join the existing
+  import.
 - The copies of the fake agents' helpers in specs are on [[fake-agents]].
 - The paths of the data folder still built in specs (#413) are on
   [[first-team]].

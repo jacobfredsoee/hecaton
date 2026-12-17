@@ -16,7 +16,8 @@ in review and green checks, are on [[pair-service-tests]]. How a test reads
 a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
 is on [[skill-and-brief-tests]]. The kinds of tests, the fake
 programs and the pre-PR checks are in [[testing]], and the helpers only the
-end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
+end-to-end specs share, in `e2e/`, such as `pullRequest` and `ghIssue`, the
+builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 
 ## Where the code is
 
@@ -54,7 +55,9 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 ## How it works
 
 - A test builder lives in the test file that uses it, such as `issue()` and
-  `pairOf()` in `issue-list.test.ts`. What several files share goes in
+  `pairOf()` in `issue-list.test.ts`. A builder only the end-to-end specs use,
+  of what the fake `gh` prints, is in `e2e/fix-setup.ts`
+  ([[end-to-end-helpers]]). What several files share goes in
   `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
   `label-filter.test.ts` both use. Each file there opens with a one-line
   comment that says what it holds, and finds the folders it needs from its
