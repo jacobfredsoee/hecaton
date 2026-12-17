@@ -14,7 +14,8 @@ import {
   type AgentEventLine,
   type RequestStep
 } from '../shared/events'
-import { checkIdentity, readFlags } from './report-args'
+import { readFlags } from './command'
+import { checkIdentity } from './report-args'
 
 type RequestLine = Omit<AgentEventLine, 'time'> & { type: 'request' } & (
     | { request: 'start-step' | 'skip-step'; step: RequestStep }

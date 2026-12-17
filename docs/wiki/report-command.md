@@ -23,9 +23,9 @@ shipped, are on [[agent-commands]]. The event types and who reports which are on
 ## Where the code is
 
 - `src/cli/report.ts`: `main`, the append.
-- `src/cli/report-args.ts`: `USAGE` and `parseReportArgs`, and `readFlags`
-  and `checkIdentity`, which the request command shares
-  ([[request-command]]).
+- `src/cli/report-args.ts`: `USAGE` and `parseReportArgs`, and `checkIdentity`,
+  which the request command shares ([[request-command]]). It reads its flags
+  with `readFlags` from `src/cli/command.ts` ([[agent-commands]]).
 - `src/shared/events.ts`: `AGENT_EVENT_TYPES`, `REQUIRED_FIELDS`,
   `MAX_LINE_TEXT` and `NAME`.
 - `src/main/events/command.ts`: `ReportRuntime`, `reportCommandLine`,

@@ -1,6 +1,6 @@
 ---
 title: Agent commands
-summary: The commands an agent or a chat runs, where the rules of a request are, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
+summary: The commands an agent or a chat runs, where the rules of a request are, the opening and the flag reader they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
 updated: 2026-12-17
 ---
 
@@ -44,6 +44,12 @@ The four agent commands open the same way, from one place:
    `Check <flag> against your brief.` on standard error, and exits 1. It never
    makes the folder.
 
+Each also reads its flags with the same function, `readFlags` (#386): `--flag
+value` and `--flag=value` both work, and a flag that is unknown, has no value
+or is given twice gets the same message from all four commands. The status
+command takes `--all`, a flag with no value, out of the arguments first, and
+reads the rest.
+
 After the opening each does its own work: one append (report, request), a
 write and a rename (chat-name), a read (status), and the request command's
 wait for its answer.
@@ -52,6 +58,8 @@ wait for its answer.
 
 - `src/cli/command.ts`: the opening. `parseOrExit(argv, { name, usage, parse })`
   does steps 1 and 2; `folderExists(file, { name, flag, what })` does step 3.
+  `readFlags(argv, flags)` reads the flags of all four commands and returns
+  `{ values, positionals }` or `{ error }`; `splitFlag` is its private helper.
   Its unit test is `src/cli/command.test.ts`.
 - `src/cli/report.ts`, `request.ts`, `team-status.ts` and `chat-name.ts`: each
   command's `main`. `team-status.ts` is built to `status.cjs`.
@@ -132,6 +140,17 @@ wait for its answer.
   cannot miss a command. The output, its streams and the exit codes stayed
   byte for byte what they were. Ruled out: a copy of the opening in each
   command's `main`, four copies that had to change together.
+- 2026-12-17 (#386): the four commands read their flags with one function,
+  `readFlags`, which moved from `src/cli/report-args.ts` to
+  `src/cli/command.ts`, the file they all share. The status and chat-name
+  commands had each kept their own `--file` loop. So an agent gets one way to
+  write a flag and one set of messages when it gets one wrong. The one change
+  an agent sees: `--file a --file` says "--file needs a value", not "given
+  twice". `readFlags` has no option for a flag with no value: the status
+  command takes `--all` out first, so `--file --all` now says "--file needs a
+  value" where `--all` used to be read as the file. Ruled out: an option on
+  `readFlags` for flags with no value, which every other command would carry
+  for one flag.
 - 2026-12-15 (#258): `name` and `flag` are passed as the whole text that is
   printed, such as `hecaton-report` and `--log`, and each call writes them
   out, so a search for a command's name finds every message it prints. Each
@@ -182,6 +201,12 @@ wait for its answer.
 
 ## Known debt
 
+- 2026-12-17 (#451): `parseTeamStatusArgs` reads all flags before it checks
+  the positional words, so `x --foo` says "Unknown flag --foo." where it used
+  to say `Unexpected argument "x"`. Both are right, and the chat-name command
+  already worked this way.
+- 2026-12-17 (#451): the header comment of `src/cli/command.ts` lists the
+  usage, a mistake of shape and the folder, and does not name reading flags.
 - 2026-12-17 (#441): the opening comment of `vite.cli.config.mts` says each
   command is "one CommonJS file that needs no node_modules", and then that
   shared chunks are loaded by the files. It is no longer wrong, but the two

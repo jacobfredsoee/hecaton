@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../test/helpers/git'
-import { folderExists, parseOrExit } from './command'
+import { folderExists, parseOrExit, readFlags } from './command'
 
 const USAGE = 'Usage: hecaton-try <word>'
 
@@ -92,5 +92,25 @@ describe('folderExists', () => {
     writeFileSync(file, '')
     expect(folderExists(join(file, 'pair-1.jsonl'), said)).toBe(false)
     expect(stderr).toContain(`the log's folder does not exist: ${file}`)
+  })
+})
+
+describe('readFlags', () => {
+  it('reads --flag value and --flag=value, and keeps the words that are not flags', () => {
+    expect(readFlags(['--file', 'a', 'word', '--log=b'], ['file', 'log'])).toEqual({
+      values: new Map([
+        ['file', 'a'],
+        ['log', 'b']
+      ]),
+      positionals: ['word']
+    })
+  })
+
+  it('refuses an unknown flag, a flag with no value and a flag given twice', () => {
+    expect(readFlags(['--force'], ['file'])).toEqual({ error: 'Unknown flag --force.' })
+    expect(readFlags(['--file'], ['file'])).toEqual({ error: '--file needs a value.' })
+    expect(readFlags(['--file', 'a', '--file=b'], ['file'])).toEqual({
+      error: '--file is given twice.'
+    })
   })
 })
