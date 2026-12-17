@@ -1,5 +1,5 @@
 // What the agents pane lists under Done, and in which order (#150, #170):
-// design section 16. Pure, so it is unit tested without Electron.
+// docs/wiki/agents-pane.md. Pure, so it is unit tested without Electron.
 
 import type { DoneEntry } from '../../shared/agents'
 import type { SessionInfo } from './runner'

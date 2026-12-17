@@ -1,6 +1,6 @@
-// Done keeps its place while the list changes (#170, design section 16): the
-// rows in view stay where they are on screen, so one that finishes and comes
-// in on top, or what runs above growing or shrinking, does not move them.
+// Done keeps its place while the list changes (#170, docs/wiki/agents-pane.md):
+// the rows in view stay where they are on screen, so one that finishes and
+// comes in on top, or what runs above growing or shrinking, does not move them.
 // Pure, so it is unit tested without a window.
 
 /** Where the rows in view of a scrolled area were, before its list changed. */

@@ -1,7 +1,7 @@
 ---
 title: Issue list
-summary: How a project's open issues are grouped and sorted, Clarify on a row, how a row's buttons sit on its line, selecting an issue, and how a pair is matched to its issue's row.
-updated: 2026-12-16
+summary: How a project's open issues are grouped and sorted, where the list sits in the right pane, Clarify on a row, how a row's buttons sit on its line, and how a pair is matched to its issue's row.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -18,11 +18,12 @@ shown like any other, and you can ask an agent (with "New agent") to work out
 what it needs from you. The app reads no meaning into labels: only the colour
 of a label's pill depends on its name ([[label-colours]], #125).
 
-A row can be started, clarified and selected. Its "Blocked by" lines and
-**Start when unblocked** are on [[blocked-by]], and the **Filter** control
-that narrows the list by label is on [[label-filter]]. The right pane around
-the list, and when the list is fetched, are in design section 16 until #275
-moves them here.
+A row can be started, clarified and selected: a selected issue shows in the
+middle of the window ([[issue-view]]). Its "Blocked by" lines and **Start
+when unblocked** are on [[blocked-by]], and the **Filter** control that
+narrows the list by label is on [[label-filter]]. The list fills the right
+pane under the project box with the base folder, **Rescan** and the repos
+([[projects-and-repos]]). When it is fetched is on [[issue-list-fetch]].
 
 ## Where the code is
 
@@ -36,18 +37,16 @@ moves them here.
   the service's `pairs` option, and gives pairs the unfiltered groups.
 - `src/shared/issues.ts`: what the window gets, such as `IssueRow`,
   `IssueListView`, `IssueDetail` and `IssueKey`.
-- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the groups and a row's
-  lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
-  `ClarifyAction`, `ClarifyNote` and `StartAction`; `IssueView.tsx` the
-  selected issue. `src/renderer/src/selection.ts` keeps the selected issue per
-  project.
+- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the pane, the groups
+  and a row's lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
+  `ClarifyAction`, `ClarifyNote`, `StartAction` and `StartError`.
 - `src/renderer/src/styles.css`: a row's line (`.issue-line`), its start
   buttons (`.issue-start`), a blocked row's line of starts (`.issue-actions`)
   and the issue view's actions (`.issue-view-actions`).
 - IPC: `issues.list`, `issues.get`, `issues.refresh`, `pairs.clarify`, and
   the event `issues.changed`.
 - Tests: `src/main/forge/issue-list.test.ts`, and `e2e/issues.spec.ts`,
-  `issue-view.spec.ts`, `blocked.spec.ts` and `clarify.spec.ts`.
+  `blocked.spec.ts` and `clarify.spec.ts`.
   `test/helpers/issues.ts` holds `rowPair`, which `issue-list.test.ts` and
   `label-filter.test.ts` both use.
 
@@ -105,27 +104,13 @@ issue view the actions sit in `.issue-view-actions`, which is only as wide as
 they are, so an automatic margin there, such as the one the place in line
 (`.issue-queued`) keeps, has no free space to take.
 
-**Selecting an issue (#85).** Clicking an issue's row, or Enter on its title,
-selects it and shows it in the middle of the window instead of opening GitHub
-(the issue view, design section 16). The selected row is marked. The title is
-a button, not a link: **Open on GitHub** is in the view. The selection is kept
-per project while the app runs, not across restarts.
-
-- The main process sends the selected issue when the window asks
-  (`issues.get`): its row, its group and its description. It reads them from
-  the last fetch, before the label filter, so a selected issue stays shown
-  whatever the [[label-filter]] says.
-- The window asks again each time the list changes, so a refresh that changes
-  the issue changes the view. It keeps no copy of a description beyond the one
-  it shows: descriptions are not sent with the list.
-- An issue missing from its repo's complete list is no longer open: the view
-  says "This issue is no longer open." A list is complete when its last fetch
-  worked and returned fewer than 500 issues. An issue missing for another
-  reason, such as a label the project hides or a list that may be cut off,
-  gets "This issue is no longer in the issue list." Either way the view keeps
-  the link, and the title if it showed the issue open before.
-- A long unbroken word in a title wraps, so it never pushes **Start** out of
-  the pane or gives the list a sideways scrollbar.
+**The pane.** The list is under the project box, with its [[label-filter]]
+next to **Refresh**. Nothing in the pane scrolls sideways: a long unbroken
+word, in a title or in an error from `gh` such as a URL, wraps, so it never
+pushes **Start** out of the pane. When Start queues an issue, its result
+says so and gives the place instead of an error (#100): "Queued, 1st in
+line. It starts when a place is free." Selecting an issue, by a click on its
+row or Enter on its title, is on [[issue-view]].
 
 **A pair is matched to its issue by its `issueKey`.** When an issue has
 several pairs, the last one given wins. The service passes them newest last,

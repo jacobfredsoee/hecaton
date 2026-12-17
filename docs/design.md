@@ -85,13 +85,13 @@ its line.
 | 16 | Icons and emblems | [`icons-and-emblems.md`](wiki/icons-and-emblems.md) | Moved (#274) |
 | 16 | Keep awake | [`keep-awake.md`](wiki/keep-awake.md), filled in | Moved (#274) |
 | 16 | Contrast, light mode, label colours | [`colours-and-themes.md`](wiki/colours-and-themes.md), and the label colours in [`label-colours.md`](wiki/label-colours.md), split off it | Moved (#274) |
-| 16 | The agents pane, what runs where | `agents-pane.md` | Not moved yet (#275) |
-| 16 | Badges | `badges.md` | Not moved yet (#275) |
-| 16 | The issue view | `issue-view.md` | Not moved yet (#275) |
-| 16 | The terminal pane, pane widths, Shift+Enter | `terminal-pane.md` | Not moved yet (#275) |
-| 16 | The right pane, when the list is fetched | `issue-list.md` | Not moved yet (#275) |
-| 16 | The usage bar | `usage-bar.md` | Not moved yet (#275) |
-| [17](#17-notifications) | All of it | `notifications.md` | Not moved yet (#275) |
+| 16 | The agents pane, what runs where | [`agents-pane.md`](wiki/agents-pane.md) | Moved (#275) |
+| 16 | Badges, with those of a led team and of its questions | [`badges.md`](wiki/badges.md) | Moved (#275) |
+| 16 | The issue view | [`issue-view.md`](wiki/issue-view.md), with selecting an issue, which was on [`issue-list.md`](wiki/issue-list.md) | Moved (#275) |
+| 16 | The terminal pane with the strip and its questions, pane widths, a terminal shown again, Shift+Enter | [`terminal-pane.md`](wiki/terminal-pane.md) | Moved (#275) |
+| 16 | The right pane, when the list is fetched | [`issue-list.md`](wiki/issue-list.md), and the project box in [`projects-and-repos.md`](wiki/projects-and-repos.md), which held its code; when the list is fetched in [`issue-list-fetch.md`](wiki/issue-list-fetch.md), split off `issue-list.md`, which it would have taken past 200 lines | Moved (#275) |
+| 16 | The usage bar | [`usage-bar.md`](wiki/usage-bar.md) | Moved (#275) |
+| [17](#17-notifications) | All of it, with how a led team's questions are notified | [`notifications.md`](wiki/notifications.md) | Moved (#275) |
 | [18](#18-security) | All of it | [`security.md`](wiki/security.md) | Moved (#267) |
 | [19](#19-testing) | All of it | [`testing.md`](wiki/testing.md), its helpers in [`test-helpers.md`](wiki/test-helpers.md), and the end-to-end tests in [`end-to-end-tests.md`](wiki/end-to-end-tests.md), with how they measure the window in [`measuring-the-window.md`](wiki/measuring-the-window.md) | Moved (#267) |
 | [20](#20-stack-and-tooling) | All of it | [`stack-and-tooling.md`](wiki/stack-and-tooling.md) | Moved (#267) |
@@ -215,566 +215,24 @@ Moved to two pages of the wiki: [`merge-gates.md`](wiki/merge-gates.md) and
 
 ## 16. The window
 
-The drawing, the project tabs and the status bar moved to
-[`window.md`](wiki/window.md), the agent bar to
-[`agent-bar.md`](wiki/agent-bar.md), the Wiki folder field of Settings to
-[`project-settings.md`](wiki/project-settings.md), and the type icons, the
-role emblems and their two sizes to
-[`icons-and-emblems.md`](wiki/icons-and-emblems.md). What is still here
-moves with #275.
-
-- **Left:** agents grouped by issue, with a state badge each and a model line
-  under it: the model and effort each runs, "Opus 5.5, high effort"
-  ([`models-and-effort.md`](wiki/models-and-effort.md), #103). A team that
-  clarifies its issue (#206) is
-  a block like any team's, with its one planner; its **Stop** stops the team,
-  and its confirmation speaks of the planner, not of a branch or a pull
-  request. **Each agent's row starts with its small
-  emblem** (#200), in front of its name: a pair's worker has the hammer and
-  its reviewer the magnifying glass, running or under Done; an agent started
-  from the agent bar with a role (#201) has its role's, so a worker started
-  there has the hammer too; an agent of your own roles has the shared shield
-  with its letter; a chat or a talk has
-  Generalist's bubble, so every row starts with an emblem and the names line
-  up. A team's taskmaster has the banner (#211), its planner the scroll and
-  its librarian the open book. **A team's agents are listed in the order of
-  the path** (#211): the taskmaster first, then the planner, the worker, the
-  reviewer and the librarian, each once its session has started, so the
-  librarian comes in last once the after step has started it (#217) and a
-  planner brought in at the round limit is listed above the worker. A
-  question librarian (#220), at no step, comes after them all, with the open
-  book, while it works and once it is stopped. Agents
-  at one step keep the order they joined in. The main process sorts them
-  (`inPathOrder`, by each agent's step) and sends each pair agent with its
-  step. The
-  emblem adds no words for a screen reader, since the name already says the
-  role; its tooltip is the role's title, or "Generalist". When the name and
-  the badge do not fit on one line, as at the pane's smallest width
-  (180 px), the badge goes under the name, at the right, so a name is never
-  cut in the middle of a word and the emblem, the name, the badge and the
-  actions stay inside the pane. A chat's or a talk's second line starts
-  with its type from the agent bar and a middle dot, "Generalist · Opus 5.5,
-  xhigh effort", or is the type alone, "Generalist", while nothing is known
-  of its model (#174). An agent of a role, started from the bar or in a
-  pair, has no type there: its name already says its role. The main process sends each agent's
-  type id (`agentType`: `general` for every chat and talk, also one started
-  before the agent bar, null for the others), the window shows that type's
-  name from `AGENT_TYPES`, and the pure `agentLine` builds the line. A line
-  with a type is one muted line, cut at its end with "..." when it is long,
-  so the type stays in view, with all of it in its tooltip; its accessible
-  name is "Type and model of Chat 1". A line with no type wraps as before
-  and is named "Model of Worker". Chats, talks
-  (#123) and agents started from the agent bar with a role (#201) are listed
-  above the pairs while they run. Each pair is one
-  block, drawn like a row of the issue list (#146): its heading has the
-  issue's number, muted, and its title in full-strength text at an issue
-  title's size, on one line that ends in "..." when it is long, so **Stop**
-  stays in view. Its agents are under it, and the quiet line under an issue
-  row (`--border-quiet`) is under the whole block. Queued and done pairs are
-  drawn the same way. Below the running
-  pairs, a **Queued** group lists the pairs waiting their turn, each with its
-  place in line ("1st in line") and **Remove**, then those waiting for their
-  blockers, with "waits for #111, #103" instead of a place and **Remove**
-  (#117), then any that left the queue without starting, with why (#100). A
-  collapsed **Done** group at the bottom holds the stopped agents and the done
-  pairs, and counts them together: "Done (3)". Each stopped agent there has
-  **Restart** (#102). Done is one list sorted by when each one finished, the
-  newest at the top (#170, which replaced #150's oldest at the top), with
-  chats, talks, agents started with a role and pairs mixed (#150). A pair
-  finished at its record's `endedAt`; a chat, talk or role agent when the app
-  saw its session stop ([`chats-and-talks.md`](wiki/chats-and-talks.md)), or,
-  with no stop time, at
-  its `startedAt` from the listing. Ties go by session name, so the order
-  holds between polls. The pure `doneOrder` decides in the main process, and
-  the view sends the order as `done`. A selected agent has **Model and effort**,
-  which restarts it on another model or effort, and a chat, talk or role agent
-  has **Stop**, or **Remove** once stopped. A selected chat also has
-  **Rename**, and a double click on a chat's name does the same: the name turns
-  into a text field with the name selected. Enter saves, and so does clicking
-  away after a change. Escape, or clicking away without a change, cancels
-  (#115, [`chats-and-talks.md`](wiki/chats-and-talks.md)). A stuck pair's
-  heading says "stuck". A
-  default branch whose failed run holds pairs back is said at the top, once per
-  failed run, with the pull requests it holds and a link to the run (#88).
-  The pane's header is its title only: chats start from the agent bar (#139).
-- **The agents pane scrolls in its own areas (#150).** Nothing in it is ever
-  drawn outside it: the status bar and the terminal pane are never covered.
-  What runs (chats, pairs and queued pairs) takes the height it needs, and
-  scrolls in its own area when it needs more than the pane has. Closed, Done
-  is one line under it. Opened, Done fills the room left below what runs and
-  scrolls on its own, so what runs stays in view; its "Done (N)" line stays at
-  the top of that area, so it closes again without scrolling back. An open
-  Done keeps room for that line and about three rows however much runs: four
-  chats, each with its type line (#174), would not fit beside what runs in
-  the smallest window. The scroll positions are kept while the list updates.
-  Scrolled down, Done keeps its place on screen (#170): when one finishes and
-  comes in on top, or what runs above grows or shrinks, the rows in view
-  don't move, and only the "Done (N)" count and the top of the list change.
-  At its top, the one that finished shows there. The window's own scroll
-  anchoring is off for Done, because it keeps rows still within Done but not
-  when Done itself moves: the pure `keptScrollTop` decides how far to scroll
-  from where the rows in view were just before the change. Messages about missing
-  tools, a failed start or a failing default branch stay above both.
-- **Middle:** the selected agent's terminal, taking most of the window, the
-  one selected last in this project (#189). A
-  stopped agent shows "Chat 1 is stopped. Its conversation is kept." with
-  **Restart**, the same name as in the agents pane, so one action has one
-  name. Under it, a strip with the team's open questions if any, whether it
-  is stuck and on which gate, pull request state, round (left out for a team with no
-  review step, which has no rounds, #198), timeline, the merge gates the
-  project has on, and actions: Merge, and the Auto-merge switch, or "No
-  auto-merge: your click on Merge is the approval." in its place (#197).
-  While the after step holds the merge, Merge is disabled with "Waiting for
-  the librarian." next to it (#217, [`merge-gates.md`](wiki/merge-gates.md)).
-  In a team led by a taskmaster it says "Waiting for the taskmaster." until
-  the librarian is started, or the taskmaster's skip lets the merge go on
-  (#219).
-  During a planning round at the round limit (#207) the strip says
-  "planning" where it would say "round limit", and the worker's and the
-  reviewer's badges say "waiting for planner"; after `planned` the round is
-  1 again. A team led by a taskmaster (#211) says "deciding" until the app
-  has carried out the taskmaster's request about the before step, then
-  "planning" while a planner it brought in plans, and after that what any
-  team says. A planner the taskmaster brings in later on (#212) shows as at
-  the round limit: "planning", with "waiting for planner" on the others'
-  badges, and below the limit the round number goes on after it
-  ([`round-limit.md`](wiki/round-limit.md)). The timeline shows each
-  request, the app's answer, and "Build step started".
-  **Questions (#213).** An open question that needs you is an alert on the
-  strip, "Worker asks: Include archived rows?", with the taskmaster's note
-  under it, "Taskmaster: <note>", or why it came to you, "The taskmaster did
-  not answer." or "The librarian did not answer." (#220). One with the
-  taskmaster, or with a librarian it asked (#220), is a plain line, "Worker
-  asked the taskmaster: Include archived rows?", and needs nothing of you.
-  One the taskmaster answered or sent to planning is in the list only.
-  Between the merge gates and the timeline, a **Questions** list holds every
-  question the team's agents asked, the newest first, also once closed: the
-  time, who asked, the question, where it stands ("with the taskmaster",
-  "with a librarian", "answered", "sent to planning", "passed to you", "with
-  you" or "closed"), and under it what a librarian found, "Librarian:
-  <answer>", then the answer or the taskmaster's note, each in full. A closed question keeps "answered", "sent to
-  planning" or "passed to you"; only the others say "closed". The main
-  process sends the list, and every text in it is drawn as text. The
-  timeline shows a question asked of a librarian (#220) as "Taskmaster asked
-  a librarian a question", the app's answer as "Done: asked librarian-q1 the
-  question in 001-taskmaster-1-to-librarian-q1.md.", then "Librarian
-  answered taskmaster-1", "Answer delivered to taskmaster-1" and "Stopped
-  librarian-q1".
-  Or the selected issue, in its place (#85). A team that clarifies its issue
-  (#206) has its question, where it stands ("planning", "needs you", "done")
-  and its timeline: no pull request, round, gates, Merge or auto-merge.
-- **Right:** on top, a box with the project's base folder, **Rescan**, and its
-  repos, each with its default branch, then the folders that cannot be used,
-  with why (#111). It starts collapsed to one line: a disclosure arrow, the
-  folder and **Rescan** (#126). A click on the arrow, or on the folder, opens
-  it and shows the repos; another closes it. **Rescan** works while it is
-  collapsed and leaves it collapsed. A problem is not hidden: collapsed, the
-  line also says "1 folder cannot be used", "2 folders cannot be used" or "No
-  git repositories found" in the warning colour, and opening the box shows
-  the details. The arrow is a button named "Show repos" or "Hide repos", with
-  `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
-  Open or collapsed is one choice for the whole app, not one per project, like
-  the pane widths: the main process keeps it in `layout.json`
-  ([`data-on-disk.md`](wiki/data-on-disk.md)), and with nothing saved the box is
-  collapsed.
-  It stays in place while the list scrolls under it. When the
-  pane is narrow, a long path is cut at the start, so the project's own folder
-  stays in sight (the full path is on hover), and the repos wrap onto more
-  lines. The box takes at most 40% of the pane's height and scrolls on its own
-  past that, so a project with many repos leaves room for the list. With no
-  project added, it says how to add one. Under it, the issue list in the groups
-  of [`issue-list.md`](wiki/issue-list.md), with its
-  [label filter](wiki/label-filter.md) next to **Refresh**. Nothing in the
-  pane scrolls sideways: long words, such as a URL in an error from `gh`, wrap.
-  A queued issue is under **Queued** with its place in line, or with the
-  blockers it waits for (#117). When Start queues an issue, its result says so
-  and gives the place instead of an error (#100); "Start when unblocked" says
-  when it starts: "#113 starts after #111 and #103 are closed." A blocked
-  issue's two starts are under its blockers, so its title keeps the row's
-  width.
-
-**Keep awake (#114)** moved to [`keep-awake.md`](wiki/keep-awake.md).
-
-**What runs where (#82).** A project's tab shows a small ring when something
-runs in it, so you see which projects have work in progress without opening
-each tab.
-
-- A project runs while it has a pair that is starting or running (not merged,
-  done, stopped or failed), or a chat, talk or agent started from the agent
-  bar with a role (#201) that is working.
-- The ring turns slowly while at least one of the project's agents is working,
-  and stands still while all of them wait: for checks, for a review, for you.
-  With "reduce motion" on in the system settings it never turns.
-- Its text alternative and tooltip say what runs: "2 teams running, 1 agent
-  working", "1 team running, all agents waiting", "1 agent working".
-- The count of what needs you ([section 17](#17-notifications)) stays as it is,
-  next to the ring, and stays the more noticeable of the two: a filled red pill
-  with a number against a small grey ring with none, so they differ in shape,
-  not only in colour.
-- The main process works it out for every project, not only the selected one,
-  from the same agents views as what needs you, whenever those change and
-  every few seconds. A pure `projectActivity` decides: a project's agents view
-  in, the tab's state out. The window only draws it.
-
-**Badges tell the truth (#88).** A pair agent's badge comes from its session
-first and its last report second, by the pure `describePair`:
-
-- A permission prompt wins. A stopped or gone session says so.
-- A session that is busy is "working", whatever it last reported. A question or
-  failure it reported still holds the pair (its phase, and auto-merge) while
-  the session finishes its turn. A question with the taskmaster holds
-  auto-merge without needing you (#213).
-- After the app has delivered a hand-off to an agent, it no longer says it is
-  "waiting for" the other until it reports again: an approved worker that read
-  the verdict and stopped is "idle".
-
-**Badges once approved (#89).** After an approval of the current head commit,
-the agents' badges say where the pair stands on its way to a merge instead of
-"waiting for" each other, and the strip under the terminal says the same words
-next to the issue number:
-
-| State of the pair | Badge |
-| --- | --- |
-| Approved, a gate it has on still closed | "approved", and what it waits for: "approved, waiting for checks", "approved, waiting for #12", "approved, waiting for main" |
-| Approved, every gate it has on open, auto-merge off | "ready to merge" |
-| The app is merging | "merging" |
-| Merged | "merged" until it is cleaned up, then the pair moves to Done |
-
-- The pair is approved when its log says so (the latest verdict approves, with
-  no push reported since) and its Approved gate is open on the head commit, or
-  the project has that gate off (#197). A gate the project has off is never
-  waited for, so with Approved off an approved pair still reaches "ready to
-  merge". A
-  new push or a "changes requested" verdict puts the badges back to their
-  usual wording at once, before the gates are read again.
-- "Waiting for" names each closed gate: "checks" for the Checks gate, whether
-  checks run or failed, the pull request conflicts or is a draft; "conflicts"
-  for the Conflicts gate that stands in for it when Checks is off (#197); the open
-  "Blocked by" issues, by number in the pair's own repo and as
-  `owner/name#<n>` in another; the default branch for Main healthy. Several are
-  listed together: "approved, waiting for checks and main".
-- The app is merging while the Merge button's merge or auto-merge runs, and
-  whenever auto-merge is on and every gate is open, since it merges on its
-  next run. Never for a team whose approval is your click on Merge (#197),
-  which the app does not merge by itself. A pair with auto-merge on that needs you for something else is
-  not merged automatically, so it says "ready to merge".
-- "Ready to merge" waits for your click on Merge, so it needs you
-  ([section 17](#17-notifications)).
-- Only a badge that would say "waiting for" or "idle" changes. An agent at
-  work, on a permission prompt, stopped or gone says so, as above.
-- The pure `describePair` decides, from the log, the sessions, the merge gates,
-  the Auto-merge switch and whether a merge is under way. Each closed gate
-  carries what it waits for, from `computeGates`.
-
-**Badges of a team with no review step (#198).** A team with no agent at
-`review`, such as the worker alone, is never "in review", "approved" or
-"waiting for reviewer", and its strip shows no round. Its words, in the badges
-and in the strip next to the issue number:
-
-| State of the pair | Badge |
-| --- | --- |
-| Before the pull request | "implementing", and the worker's own badge as usual, such as "working" |
-| Pull request reported, a gate it has on still closed | "waiting for", and the closed gates as above: "waiting for checks", "waiting for checks and main" |
-| Pull request reported, the gates not read yet | "waiting to merge" in the strip, "waiting" on the worker |
-| Every gate it has on open, and auto-merge off or not offered | "ready to merge" |
-| The app is merging | "merging" |
-| Merged | "merged" until it is cleaned up |
-
-- With the Approved gate on, your click on Merge is the approval
-  ([`approval.md`](wiki/approval.md)): the Approved gate is open, and it
-  reaches "ready to merge", which needs you and notifies you as for an
-  approved pair ([section 17](#17-notifications)). Auto-merge is not offered,
-  so it never says "merging" by itself.
-- With the Approved gate off and auto-merge on, it goes from "waiting for" to
-  "merging" by itself once every gate it has on is open.
-- As for an approved pair, only a badge that would say "waiting" or "idle"
-  changes: a worker at work says "working".
-- `describePair` reads the step of each agent: a team with none at `review`
-  has no review step. An agent at review waits for the role that pushed the
-  head last, the worker or the librarian (#217), or else the roles at build,
-  and the others for the roles at review.
-
-**Badges with the after step (#217).** While the after step holds the merge
-([`merge-gates.md`](wiki/merge-gates.md)), the badges and the strip wait for the
-librarian
-by its role, after any closed gate: "approved, waiting for librarian",
-"approved, waiting for checks and librarian", or "waiting for librarian" in a
-team with no review step. Never "ready to merge" or "merging" while it holds.
-Before it starts, the librarian has no session, so it is not listed. Working
-on the wiki it says "working", after `nothing-to-file` "idle", and after its
-push "waiting for reviewer", with the pair "in review" again and the round
-unchanged. In a team led by a taskmaster they wait for the taskmaster by its
-role until the librarian is started (#219): "approved, waiting for
-taskmaster"; after a skip, the gates alone decide.
-
-**Badges of a led team (#211).** The taskmaster's badge says "working"
-while it decides and "idle" at rest, and "needs you", "failed", "stopped" or
-"session gone" as any agent's. It never says "waiting for": it waits for
-nobody, so its own `waiting` shows as "idle", and the wordings of an
-approved pair, of the after step and of a planning round leave it out. A
-request of its closes a question or a failure it reported before. Once the
-before step is settled, a failed or gone taskmaster shows on its own badge
-only: the strip and auto-merge go on as if it were idle
-([`led-teams.md`](wiki/led-teams.md)). `describePair` decides, with the same
-`nextBeforeStep` as `decideTeam`.
-
-**Badges of a question in a led team (#213).** An agent whose question went
-to the taskmaster says "asked the taskmaster", named by the role at `lead`,
-also while a librarian the taskmaster asked works on it (#220), and the team
-does not need you; once the answer's line is delivered it is
-"idle" until it reports again. One whose question went to planning says
-"waiting for planner". One whose question came to you, passed on or after
-the wait, says "needs you". The taskmaster that passed questions on says
-"passed to you" until they are closed, and then "idle". `describePair`
-reads where each question stands from `teamQuestions`
-([`questions.md`](wiki/questions.md)).
-
-**The issue view (#85).** Selecting an issue in the list
-([`issue-list.md`](wiki/issue-list.md)) shows it in the middle instead of a
-terminal. It is for reading: the description is enough, and everything else
-stays one link away on GitHub.
-
-- It shows the number and title, the repo when the project has several, the
-  labels, the group (Running, Ready, Blocked, Has open PR) with the blockers
-  and the pull request if any, and the description.
-- The description is drawn from GitHub-flavoured Markdown: headings, lists,
-  task lists (shown, not clickable), tables, code blocks, quotes and links. It
-  is text from GitHub and is not trusted
-  ([`security.md`](wiki/security.md)).
-- Actions: the same **Start**, or **Start anyway** and **Start when unblocked**
-  with why it cannot be used, as in the list, **Talk about it** (#123), or
-  **Clarify** in its place (#206, below), **Open on GitHub**, which opens the
-  system browser like every other link, and **Close**, which goes back to the
-  terminal shown before.
-- **Clarify** (#206) takes the place of **Talk about it** on an open issue in
-  a project with a role at the before step on (the planner). One click starts
-  a team of one planner on the issue ([`teams.md`](wiki/teams.md)), and
-  its planner is selected, so its terminal shows in place of the issue. The
-  same button is on the rows under Ready, Blocked and Has open PR
-  ([`issue-list.md`](wiki/issue-list.md)). In the view it stays, disabled,
-  while a team works on the issue or it is queued, with why under the
-  actions: "Clarify: A team is working on this issue." or "Clarify: This
-  issue is queued. Remove it from the queue first." A refused click says why
-  where a refused Start does. With the planner off, **Talk about it** is as
-  before, and talks already started stay in the agents pane.
-- **Talk about it** is there for an open issue in any group. One click starts a
-  talk ([`chats-and-talks.md`](wiki/chats-and-talks.md)): an agent that has read
-  the issue and talks
-  it through with you, to refine it, split it, find out what is needed from
-  you on a `needs:jacob` issue, or just discuss it. It starts in the project's
-  base folder and is selected, so its terminal shows in place of the issue, as
-  after a start from the agent bar. While it starts the button is busy and a
-  second click does nothing; a failed start is said in the agents pane, as for
-  the agent bar.
-  Once the issue has a talk that is not removed, the button reads **Open
-  talk** and selects that talk instead, also once the issue is closed or no
-  longer listed; a stopped one then shows its **Restart**, as stopped chats
-  do. The window only asks; the main process decides whether to start one or
-  open the one there is. Selecting the issue in the list still shows the
-  issue, not the talk.
-- Selecting an agent, a development terminal, or a notification for an agent
-  shows its terminal again. Terminals keep running and keep their output while
-  an issue is shown: they stay in the page, hidden.
-- The selection is per project. It is kept while the app runs, not across
-  restarts.
-- So is what is selected in the middle instead (#189): an agent, the trust
-  terminal or a development terminal. Switching to a project shows what was
-  selected there last, and a project not visited yet shows nothing selected.
-  Selecting in one project changes nothing in another: a chat that finishes
-  starting after a switch is selected in the project it was started in, and a
-  clicked notification selects its agent in its own project. Within a
-  project, showing a terminal still closes the issue view. An agent restarted
-  on another model is still followed to its new session; a selected agent or
-  development terminal that is gone shows nothing selected. With no project,
-  a development terminal can still be selected; the window keeps that one
-  apart from every project's. The pure `withChoice` sets or clears one
-  project's choice and leaves the others, for both selections.
-- Comments, reactions, the timeline and editing the issue are left out, and so
-  is turning `#12` in the text into a link inside the app.
-
-**Pane widths.** The agents pane and the issue list are made wider or narrower
-by dragging their inner edge (#75). The terminal takes what is left.
-
-- Each side pane has a minimum width (agents 180 px, issues 220 px), and the
-  terminal keeps at least 320 px. The defaults (240 px and 320 px) fit next to
-  it at the window's smallest width.
-- When the window is too narrow for the chosen widths, both side panes give up
-  width in proportion to how far each is above its minimum, for as long as that
-  lasts. The chosen widths come back when there is room. A pure
-  `shownPaneWidths` decides: chosen widths and window width in, shown widths
-  out.
-- A drag chooses what you see: the dragged pane follows the pointer, within its
-  limits, and the other pane keeps the width it is shown at. Only in a window
-  too narrow for the chosen widths does that differ from its chosen width.
-- Double-clicking a handle sets that pane back to its default width. The other
-  pane keeps its width.
-- The handles are separators that take keyboard focus. The arrow keys move
-  them 16 px at a time, 64 px with Shift; Home and End give the pane its
-  smallest and its largest width.
-- The widths are one layout for the whole app, not one per project. The main
-  process keeps them in `layout.json`; the window does not keep them in its own
-  storage.
-- The terminal refits when a pane's width changes, as it does when the window
-  is resized, but not on every pointer move: it waits until the drag ends, or
-  the key is released, so the program in it gets one resize per drag.
-
-**A terminal shown again (#188).** A hidden terminal keeps its output, and its
-scrollbar works again when it is shown.
-
-- A hidden terminal is not fitted. It fits its pane once xterm sees it on
-  screen again, not before: xterm draws nothing while a terminal is off screen
-  and takes a size it gets meanwhile only later.
-- Then its scrollbar is brought up to date: as tall as the screen, as long as
-  the output, the thumb on the lines the view shows. The view stays where it
-  was. A terminal that followed its output still follows it, with the thumb at
-  the bottom.
-- This also covers a new xterm sized while hidden, as the window makes for a
-  project's terminals when the project is selected again.
-- xterm 6.0.0 does not update its scrollbar after a hidden terminal is resized:
-  the thumb kept the old height and sat at the top, and dragging it did not
-  scroll. It has no public way to do it, so `syncScrollbar` in
-  `terminals/registry.ts` reaches into xterm, and does nothing if that changes.
-  The e2e test `scrollbar.spec.ts` would then fail.
-- This scrollbar only matters for output outside the alternate screen, such as
-  a development terminal's. `claude attach` draws on the alternate screen,
-  which has no scrollback, and takes the mouse wheel
-  ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)). So a session's
-  terminal has no scrollbar, and the wheel scrolls Claude Code's own view.
-- The chat in `scrollbar.spec.ts` runs the fake `claude`, whose `attach`
-  prints plain lines and never switches screens, so it has a scrollbar that a
-  real session's terminal does not.
-
-**Shift+Enter starts a new line (#147).** In every terminal in the app,
-Shift+Enter starts a new line in Claude Code's prompt, as it does in a shell
-such as fish, and Enter sends the message. xterm sends a plain carriage return
-for both, so the terminal sends ESC and a carriage return (`\x1b\r`) for
-Shift+Enter instead, what Option+Enter sends where Option is Meta. Claude Code
-reads that as a new line ([`claude-code-terminal.md`](wiki/claude-code-terminal.md)),
-and so do fish and zsh.
-
-- Only Shift+Enter with no other key held changes. Enter, Ctrl+Enter,
-  Option+Enter, Cmd+Enter and every other key send what xterm sends.
-- It is your keystroke, sent as you type it. The rule that the app types into a
-  session only when it is idle is about text the app writes itself, so it does
-  not apply.
-- A pure `terminalKeyAction` decides, from the key event's key, modifiers and
-  type: the keydown sends the new line, and xterm sends nothing for that key,
-  so no carriage return follows on the keypress.
-
-**Usage bar.** Next to the settings button, two bars show how much of the
-subscription's limits is used, like claude.ai's usage page: **Session** (the
-five-hour window) and **Week**, each with its percent, its reset time
-("resets at 19:00", "resets Monday 12:00") and a tick for how far through the
-window the clock is, so it is plain whether use runs ahead of it.
-
-- Every session the app starts gets the status line command
-  (`out/cli/statusline.cjs`) through `--settings` on the command line; your own
-  settings files are not touched. Claude Code pipes the session's state to it,
-  and it keeps only the `rate_limits` and the model the session runs in
-  `usage/<session-id>.json`, atomically, and prints one short line.
-- The limits belong to the account, so the newest snapshot from any session
-  wins. A pure `usageView` turns it into the bars: no data yet ("Usage shows
-  once a session has answered."), figures more than five minutes old ("as of
-  14:32"), a window whose reset time has passed (shown as reset, not its old
-  figure), and a window missing from the data.
-- No token or credential is read or stored, and the usage endpoint behind
-  Claude Code's `/usage` is not called: the status line JSON is the only source.
-  There is no per-model or "Claude Code" bar, since that data is not available.
-
-**When the issue list is fetched.** The selected project's list is fetched when
-it is selected, every 60 seconds **while the window is focused**, and when the
-window comes back into focus (at least 15 seconds after the last fetch). While
-the window is not focused, the selected project is treated like any project in
-the background: its list is fetched once a minute only if it has a running
-pair, so its Blockers gate and auto-merge do not stall; otherwise not until the
-window is focused again. A pure `issueRefreshDue` decides. Decided by Jacob on
-2026-12-12 (#63).
-
-**Contrast and selection (#83)** and **Light mode (#157)** moved to
-[`colours-and-themes.md`](wiki/colours-and-themes.md), and **Label colours
-(#125)** to [`label-colours.md`](wiki/label-colours.md).
+Moved to fifteen pages of the wiki: [`window.md`](wiki/window.md),
+[`agent-bar.md`](wiki/agent-bar.md),
+[`icons-and-emblems.md`](wiki/icons-and-emblems.md),
+[`colours-and-themes.md`](wiki/colours-and-themes.md),
+[`label-colours.md`](wiki/label-colours.md),
+[`agents-pane.md`](wiki/agents-pane.md), [`badges.md`](wiki/badges.md),
+[`terminal-pane.md`](wiki/terminal-pane.md),
+[`issue-view.md`](wiki/issue-view.md),
+[`issue-list-fetch.md`](wiki/issue-list-fetch.md) and
+[`usage-bar.md`](wiki/usage-bar.md), with the Wiki folder field in
+[`project-settings.md`](wiki/project-settings.md), keep awake in
+[`keep-awake.md`](wiki/keep-awake.md), the issue list in the right pane in
+[`issue-list.md`](wiki/issue-list.md) and the project box on top of it in
+[`projects-and-repos.md`](wiki/projects-and-repos.md).
 
 ## 17. Notifications
 
-A system notification, a dock badge count and a badge on the project tab and
-agent are raised when:
-
-- an agent reports `needs-you` (the notification shows the question). In a
-  team led by a taskmaster, a question that goes to the taskmaster raises
-  none of these while it is with it (#213); it is raised when the question
-  comes to you: passed on, after the wait, or because the taskmaster cannot
-  act ([`question-wait.md`](wiki/question-wait.md))
-- a session is waiting on a permission prompt
-- a pair hits the round limit or the checks limit, fails, or its session
-  vanishes. With a role at `before` on, the round limit is a planning round
-  instead (#207): no round-limit notification, and the planner's questions
-  are notified as any agent's
-- a pair is stuck ([`stuck.md`](wiki/stuck.md)), or the default branch's
-  failed run holds pairs back (once per failed run, for the project)
-- a team's taskmaster stays silent at its decision for five minutes (#212,
-  [`led-teams.md`](wiki/led-teams.md))
-- a pair is ready to merge: approved, or in a team with no review step
-  (#198), every gate the project has on open, and auto-merge off or not
-  offered, so it waits for your click on Merge (#89). For a team with no
-  review step it says "Nobody reviews PR #12, and every merge gate is open.
-  Press Merge to merge it."
-- a queued pair could not start when its turn came (#100), or a pair waiting
-  for its blockers left the queue because one of them has no pair working on
-  it any more (#117)
-
-Clicking a notification focuses the app on that agent's terminal. An item
-about a team as a whole, such as a stuck team, a round limit or a team ready
-to merge, opens its agent at build, the worker, also when a taskmaster or a
-planner is listed above it (#211). The pure `workSession` finds it by its
-step, and falls back to the team's first agent. A silent taskmaster's item
-(#212) opens the taskmaster's terminal instead: you talk to it.
-
-What needs you is worked out across all projects from the same agents views the
-window gets, by a pure function, every few seconds and whenever sessions or
-reports change:
-
-- a pair agent that reported `needs-you`, failed, is on a permission prompt,
-  or whose session is gone (only once the session list has loaded, see
-  [`agent-session-state.md`](wiki/agent-session-state.md)). A planner in a
-  team that clarifies its
-  issue (#206) is one: its question is notified as "#12 Title: Planner
-  asks", with the count on the project tab and its mark, and the app types
-  nothing into it. A done team needs nothing more
-- a question of a led team only once it comes to you (#213), one item per
-  question, on the agent that asked, whose terminal a click opens. Passed
-  on, it is "#12 Mirror figure: Worker asks, passed on by the taskmaster",
-  with the question and under it "Taskmaster: <its note>"; after the wait,
-  "#12 Mirror figure: Worker asks", with the question and under it "The
-  taskmaster did not answer."; when the taskmaster cannot act, as any
-  question. The taskmaster that passed it on has no item of its own
-- one of your chats on a permission prompt
-- a pair at the round limit or the checks limit, whose review token file is
-  missing, whose reviewer or planning round could not be started, or whose
-  hand-off or planning round waits for a stopped session. A planning round
-  (#207) is not the round limit: it needs you only when its planner asks
-- a stuck pair, on its worker
-- a led team whose taskmaster stays silent at its decision, the attention
-  `lead-silent` (#212), on its taskmaster: one item, `listNeeds` in
-  `src/main/notifications/needs.ts`, of the kind `lead-silent`. A failed
-  agent of a led team needs you as before, and its taskmaster is woken too
-- a pair that is ready to merge ([section 16](#16-the-window)), on its worker.
-  A new push ends it; ready again later, it is a new item
-- a failed run on a repo's default branch that holds a stuck pair back: one
-  item for the project per failed run, on no agent, however many pairs it holds
-- a queued pair that left the queue without starting (#100), on no agent, with
-  the reason; also a waiting pair that left it (#117), with the blocker it
-  waited for. Remove, or starting the issue again, resolves it
-
-A pull request that GitHub has not confirmed yet is not listed: the app checks
-it again by itself.
-
-Each item is notified once, when it appears. It stays open, with no new
-notification, until it is resolved. If the same thing happens again later, that
-is a new item, and so is a second question from the same agent. A question's
-item is keyed by when it was asked, not by its text, so one that comes to you
-later is notified once (#213). The Dock badge
-is the number of open items. Each project tab shows its own count, and each
-agent that needs you has a mark.
+Moved to [`docs/wiki/notifications.md`](wiki/notifications.md).
 
 ## 18. Security
 
@@ -914,7 +372,9 @@ waiting for it and the skip with no planner on in
 [`taskmaster.md`](wiki/taskmaster.md), its values in
 [`brief-values.md`](wiki/brief-values.md)
 and its skill in [`skills.md`](wiki/skills.md); and the pane in path
-order, its badge and "deciding" in [section 16](#16-the-window). Being woken
+order in [`agents-pane.md`](wiki/agents-pane.md), its badge in
+[`badges.md`](wiki/badges.md) and "deciding" in
+[`terminal-pane.md`](wiki/terminal-pane.md). Being woken
 when an agent fails, going back to planning later and the silent taskmaster
 are built (#212): the failed line, going back to planning with a round the
 taskmaster began, and the silent taskmaster in
@@ -923,9 +383,10 @@ taskmaster began, and the silent taskmaster in
 the brief's steps 6 and 7 in [`taskmaster.md`](wiki/taskmaster.md) and the
 skill's "Going
 back later" in [`skills.md`](wiki/skills.md); "planning" in
-[section 16](#16-the-window); and
+[`terminal-pane.md`](wiki/terminal-pane.md); and
 the `lead-silent` need, which opens the taskmaster's terminal, in
-[section 17](#17-notifications). The team's questions are built (#213):
+[`notifications.md`](wiki/notifications.md). The team's questions are built
+(#213):
 where a question goes, the line, the three moves, how it still reaches you
 and `teamQuestions` in [`questions.md`](wiki/questions.md) and
 [`question-wait.md`](wiki/question-wait.md), with the question line in
@@ -936,9 +397,10 @@ in [`questions.md`](wiki/questions.md) and
 [`brief-values.md`](wiki/brief-values.md), the brief's step 8 in
 [`taskmaster.md`](wiki/taskmaster.md) and the skill's "Questions from your
 team" in
-[`skills.md`](wiki/skills.md); the badges, the strip and the Questions list in
-[section 16](#16-the-window); what still notifies you in
-[section 17](#17-notifications); and the code in
+[`skills.md`](wiki/skills.md); the badges in [`badges.md`](wiki/badges.md),
+the strip and the Questions list in
+[`terminal-pane.md`](wiki/terminal-pane.md); what still notifies you in
+[`notifications.md`](wiki/notifications.md); and the code in
 [`questions.md`](wiki/questions.md). Deciding whether the librarian runs is
 built (#219): the line, the five minutes and `afterStepCall` in
 [`led-teams.md`](wiki/led-teams.md), with the line in
@@ -950,7 +412,7 @@ brief's step 9 in [`taskmaster.md`](wiki/taskmaster.md), the skill's "Filing
 what the
 issue taught" in [`skills.md`](wiki/skills.md) and the librarian's
 `{{answers}}` in [`brief-values.md`](wiki/brief-values.md); and "Waiting for the
-taskmaster." in [section 16](#16-the-window) and
+taskmaster." in [`terminal-pane.md`](wiki/terminal-pane.md) and
 [`merge-gates.md`](wiki/merge-gates.md). Asking a librarian is built
 (#220): the request, its refusals, the exception for the librarian's one
 answer, its message files, its stop and the code in
@@ -961,7 +423,7 @@ answer, its message files, its stop and the code in
 in [`taskmaster.md`](wiki/taskmaster.md), and the question librarian's brief
 in [`asking-a-librarian.md`](wiki/asking-a-librarian.md) and
 [`question-librarian.md`](wiki/question-librarian.md); and "with a librarian"
-in section 16.
+in [`terminal-pane.md`](wiki/terminal-pane.md).
 
 The status command is built (#210): the command, what it prints, the team's
 status file and when the app writes it in
@@ -1017,7 +479,8 @@ asks with the report it has today, `needs-you` with a one-line question.
   message file holds help with understanding, such as where a helper lives.
 - Every question and answer is in the event log and shown on the team, so you
   can follow what was decided without being asked: the Questions list (#213,
-  [section 16](#16-the-window)). A question the wiki could not answer is a
+  [`terminal-pane.md`](wiki/terminal-pane.md)). A question the wiki could not
+  answer is a
   gap the librarian fills at the end.
 
 ### The planner
@@ -1324,8 +787,9 @@ merge whatever the switches say, because GitHub refuses it.
 
 Built in #197: [`project-settings.md`](wiki/project-settings.md),
 [`reconciler.md`](wiki/reconciler.md), [`hand-offs.md`](wiki/hand-offs.md),
-[`approval.md`](wiki/approval.md), [`merge-gates.md`](wiki/merge-gates.md)
-and section 16 say what the app does.
+[`approval.md`](wiki/approval.md), [`merge-gates.md`](wiki/merge-gates.md),
+[`badges.md`](wiki/badges.md) and [`terminal-pane.md`](wiki/terminal-pane.md)
+say what the app does.
 
 ### The agent bar and the emblems
 

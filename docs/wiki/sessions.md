@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -176,9 +176,6 @@ the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
 
 ## Known debt
 
-- 2026-12-16 (#341): the opening comments #268 repointed to this wiki were
-  rewrapped badly. In `src/main/sessions/agents.ts` and
-  `src/main/sessions/talks.ts` a long first line is followed by a short tail
-  ("and design section 16. The main", "and design section 16. Pure"), and
-  in `src/main/roles/skills.ts` the line that names
+- 2026-12-16 (#341): in the opening comment of `src/main/roles/skills.ts`,
+  which #268 repointed to this wiki, the line that names
   `docs/wiki/claude-code-plugins.md` runs past 80 columns.

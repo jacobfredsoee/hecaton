@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
-summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, and how the project tabs are ordered and moved.
-updated: 2026-12-15
+summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -10,9 +10,10 @@ Adding a base folder creates a project (decision 2, see [[decisions]]). The
 app finds the git repositories in it, the project's repos, and shows the
 folders it cannot use with the reason, never silently dropped. Each project is
 a tab across the top of the window, with its own issues, agents, teams and
-settings ([[project-settings]]). The tabs can be dragged into any order, as in
-Chrome, or moved from the keyboard, and the order is kept across restarts
-(#183).
+settings ([[project-settings]]). On top of its issue list, the project box
+shows its base folder, **Rescan** and its repos (#111, #126). The tabs can
+be dragged into any order, as in Chrome, or moved from the keyboard, and the
+order is kept across restarts (#183).
 
 ## Where the code is
 
@@ -32,12 +33,18 @@ Chrome, or moved from the keyboard, and the order is kept across restarts
   pointer, Escape and the keys. `tabDrag.ts` holds the pure parts:
   `DRAG_THRESHOLD`, `startsDrag`, `dragShift`, `dropIndex`, `tabShifts`,
   `moveKeyStep` and `tabPlaceText`.
-- `src/renderer/src/projects/ProjectBox.tsx`: the base folder, **Rescan** and
-  the folders that cannot be used.
+- `src/renderer/src/projects/ProjectBox.tsx`: `ProjectBox`, the base
+  folder, **Rescan**, the repos and the folders that cannot be used, with
+  its words from `projectBoxText.ts`: `projectBoxToggleName`,
+  `projectBoxToggleTitle` and `projectBoxNote`.
+  `src/renderer/src/layout/useProjectBoxOpen.ts` keeps it open or collapsed
+  through `LayoutStore.setProjectBoxOpen` in `src/main/layout/store.ts`.
 - IPC: `projects.add`, `projects.remove`, `projects.select`, `projects.move`,
-  `projects.rescan`, and the event `projects.changed`.
+  `projects.rescan`, `layout.setProjectBoxOpen`, and the event
+  `projects.changed`.
 - Tests: `discovery.test.ts`, `remote.test.ts` and `store.test.ts` in
-  `src/main/projects/`, `tabDrag.test.ts`, and `e2e/projects.spec.ts`,
+  `src/main/projects/`, `tabDrag.test.ts`, `projectBoxText.test.ts`,
+  `src/main/layout/store.test.ts`, and `e2e/projects.spec.ts`,
   `e2e/tab-order.spec.ts` and `e2e/project-tabs.spec.ts`.
 
 ## How it works
@@ -71,6 +78,31 @@ A folder that cannot be used is listed with its reason:
 - Anything else that goes wrong reading the folder, with the first line of its
   error.
 
+**The project box (#111, #126).** On top of the issue list, in the right
+pane: the base folder, **Rescan**, and the repos, each with its default
+branch, then the folders that cannot be used, with why.
+
+- It starts collapsed to one line: a disclosure arrow, the folder and
+  **Rescan**. A click on the arrow, or on the folder, opens it and shows the
+  repos; another closes it. **Rescan** works while it is collapsed and
+  leaves it collapsed.
+- A problem is not hidden: collapsed, the line also says "1 folder cannot
+  be used", "2 folders cannot be used" or "No git repositories found" in
+  the warning colour, and opening the box shows the details.
+- The arrow is a button named "Show repos" or "Hide repos", with
+  `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
+- Open or collapsed is one choice for the whole app, not one per project,
+  like the pane widths ([[terminal-pane]]): the main process keeps it in
+  `layout.json` ([[data-on-disk]]), and with nothing saved the box is
+  collapsed.
+- It stays in place while the list scrolls under it. In a narrow pane a
+  long path is cut at the start, so the project's own folder stays in
+  sight, with the full path on hover, and the repos wrap onto more lines.
+  The box takes at most 40% of the pane's height and scrolls on its own past
+  that, so a project with many repos leaves room for the list.
+- With no project added, it says how to add one: "Add a project folder with
+  + to get started."
+
 **The tab order** is the order of `projects` in `projects.json`. The main
 process keeps it and changes it on `projects.move`, with the project's id and
 its new place. The window draws the order it gets back and holds none of its
@@ -94,7 +126,11 @@ own.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-12 (#126): the project box starts collapsed, and open or collapsed
+  is one choice for the whole app, kept by the main process. In a project
+  with several repos the open box took much of the list's height, for
+  something you rarely look at. Ruled out: the box always open, and a choice
+  per project.
 
 ## Gotchas
 

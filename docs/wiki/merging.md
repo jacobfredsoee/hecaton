@@ -1,7 +1,7 @@
 ---
 title: Merging
 summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up, the watch on the default branch and the red mark, and the issue list fetched again.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -88,7 +88,8 @@ writes `cleaned` and marks the team done. Then:
 - **The issue list is fetched again** right after a merge (#117), once the
   team is cleaned up, and when the repo turns red or clears. A project in the
   background with a running or queued team has its list fetched once a
-  minute, so its Blockers gate and auto-merge do not wait until you open it.
+  minute, so its Blockers gate and auto-merge do not wait until you open it
+  ([[issue-list-fetch]]).
 - **An issue still open five minutes after its pull request was merged** is
   flagged on its row: "Its pull request was merged, but the issue is still
   open." GitHub closes the issue that "Closes #N" names a little after the

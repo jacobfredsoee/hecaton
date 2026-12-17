@@ -1,5 +1,5 @@
 // Reads the rate limit snapshots the status line command writes and keeps
-// the usage bars up to date (design section 16). The limits belong to the
+// the usage bars up to date (docs/wiki/usage-bar.md). The limits belong to the
 // account, so the newest snapshot from any session wins.
 
 import { watch, type FSWatcher } from 'node:fs'

@@ -1,4 +1,4 @@
-// What runs in each project, for its tab: design section 16 (#82).
+// What runs in each project, for its tab: docs/wiki/agents-pane.md (#82).
 
 /**
  * none: nothing runs. waiting: something runs, but every agent waits (for

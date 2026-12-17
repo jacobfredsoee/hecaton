@@ -1,7 +1,7 @@
 ---
 title: The reconciler
 summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, how a team's run reads its log, and the clean-up after a merge.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -164,9 +164,8 @@ not loaded. When a step fails, such as a main checkout that cannot be
 switched, the team shows "Cleaning up after the merge failed: `<why>` Fix
 it, and the app tries again.", which needs you, and the next run tries
 again. A done team is listed under Done in the agents pane, a group that
-starts collapsed ([`docs/design.md`](../design.md#16-the-window), section
-16), with its stopped sessions. Its last status file is written, and the
-issue list is fetched again ([[merging]]).
+starts collapsed ([[agents-pane]]), with its stopped sessions. Its last
+status file is written, and the issue list is fetched again ([[merging]]).
 
 ## Decisions
 

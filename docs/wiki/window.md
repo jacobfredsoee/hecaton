@@ -1,7 +1,7 @@
 ---
 title: The window
 summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, and the status bar with the app's version.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -46,9 +46,11 @@ Hecaton has one window. From top to bottom it holds:
  Hecaton 1.1.12
 ```
 
-The panes, the badges, the issue view, the terminal pane, the issue list
-around it and the usage bars are in section 16 of
-[`docs/design.md`](../design.md#16-the-window) until #275 moves them. The
+The panes are on their own pages: the agents on [[agents-pane]], with their
+[[badges]]; the terminal and the strip under it on [[terminal-pane]], with
+the panes' widths; the selected issue on [[issue-view]]; the issue list on
+[[issue-list]], under the project box of [[projects-and-repos]]. The usage
+bars are on [[usage-bar]], and what needs you on [[notifications]]. The
 emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], the
 colours and light mode on [[colours-and-themes]], and the label pills'
 colours on [[label-colours]].
@@ -102,10 +104,8 @@ colours on [[label-colours]].
   the strip's right end. **Settings** is there only while a project is
   selected.
 
-When a tab shows its ring is in section 16 of
-[`docs/design.md`](../design.md#16-the-window) ("What runs where"), and
-what needs you in [section 17](../design.md#17-notifications), until #275
-moves them.
+When a tab shows its ring is on [[agents-pane]], and the count of what
+needs you on [[notifications]].
 
 **The status bar (#142).** Along the bottom, the app's name and version,
 "Hecaton 1.1.12", so you can tell which build you are running. A build of

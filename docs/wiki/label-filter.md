@@ -1,7 +1,7 @@
 ---
 title: Label filter
 summary: How the Filter control narrows a project's issue list by label, which groups it never touches, where the filter is kept, and how it differs from the labels a project hides.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -44,7 +44,7 @@ issue.
   at a time with `issues.setLabel`, or `issues.clearFilter` for **Clear**.
   The filter holds at most 100 labels.
 - A selected issue stays shown in the issue view whatever the filter says:
-  `issues.get` reads the list before the filter ([[issue-list]]).
+  `issues.get` reads the list before the filter ([[issue-view]]).
 - `hiddenLabels` ([[project-settings]]) comes first: issues it hides never
   reach the list, and their labels are not counted or offered.
 - Label names are text from GitHub. They are shown as text and never reach a

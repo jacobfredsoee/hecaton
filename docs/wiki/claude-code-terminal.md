@@ -1,7 +1,7 @@
 ---
 title: Claude Code in a terminal
 summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -13,8 +13,7 @@ running `claude attach <id>` for a background session, or the interactive
 by hand about Claude Code in those terminals. The terminals' light theme,
 and what to do about Claude Code's own colours in light mode, are on
 [[colours-and-themes]]. How the terminal pane works, and what the app does
-about Shift+Enter, is in [`docs/design.md`](../design.md#16-the-window),
-section 16, until #275 moves it.
+about Shift+Enter, is on [[terminal-pane]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -61,7 +60,7 @@ stopped and removed:
   2026-12-16, #327)
 
 So the terminal pane's scrollbar only matters for output outside the alternate
-screen (design section 16).
+screen ([[terminal-pane]]).
 
 **Typing into a background session**
 

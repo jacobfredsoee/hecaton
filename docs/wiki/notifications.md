@@ -1,0 +1,151 @@
+---
+title: Notifications
+summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
+updated: 2026-12-17
+---
+
+## What it does
+
+When something needs you, the app shows a system notification, counts it on
+the Dock icon and on its project's tab, and marks the agent it is about with
+"!". Clicking the notification brings the app forward on that agent's
+terminal. Each thing that needs you is one item: it is notified once, when
+it appears, and stays counted until it is resolved.
+
+What needs you is worked out across all projects, by a pure function, from
+the same agents views the window gets ([[agents-pane]]), so a project you
+are not looking at still tells you. Most items come from where a team stands
+([[badges]]).
+
+## Where the code is
+
+- `src/main/notifications/needs.ts`: `listNeeds`, every item from every
+  project's agents view; `workSession`, the agent an item about a whole team
+  opens; `newNeeds`, the items not open before.
+- `src/main/notifications/service.ts`: `NeedsService`, which notifies the new
+  items and sets the Dock badge, through the `Notifier` interface.
+  `src/main/platform/notifier.ts`: `electronNotifier`, the real one.
+- `src/main/index.ts`: `updateBadges`, which looks again, and the
+  `NeedsService` with its `onOpen` for a click.
+- `src/shared/notifications.ts`: `NeedKind`, `NeedItem` and `NeedsView`.
+- The window: `useNeeds.ts`; `App.tsx`, which counts the items per project
+  and opens a clicked one; the count (`.needs-count`) in `ProjectTabs.tsx`;
+  the mark, `NeedsMark` in `AgentsPane.tsx`.
+- IPC: `needs.list`, and the events `needs.changed` and `needs.open`.
+- Tests: `needs.test.ts` and `service.test.ts` in `src/main/notifications/`;
+  end to end, `needs.spec.ts`, `questions.spec.ts`, `approved.spec.ts`,
+  `stuck.spec.ts`, `taskmaster.spec.ts` and `clarify.spec.ts`, which keep the
+  notifications off your screen ([[recording-notifications]]).
+
+## How it works
+
+**What needs you.** An item about a team has the issue's number and title
+in its title, such as "#12 Mirror figure: Worker asks".
+
+| Item | On | Title after the issue |
+| --- | --- | --- |
+| A team agent reported `needs-you` and its question is with you | that agent | "Worker asks", with the question |
+| A team agent on a permission prompt | that agent | "Worker is waiting on a permission prompt" |
+| A team agent failed | that agent | "Worker failed", with the reason |
+| A team agent's session is gone, once the session list has loaded ([[agent-session-state]]) | that agent | "the worker session is gone" |
+| At the round limit ([[round-limit]]) | the worker | "round limit reached" |
+| At the checks limit ([[fixes-and-conflicts]]) | the worker | "checks keep failing" |
+| A hand-off or a planning round waits for a stopped session ([[hand-offs]]) | the stopped agent | "a hand-off is waiting" |
+| The review token file is missing ([[approval]]), or a step could not start: the build step, the review, the after step or a planning round, tried again each minute ([[team-agent-starts]]) | the worker | "needs you" |
+| The taskmaster stays silent at its decision for five minutes, `lead-silent` (#212, [[led-teams]]) | the taskmaster | "needs you" |
+| Stuck ([[stuck]]) | the worker | "stuck", with "Nobody is acting on it. <Gate>: <reason>" |
+| Ready to merge (#89, below) | the worker | "ready to merge" |
+| Its clean-up after the merge failed ([[reconciler]]) | the worker | "needs you" |
+| A queued team could not start when its turn came (#100), or a team waiting for its blockers left the queue because one has no team working on it any more (#117) ([[queue]]) | no agent | "could not start from the queue", with the reason |
+
+Two more are not about one team. One of your chats, talks or role agents on
+a permission prompt is an item on it, "<Project>: Chat 1 is waiting on a
+permission prompt". A stuck team whose first closed gate is Main healthy is
+one item for the project per repo and run, on no agent, however many teams
+it holds back: "<Project>: <repo> cannot merge", with the teams it holds.
+That gate is closed while the latest run on the default branch failed,
+still runs, or could not be read ([[merge-gates]]). A team counts as stuck
+on it after five minutes with nobody acting, or after 30,
+`STUCK_IN_PROGRESS_MS`, while the run still runs ([[stuck]]).
+
+- **Ready to merge** is a team that is approved, or has no review step
+  (#198), with every gate the project has on open, and auto-merge off, not
+  offered or held back, so it waits for your click on Merge ([[badges]]).
+  It says "PR #12 is approved and every merge gate is open. Press Merge to
+  merge it.", or for a team with no review step "Nobody reviews PR #12, and
+  every merge gate is open. Press Merge to merge it." A new push ends it;
+  ready again later, it is a new item.
+- **A planning round** at the round limit (#207) is not the round limit: no
+  round-limit item, and it needs you only when its planner asks, as any
+  agent's question.
+- **A planner in a team that clarifies its issue** (#206): its question is
+  "#12 Title: Planner asks", with the count on the tab and its mark, and the
+  app types nothing into it ([[teams]]).
+- **A failed agent of a led team** needs you as before, and its taskmaster
+  is woken too. A failed or gone taskmaster still needs you after the
+  before step is settled, though its team goes on ([[led-teams]]).
+- **A done team** needs nothing more. A pull request that GitHub has not
+  confirmed yet is not listed: the app checks it again by itself.
+
+**A question in a led team (#213)** raises nothing while it is with the
+taskmaster, or with a librarian it asked (#220). It is an item only once it
+comes to you ([[question-wait]]), one per question, on the agent that asked,
+whose terminal a click opens:
+
+- Passed on: "#12 Mirror figure: Worker asks, passed on by the taskmaster",
+  with the question and under it "Taskmaster: <its note>". The taskmaster
+  that passed it on has no item of its own.
+- After the wait: "#12 Mirror figure: Worker asks", with the question and
+  under it "The taskmaster did not answer.", or "The librarian did not
+  answer." for one a librarian kept.
+- When the taskmaster cannot act: as any question.
+
+**Once, when it appears.** Each item has a key, and `newNeeds` says which
+are new: each is notified once, when it appears, and stays open with no new
+notification until it is resolved. If the same thing happens again later,
+that is a new item, and so is a second question from the same agent. A
+question's item is keyed by when it was asked, not by its text, so one that
+comes to you later is notified once ([[questions]]). A stuck team's key
+holds its gate, so stuck again on another gate is a new item.
+
+**The counts.** The Dock badge is the number of open items; it is set only
+when that changes. Each project's tab shows its own count, a red pill
+named "2 need you" ([[window]]), and each agent that needs you has a mark,
+"!", named "Needs you".
+
+**A click** brings the window forward, selects the item's project and shows
+the item's agent there ([[issue-view]]). An item about a team as a whole,
+such as a stuck team, a round limit or a team ready to merge, opens its
+agent at build, the worker, also when a taskmaster or a planner is listed
+above it (#211): `workSession` finds it by its step, and falls back to the
+team's first agent. A silent taskmaster's item (#212) opens the
+taskmaster's terminal instead: you talk to it. An item on no agent only
+selects its project.
+
+**When it is worked out.** In the main process, every five seconds and
+whenever sessions or reports change (`updateBadges`, which works out what
+runs in each project too, [[agents-pane]]). `listNeeds` is pure: every
+project's agents view in, the items out.
+
+## Decisions
+
+- 2026-12-15 (#211): an item about a team as a whole opens its agent at
+  build, found by step (`workSession`), since the first agent listed is now
+  the taskmaster, or a planner brought in at the round limit. Team agents in
+  the window's view carry their `step` for this. Ruled out: the first agent
+  listed, which would have opened the taskmaster's terminal.
+
+## Gotchas
+
+- A question or a failure is not notified while the agent's session is
+  busy, since a busy session is "working" whatever it reported
+  ([[badges]]). A test sets the session idle before it expects the item.
+- Every open item is notified again when the app starts: `NeedsService`
+  starts with no items and keeps none on disk.
+- A system notification is shown only where Electron supports one, and the
+  Dock badge works on macOS and some Linux desktops and does nothing
+  elsewhere.
+
+## Known debt
+
+Nothing yet.

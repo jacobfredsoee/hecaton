@@ -136,7 +136,7 @@ export function trustStartLabel(waiting: {
 import type { Approver } from './approval'
 import type { MergeView, PairAttention, PairDescription, PairStatus } from './pairs'
 
-/** A pair's agents, grouped under its issue (design section 16). */
+/** A pair's agents, grouped under its issue (docs/wiki/agents-pane.md). */
 export interface PairAgentsView {
   pairId: string
   issueKey: string

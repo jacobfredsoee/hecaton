@@ -1,7 +1,7 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
-updated: 2026-12-16
+summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -41,10 +41,21 @@ topic moves to the page of its topic with the part that writes it, with its
 Known debt, and leaves a line that links it: #270 moved "When a fix is due"
 off [[hand-offs]] onto [[fixes-and-conflicts]], #272 the layout of a
 brief and the agent bar's brief off [[roles]] onto [[briefs]], with three
-entries of Known debt, and #274 the agent bar's choices off
-[[project-settings]] onto [[agent-bar]]. Either way, the part that writes a
+entries of Known debt, #274 the agent bar's choices off
+[[project-settings]] onto [[agent-bar]], and #275 selecting an issue off
+[[issue-list]] onto [[issue-view]]. Either way, the part that writes a
 page takes the entries waiting for it on [[waiting-decisions]] (below), and
 the links to a fact that moved follow it ([[repointing-citations]]).
+
+**A row of the map on a page of another topic.** A whole row is placed by
+its topic as a paragraph is (#265's and #268's decisions, below): when the
+map names one page and another already holds the row's topic and its code,
+the row goes there and the map row says so. #275 put the project box, which
+the map gave [[issue-list]], on [[projects-and-repos]], which held
+`ProjectBox.tsx`. A row whose topic is the map's page stays there, also when
+it shows somewhere else: #275 kept "What runs where" (#82), the ring on a
+project's tab, on [[agents-pane]], since it is worked out from the agents
+views, and [[window]] links it.
 
 **A page split off another.** When a page the map names would pass 200 lines,
 the part splits it by topic, as #221's rules say, and the dated decisions
@@ -53,7 +64,8 @@ about the text that moves go with it, so each has one place: #269 split
 nine of its decisions; #271 [[request-command]] off [[requests]], and
 [[chat-names]] off [[chats-and-talks]] with its two decisions; #272
 [[role-files]] off [[roles]], and [[brief-values]] off [[briefs]]; #274
-[[label-colours]] off [[colours-and-themes]], with its decision. The links
+[[label-colours]] off [[colours-and-themes]], with its decision; #275
+[[issue-list-fetch]] off [[issue-list]], with its decision. The links
 on other pages to what moved follow it too ([[repointing-citations]]). A
 page already past 200 lines that a part only cites, with no line added, is
 left as it is (#270), and whoever next adds to it trims or splits it first:
@@ -140,7 +152,8 @@ that page's Decisions as it stands, and takes it off the list.
 
 ## Known debt
 
-- 2026-12-16 (#353): [[issue-list]] (204 lines), [[team-agent-starts]]
-  (205) and [[merge-gates]] (206) are past 200 lines. Whoever next adds to
-  one splits it first (above). [[project-settings]] was 210 until #274
-  moved the agent bar's choices off it.
+- 2026-12-16 (#353): [[team-agent-starts]] (205 lines) and [[merge-gates]]
+  (206) are past 200 lines. Whoever next adds to one splits it first
+  (above). [[project-settings]] was 210 until #274 moved the agent bar's
+  choices off it, and [[issue-list]] 204 until #275 moved selecting an issue
+  and split the fetch off it.
