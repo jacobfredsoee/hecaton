@@ -47,8 +47,9 @@ prints one short line.
 
 **The newest wins.** The limits belong to the account, so the newest
 snapshot from any session wins, the newest with at least one window in it.
-`UsageService` watches the usage folder and reads it again every 15 seconds,
-and deletes snapshots older than eight days. Snapshots outlive a restart, so
+`UsageService` watches the usage folder with `watchFolder`
+([[watching-a-folder]]): it reads it 200 ms after a change and every 15
+seconds in case the file system gives no notice, and deletes snapshots older than eight days. Snapshots outlive a restart, so
 the bars show at once.
 
 **What the bars show.** The pure `usageView` turns the newest snapshot and

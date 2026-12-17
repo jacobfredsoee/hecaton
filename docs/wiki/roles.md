@@ -41,7 +41,9 @@ on [[skills]].
 watches your roles folder.
 
 - A change there loads both folders again 100 ms later, so a save is read
-  once. They are also loaded every 5 seconds, whatever changed. The
+  once, through `watchFolder` ([[watching-a-folder]]). They are also loaded
+  every 5 seconds, whatever changed, and a watcher that fails leaves that
+  to do the work. The
   built-in folder is not watched, so that is the only reload that reads it.
 - `onChange` is called only when a load gives different roles from the last.
   A role file added, changed or removed then reaches every project's agent

@@ -42,6 +42,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[badges]]: what a team agent's badge and the strip's words say: the session first and the last report second, once approved, with no review step, while the after step holds the merge, the taskmaster's, and a question with the taskmaster.
 - [[terminal-pane]]: the middle of the window: the terminal or a stopped agent's Restart, the strip under a team's terminal with its questions and timeline, the panes' widths, a hidden terminal kept in the page and shown again, and Shift+Enter.
 - [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, and what is selected in the middle of each project.
+- [[watching-a-folder]]: the one helper that reads a folder again after a change and on a poll, the two safeguards it always has, and the three services that use it.
 - [[usage-bar]]: the bars of the subscription's session and weekly limits, from the status line's snapshots, and what they show when figures are missing, old or reset.
 - [[notifications]]: what needs you across all projects, every item with its agent and title, a led team's questions, one notification per item, the counts and marks, and what a click opens.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.

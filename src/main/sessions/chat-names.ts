@@ -5,11 +5,11 @@
 // the agent service, which keeps them in `agents/<project>.json` next to the
 // name you give a chat. A name from Rename always wins.
 
-import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chatName } from '../../shared/agents'
 import { ensurePrivateDir } from '../platform/files'
+import { watchFolder } from '../platform/watch'
 
 /** A chat's key: 32 hex characters. Its name file is `<key>.json`. */
 export const CHAT_KEY = /^[0-9a-f]{32}$/
@@ -75,9 +75,7 @@ export interface ChatNameWatcherOptions {
  * the file system gives no notice. Reads never overlap.
  */
 export class ChatNameWatcher {
-  private watcher: FSWatcher | undefined
-  private timer: ReturnType<typeof setInterval> | undefined
-  private pending: ReturnType<typeof setTimeout> | undefined
+  private stopWatching: (() => void) | undefined
   private reading: Promise<void> | null = null
   private again = false
   private stopped = false
@@ -86,25 +84,17 @@ export class ChatNameWatcher {
 
   async start(): Promise<void> {
     await ensurePrivateDir(this.options.dir)
-    this.timer = setInterval(() => void this.read(), this.options.pollMs ?? 10_000)
-    try {
-      // A new name shows at once; the poll above is the fallback.
-      this.watcher = watch(this.options.dir, () => {
-        clearTimeout(this.pending)
-        this.pending = setTimeout(() => void this.read(), 100)
-      })
-      this.watcher.on('error', () => {})
-    } catch {
-      // Polling alone will do.
-    }
+    // A new name shows at once; the poll is the fallback.
+    this.stopWatching = watchFolder(this.options.dir, () => void this.read(), {
+      debounceMs: 100,
+      pollMs: this.options.pollMs ?? 10_000
+    })
     await this.read()
   }
 
   stop(): void {
     this.stopped = true
-    clearInterval(this.timer)
-    clearTimeout(this.pending)
-    this.watcher?.close()
+    this.stopWatching?.()
   }
 
   /** Reads the names now, or once more after the read that runs. */

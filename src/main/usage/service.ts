@@ -2,11 +2,11 @@
 // the usage bars up to date (docs/wiki/usage-bar.md). The limits belong to the
 // account, so the newest snapshot from any session wins.
 
-import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { UsageView } from '../../shared/usage'
 import { ensurePrivateDir } from '../platform/files'
+import { watchFolder } from '../platform/watch'
 import { newestSnapshot, usageView, type UsageSnapshot } from './view'
 
 /** Snapshots older than this are deleted: a week's window has reset by then. */
@@ -28,9 +28,7 @@ export class UsageService {
   private models = new Map<string, RunningModel>()
   /** The effort each session is running at, by its session id, from its newest snapshot (#103). */
   private efforts = new Map<string, string>()
-  private timer: ReturnType<typeof setInterval> | undefined
-  private watcher: FSWatcher | undefined
-  private pending: ReturnType<typeof setTimeout> | undefined
+  private stopWatching: (() => void) | undefined
 
   constructor(private readonly options: UsageServiceOptions) {}
 
@@ -50,23 +48,16 @@ export class UsageService {
 
   async start(): Promise<void> {
     await ensurePrivateDir(this.options.dir)
-    this.timer = setInterval(() => void this.refresh(), this.options.pollMs ?? 15_000)
-    try {
-      // A new snapshot is shown at once; the poll above is the fallback.
-      this.watcher = watch(this.options.dir, () => {
-        clearTimeout(this.pending)
-        this.pending = setTimeout(() => void this.refresh(), 200)
-      })
-    } catch {
-      // Polling alone will do.
-    }
+    // A new snapshot is shown at once; the poll is the fallback.
+    this.stopWatching = watchFolder(this.options.dir, () => void this.refresh(), {
+      debounceMs: 200,
+      pollMs: this.options.pollMs ?? 15_000
+    })
     await this.refresh()
   }
 
   stop(): void {
-    clearInterval(this.timer)
-    clearTimeout(this.pending)
-    this.watcher?.close()
+    this.stopWatching?.()
   }
 
   async refresh(): Promise<void> {
