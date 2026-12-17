@@ -101,9 +101,9 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   whose code the tests check, such as `forge`, `roles` or `ui`, `e2e` for
   specs in `e2e/` (#61, #316), or `test` for a helper in `test/helpers/` that
   the tests of several modules use (#419).
-- The helpers tests share, the builders that stay in their test file, and
-  how a test reads a shipped skill or one step of a brief are in
-  [[test-helpers]].
+- The helpers tests share and the builders that stay in their test file
+  are in [[test-helpers]], and how a test reads a shipped skill or one step
+  of a brief in [[skill-and-brief-tests]].
 
 ## Decisions
 
