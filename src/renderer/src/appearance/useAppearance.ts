@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import type { Appearance, AppearanceView } from '../../../shared/appearance'
+import { useMainView } from '../useMainView'
 
 export interface AppearanceChoice {
   /** As the main process last sent it. Null until it has answered. */
@@ -13,21 +14,7 @@ export interface AppearanceChoice {
  * View > Appearance arrives here too, so the switch and the menu agree.
  */
 export function useAppearance(): AppearanceChoice {
-  const [view, setView] = useState<AppearanceView | null>(null)
-
-  useEffect(() => {
-    let current = true
-    const unsubscribe = window.hecaton.subscribe('appearance.changed', (next) => {
-      if (current) setView(next)
-    })
-    void window.hecaton.request('appearance.get').then((result) => {
-      if (current && result.ok) setView(result.value)
-    })
-    return () => {
-      current = false
-      unsubscribe()
-    }
-  }, [])
+  const view = useMainView('appearance.changed', 'appearance.get')
 
   const choose = useCallback((appearance: Appearance): void => {
     // The main process says the choice with `appearance.changed` before it is
