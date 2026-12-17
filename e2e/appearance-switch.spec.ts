@@ -2,7 +2,14 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempFolder } from '../test/helpers/git'
-import { chooseInMenu, computedColour, variable } from './colours'
+import {
+  APPEARANCE_CHOICES,
+  chooseInMenu,
+  computedColour,
+  menuState,
+  variable,
+  type AppearanceChoice
+} from './colours'
 import { launchApp } from './launch'
 import { agentBar, boxOf, keepAwakeToggle } from './pair-setup'
 
@@ -11,25 +18,11 @@ import { agentBar, boxOf, keepAwakeToggle } from './pair-setup'
 // CI runs on Linux, where Keep awake is hidden, so these tests say whether it
 // is available with HECATON_E2E_KEEP_AWAKE.
 
-const CHOICES = ['system', 'light', 'dark'] as const
-type Choice = (typeof CHOICES)[number]
-
 const DARK_BG = '#16181d'
 const LIGHT_BG = '#ffffff'
 
 function switchOf(page: Page): Locator {
   return agentBar(page).getByRole('slider', { name: 'Appearance' })
-}
-
-/** The choices that are checked in View > Appearance, and what `nativeTheme` was given. */
-function menuState(app: ElectronApplication): Promise<{ checked: string[]; themeSource: string }> {
-  return app.evaluate(({ Menu, nativeTheme }, choices) => {
-    const menu = Menu.getApplicationMenu()
-    return {
-      checked: choices.filter((choice) => menu?.getMenuItemById(`appearance-${choice}`)?.checked),
-      themeSource: nativeTheme.themeSource
-    }
-  }, CHOICES)
 }
 
 /** The window's `--bg` for System: what the computer the test runs on is set to. */
@@ -60,10 +53,10 @@ async function knobAt(slider: Locator): Promise<number> {
   return (knob.x + knob.width / 2 - track.x) / track.width
 }
 
-const LABELS: Record<Choice, string> = { light: 'Light', system: 'System', dark: 'Dark' }
-const POSITION: Record<Choice, number> = { light: 0, system: 1, dark: 2 }
+const LABELS: Record<AppearanceChoice, string> = { light: 'Light', system: 'System', dark: 'Dark' }
+const POSITION: Record<AppearanceChoice, number> = { light: 0, system: 1, dark: 2 }
 /** The icon at each place on the track: a sun, a computer (#171) and a moon. */
-const ICON: Record<Choice, string> = {
+const ICON: Record<AppearanceChoice, string> = {
   light: '.appearance-sun',
   system: '.appearance-system',
   dark: '.appearance-moon'
@@ -84,7 +77,7 @@ function centreY(box: { y: number; height: number }): number {
  * that this icon is drawn on it in `--bg` while the other two are drawn on
  * the track in `--text-muted`.
  */
-async function expectKnobOn(page: Page, slider: Locator, choice: Choice): Promise<void> {
+async function expectKnobOn(page: Page, slider: Locator, choice: AppearanceChoice): Promise<void> {
   // The knob slides to its place: on the sun, the computer or the moon.
   const at = { light: 0.12, system: 0.5, dark: 0.88 }[choice]
   await expect.poll(() => knobAt(slider)).toBeCloseTo(at, 1)
@@ -99,7 +92,7 @@ async function expectKnobOn(page: Page, slider: Locator, choice: Choice): Promis
   await expect(knob).toHaveCSS('background-color', await computedColour(page, '--text'))
   const onKnob = await computedColour(page, '--bg')
   const onTrack = await computedColour(page, '--text-muted')
-  for (const place of CHOICES) {
+  for (const place of APPEARANCE_CHOICES) {
     await expect(slider.locator(ICON[place]), place).toHaveCSS(
       'color',
       place === choice ? onKnob : onTrack
@@ -115,7 +108,7 @@ async function expectChosen(
   app: ElectronApplication,
   page: Page,
   userDataDir: string,
-  choice: Choice,
+  choice: AppearanceChoice,
   bg: string
 ): Promise<void> {
   const slider = switchOf(page)

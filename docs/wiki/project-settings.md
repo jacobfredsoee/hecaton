@@ -1,7 +1,7 @@
 ---
 title: Project settings
 summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part and the wiki folder.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -36,7 +36,9 @@ reconciler's next run ([[merge-gates]]).
   `agentChoices`, and whose `saveRoleSwitchesOnce` saves the role switches
   of the projects added before #326.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
-  dialog sends before anything is saved.
+  dialog sends before anything is saved. It takes `ProjectSettings`, as both
+  its callers in `src/main/ipc/handlers.ts` give it: saved settings parsed by
+  `settingsSchema`, and the window's parsed by `settingsArg`.
 - `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
   `roleOnByDefault`, `withSwitchesBefore326`, `barRoles` and `ALWAYS_ON`.
 - `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
@@ -167,6 +169,16 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   and the librarian would start a wiki in a repo that had none. Ruled out: a
   test variable for a new project's role switches under `HECATON_E2E`, as
   the app would then behave differently under test in exactly what changed.
+- 2026-12-17 (#372): `checkSettings` takes `ProjectSettings`, not looser
+  input, and checks only what can fail in the app: the defaults for a field a
+  project saved before #195, #196, #197 or #214 lacks, the merge method and
+  the effort levels are the two schemas' work, once per entry point, and
+  `checkSettings` copies the efforts and passes the gates on as given. A
+  gate left out is on by the schemas' `.prefault({})` and each gate's
+  `.default(true)`, and `handlers.test.ts` tests that, where it can happen.
+  Ruled out: keeping the looser `SettingsInput` and its fallbacks, which only
+  `settings.test.ts` reached, so a reader had to work out which branches were
+  real.
 
 ## Gotchas
 
@@ -182,6 +194,13 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Known debt
 
+- 2026-12-17 (#437): the doc comment of `checkSettings` in
+  `src/main/projects/settings.ts` says "Checks settings as the window sent
+  them", but `projects.getSettings` also calls it on saved settings, for the
+  warnings.
+- 2026-12-17 (#437): the comment before the efforts loop in `checkSettings`,
+  "The levels are an enum by now (#103)", could name the two schemas that
+  check them.
 - 2026-12-16 (#348): a project added in a session whose role library had no
   built-in role, which leaves `roleSwitchesSaved` false, gets the old
   defaults written on the next load, not the full suite. That needs the

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { flagValue } from '../test/helpers/fakes'
+import { computedColour } from './colours'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -10,8 +11,7 @@ import {
   modelArrow,
   newChat,
   openSettings,
-  setup,
-  variableColour
+  setup
 } from './pair-setup'
 
 // #103: the effort an agent runs at, and restarting it at another one.
@@ -47,8 +47,8 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     // #179: the Effort field looks like the Model field above it. A chosen
     // level is normal text, the default is muted as the Model field's
     // placeholder is, and the two have the same inset and arrow.
-    const muted = await variableColour(page, '--text-muted')
-    const normal = await variableColour(page, '--text')
+    const muted = await computedColour(page, '--text-muted')
+    const normal = await computedColour(page, '--text')
     await expect(effort).toHaveCSS('color', normal)
     await effort.selectOption('')
     await expect(effort).toHaveCSS('color', muted)

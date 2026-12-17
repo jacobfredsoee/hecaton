@@ -5,6 +5,7 @@ import { AGENT_TYPES, ROLE_CHOICE_EMPTY, ROLE_STARTS_ON } from '../src/shared/ag
 import { EMBLEMS } from '../src/shared/emblems'
 import { createFakeScenario, flagValue } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
+import { computedColour } from './colours'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -23,8 +24,7 @@ import {
   terminalText,
   textEdges,
   textOverflow,
-  typeLine,
-  variableColour
+  typeLine
 } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
@@ -125,8 +125,8 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(icon).toBeDisabled()
     await expect(model).toBeDisabled()
     await expect(effort).toBeDisabled()
-    const muted = await variableColour(page, '--text-muted')
-    const normal = await variableColour(page, '--text')
+    const muted = await computedColour(page, '--text-muted')
+    const normal = await computedColour(page, '--text')
     await expect(effort).toHaveCSS('color', muted)
     // #154: the tooltip says what it starts.
     await expect(icon).toHaveAttribute(

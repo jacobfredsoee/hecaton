@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { ALL_GATES_ON, type ProjectSettings } from '../../shared/projects'
-import { checkSettings, checkTokenFile, type FileCheck, type SettingsInput } from './settings'
+import { checkSettings, checkTokenFile, type FileCheck } from './settings'
 
 const DEFAULTS: ProjectSettings = {
   pairsAtOnce: 1,
@@ -49,12 +49,6 @@ describe('checkSettings', () => {
   it.each([0, 11, 2.5])('refuses %s review rounds', (maxRounds) => {
     expect(errors({ maxRounds })).toEqual({
       maxRounds: 'Maximum review rounds must be a whole number from 1 to 10.'
-    })
-  })
-
-  it('refuses an unknown merge method', () => {
-    expect(errors({ mergeMethod: 'fast-forward' as ProjectSettings['mergeMethod'] })).toEqual({
-      mergeMethod: 'Choose squash, merge or rebase.'
     })
   })
 
@@ -147,16 +141,6 @@ describe('checkSettings', () => {
       })
     })
 
-    it('reads no switches as every role at its default', () => {
-      const saved: SettingsInput = { ...DEFAULTS }
-      delete saved.rolesOn
-      expect(checkSettings(saved, privateFile, locked)).toEqual({
-        ok: true,
-        warnings: {},
-        settings: DEFAULTS
-      })
-    })
-
     it('refuses to switch a locked role off, with the reason, and saves nothing', () => {
       expect(
         checkSettings(
@@ -204,20 +188,6 @@ describe('checkSettings', () => {
         settings: { ...DEFAULTS, gates }
       })
     })
-
-    it('reads no switches as every gate on, and a gate left out as on', () => {
-      const saved: SettingsInput = { ...DEFAULTS }
-      delete saved.gates
-      expect(checkSettings(saved, privateFile)).toEqual({
-        ok: true,
-        warnings: {},
-        settings: DEFAULTS
-      })
-      expect(checkSettings({ ...DEFAULTS, gates: { checks: false } }, privateFile)).toMatchObject({
-        ok: true,
-        settings: { gates: { approved: true, checks: false, blockers: true, mainHealthy: true } }
-      })
-    })
   })
 })
 
@@ -256,16 +226,6 @@ describe('checkSettings: the wiki folder (#214)', () => {
         settings: { wikiFolder: 'docs/wiki' }
       })
     }
-  })
-
-  it('reads settings sent without it as the default', () => {
-    const saved: SettingsInput = { ...DEFAULTS }
-    delete saved.wikiFolder
-    expect(checkSettings(saved, privateFile)).toEqual({
-      ok: true,
-      warnings: {},
-      settings: DEFAULTS
-    })
   })
 })
 
@@ -315,16 +275,6 @@ describe('checkSettings: more skills per role (#196)', () => {
         privateFile
       )
     ).toMatchObject({ ok: true, settings: { roleSkills: { researcher: ['tdd'] } } })
-  })
-
-  it('reads no more skills, from a project saved before, as none', () => {
-    const saved: SettingsInput = { ...DEFAULTS }
-    delete saved.roleSkills
-    expect(checkSettings(saved, privateFile)).toEqual({
-      ok: true,
-      warnings: {},
-      settings: DEFAULTS
-    })
   })
 
   it.each(['ui components', '-dash', 'tick`', 'a\nb', 'é'])(
@@ -422,30 +372,13 @@ describe('checkTokenFile', () => {
   describe('the effort per role (#103)', () => {
     const files = privateFile
 
-    it('keeps an effort per role and leaves out a role left at Default', () => {
-      const check = checkSettings(
-        { ...DEFAULTS, roleEfforts: { reviewer: 'high', worker: ' low ', planner: '' } },
-        files
-      )
-      expect(check).toMatchObject({
+    it('keeps an effort per role', () => {
+      const roleEfforts = { reviewer: 'high', worker: 'low' } as const
+      expect(checkSettings({ ...DEFAULTS, roleEfforts }, files)).toMatchObject({
         ok: true,
-        settings: { roleEfforts: { reviewer: 'high', worker: 'low' } }
+        settings: { roleEfforts }
       })
     })
-
-    it.each(['huge', 'High', 'auto'])(
-      'refuses %s, as only the five levels are accepted',
-      (effort) => {
-        expect(
-          checkSettings({ ...DEFAULTS, roleEfforts: { worker: effort } }, files)
-        ).toMatchObject({
-          ok: false,
-          errors: {
-            roleEfforts: `"${effort}" is not an effort level. Use low, medium, high, xhigh or max.`
-          }
-        })
-      }
-    )
 
     it('refuses a role name that is not one', () => {
       expect(

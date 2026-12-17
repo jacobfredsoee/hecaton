@@ -3,8 +3,11 @@
 
 import type { ElectronApplication, Page } from '@playwright/test'
 
+/** The choices in View > Appearance. */
+export const APPEARANCE_CHOICES = ['system', 'light', 'dark'] as const
+
 /** A choice in View > Appearance. */
-export type AppearanceChoice = 'system' | 'light' | 'dark'
+export type AppearanceChoice = (typeof APPEARANCE_CHOICES)[number]
 
 // The window's globals, as types only: evaluate callbacks run inside the window.
 interface StyleWindow {
@@ -53,4 +56,17 @@ export async function chooseInMenu(
     if (!item) throw new Error(`No menu item ${id}`)
     item.click()
   }, `appearance-${choice}`)
+}
+
+/** The choices that are checked in View > Appearance, and what `nativeTheme` was given. */
+export function menuState(
+  app: ElectronApplication
+): Promise<{ checked: string[]; themeSource: string }> {
+  return app.evaluate(({ Menu, nativeTheme }, choices) => {
+    const menu = Menu.getApplicationMenu()
+    return {
+      checked: choices.filter((choice) => menu?.getMenuItemById(`appearance-${choice}`)?.checked),
+      themeSource: nativeTheme.themeSource
+    }
+  }, APPEARANCE_CHOICES)
 }
