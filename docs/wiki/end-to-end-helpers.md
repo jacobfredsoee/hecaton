@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -54,9 +54,14 @@ helpers, which the unit tests use too, are in `test/helpers/`
   [[fake-agents]]. And `REPORT`, the built report command, and `firstTeam`,
   which reads the selected project's id and its first team's record and
   reports as one of its agents: they are on [[first-team]] (#356).
-- `e2e/colours.ts`: the window's colours as tests read them (`variable`,
-  `computedColour`), and View > Appearance as tests choose it
-  (`chooseInMenu`).
+- `e2e/colours.ts`: the window's colours as tests read them: `variable`,
+  which reads a colour variable from the root, and `computedColour(page,
+  variable)`, which gives the colour a variable has on a probe `span`, as
+  the window writes it, and is the one colour probe in `e2e/` (#374). And
+  View > Appearance as tests use it: `APPEARANCE_CHOICES`, the type
+  `AppearanceChoice` made from it, `chooseInMenu(app, choice)` and
+  `menuState(app)`, which gives the checked choices and what `nativeTheme`
+  was given.
 
 ## How it works
 
@@ -119,6 +124,12 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `body`, `labels` or, for an issue of another repo, that repo's `url`. No
   spec writes the object out. `rules()` in `issue-view.spec.ts` stays its
   own, typed with `GhIssue`.
+- **A spec that needs a colour calls `computedColour`, and one that uses
+  View > Appearance calls the helpers of `colours.ts` (#374).** It writes no
+  probe of its own, and no `CHOICES` list, `choose` or `menuState`. A colour
+  that is not a window variable, such as `--emblem-cream`, is
+  `computedColour(page, '--emblem-cream')`: the variable name is the
+  argument, so no wrapper per prefix.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -139,10 +150,22 @@ helpers, which the unit tests use too, are in `test/helpers/`
   about twenty inline copies that find, type into, write to and open a
   terminal five helpers ([[end-to-end-terminal-helpers]]), and #370, which made seven
   `issue()` builders and four inline lists of issues one `ghIssue`, and
-  three mappings of label names one `ghLabels`.
+  three mappings of label names one `ghLabels`, and #374, which made three
+  copies of the colour probe one `computedColour` and three copies of the
+  Appearance choices and `menuState` one in `colours.ts`.
 
 ## Decisions
 
+- 2026-12-17 (#374): the colour probe is one `computedColour` in
+  `e2e/colours.ts`, and `AppearanceChoice` is derived from the exported
+  `APPEARANCE_CHOICES` tuple, so the list `menuState` walks and the type
+  cannot drift apart. `variableColour` (`pair-setup.ts`) and `paintColour`
+  (`keep-awake.spec.ts`) are gone, and `appearance-switch.spec.ts` takes its
+  choices from `colours.ts` too. `paintColour` was not kept as a wrapper:
+  `keep-awake.spec.ts` calls `computedColour(page, `--emblem-${paint}`)`.
+  Ruled out: a thin wrapper per prefix, which is a second name for the same
+  probe; and importing `AppearanceChoice` into `appearance.spec.ts`, which
+  has no use for the type once `choose` is gone.
 - 2026-12-17 (#371): `setup()` returns one `cleanup()` that removes the
   base folder and then the scenario, so the 60 calls in 35 specs write one
   line in their `finally`, not two, and a new thing `setup` makes is one
@@ -209,6 +232,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Known debt
 
+- 2026-12-17 (#439): the `StyleWindow` in `e2e/keep-awake.spec.ts` still
+  declares `color: string`, which only the removed `paintColour` read. Only
+  `borderTopColor` is used now. One unused type field, no runtime effect.
 - 2026-12-17 (#371): `setup()` in `e2e/flow.spec.ts` is its own function and
   still has its 5 callers remove `base` and `scenario` on two lines each. A
   `cleanup()` would work there too, but it is one file.
