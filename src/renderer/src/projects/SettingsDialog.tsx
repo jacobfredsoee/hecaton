@@ -5,6 +5,8 @@ import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput } from '../models/ModelInput'
 import {
   DEFAULT_WIKI_FOLDER,
+  MAX_ROUNDS_MAX,
+  PAIRS_AT_ONCE_MAX,
   type GateSwitches,
   type InvalidRoleFile,
   type MergeMethod,
@@ -255,7 +257,7 @@ export function SettingsDialog({
                 id="setting-pairsAtOnce"
                 type="number"
                 min={1}
-                max={8}
+                max={PAIRS_AT_ONCE_MAX}
                 value={form.pairsAtOnce}
                 onChange={(event) => update('pairsAtOnce', event.target.value)}
               />
@@ -338,7 +340,7 @@ export function SettingsDialog({
                 id="setting-maxRounds"
                 type="number"
                 min={1}
-                max={10}
+                max={MAX_ROUNDS_MAX}
                 value={form.maxRounds}
                 onChange={(event) => update('maxRounds', event.target.value)}
               />

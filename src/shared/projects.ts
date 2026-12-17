@@ -85,6 +85,12 @@ export const ALL_GATES_ON: Readonly<GateSwitches> = {
 /** Where each repo of a project keeps its wiki, inside the repo, when nothing else is saved (#214). */
 export const DEFAULT_WIKI_FOLDER = 'docs/wiki'
 
+/** The most Teams at once a project can have (#389). One limit, read by the check and the dialog. */
+export const PAIRS_AT_ONCE_MAX = 8
+
+/** The most Maximum review rounds a project can have (#389). One limit, read by the check and the dialog. */
+export const MAX_ROUNDS_MAX = 10
+
 /** A project's settings: docs/wiki/project-settings.md. */
 export interface ProjectSettings {
   pairsAtOnce: number

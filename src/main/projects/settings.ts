@@ -4,7 +4,12 @@
 import { statSync } from 'node:fs'
 import type { Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
-import type { ProjectSettings, SettingsField } from '../../shared/projects'
+import {
+  MAX_ROUNDS_MAX,
+  PAIRS_AT_ONCE_MAX,
+  type ProjectSettings,
+  type SettingsField
+} from '../../shared/projects'
 import { ROLE_NAME, SKILL_NAME } from '../roles/format'
 import { checkWikiFolder } from '../roles/wiki'
 
@@ -49,11 +54,19 @@ export function checkSettings(
   const warnings: Partial<Record<SettingsField, string>> = {}
   const errorRoles: Partial<Record<SettingsField, string>> = {}
 
-  if (!Number.isInteger(input.pairsAtOnce) || input.pairsAtOnce < 1 || input.pairsAtOnce > 8) {
-    errors.pairsAtOnce = 'Teams at once must be a whole number from 1 to 8.'
+  if (
+    !Number.isInteger(input.pairsAtOnce) ||
+    input.pairsAtOnce < 1 ||
+    input.pairsAtOnce > PAIRS_AT_ONCE_MAX
+  ) {
+    errors.pairsAtOnce = `Teams at once must be a whole number from 1 to ${PAIRS_AT_ONCE_MAX}.`
   }
-  if (!Number.isInteger(input.maxRounds) || input.maxRounds < 1 || input.maxRounds > 10) {
-    errors.maxRounds = 'Maximum review rounds must be a whole number from 1 to 10.'
+  if (
+    !Number.isInteger(input.maxRounds) ||
+    input.maxRounds < 1 ||
+    input.maxRounds > MAX_ROUNDS_MAX
+  ) {
+    errors.maxRounds = `Maximum review rounds must be a whole number from 1 to ${MAX_ROUNDS_MAX}.`
   }
 
   const account = input.reviewAccount?.trim() || undefined
