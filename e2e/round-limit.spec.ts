@@ -9,7 +9,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch'
 import { github, script, SHA1, SHA2, typedByRole, type Step } from './fix-setup'
-import { addProject, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock,
+  teamStrip
+} from './pair-setup'
 import type { FakeScenario } from '../test/helpers/fakes'
 
 const SLOW = { timeout: 30_000 }
@@ -20,8 +28,7 @@ async function settings(page: Page, planner: boolean): Promise<void> {
   const dialog = await openSettings(page)
   await dialog.getByLabel('Maximum review rounds').fill('1')
   if (planner) await dialog.getByRole('switch', { name: 'Planner' }).check()
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
+  await saveSettings(dialog)
 }
 
 /** The lines the app typed into the team's sessions, by role: not what you typed. */

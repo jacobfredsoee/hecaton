@@ -8,7 +8,15 @@ import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock,
+  teamStrip
+} from './pair-setup'
 
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
@@ -69,8 +77,7 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
       .getByRole('switch', { name: 'Reviewer' })
     await expect(reviewerSwitch).toBeEnabled()
     await reviewerSwitch.uncheck()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     // Now nobody in a new team gives approvals: auto-merge by default is not offered.
     const again = await openSettings(page)

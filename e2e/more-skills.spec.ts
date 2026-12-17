@@ -8,7 +8,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, builtInSkills, item, openSettings, setup, teamBlock } from './pair-setup'
+import {
+  addProject,
+  builtInSkills,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 
@@ -35,8 +43,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
 
     const dialog = await openSettings(page)
     await dialog.getByLabel('More skills for Worker').fill('ui-components-preference')
-    await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog).toHaveCount(0)
+    await saveSettings(dialog)
 
     /** The text of the file a session was started with by --append-system-prompt-file. */
     const brief = (session: string): string => {

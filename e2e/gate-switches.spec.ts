@@ -7,7 +7,16 @@ import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, gate, item, openSettings, setup, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  gate,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock,
+  teamStrip
+} from './pair-setup'
 
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
@@ -85,8 +94,7 @@ test('has a switch per gate, all on, and with Checks off merges a pull request w
       'Gate switches apply at once, also to teams that are running.'
     )
     await gates.getByRole('switch', { name: 'Checks' }).uncheck()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
@@ -136,8 +144,7 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
       .getByRole('group', { name: 'Merge gates' })
       .getByRole('switch', { name: 'Approved' })
       .uncheck()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)

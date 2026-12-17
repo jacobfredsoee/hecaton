@@ -12,7 +12,16 @@ import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
 import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, item, openSettings, setup, teamBlock } from './pair-setup'
+import {
+  addProject,
+  agentBar,
+  barColumn,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const READ_ONLY = 'You are here to answer questions. Change no files, and do not commit or push.'
@@ -56,8 +65,7 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
 
     // Switched on: its emblem is in the agent bar.
     await toggle.check()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
     await expect
       .poll(() => columnNames(page))
       .toEqual(['Generalist', 'Worker', 'Reviewer', 'Librarian'])
@@ -131,15 +139,13 @@ test('has a Wiki folder field with its default, refuses a folder outside the rep
     await expect(unsaved.getByLabel('Wiki folder')).toHaveValue('docs/wiki')
 
     await unsaved.getByLabel('Wiki folder').fill('notes/kb')
-    await unsaved.getByRole('button', { name: 'Save' }).click()
-    await expect(unsaved).toHaveCount(0)
+    await saveSettings(unsaved)
     const saved = await openSettings(page)
     await expect(saved.getByLabel('Wiki folder')).toHaveValue('notes/kb')
 
     // Empty is the default.
     await saved.getByLabel('Wiki folder').fill('')
-    await saved.getByRole('button', { name: 'Save' }).click()
-    await expect(saved).toHaveCount(0)
+    await saveSettings(saved)
     const again = await openSettings(page)
     await expect(again.getByLabel('Wiki folder')).toHaveValue('docs/wiki')
     await app.close()

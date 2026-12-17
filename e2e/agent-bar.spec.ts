@@ -17,6 +17,7 @@ import {
   modelArrow,
   openSettings,
   optionColours,
+  saveSettings,
   textEdges,
   textOverflow,
   variableColour
@@ -438,8 +439,7 @@ async function switchRole(page: Page, title: string, on: boolean): Promise<void>
   const dialog = await openSettings(page)
   const toggle = dialog.getByRole('switch', { name: title, exact: true })
   await (on ? toggle.check() : toggle.uncheck())
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
+  await saveSettings(dialog)
 }
 
 /** A role of yours with no step, as a file in your roles folder. */
