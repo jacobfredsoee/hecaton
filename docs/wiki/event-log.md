@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -187,6 +187,11 @@ token-bound report gives decision 13 ([[decisions]]).
 
 ## Known debt
 
+- 2026-12-17 (#440): `followEventLog` in `src/main/events/log.ts` still
+  calls `fs.watch` outside `platform/`, to tail one log file, with its own
+  `error` listener, fallback and poll. It is not a copy of `watchFolder`
+  ([[watching-a-folder]]): it is a different job, one file, no debounce, and a
+  check at once that keeps reads from overlapping.
 - 2026-12-15 (#292): `inTimeOrder` in `src/main/events/log.ts` compares
   times with `localeCompare`, as the five copies it replaced did. A plain
   string comparison of the ISO times would say the same without locale

@@ -68,8 +68,9 @@ names itself by running a command.
   command unless asked. The chat starts with the command's allow rule, so
   naming never stops on a permission prompt ([[sessions]]). The key goes in
   `agents/<project-id>.json` with the chat.
-- `ChatNameWatcher` watches `chat-names/`, and reads it every 10 seconds in
-  case the file system gives no notice. A name it reads follows the rules
+- `ChatNameWatcher` watches `chat-names/` with `watchFolder`
+  ([[watching-a-folder]]): it reads it 100 ms after a change, and every 10
+  seconds in case the file system gives no notice. A name it reads follows the rules
   for a name from **Rename**. An empty one is ignored, and the name the
   chat had stays. It is kept in `agents/<project-id>.json` by session, next
   to yours but apart from it.
