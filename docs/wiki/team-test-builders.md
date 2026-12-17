@@ -101,7 +101,9 @@ and when a copy becomes an issue are on [[test-helpers]].
   - `otter` is a `worker()`, `owl` a started `reviewer()`, both idle;
     `heron()` is a reviewer at step `after` whose approval does not count.
   - `signedOff()` resets the clock, and its verdict carries the 7-character
-    form of `HEAD`, as the real report does.
+    form of `HEAD`. `sameCommit` (`src/main/pairs/gates.ts`) matches a
+    reported sha by a prefix of at least 7 characters, so the full form
+    passes too, as the `#219` describe's copy used.
   - `SHA1` to `SHA4` stay in their `describe` blocks (#350, see
     [[end-to-end-helpers]]); `HEAD` has the value of `SHA1` only so that
     `head()` and `signedOff()` have a default.
