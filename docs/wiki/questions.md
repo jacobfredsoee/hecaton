@@ -25,9 +25,8 @@ While a question is with the taskmaster or a librarian it asked, you are
 not notified and the team does not need you: the asker's badge says "asked
 the taskmaster". The line to the taskmaster is one of the [[hand-offs]]. The
 badges are on [[badges]], the strip's questions and the Questions list on
-[[terminal-pane]], what notifies you on [[notifications]], and the questions
-of section 22 of [`docs/design.md`](../design.md#22-the-roles-round) until
-#276.
+[[terminal-pane]], what notifies you on [[notifications]], and what an
+answer may hold on [[answers]].
 
 ## Where the code is
 

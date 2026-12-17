@@ -17,6 +17,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
 | Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
+| Roles round | The design talk with Jacob on 2026-12-14 (#193) that decided the five built-in roles and the path: decisions 25 to 43. See [[path]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[test-helpers]]. |
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
@@ -60,6 +61,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Script step | One entry of the script from which the fake `claude` plays a team's agents, or a chat, in an end-to-end test, the type `Step` in `e2e/fix-setup.ts`: what one role reports and requests, or the name a chat gives itself (`chatName`), when its session starts or a line is typed into it. Not a step of the path. See [[fake-agents]]. |
 | Request record | What the fake `claude` keeps of each request its agents ran, one line in `claude-requests.jsonl`: the session's `id`, `args`, `status`, `stdout` and `stderr`. A spec reads them with `requests`. See [[fake-agents]]. |
 | Pre-PR checks | The checks in `CLAUDE.md`, which the worker runs before every push (#311). With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
+| Rule of three | Two copies of the same logic are fine; a third is filed as an issue labelled `tech-debt`, and the pull request that finds it does not share them (#236). See [[worker]]. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. What it holds is on [[briefs]]. A team's agent gets its brief as a file: see [[agent-start]]. |
 | Kickoff | The first prompt a new session of an agent is started with, such as `workerKickoff` or `restartKickoff`. A session that resumes a conversation gets none. See [[team-agent-starts]]. |
 | Path | The steps an issue goes through, in a fixed order: before, build, review, after, merge (decision 26). See [[path]]. |
@@ -74,5 +76,5 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Planner | The role that asks you until an issue is clear and writes the answer into the issue, or turns an idea into issues. See [[planner]]. |
 | Librarian | The role that keeps the wiki. Started from the agent bar, or as a question librarian, it is read-only and answers questions (#214, #220). See [[librarian]]. |
 | Question librarian | An agent of a led team that the taskmaster's `ask-librarian` request started for one question (#220): read-only, in the base folder, at no step of the path, with the id `<role>-q<n>`, such as `librarian-q1`. It may make one request, its answer to the taskmaster, and the app stops it once it has answered or failed. Not the librarian at the after step, `librarian-1`. See [[asking-a-librarian]] and [[question-librarian]]. |
-| Wiki | A repo's knowledge as linked Markdown pages in the repo, in `docs/wiki/` unless the project's settings name another folder (#214). The librarian keeps it and every agent reads it. |
+| Wiki | A repo's knowledge as linked Markdown pages in the repo, in `docs/wiki/` unless the project's settings name another folder (#214). The librarian keeps it and every agent reads it. See [[wiki]]. |
 | Sign-off | What a worker or a reviewer leaves on the pull request for the librarian when the issue is approved. In a led team the taskmaster reads them first, to decide whether the librarian runs (#219). See [[sign-off]]. |

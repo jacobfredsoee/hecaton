@@ -1,6 +1,6 @@
 ---
 title: Decisions waiting for their page
-summary: The dated decisions whose topic page the move into the wiki has not written yet, each under the page and the part that will write it.
+summary: Where a dated decision waited during the move into the wiki for a topic page not written yet, and how the part that wrote the page took it. Nothing waits here since #276.
 updated: 2026-12-17
 ---
 
@@ -8,30 +8,25 @@ updated: 2026-12-17
 
 A change to a numbered decision, and a decision made after the move into
 this wiki began (#221), is dated under Decisions on its topic page
-([[decisions]]). Some of those pages are not written yet: their part of
-`docs/design.md` has not moved ([[moving-the-design]]). Until it does, the
-entry waits here, under the page it belongs on and the issue of the part
-that writes it.
+([[decisions]]). During the move, some of those pages were not written yet,
+since their part of `docs/design.md` had not moved
+([[moving-the-design]]). Until it did, the entry waited here, under the
+page it belonged on and the issue of the part that wrote it. #276, the last
+part, wrote the last such page, [[wiki]], so nothing waits here now, and a
+dated decision goes straight to its topic page.
 
 ## Where the code is
 
-- `docs/design.md`: the map at its top names each page and the issue of the
-  part that writes it. The section not moved yet still says what the app
-  does; this page holds only the dated decisions and what was ruled out.
+Nothing yet.
 
 ## How it works
 
-The part that writes a page puts each entry listed for it under that page's
-Decisions as it stands, and takes it off this list. A librarian that files a
-decision for a page not written yet adds it here, under that page, and
-writes what the app does into the design section it belongs to.
+The part that wrote a page put each entry listed for it under that page's
+Decisions as it stood, and took it off this list. A librarian that filed a
+decision for a page not written yet added it here, under that page, and
+wrote what the app does into the design section it belonged to.
 
-- For `wiki.md` (#276):
-  - 2026-12-15 (#290): a page points at code by file and by function, type
-    or constant, never by line number. A line number goes stale with any
-    change to the file, so almost every merge left a wiki line untrue. Ruled
-    out: rewriting the line numbers already in the wiki in #290. The
-    librarian takes them out as it touches each page.
+Nothing waits. The last entry, #290's for [[wiki]], went there with #276.
 
 ## Decisions
 

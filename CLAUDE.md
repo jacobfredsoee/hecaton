@@ -5,18 +5,16 @@ Claude Code sessions on GitHub issues, from start to merge, and shows every
 session in a terminal inside the app.
 
 **Read [`docs/wiki/index.md`](docs/wiki/index.md) before working on any
-issue.** The design is being moved into the wiki (#221): what has not moved yet
-is in [`docs/design.md`](docs/design.md), whose top says where each section is.
-If an issue and the wiki or the design disagree, say so on the issue instead of
-guessing. If your change alters a decision, update its wiki page, or the design
-section if it has not moved yet, in the same pull request.
+issue.** If an issue and the wiki disagree, say so on the issue instead of
+guessing. If your change alters a decision, update its wiki page in the same
+pull request.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `docs/wiki/` | The wiki: how the app works and why, where it is, what to watch out for, its words and its numbered decisions. Start at `index.md` |
-| `docs/design.md` | The design, being moved into the wiki (#221): what has not moved yet |
+| `docs/design.md` | The old design, moved into the wiki (#221): leads from each of its old sections to the pages that hold it |
 | `src/main/` | Main process. One folder per module: `platform`, `projects`, `forge`, `sessions`, `checkouts`, `events`, `roles`, `pairs`, `ipc` |
 | `src/preload/` | The small typed API exposed to the window |
 | `src/renderer/` | The window: React |

@@ -1,7 +1,7 @@
 ---
 title: The worker
-summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, and who runs the pre-PR checks.
-updated: 2026-12-16
+summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -100,6 +100,29 @@ change. When it asks for anything else, the worker reports `needs-you`.
   wiki and the docs only, never code".
 - When it cannot go on, report `failed` with a one-line reason, and stop.
 
+**The rule of three (#236)** is in the worker's skill and the reviewer's
+([[skills]]). Its aim is a natural extension or reuse that leaves less code
+for someone to read.
+
+- **A copy** is the same logic, doing the same thing for the same reason, so
+  that the copies would change together. Code that only looks alike, but
+  would change for different reasons, is not a copy and stays apart.
+- **Two copies** are fine. The second is noted: by the worker in its pull
+  request, by the reviewer under "Debt and nits" ([[reviewer]], rule 4).
+- **A third copy**, whether the change adds it or it is found next to the
+  change, is filed as an issue labelled `tech-debt`, with the label created
+  if the repo has none, or added to an open issue that covers the copies.
+  The pull request does not do the sharing itself, and names the issue. For
+  the reviewer this is rule 3, whatever its size, and it never turns an
+  approval into a change request.
+- **The issue says what a good fix looks like:** every copy as `path:line`,
+  what they share, the one piece that would take their place, a small
+  function or module with one job or a natural extension of a helper the
+  project has, where it would live, and why that leaves less code to read.
+- **No god functions.** Copies that only a helper with flags, modes or a
+  branch per caller could share are not the same logic: they stay apart,
+  and the pull request or the review says so.
+
 **Who runs the pre-PR checks (#311).** Only the worker, since it writes the
 code. The checks are the repo's: in this repo `CLAUDE.md`'s "Pre-PR checks"
 ([[testing]]).
@@ -121,6 +144,13 @@ code. The checks are the repo's: in this repo `CLAUDE.md`'s "Pre-PR checks"
 
 ## Decisions
 
+- 2026-12-15 (#236): the rule of three, decided with Jacob after the review
+  of #235 found a third copy of the same file-exists check. A third copy is
+  filed as an issue of its own, the one exception to decision 38, so the
+  sharing gets a review of its own. #237 then swept the code once, with an
+  issue for each piece of duplication there was. Ruled out: sharing the
+  copies in the pull request that finds them, where it would ride along in
+  another issue's change.
 - 2026-12-15 (#311): only the worker runs the pre-PR checks, before every
   push, and names on the pull request the checks and the head commit they
   passed on. The reviewer checks that word for the head it reviews and

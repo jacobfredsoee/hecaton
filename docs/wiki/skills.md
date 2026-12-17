@@ -1,7 +1,7 @@
 ---
 title: Skills
 summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -97,16 +97,11 @@ What the app needs of a role is in its brief.
   idea, interview, propose the list and file it in blocker order once it is
   approved; and when updating an issue, never delete the person's text, and
   date what is added.
-- **`wiki`** (#214), the librarian's: keeping a wiki, in seven parts. What
-  goes where (`CLAUDE.md`, the wiki, other docs, and never Claude's memory);
-  the shape (`index.md` as the map, one topic per page with frontmatter of
-  `title`, `summary` and `updated`, the six headings with "Nothing yet."
-  under an empty one, dated Decisions with what was ruled out, `glossary.md`,
-  and links by page name); the rules that keep it small and true; how it
-  starts; Known debt; several repos; and answering a question. It is the
-  rules of the wiki in section 22 of
-  [`docs/design.md`](../design.md#the-wiki), until #276 moves them, written
-  for a session.
+- **`wiki`** (#214), the librarian's: the rules of [[wiki]], written for a
+  session, in seven parts: what goes where (`CLAUDE.md`, the wiki, other
+  docs, and never Claude's memory); the shape of a page; the rules that keep
+  it small and true; how it starts; Known debt; several repos; and
+  answering a question.
 - **`leading-an-issue`** (#211), the taskmaster's: the rule of decision 34
   in full. Read the issue with every comment, its labels, and what it names
   or touches. Plan when you would have to guess what the owner wants, never
@@ -140,6 +135,11 @@ What the app needs of a role is in its brief.
 
 ## Decisions
 
+- 2026-12-14 (#193): the shipped skills are the app's own, written for its
+  roles in the roles round. Matt Pocock's skills (`github.com/mattpocock/skills`) are a source of
+  ideas, such as the two readings of his `code-review`, `tdd`, the interview
+  loop of `grilling` and his rules for writing for agents. Ruled out: making
+  them a dependency.
 - 2026-12-15 (#236): the limit of the `implementing` skill went from 80
   lines to 100, to make room for the rule of three, which it shares with
   `reviewing`. The test in `skills.test.ts` holds it. Ruled out: keeping 80

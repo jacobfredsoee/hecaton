@@ -1,7 +1,7 @@
 ---
 title: Decisions
 summary: The 43 numbered decisions of the design and why, cited by number in code and issues.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 The numbered decisions of Hecaton's design, each with its reason. Code
@@ -17,8 +17,8 @@ How this page is kept:
   Decisions on its topic page, with its issue.
 - A decision made after the move into this wiki (#221) gets no number. It goes
   under Decisions on its topic page, dated, with its issue.
-- While the move has not written that topic page yet, the dated entry waits in
-  [[waiting-decisions]], and the part that writes the page takes it there.
+- During the move, a dated entry whose topic page was not written yet waited
+  in [[waiting-decisions]]. Since #276 every page is written.
 
 | # | Decision | Why |
 | --- | --- | --- |

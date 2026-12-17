@@ -15,19 +15,18 @@ every session in a terminal inside the app.
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
 
-The design is being moved into this wiki, one part at a time (#221). What has
-not moved yet is still in [`docs/design.md`](../design.md), the source of
-truth for it until its part has moved. Its top says where each section goes,
-and [[moving-the-design]] says what to watch for when a part moves.
+The design was moved into this wiki from [`docs/design.md`](../design.md),
+in 14 parts (#221). That file now leads from each of its old sections to the
+pages that hold it, and [[moving-the-design]] says how the move was made.
 
 ## Pages
 
 - [[goals-and-limits]]: what Hecaton is for, and the limits of its first version.
 - [[glossary]]: the project's words, one term for one thing.
 - [[decisions]]: the 43 numbered decisions and why, cited by number in code and issues.
-- [[moving-the-design]]: how a part of `docs/design.md` moves into this wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
+- [[moving-the-design]]: how a part of `docs/design.md` was moved into this wiki, how the last part left the file, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
 - [[repointing-citations]]: what still points at text a part of the move takes out of the design or off a wiki page, in comments, the design, the wiki's citations of the design and its links between pages, and the searches that find each.
-- [[waiting-decisions]]: the dated decisions whose topic page the move has not written yet, each under the page that will hold it.
+- [[waiting-decisions]]: where a dated decision waited during the move for a topic page not written yet; nothing waits there since #276.
 - [[architecture]]: the main process and the window, the modules of the main process, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts`, and the rules between them.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
 - [[event-log]]: a team's event log, its lines, every event type an agent reports or the app writes with its words on the timeline, how the app reads and checks a line and which it rejects, and the order of the lines.
@@ -59,7 +58,7 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.
 - [[teams]]: which roles make up a team, from role facts and never a name, what each fact decides, a team with no reviewer, and a team of one planner that clarifies its issue.
 - [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, how a verdict finds the agent that pushed, and how each is delivered once.
-- [[path]]: the steps an issue goes through, and for now the after step, in which the librarian files what the issue taught before the merge.
+- [[path]]: the five roles and the steps an issue goes through, which always run and which the taskmaster decides, the path with and without a taskmaster, and the after step, in which the librarian files what the issue taught before the merge.
 - [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
 - [[taskmaster]]: the built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself.
 - [[requests]]: how the taskmaster asks the app to start, bring back or skip a step, the rules that refuse a request in order with their reasons, what the app does with one it accepts, and how each is answered once.
@@ -86,9 +85,10 @@ and [[moving-the-design]] says what to watch for when a part moves.
 - [[brief-values]]: the values filled into a brief: each built-in role's, the sentences that stand in for a condition, the messages folder, the request and status commands, and your own roles' three.
 - [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
 - [[planner]]: the built-in role at the before step: from the agent bar, on an issue from Clarify or the taskmaster's request, and at the round limit, its brief and reports, and the six rules by which it updates an issue.
-- [[worker]]: the built-in role at the build step: its brief and its eleven steps, the rules it shares with the reviewer and the librarian, and who runs the pre-PR checks.
+- [[worker]]: the built-in role at the build step: its brief and its eleven steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
 - [[reviewer]]: the built-in role at the review step: its brief and its steps, the five rules that decide what each finding becomes, and how its verdict is posted.
 - [[librarian]]: the built-in role at the after step that keeps the wiki: what it may change, its steps when it files what an issue taught, and how it is read-only from the agent bar and for a question.
+- [[wiki]]: where a repo's knowledge lives and who changes it, what goes in the wiki and what stays in `CLAUDE.md`, other docs and Claude's memory, the shape of a page, the rules that keep it small and true, Known debt, how a wiki starts, several repos, and how this one was moved from `docs/design.md`.
 - [[sign-off]]: what the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section, its exact format, what each role does with it, and what the app reads of it.
 - [[team-records]]: what the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
