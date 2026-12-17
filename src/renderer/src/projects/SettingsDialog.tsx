@@ -133,8 +133,8 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
 
 /** Whether a row's switch shows on: what the main process said, or your change to it. */
 function shownOn(role: RoleRow, form: Form): boolean {
-  if (role.locked !== null || !Object.hasOwn(form.rolesOn, role.name)) return role.on
-  return form.rolesOn[role.name] ?? role.on
+  if (role.locked !== null) return role.on
+  return roleSetting(form.rolesOn, role.name) ?? role.on
 }
 
 /**
