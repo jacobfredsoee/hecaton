@@ -9,9 +9,10 @@ updated: 2026-12-17
 The tests of the main process build a team's data with builders: the agents
 pane's view of a team and a question in it, and a line of a team's log, in
 `test/helpers/`, and the service, a team's source and a role file in
-`agents.test.ts`, the one file that uses them. Where a builder goes, how it
-takes its changes, and when a copy becomes an issue are on
-[[test-helpers]].
+`agents.test.ts`, the one file that uses them. The builders of a
+`PairService` test, a team in review, its checks and its pull request, are
+on [[pair-service-tests]]. Where a builder goes, how it takes its changes,
+and when a copy becomes an issue are on [[test-helpers]].
 
 ## Where the code is
 

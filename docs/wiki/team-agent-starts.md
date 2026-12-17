@@ -1,7 +1,7 @@
 ---
 title: Which start does what
 summary: Which method of PairService starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again; and which rules read when an agent was started.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -34,8 +34,8 @@ method of `PairService`, and each goes through the parts of a start on
 - Tests: `src/main/pairs/service.test.ts` and `src/main/pairs/team.test.ts`.
   Each retried start has a test of a failed start in `service.test.ts`, "says
   so when the <agent> cannot be started, and tries again after a minute": the
-  worker (build), reviewer, librarian (after) and planner. [[test-helpers]]
-  says how such a test makes a start fail.
+  worker (build), reviewer, librarian (after) and planner.
+  [[pair-service-tests]] says how such a test makes a start fail.
 
 ## How it works
 

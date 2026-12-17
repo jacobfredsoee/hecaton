@@ -733,18 +733,51 @@ async function report(
   appendFileSync(paths.eventLog('p', 'pair-1'), `${JSON.stringify(line)}\n`)
 }
 
-function openPullRequest(branch: string): void {
+/** Pull request #12 open on GitHub for the branch, at its head commit. */
+function openPullRequest(branch: string, head = 'aaa1111'): void {
   forge.pullRequestInfo.set('o/app', [
     {
       number: 12,
       state: 'open',
       headBranch: branch,
-      headSha: 'aaa1111',
+      headSha: head,
       draft: false,
       conflicts: 'none',
       url: 'https://github.com/o/app/pull/12'
     }
   ])
+}
+
+/** The one required check on pull request #12 passed, and so did the latest run on main. */
+function greenChecks(): void {
+  forge.checks.set('o/app#12', {
+    summary: 'passed',
+    requiredOnly: true,
+    checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+  })
+  forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+}
+
+/** The one required check on pull request #12 failed. */
+function failingChecks(): void {
+  forge.checks.set('o/app#12', {
+    summary: 'failed',
+    requiredOnly: true,
+    checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
+  })
+}
+
+/**
+ * Started on #3, with pull request #12 reported and its reviewer started on
+ * it. Returns the sessions of the worker and the reviewer.
+ */
+async function inReview(): Promise<{ worker: string; reviewer: string }> {
+  await service.start('p', 'o/app#3')
+  openPullRequest((await service.records('p'))[0]?.branch ?? '')
+  await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+  await service.reconcile('p')
+  const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+  return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
 }
 
 describe('PairService: the review', () => {
@@ -1000,11 +1033,7 @@ describe('PairService: the merge gates', () => {
     expect(asked()).toBe(1)
 
     // The reviewer approves the head commit: gathered again at once.
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
+    greenChecks()
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await service.reconcile('p')
     expect(asked()).toBe(2)
@@ -1026,12 +1055,7 @@ describe('PairService.merge', () => {
   async function readyPair(): Promise<void> {
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    greenChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await service.reconcile('p')
@@ -1125,23 +1149,8 @@ describe('PairService: after a merge', () => {
     git(checkout, 'add', 'feature.txt')
     git(checkout, 'commit', '--quiet', '-m', 'Work')
     const head = git(checkout, 'rev-parse', 'HEAD')
-    forge.pullRequestInfo.set('o/app', [
-      {
-        number: 12,
-        state: 'open',
-        headBranch: branch,
-        headSha: head,
-        draft: false,
-        conflicts: 'none',
-        url: 'https://github.com/o/app/pull/12'
-      }
-    ])
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    openPullRequest(branch, head)
+    greenChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: head })
     await service.reconcile('p')
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: head })
@@ -1342,12 +1351,7 @@ describe('PairService: auto-merge', () => {
   async function approvedPair(): Promise<void> {
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    greenChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
@@ -1461,31 +1465,16 @@ describe('PairService: auto-merge', () => {
 })
 
 describe('PairService: a switch per merge gate (#197)', () => {
-  const passing = () =>
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-  const failing = () =>
-    forge.checks.set('o/app#12', {
-      summary: 'failed',
-      requiredOnly: true,
-      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
-    })
   /** A pair whose pull request on aaa1111 is open, with the default branch green. */
   async function pullRequest(): Promise<void> {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
     forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
+    await inReview()
   }
   const names = () => service.mergeView('p', 'pair-1')?.gates.map((gate) => gate.name)
   const asked = (method: string) => forge.calls.filter((call) => call.startsWith(method)).length
 
   it('applies a switch at once to a running pair, at the next reading of the gates', async () => {
-    failing()
+    failingChecks()
     await pullRequest()
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await service.reconcile('p')
@@ -1519,7 +1508,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
 
   it('Checks off: merges a pull request whose check failed, and never tells the worker to fix it', async () => {
     settings.gates = { ...settings.gates, checks: false }
-    failing()
+    failingChecks()
     await pullRequest()
     const [record] = await service.records('p')
     const worker = record?.agents[0]?.sessionId ?? ''
@@ -1540,7 +1529,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
 
   it('Checks off: a conflicting pull request still cannot merge, and the worker still hears of it', async () => {
     settings.gates = { ...settings.gates, checks: false }
-    passing()
+    greenChecks()
     await pullRequest()
     const pr = forge.pullRequestInfo.get('o/app')?.[0]
     if (pr) pr.conflicts = 'conflicting'
@@ -1574,7 +1563,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
   it('Approved off: auto-merge merges with no verdict, while the reviewer still reviews', async () => {
     settings.autoMerge = true
     settings.gates = { ...settings.gates, approved: false }
-    passing()
+    greenChecks()
     await pullRequest()
     // The reviewer was started as usual.
     expect((await service.records('p'))[0]?.agents[1]?.sessionId).not.toBeNull()
@@ -1587,7 +1576,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
 
   it('Approved off: a change request does not stop the merge', async () => {
     settings.gates = { ...settings.gates, approved: false }
-    passing()
+    greenChecks()
     await pullRequest()
     await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
     await service.reconcile('p')
@@ -1601,7 +1590,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
       blockers: [{ key: 'o/app#5', url: '', state: 'open', unreadable: false }]
     })
     try {
-      passing()
+      greenChecks()
       await pullRequest()
       forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
       await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
@@ -1621,7 +1610,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
     /** The worker alone: the project has its reviewer switched off (#198). */
     async function workerOnly(): Promise<void> {
       settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
-      passing()
+      greenChecks()
       await pullRequest()
       expect((await service.records('p'))[0]?.agents.map((agent) => agent.role)).toEqual(['worker'])
     }
@@ -1710,23 +1699,8 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
     git(checkout, 'add', 'feature.txt')
     git(checkout, 'commit', '--quiet', '-m', 'Work')
     const head = git(checkout, 'rev-parse', 'HEAD')
-    forge.pullRequestInfo.set('o/app', [
-      {
-        number: 12,
-        state: 'open',
-        headBranch: branch,
-        headSha: head,
-        draft: false,
-        conflicts: 'none',
-        url: 'https://github.com/o/app/pull/12'
-      }
-    ])
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    openPullRequest(branch, head)
+    greenChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: head })
     await report('worker-1', 'waiting')
     runner.update(record?.agents[0]?.sessionId ?? '', { status: 'idle' })
@@ -1754,11 +1728,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
     settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    forge.checks.set('o/app#12', {
-      summary: 'failed',
-      requiredOnly: true,
-      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
-    })
+    failingChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await report('worker-1', 'waiting')
     const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
@@ -1888,23 +1858,8 @@ describe('PairService: a pair started before #140', () => {
     git(checkout, 'add', 'feature.txt')
     git(checkout, 'commit', '--quiet', '-m', 'Work')
     const head = git(checkout, 'rev-parse', 'HEAD')
-    forge.pullRequestInfo.set('o/app', [
-      {
-        number: 12,
-        state: 'open',
-        headBranch: record?.branch ?? '',
-        headSha: head,
-        draft: false,
-        conflicts: 'none',
-        url: 'https://github.com/o/app/pull/12'
-      }
-    ])
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    openPullRequest(record?.branch ?? '', head)
+    greenChecks()
     await report('worker-1', 'pr-opened', { pr: 12, sha: head })
     await service.reconcile('p')
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: head })
@@ -1919,15 +1874,6 @@ describe('PairService: a pair started before #140', () => {
 })
 
 describe('PairService.restart', () => {
-  async function inReview(): Promise<{ worker: string; reviewer: string }> {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
-    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
-  }
-
   it('resumes a stopped session by attaching to it', async () => {
     const { worker } = await inReview()
     await runner.stop(worker)
@@ -1987,15 +1933,6 @@ describe('PairService.restart', () => {
 })
 
 describe("PairService: a project's more skills for a role (#196)", () => {
-  async function inReview(): Promise<{ worker: string; reviewer: string }> {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
-    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
-  }
-
   /** The brief file an agent of the pair was started with. */
   const brief = (agent: string): string =>
     readFileSync(paths.briefFile('p', 'pair-1', agent), 'utf8')
@@ -2161,14 +2098,6 @@ describe('PairService: sign-offs (#215)', () => {
   const token = async (agent: string): Promise<string> =>
     (await service.records('p'))[0]?.agents.find((candidate) => candidate.id === agent)?.token ?? ''
 
-  /** Started, with its pull request reported and its reviewer started on it. */
-  async function inReview(): Promise<void> {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-  }
-
   it('asks neither the worker nor the reviewer for one with the librarian off', async () => {
     await inReview()
     expect(runner.started.map((start) => start.name)).toEqual([
@@ -2259,14 +2188,6 @@ describe('PairService: the after step (#217)', () => {
     (await agents()).find((agent) => agent.id === id)?.sessionId ?? ''
   const idle = async (...ids: string[]): Promise<void> => {
     for (const id of ids) runner.update(await sessionOf(id), { status: 'idle' })
-  }
-  const greenChecks = (): void => {
-    forge.checks.set('o/app#12', {
-      summary: 'passed',
-      requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
-    })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
   }
   /** Moves the pull request's head on GitHub, as a push does. */
   const headOnGitHub = async (sha: string): Promise<void> => {
@@ -2700,15 +2621,6 @@ describe('PairService: the after step (#217)', () => {
 })
 
 describe('PairService: models (#39) and efforts (#103)', () => {
-  async function inReview(): Promise<{ worker: string; reviewer: string }> {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
-    return { worker: worker?.sessionId ?? '', reviewer: reviewer?.sessionId ?? '' }
-  }
-
   it("starts each agent on the project's model for its role, and the default with none", async () => {
     settings.roleModels = { reviewer: 'opus' }
     await inReview()
@@ -2873,11 +2785,7 @@ describe('PairService: when the pull request cannot merge (#88)', () => {
     await service.reconcile('p')
     expect(typed).toHaveLength(1)
 
-    forge.checks.set('o/app#12', {
-      summary: 'failed',
-      requiredOnly: true,
-      checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
-    })
+    failingChecks()
     clock += 30_000
     await service.reconcile('p')
     expect(typed.at(-1)).toEqual({

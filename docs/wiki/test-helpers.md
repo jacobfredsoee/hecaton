@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test keeps a fake's rules when it changes them, and how a test makes an agent's start fail.
+summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, and how a test keeps a fake's rules when it changes them.
 updated: 2026-12-17
 ---
 
@@ -11,8 +11,10 @@ helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. The builders of
 a team's data, the agents pane's view, a team's log and the service, team
 source and role file of `agents.test.ts`, are on [[team-test-builders]].
-How a test reads a shipped skill with `shippedSkill`, or one step of a brief
-with `stepOf`, is on [[skill-and-brief-tests]]. The kinds of tests, the fake
+The builders at the top of `src/main/pairs/service.test.ts`, such as a team
+in review and green checks, are on [[pair-service-tests]]. How a test reads
+a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
+is on [[skill-and-brief-tests]]. The kinds of tests, the fake
 programs and the pre-PR checks are in [[testing]], and the helpers only the
 end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 
@@ -69,7 +71,10 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
   [[decisions]]), such as #281, which made three copies of the row's view of
   a pair one `rowPair()`, and #360, which made the builders of a team's log
-  event in eleven test files `agentEvent` and `appEvent`.
+  event in eleven test files `agentEvent` and `appEvent`. The rule holds
+  inside one file too: #364 made four `inReview()`s and about a dozen inline
+  blocks in `service.test.ts` the builders at its top
+  ([[pair-service-tests]]).
 - A copy counts only when it would change with the others. Three builders
   write a role's `title` from its name with the same expression as
   `capitalized` ([[architecture]]): the `roleEmblem (#200)` test in
@@ -82,13 +87,6 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
   to `setRules`: the first rule that matches wins ([[testing]]). It
   returns `[]` before any rules were set. No test names the fake's
   `<program>.json` itself (#358).
-- A test of `PairService` makes an agent's start fail with
-  `runner.untrusted.add(repo.path)` on its `FakeSessionRunner`: every agent
-  of a team starts in the project's base folder ([[agent-start]]), which is
-  `repo.path` in `src/main/pairs/service.test.ts`, so the next start throws
-  `WorkspaceNotTrustedError`. `runner.untrusted.clear()` lets the start after
-  it go through. The tests of a failed start that is tried again after a
-  minute do this ([[team-agent-starts]]).
 
 ## Decisions
 
