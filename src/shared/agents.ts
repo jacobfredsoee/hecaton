@@ -27,7 +27,7 @@ export function firstCharacters(text: string, max: number): string {
 /**
  * A name you gave a chat, as the app keeps it (#115): one line, trimmed, at
  * most 60 characters. Null when nothing is left, which takes the chat back to
- * "Chat N".
+ * the name it gave itself (#144), or "Chat N" if it has none.
  */
 export function chatName(text: string): string | null {
   const line = text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()
@@ -105,7 +105,7 @@ export interface AgentView {
  * The second line of an agent's row in the agents pane (#174): its type's
  * name, then its model line (#39, #103), "Generalist · Opus 5.5, xhigh
  * effort", or the type alone, "Generalist", when nothing is known of its model.
- * An agent with no type, of your own roles or of a pair, has its model line
+ * An agent with no type, from the agent bar or of a pair, has its model line
  * alone. A change waiting for it to be idle follows: "Generalist · Opus 5.5.
  * Restarts on sonnet when idle". Null when there is nothing to say.
  */
@@ -204,7 +204,7 @@ export interface AgentsView {
   pairs: PairAgentsView[]
   /**
    * What Done lists, in its order (#150): every stopped agent and every done
-   * pair, mixed, the one that finished first at the top.
+   * pair, mixed, the one that finished last at the top (#170).
    */
   done: DoneEntry[]
   /**

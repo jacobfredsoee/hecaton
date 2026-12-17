@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 
-// The commands agents and sessions run, each built to one CommonJS file with
-// no dependencies: the report command (src/cli/report.ts, out/cli/report.cjs),
-// the request command (src/cli/request.ts, out/cli/request.cjs, #208), the
+// The commands agents and sessions run, each built to one CommonJS file that
+// needs no node_modules: code the commands share is built into chunks in
+// out/cli/assets/, which the files load. The report command (src/cli/report.ts,
+// out/cli/report.cjs), the request command (src/cli/request.ts, out/cli/request.cjs, #208), the
 // status command (src/cli/team-status.ts, out/cli/status.cjs, #210), the
 // status line command (src/cli/statusline.ts, out/cli/statusline.cjs) and
 // the command a chat names itself with (src/cli/chat-name.ts,

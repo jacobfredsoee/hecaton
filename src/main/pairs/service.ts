@@ -1154,7 +1154,7 @@ export class PairService {
     }
   }
 
-  /** Moves a running team on: steps 2 to 4 of the reconciler (docs/wiki/reconciler.md). */
+  /** Moves a running team on: steps 2 to 6 of the reconciler (docs/wiki/reconciler.md). */
   private async advance(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
@@ -1858,8 +1858,9 @@ export class PairService {
    * Starts the session of an agent of a team that builds its issue, with its
    * brief as filled in now and this first prompt, and keeps the session on
    * the agent in the team's record. For Restart of an agent whose session was
-   * removed, for a step a request of the team's lead starts (#208), and for
-   * the agents at review and after when their step comes (#283). By
+   * removed, for a step a request of the team's lead starts (#208), and, from
+   * `advance` through `startStepAgents`, for the agents at build of a led
+   * team (#211), review and after when their step comes (#283). By
    * step (#198): an agent at before gets its brief for an issue and reads the
    * repo's own folder (#207), an agent at review the reviewer's values, an
    * agent at after the librarian's (#217), an agent at lead its own with
@@ -2495,7 +2496,8 @@ export class PairService {
       const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
       // Facts are read by name on every run, so a team keeps its roles (#198).
       const facts = roles.find((candidate) => candidate.name === agent.role)
-      // A librarian started for a question is at no step of the path (#220).
+      // A librarian started for a question is kept out of the turns and out of
+      // `allIdle` (#220); `agentStep` puts it at no step of the path.
       const forQuestion = agent.question !== undefined
       return {
         id: agent.id,

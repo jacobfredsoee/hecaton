@@ -1,4 +1,6 @@
-// Runs external commands. Every process the app starts goes through here.
+// Runs external commands. Every process the app starts outside `platform`
+// goes through here; a terminal (pty.ts) and keep-awake (keep-awake.ts)
+// start theirs themselves, also inside `platform`.
 // Commands are an executable plus an argument array: nothing is ever passed
 // through a shell string.
 

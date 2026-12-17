@@ -1,5 +1,6 @@
-// The agents of the selected project: docs/wiki/sessions.md,
-// docs/wiki/chats-and-talks.md and docs/wiki/agents-pane.md. The main process
+// The agents of each project, the view the window shows for the selected one:
+// docs/wiki/sessions.md, docs/wiki/chats-and-talks.md and
+// docs/wiki/agents-pane.md. The main process
 // owns the list and the terminal attached to each running session, so the
 // window can rebuild everything after a reload.
 
@@ -61,7 +62,7 @@ export function badgeFor(
   return state ? `${status}: ${state}` : status
 }
 
-/** Where the agents pane lists a chat or an agent started with one of your roles (#102). */
+/** Where the agents pane lists a chat or an agent started from the agent bar (#102). */
 export type AgentGroup = 'top' | 'done'
 
 /**
@@ -250,7 +251,10 @@ export interface AgentServiceOptions {
   onChange(view: AgentsView): void
   /** What is missing for sessions to work: tools, sign-ins. Empty when all is well. */
   checkEnvironment(): Promise<string[]>
-  /** The project's running pairs, whose agents are listed under their issue. */
+  /**
+   * The project's active, merged and done pairs, whose agents are listed
+   * under their issue.
+   */
   pairAgents?(projectId: string): PairAgentsSource[]
   /** The project's queued pairs, in line, and those that left the queue (#100). */
   queuedPairs?(projectId: string): QueuedPairView[]
@@ -1231,7 +1235,8 @@ export class AgentService {
     }
   }
 
-  // Running chats of the selected project get a terminal; everything else lets go of its own.
+  // The running sessions of the selected project's chats, talks, agents from the
+  // agent bar and teams get a terminal; everything else lets go of its own.
   private async sync(): Promise<void> {
     const project = this.selected ? this.options.project(this.selected) : null
     const keep = new Set<string>()
@@ -1388,7 +1393,8 @@ export class AgentService {
    */
   teamView(source: PairAgentsSource): PairAgentsView {
     const library = this.options.roleAgents?.roles().roles ?? []
-    // The path's roles are built-in, the worker and the reviewer; yours may join it with #222.
+    // The path's roles are built-in: the taskmaster, planner, worker, reviewer and
+    // librarian; yours may join it with #222.
     return this.pairView(
       source,
       (role) => library.find((candidate) => candidate.name === role)?.source !== 'yours'
@@ -1404,7 +1410,7 @@ export class AgentService {
     return this.options.pairAgents?.(projectId) ?? []
   }
 
-  // The sessions of the project's running pairs, as recorded by the pairs.
+  // The sessions of the project's active, merged and done pairs, as recorded by the pairs.
   private pairSessions(projectId: string): SessionInfo[] {
     const ids = new Set(
       this.pairs(projectId).flatMap((pair) =>
@@ -1418,7 +1424,7 @@ export class AgentService {
     return sessions.filter((session) => this.isChat(projectId, session))
   }
 
-  /** The listed sessions of agents started with your own roles, by the record. */
+  /** The listed sessions of agents started from the agent bar, by the record. */
   private roleAgentSessions(projectId: string, sessions = this.sessions) {
     return (this.options.roleAgents?.store.list(projectId) ?? []).flatMap((record) => {
       const session = sessions.find((candidate) => candidate.id === record.sessionId)
@@ -1457,7 +1463,8 @@ export class AgentService {
   }
 
   // Only the app's own chats, role agents and talks of this project are ever
-  // stopped, removed or resumed.
+  // stopped or removed. `resumeSession` resumes those too, and also the
+  // session of a team's agent.
   private requireChat(projectId: string, sessionId: string): SessionInfo {
     const session = this.ownSessions(projectId).find((candidate) => candidate.id === sessionId)
     if (!session) throw new UnknownAgentError(`No chat ${sessionId} in project ${projectId}`)

@@ -1,6 +1,7 @@
-// A project with one repo and four issues for pair tests: the repo names
-// GitHub as its origin but fetches from a local bare repository, so the app
-// runs real git with no network.
+// What the pair tests and the window tests share: `setup`, a project with
+// one repo whose origin is a local bare repository, so the app runs real git
+// with no network, the dialog steps, the finders of the window's parts, the
+// measuring helpers and `builtInSkills`.
 
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync, realpathSync } from 'node:fs'

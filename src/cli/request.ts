@@ -1,6 +1,7 @@
 // hecaton-request: an agent asks the app to start or skip a step of the issue's
-// path (#208, docs/wiki/request-command.md), or to give another agent its
-// answer (#209), whose text it reads from standard input. It appends one
+// path (#208, docs/wiki/request-command.md), to give another agent its
+// answer (#209), or to ask a librarian a question (#220); the answer's text
+// and the question it reads from standard input. It appends one
 // request line to the team's event log, as the report command appends a report,
 // then waits up to 15 seconds for the app's answer and prints it. A refusal
 // exits non-zero. With no answer in time it says so and exits zero. On a
@@ -73,7 +74,7 @@ async function main(argv: string[]): Promise<number> {
 }
 
 /**
- * Standard input as text: an answer's. Empty when it is a terminal, so the
+ * Standard input as text: an answer's, or a question for a librarian. Empty when it is a terminal, so the
  * command never waits for typing, or when it cannot be read.
  */
 function readStandardInput(): string {

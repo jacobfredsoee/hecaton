@@ -20,7 +20,7 @@ export interface DoneCandidate {
 
 /**
  * Done as one list, the newest first (#170): the one that finished last is at
- * the top. Chats, talks, agents of your own roles and pairs are mixed (#150),
+ * the top. Chats, talks, agents from the agent bar and pairs are mixed (#150),
  * each by when it finished, or by when it started when that is not known.
  * Ties go by session name, its numbers as numbers, so the order holds between
  * polls.

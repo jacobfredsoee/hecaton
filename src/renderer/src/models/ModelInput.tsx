@@ -44,8 +44,9 @@ interface ModelInputProps {
 }
 
 /**
- * A model choice (#39): empty for the default, Claude Code's aliases offered,
- * and any full model name typed in. No list of model names that could go stale.
+ * Why a value is not a model, or null when it is one (#39): empty is the
+ * default, and any alias or full model name that matches MODEL_NAME is
+ * accepted, so no list of model names can go stale.
  */
 export function modelProblem(value: string): string | null {
   const model = value.trim()

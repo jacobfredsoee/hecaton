@@ -55,7 +55,7 @@ export interface EnvironmentStatus {
 export interface Requests {
   'app.getInfo': { arg: undefined; result: AppInfo }
   'app.getEnvironment': { arg: undefined; result: EnvironmentStatus }
-  /** Development only: opens a terminal on any command. Sessions will open their own. */
+  /** Development only: opens a terminal on any command. A session's terminal is attached by the app. */
   'terminal.openDev': { arg: OpenTerminalArg; result: { id: string } }
   'terminal.write': { arg: { id: string; data: string }; result: null }
   'terminal.resize': { arg: { id: string; cols: number; rows: number }; result: null }
@@ -181,8 +181,9 @@ export interface Requests {
     result: { status: 'restarted' | 'pending' }
   }
   /**
-   * Gives a chat a name of your own (#115). Empty takes it back to "Chat N".
-   * The name stays in the app; the session keeps its own name.
+   * Gives a chat a name of your own (#115). Empty takes it back to the name
+   * the chat gave itself (#144), or "Chat N" if it has none. The name stays in
+   * the app; the session keeps its own name.
    */
   'agents.rename': { arg: { projectId: string; sessionId: string; name: string }; result: null }
   /** Shows your roles folder, with the example in it. */
@@ -234,10 +235,10 @@ export interface Requests {
     arg: { projectId: string; pairId: string; agentId: string }
     result: RestartResult
   }
-  /** Turns a pair's auto-merge on or off (docs/wiki/merging.md). */
   /**
-   * Turns a pair's auto-merge on or off. Turning it on is refused, with the
-   * reason, for a pair whose approval is your click on Merge (#197).
+   * Turns a pair's auto-merge on or off (docs/wiki/merging.md). Turning it on
+   * is refused, with the reason, for a pair whose approval is your click on
+   * Merge (#197).
    */
   'pairs.setAutoMerge': {
     arg: { projectId: string; pairId: string; on: boolean }

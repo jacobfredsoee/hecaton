@@ -8,7 +8,7 @@ export interface AppPaths {
   root: string
   /** The project registry. */
   projectsFile: string
-  /** The window's layout: the widths of the side panes. */
+  /** The window's layout: the widths of the side panes, and whether the project box is open (#126). */
   layoutFile: string
   /** Whether the keep-awake toggle is on (#114). App-wide, not per project. */
   keepAwakeFile: string
@@ -41,9 +41,9 @@ export interface AppPaths {
   briefFile(projectId: string, pairId: string, agentId: string): string
   /** The rate limit snapshots the status line command writes, one file per session. */
   usageDir: string
-  /** The agents started with your own roles, per project. */
+  /** The agents started from the agent bar, per project. */
   agentsDir: string
-  /** The filled-in brief of an agent started with one of your own roles, or of a chat (#144). */
+  /** The filled-in brief of an agent started from the agent bar, or of a chat (#144). */
   agentBriefFile(projectId: string, sessionName: string): string
   /** The folder of the name files chats name themselves in (#144). */
   chatNamesDir: string
