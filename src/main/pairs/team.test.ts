@@ -776,15 +776,10 @@ describe('decideTeam: a role at review whose approval does not count (#198)', ()
     clock = 0
     const events = [report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 })]
     const started = mole({ sessionId: 'm1', startedAt: T0 + 1500, session: idle })
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA1,
-      checksFailed: true,
-      conflicting: false
-    }
+    const failing = head({ checksFailed: true })
     expect(
-      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver
+      decideTeam(state({ agents: [worker({ session: idle }), started], events, head: failing }))
+        .deliver
     ).toEqual([])
     events.push(report('mole-1', 'verdict', { verdict: 'approve', sha: SHA1 }))
     // The verdict goes first; once it is delivered, the fix follows.
@@ -795,9 +790,9 @@ describe('decideTeam: a role at review whose approval does not count (#198)', ()
       })
     )
     expect(
-      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver.map(
-        ({ source }) => source
-      )
+      decideTeam(
+        state({ agents: [worker({ session: idle }), started], events, head: failing })
+      ).deliver.map(({ source }) => source)
     ).toContain(`app checks-failed 12 ${SHA1}`)
   })
 })
@@ -876,20 +871,14 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
     events.push(delivered(events[1], 'owl-1'))
     events.push(verdict(SHA2, 'approve'))
     events.push(delivered(events[3], 'heron-1'))
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA2,
-      checksFailed: true,
-      conflicting: true
-    }
+    const failing = head({ sha: SHA2, checksFailed: true, conflicting: true })
     // The heron, at after, pushed: which files conflict decides whose it is (#218).
-    expect(decideTeam(state({ agents: team, events, head }))).toMatchObject({
+    expect(decideTeam(state({ agents: team, events, head: failing }))).toMatchObject({
       lookUpConflict: true,
       deliver: []
     })
     const trialMerge = { sha: SHA2, files: ['src/app.ts'] }
-    const conflict = decideTeam(state({ agents: team, events, head, trialMerge }))
+    const conflict = decideTeam(state({ agents: team, events, head: failing, trialMerge }))
     expect(conflict.deliver).toEqual([
       {
         source: `app conflict 12 ${SHA2}`,
@@ -900,7 +889,7 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
       }
     ])
     events.push(app('handoff-delivered', { source: conflict.deliver[0]?.source, to: 'otter-1' }))
-    expect(decideTeam(state({ agents: team, events, head, trialMerge })).deliver).toEqual([
+    expect(decideTeam(state({ agents: team, events, head: failing, trialMerge })).deliver).toEqual([
       {
         source: `app checks-failed 12 ${SHA2}`,
         to: 'otter-1',
@@ -1853,7 +1842,6 @@ describe('decideTeam: how far the path has come (#208)', () => {
 
 describe('decideTeam: a team led by a role at the lead step (#211)', () => {
   const SHA1 = 'aaa1111111111111111111111111111111111111'
-  /** The lead, started at Start, and at rest. */
   /** The worker, not started yet. */
   const waiting = () => worker({ sessionId: null, startedAt: null, session: null })
   /** A request of the lead, and the app's answer to it. */
@@ -1961,23 +1949,16 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
       }),
       report('worker-1', 'signed-off', { pr: 12 })
     ]
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA1,
-      checksFailed: true,
-      conflicting: false
-    }
+    const failing = head({ checksFailed: true })
     const team = [lead({ session: busy }), worker({ session: idle }), started({ session: idle })]
-    expect(decideTeam(state({ agents: team, events, head })).deliver).toMatchObject([
+    expect(decideTeam(state({ agents: team, events, head: failing })).deliver).toMatchObject([
       { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
     ])
     // The after step is the lead's to decide (#219): it is asked once it rests.
     const filer: TeamAgentFacts = {
       ...reviewer({ id: 'librarian-1', role: 'librarian', step: 'after', approvalCounts: false })
     }
-    const after = (agents: TeamAgentFacts[]) =>
-      decideTeam(state({ agents, events, head: { ...head, checksFailed: false } }))
+    const after = (agents: TeamAgentFacts[]) => decideTeam(state({ agents, events, head: head() }))
     expect(after([...team, filer])).toMatchObject({ after: null, deliver: [] })
     expect(after([lead(), ...team.slice(1), filer])).toMatchObject({
       after: null,
@@ -1999,9 +1980,9 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
       sessionId: 'q1',
       session: busy
     }
-    expect(decideTeam(state({ agents: [...team, asked], events, head })).deliver).toMatchObject([
-      { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
-    ])
+    expect(
+      decideTeam(state({ agents: [...team, asked], events, head: failing })).deliver
+    ).toMatchObject([{ to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }])
     expect(after([lead(), ...team.slice(1), filer, asked])).toMatchObject({
       after: null,
       deliver: [
@@ -2015,7 +1996,6 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
 })
 
 describe('decideTeam: a led team after its first decision (#212)', () => {
-  /** The planner, brought into the team by a request: started after it, idle. */
   /** A request of the lead about the before step, and the app's answer to it. */
   function answered(request: string, outcome: string, agent?: string): TeamEvent[] {
     const asked = report('taskmaster-1', 'request', { request, step: 'before' })
