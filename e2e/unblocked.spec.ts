@@ -4,29 +4,21 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import type { FakeRule } from '../test/helpers/fakes'
+import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock } from './pair-setup'
 
 /** A: #3. B: #4, blocked by #3. C: #5, blocked by #4. Closing A leaves #3 out of the list. */
 function chain(open: number[]): FakeRule[] {
   const issues = [
-    { number: 3, title: 'Mirror figure', body: '' },
-    { number: 4, title: 'Detailed map', body: 'Blocked by #3' },
-    { number: 5, title: 'Map data', body: 'Blocked by #4' }
+    ghIssue(3, 'Mirror figure'),
+    ghIssue(4, 'Detailed map', { body: 'Blocked by #3' }),
+    ghIssue(5, 'Map data', { body: 'Blocked by #4' })
   ]
   return [
     {
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(
-        issues
-          .filter((issue) => open.includes(issue.number))
-          .map((issue) => ({
-            ...issue,
-            labels: [],
-            url: `https://github.com/fredsoe-io/app/issues/${issue.number}`,
-            updatedAt: `2026-12-11T1${issue.number}:00:00Z`
-          }))
-      )
+      stdout: JSON.stringify(issues.filter((issue) => open.includes(issue.number)))
     },
     { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
   ]

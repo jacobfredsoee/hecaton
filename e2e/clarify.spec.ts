@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { firstTeam, script } from './fix-setup'
+import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -113,22 +114,8 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
       {
         argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
         stdout: JSON.stringify([
-          {
-            number: 3,
-            title: 'Mirror figure, clarified',
-            body: 'Archive them.',
-            labels: [],
-            url: 'https://github.com/fredsoe-io/app/issues/3',
-            updatedAt: '2026-12-15T10:00:00Z'
-          },
-          {
-            number: 6,
-            title: 'Check-in',
-            body: '',
-            labels: [],
-            url: 'https://github.com/fredsoe-io/app/issues/6',
-            updatedAt: '2026-12-11T16:00:00Z'
-          }
+          ghIssue(3, 'Mirror figure, clarified', { body: 'Archive them.' }),
+          ghIssue(6, 'Check-in')
         ])
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }

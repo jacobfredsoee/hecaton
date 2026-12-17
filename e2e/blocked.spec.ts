@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject } from './pair-setup'
 
@@ -10,15 +11,10 @@ function rules(blockerState: 'OPEN' | 'CLOSED'): FakeRule[] {
     {
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
       stdout: JSON.stringify([
-        {
-          number: 3,
-          title: 'Show the new chart',
+        ghIssue(3, 'Show the new chart', {
           // #2 is not in the list, so it is closed. lib#7 is looked up.
-          body: 'Needs the library first.\n\n**Blocked by** #2, fredsoe-io/lib#7',
-          labels: [],
-          url: 'https://github.com/fredsoe-io/app/issues/3',
-          updatedAt: '2026-12-11T10:00:00Z'
-        }
+          body: 'Needs the library first.\n\n**Blocked by** #2, fredsoe-io/lib#7'
+        })
       ])
     },
     { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' },

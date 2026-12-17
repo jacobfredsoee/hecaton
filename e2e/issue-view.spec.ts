@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { ghIssue, ghLabels, type GhIssue } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -35,18 +36,7 @@ const DESCRIPTION = [
   '[a trap](javascript:alert(1)) and [the docs](https://example.com/docs)'
 ].join('\n')
 
-function issue(number: number, title: string, body: string, labels: string[] = []) {
-  return {
-    number,
-    title,
-    body,
-    labels: labels.map((name) => ({ id: name, name, description: '', color: 'ffffff' })),
-    url: `https://github.com/${REPO}/issues/${number}`,
-    updatedAt: `2026-12-1${number}T10:00:00Z`
-  }
-}
-
-function rules(issues: ReturnType<typeof issue>[]): FakeRule[] {
+function rules(issues: GhIssue[]): FakeRule[] {
   return [
     { argsPrefix: ['issue', 'list', '-R', REPO], stdout: JSON.stringify(issues) },
     { argsPrefix: ['pr', 'list', '-R', REPO], stdout: '[]' }
@@ -64,7 +54,7 @@ function issueView(page: Page) {
 test('shows the clicked issue in the middle, and brings the terminal back with what it printed meanwhile', async () => {
   const base = tempFolder('hecaton-issue-view-')
   const scenario = createFakeScenario({
-    gh: rules([issue(7, 'Mirror figure', DESCRIPTION, ['area:ui'])])
+    gh: rules([ghIssue(7, 'Mirror figure', { body: DESCRIPTION, labels: ghLabels(['area:ui']) })])
   })
   try {
     createRepo(base.path, { origin: `https://github.com/${REPO}.git`, originHead: 'main' })
@@ -155,7 +145,7 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
 test('follows the list, says when the issue is closed, and wraps a long title', async () => {
   const base = tempFolder('hecaton-issue-follow-')
   const scenario = createFakeScenario({
-    gh: rules([issue(3, 'Mirror figure', 'First text.'), issue(4, LONG_WORD, '')])
+    gh: rules([ghIssue(3, 'Mirror figure', { body: 'First text.' }), ghIssue(4, LONG_WORD)])
   })
   try {
     createRepo(base.path, { origin: `https://github.com/${REPO}.git`, originHead: 'main' })
@@ -184,7 +174,7 @@ test('follows the list, says when the issue is closed, and wraps a long title', 
     await pane.getByRole('listitem').filter({ hasText: 'Mirror figure' }).click()
     const view = issueView(page)
     await expect(view).toContainText('First text.')
-    scenario.setRules('gh', rules([issue(3, 'Mirror figure', 'Second text.')]))
+    scenario.setRules('gh', rules([ghIssue(3, 'Mirror figure', { body: 'Second text.' })]))
     await pane.getByRole('button', { name: 'Refresh' }).click()
     await expect(view).toContainText('Second text.')
 

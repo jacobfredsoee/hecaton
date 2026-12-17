@@ -3,26 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
+import { ghIssue, ghLabels } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, builtInSkills, openSettings, saveSettings } from './pair-setup'
 
 const issues = JSON.stringify([
-  {
-    number: 1,
-    title: 'Do it now',
-    body: '',
-    labels: [],
-    url: 'https://github.com/fredsoe-io/app/issues/1',
-    updatedAt: '2026-12-11T10:00:00Z'
-  },
-  {
-    number: 2,
-    title: 'Do it later',
-    body: '',
-    labels: [{ id: 'L', name: 'later', description: '', color: 'fff' }],
-    url: 'https://github.com/fredsoe-io/app/issues/2',
-    updatedAt: '2026-12-11T09:00:00Z'
-  }
+  ghIssue(1, 'Do it now'),
+  ghIssue(2, 'Do it later', { labels: ghLabels(['later']) })
 ])
 
 test('changes settings, keeps them across a restart, and hides a label in the issue list', async () => {
