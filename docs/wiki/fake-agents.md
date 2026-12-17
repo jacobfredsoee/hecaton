@@ -1,7 +1,7 @@
 ---
 title: Fake agents
 summary: How the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -12,7 +12,8 @@ An end-to-end test that runs a team cannot start real agents, so the fake
 from its brief, the way an agent would. The spec then reads back what the app
 typed into each role and what each request printed. So `e2e/flow.spec.ts`
 runs the whole flow, from adding a project to a cleaned-up merge
-([[end-to-end-tests]]).
+([[end-to-end-tests]]). A spec that makes an agent report by hand instead,
+with no script step, does it with `firstTeam` ([[first-team]]).
 
 ## Where the code is
 
