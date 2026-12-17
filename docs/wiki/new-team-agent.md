@@ -1,7 +1,7 @@
 ---
 title: Making a team's agent
 summary: How a new agent is made in a team's record with `newTeamAgent`, its id, session name and report token, and the four places that call it.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -46,8 +46,8 @@ Four places call it, and each keeps what is its own:
 | --- | --- | --- |
 | `startPair` | One agent per role of the assignment, at Start | The assignment |
 | `startClarify` | The planner alone, at Clarify (#206) | The assignment's one role |
-| `addStepAgent` | The role on at a step, to a running team: the planner of a planning round (`startPlanning`, #207), or the role a lead's request starts (#208) | `chooseModel` and `chooseEffort`, from the project's setting and the role file |
-| `askLibrarian` | A question librarian, to a running team, for the taskmaster's `ask-librarian` request (#220, [[asking-a-librarian]]). It replaces the id with `<role>-q<n>`, which `decideRequests` chose, ends the session name in the same `-q<n>`, and sets `question` to the question's file | `chooseModel` and `chooseEffort`, as `addStepAgent` |
+| `addStepAgent` | The role on at a step, to a running team: the planner of a planning round (`startPlanning`, #207), or the role a lead's request starts (#208) | `roleAssignment`, from the project's setting and the role file |
+| `askLibrarian` | A question librarian, to a running team, for the taskmaster's `ask-librarian` request (#220, [[asking-a-librarian]]). It replaces the id with `<role>-q<n>`, which `decideRequests` chose, ends the session name in the same `-q<n>`, and sets `question` to the question's file | `roleAssignment`, as `addStepAgent` |
 
 Each saves the record with the new agent before the agent's session starts,
 so its reports are checked against its token.
@@ -58,20 +58,26 @@ so its reports are checked against its token.
   `PairRecord`, makes every new agent in a team's record, so a new field on a
   team agent, or a change to how its id, session name or token is made, is
   one change. It takes no flags: each caller passes one role as an
-  assignment gives it, and `addStepAgent` keeps choosing the model and effort
-  itself. Ruled out: the three agent literals in `PairService` it replaced,
+  assignment gives it. Ruled out: the three agent literals in `PairService` it replaced,
   which had to change together.
 - 2026-12-15 (#254): `newTeamAgent` takes the names of the project's repos
   (`repos: readonly string[]`), not the project, so `record.ts` stays free of
   the project's type and each caller maps `project.repos` to names. Ruled
   out: passing the project.
 
+- 2026-12-17 (#377): a team role's `{ role, model, effort }` is built in one
+  function, `roleAssignment` in `src/main/pairs/assignment.ts`, which
+  `clarifyAssignment`, `defaultAssignment`, `addStepAgent` and
+  `askLibrarian` call. It replaced four copies of the same two
+  `chooseModel` and `chooseEffort` calls, and reads the project's setting
+  with `roleSetting` ([[models-and-effort]]). Ruled out: a copy in each
+  caller, which had to change together.
+
 ## Gotchas
 
 - `newTeamAgent` takes a role as an assignment gives it,
   `{ role, model, effort }`, not a role file. A caller that has a role file,
-  as `addStepAgent` does, works out the model and effort and builds that
-  shape.
+  as `addStepAgent` does, builds that shape with `roleAssignment`.
 - `newTeamAgent` always gives the id `<role>-1`: a team has one agent of
   each role at a step. A step's agent is added only when the team has none
   of that id. A question librarian is the one exception: `askLibrarian`
@@ -85,10 +91,6 @@ so its reports are checked against its token.
   talk does the same for `repoPart` in `src/main/sessions/agents.ts:767`. A
   one-line projection the compiler checks, and the issue chose names as the
   input, so it was let go.
-- 2026-12-16 (#332): `askLibrarian` and `addStepAgent` in
-  `src/main/pairs/service.ts` each build the role's `{ role, model, effort }`
-  with `chooseModel` and `chooseEffort` around `newTeamAgent`. Two copies,
-  fine for now.
 - 2026-12-15 (#287): `startPair` keeps the repo names in a `repos` local,
   while `startClarify` and `addStepAgent` map them inline. Taste.
 - 2026-12-15 (#287): `newTeamAgent`'s parameter named `role` holds

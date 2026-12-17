@@ -30,7 +30,8 @@ reconciler's next run ([[merge-gates]]).
 ## Where the code is
 
 - `src/shared/projects.ts`: `ProjectSettings`, `DEFAULT_WIKI_FOLDER`,
-  `ALL_GATES_ON` and the `RoleRow` the dialog draws.
+  `ALL_GATES_ON`, the `RoleRow` the dialog draws, and `roleSetting`, the one
+  read of what a project saved for a role (#377).
 - `src/main/projects/store.ts`: `settingsSchema`, the defaults as read from
   `projects.json`, and `ProjectStore`, which keeps the settings and
   `agentChoices`, and whose `saveRoleSwitchesOnce` saves the role switches
@@ -182,6 +183,11 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Gotchas
 
+- `roleModels`, `roleEfforts`, `rolesOn` and `roleSkills` are plain objects
+  keyed by the role's name, and a role of your own can be named
+  `constructor`. Read them only with `roleSetting`, never by indexing
+  ([[models-and-effort]]).
+
 - The settings in the file are read with their defaults filled in, and the
   file is only written again on a change, or once on the first load since
   #326 (above).
@@ -193,6 +199,14 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   `{ fullSuite: true }` ([[end-to-end-helpers]]).
 
 ## Known debt
+
+- 2026-12-17 (#377): the writes into the saved role settings
+  (`src/main/projects/settings.ts`) still assign by the role's name into
+  plain objects. That is safe for `constructor`, since `ROLE_NAME` decides
+  which names reach them. Let go.
+- 2026-12-17 (#377): in `src/renderer/src/projects/SettingsDialog.tsx` the
+  `roleSetting` value import is listed after the `type` imports in the same
+  braces. Taste.
 
 - 2026-12-17 (#437): the doc comment of `checkSettings` in
   `src/main/projects/settings.ts` says "Checks settings as the window sent
