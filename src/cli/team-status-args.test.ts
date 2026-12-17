@@ -1,19 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { parsed, parseError } from '../../test/helpers/cli'
 import { parseTeamStatusArgs } from './team-status-args'
 
 const FILE = '/Users/me/Library/Application Support/Hecaton/teams/app/pair-7/status.json'
 
-function ok(argv: string[]) {
-  const result = parseTeamStatusArgs(argv)
-  if ('error' in result) throw new Error(result.error)
-  return result
-}
-
-function error(argv: string[]): string {
-  const result = parseTeamStatusArgs(argv)
-  if (!('error' in result)) throw new Error('expected an error')
-  return result.error
-}
+const ok = (argv: string[]) => parsed(parseTeamStatusArgs(argv))
+const error = (argv: string[]) => parseError(parseTeamStatusArgs(argv))
 
 describe('parseTeamStatusArgs (#210)', () => {
   it('takes the file, and --all in any place', () => {

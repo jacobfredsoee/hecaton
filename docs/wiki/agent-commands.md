@@ -71,7 +71,10 @@ wait for its answer.
   a program: a new command's program and rule are written with these two. Its
   unit test is `src/main/events/command.test.ts`.
 - `test/report-cli.test.ts`, `test/request-cli.test.ts` and
-  `test/team-status-cli.test.ts`: build the commands and run them.
+  `test/team-status-cli.test.ts`: build the commands, with `buildCommands` in
+  `test/helpers/cli.ts`, and run them. The `*-args.test.ts` files in
+  `src/cli/` read a parser's result with `parsed` and `parseError` from the
+  same file ([[test-helpers]]).
   `e2e/chat-name.spec.ts`: the fake `claude` runs the real chat-name command.
 
 ## How it works
@@ -112,9 +115,10 @@ wait for its answer.
   command's allow rule is `allowRule` of the same program,
   `Bash(<program> *)`, so it covers the command whatever flags follow. Which
   session gets which rule is on [[claude-code-permissions]].
-- **The tests of the built commands** call Vite's `build` with
-  `vite.cli.config.mts` and a temporary `outDir` in `beforeAll`, then run the
-  scripts there. So they test the source as it is, with no `npm run build`
+- **The tests of the built commands** call `buildCommands()` from
+  `test/helpers/cli.ts` in `beforeAll`: it calls Vite's `build` with
+  `vite.cli.config.mts` and a temporary `outDir`, and returns that folder.
+  They then run the scripts there. So they test the source as it is, with no `npm run build`
   first. `e2e/chat-name.spec.ts` runs the app, which runs `out/cli/`, so it
   needs `npm run build` first.
 

@@ -7,27 +7,20 @@ import { execFile } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requestCommandLine } from '../src/main/events/command'
 import { parseEventLog } from '../src/main/events/log'
 import { requestSource } from '../src/shared/events'
+import { buildCommands } from './helpers/cli'
 import { tempFolder } from './helpers/git'
 
 const exec = promisify(execFile)
-const root = resolve(__dirname, '..')
 let out: { path: string; cleanup(): void }
 let logs: { path: string; cleanup(): void }
 
 beforeAll(async () => {
-  out = tempFolder('hecaton-cli-')
+  out = await buildCommands()
   logs = tempFolder('hecaton-cli-logs-')
-  await build({
-    configFile: join(root, 'vite.cli.config.mts'),
-    root,
-    logLevel: 'silent',
-    build: { outDir: out.path }
-  })
 }, 60_000)
 
 afterAll(() => {
