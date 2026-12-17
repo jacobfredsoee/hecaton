@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
+summary: The helpers tests share in test/helpers/, the one build of the agent commands and the one reader of a parse result, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
 updated: 2026-12-17
 ---
 
@@ -51,6 +51,13 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
     agents pane's view of a team ([[team-test-builders]]).
   - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log
     ([[team-test-builders]]).
+  - `cli.ts`: the agent commands ([[agent-commands]]) for the tests.
+    `buildCommands()` builds them with Vite, as `vite.cli.config.mts` says,
+    into a temporary folder and returns it (`path`, `cleanup()`), for the
+    three command tests. `parsed(result)` returns what a parser in
+    `src/cli/*-args.ts` returned when it had to succeed, and throws its
+    `error` when it did not; `parseError(result)` returns the message of
+    what it refused, and throws when it accepted.
 
 ## How it works
 
@@ -93,6 +100,14 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
   them with `scenario.rules(program)` and passes them after its new ones
   to `setRules`: the first rule that matches wins ([[testing]]). It
   returns `[]` before any rules were set.
+- The four `src/cli/*-args.test.ts` files keep `ok` and `error` as one-line
+  wrappers over their own parser, such as
+  `const ok = (argv: string[]) => parsed(parseReportArgs(argv))`, so their
+  call sites read the same. A test that has a result in hand calls `parsed`
+  itself. The contract they read is `T | { error: string }`, the one
+  `parseOrExit` in `src/cli/command.ts` reads ([[agent-commands]]). Since
+  #378, no test outside `test/helpers/cli.ts` writes `'error' in result`, and
+  none calls Vite's `build` except through `buildCommands`.
 - A test reaches the fakes' state through `FakeScenario`. Since #358 and
   #368 it names none of `<program>.json`, `calls.jsonl`,
   `claude-typed.jsonl` or `claude-statusline.json`, and does not write the
@@ -113,6 +128,16 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 
 ## Decisions
 
+- 2026-12-17 (#378): the build of the agent commands for the tests, and the
+  reading of a parser's result, are each in one place, `test/helpers/cli.ts`,
+  so a change to how the commands are built or to the parse contract is one
+  edit in the tests. The folder comes from `tempFolder`, not a new recipe.
+  `parseError` takes `object` so it needs no type parameter, and `parsed`
+  keeps one so the caller gets the parser's own success type. Ruled out:
+  removing `ok` and `error` from the argument tests, which would change
+  hundreds of call sites for no gain; and moving `exec = promisify(execFile)`
+  into the helper, which each test's own run helper uses and the build does
+  not.
 - 2026-12-17 (#358): a fake's current rules are read in one place,
   `rules(program)` on `FakeScenario`, next to `setRules`, which returns
   `[]` when the file is not there yet, as `loadRules` in
@@ -145,6 +170,11 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 
 ## Known debt
 
+- 2026-12-17 (#443): `buildCommands` in `test/helpers/cli.ts` makes its
+  temporary folder before the build and returns it only after, so when the
+  build throws, the test's `out` is never set and its `afterAll` leaves the
+  folder behind. It only matters when the build fails; a `try`/`catch` that
+  calls `cleanup()` and rethrows would close it.
 - 2026-12-17 (#433): `seed` in `e2e/agents-scroll.spec.ts` writes
   `claude-sessions.json` itself, the one test that names a fake's file.
   `FakeScenario` has no member that seeds sessions.
