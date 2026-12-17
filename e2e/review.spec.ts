@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { flagValue } from '../test/helpers/fakes'
 import { firstTeam, pullRequest } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
@@ -33,21 +34,17 @@ test('starts the reviewer on the reported pull request and hands off between the
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', 'abc1234')
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     const reviewerStart = scenario
-      .calls()
-      .find((call) => call.args.includes('hecaton-' + projectId + '-3-reviewer'))
-    expect(reviewerStart?.args).toContain(
+      .starts()
+      .find((args) => args.includes('hecaton-' + projectId + '-3-reviewer'))
+    expect(reviewerStart).toContain(
       'Review pull request #12 for issue fredsoe-io/app#3. Your brief has the steps.'
     )
     // #204: the reviewer starts with the app's skills, and its brief names its own.
-    const arg = (flag: string) => {
-      const at = reviewerStart?.args.indexOf(flag) ?? -1
-      return at === -1 ? undefined : reviewerStart?.args[at + 1]
-    }
-    expect(arg('--plugin-dir')).toBe(SKILLS)
+    expect(flagValue(reviewerStart, '--plugin-dir')).toBe(SKILLS)
     expect(existsSync(join(SKILLS, 'reviewing', 'SKILL.md'))).toBe(true)
-    expect(readFileSync(arg('--append-system-prompt-file') ?? '', 'utf8')).toContain(
-      'This role uses these Claude Code skills: `hecaton:reviewing`.'
-    )
+    expect(
+      readFileSync(flagValue(reviewerStart, '--append-system-prompt-file') ?? '', 'utf8')
+    ).toContain('This role uses these Claude Code skills: `hecaton:reviewing`.')
     const [worker, reviewer] = record().agents as { sessionId: string; sessionName: string }[]
 
     // Changes requested: the worker is told once it is idle, and not before.

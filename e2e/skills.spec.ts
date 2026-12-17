@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { FakeCall } from '../test/helpers/fakes'
+import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
 import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
 
@@ -9,9 +9,8 @@ import { addProject, item, newChat, setup, teamBlock } from './pair-setup'
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
 
 /** The folder a `claude --bg` call loads with --plugin-dir, or null when it has none. */
-function pluginDir(call: FakeCall | undefined): string | null {
-  const at = call?.args.indexOf('--plugin-dir') ?? -1
-  return at === -1 ? null : (call?.args[at + 1] ?? null)
+function pluginDir(args: string[] | undefined): string | null {
+  return flagValue(args, '--plugin-dir') ?? null
 }
 
 // #202: the skills that ship with the app, loaded into its sessions with a role only.
@@ -20,9 +19,8 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    const starts = () => scenario.calls().filter((call) => call.args[0] === '--bg')
     const startOf = (name: string) =>
-      starts().filter((call) => call.args[call.args.indexOf('--name') + 1] === name)
+      scenario.starts().filter((args) => flagValue(args, '--name') === name)
 
     // A pair's worker: an agent with a role.
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
@@ -34,8 +32,8 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
     expect(pluginDir(first)).toBe(SKILLS)
     expect(existsSync(join(SKILLS, '.claude-plugin', 'plugin.json'))).toBe(true)
     expect(existsSync(join(SKILLS, 'skill-check', 'SKILL.md'))).toBe(true)
-    expect(first?.args.indexOf('--plugin-dir')).toBeLessThan(
-      first?.args.indexOf('Start on issue fredsoe-io/app#3. Your brief has the steps.') ?? -1
+    expect(first?.indexOf('--plugin-dir')).toBeLessThan(
+      first?.indexOf('Start on issue fredsoe-io/app#3. Your brief has the steps.') ?? -1
     )
     // #203: the worker's brief ends by naming its skill, which is in that folder.
     expect(existsSync(join(SKILLS, 'implementing', 'SKILL.md'))).toBe(true)
@@ -63,7 +61,7 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
     await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
     await expect.poll(() => startOf('hecaton-work-3-worker').length, { timeout: 20_000 }).toBe(2)
     const restart = startOf('hecaton-work-3-worker')[1]
-    expect(restart?.args).toEqual(
+    expect(restart).toEqual(
       expect.arrayContaining(['--resume', `${session?.sessionId as string}`, '--model', 'sonnet'])
     )
     expect(pluginDir(restart)).toBe(SKILLS)

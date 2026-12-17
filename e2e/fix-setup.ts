@@ -3,9 +3,9 @@
 // run set by the test (#88). The fake `claude` plays the agents from a script.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { FakeCall, FakeRule, FakeScenario } from '../test/helpers/fakes'
+import { jsonLines, type FakeCall, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
 import { PROJECT_ROOT } from './launch'
 
@@ -178,12 +178,7 @@ export function script(scenario: FakeScenario, steps: Step[]): void {
 export function requests(
   scenario: FakeScenario
 ): { id: string; args: string[]; status: number; stdout: string; stderr: string }[] {
-  const file = join(scenario.dir, 'claude-requests.jsonl')
-  if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
+  return jsonLines(join(scenario.dir, 'claude-requests.jsonl'))
 }
 
 /** Every `gh pr merge` the fake `gh` received, in order. */

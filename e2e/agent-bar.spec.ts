@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { AGENT_TYPES, ROLE_CHOICE_EMPTY, ROLE_STARTS_ON } from '../src/shared/agent-types'
 import { EMBLEMS } from '../src/shared/emblems'
-import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
+import { createFakeScenario, flagValue } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import {
@@ -88,17 +88,9 @@ async function selectOverflow(locator: Locator): Promise<number> {
   })
 }
 
-/** The `claude --bg` calls that started a session, in order. */
-function starts(scenario: FakeScenario): string[][] {
-  return scenario
-    .calls()
-    .filter((call) => call.program === 'claude' && call.args[0] === '--bg')
-    .map((call) => call.args)
-}
-
 function option(args: string[] | undefined, name: string): string[] {
-  const at = args?.indexOf(name) ?? -1
-  return at === -1 ? [] : (args?.slice(at, at + 2) ?? [])
+  const value = flagValue(args, name)
+  return value === undefined ? [] : [name, value]
 }
 
 /** The agent bar's choices as kept in projects.json. */
@@ -120,10 +112,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
   const data = tempFolder('hecaton-e2e-')
   // What Claude Code pipes to the status line. The fake names the model and
   // the effort it was started with, as Claude Code does, and this otherwise.
-  writeFileSync(
-    join(scenario.dir, 'claude-statusline.json'),
-    JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
-  )
+  scenario.statusLine({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
   try {
     const first = await launchApp({ scenario, userDataDir: data.path })
     const { app, page } = first
@@ -279,9 +268,9 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect(chat1).toHaveAttribute('data-selected', 'true')
     await expect(terminalText(page)).toContainText('Attached to hecaton-')
     expect(scenario.sessions()).toMatchObject([{ cwd: base.path, model: null, effort: null }])
-    expect(starts(scenario)).toHaveLength(1)
-    expect(starts(scenario)[0]).not.toContain('--model')
-    expect(starts(scenario)[0]).not.toContain('--effort')
+    expect(scenario.starts()).toHaveLength(1)
+    expect(scenario.starts()[0]).not.toContain('--model')
+    expect(scenario.starts()[0]).not.toContain('--effort')
     await expect(pane.getByLabel('Type and model of Chat 1')).toHaveText(
       'Generalist · Sonnet 5.5',
       { timeout: 20_000 }
@@ -295,7 +284,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await expect
       .poll(() => storedChoices(first.userDataDir))
       .toEqual({ general: { model: 'opus', effort: 'high' } })
-    expect(starts(scenario)).toHaveLength(1)
+    expect(scenario.starts()).toHaveLength(1)
 
     // A double click starts one chat, on what was chosen.
     await icon.dblclick()
@@ -310,9 +299,9 @@ test('starts a chat with one click, on the model and effort chosen under the ico
         timeout: 20_000
       }
     )
-    expect(starts(scenario)).toHaveLength(2)
-    expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
-    expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])
+    expect(scenario.starts()).toHaveLength(2)
+    expect(option(scenario.starts()[1], '--model')).toEqual(['--model', 'opus'])
+    expect(option(scenario.starts()[1], '--effort')).toEqual(['--effort', 'high'])
     await expect(pane.getByRole('button', { name: /^Chat 3/ })).toHaveCount(0)
     await expect(icon).not.toHaveAttribute('aria-busy', 'true')
     await app.close()
@@ -328,7 +317,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     await again.getByLabel('Effort').selectOption('')
     await expect(again.getByLabel('Effort')).toHaveCSS('color', muted)
     await expect.poll(() => storedChoices(first.userDataDir)).toEqual({})
-    expect(starts(scenario)).toHaveLength(2)
+    expect(scenario.starts()).toHaveLength(2)
     await second.app.close()
   } finally {
     base.cleanup()
@@ -360,7 +349,7 @@ test('asks to trust a new folder in a terminal, then starts the chat on the choi
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat).toHaveAttribute('data-selected', 'true')
     await expect(trust).toHaveCount(0)
-    const started = starts(scenario).at(-1)
+    const started = scenario.starts().at(-1)
     expect(option(started, '--effort')).toEqual(['--effort', 'high'])
     expect(started).not.toContain('--model')
     await app.close()
@@ -387,12 +376,12 @@ test('shows a failed start in the agents pane', async () => {
     await expect(model).toHaveAttribute('aria-invalid', 'true')
     await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('"Opus 5" is not a model.')
-    expect(starts(scenario)).toEqual([])
+    expect(scenario.starts()).toEqual([])
 
     await model.fill('')
     await bar.getByRole('button', { name: 'Generalist' }).click()
     await expect(pane.getByRole('alert')).toContainText('Not logged in. Run claude login.')
-    expect(starts(scenario)).toHaveLength(1)
+    expect(scenario.starts()).toHaveLength(1)
     await expect(pane.getByRole('button', { name: /^Chat/ })).toHaveCount(0)
     await app.close()
   } finally {
@@ -460,10 +449,7 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
   // The restart reuses the data folder, so it is the test's own (#333).
   const data = tempFolder('hecaton-e2e-')
   // A status line, so an agent's model line confirms what it runs.
-  writeFileSync(
-    join(scenario.dir, 'claude-statusline.json'),
-    JSON.stringify({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
-  )
+  scenario.statusLine({ model: { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' } })
   try {
     const first = await launchApp({ scenario, userDataDir: data.path })
     const { app, page, userDataDir } = first
@@ -515,12 +501,12 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
     await expect(worker1).toHaveAttribute('data-selected', 'true')
     await expect(worker1.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'worker')
     await expect(terminalText(page)).toContainText(`Attached to hecaton-${id}-worker-1`)
-    expect(option(starts(scenario)[0], '--name')).toEqual(['--name', `hecaton-${id}-worker-1`])
+    expect(option(scenario.starts()[0], '--name')).toEqual(['--name', `hecaton-${id}-worker-1`])
     expect(scenario.sessions()).toMatchObject([
       { name: `hecaton-${id}-worker-1`, cwd: one.path, model: null, effort: null }
     ])
-    expect(starts(scenario)[0]).not.toContain('--model')
-    expect(starts(scenario)[0]).not.toContain('--effort')
+    expect(scenario.starts()[0]).not.toContain('--model')
+    expect(scenario.starts()[0]).not.toContain('--effort')
     const brief = scenario.briefs()[`hecaton-${id}-worker-1`] ?? ''
     expect(brief).toContain('# You are the Worker')
     expect(brief).toContain('You were started from the agent bar, with no issue.')
@@ -533,7 +519,7 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
     await expect
       .poll(() => storedChoices(userDataDir))
       .toEqual({ 'role:worker': { model: 'opus', effort: 'high' } })
-    expect(starts(scenario)).toHaveLength(1)
+    expect(scenario.starts()).toHaveLength(1)
     await workerIcon.dblclick()
     const worker2 = pane.getByRole('button', { name: /^Worker 2/ })
     await expect(worker2).toHaveAttribute('data-selected', 'true')
@@ -545,10 +531,10 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
     await expect(pane.getByLabel('Model of Worker 2')).toHaveText('Opus 5.5, high effort', {
       timeout: 20_000
     })
-    expect(starts(scenario)).toHaveLength(2)
-    expect(option(starts(scenario)[1], '--name')).toEqual(['--name', `hecaton-${id}-worker-2`])
-    expect(option(starts(scenario)[1], '--model')).toEqual(['--model', 'opus'])
-    expect(option(starts(scenario)[1], '--effort')).toEqual(['--effort', 'high'])
+    expect(scenario.starts()).toHaveLength(2)
+    expect(option(scenario.starts()[1], '--name')).toEqual(['--name', `hecaton-${id}-worker-2`])
+    expect(option(scenario.starts()[1], '--model')).toEqual(['--model', 'opus'])
+    expect(option(scenario.starts()[1], '--effort')).toEqual(['--effort', 'high'])
     await expect(pane.getByRole('button', { name: /^Worker 3/ })).toHaveCount(0)
 
     // The reviewer, on what is chosen under it, says it may not change files.
@@ -560,8 +546,8 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
       'true'
     )
     expect(scenario.briefs()[`hecaton-${id}-reviewer-1`]).toContain('You may not change files.')
-    expect(option(starts(scenario)[2], '--model')).toEqual(['--model', 'sonnet'])
-    expect(option(starts(scenario)[2], '--effort')).toEqual(['--effort', 'low'])
+    expect(option(scenario.starts()[2], '--model')).toEqual(['--model', 'sonnet'])
+    expect(option(scenario.starts()[2], '--effort')).toEqual(['--effort', 'low'])
 
     // Another project: its own choices, Default under Reviewer.
     await addProject(app, page, two.path)
@@ -623,7 +609,7 @@ test('shows a role of yours while it is switched on, with its letter, and starts
     const row = pane.getByRole('button', { name: /^triage desk/ })
     await expect(row).toHaveAttribute('data-selected', 'true')
     await expect(row.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'yours')
-    expect(option(starts(scenario)[0], '--name')).toEqual(['--name', `hecaton-${id}-triage-1`])
+    expect(option(scenario.starts()[0], '--name')).toEqual(['--name', `hecaton-${id}-triage-1`])
     expect(scenario.briefs()[`hecaton-${id}-triage-1`]?.trimEnd()).toBe(
       `You do the triage work for ${basename(base.path)} in ${base.path}. The repos: none.`
     )

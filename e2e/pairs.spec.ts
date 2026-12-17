@@ -91,8 +91,7 @@ test('starts a pair, shows the worker under its issue, queues a second at the ca
     await expect(next.getByRole('button', { name: /^Worker/ })).toContainText('working')
     await expect(item(page, 'Running', 'Check-in')).toContainText('Running')
     await expect(queued).toHaveCount(0)
-    const starts = scenario.calls().filter((call) => call.args[0] === '--bg')
-    expect(starts.map((call) => call.args)).toEqual([
+    expect(scenario.starts()).toEqual([
       expect.arrayContaining(['Start on issue fredsoe-io/app#3. Your brief has the steps.']),
       expect.arrayContaining(['Start on issue fredsoe-io/app#6. Your brief has the steps.'])
     ])

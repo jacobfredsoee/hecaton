@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeRule, type FakeScenario } from '../../../test/helpers/fakes'
-import { CommandError, run, type RunOptions } from '../platform/exec'
+import { CommandError } from '../platform/exec'
 import { ForgeError } from './forge'
 import { GhCliForge, toForgeError } from './gh'
 
@@ -12,9 +12,7 @@ afterEach(() => scenario?.cleanup())
 function forgeWith(rules: FakeRule[]): { forge: GhCliForge; scenario: FakeScenario } {
   scenario = createFakeScenario({ gh: rules })
   const fake = scenario
-  const forge = new GhCliForge((command, args, options: RunOptions = {}) =>
-    run(command, args, { ...options, env: { ...options.env, ...fake.env } })
-  )
+  const forge = new GhCliForge(fake.run)
   return { forge, scenario: fake }
 }
 

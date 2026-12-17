@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
-import { run, type RunOptions } from '../platform/exec'
+import { run } from '../platform/exec'
 import { ClaudeBackgroundRunner, startArgs } from './claude'
 import { SessionStartError, WorkspaceNotTrustedError, isSessionMarker, sessionEnv } from './runner'
 
@@ -12,9 +12,7 @@ afterEach(() => scenario?.cleanup())
 function setup(): { runner: ClaudeBackgroundRunner; scenario: FakeScenario; cwd: string } {
   scenario = createFakeScenario()
   const fake = scenario
-  const runner = new ClaudeBackgroundRunner((command, args, options: RunOptions = {}) =>
-    run(command, args, { ...options, env: { ...options.env, ...fake.env } })
-  )
+  const runner = new ClaudeBackgroundRunner(fake.run)
   return { runner, scenario: fake, cwd: realpathSync(fake.dir) }
 }
 
@@ -44,11 +42,9 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
   it('gives every session the status line command through --settings, before the prompt', async () => {
     scenario = createFakeScenario()
     const fake = scenario
-    const runner = new ClaudeBackgroundRunner(
-      (command, args, options: RunOptions = {}) =>
-        run(command, args, { ...options, env: { ...options.env, ...fake.env } }),
-      { statusLine: "node /x/statusline.cjs --dir '/data dir/usage'" }
-    )
+    const runner = new ClaudeBackgroundRunner(fake.run, {
+      statusLine: "node /x/statusline.cjs --dir '/data dir/usage'"
+    })
     await runner.start({ name: 'hecaton-app-chat-1', cwd: realpathSync(fake.dir), kickoff: 'Hi' })
     const args = fake.calls().at(-1)?.args ?? []
     const at = args.indexOf('--settings')
