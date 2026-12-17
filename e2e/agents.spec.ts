@@ -1,20 +1,10 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, symlinkSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { newChat } from './pair-setup'
-
-async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-  await page.getByRole('button', { name: 'Add project' }).click()
-}
+import { addProject, newChat } from './pair-setup'
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
@@ -44,7 +34,7 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     const pane = agentsPane(page)
     await expect(pane.getByText('No project selected.')).toBeVisible()
     await expectTitleOnly(page)
-    await addProject(app, page, base.path)
+    await addProject(app, page, base.path, { fullSuite: true })
     await expect(pane.getByText('No agents yet.')).toBeVisible()
     await expectTitleOnly(page)
 
@@ -127,7 +117,7 @@ test('stops asking when you decline to trust the folder', async () => {
   scenario.untrust(base.path)
   try {
     const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, base.path)
+    await addProject(app, page, base.path, { fullSuite: true })
     const pane = agentsPane(page)
 
     await newChat(page)
@@ -172,7 +162,7 @@ test('says exactly which tool is missing and that gh is not signed in', async ()
     const { app, page } = await launchApp({
       scenario: { ...scenario, env: { ...scenario.env, PATH: path } }
     })
-    await addProject(app, page, base.path)
+    await addProject(app, page, base.path, { fullSuite: true })
 
     const problems = agentsPane(page).getByRole('alert', { name: 'Missing tools' })
     await expect(problems).toContainText('claude is not installed or not on the PATH.')

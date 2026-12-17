@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
+import { addProject } from './pair-setup'
 
 function rules(blockerState: 'OPEN' | 'CLOSED'): FakeRule[] {
   return [
@@ -46,13 +47,7 @@ test('shows a blocked issue with its blockers, and moves it to Ready when the la
       originHead: 'main'
     })
     const { app, page } = await launchApp({ scenario })
-    await app.evaluate(({ dialog }, picked) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [picked]
-      })) as typeof dialog.showOpenDialog
-    }, base.path)
-    await page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(app, page, base.path, { fullSuite: true })
 
     const pane = page.getByRole('region', { name: 'Issues' })
     const blocked = pane.getByRole('region', { name: 'Blocked' })

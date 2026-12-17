@@ -2,26 +2,16 @@
 // below what runs and scrolls on its own, newest first (#170), and nothing in
 // the pane is ever drawn outside it.
 
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario, type FakeSession } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { boxOf } from './pair-setup'
+import { addProject, boxOf } from './pair-setup'
 
 /** The project's folder is named `shop`, so its id, and its chats' session names, are known. */
 const PROJECT = 'shop'
-
-async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-  await page.getByRole('button', { name: 'Add project' }).click()
-}
 
 /** A chat of the project as the fake `claude` keeps it; stopped when it has no status. */
 function chat(n: number, folder: string, startedAt: number, running: boolean): FakeSession {
@@ -98,7 +88,7 @@ test('Done scrolls on its own, newest first, and keeps its place while the list 
   const id = (n: number) => (0xc0000000 + n).toString(16).slice(-8)
   try {
     const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, folder)
+    await addProject(app, page, folder, { fullSuite: true })
     const pane = page.getByRole('region', { name: 'Agents' })
     const done = pane.locator('details.agents-done')
     const summary = done.locator('summary')
@@ -182,7 +172,7 @@ test('with many running agents and Done open, both areas scroll and nothing over
     const { app, page } = await launchApp({ scenario })
     // A short window, so what runs needs more than the pane has.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1200, 560))
-    await addProject(app, page, folder)
+    await addProject(app, page, folder, { fullSuite: true })
     const pane = page.getByRole('region', { name: 'Agents' })
     const running = pane.locator('.agents-running')
     const done = pane.locator('details.agents-done')

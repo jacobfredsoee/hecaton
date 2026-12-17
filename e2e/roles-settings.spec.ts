@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, openSettings } from './pair-setup'
+import { addProject, openSettings, saveSettings } from './pair-setup'
 
 const researcher = `---
 name: researcher
@@ -135,8 +135,7 @@ test('shows a row per role, all five built-in roles on in a new project, keeps a
     await expect(dialog.getByRole('alert')).toHaveCount(0)
 
     await yours.getByRole('switch', { name: 'Researcher' }).check()
-    await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog).toHaveCount(0)
+    await saveSettings(dialog)
     await first.app.close()
 
     const second = await launchApp({ scenario, userDataDir })

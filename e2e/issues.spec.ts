@@ -1,17 +1,9 @@
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-
-async function pickFolderWith(app: ElectronApplication, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-}
+import { addProject } from './pair-setup'
 
 function issue(repo: string, number: number, title: string, labels: string[], updatedAt: string) {
   return {
@@ -87,8 +79,7 @@ test('lists the open issues of every repo in the project, with repo names and la
     })
 
     const { app, page } = await launchApp({ scenario })
-    await pickFolderWith(app, base.path)
-    await page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(app, page, base.path, { fullSuite: true })
 
     const pane = page.getByRole('region', { name: 'Issues' })
     const ready = pane.getByRole('region', { name: 'Ready' })
@@ -169,8 +160,7 @@ test('shows a repo gh cannot read, and still lists the others', async () => {
     })
 
     const { app, page } = await launchApp({ scenario })
-    await pickFolderWith(app, base.path)
-    await page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(app, page, base.path, { fullSuite: true })
 
     const pane = page.getByRole('region', { name: 'Issues' })
     await expect(pane.getByRole('alert')).toContainText(
