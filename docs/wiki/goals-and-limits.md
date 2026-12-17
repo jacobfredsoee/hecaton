@@ -64,8 +64,9 @@ The limits of the first version, and how each keeps a later goal open:
 
 ## Known debt
 
-- 2026-12-15 (#279): `CLAUDE.md:3-5` says Hecaton runs worker and reviewer
-  sessions on an issue. Since #198 a team is made of the roles the project has
-  on (decision 23), since #326 every built-in role by default, as [[index]]
-  says. Part 14 of the move (#276) rewrote the paragraph after them, on
-  the wiki, and left these lines as they were.
+- 2026-12-15 (#279): the opening paragraph of `CLAUDE.md`, under its title,
+  says Hecaton runs worker and reviewer sessions on an issue. Since #198 a
+  team is made of the roles the project has on (decision 23), since #326
+  every built-in role by default, as [[index]] says. Part 14 of the move
+  (#276) rewrote the paragraph after it, on the wiki, and left this one as
+  it was.

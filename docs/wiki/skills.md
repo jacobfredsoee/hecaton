@@ -136,10 +136,10 @@ What the app needs of a role is in its brief.
 ## Decisions
 
 - 2026-12-14 (#193): the shipped skills are the app's own, written for its
-  roles in the roles round. Matt Pocock's skills (`github.com/mattpocock/skills`) are a source of
-  ideas, such as the two readings of his `code-review`, `tdd`, the interview
-  loop of `grilling` and his rules for writing for agents. Ruled out: making
-  them a dependency.
+  roles in the roles round. Matt Pocock's skills
+  (`github.com/mattpocock/skills`) are a source of ideas, such as the two
+  readings of his `code-review`, `tdd`, the interview loop of `grilling` and
+  his rules for writing for agents. Ruled out: making them a dependency.
 - 2026-12-15 (#236): the limit of the `implementing` skill went from 80
   lines to 100, to make room for the rule of three, which it shares with
   `reviewing`. The test in `skills.test.ts` holds it. Ruled out: keeping 80

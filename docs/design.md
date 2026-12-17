@@ -24,7 +24,7 @@ Moved to two pages of the wiki: [`architecture.md`](wiki/architecture.md) and [`
 
 ## 6. Data on disk
 
-Moved to six pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md), [`team-records.md`](wiki/team-records.md), [`restart-and-reload.md`](wiki/restart-and-reload.md), [`keep-awake.md`](wiki/keep-awake.md), [`status-command.md`](wiki/status-command.md) and [`project-settings.md`](wiki/project-settings.md), with the order of an event log in [`event-log.md`](wiki/event-log.md).
+Moved to eight pages of the wiki: [`data-on-disk.md`](wiki/data-on-disk.md), [`team-records.md`](wiki/team-records.md), [`restart-and-reload.md`](wiki/restart-and-reload.md), [`keep-awake.md`](wiki/keep-awake.md), [`status-command.md`](wiki/status-command.md) and [`project-settings.md`](wiki/project-settings.md), with the agent bar's choices in [`agent-bar.md`](wiki/agent-bar.md) and the order of an event log in [`event-log.md`](wiki/event-log.md).
 
 ## 7. Projects and repos
 
@@ -48,7 +48,7 @@ Moved to fifteen pages of the wiki: [`reconciler.md`](wiki/reconciler.md), [`han
 
 ## 12. Event log and the report command
 
-Moved to seven pages of the wiki: [`event-log.md`](wiki/event-log.md), [`report-command.md`](wiki/report-command.md), [`request-command.md`](wiki/request-command.md), [`answers.md`](wiki/answers.md), [`asking-a-librarian.md`](wiki/asking-a-librarian.md), [`status-command.md`](wiki/status-command.md) and [`chat-names.md`](wiki/chat-names.md), with a question passed on in [`questions.md`](wiki/questions.md).
+Moved to eight pages of the wiki: [`event-log.md`](wiki/event-log.md), [`report-command.md`](wiki/report-command.md), [`request-command.md`](wiki/request-command.md), [`answers.md`](wiki/answers.md), [`asking-a-librarian.md`](wiki/asking-a-librarian.md), [`status-command.md`](wiki/status-command.md) and [`chat-names.md`](wiki/chat-names.md), with a question passed on in [`questions.md`](wiki/questions.md).
 
 ## 13. Roles
 

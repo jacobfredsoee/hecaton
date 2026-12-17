@@ -135,5 +135,5 @@ so a link to it still lands ([[moving-the-design]]).
 
 - 2026-12-15 (#290): a few pages still point at code by line number, in
   entries under their Decisions or Known debt: [[agent-commands]],
-  [[goals-and-limits]], [[new-team-agent]] and [[security]]. They go as the
-  librarian touches each page.
+  [[new-team-agent]] and [[security]]. They go as the librarian touches each
+  page.
