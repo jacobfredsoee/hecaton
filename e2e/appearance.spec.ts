@@ -2,13 +2,12 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempFolder } from '../test/helpers/git'
-import { launchApp, PROJECT_ROOT } from './launch'
+import { launchApp } from './launch'
+import { openFakeTerminal, writeToTerminal } from './pair-setup'
 
 // #157: View > Appearance forces Light or Dark, or follows the system. The
 // main process sets `nativeTheme.themeSource`, the window follows
 // `prefers-color-scheme`, and the choice is kept in appearance.json.
-
-const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
 
 const CHOICES = ['system', 'light', 'dark'] as const
 type Choice = (typeof CHOICES)[number]
@@ -85,21 +84,12 @@ test('forces Light or Dark from View > Appearance, switches an open terminal at 
     expect(saved(userDataDir)).toBe('no file')
 
     // A terminal with output in it, to see that switching keeps it.
-    await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} A`)
-    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await openFakeTerminal(page, 'A')
     const view = page.locator('[data-terminal-id]')
     const rows = view.locator('.xterm-rows')
     await expect(rows).toContainText('A:size=')
     const terminalId = await view.getAttribute('data-terminal-id')
-    await page.evaluate(
-      (id) =>
-        (
-          globalThis as unknown as {
-            hecaton: { request(name: string, payload: unknown): Promise<unknown> }
-          }
-        ).hecaton.request('terminal.write', { id, data: 'before-switch\r' }),
-      terminalId
-    )
+    await writeToTerminal(view, 'before-switch\r')
     await expect(rows).toContainText('A:got=before-switch')
     // The xterm draws its theme's background on this element.
     const terminalBackground = view.locator('.xterm-scrollable-element')
@@ -132,15 +122,7 @@ test('forces Light or Dark from View > Appearance, switches an open terminal at 
     )
     await expect(view).toHaveAttribute('data-terminal-id', terminalId ?? '')
     await expect(rows).toContainText('A:got=before-switch')
-    await page.evaluate(
-      (id) =>
-        (
-          globalThis as unknown as {
-            hecaton: { request(name: string, payload: unknown): Promise<unknown> }
-          }
-        ).hecaton.request('terminal.write', { id, data: 'after-switch\r' }),
-      terminalId
-    )
+    await writeToTerminal(view, 'after-switch\r')
     await expect(rows).toContainText('A:got=after-switch')
   } finally {
     await app.close()

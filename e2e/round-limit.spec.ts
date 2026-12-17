@@ -16,7 +16,8 @@ import {
   saveSettings,
   setup,
   teamBlock,
-  teamStrip
+  teamStrip,
+  typeLine
 } from './pair-setup'
 import type { FakeScenario } from '../test/helpers/fakes'
 
@@ -109,9 +110,7 @@ test('at the round limit the planner settles it with you, and the worker goes on
 
     // You answer in its terminal. It updates the issue and reports planned.
     await planner.click()
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Square')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Square')
 
     // The worker is told, once; its push reaches the reviewer, who approves.
     await expect

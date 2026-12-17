@@ -5,7 +5,7 @@ import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { firstTeam, script } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, newChat, terminalText, typeLine } from './pair-setup'
 
 // #144: a chat names itself from what it is about, with the command its brief
 // gives it. A name from Rename always wins.
@@ -14,10 +14,6 @@ const SLOW = { timeout: 20_000 }
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
-}
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible')
 }
 
 /** Gives the selected chat a name with Rename and Enter. */
@@ -60,13 +56,8 @@ test('a new chat names itself after your first request, and a name from Rename w
     )
 
     // Your first request: the chat names itself, everywhere its name shows.
-    await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText(
-      'Attached to hecaton-',
-      SLOW
-    )
-    await visibleTerminal(page).click()
-    await page.keyboard.type('Plan the release test')
-    await page.keyboard.press('Enter')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-', SLOW)
+    await typeLine(page, 'Plan the release test')
     const named = pane.getByRole('button', { name: /^Queue release test/ })
     await expect(named).toBeVisible(SLOW)
     await expect(page.locator('.terminal-title')).toHaveText('Queue release test')

@@ -4,14 +4,10 @@ import { delimiter, dirname, join } from 'node:path'
 import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, newChat, terminalText, typeLine } from './pair-setup'
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
-}
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible .xterm-rows')
 }
 
 /**
@@ -46,11 +42,9 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     await expect(pane.getByLabel('Type and model of Chat 1')).toHaveText('Generalist')
 
     // The terminal runs `claude attach <id>`, here the fake.
-    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('hello')
-    await page.keyboard.press('Enter')
-    await expect(visibleTerminal(page)).toContainText('heard: hello')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
+    await typeLine(page, 'hello')
+    await expect(terminalText(page)).toContainText('heard: hello')
 
     const top = pane.getByRole('list', { name: 'Agents', exact: true })
     const done = pane.locator('details.agents-done')
@@ -91,7 +85,7 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     await expect(done).toHaveCount(0)
     expect(attaches()).toBe(before + 1)
     expect(scenario.sessions()).toMatchObject([{ id: sessionId, status: 'idle' }])
-    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
 
     // Stop again, and remove it from Done.
     await stop()
@@ -121,10 +115,9 @@ test('stops asking when you decline to trust the folder', async () => {
     const pane = agentsPane(page)
 
     await newChat(page)
-    await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
-    // Enter takes the default answer, No.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.press('Enter')
+    await expect(terminalText(page)).toContainText('Do you trust the files in')
+    // Enter alone, an empty line, takes the default answer, No.
+    await typeLine(page, '')
 
     // It says how to be asked again: with Generalist in the agent bar (#139, #154).
     await expect(pane.getByRole('alert')).toHaveText(

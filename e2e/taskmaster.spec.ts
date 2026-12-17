@@ -15,7 +15,15 @@ import { expect, test, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { github, merges, requests, script, SHA1, typedByRole, type Step } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  item,
+  setup,
+  switchRolesOn,
+  teamBlock,
+  teamStrip,
+  typeLine
+} from './pair-setup'
 
 const SLOW = { timeout: 30_000 }
 const QUESTION = 'Round or square corners?'
@@ -119,9 +127,7 @@ test('the taskmaster skips planning: the strip says deciding until it does, then
     await expect(team.getByRole('button', { name: /^Worker/ })).toHaveCount(0)
 
     // It skips the before step: the app says so, and starts the worker.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Go ahead')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Go ahead')
     await expect
       .poll(() => printed(scenario), SLOW)
       .toEqual([
@@ -210,9 +216,7 @@ test('the taskmaster plans first: the planner settles it with you, then the work
     ])
 
     // You answer in its terminal; it plans, and the worker starts.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Square')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Square')
     const worker = team.getByRole('button', { name: /^Worker/ })
     await expect(worker).toBeVisible(SLOW)
     await expect(timeline).toContainText('Build step started', SLOW)
@@ -290,9 +294,7 @@ test('a worker that fails wakes the taskmaster, which sends the issue back to pl
     await expect(strip.getByRole('alert')).toHaveText(`Planner asks: ${QUESTION}`, SLOW)
     const timeline = strip.getByRole('list', { name: 'Timeline' })
     await expect(timeline).toContainText('Taskmaster asked to start the before step')
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Square')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Square')
 
     // Once it planned, the worker is told to read the issue again, once, and goes on.
     await expect
@@ -347,9 +349,7 @@ test('a taskmaster that makes no request needs you, until it decides', async () 
     expect(appLines(scenario)).toEqual([])
 
     // You ask it in its terminal; it skips the before step, and the team no longer needs you.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Go ahead')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Go ahead')
     await expect(team.getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
     await expect(strip.getByRole('alert')).toHaveCount(0, SLOW)
     await expect(tab.getByLabel('1 need you')).toHaveCount(0)
@@ -407,9 +407,7 @@ test('the taskmaster skips the after step: Merge waits for it, then the pull req
     await expect(team.getByRole('button', { name: /^Librarian/ })).toHaveCount(0)
 
     // It skips the after step: the app says so, and the merge no longer waits.
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Nothing to file')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Nothing to file')
     await expect
       .poll(() => printed(scenario).at(-1), SLOW)
       .toEqual({

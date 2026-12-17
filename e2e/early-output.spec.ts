@@ -1,8 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat } from './pair-setup'
+import { addProject, newChat, terminalText, typeLine } from './pair-setup'
 
 // The window's page loads this long after the window is made. The chat's
 // terminal is attached at start and prints well before that (#97).
@@ -12,17 +12,6 @@ const SLOW = { timeout: 20_000 }
 const DA1 = '\x1b[c'
 /** xterm's answer to it. */
 const DA1_ANSWER = '\x1b[?1;2c'
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible .xterm-rows')
-}
-
-/** Types a line into the visible terminal. */
-async function typeLine(page: Page, line: string): Promise<void> {
-  await page.locator('[data-terminal-id]:visible').click()
-  await page.keyboard.type(line)
-  await page.keyboard.press('Enter')
-}
 
 test('a terminal attached at start shows what it printed before the window loaded', async () => {
   // Two launches, the second with its page held back on purpose.
@@ -38,7 +27,7 @@ test('a terminal attached at start shows what it printed before the window loade
     const first = await launchApp({ scenario, userDataDir: data.path })
     await addProject(first.app, first.page, base.path)
     await newChat(first.page)
-    await expect(visibleTerminal(first.page)).toContainText('Attached to hecaton-')
+    await expect(terminalText(first.page)).toContainText('Attached to hecaton-')
     await first.app.close()
 
     // Quitting stopped nothing, so the next start attaches to the chat again.
@@ -73,7 +62,7 @@ test('a terminal attached at start shows what it printed before the window loade
       .getByRole('region', { name: 'Agents' })
       .getByRole('button', { name: /^Chat 1/ })
       .click(SLOW)
-    await expect(visibleTerminal(page)).toContainText(`Attached to ${session.name}`, SLOW)
+    await expect(terminalText(page)).toContainText(`Attached to ${session.name}`, SLOW)
     // No later attach printed it again: this is the line from before the page loaded.
     expect(attaches()).toBe(2)
 

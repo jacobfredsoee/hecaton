@@ -9,7 +9,16 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { firstTeam, script } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, boxOf, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
+import {
+  addProject,
+  boxOf,
+  item,
+  setup,
+  switchRolesOn,
+  teamBlock,
+  teamStrip,
+  typeLine
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 const TIP =
@@ -124,9 +133,7 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
       },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ])
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('Archive them')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'Archive them')
 
     // Done: under Done, its session stopped and kept, and the issue back with Start and Clarify.
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)

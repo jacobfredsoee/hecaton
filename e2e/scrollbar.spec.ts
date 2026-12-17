@@ -6,16 +6,19 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
-import { launchApp, PROJECT_ROOT } from './launch'
-import { addProject, boxOf, newChat } from './pair-setup'
+import { launchApp } from './launch'
+import {
+  addProject,
+  boxOf,
+  newChat,
+  openFakeTerminal,
+  shownTerminal,
+  terminalText,
+  typeLine,
+  writeToTerminal
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
-const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
-
-function visibleTerminal(page: Page): Locator {
-  return page.locator('[data-terminal-id]:visible')
-}
-
 interface Box {
   x: number
   y: number
@@ -102,10 +105,10 @@ test('a chat shown again after a switch of projects scrolls with its scrollbar (
     const title = page.locator('.terminal-title')
     await newChat(page)
     await expect(title).toHaveText('Chat 1', SLOW)
-    await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText('printed 120', SLOW)
+    await expect(terminalText(page)).toContainText('printed 120', SLOW)
     await newChat(page)
     await expect(title).toHaveText('Chat 2', SLOW)
-    await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText('printed 120', SLOW)
+    await expect(terminalText(page)).toContainText('printed 120', SLOW)
 
     // Another project and back: the window makes the chats' terminals again,
     // Chat 1's while it is hidden behind Chat 2.
@@ -113,13 +116,13 @@ test('a chat shown again after a switch of projects scrolls with its scrollbar (
     await expect(page.getByRole('tab', { name: 'two', selected: true })).toBeVisible()
     await page.getByRole('tab', { name: 'one' }).click()
     await expect(title).toHaveText('Chat 2', SLOW)
-    await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText('printed 120', SLOW)
+    await expect(terminalText(page)).toContainText('printed 120', SLOW)
     await page
       .getByRole('region', { name: 'Agents' })
       .getByRole('button', { name: /^Chat 1/ })
       .click()
     await expect(title).toHaveText('Chat 1')
-    const view = visibleTerminal(page)
+    const view = shownTerminal(page)
     const rows = view.locator('.xterm-rows')
     await expect(rows).toContainText('printed 120', SLOW)
 
@@ -145,9 +148,7 @@ test('a chat shown again after a switch of projects scrolls with its scrollbar (
     // While the view follows the output, the thumb stays at the bottom.
     await dragThumb(page, view, track.height)
     await expectThumbAtBottom(view)
-    await view.click()
-    await page.keyboard.type('after the switch')
-    await page.keyboard.press('Enter')
+    await typeLine(page, 'after the switch')
     await expect(rows).toContainText('hecaton-one-chat-1 heard: after the switch')
     await expectThumbAtBottom(view)
   } finally {
@@ -161,29 +162,16 @@ test('a terminal resized while hidden still follows its output when shown again 
   const { app, page } = await launchApp()
   try {
     const open = async (label: string): Promise<void> => {
-      await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} ${label}`)
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await expect(visibleTerminal(page).locator('.xterm-rows')).toContainText(`${label}:size=`)
+      await openFakeTerminal(page, label)
+      await expect(terminalText(page)).toContainText(`${label}:size=`)
     }
     const terminal = page.locator('[data-terminal-id]').first()
     const rows = terminal.locator('.xterm-rows')
-    const write = async (data: string): Promise<void> => {
-      const id = await terminal.getAttribute('data-terminal-id')
-      await page.evaluate(
-        ([id, data]) =>
-          (
-            globalThis as unknown as {
-              hecaton: { request(name: string, arg: unknown): Promise<unknown> }
-            }
-          ).hecaton.request('terminal.write', { id, data }),
-        [id, data] as const
-      )
-    }
     const linesFrom = (first: number, count: number): string =>
       Array.from({ length: count }, (_, index) => `line ${first + index}\r`).join('')
 
     await open('A')
-    await write(linesFrom(1, 100))
+    await writeToTerminal(terminal, linesFrom(1, 100))
     await expect(rows).toContainText('A:got=line 100')
     await expectThumbAtBottom(terminal)
 
@@ -195,7 +183,7 @@ test('a terminal resized while hidden still follows its output when shown again 
       const [width = 1400, height = 900] = window?.getSize() ?? []
       window?.setSize(width - 200, height - 200)
     })
-    await write(linesFrom(101, 20))
+    await writeToTerminal(terminal, linesFrom(101, 20))
     await page.waitForTimeout(300)
 
     await page.getByRole('tab', { name: 'node', exact: true }).first().click()
@@ -206,7 +194,7 @@ test('a terminal resized while hidden still follows its output when shown again 
     await expectThumbAtBottom(terminal)
 
     // It goes on following the output.
-    await write(linesFrom(121, 5))
+    await writeToTerminal(terminal, linesFrom(121, 5))
     await expect(rows).toContainText('A:got=line 125')
     await expectThumbAtBottom(terminal)
 

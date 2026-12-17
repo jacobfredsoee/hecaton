@@ -18,8 +18,10 @@ import {
   openSettings,
   optionColours,
   saveSettings,
+  terminalText,
   textEdges,
   textOverflow,
+  typeLine,
   variableColour
 } from './pair-setup'
 
@@ -52,10 +54,6 @@ interface FieldWindow {
 
 function agentsPane(page: Page) {
   return page.getByRole('region', { name: 'Agents' })
-}
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible .xterm-rows')
 }
 
 /**
@@ -279,7 +277,7 @@ test('starts a chat with one click, on the model and effort chosen under the ico
     const chat1 = pane.getByRole('button', { name: /^Chat 1/ })
     await expect(chat1).toContainText('idle')
     await expect(chat1).toHaveAttribute('data-selected', 'true')
-    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
     expect(scenario.sessions()).toMatchObject([{ cwd: base.path, model: null, effort: null }])
     expect(starts(scenario)).toHaveLength(1)
     expect(starts(scenario)[0]).not.toContain('--model')
@@ -353,12 +351,10 @@ test('asks to trust a new folder in a terminal, then starts the chat on the choi
     await bar.getByRole('button', { name: 'Generalist' }).click()
     const trust = pane.getByRole('button', { name: /Trust this folder/ })
     await expect(trust).toHaveAttribute('data-selected', 'true')
-    await expect(visibleTerminal(page)).toContainText('Do you trust the files in')
+    await expect(terminalText(page)).toContainText('Do you trust the files in')
 
-    await page.locator('[data-terminal-id]:visible').click()
-    await page.keyboard.type('yes')
-    await page.keyboard.press('Enter')
-    await expect(visibleTerminal(page)).toContainText('Folder trusted.')
+    await typeLine(page, 'yes')
+    await expect(terminalText(page)).toContainText('Folder trusted.')
 
     await pane.getByRole('button', { name: 'Start chat' }).click()
     const chat = pane.getByRole('button', { name: /^Chat 1/ })
@@ -518,7 +514,7 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
     await expect(worker1).toContainText('idle')
     await expect(worker1).toHaveAttribute('data-selected', 'true')
     await expect(worker1.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'worker')
-    await expect(visibleTerminal(page)).toContainText(`Attached to hecaton-${id}-worker-1`)
+    await expect(terminalText(page)).toContainText(`Attached to hecaton-${id}-worker-1`)
     expect(option(starts(scenario)[0], '--name')).toEqual(['--name', `hecaton-${id}-worker-1`])
     expect(scenario.sessions()).toMatchObject([
       { name: `hecaton-${id}-worker-1`, cwd: one.path, model: null, effort: null }

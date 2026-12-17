@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, setup } from './pair-setup'
+import { addProject, setup, terminalText } from './pair-setup'
 
 // #123: Talk about it, on the issue view, starts an agent that discusses the
 // issue with you, and opens that one again after.
@@ -20,10 +20,6 @@ function agentsPane(page: Page) {
 
 function issueView(page: Page) {
   return page.getByRole('region', { name: 'Issue', exact: true })
-}
-
-function visibleTerminal(page: Page) {
-  return page.locator('[data-terminal-id]:visible .xterm-rows')
 }
 
 async function selectIssue(page: Page, title: string): Promise<void> {
@@ -73,7 +69,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     // A Generalist, like a chat (#174), on your default model, so its type alone.
     await expect(pane.getByLabel('Type and model of Talk #3')).toHaveText('Generalist')
     await expect(issueView(page)).toHaveCount(0)
-    await expect(visibleTerminal(page)).toContainText('Attached to hecaton-')
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
     expect(starts(scenario)).toHaveLength(1)
     const started = starts(scenario)[0] ?? []
     // The prompt is one argument, with only the key in it: never the title.
