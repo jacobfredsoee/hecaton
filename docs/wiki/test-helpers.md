@@ -56,8 +56,8 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
   [[decisions]]), such as #281, which made three copies of the row's view of
-  a pair one `rowPair()`, and #360, which made eleven builders of a team's
-  log event `agentEvent` and `appEvent`.
+  a pair one `rowPair()`, and #360, which made the builders of a team's log
+  event in eleven test files `agentEvent` and `appEvent`.
 - A copy counts only when it would change with the others. Three builders
   write a role's `title` from its name with the same expression as
   `capitalized` ([[architecture]]): the `roleEmblem (#200)` test in
@@ -69,10 +69,16 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   `requests.test.ts` and `hold.test.ts` in `src/main/pairs/` and
   `agents.test.ts` in `src/main/sessions/`, feed them a team's log built
   with `agentEvent` and `appEvent`. `agentEvent` gives an agent the role of
-  its id up to the first dash, `worker` for `worker-1`. Each file keeps its
-  own `at()` clock and its `clock = 0` resets, and wraps the helpers in short
-  builders on that clock, such as `report(agent, type, fields, rejected)` and
-  `app(type, fields)`.
+  its id up to the first dash, `worker` for `worker-1`. Each file passes the
+  time its own way, and wraps the helpers in short builders, such as
+  `report(agent, type, fields, rejected)` and `app(type, fields)`:
+  - `team`, `describe`, `questions`, `librarian`, `requests`, `lead` and
+    `hold` step an `at()` clock. All but `requests` and `hold` set it back
+    with `clock = 0` in their tests.
+  - `gates.test.ts` steps its clock inside `verdict()`, with no `at()`.
+  - `clarify.test.ts` and `messages.test.ts` use fixed times.
+  - The two `line()` builders in `src/main/sessions/agents.test.ts` take
+    the second as an argument.
 - A test that changes a fake's rules mid-test and keeps the old ones reads
   them with `scenario.rules(program)` and passes them after its new ones
   to `setRules`: the first rule that matches wins ([[testing]]). It
