@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parsed, parseError } from '../../test/helpers/cli'
 import { parseReportArgs } from './report-args'
 
 const ID = [
@@ -12,17 +13,8 @@ const ID = [
   'a1b2c3d4e5f6a7b8'
 ]
 
-function ok(argv: string[]) {
-  const result = parseReportArgs(argv)
-  if ('error' in result) throw new Error(result.error)
-  return result
-}
-
-function error(argv: string[]): string {
-  const result = parseReportArgs(argv)
-  if (!('error' in result)) throw new Error('expected an error')
-  return result.error
-}
+const ok = (argv: string[]) => parsed(parseReportArgs(argv))
+const error = (argv: string[]) => parseError(parseReportArgs(argv))
 
 describe('parseReportArgs: every event type', () => {
   it.each([

@@ -1,20 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { parsed, parseError } from '../../test/helpers/cli'
 import { parseChatNameArgs } from './chat-name-args'
 
 const FILE =
   '/Users/me/Library/Application Support/Hecaton/chat-names/0123456789abcdef0123456789abcdef.json'
 
-function ok(argv: string[]) {
-  const result = parseChatNameArgs(argv)
-  if ('error' in result) throw new Error(result.error)
-  return result
-}
-
-function error(argv: string[]): string {
-  const result = parseChatNameArgs(argv)
-  if (!('error' in result)) throw new Error('expected an error')
-  return result.error
-}
+const ok = (argv: string[]) => parsed(parseChatNameArgs(argv))
+const error = (argv: string[]) => parseError(parseChatNameArgs(argv))
 
 describe('parseChatNameArgs (#144)', () => {
   it('takes the file and the name, in either order', () => {

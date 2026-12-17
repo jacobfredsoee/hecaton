@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parsed, parseError } from '../../test/helpers/cli'
 import { parseRequestArgs } from './request-args'
 import { answerTextProblem, MAX_ANSWER_TEXT } from '../shared/events'
 
@@ -13,17 +14,8 @@ const ID = [
   'a1b2c3d4e5f6a7b8'
 ]
 
-function ok(argv: string[]) {
-  const result = parseRequestArgs(argv)
-  if ('error' in result) throw new Error(result.error)
-  return result
-}
-
-function error(argv: string[]): string {
-  const result = parseRequestArgs(argv)
-  if (!('error' in result)) throw new Error('expected an error')
-  return result.error
-}
+const ok = (argv: string[]) => parsed(parseRequestArgs(argv))
+const error = (argv: string[]) => parseError(parseRequestArgs(argv))
 
 describe('parseRequestArgs (#208)', () => {
   it.each([
@@ -147,8 +139,7 @@ describe('parseRequestArgs: answer (#209)', () => {
     })
     expect(reads).toBe(1)
     // The fields in the order the line is written.
-    if ('error' in result) throw new Error(result.error)
-    expect(Object.keys(result.line)).toEqual([
+    expect(Object.keys(parsed(result).line)).toEqual([
       'agent',
       'role',
       'type',
@@ -232,8 +223,14 @@ describe('parseRequestArgs: ask-librarian (#220)', () => {
     })
     expect(reads).toBe(1)
     // The fields in the order the line is written.
-    if ('error' in result) throw new Error(result.error)
-    expect(Object.keys(result.line)).toEqual(['agent', 'role', 'type', 'request', 'text', 'token'])
+    expect(Object.keys(parsed(result).line)).toEqual([
+      'agent',
+      'role',
+      'type',
+      'request',
+      'text',
+      'token'
+    ])
   })
 
   it('takes no --step and no --to, and reads nothing then', () => {
