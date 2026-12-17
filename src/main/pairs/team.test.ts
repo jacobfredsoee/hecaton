@@ -62,6 +62,68 @@ function reviewer(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
 const started = (change: Partial<TeamAgentFacts> = {}) =>
   reviewer({ sessionId: 'r1', startedAt: T0 + 1500, session: busy, ...change })
 
+/** The head a describe's SHA1 names, which most pull requests in this file are on. */
+const HEAD = 'aaa1111111111111111111111111111111111111'
+
+/** The head of pull request #12: open, on `HEAD`, with passing checks and no conflict. */
+function head(change: Partial<PullRequestHead> = {}): PullRequestHead {
+  return {
+    number: 12,
+    open: true,
+    sha: HEAD,
+    checksFailed: false,
+    conflicting: false,
+    ...change
+  }
+}
+
+/** The lead, started at Start, and at rest. */
+function lead(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
+  return {
+    id: 'taskmaster-1',
+    role: 'taskmaster',
+    step: 'lead',
+    approvalCounts: false,
+    sessionId: 't1',
+    startedAt: T0,
+    session: idle,
+    ...change
+  }
+}
+
+/** The planner, started after the lead, and at rest. */
+function planner(change: Partial<TeamAgentFacts> = {}): TeamAgentFacts {
+  return {
+    id: 'planner-1',
+    role: 'planner',
+    step: 'before',
+    approvalCounts: false,
+    sessionId: 'p1',
+    startedAt: T0 + 50_000,
+    session: idle,
+    ...change
+  }
+}
+
+// Made-up names, for the tests where nothing passes by being called worker or
+// reviewer: the otter builds, the owl reviews, the heron files at after.
+const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
+const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
+const heron = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
+  reviewer({ id: 'heron-1', role: 'heron', step: 'after', approvalCounts: false, ...change })
+
+/** Opened, approved on its head by the owl, that hand-off delivered, and signed off by the otter. */
+function signedOff(): TeamEvent[] {
+  clock = 0
+  const verdict = report('owl-1', 'verdict', { verdict: 'approve', sha: HEAD.slice(0, 7) })
+  return [
+    report('otter-1', 'pr-opened', { pr: 12, sha: HEAD }),
+    verdict,
+    app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
+    report('otter-1', 'signed-off', { pr: 12 })
+  ]
+}
+
 function state(change: Partial<TeamState>): TeamState {
   return {
     branch: 'hecaton/3-x',
@@ -372,14 +434,6 @@ describe('decideTeam: the round limit', () => {
 describe('decideTeam: fixes the app asks for (#88)', () => {
   const SHA1 = 'aaa1111111111111111111111111111111111111'
   const SHA2 = 'bbb2222222222222222222222222222222222222'
-  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
-    number: 12,
-    open: true,
-    sha: SHA1,
-    checksFailed: false,
-    conflicting: false,
-    ...change
-  })
   const both = [worker({ session: idle }), started({ session: idle })]
   /** The pull request on SHA1, approved by the reviewer, and that hand-off delivered. */
   function approved(): TeamEvent[] {
@@ -605,14 +659,6 @@ describe('decideTeam: a team with no role at review (#198)', () => {
   const builder = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
     worker({ id: 'zebra-1', role: 'zebra', sessionId: 'z1', session: idle, ...change })
   const openedBy = () => report('zebra-1', 'pr-opened', { pr: 12, sha: SHA1 })
-  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
-    number: 12,
-    open: true,
-    sha: SHA1,
-    checksFailed: false,
-    conflicting: false,
-    ...change
-  })
 
   it('starts nobody when the pull request is reported, and does not look it up for that', () => {
     clock = 0
@@ -730,15 +776,10 @@ describe('decideTeam: a role at review whose approval does not count (#198)', ()
     clock = 0
     const events = [report('worker-1', 'pr-opened', { pr: 12, sha: SHA1 })]
     const started = mole({ sessionId: 'm1', startedAt: T0 + 1500, session: idle })
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA1,
-      checksFailed: true,
-      conflicting: false
-    }
+    const failing = head({ checksFailed: true })
     expect(
-      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver
+      decideTeam(state({ agents: [worker({ session: idle }), started], events, head: failing }))
+        .deliver
     ).toEqual([])
     events.push(report('mole-1', 'verdict', { verdict: 'approve', sha: SHA1 }))
     // The verdict goes first; once it is delivered, the fix follows.
@@ -749,9 +790,9 @@ describe('decideTeam: a role at review whose approval does not count (#198)', ()
       })
     )
     expect(
-      decideTeam(state({ agents: [worker({ session: idle }), started], events, head })).deliver.map(
-        ({ source }) => source
-      )
+      decideTeam(
+        state({ agents: [worker({ session: idle }), started], events, head: failing })
+      ).deliver.map(({ source }) => source)
     ).toContain(`app checks-failed 12 ${SHA1}`)
   })
 })
@@ -763,7 +804,6 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
   // Made-up names: nothing passes by being called worker or reviewer. The otter
   // builds and reports the pull request, the heron pushes to it after, and the
   // owl reviews.
-  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
   const heron = worker({
     id: 'heron-1',
     role: 'heron',
@@ -771,7 +811,6 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
     sessionId: 'h1',
     session: idle
   })
-  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
   const team = [otter, heron, owl]
   const openedBy = () => report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })
   const push = (agent: string, sha: string) => report(agent, 'pr-updated', { pr: 12, sha })
@@ -832,20 +871,14 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
     events.push(delivered(events[1], 'owl-1'))
     events.push(verdict(SHA2, 'approve'))
     events.push(delivered(events[3], 'heron-1'))
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA2,
-      checksFailed: true,
-      conflicting: true
-    }
+    const failing = head({ sha: SHA2, checksFailed: true, conflicting: true })
     // The heron, at after, pushed: which files conflict decides whose it is (#218).
-    expect(decideTeam(state({ agents: team, events, head }))).toMatchObject({
+    expect(decideTeam(state({ agents: team, events, head: failing }))).toMatchObject({
       lookUpConflict: true,
       deliver: []
     })
     const trialMerge = { sha: SHA2, files: ['src/app.ts'] }
-    const conflict = decideTeam(state({ agents: team, events, head, trialMerge }))
+    const conflict = decideTeam(state({ agents: team, events, head: failing, trialMerge }))
     expect(conflict.deliver).toEqual([
       {
         source: `app conflict 12 ${SHA2}`,
@@ -856,7 +889,7 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
       }
     ])
     events.push(app('handoff-delivered', { source: conflict.deliver[0]?.source, to: 'otter-1' }))
-    expect(decideTeam(state({ agents: team, events, head, trialMerge })).deliver).toEqual([
+    expect(decideTeam(state({ agents: team, events, head: failing, trialMerge })).deliver).toEqual([
       {
         source: `app checks-failed 12 ${SHA2}`,
         to: 'otter-1',
@@ -913,35 +946,6 @@ describe('decideTeam: a verdict goes to the agent that pushed the reviewed head 
 describe('decideTeam: the after step (#217)', () => {
   const SHA1 = 'aaa1111111111111111111111111111111111111'
   const SHA2 = 'bbb2222222222222222222222222222222222222'
-  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
-  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
-  const heron = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
-    reviewer({
-      id: 'heron-1',
-      role: 'heron',
-      step: 'after',
-      approvalCounts: false,
-      ...change
-    })
-  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
-    number: 12,
-    open: true,
-    sha: SHA1,
-    checksFailed: false,
-    conflicting: false,
-    ...change
-  })
-  /** Opened, approved on its head by the owl, that hand-off delivered, and signed off by the otter. */
-  function signedOff(): TeamEvent[] {
-    clock = 0
-    const verdict = report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1.slice(0, 7) })
-    return [
-      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
-      verdict,
-      app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
-      report('otter-1', 'signed-off', { pr: 12 })
-    ]
-  }
   const due = (change: Partial<TeamState> = {}) =>
     decideTeam(
       state({ agents: [otter, owl, heron()], events: signedOff(), head: head(), ...change })
@@ -1076,8 +1080,6 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
   const SHA3 = 'ccc3333333333333333333333333333333333333'
   const SHA4 = 'ddd4444444444444444444444444444444444444'
   // Made-up names: the otter builds, the owl reviews, the heron files at after.
-  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
-  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
   const heron = reviewer({
     id: 'heron-1',
     role: 'heron',
@@ -1088,14 +1090,9 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
     session: idle
   })
   const team = [otter, owl, heron]
-  const head = (change: Partial<PullRequestHead> = {}): PullRequestHead => ({
-    number: 12,
-    open: true,
-    sha: SHA2,
-    checksFailed: false,
-    conflicting: true,
-    ...change
-  })
+  /** The head after the heron's push: SHA2, which conflicts. */
+  const conflicting = (change: Partial<PullRequestHead> = {}) =>
+    head({ sha: SHA2, conflicting: true, ...change })
   const source = (event: TeamEvent | undefined) =>
     event?.kind === 'agent' ? `${event.line.agent} ${event.line.type} ${event.line.time}` : ''
   const delivered = (from: string, to: string, fields: Record<string, unknown> = {}) =>
@@ -1124,7 +1121,7 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
   }
   const found = (files: string[], sha = SHA2) => ({ sha, files })
   const run = (change: Partial<TeamState>) =>
-    decideTeam(state({ agents: team, events: filed(), head: head(), ...change }))
+    decideTeam(state({ agents: team, events: filed(), head: conflicting(), ...change }))
   const lines = (d: { deliver: Handoff[] }) =>
     d.deliver.map(({ to, line, conflict, why }) => ({ to, line, conflict, why }))
 
@@ -1136,7 +1133,7 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
       state({
         agents: team,
         events,
-        head: head({ sha: SHA1 }),
+        head: conflicting({ sha: SHA1 }),
         trialMerge: found(['docs/wiki/pairs.md'], SHA1)
       })
     )
@@ -1230,15 +1227,17 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
   it('hands it off once per head commit, whoever it went to', () => {
     const events = filed()
     const docs = found(['docs/wiki/pairs.md'])
-    const d = decideTeam(state({ agents: team, events, head: head(), trialMerge: docs }))
+    const d = decideTeam(state({ agents: team, events, head: conflicting(), trialMerge: docs }))
     events.push(delivered(d.deliver[0]?.source ?? '', 'heron-1', { conflict: 'docs' }))
     // Asked again, for example after a restart once the default branch moved on.
-    const again = { agents: team, events, head: head(), trialMerge: found(['src/team.ts']) }
+    const again = { agents: team, events, head: conflicting(), trialMerge: found(['src/team.ts']) }
     expect(decideTeam(state(again))).toMatchObject({ deliver: [], lookUpConflict: false })
     // The heron's push of its fix conflicts again: a new head, a new hand-off.
     push(events, 'heron-1', SHA3)
     review(events, SHA3, 'heron-1')
-    expect(decideTeam(state({ ...again, head: head({ sha: SHA3 }) })).lookUpConflict).toBe(true)
+    expect(decideTeam(state({ ...again, head: conflicting({ sha: SHA3 }) })).lookUpConflict).toBe(
+      true
+    )
   })
 
   it('asks for nothing while an agent works, the worker included', () => {
@@ -1255,14 +1254,16 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
     }
     // Nor before the agents at review have given their verdict on the head.
     const events = filed().slice(0, -2)
-    expect(decideTeam(state({ agents: team, events, head: head(), trialMerge }))).toMatchObject({
+    expect(
+      decideTeam(state({ agents: team, events, head: conflicting(), trialMerge }))
+    ).toMatchObject({
       deliver: [],
       lookUpConflict: false
     })
   })
 
   it('hands off no failed checks while a conflict on the same head is to be handed off', () => {
-    const failing = head({ checksFailed: true })
+    const failing = conflicting({ checksFailed: true })
     const docs = found(['docs/wiki/pairs.md'])
     expect(lines(run({ head: failing, trialMerge: docs })).map(({ to }) => to)).toEqual(['heron-1'])
     expect(run({ head: failing }).deliver).toEqual([])
@@ -1280,7 +1281,12 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
     }
     const decide = (events: TeamEvent[], change: Partial<TeamState> = {}) =>
       decideTeam(
-        state({ agents: team, events, head: head({ sha: SHA3, conflicting: false }), ...change })
+        state({
+          agents: team,
+          events,
+          head: conflicting({ sha: SHA3, conflicting: false }),
+          ...change
+        })
       )
     const redo = (d: { deliver: Handoff[] }) =>
       d.deliver.filter(({ source }) => source.startsWith('app docs-redo'))
@@ -1306,10 +1312,14 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
       review(events, SHA3, 'otter-1', 'request-changes')
       expect(redo(decide(events))).toEqual([])
       push(events, 'otter-1', SHA4)
-      expect(redo(decide(events, { head: head({ sha: SHA4, conflicting: false }) }))).toEqual([])
+      expect(
+        redo(decide(events, { head: conflicting({ sha: SHA4, conflicting: false }) }))
+      ).toEqual([])
       review(events, SHA4, 'otter-1')
       expect(
-        redo(decide(events, { head: head({ sha: SHA4, conflicting: false }) })).map(({ to }) => to)
+        redo(decide(events, { head: conflicting({ sha: SHA4, conflicting: false }) })).map(
+          ({ to }) => to
+        )
       ).toEqual(['heron-1'])
     })
 
@@ -1322,10 +1332,13 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
       events.push(delivered(source(events.at(-1)), 'otter-1'))
       expect(redo(decide(events))).toHaveLength(1)
       for (const change of [
-        { head: head({ sha: SHA3, conflicting: true }), trialMerge: found(['src/a.ts'], SHA3) },
-        { head: head({ sha: SHA3, conflicting: false, checksFailed: true }) },
+        {
+          head: conflicting({ sha: SHA3, conflicting: true }),
+          trialMerge: found(['src/a.ts'], SHA3)
+        },
+        { head: conflicting({ sha: SHA3, conflicting: false, checksFailed: true }) },
         { agents: [{ ...otter, session: busy }, owl, heron] },
-        { head: head({ sha: SHA3, conflicting: false, open: false }) }
+        { head: conflicting({ sha: SHA3, conflicting: false, open: false }) }
       ]) {
         expect(redo(decide(events, change))).toEqual([])
       }
@@ -1346,7 +1359,9 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
       events.push(delivered(`app conflict 12 ${SHA2}`, 'otter-1', { conflict: 'both' }))
       const pair = [otter, heron]
       const decidePair = () =>
-        decideTeam(state({ agents: pair, events, head: head({ sha: SHA3, conflicting: false }) }))
+        decideTeam(
+          state({ agents: pair, events, head: conflicting({ sha: SHA3, conflicting: false }) })
+        )
       expect(redo(decidePair())).toEqual([])
       events.push(report('otter-1', 'pr-updated', { pr: 12, sha: SHA3 }))
       expect(redo(decidePair()).map(({ to, line }) => [to, line])).toEqual([['heron-1', REDO]])
@@ -1384,16 +1399,6 @@ describe('checksFailedOnHead', () => {
 })
 
 describe('decideTeam: a planning round at the round limit (#207)', () => {
-  const planner = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
-    id: 'planner-1',
-    role: 'planner',
-    step: 'before',
-    approvalCounts: false,
-    sessionId: 'p1',
-    startedAt: T0 + 50_000,
-    session: idle,
-    ...change
-  })
   const team = (...more: TeamAgentFacts[]) => [
     worker({ session: idle }),
     started({ session: idle }),
@@ -1445,13 +1450,7 @@ describe('decideTeam: a planning round at the round limit (#207)', () => {
     return events
   }
 
-  const failing = (sha: string): PullRequestHead => ({
-    number: 12,
-    open: true,
-    sha,
-    checksFailed: true,
-    conflicting: false
-  })
+  const failing = (sha: string) => head({ sha, checksFailed: true })
 
   it('starts the planner at the verdict that reaches maxRounds, instead of needing you', () => {
     clock = 0
@@ -1677,8 +1676,6 @@ describe('decideTeam: a planning round at the round limit (#207)', () => {
 describe('decideTeam: an agent a request brought back (#208)', () => {
   const LINE = 'Issue fredsoe-io/app#3 was sent back to you. Read it again and continue.'
   const SOURCE = 'taskmaster-1 request 2026-12-15T10:00:00.000Z'
-  const lead = (): TeamAgentFacts =>
-    worker({ id: 'taskmaster-1', role: 'taskmaster', step: 'lead', sessionId: 't1', session: idle })
   const back = () =>
     app('request-done', {
       request: SOURCE,
@@ -1751,8 +1748,6 @@ describe('decideTeam: an agent whose question was answered (#209)', () => {
   const LINE =
     'The taskmaster answered your question. Read 001-taskmaster-1-to-worker-1.md in your messages folder and continue.'
   const SOURCE = 'taskmaster-1 request 2026-12-15T10:00:00.000Z'
-  const lead = (): TeamAgentFacts =>
-    worker({ id: 'taskmaster-1', role: 'taskmaster', step: 'lead', sessionId: 't1', session: idle })
   const saved = (fields: Record<string, unknown> = {}) =>
     app('request-done', {
       request: SOURCE,
@@ -1847,29 +1842,8 @@ describe('decideTeam: how far the path has come (#208)', () => {
 
 describe('decideTeam: a team led by a role at the lead step (#211)', () => {
   const SHA1 = 'aaa1111111111111111111111111111111111111'
-  /** The lead, started at Start, and at rest. */
-  const lead = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
-    id: 'taskmaster-1',
-    role: 'taskmaster',
-    step: 'lead',
-    approvalCounts: false,
-    sessionId: 't1',
-    startedAt: T0,
-    session: idle,
-    ...change
-  })
   /** The worker, not started yet. */
   const waiting = () => worker({ sessionId: null, startedAt: null, session: null })
-  const planner = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
-    id: 'planner-1',
-    role: 'planner',
-    step: 'before',
-    approvalCounts: false,
-    sessionId: 'p1',
-    startedAt: T0 + 2000,
-    session: busy,
-    ...change
-  })
   /** A request of the lead, and the app's answer to it. */
   function answered(request: string, step: string, outcome: string): TeamEvent[] {
     const asked = report('taskmaster-1', 'request', { request, step })
@@ -1917,7 +1891,7 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
       app('started', { issue: 'fredsoe-io/app#3' }),
       ...answered('start-step', 'before', 'started')
     ]
-    const agents = [lead(), waiting(), reviewer(), planner()]
+    const agents = [lead(), waiting(), reviewer(), planner({ startedAt: T0 + 2000, session: busy })]
     expect(build(agents, events)).toBeNull()
     events.push(report('planner-1', 'planning'))
     expect(build(agents, events)).toBeNull()
@@ -1925,7 +1899,9 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
     events.push(report('planner-1', 'planned', {}, 'wrong-token'))
     expect(build(agents, events)).toBeNull()
     events.push(report('planner-1', 'planned'))
-    expect(build([lead(), waiting(), reviewer(), planner({ session: idle })], events)).toEqual({
+    expect(
+      build([lead(), waiting(), reviewer(), planner({ startedAt: T0 + 2000 })], events)
+    ).toEqual({
       agentIds: ['worker-1'],
       continued: false
     })
@@ -1973,23 +1949,16 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
       }),
       report('worker-1', 'signed-off', { pr: 12 })
     ]
-    const head: PullRequestHead = {
-      number: 12,
-      open: true,
-      sha: SHA1,
-      checksFailed: true,
-      conflicting: false
-    }
+    const failing = head({ checksFailed: true })
     const team = [lead({ session: busy }), worker({ session: idle }), started({ session: idle })]
-    expect(decideTeam(state({ agents: team, events, head })).deliver).toMatchObject([
+    expect(decideTeam(state({ agents: team, events, head: failing })).deliver).toMatchObject([
       { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
     ])
     // The after step is the lead's to decide (#219): it is asked once it rests.
     const filer: TeamAgentFacts = {
       ...reviewer({ id: 'librarian-1', role: 'librarian', step: 'after', approvalCounts: false })
     }
-    const after = (agents: TeamAgentFacts[]) =>
-      decideTeam(state({ agents, events, head: { ...head, checksFailed: false } }))
+    const after = (agents: TeamAgentFacts[]) => decideTeam(state({ agents, events, head: head() }))
     expect(after([...team, filer])).toMatchObject({ after: null, deliver: [] })
     expect(after([lead(), ...team.slice(1), filer])).toMatchObject({
       after: null,
@@ -2011,9 +1980,9 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
       sessionId: 'q1',
       session: busy
     }
-    expect(decideTeam(state({ agents: [...team, asked], events, head })).deliver).toMatchObject([
-      { to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }
-    ])
+    expect(
+      decideTeam(state({ agents: [...team, asked], events, head: failing })).deliver
+    ).toMatchObject([{ to: 'worker-1', line: 'Checks failed on PR #12. Read them and fix.' }])
     expect(after([lead(), ...team.slice(1), filer, asked])).toMatchObject({
       after: null,
       deliver: [
@@ -2027,27 +1996,6 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
 })
 
 describe('decideTeam: a led team after its first decision (#212)', () => {
-  const lead = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
-    id: 'taskmaster-1',
-    role: 'taskmaster',
-    step: 'lead',
-    approvalCounts: false,
-    sessionId: 't1',
-    startedAt: T0,
-    session: idle,
-    ...change
-  })
-  /** The planner, brought into the team by a request: started after it, idle. */
-  const planner = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts => ({
-    id: 'planner-1',
-    role: 'planner',
-    step: 'before',
-    approvalCounts: false,
-    sessionId: 'p1',
-    startedAt: T0 + 50_000,
-    session: idle,
-    ...change
-  })
   /** A request of the lead about the before step, and the app's answer to it. */
   function answered(request: string, outcome: string, agent?: string): TeamEvent[] {
     const asked = report('taskmaster-1', 'request', { request, step: 'before' })
@@ -2497,28 +2445,6 @@ describe('decideTeam: the after step in a led team (#219)', () => {
     session: idle,
     ...change
   })
-  const otter = worker({ id: 'otter-1', role: 'otter', sessionId: 'o1', session: idle })
-  const owl = started({ id: 'owl-1', role: 'owl', sessionId: 'b1', session: idle })
-  const heron = (change: Partial<TeamAgentFacts> = {}): TeamAgentFacts =>
-    reviewer({ id: 'heron-1', role: 'heron', step: 'after', approvalCounts: false, ...change })
-  const head: PullRequestHead = {
-    number: 12,
-    open: true,
-    sha: SHA1,
-    checksFailed: false,
-    conflicting: false
-  }
-  /** Opened, approved on its head by the owl, that hand-off delivered, and signed off by the otter. */
-  function signedOff(): TeamEvent[] {
-    clock = 0
-    const verdict = report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1 })
-    return [
-      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
-      verdict,
-      app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
-      report('otter-1', 'signed-off', { pr: 12 })
-    ]
-  }
   /** The line, delivered to the lead: the time it was typed, and the log with it. */
   function asked(): { at: number; events: TeamEvent[] } {
     const line = app('handoff-delivered', { source: 'app after-step 12', to: 'falcon-1' })
@@ -2535,7 +2461,12 @@ describe('decideTeam: the after step in a led team (#219)', () => {
   }
   const decide = (change: Partial<TeamState> = {}) =>
     decideTeam(
-      state({ agents: [falcon(), otter, owl, heron()], events: signedOff(), head, ...change })
+      state({
+        agents: [falcon(), otter, owl, heron()],
+        events: signedOff(),
+        head: head(),
+        ...change
+      })
     )
 
   it('asks the idle lead with one line once the step is due, and starts nobody itself', () => {
@@ -2550,7 +2481,7 @@ describe('decideTeam: the after step in a led team (#219)', () => {
   it('asks nothing before the step is due', () => {
     const events = signedOff().slice(0, 3)
     expect(decide({ events })).toMatchObject({ after: null, deliver: [] })
-    const failing = decide({ head: { ...head, checksFailed: true } })
+    const failing = decide({ head: head({ checksFailed: true }) })
     expect(failing.deliver.map((handoff) => handoff.to)).toEqual(['otter-1'])
   })
 
