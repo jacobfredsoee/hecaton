@@ -13,6 +13,8 @@ import { launchApp } from './launch'
 import {
   addProject,
   boxOf,
+  issueView,
+  issuesPane,
   item,
   setup,
   switchRolesOn,
@@ -25,13 +27,8 @@ const SLOW = { timeout: 20_000 }
 const TIP =
   'Starts the planner on this issue. It asks you until the issue is clear, then updates it.'
 
-function issueView(page: Page) {
-  return page.getByRole('region', { name: 'Issue', exact: true })
-}
-
 async function selectIssue(page: Page, title: string): Promise<void> {
-  await page
-    .getByRole('region', { name: 'Issues' })
+  await issuesPane(page)
     .getByRole('listitem')
     .filter({ hasText: title })
     .getByRole('button', { name: title })

@@ -4,7 +4,7 @@ import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject } from './pair-setup'
+import { addProject, issuesPane } from './pair-setup'
 
 function rules(blockerState: 'OPEN' | 'CLOSED'): FakeRule[] {
   return [
@@ -45,7 +45,7 @@ test('shows a blocked issue with its blockers, and moves it to Ready when the la
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, base.path, { fullSuite: true })
 
-    const pane = page.getByRole('region', { name: 'Issues' })
+    const pane = issuesPane(page)
     const blocked = pane.getByRole('region', { name: 'Blocked' })
     await expect(blocked).toContainText('Show the new chart')
     const blockers = blocked.getByRole('list', { name: 'Blockers of #3' })

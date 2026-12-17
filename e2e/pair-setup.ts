@@ -124,6 +124,21 @@ export async function autoMergeByDefault(page: Page): Promise<void> {
   await saveSettings(settings)
 }
 
+/** The left pane, the agents' (#373). */
+export function agentsPane(page: Page): Locator {
+  return page.getByRole('region', { name: 'Agents', exact: true })
+}
+
+/** The pane of the project's issues, the one with Ready and Blocked in it (#373). */
+export function issuesPane(page: Page): Locator {
+  return page.getByRole('region', { name: 'Issues', exact: true })
+}
+
+/** The selected issue in the middle of the window, not the pane of all of them (#373). */
+export function issueView(page: Page): Locator {
+  return page.getByRole('region', { name: 'Issue', exact: true })
+}
+
 /** The agent bar under the project tabs (#113). */
 export function agentBar(page: Page) {
   return page.getByRole('region', { name: 'Agent bar' })
@@ -135,6 +150,13 @@ export function agentBar(page: Page) {
  */
 export function barColumn(page: Page, name: string) {
   return agentBar(page).getByRole('group', { name, exact: true })
+}
+
+/** The names of the agent bar's columns, from the left (#373). */
+export function columnNames(page: Page): Promise<string[]> {
+  return agentBar(page)
+    .getByRole('group')
+    .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
 }
 
 /**
@@ -290,8 +312,7 @@ export async function newChat(page: Page): Promise<void> {
 }
 
 export function item(page: Page, group: string, title: string) {
-  return page
-    .getByRole('region', { name: 'Issues' })
+  return issuesPane(page)
     .getByRole('region', { name: group })
     .getByRole('listitem')
     .filter({ hasText: title })

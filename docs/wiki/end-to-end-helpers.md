@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -27,8 +27,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `addProject(app, page, folder, { fullSuite })` (below), the helpers that
   open, change and save the project's settings, `openSettings`,
   `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`
-  ([[end-to-end-settings-helpers]]), `newChat`, finders such as
-  `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, the measuring
+  ([[end-to-end-settings-helpers]]), `newChat`, the finders of the window's
+  panes and of the agent bar, `agentsPane`, `issuesPane`, `issueView`,
+  `agentBar`, `barColumn` and `columnNames` (#373), other finders such as
+  `item`, `teamBlock`, `teamStrip` and `gate`, the measuring
   helpers ([[measuring-the-window]]) (#314), and the terminal helpers
   `shownTerminal`, `terminalText`, `typeLine`, `writeToTerminal` and
   `openFakeTerminal` ([[end-to-end-terminal-helpers]]) (#363).
@@ -93,6 +95,19 @@ helpers, which the unit tests use too, are in `test/helpers/`
   itself (#352). The one other stub is `cancelFolderPicker` in
   `e2e/projects.spec.ts`, for a cancelled picker, which `addProject` does
   not do.
+- **A spec finds a pane of the window, or reads the agent bar's columns,
+  with the finders of `e2e/pair-setup.ts` (#373).** `agentsPane(page)` is the
+  left pane, `issuesPane(page)` the pane of all the project's issues, with
+  Ready and Blocked in it, and `issueView(page)` the selected issue in the
+  middle. All three find a region by its name with `exact: true`, so `Issue`
+  never also matches `Issues`. `agentBar(page)` is the bar under the project
+  tabs, `barColumn(page, name)` one icon's column in it, and
+  `columnNames(page)` the names of its columns from the left, read from their
+  `aria-label`. A spec declares none of these itself, so a renamed pane or
+  bar group is one change. The loop over `['Agents', 'Terminal', 'Issues']` in
+  `e2e/app.spec.ts` stays: it checks that the three panes exist and is not a
+  finder. A spec that has a local named `issueView` calls it something else,
+  such as `view`, so it does not shadow the export.
 - **A spec that plays a team or a chat** writes the fake `claude`'s script
   with `script`. A spec that plays a team reads back what happened with
   `requests` and `typedByRole` ([[fake-agents]]). A chat runs no request,
@@ -150,7 +165,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   about twenty inline copies that find, type into, write to and open a
   terminal five helpers ([[end-to-end-terminal-helpers]]), and #370, which made seven
   `issue()` builders and four inline lists of issues one `ghIssue`, and
-  three mappings of label names one `ghLabels`, and #374, which made three
+  three mappings of label names one `ghLabels`, and #373, which made
+  fourteen local finders of the three panes and about thirty inline ones
+  four exports of `e2e/pair-setup.ts`, and #374, which made three
   copies of the colour probe one `computedColour`, and three copies of the
   Appearance choices and two of `menuState` one each in `colours.ts`.
 
@@ -216,6 +233,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
   another repo; and a copy in `test/helpers/issues.ts`, which holds the unit
   tests' `rowPair`.
 
+- 2026-12-17 (#373): the three pane finders and `columnNames` are exports of
+  `e2e/pair-setup.ts`, next to `agentBar` and `barColumn`, and all three
+  region finders use `exact: true`. No other region in `src/renderer` is
+  named `Agents` or `Issues` (the groups in the issues pane are Ready,
+  Blocked and so on), and `exact` keeps `Issue` from matching `Issues`. No
+  assertion changed. Ruled out: a finder for the `['Agents', 'Terminal',
+  'Issues']` loop in `app.spec.ts`, which checks that the panes exist; and
+  leaving `exact` off, as most of the old locators did, which would let
+  `Issue` match two regions.
+
 ## Gotchas
 
 - Clicking Add project returns before the project exists. A spec that acts
@@ -232,6 +259,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Known debt
 
+- 2026-12-17 (#373): three inline
+  `getByRole('region', { name: 'Agent bar' })` remain, at
+  `e2e/projects.spec.ts`, and twice in `e2e/keep-awake.spec.ts`, although
+  `agentBar(page)` is exported. They were outside the issue's list.
 - 2026-12-17 (#439): the `StyleWindow` in `e2e/keep-awake.spec.ts` still
   declares `color: string`, which only the removed `paintColour` read. Only
   `borderTopColor` is used now. One unused type field, no runtime effect.

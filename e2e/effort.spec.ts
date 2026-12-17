@@ -4,6 +4,7 @@ import { computedColour } from './colours'
 import { launchApp } from './launch'
 import {
   addProject,
+  agentsPane,
   barColumn,
   effortArrow,
   fieldShape,
@@ -22,7 +23,7 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     scenario.statusLine({ model: { id: 'claude-opus-5-5', display_name: 'Opus 5.5' } })
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
 
     // A chat at high effort, chosen under the agent bar's Generalist icon (#139).
     await barColumn(page, 'Generalist').getByLabel('Effort').selectOption('high')

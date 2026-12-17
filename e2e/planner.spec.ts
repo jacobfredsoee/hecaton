@@ -4,7 +4,7 @@
 // skills. Start on an issue starts no planner, on or off. The fake `claude`
 // and `gh` only.
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import { flagValue } from '../test/helpers/fakes'
@@ -13,7 +13,9 @@ import { launchApp } from './launch'
 import {
   addProject,
   agentBar,
+  agentsPane,
   barColumn,
+  columnNames,
   item,
   openSettings,
   saveSettings,
@@ -24,13 +26,6 @@ import {
 const SLOW = { timeout: 20_000 }
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
-
-/** The names of the agent bar's columns, from the left. */
-function columnNames(page: Page): Promise<string[]> {
-  return agentBar(page)
-    .getByRole('group')
-    .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
-}
 
 /** The folder a `claude --bg` call loads with --plugin-dir, or null when it has none. */
 function pluginDir(args: string[] | undefined): string | null {
@@ -104,7 +99,7 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
 
     // One click: listed and selected like any role started from the bar.
     await icon.click()
-    const pane = page.getByRole('region', { name: 'Agents' })
+    const pane = agentsPane(page)
     await expect(pane.getByRole('button', { name: /^Planner/ })).toHaveAttribute(
       'data-selected',
       'true'

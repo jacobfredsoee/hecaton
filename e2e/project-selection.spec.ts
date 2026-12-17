@@ -7,7 +7,16 @@ import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, newChat, shownTerminal, terminalText, typeLine } from './pair-setup'
+import {
+  addProject,
+  agentsPane,
+  issueView,
+  issuesPane,
+  newChat,
+  shownTerminal,
+  terminalText,
+  typeLine
+} from './pair-setup'
 
 /** Types a line into the terminal shown, which the fake chat answers with "heard: <line>". */
 async function say(page: Page, line: string): Promise<void> {
@@ -46,9 +55,9 @@ test('switching projects shows the chat that was open in each one', async () => 
     const shop = repo('shop')
     const { app, page } = await launchApp({ scenario })
     const tabs = page.getByRole('tablist', { name: 'Projects' })
-    const agents = page.getByRole('region', { name: 'Agents' })
+    const agents = agentsPane(page)
     const selectedAgent = agents.locator('.agent[data-selected="true"]')
-    const issueView = page.getByRole('region', { name: 'Issue', exact: true })
+    const view = issueView(page)
     const nothingSelected = page.getByText('No session selected.')
 
     const showProject = async (name: string): Promise<void> => {
@@ -102,21 +111,18 @@ test('switching projects shows the chat that was open in each one', async () => 
 
     // memini's issue view is its own too: shop keeps its chat, and memini shows the issue.
     await showProject('memini')
-    await page
-      .getByRole('region', { name: 'Issues' })
-      .getByRole('button', { name: 'Mirror figure', exact: true })
-      .click()
-    await expect(issueView.getByRole('heading', { name: '#7 Mirror figure' })).toBeVisible()
+    await issuesPane(page).getByRole('button', { name: 'Mirror figure', exact: true }).click()
+    await expect(view.getByRole('heading', { name: '#7 Mirror figure' })).toBeVisible()
     await showProject('shop')
-    await expect(issueView).toHaveCount(0)
+    await expect(view).toHaveCount(0)
     await showsChat(shopChat, meminiChat)
     await showProject('memini')
-    await expect(issueView.getByRole('heading', { name: '#7 Mirror figure' })).toBeVisible()
+    await expect(view.getByRole('heading', { name: '#7 Mirror figure' })).toBeVisible()
     await expect(shownTerminal(page)).toHaveCount(0)
 
     // Selecting the chat closes memini's issue view and shows the chat again, as before.
     await agents.getByRole('button', { name: /^Chat 1/ }).click()
-    await expect(issueView).toHaveCount(0)
+    await expect(view).toHaveCount(0)
     await showsChat(meminiChat, shopChat)
 
     // Restarted on another model, memini's chat is a new session, still followed after a switch.

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, newChat, terminalText, typeLine } from './pair-setup'
+import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 /** A device attributes query (DA1), as Claude Code sends when it starts. */
@@ -50,8 +50,7 @@ test('a reload of the window shows what a terminal printed, once (#118)', async 
       app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.reload())
     ])
 
-    await page
-      .getByRole('region', { name: 'Agents' })
+    await agentsPane(page)
       .getByRole('button', { name: /^Chat 1/ })
       .click(SLOW)
     await expect(terminalText(page)).toContainText('heard: around the reload', SLOW)
@@ -94,8 +93,7 @@ test("a reload's new xterm does not answer the queries the old one answered (#12
       page.waitForEvent('load'),
       app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.reload())
     ])
-    await page
-      .getByRole('region', { name: 'Agents' })
+    await agentsPane(page)
       .getByRole('button', { name: /^Chat 1/ })
       .click(SLOW)
     // The replay, query and all, is written into the new xterm.

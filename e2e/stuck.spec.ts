@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
+import { addProject, agentsPane, item, setup, teamBlock, teamStrip } from './pair-setup'
 import { github, RUN_URL, script, SHA1 } from './fix-setup'
 
 const SLOW = { timeout: 30_000 }
@@ -75,7 +75,7 @@ test('a failing default branch that holds an approved pair is said once, for the
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const agents = page.getByRole('region', { name: 'Agents' })
+    const agents = agentsPane(page)
     const notice = agents.getByRole('alert').filter({ hasText: 'fredsoe-io/app:' })
     await expect(notice).toHaveText(
       'fredsoe-io/app: The latest run on main failed. It holds back PR #12, and no agent in a team can fix it. Open the run',

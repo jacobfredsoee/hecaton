@@ -10,8 +10,10 @@ import { launchApp } from './launch'
 import {
   addProject,
   agentBar,
+  agentsPane,
   barColumn,
   boxOf,
+  columnNames,
   effortArrow,
   fieldShape,
   keepAwakeToggle,
@@ -50,10 +52,6 @@ interface FieldWindow {
       getContext(kind: '2d'): { font: string; measureText(text: string): { width: number } }
     }
   }
-}
-
-function agentsPane(page: Page) {
-  return page.getByRole('region', { name: 'Agents' })
 }
 
 /**
@@ -410,13 +408,6 @@ function storedIds(userDataDir: string): string[] {
 async function projectId(userDataDir: string): Promise<string> {
   await expect.poll(() => storedIds(userDataDir)).toHaveLength(1)
   return storedIds(userDataDir)[0] ?? ''
-}
-
-/** The names of the bar's columns, from the left. */
-function columnNames(page: Page): Promise<string[]> {
-  return agentBar(page)
-    .getByRole('group')
-    .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
 }
 
 /** Switches a role on or off in the selected project's settings, and saves. */
