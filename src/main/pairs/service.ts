@@ -900,8 +900,7 @@ export class PairService {
         const agent = agents.find((candidate) => candidate.role === name)
         const roleFile = role(name)
         if (!agent || !roleFile) throw new Error(`The role ${name} is not loaded.`)
-        const identity = { log, agent: agent.id, role: name, token: agent.token }
-        const report = reportCommandLine(this.options.reportRuntime, identity)
+        const { report, request } = this.commandLines(projectId, pairId, agent)
         const facts = { key: issue.key, number: issue.number, title: issue.title, url: issue.url }
         // The role that leads the issue has its own values and first prompt (#211).
         const lead = roleFile.step === 'lead'
@@ -916,7 +915,7 @@ export class PairService {
                 issue: facts,
                 repo: { owner: repo.owner, name: repo.name },
                 report,
-                request: requestCommandLine(this.options.reportRuntime, identity),
+                request,
                 messages: this.options.paths.messagesDir(projectId, pairId)
               })
             : workerValues({
@@ -1045,12 +1044,7 @@ export class PairService {
           issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
           repo: { owner: repo.owner, name: repo.name },
           folder: repo.path,
-          report: reportCommandLine(this.options.reportRuntime, {
-            log,
-            agent: agent.id,
-            role: agent.role,
-            token: agent.token
-          })
+          report: this.commandLines(projectId, pairId, agent).report
         }),
         // It reads the repo's own folder: it has no checkout.
         await this.wikiIndexes(project, { repoPath: repo.path, path: repo.path })
@@ -1696,9 +1690,7 @@ export class PairService {
   ): Promise<string> {
     const file = agent.question
     if (file === undefined) throw new Error(`${agent.id} was not started for a question.`)
-    const now = (this.options.now ?? Date.now)()
-    const log = this.options.paths.eventLog(projectId, record.id)
-    const identity = { log, agent: agent.id, role: agent.role, token: agent.token }
+    const { report, request } = this.commandLines(projectId, record.id, agent)
     const repos = project.repos.map((repo) => `${repo.owner}/${repo.name} at ${repo.path}`)
     await writeBrief(
       this.options.paths.briefFile(projectId, record.id, agent.id),
@@ -1722,16 +1714,12 @@ export class PairService {
           messages: this.options.paths.messagesDir(projectId, record.id),
           file,
           askedBy,
-          report: reportCommandLine(this.options.reportRuntime, identity),
-          request: requestCommandLine(this.options.reportRuntime, identity)
+          report,
+          request
         }
       )
     )
-    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
-      kickoff: questionKickoff(file)
-    })
-    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
-    return sessionId
+    return this.launch(projectId, project, record, agent, roleFile, store, questionKickoff(file))
   }
 
   /**
@@ -1863,9 +1851,7 @@ export class PairService {
       return { sessionId }
     }
     if (!record.branch || !record.slot) return { refused: 'This team has no checkout.' }
-    const now = (this.options.now ?? Date.now)()
-    const log = this.options.paths.eventLog(projectId, record.id)
-    const identity = { log, agent: agent.id, role: agent.role, token: agent.token }
+    const { report, request } = this.commandLines(projectId, record.id, agent)
     const context = {
       issue: {
         key: record.issueKey,
@@ -1880,7 +1866,7 @@ export class PairService {
       },
       checkout: record.slot.path,
       branch: record.branch,
-      report: reportCommandLine(this.options.reportRuntime, identity),
+      report,
       messages: this.options.paths.messagesDir(projectId, record.id),
       maxRounds: project.settings.maxRounds,
       planning: state.beforeStepOn,
@@ -1895,7 +1881,7 @@ export class PairService {
         ...context,
         pr,
         reviewed,
-        log,
+        log: this.options.paths.eventLog(projectId, record.id),
         wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
       })
     } else if (roleFile.step === 'review') {
@@ -1910,10 +1896,7 @@ export class PairService {
             : { kind: 'comment' }
       })
     } else if (roleFile.step === 'lead') {
-      values = leadValues({
-        ...context,
-        request: requestCommandLine(this.options.reportRuntime, identity)
-      })
+      values = leadValues({ ...context, request })
     } else {
       values = workerValues({ ...context, reviewed })
     }
@@ -1940,11 +1923,9 @@ export class PairService {
       wiki,
       signOff
     )
-    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
-      kickoff
-    })
-    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
-    return { sessionId }
+    return {
+      sessionId: await this.launch(projectId, project, record, agent, roleFile, store, kickoff)
+    }
   }
 
   /**
@@ -2073,8 +2054,6 @@ export class PairService {
     store: PairStore,
     kickoff: string
   ): Promise<string> {
-    const now = (this.options.now ?? Date.now)()
-    const log = this.options.paths.eventLog(projectId, record.id)
     await this.writeAgentBrief(
       projectId,
       project,
@@ -2090,20 +2069,11 @@ export class PairService {
         },
         repo: { owner: record.repo.owner, name: record.repo.name },
         folder: record.repo.path,
-        report: reportCommandLine(this.options.reportRuntime, {
-          log,
-          agent: agent.id,
-          role: agent.role,
-          token: agent.token
-        })
+        report: this.commandLines(projectId, record.id, agent).report
       }),
       await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.repo.path })
     )
-    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
-      kickoff
-    })
-    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
-    return sessionId
+    return this.launch(projectId, project, record, agent, roleFile, store, kickoff)
   }
 
   /**
@@ -2795,6 +2765,28 @@ export class PairService {
   }
 
   /**
+   * Starts a new conversation for a team's agent whose brief is written
+   * (#366): starts its session with this first prompt and keeps it on the
+   * agent, with the time taken before the start. Returns the new session's id.
+   */
+  private async launch(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    agent: PairRecord['agents'][number],
+    roleFile: LoadedRole,
+    store: PairStore,
+    kickoff: string
+  ): Promise<string> {
+    const now = (this.options.now ?? Date.now)()
+    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
+      kickoff
+    })
+    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
+    return sessionId
+  }
+
+  /**
    * The tools a team's agent runs with no permission prompt: the report
    * command, reading its team's message files (#209), for a role at the
    * lead step and a librarian started for a question (#220) the request
@@ -2828,6 +2820,29 @@ export class PairService {
         this.options.reportRuntime,
         this.options.paths.teamStatusFile(projectId, pairId)
       )
+    }
+  }
+
+  /**
+   * A team agent's report and request command lines (#366), with its one
+   * identity: its team's event log, its id, its role and its token. A brief
+   * uses the request line only for a role at the lead step and a librarian
+   * started for a question (#208, #220).
+   */
+  private commandLines(
+    projectId: string,
+    pairId: string,
+    agent: Pick<PairRecord['agents'][number], 'id' | 'role' | 'token'>
+  ): { report: string; request: string } {
+    const identity = {
+      log: this.options.paths.eventLog(projectId, pairId),
+      agent: agent.id,
+      role: agent.role,
+      token: agent.token
+    }
+    return {
+      report: reportCommandLine(this.options.reportRuntime, identity),
+      request: requestCommandLine(this.options.reportRuntime, identity)
     }
   }
 
