@@ -3,7 +3,6 @@
 import type { Pty, PtyExit, PtyOptions, PtySpawner } from '../../src/main/platform/pty'
 
 export class FakePty implements Pty {
-  readonly pid = 4242
   readonly written: string[] = []
   readonly sizes: [number, number][] = []
   killed = false

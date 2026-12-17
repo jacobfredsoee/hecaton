@@ -254,7 +254,6 @@ export interface AgentServiceOptions {
   pairAgents?(projectId: string): PairAgentsSource[]
   /** The project's queued pairs, in line, and those that left the queue (#100). */
   queuedPairs?(projectId: string): QueuedPairView[]
-  pollIntervalMs?: number
   now?(): number
   /** Called after each change in the session list, for example to deliver hand-offs. */
   onSessions?(): void
@@ -341,7 +340,6 @@ export class AgentService {
 
   constructor(private readonly options: AgentServiceOptions) {
     this.poller = new SessionPoller(options.runner, {
-      intervalMs: options.pollIntervalMs,
       onChange: (sessions) => {
         const before = this.sessionsLoaded ? this.sessions : null
         this.sessions = sessions

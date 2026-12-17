@@ -222,8 +222,7 @@ void app.whenReady().then(async () => {
     return manager
   }
 
-  const roleFacts = (role: string) =>
-    roleLibrary.roles.roles.find((candidate) => candidate.name === role)
+  const roleFacts = (role: string) => roleLibrary.role(role)
   // A role's step (#198): who is started and handed what, and who may report a verdict.
   const step = (role: string): Step | null => roleFacts(role)?.step ?? null
   const services: {

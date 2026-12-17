@@ -277,25 +277,6 @@ export class SlotManager {
     })
   }
 
-  /** Frees every slot held by a team that no longer exists. Their worktrees stay. */
-  async reclaim(isTeamAlive: (team: string) => boolean): Promise<Slot[]> {
-    return this.serial(async () => {
-      const freed: Slot[] = []
-      for (const [repoPath, slots] of Object.entries(this.registry.repos)) {
-        for (const slot of slots) {
-          if (slot.heldBy !== null && !isTeamAlive(slot.heldBy)) {
-            if (slot.kind === 'worktree') await this.detach(repoPath, slot.path)
-            slot.heldBy = null
-            slot.branch = null
-            freed.push(structuredClone(slot))
-          }
-        }
-      }
-      if (freed.length > 0) await this.save()
-      return freed
-    })
-  }
-
   private async createWorktree(repo: Repo, slots: Slot[]): Promise<Slot> {
     const taken = new Set(slots.map((slot) => slot.id))
     // A folder already on disk is never reused, for example a worktree left

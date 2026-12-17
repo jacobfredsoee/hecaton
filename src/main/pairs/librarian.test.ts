@@ -61,12 +61,11 @@ function answers(from: string, to = 'taskmaster-1'): TeamEvent[] {
 }
 
 describe('askedLine (#220)', () => {
-  it('reads the librarian and the file the app said it started for a question', () => {
+  it('reads the librarian the app said it started for a question', () => {
     const [, done] = ask('Why?')
     expect(done?.kind === 'app' && askedLine(done.line)).toEqual({
       request: `taskmaster-1 request ${new Date(T0 + clock * 1000 - 1000).toISOString()}`,
-      agent: 'librarian-q1',
-      message: '001-taskmaster-1-to-librarian-q1.md'
+      agent: 'librarian-q1'
     })
   })
 
@@ -92,7 +91,6 @@ describe('questionLibrarians (#220)', () => {
       agent: 'librarian-q1',
       by: 'taskmaster-1',
       question: 'Why are archived rows kept?\n',
-      message: '001-taskmaster-1-to-librarian-q1.md',
       answered: null,
       failed: null,
       stopped: false

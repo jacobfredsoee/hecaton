@@ -225,14 +225,9 @@ export class GhCliForge implements Forge {
     }
   }
 
-  /** Runs gh with --json and checks the output. `okExitCodes` still mean an answer. */
-  private async gh<T>(
-    args: string[],
-    fields: string[],
-    schema: z.ZodType<T>,
-    okExitCodes: number[] = [0]
-  ): Promise<T> {
-    const result = await this.ghOrEmpty(args, fields, schema, okExitCodes)
+  /** Runs gh with --json and checks the output. */
+  private async gh<T>(args: string[], fields: string[], schema: z.ZodType<T>): Promise<T> {
+    const result = await this.ghOrEmpty(args, fields, schema, [0])
     if (result === null) throw new ForgeError('unknown', `gh ${args[0]} ${args[1]} gave no answer`)
     return result
   }

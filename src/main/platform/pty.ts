@@ -23,7 +23,6 @@ export interface PtyExit {
 
 /** A running pseudo-terminal. */
 export interface Pty {
-  readonly pid: number
   write(data: string): void
   resize(cols: number, rows: number): void
   kill(): void
@@ -63,7 +62,6 @@ export const spawnPty: PtySpawner = async (options) => {
   })
 
   return {
-    pid: pty.pid,
     write: (data) => pty.write(data),
     resize: (cols, rows) => pty.resize(cols, rows),
     kill: () => pty.kill(),

@@ -32,11 +32,11 @@ describe('run', () => {
     expect(scenario.calls()).toMatchObject([{ program: 'gh', args: tricky }])
   })
 
-  it('runs in the given folder and writes the input to stdin', async () => {
+  it('runs in the given folder', async () => {
     scenario = createFakeScenario({ claude: [{ args: ['-p'] }] })
     const cwd = realpathSync(scenario.dir)
-    await run('claude', ['-p'], { env: scenario.env, cwd, input: 'hello' })
-    expect(scenario.calls()).toMatchObject([{ cwd, stdin: 'hello' }])
+    await run('claude', ['-p'], { env: scenario.env, cwd })
+    expect(scenario.calls()).toMatchObject([{ cwd }])
   })
 
   it('gives empty input when there is none', async () => {
