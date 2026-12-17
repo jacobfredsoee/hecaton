@@ -6,7 +6,7 @@ import { access, appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
-import { CommandError, run } from '../platform/exec'
+import { CommandError, firstLine, run } from '../platform/exec'
 import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { issueBranch } from './branch'
 
@@ -404,7 +404,7 @@ async function gitCommand(cwd: string, args: string[]): Promise<string> {
     return stdout.trimEnd()
   } catch (error) {
     if (error instanceof CommandError && error.kind === 'exited') {
-      const stderr = error.details.stderr?.trim().split('\n')[0] ?? ''
+      const stderr = firstLine(error.details.stderr ?? '')
       throw new Error(`git ${args[0]} failed in ${cwd}: ${stderr || error.message}`, {
         cause: error
       })

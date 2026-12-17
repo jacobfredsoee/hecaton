@@ -45,12 +45,7 @@ export const spawnPty: PtySpawner = async (options) => {
   })
   const file = options.command.includes('/') ? options.command : await which(options.command, env)
   if (!file) {
-    throw new CommandError(
-      'not-found',
-      options.command,
-      options.args,
-      `Command not found: ${options.command}`
-    )
+    throw CommandError.notFound(options.command, options.args)
   }
 
   const pty = spawnNodePty(file, [...options.args], {
