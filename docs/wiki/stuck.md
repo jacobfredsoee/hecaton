@@ -26,13 +26,19 @@ which brings back an agent whose session stopped or is gone.
   were first seen; `activeAt`, when a hand-off was last typed or an agent
   seen at work; and `restart` and `restartAgent`.
 - `src/main/pairs/gates.ts`: the gates marked `inProgress`.
+- `src/main/sessions/agents.ts`: `runningMerge`, called from `pairView`,
+  which keeps `stuck` on a team's merge view only while the team runs
+  (#381).
 - `src/shared/pairs.ts`: `PairStuck`, `MergeView.stuck` and
   `PairAttention`. `src/shared/ipc.ts`: `pairs.restartAgent`.
-- `src/main/notifications/needs.ts`: `listNeeds`, the stuck item, and the
-  default branch's failure said once for the project.
-  `src/main/sessions/main-failures.ts`: `mainFailures`, which groups those
-  failures for `listNeeds` and for the agents pane
-  (`AgentsView.mainFailures`, [[agents-pane]]).
+- The readers of `merge.stuck`, none of which checks the team's status:
+  `src/main/notifications/needs.ts`: `listNeeds`, the stuck item;
+  `src/main/pairs/team-status.ts`: `teamStatus`;
+  `src/renderer/src/agents/PairStrip.tsx`: `PairStrip`;
+  `src/renderer/src/agents/AgentsPane.tsx`: `PairGroup`, the "stuck" tag;
+  and `src/main/sessions/main-failures.ts`: `mainFailures`, which groups
+  the default branch's failure said once for the project, for `listNeeds`
+  and for the agents pane (`AgentsView.mainFailures`, [[agents-pane]]).
 - `src/main/index.ts`: `stuckAfterMs`, read from `HECATON_E2E_STUCK_MS`.
 - `src/main/roles/builtin.ts`: `restartKickoff`.
 - `src/main/sessions/agents.ts`: `AgentView.canRestart`, set where the
@@ -61,6 +67,15 @@ keeps per team in memory. All of these hold:
   the log, a hand-off typed, or an agent seen at work. With every gate
   open, the after step's hold counts as a closed gate, named "After step",
   so a librarian that never reports is noticed (#217, [[merge-gates]]).
+
+**Only while the team runs.** `PairService` keeps the stuck gate on the
+merge view as long as it holds, and `pairView` is the one place that drops
+it: `runningMerge` sends a team that is stopped, merged or done with its
+merge view but without `stuck` (#381). The strip, the agents pane, the team
+status file ([[status-command]]) and `listNeeds` all get their team from
+`pairView`, through `AgentService.view` or `teamView`, and read
+`merge.stuck` as it is. A new reader of a team's view must not check the
+status again.
 
 Then the strip says so, with the gate's reason, the team's heading in the
 agents pane says "stuck", and it needs you: "Nobody is acting on it.
@@ -137,7 +152,13 @@ session missing from the list counts as gone after 45 seconds on
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-17 (#381): "a stuck gate only while the team runs" is applied
+  once, where the view is built (`runningMerge` in `pairView`), and the five
+  readers (the strip, two places in the agents pane, the team status file
+  and the needs list) read `merge.stuck` as it comes. Before, each had its
+  own copy, three of them in the window, which holds no truth. Ruled out: a
+  helper the readers call, since each reader would still receive a stuck
+  gate it had to throw away.
 
 ## Gotchas
 
@@ -153,5 +174,10 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet. A taskmaster stopped by hand keeps its team from ever counting
-as stuck: that debt is on [[agent-session-state]].
+- 2026-12-17 (#381): `src/main/notifications/needs.test.ts`, the assertion
+  under "Not for a pair that is no longer running", gives `listNeeds` a
+  merged team with a stuck gate, which `pairView` no longer sends. It still
+  passes, but because `listNeeds` skips merged teams at an earlier step, not
+  because of the stuck check, and its comment no longer says so.
+- A taskmaster stopped by hand keeps its team from ever counting as stuck:
+  that debt is on [[agent-session-state]].
