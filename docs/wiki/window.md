@@ -1,6 +1,6 @@
 ---
 title: The window
-summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, and the status bar with the app's version.
+summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, the status bar with the app's version, and `ConfirmInline`, the one "are you sure?" the window asks.
 updated: 2026-12-17
 ---
 
@@ -69,6 +69,11 @@ colours on [[label-colours]].
 - `src/renderer/src/StatusBar.tsx`: `StatusBar`. `src/renderer/src/appInfo.ts`:
   `useAppInfo`, which asks the main process for the name and version once
   (`app.getInfo` in `src/main/ipc/handlers.ts`).
+- `src/renderer/src/ConfirmInline.tsx`: `ConfirmInline`, the one inline
+  "are you sure?" (#382). It sits at the top of `src/renderer/src/` next to
+  `App.tsx` and `StatusBar.tsx`; the shared pieces that belong to one part
+  live in that part's folder, such as `EffortSelect` and `ModelInput` in
+  `models/`. Its test is `ConfirmInline.test.tsx` beside it.
 - `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
   minimum of 900 x 600 ([[security]] for its settings).
 - Tests: `e2e/app.spec.ts` (the panes under the strip, the version),
@@ -107,6 +112,20 @@ colours on [[label-colours]].
 When a tab shows its ring is on [[agents-pane]], and the count of what
 needs you on [[notifications]].
 
+**The question before something cannot be taken back (#382).** Every inline
+"are you sure?" in the window is a `ConfirmInline`, so how a confirm looks
+and behaves is one decision in one place. `children` is the question,
+`action` the button that does it, `label` the dialog's name (`role="dialog"`,
+which the end-to-end specs find it by), and Cancel is always the other
+button. `className` is `confirm-inline`, for a confirm under a row, or
+`confirm`, for the one that floats under the project tabs; the type allows
+only those two. The four users are stopping a team and stopping or removing
+an agent (`AgentsPane.tsx`: `PairGroup` and `AgentRow`, [[agents-pane]]),
+starting an issue that is blocked anyway (`StartConfirm` in `IssueParts.tsx`,
+[[blocked-by]]) and removing a project (`ProjectTabs.tsx`). A new confirm
+uses it, with no copy of its own. `ModelChanger` is not one: it has fields of
+its own ([[models-and-effort]]).
+
 **The status bar (#142).** Along the bottom, the app's name and version,
 "Hecaton 1.1.12", so you can tell which build you are running. A build of
 anything but a commit on `main`, such as a branch or a run from source with
@@ -119,6 +138,12 @@ worked out is on [[stack-and-tooling]].
   the selected one is marked by its shape, joined to the agent bar. Ruled
   out: the 2 px accent line along the bottom of the selected tab, which #83
   had given it; terminal tabs keep theirs.
+- 2026-12-17 (#382): the window's four inline confirms are one `ConfirmInline`
+  and the project tabs' one keeps its class `confirm` through a `className`
+  prop, so the look stays as it was and the CSS is not touched. Ruled out:
+  merging `confirm` and `confirm-inline` into one class, which would change
+  how the project tabs' confirm looks; and giving `ModelChanger` the
+  component, as it is not a copy.
 
 ## Gotchas
 
@@ -129,4 +154,9 @@ worked out is on [[stack-and-tooling]].
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-17 (#382): `ConfirmInline` does not yet move focus to its buttons or
+  close on Escape. The issue asked only for the shared component, and it now
+  has one place to go.
+- 2026-12-17 (#382): `ConfirmInline.test.tsx` renders static markup, so it does
+  not press the buttons. The end-to-end specs that press the four confirms
+  cover the clicks.
