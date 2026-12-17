@@ -13,6 +13,7 @@ import { basename } from 'node:path'
 import { commandEnvironment } from './environment'
 import { CommandError } from './exec'
 import { which } from './tools'
+import { errorMessage } from '../../shared/errors'
 
 /** How a keep-awake process ended. */
 export interface AwakeExit {
@@ -75,7 +76,7 @@ export function startAwakeProcess(
     try {
       child = spawn(command, args, { env, shell: false, stdio: 'ignore', windowsHide: true })
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       reject(CommandError.couldNotStart(command, args, reason))
       return
     }

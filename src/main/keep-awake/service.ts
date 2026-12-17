@@ -9,6 +9,7 @@
 
 import { z } from 'zod'
 import type { KeepAwakeView } from '../../shared/keep-awake'
+import { errorMessage } from '../../shared/errors'
 import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import type { AwakeExit, AwakeProcess, AwakeStarter } from '../platform/keep-awake'
 
@@ -104,7 +105,7 @@ export class KeepAwakeService {
       started = await this.options.start()
     } catch (error) {
       if (this.quitting) return
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       this.problem = `Could not keep this Mac awake: ${reason}`
       await this.saveAndEmit(false)
       return

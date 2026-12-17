@@ -79,6 +79,16 @@ typed contract.
   `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
   name or a label with its first letter capitalised where it starts a line
   you read (#325). A new helper of that kind goes here too.
+- `src/shared/errors.ts`: `errorMessage(error: unknown)`, the one way to turn
+  a thrown value into text: an `Error`'s message, or `String(error)` for
+  anything else (#387). Every `catch` in the main process that needs the text
+  calls it, and so do the `.catch` callbacks, as in `PairService` and
+  `AgentService`. Three places keep their own rule, each a different rule and
+  not a copy: the IPC registry in `src/main/ipc/registry.ts` gives the window a
+  fixed `'Unexpected error'` for a value that is not an `Error`;
+  `src/main/platform/tools.ts` takes the message only of a `CommandError` and
+  `String(error)` of anything else; and `src/main/projects/store.ts` logs
+  `String(error)` alone, which keeps the `Error: ` prefix.
 - `src/preload/index.ts`: the small typed API the window gets, as
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
@@ -186,6 +196,16 @@ typed contract.
   truth, and a notification and the pane cannot say different things
   ([[agents-pane]], [[stuck]], [[usage-bar]]). Ruled out: a copy of each
   rule in the window, which had to change with the main process's.
+- 2026-12-17 (#387): the text of a thrown value is made by one function,
+  `errorMessage` in `src/shared/errors.ts`, so a change such as adding an
+  error's `cause` is made once. It had been written inline 19 times in
+  `src/main/` and once more as a private `message` in `AgentService`. It lives
+  in `src/shared/` and not in `platform`, since it is a pure function with no
+  OS code. Ruled out: leaving the copies, since they had to change together;
+  and folding the IPC registry's fixed `'Unexpected error'` into it, since that
+  is a different rule. `String(error)` alone, as in `src/cli/` and
+  `src/main/projects/store.ts`, and the `CommandError` check in
+  `src/main/platform/tools.ts`, are also left: they are other rules.
 
 ## Gotchas
 
@@ -219,6 +239,10 @@ typed contract.
   from `src/main/events/log.ts`, which also holds the log's file reader and
   writer. So that module mixes pure code and code that reads and writes
   files.
+- 2026-12-17 (#452): the import of `../../shared/errors` comes after a module's
+  other imports in some files and among them in others, in the modules of
+  `src/main/` that call `errorMessage`. Lint passes; it is only a matter of
+  order.
 - 2026-12-17 (#453): in `createHandlers` in `src/main/ipc/handlers.ts`,
   `sessionArg` and the seven requests `issues.get`, `issues.setLabel`,
   `agents.newChat`, `agents.talk`, `agents.newRole`, `pairs.start` and

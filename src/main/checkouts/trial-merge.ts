@@ -5,6 +5,7 @@
 // repo's object store. It needs git 2.38 or newer.
 
 import { CommandError, firstLine, run } from '../platform/exec'
+import { errorMessage } from '../../shared/errors'
 
 /** The files a trial merge found in conflict (none for a clean merge), or why it could not be done. */
 export type TrialMerge = { files: string[] } | { error: string }
@@ -55,6 +56,6 @@ export async function trialMerge(
       const stderr = firstLine(error.details.stderr ?? '')
       return { error: stderr ? `${error.message}: ${stderr}` : error.message }
     }
-    return { error: error instanceof Error ? error.message : String(error) }
+    return { error: errorMessage(error) }
   }
 }

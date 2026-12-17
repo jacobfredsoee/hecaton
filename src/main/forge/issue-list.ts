@@ -16,6 +16,7 @@ import {
 } from '../../shared/issues'
 import type { PairStatus } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
+import { errorMessage } from '../../shared/errors'
 import { mapLimit } from '../projects/discovery'
 import { parseBlockers } from './blocked-by'
 import { EMPTY_LABEL_FILTER, filterIssues } from './label-filter'
@@ -476,7 +477,7 @@ export class IssueListService {
         state.error =
           error instanceof ForgeError
             ? { kind: error.kind, message: error.message }
-            : { kind: 'unknown', message: error instanceof Error ? error.message : String(error) }
+            : { kind: 'unknown', message: errorMessage(error) }
       } finally {
         state.fetchedAt = (this.options.now ?? Date.now)()
         state.inFlight = null
