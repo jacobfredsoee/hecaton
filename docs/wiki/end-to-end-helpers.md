@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, where the terminal helpers are, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -26,8 +26,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   open, change and save the project's settings, `openSettings`,
   `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`
   ([[end-to-end-settings-helpers]]), `newChat`, finders such as
-  `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, and the measuring
-  helpers ([[measuring-the-window]]) (#314).
+  `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, the measuring
+  helpers ([[measuring-the-window]]) (#314), and the terminal helpers
+  `shownTerminal`, `terminalText`, `typeLine`, `writeToTerminal` and
+  `openFakeTerminal` ([[end-to-end-terminal-helpers]]) (#363).
 - `e2e/fix-setup.ts`: a pair whose pull request #12 is on GitHub as the fake
   `gh` shows it (#88). `pullRequest(branch, head)` is that pull request's
   object: open and mergeable on `head`, with every field of `PR_FIELDS` in
@@ -110,7 +112,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `firstTeam`, and #358, which made thirteen pull request objects one
   `pullRequest`, six lists of the rules for a merge one `mergeableRules`,
   eleven reads of `gh.json` one `scenario.rules('gh')` and nine readers of
-  the merges one `merges`.
+  the merges one `merges`, and #363, which made eleven local functions and
+  about twenty inline copies that find, type into, write to and open a
+  terminal five helpers ([[end-to-end-terminal-helpers]]).
 
 ## Decisions
 

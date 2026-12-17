@@ -38,7 +38,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   fakes and temporary git repositories: see [[test-helpers]].
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each
   runs `test/fakes/fake-program.cjs`, whose top says what they answer.
-  `test/fakes/fake-tty.cjs`: a fake program for the terminal tests.
+  `test/fakes/fake-tty.cjs`: a fake program for the terminal tests, which a
+  spec opens with `openFakeTerminal` ([[end-to-end-terminal-helpers]]).
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
 - `vitest.config.mts`: which files are tests, the `git` tag, and the global
   setup.

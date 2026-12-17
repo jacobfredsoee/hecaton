@@ -1,6 +1,6 @@
 ---
 title: The terminal pane
-summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, a hidden terminal shown again, and Shift+Enter.
+summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, a hidden terminal kept in the page and shown again, and Shift+Enter.
 updated: 2026-12-17
 ---
 
@@ -20,7 +20,8 @@ how it keeps its output across a reload on [[restart-and-reload]].
 
 ## Where the code is
 
-- `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`.
+- `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`, and
+  `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
   `TerminalView.tsx`: `TerminalView`, which fits a terminal once it is on
   screen. `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance`,
   `syncScrollbar` and `holdTerminalFits`. `keys.ts`: `terminalKeyAction` and
@@ -41,7 +42,7 @@ how it keeps its output across a reload on [[restart-and-reload]].
   `src/main/layout/store.test.ts`, `PairStrip.test.tsx` and
   `describe.test.ts`; end to end, `terminal.spec.ts`, `strip.spec.ts`,
   `layout.spec.ts`, `scrollbar.spec.ts`, `shift-enter.spec.ts` and
-  `questions.spec.ts`.
+  `questions.spec.ts` ([[end-to-end-terminal-helpers]]).
 
 ## How it works
 
@@ -130,8 +131,10 @@ and the issues 220 px, and the terminal keeps at least 320 px. The defaults,
   ends, or the key is released, so the program in it gets one resize per
   drag.
 
-**A terminal shown again (#188).** A hidden terminal keeps its output, and
-its scrollbar works again when it is shown.
+**A terminal shown again (#188).** A hidden terminal stays in the page:
+`TerminalPane` draws a `TerminalView`, with its id as `data-terminal-id`,
+for every terminal it has, and all but the shown one are `hidden`. It keeps
+its output, and its scrollbar works again when it is shown.
 
 - A hidden terminal is not fitted. It fits its pane once xterm sees it on
   screen again, not before: xterm draws nothing while a terminal is off
