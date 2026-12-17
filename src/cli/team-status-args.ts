@@ -3,6 +3,7 @@
 
 import { basename, dirname, isAbsolute } from 'node:path'
 import { TEAM_STATUS_FILE } from '../shared/team-status'
+import { readFlags } from './command'
 
 export interface ParsedTeamStatus {
   /** The team's status file, `<data>/teams/<project>/<pair>/status.json`, as its brief gives it. */
@@ -27,25 +28,19 @@ function isStatusFile(file: string): boolean {
 
 /** Checks the arguments. Returns the file and whether to print every event, or a message that says what to fix. */
 export function parseTeamStatusArgs(argv: readonly string[]): ParsedTeamStatus | { error: string } {
-  let file: string | undefined
-  let all = false
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] ?? ''
-    if (arg === '--file' || arg.startsWith('--file=')) {
-      if (file !== undefined) return { error: '--file is given twice.' }
-      file = arg === '--file' ? argv[++i] : arg.slice('--file='.length)
-      if (file === undefined) return { error: '--file needs a value.' }
-      continue
-    }
-    if (arg === '--all') {
-      all = true
-      continue
-    }
-    if (arg.startsWith('--')) return { error: `Unknown flag ${arg.split('=')[0] ?? arg}.` }
+  const all = argv.includes('--all')
+  const read = readFlags(
+    argv.filter((arg) => arg !== '--all'),
+    ['file']
+  )
+  if ('error' in read) return read
+  const [unexpected] = read.positionals
+  if (unexpected !== undefined) {
     return {
-      error: `Unexpected argument ${JSON.stringify(arg)}. The command takes only --file and --all.`
+      error: `Unexpected argument ${JSON.stringify(unexpected)}. The command takes only --file and --all.`
     }
   }
+  const file = read.values.get('file')
 
   if (!file) return { error: '--file is required. Copy it exactly from your brief.' }
   if (!isStatusFile(file)) {

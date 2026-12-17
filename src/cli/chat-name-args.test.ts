@@ -46,6 +46,7 @@ describe('parseChatNameArgs (#144)', () => {
     )
     expect(error(['--file'])).toBe('--file needs a value.')
     expect(error(['--file', FILE, '--file', FILE, 'x'])).toBe('--file is given twice.')
+    expect(error(['--file', FILE, '--file'])).toBe('--file needs a value.')
     expect(error(['--file', 'chat-names/0123456789abcdef0123456789abcdef.json', 'x'])).toMatch(
       /^--file must be the file your brief names/
     )

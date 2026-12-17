@@ -126,6 +126,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     keepAwake,
     appearance
   } = context
+  const projectIdArg = z.strictObject({ projectId: projectArg.shape.id })
+  const pairArg = z.strictObject({
+    ...projectIdArg.shape,
+    pairId: z.string().regex(/^pair-\d{1,9}$/)
+  })
   const sessionArg = z.strictObject({
     projectId: projectArg.shape.id,
     sessionId: z.string().regex(/^[0-9a-f]{8}$/)
@@ -275,7 +280,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         withProject(() => projects.setAgentChoice(id, agentType, { model, effort }), projects)
     },
     'issues.list': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      arg: projectIdArg,
       handle: ({ projectId }) => {
         requireProject(projects, projectId)
         const view = issues.view(projectId)
@@ -293,7 +298,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'issues.refresh': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      arg: projectIdArg,
       handle: ({ projectId }) => {
         requireProject(projects, projectId)
         void issues.refresh(projectId)
@@ -322,7 +327,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'issues.clearFilter': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      arg: projectIdArg,
       handle: async ({ projectId }) => {
         requireProject(projects, projectId)
         await projects.setLabelFilter(projectId, EMPTY_LABEL_FILTER)
@@ -331,7 +336,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'agents.list': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      arg: projectIdArg,
       handle: ({ projectId }) => {
         requireProject(projects, projectId)
         return agents.view(projectId)
@@ -447,7 +452,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       handle: async ({ appearance: choice }) => ({ appearance: await appearance.set(choice) })
     },
     'pairs.list': {
-      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      arg: projectIdArg,
       handle: async ({ projectId }) => {
         requireProject(projects, projectId)
         await pairs.records(projectId)
@@ -475,30 +480,21 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       }
     },
     'pairs.stop': {
-      arg: z.strictObject({
-        projectId: projectArg.shape.id,
-        pairId: z.string().regex(/^pair-\d{1,9}$/)
-      }),
+      arg: pairArg,
       handle: ({ projectId, pairId }) => {
         requireProject(projects, projectId)
         return pairs.stop(projectId, pairId)
       }
     },
     'pairs.remove': {
-      arg: z.strictObject({
-        projectId: projectArg.shape.id,
-        pairId: z.string().regex(/^pair-\d{1,9}$/)
-      }),
+      arg: pairArg,
       handle: ({ projectId, pairId }) => {
         requireProject(projects, projectId)
         return pairs.remove(projectId, pairId)
       }
     },
     'pairs.merge': {
-      arg: z.strictObject({
-        projectId: projectArg.shape.id,
-        pairId: z.string().regex(/^pair-\d{1,9}$/)
-      }),
+      arg: pairArg,
       handle: ({ projectId, pairId }) => {
         requireProject(projects, projectId)
         return pairs.merge(projectId, pairId)
@@ -506,8 +502,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'pairs.restartAgent': {
       arg: z.strictObject({
-        projectId: projectArg.shape.id,
-        pairId: z.string().regex(/^pair-\d{1,9}$/),
+        ...pairArg.shape,
         agentId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
       }),
       handle: ({ projectId, pairId, agentId }) => {
@@ -517,8 +512,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'pairs.setAutoMerge': {
       arg: z.strictObject({
-        projectId: projectArg.shape.id,
-        pairId: z.string().regex(/^pair-\d{1,9}$/),
+        ...pairArg.shape,
         on: z.boolean()
       }),
       handle: ({ projectId, pairId, on }) => {

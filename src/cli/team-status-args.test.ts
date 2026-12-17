@@ -19,6 +19,8 @@ describe('parseTeamStatusArgs (#210)', () => {
     expect(error(['--all'])).toBe('--file is required. Copy it exactly from your brief.')
     expect(error(['--file'])).toBe('--file needs a value.')
     expect(error(['--file', FILE, '--file', FILE])).toBe('--file is given twice.')
+    expect(error(['--file', FILE, '--file'])).toBe('--file needs a value.')
+    expect(error(['--all', '--file'])).toBe('--file needs a value.')
   })
 
   it('refuses a relative file', () => {

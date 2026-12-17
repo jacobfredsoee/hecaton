@@ -62,6 +62,18 @@ typed contract.
   and the agent commands use. The contract itself is `src/shared/ipc.ts`:
   every request and event is declared there, and a missing handler is a type
   error.
+- `src/main/ipc/handlers.ts`: `createHandlers`, one handler per request with
+  the zod schema of its argument. A request that takes only a project's id
+  uses `projectIdArg`, one that takes a team `pairArg` (a project's id and a
+  team's id, the rule for which, `/^pair-\d{1,9}$/`, is written once there),
+  and one that takes a session `sessionArg`, all three declared at the top of
+  `createHandlers`. A request built on `pairArg` or `sessionArg` with a field
+  of its own spreads its `.shape` into its own `z.strictObject`, as
+  `pairs.restartAgent` and `pairs.setAutoMerge` do with `pairArg` and
+  `agents.changeModel` and `agents.rename` with `sessionArg` (#388). A
+  request with a project and a field of its own still writes `projectId:
+  projectArg.shape.id`; see Known debt below. The `projects.*` requests take
+  `id: projectArg.shape.id`. A change to a team's id changes `pairArg` only.
 - `src/shared/agents.ts`: the small text helpers all three share:
   `firstCharacters`, the first characters of a text as you see them;
   `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
@@ -227,7 +239,16 @@ typed contract.
   from `src/main/events/log.ts`, which also holds the log's file reader and
   writer. So that module mixes pure code and code that reads and writes
   files.
+<<<<<<< HEAD
 - 2026-12-17 (#452): the import of `../../shared/errors` comes after a module's
   other imports in some files and among them in others, in the modules of
   `src/main/` that call `errorMessage`. Lint passes; it is only a matter of
   order.
+=======
+- 2026-12-17 (#453): in `createHandlers` in `src/main/ipc/handlers.ts`,
+  `sessionArg` and the seven requests `issues.get`, `issues.setLabel`,
+  `agents.newChat`, `agents.talk`, `agents.newRole`, `pairs.start` and
+  `pairs.clarify` still write `projectId: projectArg.shape.id` instead of
+  spreading `projectIdArg.shape`. Each reads the same project rule, so no rule
+  is copied; spreading it would only make them alike.
+>>>>>>> origin/main

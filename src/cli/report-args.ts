@@ -10,6 +10,7 @@ import {
   type AgentEventType,
   type ReportField
 } from '../shared/events'
+import { readFlags } from './command'
 
 export interface ParsedReport {
   log: string
@@ -39,35 +40,6 @@ export interface AgentIdentity {
   agent: string
   role: string
   token: string
-}
-
-/**
- * Reads `--flag value` and `--flag=value` pairs of the given flags, and the
- * words that are not flags. A flag not in the list, one with no value, or one
- * given twice is a mistake.
- */
-export function readFlags<F extends string>(
-  argv: readonly string[],
-  flags: readonly F[]
-): { values: Map<F, string>; positionals: string[] } | { error: string } {
-  const values = new Map<F, string>()
-  const positionals: string[] = []
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] ?? ''
-    if (!arg.startsWith('--')) {
-      positionals.push(arg)
-      continue
-    }
-    const [name, inline] = splitFlag(arg.slice(2))
-    if (!(flags as readonly string[]).includes(name)) {
-      return { error: `Unknown flag --${name}.` }
-    }
-    const value = inline ?? argv[++i]
-    if (value === undefined) return { error: `--${name} needs a value.` }
-    if (values.has(name as F)) return { error: `--${name} is given twice.` }
-    values.set(name as F, value)
-  }
-  return { values, positionals }
 }
 
 /** Checks the four flags every agent command takes. */
@@ -165,9 +137,4 @@ function checkLineText(text: string): string | null {
   if (text.length > MAX_LINE_TEXT)
     return `must be at most ${MAX_LINE_TEXT} characters, not ${text.length}.`
   return null
-}
-
-function splitFlag(text: string): [string, string | undefined] {
-  const equals = text.indexOf('=')
-  return equals === -1 ? [text, undefined] : [text.slice(0, equals), text.slice(equals + 1)]
 }
