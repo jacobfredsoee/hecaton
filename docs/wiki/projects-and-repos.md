@@ -11,9 +11,9 @@ app finds the git repositories in it, the project's repos, and shows the
 folders it cannot use with the reason, never silently dropped. Each project is
 a tab across the top of the window, with its own issues, agents, teams and
 settings ([[project-settings]]). On top of its issue list, the project box
-shows its base folder, **Rescan** and its repos (#111, #126). The tabs can be dragged into any order, as in
-Chrome, or moved from the keyboard, and the order is kept across restarts
-(#183).
+shows its base folder, **Rescan** and its repos (#111, #126). The tabs can
+be dragged into any order, as in Chrome, or moved from the keyboard, and the
+order is kept across restarts (#183).
 
 ## Where the code is
 

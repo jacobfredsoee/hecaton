@@ -9,9 +9,10 @@ updated: 2026-12-17
 Each label is a pill filled in its colour, so an issue's labels can be told
 apart at a glance (#125): in the issue list ([[issue-list]]), the issue view
 ([[issue-view]]), and the label filter, both its list of labels and the
-chips of the active filter ([[label-filter]]). Labels with a meaning get a fixed colour, every
-other label one from a palette, all from ColorBrewer's 12-class Paired.
-The rest of the window's colours are on [[colours-and-themes]].
+chips of the active filter ([[label-filter]]). Labels with a meaning get a
+fixed colour, every other label one from a palette, all from ColorBrewer's
+12-class Paired. The rest of the window's colours are on
+[[colours-and-themes]].
 
 ## Where the code is
 

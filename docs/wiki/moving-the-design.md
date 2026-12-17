@@ -1,6 +1,6 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, how a page too long is split, and where a dated decision waits for a page not written yet.
+summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
 updated: 2026-12-17
 ---
 
@@ -46,6 +46,16 @@ entries of Known debt, #274 the agent bar's choices off
 [[issue-list]] onto [[issue-view]]. Either way, the part that writes a
 page takes the entries waiting for it on [[waiting-decisions]] (below), and
 the links to a fact that moved follow it ([[repointing-citations]]).
+
+**A row of the map on a page of another topic.** A whole row is placed by
+its topic as a paragraph is (#265's and #268's decisions, below): when the
+map names one page and another already holds the row's topic and its code,
+the row goes there and the map row says so. #275 put the project box, which
+the map gave [[issue-list]], on [[projects-and-repos]], which held
+`ProjectBox.tsx`. A row whose topic is the map's page stays there, also when
+it shows somewhere else: #275 kept "What runs where" (#82), the ring on a
+project's tab, on [[agents-pane]], since it is worked out from the agents
+views, and [[window]] links it.
 
 **A page split off another.** When a page the map names would pass 200 lines,
 the part splits it by topic, as #221's rules say, and the dated decisions

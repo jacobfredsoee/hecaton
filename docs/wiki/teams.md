@@ -104,11 +104,11 @@ librarian after it when that is on. Once its pull request is reported it is
   reviewer", and show no round ([[badges]]).
 
 **A team that clarifies its issue (#206).** **Clarify** on an issue's row
-or view ([[issue-list]], [[issue-view]]) starts a team of one: the role at `before` the
-project has on, the planner, found by its step by `clarifyRole`, never by
-its name. With none on, it is refused: "No role in this project clarifies
-issues. Switch the Planner on in Settings." The main process decides, so
-two clicks at once start one team.
+or view ([[issue-list]], [[issue-view]]) starts a team of one: the role at
+`before` the project has on, the planner, found by its step by
+`clarifyRole`, never by its name. With none on, it is refused: "No role in
+this project clarifies issues. Switch the Planner on in Settings." The main
+process decides, so two clicks at once start one team.
 
 - **Refused**, with the reason shown where a refused Start shows it, when
   the issue is not in the list, a team runs on it ("A team is already
