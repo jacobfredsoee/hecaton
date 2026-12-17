@@ -24,7 +24,8 @@ with you (#206).
 
 - `src/main/pairs/assignment.ts`: `TEAM_STEPS`, `teamRoles`,
   `defaultAssignment`, `startingRoles`, and `clarifyRole` and
-  `clarifyAssignment` (#206).
+  `clarifyAssignment` (#206). `roleAssignment` builds each role's
+  `{ role, model, effort }` for them (#377, [[models-and-effort]]).
 - `src/main/pairs/service.ts`, on `PairService`: `assignment`, the team of
   an issue from the project's settings as they are now; `agentFacts`, which
   reads each agent's facts from the role library on every run;

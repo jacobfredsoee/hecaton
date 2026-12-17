@@ -1404,6 +1404,47 @@ You plan for {{project}}.
     }
   })
 
+  it('starts a role named constructor on the default model when the project saved none for it (#377)', async () => {
+    const folder = tempFolder('hecaton-models-')
+    const roleOfYours = roleFile(
+      PLANNER.replace('name: planner', 'name: constructor'),
+      'constructor.md'
+    )
+    const { runner, service } = setup({
+      project: (id) =>
+        id === 'app'
+          ? {
+              id: 'app',
+              name: 'App',
+              baseFolder: '/code/app',
+              settings: {
+                roleModels: {} as Record<string, string>,
+                roleEfforts: {} as Record<string, Effort>,
+                rolesOn: { constructor: true },
+                roleSkills: {} as Record<string, string[]>
+              }
+            }
+          : null,
+      roleAgents: {
+        store: new RoleAgentStore(join(folder.path, 'agents')),
+        roles: () => ({
+          roles: [
+            { ...roleOfYours, model: null, effort: null, source: 'yours', file: 'constructor.md' }
+          ]
+        }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
+        skillsDir: SKILLS_DIR
+      }
+    })
+    try {
+      await service.newRoleAgent('app', 'constructor')
+      expect(runner.started.at(-1)).not.toHaveProperty('model')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it("fills in a role agent's brief with the project's more skills for its role (#196)", async () => {
     const { service, project, folder } = modelSetup()
     const brief = (n: number) =>

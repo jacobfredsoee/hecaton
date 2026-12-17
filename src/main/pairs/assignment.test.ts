@@ -6,6 +6,7 @@ import {
   clarifyRole,
   defaultAssignment,
   newTeamApprovers,
+  roleAssignment,
   startingRoles,
   stepRole,
   teamApprovers,
@@ -369,5 +370,37 @@ describe('stepRole (#208)', () => {
     expect(stepRole(made, { 'planner-ish': false }, 'before')).toBeNull()
     expect(stepRole(made, { archivist: false }, 'after')).toBeNull()
     expect(stepRole(made, { aardvark: false }, 'review')).toBeNull()
+  })
+})
+
+describe('roleAssignment', () => {
+  const worker = role('worker', { model: 'sonnet', effort: 'low' })
+
+  it("takes the project's setting for the role, then the role file, else null", () => {
+    expect(
+      roleAssignment(worker, { roleModels: { worker: 'opus' }, roleEfforts: { worker: 'max' } })
+    ).toEqual({
+      role: 'worker',
+      model: 'opus',
+      effort: 'max'
+    })
+    expect(roleAssignment(worker, { roleModels: {}, roleEfforts: {} })).toEqual({
+      role: 'worker',
+      model: 'sonnet',
+      effort: 'low'
+    })
+    expect(roleAssignment(role('worker'), {})).toEqual({
+      role: 'worker',
+      model: null,
+      effort: null
+    })
+  })
+
+  it('never reads a role name off the prototype (#377)', () => {
+    expect(roleAssignment(role('constructor'), { roleModels: {}, roleEfforts: {} })).toEqual({
+      role: 'constructor',
+      model: null,
+      effort: null
+    })
   })
 })

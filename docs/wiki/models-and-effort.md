@@ -21,6 +21,15 @@ settings for each role are on [[project-settings]].
 
 - `src/main/roles/model.ts`: `chooseModel` and `chooseEffort`, the order of
   the sources (`ModelSources`, `EffortSources`).
+- `src/shared/projects.ts`: `roleSetting`, the one read of what a project
+  saved for a role (#377). `src/main/pairs/assignment.ts`: `roleAssignment`,
+  the one place a team role's `{ role, model, effort }` is chosen, from the
+  project's setting and the role file. `clarifyAssignment`,
+  `defaultAssignment`, and `addStepAgent` and `askLibrarian` in
+  `src/main/pairs/service.ts` call it ([[new-team-agent]]). The agent bar's
+  start in `AgentService` (`src/main/sessions/agents.ts`) calls
+  `chooseModel` and `chooseEffort` itself, since the agent's own choice
+  comes first there.
 - `src/main/sessions/claude.ts`: `startArgs`, which adds `--model`,
   `--effort` and `--resume` only when they are given.
 - `src/shared/models.ts`: `MODEL_ALIASES`, `MODEL_NAME`, `ModelAndEffort`,
@@ -57,7 +66,9 @@ choice for this one agent (under an icon of the agent bar, #113, or in
 **Model and effort**), the project's setting for its role (`roleModels`,
 `roleEfforts`), the role file's `model` and `effort`, and else your default.
 `chooseModel` and `chooseEffort` decide the order, and `startArgs` writes
-the command line. A team's assignment keeps one model and one effort per
+the command line. The project's setting is read with `roleSetting`, and a
+team's role gets its model and effort from `roleAssignment`, which does
+that read and the two choices (#377). A team's assignment keeps one model and one effort per
 role, and each agent in the team's record keeps the ones it runs on
 ([[team-records]]). The taskmaster does not choose them (decision 35, see
 [[decisions]]).
@@ -163,6 +174,20 @@ restarts it instead:
 
 ## Decisions
 
+- 2026-12-17 (#377): a project's setting for a role, in `roleModels`,
+  `roleEfforts`, `rolesOn` and `roleSkills`, is read only with `roleSetting`
+  (`Object.hasOwn`), in the main process and in the settings dialog. Those
+  are plain objects keyed by the role's name, and a role of your own can be
+  named `constructor`: `roleModels['constructor']` is `Object`'s function,
+  and `chooseModel` threw on it when the role was started from the agent
+  bar. It lives in `src/shared/` so the window uses the same rule. A team
+  role's model and effort are built in one function, `roleAssignment`, which
+  replaced four copies. Ruled out: a flag on `roleAssignment` for the agent
+  bar's start, which puts the agent's own choice first, because that would
+  make it a function with a mode; the bar keeps its own `chooseModel` and
+  `chooseEffort` call and reads the setting through `roleSetting`. Writes
+  into the saved settings (`src/main/projects/settings.ts`) stay as they
+  are: `ROLE_NAME` decides which names reach them.
 - 2026-12-13 (#164): the Model field is a combobox of its own, not a
   browser datalist. A datalist offers only the entries that match what the
   field holds, so a field holding `opus` offered nothing else. Ruled out:
@@ -173,6 +198,11 @@ restarts it instead:
 
 ## Gotchas
 
+- Never read a saved role setting as `settings.roleModels[name]`. Use
+  `roleSetting`. A role named `constructor`, the one property of
+  `Object.prototype` that `ROLE_NAME` lets through (lower-case words with
+  dashes), reads the prototype's function off a plain object
+  ([[project-settings]]).
 - Empty does not mean the same everywhere. Under a role's icon in the agent
   bar, and in the settings, it falls through to the project's setting and
   the role file (`ROLE_CHOICE_EMPTY` says so), though the agent bar's

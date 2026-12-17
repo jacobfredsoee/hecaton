@@ -2,6 +2,7 @@
 // its brief names (#196). Pure.
 
 import type { Effort } from '../../shared/effort'
+import { roleSetting } from '../../shared/projects'
 import { SKILL_NAME, type RoleFacts } from './format'
 
 export interface ModelSources {
@@ -60,8 +61,6 @@ export function chooseSkills(
   role: Pick<RoleFacts, 'name' | 'skills'>,
   settings: SkillSettings | null | undefined
 ): string[] {
-  const saved = settings?.roleSkills
-  // A role named `constructor` is never read off the prototype.
-  const more = saved && Object.hasOwn(saved, role.name) ? (saved[role.name] ?? []) : []
+  const more = roleSetting(settings?.roleSkills, role.name) ?? []
   return [...new Set([...role.skills, ...more.filter((name) => SKILL_NAME.test(name))])]
 }

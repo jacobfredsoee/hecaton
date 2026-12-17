@@ -51,6 +51,18 @@ import type { ModelAndEffort } from './models'
 export type MergeMethod = 'squash' | 'merge' | 'rebase'
 
 /**
+ * What a project saved for a role, by the role's name, if anything. A name
+ * such as `constructor` is never read off the prototype: the one rule for
+ * reading a saved role setting, in the main process and the window alike.
+ */
+export function roleSetting<T>(
+  saved: Readonly<Record<string, T>> | undefined,
+  role: string
+): T | undefined {
+  return saved && Object.hasOwn(saved, role) ? saved[role] : undefined
+}
+
+/**
  * Whether each merge gate (docs/wiki/merge-gates.md) is on in a project
  * (#197). A gate that is off is left out, for the Merge button and for
  * auto-merge alike; a gate that is on can still not be bypassed.

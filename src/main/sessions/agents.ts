@@ -20,6 +20,7 @@ import { isEffort, type Effort } from '../../shared/effort'
 import { roleEmblem, type AgentEmblem } from '../../shared/emblems'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
+import { roleSetting } from '../../shared/projects'
 import type { TeamEvent } from '../events/log'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
@@ -657,12 +658,12 @@ export class AgentService {
         // This agent's choice, then the project's setting for the role, then the role file (#39, #103).
         const model = chooseModel({
           agent: chosen,
-          project: project.settings?.roleModels?.[roleName],
+          project: roleSetting(project.settings?.roleModels, roleName),
           roleFile: role.model
         })
         const effort = chooseEffort({
           agent: chosenEffort,
-          project: project.settings?.roleEfforts?.[roleName],
+          project: roleSetting(project.settings?.roleEfforts, roleName),
           roleFile: role.effort
         })
         const sessionId = await this.options.runner.start({

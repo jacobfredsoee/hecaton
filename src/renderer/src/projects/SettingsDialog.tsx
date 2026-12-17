@@ -10,7 +10,8 @@ import {
   type MergeMethod,
   type ProjectSettings,
   type RoleRow,
-  type SettingsField
+  type SettingsField,
+  roleSetting
 } from '../../../shared/projects'
 
 interface SettingsDialogProps {
@@ -132,8 +133,8 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
 
 /** Whether a row's switch shows on: what the main process said, or your change to it. */
 function shownOn(role: RoleRow, form: Form): boolean {
-  if (role.locked !== null || !Object.hasOwn(form.rolesOn, role.name)) return role.on
-  return form.rolesOn[role.name] ?? role.on
+  if (role.locked !== null) return role.on
+  return roleSetting(form.rolesOn, role.name) ?? role.on
 }
 
 /**
@@ -438,7 +439,7 @@ export function SettingsDialog({
                       <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
                       <ModelInput
                         id={`setting-model-${role.name}`}
-                        value={form.roleModels[role.name] ?? ''}
+                        value={roleSetting(form.roleModels, role.name) ?? ''}
                         placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
                         onChange={(value) =>
                           update('roleModels', { ...form.roleModels, [role.name]: value })
@@ -449,7 +450,7 @@ export function SettingsDialog({
                       <label htmlFor={`setting-effort-${role.name}`}>Effort for {role.title}</label>
                       <EffortSelect
                         id={`setting-effort-${role.name}`}
-                        value={form.roleEfforts[role.name] ?? null}
+                        value={roleSetting(form.roleEfforts, role.name) ?? null}
                         defaultLabel={role.effort ? `Role file: ${role.effort}` : 'Default'}
                         onChange={(effort) => {
                           // Default leaves the role out.
@@ -471,7 +472,7 @@ export function SettingsDialog({
                       <label htmlFor={skillsId}>More skills for {role.title}</label>
                       <input
                         id={skillsId}
-                        value={form.roleSkills[role.name] ?? ''}
+                        value={roleSetting(form.roleSkills, role.name) ?? ''}
                         placeholder="None, comma-separated"
                         aria-invalid={skillsError !== undefined}
                         aria-describedby={`${skillsId}-own${skillsError !== undefined ? ` ${skillsId}-message` : ''}`}

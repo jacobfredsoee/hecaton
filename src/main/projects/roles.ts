@@ -10,7 +10,7 @@
 
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
-import type { RoleRow, RoleSource } from '../../shared/projects'
+import { roleSetting, type RoleRow, type RoleSource } from '../../shared/projects'
 import { STEPS, type RoleFacts } from '../roles/format'
 
 /**
@@ -67,7 +67,7 @@ export function withSwitchesBefore326(
 ): Record<string, boolean> {
   const kept = { ...rolesOn }
   for (const role of roles) {
-    if (role.source !== 'built-in' || saved(rolesOn, role.name) !== undefined) continue
+    if (role.source !== 'built-in' || roleSetting(rolesOn, role.name) !== undefined) continue
     kept[role.name] = onByDefaultBefore326(role)
   }
   return kept
@@ -76,7 +76,7 @@ export function withSwitchesBefore326(
 /** Whether a role is on in a project: locked on, else what is saved, else its default. */
 export function roleIsOn(role: SwitchFacts, rolesOn: Readonly<Record<string, boolean>>): boolean {
   if (roleLock(role) !== null) return true
-  return saved(rolesOn, role.name) ?? roleOnByDefault(role)
+  return roleSetting(rolesOn, role.name) ?? roleOnByDefault(role)
 }
 
 /**
@@ -170,9 +170,4 @@ function sourcePlace(role: LibraryRole): number {
 /** The skills each role's own file names, by role name (#196). */
 export function ownSkills(roles: readonly LibraryRole[]): ReadonlyMap<string, readonly string[]> {
   return new Map(roles.map((role) => [role.name, role.skills]))
-}
-
-/** What is saved for a role, if anything. A name such as `constructor` is never read off the prototype. */
-function saved(rolesOn: Readonly<Record<string, boolean>>, name: string): boolean | undefined {
-  return Object.hasOwn(rolesOn, name) ? rolesOn[name] : undefined
 }
