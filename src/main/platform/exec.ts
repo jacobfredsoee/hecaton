@@ -13,8 +13,6 @@ export interface RunOptions {
   env?: Record<string, string | undefined>
   /** Kill the command after this long. Default 60 seconds. */
   timeoutMs?: number
-  /** Text written to the command's standard input. Without it, input is empty. */
-  input?: string
   /** Most bytes kept from stdout, and from stderr. Beyond it the command is killed. Default 10 MiB. */
   maxOutputBytes?: number
   /** Exit codes that count as success. Default `[0]`. */
@@ -83,7 +81,7 @@ export function runWithEnvironment(
         env,
         shell: false,
         windowsHide: true,
-        stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe']
       })
     } catch (error) {
       // Some failures, such as arguments that are too long (E2BIG), are thrown
@@ -181,12 +179,6 @@ export function runWithEnvironment(
         })
       })
     })
-
-    if (child.stdin) {
-      // A command that exits without reading its input closes the pipe early.
-      child.stdin.on('error', () => {})
-      child.stdin.end(options.input)
-    }
   })
 }
 

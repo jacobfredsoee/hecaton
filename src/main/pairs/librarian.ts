@@ -21,8 +21,6 @@ export interface AskedLine {
   request: string
   /** The librarian it started. */
   agent: string
-  /** The message file that holds the question. */
-  message: string
 }
 
 /** A librarian started for a question, and what became of it, from the log. */
@@ -49,7 +47,7 @@ export function askedLine(line: AppEventLine): AskedLine | null {
   if (line.type !== 'request-done' || outcome !== ASKED_LIBRARIAN) return null
   if (typeof request !== 'string' || typeof agent !== 'string') return null
   if (typeof message !== 'string' || !MESSAGE_FILE_NAME.test(message)) return null
-  return { request, agent, message }
+  return { request, agent }
 }
 
 /** The team's librarians started for a question, by their agent id. */

@@ -17,7 +17,6 @@ describe('TerminalManager', () => {
     const first = await manager.open(OPTIONS)
     const second = await manager.open({ ...OPTIONS, command: 'gh' })
     expect(first).not.toBe(second)
-    expect(manager.openIds).toEqual([first, second])
     expect(started.map((pty) => pty.options.command)).toEqual(['claude', 'gh'])
   })
 
@@ -64,7 +63,6 @@ describe('TerminalManager', () => {
     expect(events.data.mock.invocationCallOrder[0]).toBeLessThan(
       events.exit.mock.invocationCallOrder[0] ?? 0
     )
-    expect(manager.openIds).toEqual([])
     expect(() => manager.write(id, 'x')).toThrow(UnknownTerminalError)
   })
 

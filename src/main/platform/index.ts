@@ -5,11 +5,9 @@
 import { app } from 'electron'
 import { appPaths, type AppPaths } from './paths'
 
-export { CommandError, run, type RunOptions, type RunResult } from './exec'
-export { commandEnvironment, environmentStatus, startResolvingEnvironment } from './environment'
-export { appendPrivateFile, ensurePrivateDir, writePrivateFile } from './files'
-export { safeId, type AppPaths } from './paths'
-export { versions, which, type ToolVersion } from './tools'
+export { environmentStatus, startResolvingEnvironment } from './environment'
+export { ensurePrivateDir } from './files'
+export { versions } from './tools'
 
 /** The app's data paths under Electron's user data folder. */
 export function userDataPaths(): AppPaths {

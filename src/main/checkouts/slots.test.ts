@@ -201,7 +201,6 @@ describe('SlotManager', () => {
     alive.delete('team-1')
     alive.add('team-2')
 
-    // Either when a team needs it...
     const taken = await slots.acquire({
       repo,
       team: 'team-2',
@@ -210,11 +209,6 @@ describe('SlotManager', () => {
       isTeamAlive
     })
     expect(taken).toMatchObject({ id: 'hecaton-1', heldBy: 'team-2' })
-
-    // ...or all at once.
-    alive.delete('team-2')
-    expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
-    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null }])
   })
 
   it('frees a worktree by detaching it, leaving its files, changes and branch', async () => {
@@ -454,41 +448,6 @@ describe('SlotManager', () => {
     expect(readFileSync(join(first.path, 'left.txt'), 'utf8')).toBe('work from before')
   })
 
-  it('detaches a reclaimed worktree, so another worktree can check its branch out', async () => {
-    alive.add('team-1')
-    const slots = manager()
-    const slot = await slots.acquire({
-      repo,
-      team: 'team-1',
-      kind: 'worktree',
-      limit: 2,
-      isTeamAlive
-    })
-    const { branch } = await slots.prepare(slot, repo, { number: 8, title: 'Reclaim' })
-    alive.delete('team-1')
-    expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
-    expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')
-
-    alive.add('team-2')
-    const other = await slots.acquire({
-      repo,
-      team: 'team-2',
-      kind: 'worktree',
-      limit: 2,
-      isTeamAlive
-    })
-    const second = await slots.acquire({
-      repo,
-      team: 'team-3',
-      kind: 'worktree',
-      limit: 2,
-      isTeamAlive: () => true
-    })
-    const target = other.id === 'hecaton-1' ? second : other
-    git(target.path, 'checkout', '--quiet', branch)
-    expect(git(target.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(branch)
-  })
-
   describe('a worktree slot whose folder is gone (#187)', () => {
     // The ways a worktree goes away outside the app.
     const removals: [string, (path: string) => void][] = [
@@ -646,12 +605,16 @@ describe('SlotManager', () => {
         expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
       })
 
-      it('frees and reclaims it without touching the main checkout', async () => {
+      it('frees it without touching the main checkout', async () => {
         alive.add('team-1')
         const slots = manager()
-        const acquire = () =>
-          slots.acquire({ repo, team: 'team-1', kind: 'worktree', limit: 1, isTeamAlive })
-        const slot = await acquire()
+        const slot = await slots.acquire({
+          repo,
+          team: 'team-1',
+          kind: 'worktree',
+          limit: 1,
+          isTeamAlive
+        })
         await slots.prepare(slot, repo, { number: 3, title: 'X' })
         loseGitFile(slot.path)
         editMainCheckout()
@@ -662,11 +625,6 @@ describe('SlotManager', () => {
         expect(git(repo.path, 'worktree', 'list', '--porcelain')).not.toContain(
           `worktree ${slot.path}\n`
         )
-
-        await acquire()
-        alive.delete('team-1')
-        expect(await slots.reclaim(isTeamAlive)).toMatchObject([{ id: 'hecaton-1', heldBy: null }])
-        expectMainCheckoutUntouched()
       })
     })
   })

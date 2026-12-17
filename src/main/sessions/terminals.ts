@@ -121,10 +121,6 @@ export class TerminalManager {
     for (const { pty } of this.terminals.values()) pty.kill()
   }
 
-  get openIds(): string[] {
-    return [...this.terminals.keys()]
-  }
-
   private get(id: string): OpenTerminal {
     const terminal = this.terminals.get(id)
     if (!terminal) throw new UnknownTerminalError(id)
