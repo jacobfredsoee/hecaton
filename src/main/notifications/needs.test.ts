@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { pairDescription, pairView, teamQuestion } from '../../../test/helpers/agents'
 import type { AgentsView, PairAgentsView } from '../../shared/agents'
 import type {
   AgentState,
@@ -16,15 +17,7 @@ function pair(
 ): PairAgentsView {
   const worker = states['worker-1'] ?? { kind: 'working' }
   const reviewer = states['reviewer-1'] ?? { kind: 'not-started' }
-  return {
-    pairId: 'pair-1',
-    issueKey: 'o/app#3',
-    clarify: false,
-    repo: 'o/app',
-    issueNumber: 3,
-    title: 'Mirror figure',
-    branch: 'hecaton/3-mirror-figure',
-    status: 'running',
+  return pairView({
     agents: [
       {
         sessionId: 'w1',
@@ -59,25 +52,17 @@ function pair(
         canChangeModel: true
       }
     ],
-    description: {
+    description: pairDescription({
       phase,
       label: phase,
       agents: [
         { id: 'worker-1', role: 'worker', state: worker, label: '' },
         { id: 'reviewer-1', role: 'reviewer', state: reviewer, label: '' }
       ],
-      questions: [],
-      pullRequest: null,
-      round: { current: 1, max: 3 },
-      timeline: [],
-      rejected: 0
-    },
-    attention: null,
-    merge: null,
-    autoMerge: false,
-    approver: 'team',
+      pullRequest: null
+    }),
     ...change
-  }
+  })
 }
 
 function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): AgentsView {
@@ -122,18 +107,8 @@ describe('listNeeds', () => {
 
   describe('questions with a lead (#213)', () => {
     const TIME = '2026-12-14T10:05:00.000Z'
-    const asked = (change: Partial<TeamQuestion>): TeamQuestion => ({
-      agent: 'worker-1',
-      role: 'worker',
-      time: TIME,
-      text: 'Include archived rows?',
-      open: true,
-      state: 'with-lead',
-      label: 'with the taskmaster',
-      lead: 'taskmaster',
-      note: null,
-      ...change
-    })
+    const asked = (change: Partial<TeamQuestion>): TeamQuestion =>
+      teamQuestion({ time: TIME, ...change })
     const listed = (state: AgentState, question: TeamQuestion) => {
       const base = pair({ 'worker-1': state })
       return listNeeds(

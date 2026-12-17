@@ -1,19 +1,20 @@
 ---
-title: Tests of skills and briefs
-summary: How a test reads a shipped skill with shippedSkill or cuts one step out of a brief with stepOf, what each relies on, and the words a shipped skill's test refuses.
+title: Skill and brief tests
+summary: How a test reads a shipped skill with shippedSkill or cuts one step out of a brief with stepOf, what a shipped skill's test refuses, and the debt in both.
 updated: 2026-12-17
 ---
 
 ## What it does
 
-Two helpers read the Markdown the app ships, so a test can check what an
-agent is told: `shippedSkill` reads a shipped skill ([[glossary]]), and
-`stepOf` cuts one step out of a rendered brief ([[briefs]]). The other
-helpers tests share are on [[test-helpers]].
+Two helpers read the Markdown the app ships, for the tests that check it:
+`shippedSkill` reads a shipped skill ([[glossary]]), and `stepOf` cuts one
+step out of a rendered brief ([[briefs]]). The other helpers tests share,
+and when a builder goes in `test/helpers/`, are on [[test-helpers]].
 
 ## Where the code is
 
-- `test/helpers/skills.ts`: `shippedSkill(name)`.
+- `test/helpers/skills.ts`: `shippedSkill(name)`, a shipped skill read for
+  the tests that check it.
 - `src/main/roles/builtin.test.ts`: `role(name)`, a built-in role as loaded,
   and `stepOf(brief, n)`, one step of a rendered brief.
 - The tests of the shipped skills: `src/main/roles/skills.test.ts` and

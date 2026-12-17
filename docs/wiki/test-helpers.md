@@ -1,14 +1,15 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, how a test builds a team's log, how a test keeps a fake's rules when it changes them, and how a test makes an agent's start fail.
+summary: The helpers tests share in test/helpers/, the builders of the agents pane's view of a team and of a team's log, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test keeps a fake's rules when it changes them, and how a test makes an agent's start fail.
 updated: 2026-12-17
 ---
 
 ## What it does
 
-Tests build their data with small helpers. What more than one test file
-uses is in `test/helpers/`, one file per kind. A builder that one file uses
-stays in that file. How a test reads a shipped skill or one step of a brief
+Tests build their data, and read the Markdown the app ships, with small
+helpers. What more than one test file uses is in `test/helpers/`, one file
+per kind. A builder that one file uses stays in that file. How a test reads
+a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
 is on [[skill-and-brief-tests]]. The kinds of tests, the fake programs and
 the pre-PR checks are in [[testing]], and the helpers only the end-to-end
 specs share, in `e2e/`, are on [[end-to-end-helpers]].
@@ -37,10 +38,17 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
     check it ([[skill-and-brief-tests]]).
   - `issues.ts`: `rowPair(fields)`, the row's view of a pair
     (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
+  - `agents.ts`: the agents pane's view of a team ([[agents-pane]]), for
+    the main-process tests: `pairView(change)`, a `PairAgentsView`, built on
+    `pairDescription(change)`, its `PairDescription`, and
+    `teamQuestion(change)`, a `TeamQuestion` ([[questions]]). The tests of
+    `team-status`, `activity`, `needs` and `automerge` build through them.
   - `events.ts`: `agentEvent(time, agent, type, fields, rejected)` and
     `appEvent(time, type, fields)`, a line of a team's log as the reader
     gives it (`TeamEvent`, [[event-log]]), for the tests of the team's
     decisions.
+- `src/renderer/src/agents/PairStrip.test.tsx`: `pair()` and `asked()`, the
+  window's own copy of `pairView()` and `teamQuestion()` (see Gotchas).
 
 ## How it works
 
@@ -51,7 +59,27 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   comment that says what it holds, and finds the folders it needs from its
   own `__dirname`, as `fakes.ts` and `skills.ts` do. Tests import it by
   relative path, such as
-  `import { shippedSkill } from '../../../test/helpers/skills'`.
+  `import { shippedSkill } from '../../../test/helpers/skills'`. A window
+  test, in `src/renderer/`, cannot (see Gotchas).
+- A builder in `test/helpers/` takes a `Partial` of its type, spread last
+  over its defaults, as `rowPair()` and the builders in `agents.ts` do. Its
+  defaults are one ordinary case. A test file whose tests pick the same
+  fields again and again keeps a thin wrapper that sets only those, as the
+  four files that use `agents.ts` do: `activity.test.ts` maps its states to
+  `description.agents`, `team-status.test.ts` adds its agents, timeline and
+  merge, and `automerge.test.ts` calls
+  `pairDescription({ phase, label: phase })`. Other tests call the builder
+  directly, as the tests of `rowPair()` do, such as `rowPair({ status })`.
+- `pairView()` and `pairDescription()` default to a running team in review,
+  with pull request 12, round 1 of 3, no merge, `approver: 'team'`, and no
+  agents, questions or timeline. `teamQuestion()`'s default is the worker's
+  open question with the taskmaster.
+- `pairView()`'s `change.description` replaces the whole description, so a
+  wrapper that sets a part of it passes `pairDescription({ ... })`, as
+  `activity.test.ts` does. A test that needs no pull request sets
+  `pullRequest: null`, as `needs.test.ts` does, since `listNeeds` falls back
+  to the description's number for its "ready to merge" text when there is no
+  merge ([[notifications]]).
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
@@ -102,6 +130,19 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   `JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))` in the
   specs, which each named the fake's file; and `existsSync`, the fake
   program's style, not this file's.
+- 2026-12-17 (#359): the agents pane's view of a team, its description and a
+  question in it are built for the main-process tests in one place,
+  `test/helpers/agents.ts`, and each test file keeps a thin wrapper, so the
+  next field the view or a question gains is added once. The defaults are
+  those of `PairStrip`'s and `team-status`'s builders, a team in review with
+  pull request 12. Three of the five copies used pull request 12, so with
+  these defaults `automerge`'s wrapper passes only `phase` and `label`, as
+  the issue asked. The gain is the one place: the net is about 13
+  lines, not the 130 the issue estimated, as the wrappers keep their own
+  agents and timelines. Ruled out: the five builders that changed together
+  with `clarify`, `approver`, `autoMerge`, `lead` and `note`; and widening
+  `tsconfig.web.json` to `test/` for `PairStrip.test.tsx`, which was not
+  part of the issue (see Gotchas).
 - 2026-12-17 (#360): a team's log event is built for the tests in one
   place, `test/helpers/events.ts`, so a change to `TeamEvent` or to the rule
   that gives an agent its role is made once, not in eleven files. The helpers
@@ -116,6 +157,15 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Gotchas
 
+- **A window test cannot import from `test/helpers/`.** `tsconfig.web.json`
+  is `composite` and includes only `src/renderer/src/**`, `src/shared/**`
+  and `src/preload/*.d.ts`, so `tsc -p tsconfig.web.json`, and an editor
+  that uses that project, fails on the import with TS6307 ("is not listed
+  within the file list of project"). `npm run typecheck` does not show it,
+  because it passes `--composite false` ([[testing]]). So a test in
+  `src/renderer/` keeps its own builders, as `PairStrip.test.tsx` does
+  (#359). The tests of the main process, `e2e/` and `test/` are in
+  `tsconfig.node.json`, which includes `test/**`, and import the helpers.
 - A wrapper of `agentEvent` or `appEvent` whose events go into one array
   with the other kind is annotated `: TeamEvent`. Without it, an array of
   `report()`s is inferred as agent lines only, and pushing an `app()` onto
@@ -137,10 +187,12 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   in `test/helpers/fakes.ts` take any error reading their file as "nothing
   yet", not only a missing file. `readSessions` in the same file tells
   `ENOENT` apart and throws the rest.
-- 2026-12-15 (#295): a pair as the agents pane shows it, `PairAgentsView`,
-  has a test builder in three files that would change together when it gains a
-  field, as `clarify` did: `pair()` in
-  `src/renderer/src/agents/PairStrip.test.tsx`, `view()` in
-  `src/main/pairs/team-status.test.ts` and `pair()` in
-  `src/main/projects/activity.test.ts`, plus literals written out in
-  `src/main/sessions/agents.test.ts`. Not filed: it is for the #237 sweep.
+- 2026-12-17 (#419): `pair()` and `asked()` in
+  `src/renderer/src/agents/PairStrip.test.tsx` are a second copy of
+  `pairView()` and `teamQuestion()`, with the description written out. Two
+  copies, so they were let go. A third in a window test is filed as
+  `tech-debt`, and its fix is to let the window's tests reach `test/helpers/`
+  (see Gotchas), not a third builder.
+- 2026-12-17 (#419): `teamQuestion()`'s default `time` in
+  `test/helpers/agents.ts` is `2026-12-15T10:05:00Z`, without milliseconds,
+  while the tests around it write `.000Z`. No test reads the default.

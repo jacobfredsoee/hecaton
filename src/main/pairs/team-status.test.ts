@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pairDescription, pairView, teamQuestion } from '../../../test/helpers/agents'
 import { tempFolder } from '../../../test/helpers/git'
 import type { PairAgentsView } from '../../shared/agents'
 import type { MergeView, PairStatus, TeamQuestion } from '../../shared/pairs'
@@ -48,19 +49,8 @@ const MERGE: MergeView = {
 
 /** A team in review as the window gets it, with its pull request and gates. */
 function view(overrides: Partial<PairAgentsView> = {}): PairAgentsView {
-  return {
-    pairId: 'pair-1',
-    issueKey: 'o/app#3',
-    clarify: false,
-    repo: 'o/app',
-    issueNumber: 3,
-    title: 'Mirror figure',
-    branch: 'hecaton/3-mirror-figure',
-    status: 'running',
-    agents: [],
-    description: {
-      phase: 'in review',
-      label: 'in review',
+  return pairView({
+    description: pairDescription({
       agents: [
         {
           id: 'worker-1',
@@ -70,21 +60,14 @@ function view(overrides: Partial<PairAgentsView> = {}): PairAgentsView {
         },
         { id: 'reviewer-1', role: 'reviewer', state: { kind: 'working' }, label: 'working' }
       ],
-      questions: [],
-      pullRequest: 12,
-      round: { current: 1, max: 3 },
       timeline: [
         { time: '2026-12-14T10:01:12.000Z', agent: null, text: 'Team started' },
         { time: '2026-12-14T10:14:03.000Z', agent: 'worker-1', text: 'opened PR #12' }
-      ],
-      rejected: 0
-    },
-    attention: null,
+      ]
+    }),
     merge: MERGE,
-    autoMerge: false,
-    approver: 'team',
     ...overrides
-  }
+  })
 }
 
 const STEPS = { 'worker-1': 'build', 'reviewer-1': 'review' } as const
@@ -164,17 +147,16 @@ describe('teamStatus (#210)', () => {
   })
 
   it('says what needs you, the open questions, a stuck team and the after step that holds the merge', () => {
-    const asked = (agent: string, time: string, text: string, open: boolean): TeamQuestion => ({
-      agent,
-      role: agent.replace(/-\d+$/, ''),
-      time,
-      text,
-      open,
-      state: open ? 'with-lead' : 'answered',
-      label: open ? 'with the taskmaster' : 'answered',
-      lead: 'taskmaster',
-      note: null
-    })
+    const asked = (agent: string, time: string, text: string, open: boolean): TeamQuestion =>
+      teamQuestion({
+        agent,
+        role: agent.replace(/-\d+$/, ''),
+        time,
+        text,
+        open,
+        state: open ? 'with-lead' : 'answered',
+        label: open ? 'with the taskmaster' : 'answered'
+      })
     const status = teamStatus({
       view: view({
         attention: { kind: 'round-limit', message: 'Round limit reached.' },
