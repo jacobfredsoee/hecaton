@@ -93,11 +93,16 @@ else. A spec that needs more builds its path from `projectId` and
 
 - `projectId` is the project selected when `firstTeam` is called, read once.
   A spec that selects another project afterwards calls `firstTeam` again.
-- `record()` is the first record in `pairs/<project-id>.json`, and a new team
-  record is added at the end (`PairStore` in `src/main/pairs/record.ts`). So
-  it is the first team started in the project, of whatever kind: once
-  `clarify` starts a worker on its issue, `record()` is still the planner's
-  team that clarified it.
+- `record()` is the first record in `pairs/<project-id>.json`: the oldest
+  team record still in the file, of whatever kind, and not always the first
+  team started. `PairStore.put` in `src/main/pairs/record.ts` adds a new
+  record at the end, but a record also leaves the file. When a team starts
+  or is queued, `put` drops a failed or stopped team on the same issue, and
+  `PairStore.remove` takes a queued team out of the queue. So in a spec
+  whose team fails to start and is started again on the same issue,
+  `record()` is the second team. A done team stays: once `clarify` starts a
+  worker on its issue, `record()` is still the planner's team that clarified
+  it.
 
 ## Known debt
 
