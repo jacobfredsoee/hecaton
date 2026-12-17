@@ -180,8 +180,4 @@ in the team's log." A stopped one is attached to like any agent
 
 ## Known debt
 
-- 2026-12-16 (#346): in `agentFacts` in `src/main/pairs/service.ts`, the
-  comment "A librarian started for a question is at no step of the path
-  (#220)." still sits above the `forQuestion` flag, though the no-step rule
-  is now in `agentStep`. It could say what the flag is for: keeping the agent
-  out of the turns.
+Nothing yet.

@@ -65,7 +65,4 @@ Nothing yet.
 
 ## Known debt
 
-- 2026-12-15 (#312): the top comment of `src/main/forge/label-filter.ts`
-  points at `docs/wiki/issue-list.md`, which had the filter until this page
-  was split from it. That page links here, so the pointer still leads to it;
-  point it here when the file is next changed.
+Nothing yet.
