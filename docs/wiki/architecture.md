@@ -140,6 +140,11 @@ typed contract.
   one part of the window.
 - The diagram is a sketch: modules such as `roles`, `keep-awake` and
   `notifications` are left out of it.
+- A field made from a constructor parameter, such as a store's `writeFile =
+  jsonFileWriter(file)`, is set in the constructor body, as `SlotManager`
+  sets `this.git`, never in a field initializer. The build targets ES2023,
+  where a field initializer runs before the parameter properties are set,
+  so TypeScript refuses it (TS2729, "used before its initialization").
 
 ## Known debt
 

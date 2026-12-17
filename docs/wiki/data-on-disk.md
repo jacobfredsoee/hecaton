@@ -1,7 +1,7 @@
 ---
 title: Data on disk
-summary: The app's data folder, the two of them, every file in it, how each is written and read, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-16
+summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -25,11 +25,18 @@ single-instance lock, which is per data folder. A folder given with
   `sourceRunDataFolder` picks `Hecaton Dev`.
 - `src/main/index.ts`: sets the data folder before anything reads it, and
   before the single-instance lock.
-- `src/main/platform/files.ts`: `writePrivateFile`, `appendPrivateFile`,
-  `ensurePrivateDir` and `readJsonOrSetAside`.
-- The store of each file, such as `ProjectStore` in
-  `src/main/projects/store.ts`, `PairStore` in `src/main/pairs/record.ts` and
-  the slots in `src/main/checkouts/slots.ts`.
+- `src/main/platform/files.ts`: `writePrivateFile`, `appendPrivateFile` and
+  `ensurePrivateDir`, and the one reader and the one writer of the data
+  files, `readJsonOrSetAside` and `jsonFileWriter`.
+- The store of each data file, which reads it with `readJsonOrSetAside` and
+  its schema and holds its writer as `writeFile`: `ProjectStore` in
+  `src/main/projects/store.ts`, `PairStore` in `src/main/pairs/record.ts`,
+  `SlotManager` in `src/main/checkouts/slots.ts`, `LayoutStore` in
+  `src/main/layout/store.ts`, `AppearanceStore` in
+  `src/main/appearance/store.ts` and `KeepAwakeService` in
+  `src/main/keep-awake/service.ts`. `RoleAgentStore` in
+  `src/main/sessions/role-agents.ts` holds one writer per project file, in
+  its `writers` map.
 - `src/cli/`: the report and request commands append to a team's event log,
   `statusline.ts` writes `usage/` and `chat-name.ts` writes `chat-names/`.
 - `src/main/events/log.ts`: reads, follows and appends to an event log
@@ -77,13 +84,40 @@ a token file. An agent's report token is in its team's record
 ([[team-records]]): it guards against mistakes and is not a secret.
 
 **Written atomically.** Every JSON file is written whole to a temporary file,
-then renamed over the old one, so a reader sees the old content or the new.
-The event logs are appended to, one write per line, and put in the order
-their lines were made when they are read ([[event-log]]).
+then renamed over the old one, so a reader sees the old content or the new:
+`writePrivateFile` does it in the app, and the chat-name and status line
+commands each do it with their own synchronous copy. The event logs are
+appended to, one write per line, and put in the order their lines were made
+when they are read ([[event-log]]).
 
-**Read with care.** A JSON file that cannot be read when the app starts is
-moved aside to `<file>.broken-<time>` and reported, never silently replaced.
-The app then starts with an empty one. A missing file is the default.
+**The data files (#362).** The seven JSON files a store of the app keeps for
+itself are its data files: `projects.json`, `layout.json`, `keep-awake.json`,
+`appearance.json`, and per project `pairs/`, `slots/` and `agents/`. They
+have one reader and one writer, both in `src/main/platform/files.ts`, so the
+rule for them is written once.
+
+- **The writer.** Each store holds a writer from `jsonFileWriter(path)` and
+  calls it with the whole value. The writer turns the value into JSON when
+  the write is asked for, pretty with two spaces and a closing line break,
+  and writes it with `writePrivateFile`. The writes of one file go one after
+  another, so the last write asked for is what stays, and a failed write
+  does not stop the next: its caller gets the error. `SlotManager` and
+  `RoleAgentStore` keep their own queue and call the writer from inside it,
+  so each writes what it holds when its turn comes. The writer's queue
+  changes no order there.
+- **The reader.** A store reads its file with
+  `readJsonOrSetAside(path, schema, report)` and the file's zod schema. A
+  missing file is null, and the store keeps its default. A file that is not
+  JSON, or does not fit the schema, is moved aside to `<file>.broken-<time>`
+  and reported as "`<file>` could not be read. It was moved to `<aside>`.",
+  never silently replaced, and the store keeps its default as well.
+  Any other error of the read is thrown.
+
+The other JSON files follow other rules. The status file is written by
+`TeamStatusWriter` with `writePrivateFile` and no queue, and the tests swap
+its write out ([[status-command]]). `chat-names/` and `usage/` are written by
+commands, and the app skips a file there it cannot read rather than set it
+aside ([[chat-names]], [[usage-bar]]).
 
 **Older and newer files.** `projects.json` is read through zod schemas,
 `registrySchema`, `projectSchema` and `settingsSchema` in
@@ -108,6 +142,22 @@ saved, so it is harmless.
 
 ## Decisions
 
+- 2026-12-17 (#362): the data files have one reader and one writer in
+  `src/main/platform/files.ts`, where they had six adapters, a second copy
+  of the reader in `ProjectStore.load` and five write queues, so "a file
+  that does not fit its schema is set aside, never replaced", the format and
+  "the last write asked for stays" are one rule, read once. Neither takes a
+  flag. `readJsonOrSetAside` takes the schema itself as `ZodType<T>`, whose
+  input is `unknown` in zod 4, so schemas with `.default()` or `.catch()`,
+  such as `registrySchema`, fit with no cast. The writer turns the value
+  into JSON when the write is asked for; `ProjectStore` used to at the
+  write's turn, and the file that stays is the same, since every change to
+  the registry asks for a write right after it. Ruled out: a `parse`
+  function, which every caller filled with the same `safeParse` adapter;
+  reading a file that is not JSON as `undefined`, as `ProjectStore`'s copy
+  did, since a schema that accepts `undefined` would read a broken file as
+  empty; and folding in `TeamStatusWriter` and the readers of `usage/` and
+  `chat-names/`, which are not copies but follow other rules.
 - 2026-12-16 (#326): the one-time save of the role switches is a flag in
   `projects.json`, `roleSwitchesSaved`, read as `false` when it is missing.
   Ruled out: `version: 2`, since `registrySchema` takes `version` as the
@@ -132,10 +182,14 @@ saved, so it is harmless.
 
 ## Known debt
 
-- 2026-12-15 (#289): `ProjectStore.load` in `src/main/projects/store.ts`
-  sets a broken `projects.json` aside with its own copy of what
-  `readJsonOrSetAside` does, so a change to the rule is made in both. Two
-  copies, so nothing is filed.
+- 2026-12-17 (#424): `TeamStatusWriter` in `src/main/pairs/team-status.ts`
+  writes the writer's format, `${JSON.stringify(x, null, 2)}\n`, by hand.
+  Two copies, and it follows other rules, so it stays.
+- 2026-12-17 (#424): `src/cli/chat-name.ts` and `src/cli/statusline.ts`
+  each write a temporary file and rename it over the old one, as
+  `writePrivateFile` does, but synchronously and with their own handling of
+  errors: the chat-name command writes to stderr, the status line stays
+  silent. They predate #362.
 - 2026-12-15 (#289): `logsDir` in `appPaths`, in
   `src/main/platform/paths.ts`, names `logs/`, which nothing writes.
 - 2026-12-15 (#289): one line of the opening comment of
