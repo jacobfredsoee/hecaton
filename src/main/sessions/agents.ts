@@ -9,7 +9,6 @@ import { dirname } from 'node:path'
 import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
 import {
   capitalized,
-  trustStartLabel,
   type AgentBadge,
   type AgentsView,
   type AgentView,
@@ -41,6 +40,13 @@ import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
 import { mainFailures } from './main-failures'
 import { SessionPoller } from './poller'
 import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName } from './talks'
+import {
+  stillNotTrusted,
+  trustView,
+  type ChatStart,
+  type OpenTrust,
+  type TrustWaiting
+} from './trust'
 import {
   sessionEnv,
   WorkspaceNotTrustedError,
@@ -123,22 +129,6 @@ export function chatNumber(projectId: string, name: string): number | null {
 export function roleAgentNumber(projectId: string, role: string, name: string): number | null {
   const match = new RegExp(`^hecaton-${escape(projectId)}-${escape(role)}-(\\d+)$`).exec(name)
   return match ? Number(match[1]) : null
-}
-
-/**
- * What waits for a folder to be trusted: a chat, on its model and effort, a
- * talk (#123), or an agent of a role from the agent bar, on its model and
- * effort (#201).
- */
-type TrustWaiting =
-  | { kind: 'chat'; choice: ModelAndEffort }
-  | { kind: 'talk'; issueKey: IssueKey }
-  | { kind: 'role'; role: string; title: string; choice: ModelAndEffort }
-
-/** What a start in the project's base folder came to: a session, or a terminal asking to trust the folder. */
-export interface ChatStart {
-  sessionId: string | null
-  trustTerminalId: string | null
 }
 
 const RESUME_GRACE_MS = 30_000
@@ -318,9 +308,8 @@ export class AgentService {
   private readonly attached = new Map<string, string>()
   /** Sessions whose attach terminal is being opened, so two syncs never open two. */
   private readonly attaching = new Set<string>()
-  private trust: { projectId: string; folder: string; terminalId: string } | null = null
-  /** The chat, or the talk, that is waiting for the folder to be trusted. */
-  private trustWaiting: TrustWaiting = { kind: 'chat', choice: { model: null, effort: null } }
+  /** The interactive `claude` asking to trust a folder, with what waits for it. */
+  private trust: OpenTrust | null = null
   /** Talks being started, by project and issue, so two clicks start one (#123). */
   private readonly talkStarts = new Map<string, Promise<ChatStart>>()
   private readonly problems = new Map<string, string[]>()
@@ -559,14 +548,7 @@ export class AgentService {
         ...(talkAbout ? { talkAbout } : {})
       })
     }
-    const trust =
-      this.trust?.projectId === projectId
-        ? {
-            folder: this.trust.folder,
-            terminalId: this.trust.terminalId,
-            ...waitingFor(this.trustWaiting)
-          }
-        : null
+    const trust = trustView(this.trust, projectId)
     const pairs = this.pairs(projectId).map((source) => {
       const pair = this.teamView(source)
       if (pair.status === 'done') {
@@ -621,7 +603,12 @@ export class AgentService {
     const choice = { model: chosen, effort: chosenEffort }
     return this.startInBaseFolder(
       projectId,
-      { kind: 'role', role: roleName, title: role.title, choice },
+      {
+        what: `${role.title} agent`,
+        view: { talk: null, role: { name: roleName, title: role.title } },
+        askAgain: `Choose ${role.title} in the agent bar`,
+        retry: () => this.newRoleAgent(projectId, roleName, { promptForTrust: false, ...choice })
+      },
       promptForTrust,
       async () => {
         const known = await library.store.load(projectId)
@@ -714,7 +701,12 @@ export class AgentService {
     const name = `hecaton-${projectId}-chat-${Math.max(0, ...numbers) + 1}`
     return this.startInBaseFolder(
       projectId,
-      { kind: 'chat', choice: { model, effort } },
+      {
+        what: 'chat',
+        view: { talk: null, role: null },
+        askAgain: 'Choose Generalist in the agent bar',
+        retry: () => this.newChat(projectId, { promptForTrust: false, model, effort })
+      },
       promptForTrust,
       async () => {
         const key = (this.options.chatNaming?.newKey ?? newToken)()
@@ -838,7 +830,12 @@ export class AgentService {
     const name = talkSessionName(projectId, part, issueNumber)
     return this.startInBaseFolder(
       projectId,
-      { kind: 'talk', issueKey: issue },
+      {
+        what: 'talk',
+        view: { talk: issue, role: null },
+        askAgain: 'Choose Talk about it on the issue',
+        retry: () => this.talk(projectId, issue, { promptForTrust: false })
+      },
       promptForTrust,
       async () => {
         const sessionId = await this.options.runner.start({
@@ -872,7 +869,6 @@ export class AgentService {
     start: () => Promise<string>
   ): Promise<ChatStart> {
     const openTrust = this.trust?.projectId === projectId ? this.trust : null
-    const what = waiting.kind === 'role' ? `${waiting.title} agent` : waiting.kind
     this.errors.delete(projectId)
     try {
       const sessionId = await start()
@@ -885,17 +881,10 @@ export class AgentService {
       return { sessionId, trustTerminalId: null }
     } catch (error) {
       if (error instanceof WorkspaceNotTrustedError && (openTrust || !promptForTrust)) {
-        this.fail(
-          projectId,
-          openTrust
-            ? // The button the trust box shows: for what waits there, not for this start.
-              `Claude Code does not trust ${error.folder} yet. Choose Yes in the terminal, then press ${trustStartLabel(waitingFor(this.trustWaiting))}.`
-            : `Claude Code still does not trust ${error.folder}. ${askAgain(waiting)}, to be asked again.`
-        )
+        this.fail(projectId, stillNotTrusted(error.folder, openTrust, waiting))
         return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
       }
       if (error instanceof WorkspaceNotTrustedError) {
-        this.trustWaiting = waiting
         const terminalId = await this.options.terminals.open({
           command: 'claude',
           args: [],
@@ -904,11 +893,11 @@ export class AgentService {
           cols: 80,
           rows: 24
         })
-        this.trust = { projectId, folder: error.folder, terminalId }
+        this.trust = { projectId, folder: error.folder, terminalId, waiting }
         this.emit(projectId)
         return { sessionId: null, trustTerminalId: terminalId }
       }
-      this.fail(projectId, `The ${what} could not start: ${message(error)}`)
+      this.fail(projectId, `The ${waiting.what} could not start: ${message(error)}`)
       throw error
     }
   }
@@ -1183,25 +1172,15 @@ export class AgentService {
       if (attachedTerminal === terminalId) this.attached.delete(sessionId)
     }
     if (this.trust?.terminalId === terminalId) {
-      const { projectId } = this.trust
+      const { projectId, waiting } = this.trust
       this.trust = null
       this.emit(projectId)
       // The prompt was answered or closed. Try the chat, talk or role agent
       // once; if the folder is still not trusted (No is the default answer),
       // say so and stop there.
-      const waiting = this.trustWaiting
-      const retry =
-        waiting.kind === 'talk'
-          ? this.talk(projectId, waiting.issueKey, { promptForTrust: false })
-          : waiting.kind === 'role'
-            ? this.newRoleAgent(projectId, waiting.role, {
-                promptForTrust: false,
-                ...waiting.choice
-              })
-            : this.newChat(projectId, { promptForTrust: false, ...waiting.choice })
       // A failed start says so itself. A role switched off meanwhile is refused
       // before it starts (#201), so its reason is said here.
-      void retry.catch((error: unknown) => {
+      void waiting.retry().catch((error: unknown) => {
         if (error instanceof RoleRefusedError) this.fail(projectId, error.message)
       })
       return
@@ -1558,24 +1537,6 @@ export class RoleRefusedError extends Error {
 function runningMerge(pair: PairAgentsSource): PairAgentsView['merge'] {
   if (pair.status === 'running' || !pair.merge?.stuck) return pair.merge
   return { ...pair.merge, stuck: undefined }
-}
-
-/** What waits for a folder to be trusted, as the agents view says it. */
-function waitingFor(waiting: TrustWaiting): {
-  talk: string | null
-  role: { name: string; title: string } | null
-} {
-  return {
-    talk: waiting.kind === 'talk' ? waiting.issueKey : null,
-    role: waiting.kind === 'role' ? { name: waiting.role, title: waiting.title } : null
-  }
-}
-
-/** Where to start it again, to be asked once more to trust the folder. */
-function askAgain(waiting: TrustWaiting): string {
-  if (waiting.kind === 'talk') return 'Choose Talk about it on the issue'
-  if (waiting.kind === 'role') return `Choose ${waiting.title} in the agent bar`
-  return 'Choose Generalist in the agent bar'
 }
 
 /** A model and effort as an error message names them: "opus, high effort". */

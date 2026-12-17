@@ -31,6 +31,9 @@ which start does what on [[team-agent-starts]].
 - `src/main/sessions/agents.ts`, on `AgentService`: `newChat`,
   `newRoleAgent` and `talk`; `startInBaseFolder` and `terminalExited`, for
   an untrusted folder; `sync` and `attach`, the terminals.
+- `src/main/sessions/trust.ts`: what waits for a folder to be trusted, as
+  data: `TrustWaiting`, `OpenTrust` and `ChatStart`, and the pure
+  `trustView` and `stillNotTrusted`.
 - `src/main/sessions/poller.ts`: `SessionPoller` and
   `FAILED_LISTINGS_REPORTED`.
 - `src/main/sessions/terminals.ts`: `TerminalManager`, over
@@ -42,7 +45,8 @@ which start does what on [[team-agent-starts]].
   `skillsDir`.
 - `src/shared/agents.ts`: `trustStartLabel`.
 - Tests: `claude.test.ts`, `parse.test.ts`, `poller.test.ts`,
-  `agents.test.ts` and `terminals.test.ts` in `src/main/sessions/`;
+  `agents.test.ts`, `trust.test.ts` and `terminals.test.ts` in
+  `src/main/sessions/`;
   `skills.test.ts` and `command.test.ts`; end to end, `e2e/agents.spec.ts`,
   `e2e/agent-bar.spec.ts` and `e2e/skills.spec.ts`.
 
@@ -112,6 +116,15 @@ If the folder is still not trusted, the pane says so:
 
 This holds for a chat, a talk and an agent from the bar with a role.
 
+What waits is data the start passes to `startInBaseFolder` (#384): a
+`TrustWaiting` with its name in a failure message (`what`), the fields the
+trust box shows (`view`), where to start it again (`askAgain`) and its own
+`retry()`. `newChat`, `newRoleAgent` and `talk` each build one. `AgentService`
+keeps one `OpenTrust`, the trust terminal with its `waiting`, while the prompt
+is open, and `terminalExited` calls `waiting.retry()`. No code branches on
+the kind of start, so a new start that can meet the prompt adds no branch
+here.
+
 **Allow rules.** A session runs these with no permission prompt (decision
 17), at every start: the first, after its session was removed, and on
 another model. Each command's rule is `Bash(<program> *)`
@@ -169,6 +182,14 @@ the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
   sleeps is past its 15 seconds when it wakes. Ruled out: a message on the
   first failure.
 
+- 2026-12-17 (#384): what waits for the trust prompt is a `TrustWaiting`
+  that the start hands over, with its texts and its retry, and the state is
+  one `OpenTrust`, in `trust.ts`. `startInBaseFolder` and `terminalExited`
+  stay on `AgentService`, since they open terminals and emit views. Ruled
+  out: a union of kinds with a branch for each in `agents.ts`, which needed
+  four edits for a new start; moving those methods too, which would only
+  move code.
+
 ## Gotchas
 
 - An error in what the app does with a listing, not in the listing itself,
@@ -183,3 +204,7 @@ the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
   option, in `src/main/sessions/poller.ts`. `AgentService` no longer has an
   option to pass one through (#357), so the app always lists every 3
   seconds, the default.
+- 2026-12-17 (#384): in `src/main/sessions/trust.ts`, `TrustWaiting.view`
+  repeats the `talk` and `role` fields of `AgentsView['trust']`; a `Pick`
+  of them would keep the two in step. In `trust.test.ts`, the test name
+  "says where to start the start again" reads awkwardly.
