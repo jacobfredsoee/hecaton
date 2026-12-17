@@ -213,7 +213,7 @@ export async function textOverflow(locator: Locator): Promise<number> {
   })
 }
 
-// The window's own objects, as types only, for `variableColour` and `fieldShape`.
+// The window's own objects, as types only, for `fieldShape`.
 interface StyleWindow {
   getComputedStyle(element: unknown): {
     color: string
@@ -222,23 +222,6 @@ interface StyleWindow {
     paddingRight: string
     borderLeftWidth: string
   }
-  document: {
-    body: { append(node: unknown): void }
-    createElement(tag: 'span'): { style: { color: string }; remove(): void }
-  }
-}
-
-/** The colour a variable such as `--text-muted` gives, as the window writes a computed colour. */
-export async function variableColour(page: Page, variable: string): Promise<string> {
-  return page.evaluate((name) => {
-    const window = globalThis as unknown as StyleWindow
-    const probe = window.document.createElement('span')
-    probe.style.color = `var(${name})`
-    window.document.body.append(probe)
-    const colour = window.getComputedStyle(probe).color
-    probe.remove()
-    return colour
-  }, variable)
 }
 
 /** The Model field's arrow, which opens its list (#164). */

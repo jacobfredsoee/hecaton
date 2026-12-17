@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../src/shared/keep-awake'
 import { createFakeScenario, isRunning } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
+import { computedColour } from './colours'
 import { launchApp } from './launch'
 import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pair-setup'
 
@@ -22,10 +23,6 @@ interface HecatonWindow {
 // `window.getComputedStyle`, as a type only, for the same reason.
 interface StyleWindow {
   getComputedStyle(element: unknown): { borderTopColor: string; color: string }
-  document: {
-    body: { append(node: unknown): void }
-    createElement(tag: 'span'): { style: { color: string }; remove(): void }
-  }
 }
 
 /**
@@ -66,19 +63,6 @@ async function outline(page: Page): Promise<string> {
   )
 }
 
-/** The colour a `--emblem-<paint>` variable gives, as the window writes a computed colour. */
-async function paintColour(page: Page, paint: string): Promise<string> {
-  return page.evaluate((variable) => {
-    const window = globalThis as unknown as StyleWindow
-    const probe = window.document.createElement('span')
-    probe.style.color = `var(${variable})`
-    window.document.body.append(probe)
-    const colour = window.getComputedStyle(probe).color
-    probe.remove()
-    return colour
-  }, `--emblem-${paint}`)
-}
-
 /** keep-awake.json as the app saved it. */
 function saved(userDataDir: string): unknown {
   try {
@@ -112,15 +96,15 @@ test('turns caffeinate on and off, follows it when it ends, and is as it was lef
     // name stays cream: it can be clicked, so it does not look disabled.
     const paths = button.locator('svg path')
     await expect(paths).toHaveCount(KEEP_AWAKE_EMBLEMS.off.charge.length)
-    const grey = await paintColour(page, KEEP_AWAKE_CUP_PAINT.off)
-    const gold = await paintColour(page, KEEP_AWAKE_CUP_PAINT.on)
+    const grey = await computedColour(page, `--emblem-${KEEP_AWAKE_CUP_PAINT.off}`)
+    const gold = await computedColour(page, `--emblem-${KEEP_AWAKE_CUP_PAINT.on}`)
     expect(grey).not.toBe(gold)
     await expect(paths.first()).toHaveCSS('fill', grey)
     await expect(button).toHaveCSS('opacity', '1')
     await expect(button).toHaveCSS('filter', 'none')
     await expect(button.getByText('Keep awake', { exact: true })).toHaveCSS(
       'color',
-      await paintColour(page, 'cream')
+      await computedColour(page, '--emblem-cream')
     )
     const outlineOff = await outline(page)
     expect(scenario.caffeinates()).toEqual([])
