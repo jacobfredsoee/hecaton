@@ -29,7 +29,8 @@ with you (#206).
 - `src/main/pairs/service.ts`, on `PairService`: `assignment`, the team of
   an issue from the project's settings as they are now; `agentFacts`, which
   reads each agent's facts from the role library on every run;
-  `startClarify`, `advanceClarify` and `restartPlanner`.
+  `startClarify` and `advanceClarify`. `restartAgent` starts a removed
+  planner again with `startPlannerSession` and `clarifyRestartKickoff`.
 - `src/main/pairs/clarify.ts`: `decideClarify` and `hasPlanned`.
 - `src/main/pairs/decide.ts`: `decide` and `workedOn`, with the `clarify`
   start.

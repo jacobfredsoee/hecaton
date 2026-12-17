@@ -1803,23 +1803,34 @@ export class PairService {
       const by = questionLibrarians(this.options.events(projectId, record.id)).get(agent.id)?.by
       const asker = record.agents.find((candidate) => candidate.id === by)
       if (!asker) return refuse("The question it was started for is not in the team's log.")
-      const sessionId = await this.startQuestionLibrarian(
+      return this.restarted(
         projectId,
-        project,
-        record,
-        agent,
-        roleFile,
-        store,
-        { agent: asker.id, role: asker.role }
+        pairId,
+        agent.id,
+        await this.startQuestionLibrarian(projectId, project, record, agent, roleFile, store, {
+          agent: asker.id,
+          role: asker.role
+        })
       )
-      const log = this.options.paths.eventLog(projectId, record.id)
-      await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
-      this.options.onChange(projectId)
-      return { restarted: true, how: 'started' }
     }
-    // A planner alone on its issue has no checkout or pull request (#206).
+    // A planner alone on its issue has no checkout or pull request (#206). One
+    // brought into a team that builds its issue (#207) is started again by
+    // `startFromBrief`.
     if (isClarify(record) || !record.branch || !record.slot) {
-      return this.restartPlanner(projectId, project, record, agent, roleFile, store)
+      return this.restarted(
+        projectId,
+        pairId,
+        agent.id,
+        await this.startPlannerSession(
+          projectId,
+          project,
+          record,
+          agent,
+          roleFile,
+          store,
+          clarifyRestartKickoff(record.issueKey)
+        )
+      )
     }
     const now = (this.options.now ?? Date.now)()
     const state = await this.teamState(projectId, project, record, record.branch, now)
@@ -1837,10 +1848,18 @@ export class PairService {
       roleFile.step === 'lead' ? leadRestartKickoff() : restartKickoff(record.issueKey, pr)
     )
     if ('refused' in started) return refuse(started.refused)
-    const log = this.options.paths.eventLog(projectId, record.id)
-    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId: started.sessionId }).catch(
-      () => {}
-    )
+    return this.restarted(projectId, pairId, agent.id, started.sessionId)
+  }
+
+  /** Records that an agent was started again, and tells the window. */
+  private async restarted(
+    projectId: string,
+    pairId: string,
+    agentId: string,
+    sessionId: string
+  ): Promise<RestartResult> {
+    const log = this.options.paths.eventLog(projectId, pairId)
+    await appendAppEvent(log, 'restarted', { agent: agentId, sessionId }).catch(() => {})
     this.options.onChange(projectId)
     return { restarted: true, how: 'started' }
   }
@@ -2041,34 +2060,6 @@ export class PairService {
         message: `Could not start the ${what}: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
       }
     }
-  }
-
-  /**
-   * Starts a removed planner of a team that clarifies its issue (#206) again,
-   * with a kickoff to go on clarifying it. One brought into a team that
-   * builds its issue (#207) is started again by `startFromBrief`.
-   */
-  private async restartPlanner(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    agent: PairRecord['agents'][number],
-    roleFile: LoadedRole,
-    store: PairStore
-  ): Promise<RestartResult> {
-    const sessionId = await this.startPlannerSession(
-      projectId,
-      project,
-      record,
-      agent,
-      roleFile,
-      store,
-      clarifyRestartKickoff(record.issueKey)
-    )
-    const log = this.options.paths.eventLog(projectId, record.id)
-    await appendAppEvent(log, 'restarted', { agent: agent.id, sessionId }).catch(() => {})
-    this.options.onChange(projectId)
-    return { restarted: true, how: 'started' }
   }
 
   /**

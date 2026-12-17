@@ -174,6 +174,12 @@ session missing from the list counts as gone after 45 seconds on
 
 ## Known debt
 
+- 2026-12-17 (#448): `restartAgent` in `src/main/pairs/service.ts` reads a
+  question librarian's events with `record.id` and passes `pairId` to
+  `restarted`; both are the same id, but one name would read better.
+- 2026-12-17 (#448): `restarted` swallows a failed append of the
+  `restarted` event (`.catch(() => {})`), so a restart can leave no line in
+  the timeline. Not new; the restart itself has happened.
 - 2026-12-17 (#381): `src/main/notifications/needs.test.ts`, the assertion
   under "Not for a pair that is no longer running", gives `listNeeds` a
   merged team with a stuck gate, which `pairView` no longer sends. It still
