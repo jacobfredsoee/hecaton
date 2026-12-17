@@ -65,8 +65,8 @@ see in the window, a log or a notification.
 ## Gotchas
 
 - `couldNotStart` takes the reason as text. A caller turns an `Error` into
-  one first (`error instanceof Error ? error.message : String(error)`), since
-  a spawn can throw a value that is not an `Error`.
+  one first (`errorMessage` in `src/shared/errors.ts`, [[architecture]]),
+  since a spawn can throw a value that is not an `Error`.
 - An `ENOENT` is `not-found` only when the working folder exists. When the
   folder is missing, `run` words it as `could not start: folder not found:
   <folder>`.
