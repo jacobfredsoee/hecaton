@@ -58,13 +58,17 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   test, in `src/renderer/`, cannot (see Gotchas).
 - A builder in `test/helpers/` takes a `Partial` of its type, spread last
   over its defaults, as `rowPair()` and the builders in `agents.ts` do. Its
-  defaults are one ordinary case, and each test file keeps a thin wrapper
-  that sets only what it is about. In `agents.ts` that case is a running
-  team in review, with pull request 12, round 1 of 3, no merge,
-  `approver: 'team'`, and the worker's open question with the taskmaster.
-  `activity.test.ts` maps its states to `description.agents`,
-  `team-status.test.ts` adds its agents, timeline and merge, and
-  `automerge.test.ts` calls `pairDescription({ phase, label: phase })`.
+  defaults are one ordinary case. A test file whose tests pick the same
+  fields again and again keeps a thin wrapper that sets only those, as the
+  four files that use `agents.ts` do: `activity.test.ts` maps its states to
+  `description.agents`, `team-status.test.ts` adds its agents, timeline and
+  merge, and `automerge.test.ts` calls
+  `pairDescription({ phase, label: phase })`. Other tests call the builder
+  directly, as the tests of `rowPair()` do, such as `rowPair({ status })`.
+- `pairView()` and `pairDescription()` default to a running team in review,
+  with pull request 12, round 1 of 3, no merge, `approver: 'team'`, and no
+  agents, questions or timeline. `teamQuestion()`'s default is the worker's
+  open question with the taskmaster.
 - `pairView()`'s `change.description` replaces the whole description, so a
   wrapper that sets a part of it passes `pairDescription({ ... })`, as
   `activity.test.ts` does. A test that needs no pull request sets
@@ -133,8 +137,9 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   `test/helpers/agents.ts`, and each test file keeps a thin wrapper, so the
   next field the view or a question gains is added once. The defaults are
   those of `PairStrip`'s and `team-status`'s builders, a team in review with
-  pull request 12: three of the five copies used it, and `automerge`'s
-  wrapper works only with it. The gain is the one place: the net is about 13
+  pull request 12. Three of the five copies used pull request 12, so with
+  these defaults `automerge`'s wrapper passes only `phase` and `label`, as
+  the issue asked. The gain is the one place: the net is about 13
   lines, not the 130 the issue estimated, as the wrappers keep their own
   agents and timelines. Ruled out: the five builders that changed together
   with `clarify`, `approver`, `autoMerge`, `lead` and `note`; and widening
