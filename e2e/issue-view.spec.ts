@@ -1,8 +1,8 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { newChat } from './pair-setup'
+import { addProject, newChat } from './pair-setup'
 
 // The issue view (#85): clicking an issue shows it in the middle of the window.
 
@@ -51,16 +51,6 @@ function rules(issues: ReturnType<typeof issue>[]): FakeRule[] {
   ]
 }
 
-async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-  await page.getByRole('button', { name: 'Add project' }).click()
-}
-
 function issuesPane(page: Page) {
   return page.getByRole('region', { name: 'Issues' })
 }
@@ -81,7 +71,7 @@ test('shows the clicked issue in the middle, and brings the terminal back with w
   try {
     createRepo(base.path, { origin: `https://github.com/${REPO}.git`, originHead: 'main' })
     const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, base.path)
+    await addProject(app, page, base.path, { fullSuite: true })
 
     // A chat whose terminal is shown before the issue is.
     const agents = page.getByRole('region', { name: 'Agents' })
@@ -186,7 +176,7 @@ test('follows the list, says when the issue is closed, and wraps a long title', 
   try {
     createRepo(base.path, { origin: `https://github.com/${REPO}.git`, originHead: 'main' })
     const { app, page } = await launchApp({ scenario })
-    await addProject(app, page, base.path)
+    await addProject(app, page, base.path, { fullSuite: true })
     const pane = issuesPane(page)
 
     // A long unbroken word wraps: "Start" stays in the pane, which never scrolls sideways.

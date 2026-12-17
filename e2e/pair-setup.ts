@@ -88,6 +88,12 @@ export async function openSettings(page: Page): Promise<Locator> {
   return page.getByRole('dialog', { name: 'Project settings' })
 }
 
+/** Clicks Save in the Project settings dialog, and waits for it to close (#352). */
+export async function saveSettings(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
 /**
  * Switches each role named, by its title, on in the selected project's
  * settings, and saves (#323).
@@ -96,8 +102,7 @@ export async function switchRolesOn(page: Page, ...roles: string[]): Promise<voi
   const settings = await openSettings(page)
   const group = settings.getByRole('group', { name: 'Roles' })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
+  await saveSettings(settings)
 }
 
 /**
@@ -108,8 +113,7 @@ export async function switchRolesOff(page: Page, ...roles: string[]): Promise<vo
   const settings = await openSettings(page)
   const group = settings.getByRole('group', { name: 'Roles' })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).uncheck()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
+  await saveSettings(settings)
 }
 
 /**
@@ -119,8 +123,7 @@ export async function switchRolesOff(page: Page, ...roles: string[]): Promise<vo
 export async function autoMergeByDefault(page: Page): Promise<void> {
   const settings = await openSettings(page)
   await settings.getByLabel('Auto-merge by default').check()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings).toHaveCount(0)
+  await saveSettings(settings)
 }
 
 /** The agent bar under the project tabs (#113). */

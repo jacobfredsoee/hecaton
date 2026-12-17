@@ -5,7 +5,15 @@ import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
 import { github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, newChat, openSettings, setup, teamBlock } from './pair-setup'
+import {
+  addProject,
+  item,
+  newChat,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock
+} from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
 function queuedPairs(page: Page) {
@@ -171,8 +179,7 @@ test('refuses to use a main checkout with uncommitted changes, and says why', as
     await addProject(app, page, work)
     const settings = await openSettings(page)
     await settings.getByLabel('Let the first team use the main checkout').check()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     writeFileSync(join(work, 'README.md'), 'my unsaved work')
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
@@ -196,8 +203,7 @@ test('draws each pair as a block with the line of an issue row under it, and its
     await addProject(app, page, work)
     const settings = await openSettings(page)
     await settings.getByLabel('Teams at once').fill('2')
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     // Two pairs running and a third queued.
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()

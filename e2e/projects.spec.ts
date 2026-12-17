@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { boxOf } from './pair-setup'
+import { addProject, boxOf } from './pair-setup'
 
 const GH_URL =
   'https://api.github.com/graphql?owner=fredsoe-io&name=finans-api&states=OPEN&first=100&after=Y3Vyc29yOnYyOpHOAAAAAA'
@@ -39,14 +39,14 @@ interface PageGlobals {
   }
 }
 
-/** Makes the system folder picker answer with `folder`, or be cancelled with null. */
-async function pickFolderWith(app: ElectronApplication, folder: string | null): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () =>
-      picked === null
-        ? { canceled: true, filePaths: [] }
-        : { canceled: false, filePaths: [picked] }) as typeof dialog.showOpenDialog
-  }, folder)
+/** Makes the system folder picker answer as if it was cancelled. */
+async function cancelFolderPicker(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: true,
+      filePaths: []
+    })) as typeof dialog.showOpenDialog
+  })
 }
 
 test('adds a project, shows its repos, keeps it across a restart and removes it', async () => {
@@ -73,12 +73,11 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     ).toBeVisible()
 
     // A cancelled picker adds nothing.
-    await pickFolderWith(first.app, null)
+    await cancelFolderPicker(first.app)
     await first.page.getByRole('button', { name: 'Add project' }).click()
     await expect(tabs.getByRole('tab')).toHaveCount(0)
 
-    await pickFolderWith(first.app, base.path)
-    await first.page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(first.app, first.page, base.path, { fullSuite: true })
     await expect(tabs.getByRole('tab', { name, selected: true })).toBeVisible()
     const repos = issuesPane(first.page).getByRole('region', { name: 'Repos' })
 
@@ -170,8 +169,7 @@ test('the folder, repos and Rescan sit on top of the issue list and follow its w
       originHead: 'develop'
     })
     createRepo(join(base.path, 'scratch'))
-    await pickFolderWith(app, base.path)
-    await page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(app, page, base.path, { fullSuite: true })
 
     const pane = issuesPane(page)
     const repos = pane.getByRole('region', { name: 'Repos' })
@@ -277,8 +275,7 @@ test('Rescan works while the box is collapsed, and the collapsed line says what 
   const base = tempFolder('hecaton-project-')
   const { app, page } = await launchApp()
   try {
-    await pickFolderWith(app, base.path)
-    await page.getByRole('button', { name: 'Add project' }).click()
+    await addProject(app, page, base.path, { fullSuite: true })
     const repos = issuesPane(page).getByRole('region', { name: 'Repos' })
     const show = repos.getByRole('button', { name: 'Show repos' })
     const rescan = repos.getByRole('button', { name: 'Rescan' })

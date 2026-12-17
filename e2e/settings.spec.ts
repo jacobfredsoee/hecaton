@@ -1,20 +1,10 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { builtInSkills, openSettings } from './pair-setup'
-
-async function addProject(app: ElectronApplication, page: Page, folder: string): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
-  await page.getByRole('button', { name: 'Add project' }).click()
-}
+import { addProject, builtInSkills, openSettings, saveSettings } from './pair-setup'
 
 const issues = JSON.stringify([
   {
@@ -51,7 +41,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
       originHead: 'main'
     })
     const first = await launchApp({ scenario, userDataDir: data.path })
-    await addProject(first.app, first.page, base.path)
+    await addProject(first.app, first.page, base.path, { fullSuite: true })
     const ready = first.page.getByRole('region', { name: 'Ready' })
     await expect(ready).toContainText('Do it later')
 
@@ -83,8 +73,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     // An effort per role (#103): Default is the role file's effort, or your default.
     await expect(dialog.getByLabel('Effort for Worker')).toHaveValue('')
     await dialog.getByLabel('Effort for Worker').selectOption('high')
-    await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog).toHaveCount(0)
+    await saveSettings(dialog)
 
     // The new hidden label takes effect in the issue list.
     await expect(ready).not.toContainText('Do it later')
@@ -149,7 +138,7 @@ test('adds more skills to a role, refuses a name with a space next to its field,
       originHead: 'main'
     })
     const first = await launchApp({ scenario, userDataDir })
-    await addProject(first.app, first.page, base.path)
+    await addProject(first.app, first.page, base.path, { fullSuite: true })
 
     // Each row says which skills the role's file names, or none.
     const dialog = await openSettings(first.page)
@@ -187,8 +176,7 @@ test('adds more skills to a role, refuses a name with a space next to its field,
       .getByLabel('More skills for Worker')
       .fill([' ui-components-preference', ' ', ...workerOwn, 'ui-components-preference'].join(','))
     await unsaved.getByLabel('More skills for Researcher').fill('grill-me')
-    await unsaved.getByRole('button', { name: 'Save' }).click()
-    await expect(unsaved).toHaveCount(0)
+    await saveSettings(unsaved)
     const saved = await openSettings(first.page)
     await expect(saved.getByLabel('More skills for Worker')).toHaveValue('ui-components-preference')
     await expect(saved.getByLabel('More skills for Researcher')).toHaveValue('grill-me')

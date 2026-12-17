@@ -1,7 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, newChat, openSettings, setup } from './pair-setup'
+import {
+  addProject,
+  agentBar,
+  barColumn,
+  newChat,
+  openSettings,
+  saveSettings,
+  setup
+} from './pair-setup'
 
 // #164: the Model field's list offers every alias whenever it is opened, also
 // when the field already holds one, in all three places the field is used.
@@ -215,8 +223,7 @@ test('offers the default and every alias when the Model list is opened, in the a
     await worker.fill('claude-opus-5-5')
     await expect(worker).not.toHaveAttribute('aria-invalid', 'true')
     await expect(list).toHaveCount(0)
-    await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog).toHaveCount(0)
+    await saveSettings(dialog)
     await openSettings(page)
     await expect(dialog.getByLabel('Model for Worker')).toHaveValue('claude-opus-5-5')
     await expect(dialog.getByLabel('Model for Reviewer')).toHaveValue('opus')

@@ -10,7 +10,16 @@ import { join, resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import type { FakeCall } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentBar, barColumn, item, openSettings, setup, teamBlock } from './pair-setup'
+import {
+  addProject,
+  agentBar,
+  barColumn,
+  item,
+  openSettings,
+  saveSettings,
+  setup,
+  teamBlock
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
@@ -90,8 +99,7 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
 
     const settings = await openSettings(page)
     await settings.getByRole('switch', { name: 'Planner' }).check()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings).toHaveCount(0)
+    await saveSettings(settings)
 
     // In the order of the settings: its step runs before the worker's.
     await expect
