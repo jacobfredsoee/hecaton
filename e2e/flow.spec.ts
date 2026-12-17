@@ -5,13 +5,12 @@
 // their briefs.
 
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
-import { merges, pullRequest, script, typedByRole, type Step } from './fix-setup'
-import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
+import { firstTeam, merges, pullRequest, script, typedByRole, type Step } from './fix-setup'
+import { launchApp, recordNotifications } from './launch'
 import {
   addProject,
   autoMergeByDefault,
@@ -25,7 +24,6 @@ import {
 const SHA1 = 'aaa1111111111111111111111111111111111111'
 const SHA2 = 'bbb2222222222222222222222222222222222222'
 const SLOW = { timeout: 30_000 }
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
 /** The agents of a pair that goes through one round of changes, then is approved. */
 const ONE_ROUND: Step[] = [
@@ -144,32 +142,13 @@ function setup(appIssueBody = '') {
   return { base, project, scenario, closeLibIssue: () => scenario.setRules('gh', rules(false)) }
 }
 
-/** The selected project's first team: its record, and its event log's types in order. */
-function firstTeam(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const log = () => join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-  return {
-    /** Runs the real report command as one of its agents, as its brief says. */
-    report(agent: string, ...args: string[]): void {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        ...['--log', log(), '--agent', agent, '--role', role, '--token', token]
-      ])
-    },
-    types(): string[] {
-      return readFileSync(log(), 'utf8')
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line).type as string)
-    }
-  }
+/** The types of the selected project's first team's event log, in order. */
+function logTypes(userDataDir: string): string[] {
+  const { projectId, record } = firstTeam(userDataDir)
+  return readFileSync(join(userDataDir, 'events', projectId, `${record().id}.jsonl`), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line).type as string)
 }
 
 test('the button path: two repos, a pair through one round of changes, merged and cleaned up', async () => {
@@ -324,7 +303,7 @@ test('the after step with nothing to file: auto-merge waits for the librarian, t
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     expect(merges(scenario)).toHaveLength(1)
     // Merged only after the librarian was started and reported, with no hand-off of a push.
-    const types = firstTeam(userDataDir).types()
+    const types = logTypes(userDataDir)
     expect(types).toContain('after-step-started')
     expect(types).toContain('nothing-to-file')
     expect(types.indexOf('merged')).toBeGreaterThan(types.indexOf('after-step-started'))

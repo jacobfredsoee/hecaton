@@ -4,14 +4,10 @@
 // the team's history shows it. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { pullRequest } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, pullRequest } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 const VERDICT_LINE = 'The reviewer posted a verdict on PR #12. Read it and continue.'
 
@@ -27,21 +23,7 @@ test('asks the worker and the reviewer for a sign-off with the librarian on, and
     const team = teamBlock(page, 3)
     await expect(team.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
-    const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        ...['--log', log, '--agent', agent, '--role', role, '--token', token]
-      ])
-    }
+    const { projectId, record, report } = firstTeam(userDataDir)
 
     // The worker's brief asks for its sign-off on the approval.
     const workerBrief = scenario.briefs()[`hecaton-${projectId}-3-worker`] ?? ''

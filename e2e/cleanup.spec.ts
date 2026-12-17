@@ -4,11 +4,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
-import { pullRequest } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { pullRequest, REPORT } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 
 function run(conclusion: 'success' | 'failure'): FakeRule {

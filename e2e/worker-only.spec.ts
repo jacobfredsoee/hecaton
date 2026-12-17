@@ -3,11 +3,8 @@
 // your click on Merge is the approval. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { mergeableRules, merges } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
+import { launchApp } from './launch'
 import {
   addProject,
   item,
@@ -18,27 +15,8 @@ import {
   teamStrip
 } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-/** Reports as the worker, with the report command and the token from the pair's record. */
-function reporter(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const report = (...args: string[]) => {
-    const { id, role, token } = record().agents[0]
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    execFileSync(process.execPath, [
-      REPORT,
-      ...args,
-      ...['--log', log, '--agent', id, '--role', role, '--token', token]
-    ])
-  }
-  return { record, report }
-}
 
 test('with the reviewer off, the worker alone goes from Start to a merge through the button', async () => {
   const { base, work, scenario } = setup()
@@ -74,15 +52,15 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
     await expect(strip).not.toContainText(/round \d/)
 
     // The worker opens its pull request while its checks still run.
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     scenario.setRules('gh', [
       ...mergeableRules(record().branch, HEAD, [
         { name: 'Checks', bucket: 'pending', state: 'IN_PROGRESS' }
       ]),
       ...scenario.rules('gh')
     ])
-    report('pr-opened', '--pr', '12', '--sha', HEAD)
-    report('waiting')
+    report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
+    report('worker-1', 'waiting')
     await expect(strip).toContainText('#3: waiting for checks', SLOW)
     await expect(strip).toContainText('No auto-merge: your click on Merge is the approval.')
     await expect(strip).toContainText(
@@ -96,7 +74,7 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
       ]),
       ...scenario.rules('gh')
     ])
-    report('waiting')
+    report('worker-1', 'waiting')
     await expect(strip).toContainText('#3: ready to merge', SLOW)
     for (const words of ['in review', 'approved', 'waiting for reviewer', /round \d/]) {
       await expect(strip).not.toContainText(words)

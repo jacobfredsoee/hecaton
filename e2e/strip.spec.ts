@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, REPORT } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
-
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
 test('shows where a pair stands as its agents report, with the real report command', async () => {
   const { base, work, scenario } = setup()
@@ -16,26 +14,8 @@ test('shows where a pair stands as its agents report, with the real report comma
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    // The pair's log and the worker's token, as the worker's brief has them.
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const record = JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8'))
-      .pairs[0]
-    const log = join(userDataDir, 'events', projectId, `${record.id}.jsonl`)
-    const token = record.agents[0].token as string
-    const report = (...args: string[]) =>
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        '--log',
-        log,
-        '--agent',
-        'worker-1',
-        '--role',
-        'worker',
-        '--token',
-        token
-      ])
+    // The worker reports as its brief says, with its token from the pair's record.
+    const { projectId, record, report } = firstTeam(userDataDir)
 
     const strip = teamStrip(page)
     await expect(strip).toContainText('#3: implementing')
@@ -43,14 +23,17 @@ test('shows where a pair stands as its agents report, with the real report comma
     // A busy session is shown as working, whatever it reported (#88). This
     // worker reports by hand, so its turn is over, as an agent's is after a report.
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
-    scenario.updateSession(record.agents[0].sessionId as string, { status: 'idle', state: 'done' })
+    scenario.updateSession(record().agents[0].sessionId as string, {
+      status: 'idle',
+      state: 'done'
+    })
 
-    report('needs-you', '--question', 'Include archived rows?')
+    report('worker-1', 'needs-you', '--question', 'Include archived rows?')
     await expect(strip.getByRole('alert')).toHaveText('Worker asks: Include archived rows?')
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('needs you')
 
-    report('pr-opened', '--pr', '12', '--sha', 'abc1234')
-    report('waiting')
+    report('worker-1', 'pr-opened', '--pr', '12', '--sha', 'abc1234')
+    report('worker-1', 'waiting')
     await expect(strip.getByRole('link', { name: 'PR #12' })).toHaveAttribute(
       'href',
       'https://github.com/fredsoe-io/app/pull/12'
@@ -64,6 +47,7 @@ test('shows where a pair stands as its agents report, with the real report comma
     )
 
     // A report with a wrong token is ignored, and the strip says so.
+    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
     execFileSync(process.execPath, [
       REPORT,
       'implementing',

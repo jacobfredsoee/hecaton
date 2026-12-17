@@ -2,11 +2,10 @@
 // off is left out, for the Merge button and for auto-merge alike.
 
 import { expect, test, type Page } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { mergeableRules, merges } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
+import { launchApp } from './launch'
 import {
   addProject,
   gate,
@@ -18,39 +17,16 @@ import {
   teamStrip
 } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
-function reporter(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const log = () => join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-  const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-    const { role, token } = record().agents.find(
-      (candidate: { id: string }) => candidate.id === agent
-    )
-    execFileSync(process.execPath, [
-      REPORT,
-      ...args,
-      '--log',
-      log(),
-      '--agent',
-      agent,
-      '--role',
-      role,
-      '--token',
-      token
-    ])
-  }
-  const lines = () =>
-    readFileSync(log(), 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as { type: string; via?: string })
-  return { record, report, lines }
+/** The lines of the selected project's first team's event log, in order. */
+function logLines(userDataDir: string) {
+  const { projectId, record } = firstTeam(userDataDir)
+  return readFileSync(join(userDataDir, 'events', projectId, `${record().id}.jsonl`), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { type: string; via?: string })
 }
 
 const gateList = (page: Page) => page.getByRole('list', { name: 'Merge gates' })
@@ -80,7 +56,7 @@ test('has a switch per gate, all on, and with Checks off merges a pull request w
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     scenario.setRules('gh', [
       ...mergeableRules(record().branch, HEAD, [{ name: 'e2e', bucket: 'fail', state: 'FAILURE' }]),
       ...scenario.rules('gh')
@@ -130,7 +106,7 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report, lines } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     // The checks still run, so the merge waits for them and the strip can be read.
     scenario.setRules('gh', [
       ...mergeableRules(record().branch, HEAD, [
@@ -156,8 +132,10 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
     report('worker-1', 'waiting')
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
     expect(merges(scenario)).toHaveLength(1)
-    expect(lines().filter((line) => line.type === 'verdict')).toEqual([])
-    expect(lines().filter((line) => line.type === 'merged')).toMatchObject([{ via: 'auto' }])
+    expect(logLines(userDataDir).filter((line) => line.type === 'verdict')).toEqual([])
+    expect(logLines(userDataDir).filter((line) => line.type === 'merged')).toMatchObject([
+      { via: 'auto' }
+    ])
     // The clean-up after the merge runs git in the repo: let it finish before the repo goes.
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', {
       timeout: 30_000

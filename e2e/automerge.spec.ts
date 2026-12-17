@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { mergeableRules, merges } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
+import { launchApp } from './launch'
 import {
   addProject,
   autoMergeByDefault,
@@ -14,35 +11,8 @@ import {
   teamStrip
 } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-function reporter(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-    const { role, token } = record().agents.find(
-      (candidate: { id: string }) => candidate.id === agent
-    )
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    execFileSync(process.execPath, [
-      REPORT,
-      ...args,
-      '--log',
-      log,
-      '--agent',
-      agent,
-      '--role',
-      role,
-      '--token',
-      token
-    ])
-  }
-  return { record, report }
-}
 
 test('merges an approved, green pull request with no click', async () => {
   const { base, work, scenario } = setup()
@@ -53,7 +23,7 @@ test('merges an approved, green pull request with no click', async () => {
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     // GitHub as the pull request needs it: open, green, and mergeable on HEAD.
     scenario.setRules('gh', [
       ...mergeableRules(record().branch, HEAD, [
@@ -98,7 +68,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
       .click()
     const pair = teamBlock(page, 4)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     const rules = [
       ...mergeableRules(record().branch, HEAD, [
         { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }

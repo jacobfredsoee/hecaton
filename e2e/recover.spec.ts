@@ -1,14 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { pullRequest } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, pullRequest } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 const VERDICT_LINE = 'The reviewer posted a verdict on PR #12. Read it and continue.'
@@ -28,26 +26,10 @@ async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: str
   const pair = teamBlock(page, 3)
   await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
+  const { projectId, record, report } = firstTeam(userDataDir)
   const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
-  const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
-  const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
   const agent = (id: string): Agent =>
     record().agents.find((candidate: Agent) => candidate.id === id)
-  const report = (id: string, ...args: string[]) =>
-    execFileSync(process.execPath, [
-      REPORT,
-      ...args,
-      '--log',
-      log,
-      '--agent',
-      id,
-      '--role',
-      agent(id).role,
-      '--token',
-      agent(id).token
-    ])
 
   const shown = pullRequest(record().branch, HEAD)
   scenario.setRules('gh', [

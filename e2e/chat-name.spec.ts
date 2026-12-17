@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { script } from './fix-setup'
+import { firstTeam, script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, newChat } from './pair-setup'
 
@@ -71,8 +71,7 @@ test('a new chat names itself after your first request, and a name from Rename w
     await expect(named).toBeVisible(SLOW)
     await expect(page.locator('.terminal-title')).toHaveText('Queue release test')
     // Kept next to the chat, apart from a name you give it.
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
+    const { projectId } = firstTeam(userDataDir)
     const agentsFile = join(userDataDir, 'agents', `${projectId}.json`)
     expect(JSON.parse(readFileSync(agentsFile, 'utf8')).chats).toMatchObject([
       { sessionId: session?.id, name: null, ownName: 'Queue release test' }

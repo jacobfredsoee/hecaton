@@ -9,7 +9,7 @@
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { requests, script } from './fix-setup'
+import { firstTeam, requests, script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -54,10 +54,8 @@ test('a worker that answers is refused: only the role that leads the issue can, 
 
     // The worker was started with its team's messages folder in its brief,
     // made when the team started, readable by you only. Nothing was saved there.
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairId = JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8'))
-      .pairs[0].id as string
+    const { projectId, record } = firstTeam(userDataDir)
+    const pairId = record().id as string
     // The app names the data folder by its real path: /private/var for /var on macOS.
     const messages = join(realpathSync(userDataDir), 'teams', projectId, pairId, 'messages')
     expect(scenario.briefs()['hecaton-work-3-worker']).toContain(

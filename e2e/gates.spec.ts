@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
-import { mergeableRules } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, mergeableRules } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
@@ -20,28 +16,7 @@ test('shows the merge gates in the strip, and shows them change', async () => {
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
-    const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        '--log',
-        log,
-        '--agent',
-        agent,
-        '--role',
-        role,
-        '--token',
-        token
-      ])
-    }
+    const { record, report } = firstTeam(userDataDir)
 
     const rules = scenario.rules('gh')
     const withChecks = (bucket: 'pending' | 'pass'): FakeRule[] => [

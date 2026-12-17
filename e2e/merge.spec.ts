@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { mergeableRules, merges } from './fix-setup'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
@@ -19,28 +15,7 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
-    const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        '--log',
-        log,
-        '--agent',
-        agent,
-        '--role',
-        role,
-        '--token',
-        token
-      ])
-    }
+    const { record, report } = firstTeam(userDataDir)
 
     scenario.setRules('gh', [
       ...mergeableRules(record().branch, HEAD, [
