@@ -1,7 +1,7 @@
 ---
 title: Briefs
 summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -75,7 +75,7 @@ an issue:
   path, so no pull request to open or review, nothing to report and no
   hand-off, and that you talk to it directly; the project's name, base
   folder and repos; and `## Changing files`. Nothing of its role file's brief
-  is used.
+  is used, so a role file keeps one brief, the one for an issue.
 - A role with no step, which is every role of yours, starts on its own brief
   with the project's three values. One with `read-only-from-bar` gets
   `## Changing files` after it.

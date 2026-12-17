@@ -37,12 +37,15 @@ places:
   to the first half of section 11, #270 the 17 to its second half, #271
   the 12 to section 12, #272 the 16 to section 13's parts about roles in
   general, #274 the 2 to the first half of section 16, and #275 the 9 to
-  the rest of it and to section 17. A plain
+  the rest of it and to section 17. #276 took out the text of the last
+  section, so none was left. A plain
   citation, such as "(section 8)" or "section 15" wrapped over two lines,
   has no link to repoint: rewrite it to link the page that holds the fact,
   as #266 did with four in sections 11 and 16.
 - **The wiki's citations of the design.** Pages that cite "design section
   N", such as a glossary row or a librarian's page made from another issue.
+  #276 repointed the five that still linked section 22: [[path]],
+  [[questions]], [[skills]], [[taskmaster]] and the index.
 - **The wiki's links to a fact that moved.** When a part splits a page, or
   moves a fact off the page an earlier part put it on, a link on another
   page that pointed at that fact still names a page that is there,
@@ -116,7 +119,4 @@ repoints them, and the search above finds them.
 
 ## Known debt
 
-- 2026-12-15 (#289, #294, #410): the lines #265, #266, #274 and #275 split
-  in `docs/design.md` leave short tails, such as "and Main", "the large one
-  in the bar," and "(#213):" in section 22. They go when #276 moves it.
-  Section 11's went with #269, and section 16's with #274 and #275.
+Nothing yet.

@@ -69,7 +69,9 @@ within a few seconds. One click starts an agent of the role with no issue
 like a chat, with no checkout of its own, no report command and no
 hand-offs. A worker started this way does what you ask; a reviewer can tell
 you how it would review something. Your own roles start from here only
-(decision 43).
+(decision 43): a role of yours cannot have a step yet ([[role-files]]).
+Their place in an issue's path, and what two roles at one step mean, such
+as whether two reviewers must both approve, is still to come in #222.
 
 - A role that is off in the project, or not in the library, is refused with
   the reason (`barStartRefusal`), such as "The Reviewer is switched off in

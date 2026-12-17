@@ -1,7 +1,7 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main from your own failure.
-updated: 2026-12-16
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main, or a Mac that slept, from your own failure.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -147,14 +147,18 @@ Nothing yet.
   agent line after the app's answer sets the clock past now first, such as
   `clock = Date.now() + 1000` (#211, #220).
 - **A Mac that sleeps stalls the checks.** In a background session the Mac
-  can go to sleep, and wake only for short dark-wake windows, while the
-  checks run. On #213, three runs failed only because of that: tests that
-  take seconds stalled 10 to 16 minutes and timed out, in specs the change
-  did not touch too. `pmset -g log` shows the sleep. `caffeinate -i`, which
-  is what keep awake runs ([[keep-awake]]), was not enough;
-  `caffeinate -s -i <the checks>` on AC power kept the Mac awake, and the
-  run passed. Before you chase a timeout in a spec you did not change, look
-  at the log.
+  can go to sleep while the checks run, and wake only for short dark-wake
+  windows. The run then fails with timeouts only, in different tests each
+  time and in specs the change did not touch: a test that takes seconds
+  reports 10 minutes or more, such as about 1,000 seconds against a
+  30-second limit. `pmset -g log` shows "Sleep" and "DarkWake" lines across
+  the run. It cost three runs on #213 and three on #276. `caffeinate -i`,
+  which is what keep awake runs ([[keep-awake]]), does not stop it. On #213,
+  `caffeinate -s -i <the checks>` on AC power kept the Mac awake and the run
+  passed, but `-s` holds only on AC power. On #276 the Mac was on battery
+  with its lid closed, and then it sleeps whatever an agent runs, so running
+  the checks again does not help until it is on power or its lid is open.
+  Before you chase a timeout in a spec you did not change, look at the log.
 
 ## Known debt
 

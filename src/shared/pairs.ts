@@ -1,7 +1,7 @@
 // Pairs as the main process and the window both see them. The code still calls
-// the agents on an issue a pair; they are a team of one to five roles (design
-// section 22), and every text the window shows says "team" (#199). The record
-// itself holds a list of agents, not a worker and a reviewer.
+// the agents on an issue a pair; they are a team of one to five roles (see
+// docs/wiki/teams.md), and every text the window shows says "team" (#199). The
+// record itself holds a list of agents, not a worker and a reviewer.
 
 import type { Effort } from './effort'
 import { issueRef } from './issues'

@@ -1,7 +1,7 @@
 ---
 title: Test folders
 summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, and how a test makes and removes its own.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -118,6 +118,13 @@ compare. That is how #333 found the two `AgentService` tests below.
 - **A folder outside the run folder escapes the check.** A test that makes a
   folder under a path of its own, not under `tmpdir()`, or with a prefix
   that does not start with `hecaton-`, is neither swept nor counted.
+- **A path that falls back to `''` lands in the checkout.** `join('', name)`
+  is a path relative to the folder the run started in, which is the
+  checkout, so a test that writes to `join(record?.slot?.path ?? '', name)`
+  leaves its file there when the record is missing, such as after a run
+  that froze, and the check never sees it. `git('', ...)` from
+  `test/helpers/git.ts` throws instead, since Node refuses an empty `cwd`.
+  Fail the test when the path is missing rather than fall back.
 - **A background write can make a removed folder again.**
   `AgentService.noteStops` in `src/main/sessions/agents.ts` keeps when
   sessions stopped with `RoleAgentStore.setStopTimes`, which writes
@@ -127,8 +134,8 @@ compare. That is how #333 found the two `AgentService` tests below.
   change, with `vi.waitFor`, as two tests in
   `src/main/sessions/agents.test.ts` do: "waits while the agent works, shown
   as pending, and restarts it once it is idle" and "lists stopped chats and
-  done pairs in one list, the one that finished last first (#170)". #333 added no "settled" method to
-  the store that only tests would use.
+  done pairs in one list, the one that finished last first (#170)". #333
+  added no "settled" method to the store that only tests would use.
 - **The sweep removes any `hecaton-*` folder in the temp folder older than a
   day.** The app makes none there today: its one use of `tmpdir()` in
   `src/` is the `cwd` of a `gh` call in `src/main/forge/gh.ts`. Code of the
@@ -150,3 +157,10 @@ compare. That is how #333 found the two `AgentService` tests below.
   `e2e/tab-order.spec.ts` make their data folder before their first `try`.
   When the first half fails, the folder is left to the run folder's
   removal, and the teardown names it on a run that already fails.
+- 2026-12-17 (#412): `src/main/pairs/service.test.ts` takes a team's
+  checkout as `record?.slot?.path ?? ''`. When the record is missing,
+  "stops the sessions, frees the slot, leaves the branch and writes the
+  stopped event" writes `work.txt` into the checkout the run started in,
+  and "starts an issue again on its kept branch, and tells the worker to
+  continue" (#64) writes `feature.txt` there before its `git` call throws.
+  A run of #276's checks that froze left a `work.txt` in its worktree.

@@ -1,7 +1,7 @@
 ---
 title: Answers
 summary: How the taskmaster answers another agent's question with an `answer` request, the rules that refuse one, the message file the app saves, the line that points the agent at it, and what the agent and the team show until it reports again.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -13,6 +13,11 @@ messages folder and, once the agent that asked is idle, types it one fixed
 line that points at the file. No text an agent wrote is typed into a
 terminal (decision 19). The agent reads the file, goes on, and reports what
 it is doing, which closes its question.
+
+An answer helps the agent understand the work, such as where a helper
+lives. It never changes what the issue asks: what would change the scope
+goes into the issue, through the planner, when the taskmaster sends the
+issue back to planning ([[questions]]).
 
 A question librarian answers the taskmaster's question with the same
 request, by rules of its own ([[asking-a-librarian]]). Where each question

@@ -246,7 +246,7 @@ const YOURS: EmblemSizes = {
   )
 }
 
-/** The roles round's five roles, which each have a picture (#200, design section 22). */
+/** The roles round's five roles, which each have a picture (#200, docs/wiki/icons-and-emblems.md). */
 export const ROLE_EMBLEM_IDS = ['taskmaster', 'planner', 'worker', 'reviewer', 'librarian'] as const
 
 export type RoleEmblemId = (typeof ROLE_EMBLEM_IDS)[number]

@@ -1,7 +1,7 @@
 ---
 title: The reviewer
 summary: The built-in role at the review step: its brief and its steps, the five rules that decide what each finding becomes, and how its verdict is posted.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -85,8 +85,8 @@ adds what this app needs for three of them:
    correctness or data, or blocks a release, after a search for one that is
    there. The brief: a new issue starts with "Follow-up of
    `<repo>`#`<pr>`.". Duplication that meets the rule of three is filed
-   too, whatever its size, labelled `tech-debt` (#236), with the same first
-   line, and never turns an approval into a change request.
+   too, whatever its size, labelled `tech-debt` (#236, [[worker]]), with
+   the same first line, and never turns an approval into a change request.
 4. Everything else: no issue. The brief: list it at the end of the verdict
    under "Debt and nits", or with a Sign-off section in the sign-off
    instead (#215).

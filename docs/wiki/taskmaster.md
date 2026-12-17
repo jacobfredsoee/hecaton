@@ -1,7 +1,7 @@
 ---
 title: The taskmaster
 summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -13,10 +13,8 @@ steps of the path (decisions 25, 27 and 34, see [[decisions]]).
 
 This page holds the role: its brief and steps, its session and what it
 asks the app for. How its team runs, from the before decision to the after
-step, is on [[led-teams]], and where its team's questions stand on
-[[questions]]. What section 22 of
-[`docs/design.md`](../design.md#the-taskmaster) says of it moves here with
-#276.
+step, is on [[led-teams]], where its team's questions stand on
+[[questions]], and where it stands in the path on [[path]].
 
 ## Where the code is
 

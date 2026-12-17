@@ -1,25 +1,24 @@
 ---
 title: Moving the design into the wiki
-summary: How a part of `docs/design.md` moves into the wiki, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
+summary: How a part of `docs/design.md` was moved into the wiki, how the last part left the file, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
 updated: 2026-12-17
 ---
 
 ## What it does
 
-`docs/design.md` is moved into this wiki in 14 parts, one pull request each
-(#221, parts #263 to #276). The map at the top of the design names each part's
-pages, the issue that moves it, and whether it has moved. The rules of the
-move are in #221, under "The rules, for any repo" and its Clarified section of
-2026-12-15, and each part's issue holds its own rows of the map. This page
-holds what the parts so far found that those rules do not say. What still
-points at the text a part moved, and how to find it, is on
+`docs/design.md` was moved into this wiki in 14 parts, one pull request
+each (#221, parts #263 to #276). The rules of the move are in #221, under
+"The rules, for any repo" and its Clarified section of 2026-12-15, and each
+part's issue holds its own rows of the map Jacob approved. The design kept
+that map at its top until the last part took it out (below). This page
+holds what the parts found that those rules do not say, for a move like it.
+What still points at the text a part moved, and how to find it, is on
 [[repointing-citations]].
 
 ## Where the code is
 
-- `docs/design.md`: the map at its top, and every section not moved yet. A
-  section that has moved keeps its heading, with one line that names its
-  pages.
+- `docs/design.md`: the heading of each old section, with one line that
+  names its pages.
 - `docs/wiki/`: the pages each part makes, with one line each in `index.md`.
 - The comments, design links and wiki pages that cite a section:
   [[repointing-citations]].
@@ -69,8 +68,8 @@ nine of its decisions; #271 [[request-command]] off [[requests]], and
 on other pages to what moved follow it too ([[repointing-citations]]). A
 page already past 200 lines that a part only cites, with no line added, is
 left as it is (#270), and whoever next adds to it trims or splits it first:
-[[led-teams]] (198 lines) by #276, [[event-log]] (199), and those
-under Known debt.
+[[led-teams]] (198 lines), [[questions]] (197), [[event-log]] (199),
+and those under Known debt.
 
 **A list of what is not built** becomes issues, not a page, since the wiki
 describes the present. #267 did this with section 21. What of an item is
@@ -84,6 +83,16 @@ found in the code and in the issues that built part of an item, such as #88
 and #100. The section keeps its heading, with one line that links the issues
 labelled `idea`. Its opening, which only pointed at section 22, was dropped,
 since section 22 says that itself.
+
+**The last part** (#276) took the map out of the design and left only the
+title, one line that points at the wiki's index, and each old section's
+heading with its one line. Each such line names all its pages on one line,
+so the file stays under 100 lines: Prettier skips Markdown, so a long line
+passes `format:check`. A section's sub-headings went with its text, so a
+link to one, such as `design.md#the-taskmaster`, now lands on the top of
+the file; the wiki's links to them were repointed first
+([[repointing-citations]]). `CLAUDE.md` and the README then point at the
+wiki only.
 
 **A dated decision whose page is not written yet.** A change to a numbered
 decision, and a decision made after the move began, is dated under Decisions
