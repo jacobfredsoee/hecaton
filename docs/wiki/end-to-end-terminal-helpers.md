@@ -87,8 +87,9 @@ is in one place (#363).
   locators and typing in `needs`, `questions`, `recover`, `pairs`,
   `terminal` and `scrollbar` too, as the issue's comment settled. Ruled
   out: `visibleTerminal`, which was the rows in six specs and the element
-  in three; and the eleven local functions, about twenty inline copies, five
-  writes and four openers this replaced.
+  in three; and the fourteen local functions (`visibleTerminal` nine times,
+  `typeLine` twice, `shownTerminal`, `shownText` and `openFakeTerminal`),
+  about twenty inline copies, five writes and four openers this replaced.
 - 2026-12-17 (#363): `writeToTerminal` takes the terminal's `Locator`, not a
   page, so a spec can write to a hidden terminal, and it is typed with
   `HecatonApi`, so a renamed or reshaped `terminal.write` fails at
@@ -108,10 +109,12 @@ is in one place (#363).
   `e2e/issue-view.spec.ts` does while its issue is shown.
   `getAttribute` works on the hidden one, since it stays in the page.
 - **`typeLine` types into the shown terminal, not the one a spec holds.** In
-  the first tests of `terminal.spec.ts` and `scrollbar.spec.ts`, the
-  terminal the spec checks is the shown one only because it is the one
-  open. With several open, show the one you type into first, or write to it
-  with `writeToTerminal`.
+  the first test of `terminal.spec.ts`, the terminal the spec checks,
+  `terminal(0)`, is the shown one only because it is the one open. With
+  several open, show the one you type into first, or write to it with
+  `writeToTerminal`. A spec whose terminal is `shownTerminal(page)` itself,
+  as `view` in the first test of `scrollbar.spec.ts` is with two chats
+  open, types into that terminal whatever else is open.
 
 ## Known debt
 

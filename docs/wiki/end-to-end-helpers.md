@@ -112,7 +112,7 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `firstTeam`, and #358, which made thirteen pull request objects one
   `pullRequest`, six lists of the rules for a merge one `mergeableRules`,
   eleven reads of `gh.json` one `scenario.rules('gh')` and nine readers of
-  the merges one `merges`, and #363, which made eleven local functions and
+  the merges one `merges`, and #363, which made fourteen local functions and
   about twenty inline copies that find, type into, write to and open a
   terminal five helpers ([[end-to-end-terminal-helpers]]).
 
