@@ -13,13 +13,13 @@ reconciler's next run ([[merge-gates]]).
 
 | Setting | In the dialog | Default |
 | --- | --- | --- |
-| `pairsAtOnce` | Teams at once, 1 to 8 | `1` |
+| `pairsAtOnce` | Teams at once, 1 to 8 (`PAIRS_AT_ONCE_MAX`, #389) | `1` |
 | `autoMerge` | Auto-merge by default | `false` |
 | `mergeMethod` | Merge method: `squash`, `merge` or `rebase` | `squash` |
 | `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
-| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 | `3` |
+| `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 (`MAX_ROUNDS_MAX`, #389) | `3` |
 | `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
 | `rolesOn`: whether each role is on, by role name (#195) | The switch of each role | `{}`: each role's default, below |
@@ -30,10 +30,12 @@ reconciler's next run ([[merge-gates]]).
 ## Where the code is
 
 - `src/shared/projects.ts`: `ProjectSettings`, `DEFAULT_WIKI_FOLDER`,
-  `ALL_GATES_ON`, the `RoleRow` the dialog draws, and `roleSetting`, the one
-  read of what a project saved for a role (#377).
-- `src/main/projects/store.ts`: `settingsSchema`, the defaults as read from
-  `projects.json`, and `ProjectStore`, which keeps the settings and
+  `PAIRS_AT_ONCE_MAX` and `MAX_ROUNDS_MAX`, the limits of Teams at once and
+  Maximum review rounds (#389), `ALL_GATES_ON`, the `RoleRow` the dialog
+  draws, and `roleSetting`, the one read of what a project saved for a role
+  (#377).
+- `src/main/projects/store.ts`: `settingsSchema` (looser on purpose, see the
+  limits below), the defaults as read from `projects.json`, and `ProjectStore`, which keeps the settings and
   `agentChoices`, and whose `saveRoleSwitchesOnce` saves the role switches
   of the projects added before #326.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
@@ -92,6 +94,15 @@ the model and effort its role file names, or on your Claude Code default.
   `rolesOn`, and `roleIsOn` answers for one role, so the settings, an issue's
   team (`teamRoles`, #198) and the agent bar (`barRoles`, #201) never
   disagree. The rule reads the roles' facts, never their names.
+
+**The limits of Teams at once and Maximum review rounds (#389).** Teams at
+once is 1 to `PAIRS_AT_ONCE_MAX` (8) and Maximum review rounds 1 to
+`MAX_ROUNDS_MAX` (10), each written once in `src/shared/projects.ts`.
+`checkSettings` reads them for its check and its message, and the dialog for
+its inputs' `max`, so the two cannot drift apart. The check stays in the main
+process: the dialog's `max` only guides the input. `settingsSchema` does not
+read them but keeps `max(20)`, a looser check that a hand-edited
+`projects.json` is sane (see Decisions).
 
 **More skills (#196, decision 41).** A built-in role cannot be edited, but a
 project can give any role more skills, added to its own in its brief for
@@ -181,6 +192,16 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   `settings.test.ts` reached, so a reader had to work out which branches were
   real.
 
+- 2026-12-17 (#389): the limits of Teams at once and Maximum review rounds
+  are one constant each, `PAIRS_AT_ONCE_MAX` and `MAX_ROUNDS_MAX`, read by
+  `checkSettings` and the dialog, after the same 8 and 10 had been written
+  in the check, the dialog and the schema. `settingsSchema` keeps its bound
+  of 20 and does not read them: with the limits there, one value past them
+  in a hand-edited file would fail the parse, and the whole file would be
+  set aside with every project in it. A comment above `settingsSchema` says
+  so. Ruled out: the schema reading the limits. Whether a value between the
+  limit and 20 should load is a question of behaviour, left open.
+
 ## Gotchas
 
 - `roleModels`, `roleEfforts`, `rolesOn` and `roleSkills` are plain objects
@@ -229,5 +250,8 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   so #266 left it.
 - 2026-12-15 (#289): `settingsSchema` in `src/main/projects/store.ts`
   accepts up to 20 teams at once and 20 review rounds from `projects.json`,
-  but `checkSettings` in `src/main/projects/settings.ts` allows 8 and 10: a
-  hand edit can go past them.
+  but `checkSettings` in `src/main/projects/settings.ts` allows
+  `PAIRS_AT_ONCE_MAX` and `MAX_ROUNDS_MAX` (8 and 10): a hand edit can go
+  past them. Kept on purpose since #389 (see Decisions).
+- 2026-12-17 (#389): `MAX_ROUNDS_MAX` in `src/shared/projects.ts` reads
+  twice as "max". It follows the field name `maxRounds`. Taste.

@@ -21,6 +21,11 @@ import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
 import { withSwitchesBefore326, type SwitchFacts } from './roles'
 
+// The bounds here are looser than the limits of Teams at once and Maximum
+// review rounds, which are `checkSettings`'s (PAIRS_AT_ONCE_MAX and
+// MAX_ROUNDS_MAX): this only checks that a hand-edited file is sane. With the
+// limits here, one value past them would fail the parse and set the whole file
+// aside with every project in it.
 export const settingsSchema = z.object({
   pairsAtOnce: z.number().int().min(1).max(20).default(1),
   autoMerge: z.boolean().default(false),
