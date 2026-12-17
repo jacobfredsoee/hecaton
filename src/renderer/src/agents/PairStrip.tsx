@@ -123,7 +123,7 @@ function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
  */
 export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
   const { description } = pair
-  const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+  const stuck = pair.merge?.stuck
   return (
     <section className="pair-strip" aria-label="Team status">
       {stuck ? <StuckLine stuck={stuck} /> : null}

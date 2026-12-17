@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent
 } from 'react'
+import { ConfirmInline } from '../ConfirmInline'
 import { UsageBar } from '../usage/UsageBar'
 import type { ProjectActivity } from '../../../shared/activity'
 import type { ProjectsState, ProjectView } from '../../../shared/projects'
@@ -354,18 +355,16 @@ export function ProjectTabs({
         </span>
       ) : null}
       {removing ? (
-        <div className="confirm" role="dialog" aria-label="Remove project">
-          <p>
-            Remove {removing.name} from Hecaton? This only forgets the project. Nothing in{' '}
-            {removing.baseFolder} is changed.
-          </p>
-          <button type="button" onClick={() => void remove(removing)}>
-            Remove
-          </button>
-          <button type="button" onClick={() => setRemoving(null)}>
-            Cancel
-          </button>
-        </div>
+        <ConfirmInline
+          className="confirm"
+          label="Remove project"
+          action="Remove"
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        >
+          Remove {removing.name} from Hecaton? This only forgets the project. Nothing in{' '}
+          {removing.baseFolder} is changed.
+        </ConfirmInline>
       ) : null}
     </nav>
   )
