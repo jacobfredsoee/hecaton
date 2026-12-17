@@ -1,7 +1,7 @@
 ---
 title: Question librarian
 summary: A question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -74,8 +74,13 @@ answer, to the agent that asked, once; report only `failed`.
 **Known from the log.** `questionLibrarians` walks the log in time order. A
 question librarian is the `agent` of an app `request-done` whose `outcome`
 is `asked-librarian` and whose `message` is a message file's name
-(`askedLine`). The taskmaster's `request` line of that source says who asked
-it (`by`) and the question. Its answer is a later `request-done` that
+(`askedLine`, which checks that name but returns only the `request` and the
+`agent`: the file is kept as the agent's `question` on its record). The
+taskmaster's `request` line of that source says who asked it (`by`) and the
+question. `questionLibrarians` copies every field `askedLine` returns into
+each `AskedLibrarian`, which extends `AskedLine`, so a field added to or
+removed from `AskedLine` changes what `questionLibrarians` returns too, and
+the expectations of its tests. Its answer is a later `request-done` that
 `savedAnswer` reads for a request of the librarian's; its failure is its
 `failed` report; and `agent-stopped` says the app stopped it. Three readers
 take it from there: `decideRequests` for its one answer

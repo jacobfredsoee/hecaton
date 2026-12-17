@@ -26,6 +26,8 @@ on [[skills]].
 - `src/main/index.ts`: the app's one `RoleLibrary`, started at launch. Its
   list is handed on as a function, such as `roles: () => roleLibrary.roles.roles`
   for `PairService`, so each caller reads it as it is at the call.
+  `roleFacts`, which `step` reads a role's step from, asks the library for
+  the one role with `RoleLibrary.role` (#357).
 - `src/main/projects/roles.ts`: `roleIsOn`, `barRoles` and
   `barStartRefusal`.
 - `src/main/sessions/agents.ts`: `newRoleAgent` on `AgentService`, a start
@@ -44,8 +46,12 @@ watches your roles folder.
 - `onChange` is called only when a load gives different roles from the last.
   A role file added, changed or removed then reaches every project's agent
   bar within a few seconds.
-- `RoleLibrary.roles` is a fresh deep copy on every read.
-- Code finds a role by its name in the list it was handed, with
+- `RoleLibrary.roles` is a fresh deep copy of the whole library on every
+  read, and `RoleLibrary.role(name)` a fresh copy of the one role of that
+  name, or `undefined`.
+- Only `src/main/index.ts` holds the library itself. Code outside it and
+  `src/main/roles/` is handed the list, not the library, and finds a role by
+  its name in that list, with
   `roles.find((candidate) => candidate.name === name)`, then reads its facts.
   A role that is not in the list, because its file was removed or is
   invalid, is not found, and each caller says what that means: for example,
@@ -101,8 +107,6 @@ as whether two reviewers must both approve, is still to come in #222.
   can land between them, after an `await`. When two answers must agree, read
   the roles once and use that list for both. [[approval]] has a case under
   Known debt.
-- `RoleLibrary.role(name)` finds a role by name, but only its tests call it.
-  Code outside `src/main/roles/` is handed the list, not the library.
 - An agent of a role of yours started before #201, from the New agent menu,
   stays listed with Stop, Remove and Restart, as a chat does.
 
@@ -110,7 +114,10 @@ as whether two reviewers must both approve, is still to come in #222.
 
 - 2026-12-15 (#278): a loaded role is looked up by name with the same one-line
   `roles.find((candidate) => candidate.name === name)` about a dozen times in
-  `src/main/pairs/service.ts`, and again in `src/main/index.ts`,
-  `src/main/pairs/assignment.ts` and `src/main/sessions/agents.ts`. A wrapper
-  would not leave less to read. Noted for the sweep (#237) and for #222, which
-  may change how a role is found.
+  `src/main/pairs/service.ts`, and again in `src/main/pairs/assignment.ts`
+  and `src/main/sessions/agents.ts`. A wrapper would not leave less to read.
+  Noted for the sweep (#237) and for #222, which may change how a role is
+  found.
+- 2026-12-17 (#415): `roleFacts` in `src/main/index.ts` is now a one-line
+  alias of `roleLibrary.role`, and its one caller is `step` next to it, which
+  could call `roleLibrary.role` itself.

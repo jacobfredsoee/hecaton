@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
 summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and the trial merge.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ though it runs in no slot.
 ## Where the code is
 
 - `src/main/checkouts/slots.ts`: `SlotManager`, one per project, with
-  `acquire`, `prepare`, `release`, `free` and `reclaim`; the types `Slot` and
+  `acquire`, `prepare`, `release` and `free`; the types `Slot` and
   `SlotKind`; the errors `SlotLimitError`, `DivergedBranchError` and
   `DirtyCheckoutError`. Every change goes through one queue per project, and
   the registry is `slots/<project-id>.json` ([[data-on-disk]]).
@@ -101,8 +101,10 @@ confirm: "Changes not committed in its worktree are discarded when the
 worktree is used again."
 
 **A slot held by a team that is gone,** or that is no longer starting or
-running, is free to `acquire`: a new team takes it over as it is, and
-preparing it checks out the new branch.
+running, is free to `acquire`: a new team takes it over as it is, without
+detaching its worktree first, and preparing it checks out the new branch.
+Until then the registry still names the old team as its holder: nothing
+frees such slots ahead of time.
 
 **A worktree whose folder is gone (#187),** for example after a clean-up by
 hand, is made again at the same path when a team next needs it. The app tells
@@ -158,9 +160,6 @@ line, with "The trial merge could not be done:" and why.
 - The branch name comes from the issue's title at the start. After a rename
   the issue gets a new branch, and the old one is neither continued nor
   removed.
-- `SlotManager.reclaim()` frees every slot held by a team that is gone and
-  detaches its worktree, but only its tests call it. Start takes over such a
-  slot through `acquire` instead, without detaching it first.
 - A team that merged but is not cleaned up yet is not active, so a team
   starting in the same repo can take over its slot. That team's clean-up then
   skips the release: its branch is not deleted, and `cleaned` has

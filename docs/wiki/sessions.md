@@ -179,3 +179,7 @@ the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
 - 2026-12-16 (#341): in the opening comment of `src/main/roles/skills.ts`,
   which #268 repointed to this wiki, the line that names
   `docs/wiki/claude-code-plugins.md` runs past 80 columns.
+- 2026-12-17 (#415): only its tests pass `SessionPoller` its `intervalMs`
+  option, in `src/main/sessions/poller.ts`. `AgentService` no longer has an
+  option to pass one through (#357), so the app always lists every 3
+  seconds, the default.

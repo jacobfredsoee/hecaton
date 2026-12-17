@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -38,7 +38,7 @@ typed contract.
 | --- | --- |
 | `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files, the login-shell environment, finding tools, keeping the Mac awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
 | `projects` | The project registry in `projects.json`, repo discovery, the settings and `checkSettings` ([[project-settings]]), which roles a project has on, the agent bar's choices, and what runs in each project for its tab. |
-| `forge` | The interface `Forge` for issues, pull requests, checks, reviews and merging, with one implementation, `GhCliForge`. Also "Blocked by" lines, the issue list and its label filter, and the watcher that keeps pull requests fresh. |
+| `forge` | The interface `Forge` for issues, pull requests, checks, reviews and merging, with one implementation, `GhCliForge`. Also "Blocked by" lines, and the issue list and its label filter. |
 | `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names and talks. |
 | `checkouts` | Checkout slots: created, prepared for an issue and released. Also branch names and the trial merge that finds conflicting files. |
 | `events` | The event log: reading, following and writing it, and the command lines a brief gives an agent. The commands themselves are in `src/cli/`. |
@@ -51,6 +51,13 @@ typed contract.
 | `usage` | The usage bars, from the rate limit snapshots the status line command writes. |
 | `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first ([[security]]). |
 
+- `src/main/platform/index.ts`: what `src/main/index.ts` takes from
+  `platform`, and nothing more: `userDataPaths`, the data paths under
+  Electron's user data folder, and the re-exports of `environmentStatus`,
+  `startResolvingEnvironment`, `ensurePrivateDir` and `versions`. Every other
+  module, and every test, imports the platform file it needs directly, such
+  as `platform/exec.ts` for `run`. So a re-export added here for anyone but
+  `src/main/index.ts` is used by no one (#357).
 - `src/shared/`: types and pure functions that the main process, the window
   and the agent commands use. The contract itself is `src/shared/ipc.ts`:
   every request and event is declared there, and a missing handler is a type
@@ -83,7 +90,8 @@ typed contract.
   `claude` and no network. Commands that do run in a test run against the
   fake programs on `PATH`.
 - **Only `platform` spawns a process.** ESLint enforces it. Commands go
-  through `run` in `src/main/platform/exec.ts`, terminals through `pty.ts`
+  through `run` in `src/main/platform/exec.ts`, which gives them empty
+  standard input, terminals through `pty.ts`
   and `caffeinate` through `keep-awake.ts`, all with the environment of your
   login shell, which an app started from the Dock would not have otherwise.
 - **An argument array, never a shell string.** `run` takes an executable and
@@ -116,6 +124,14 @@ typed contract.
   `role()` in `src/main/notifications/needs.ts`, and an inline one in
   `AgentService` in `src/main/sessions/agents.ts`), four copies across the
   main process, the shared code and the window that had to change together.
+- 2026-12-17 (#357): nothing in `forge` keeps pull requests fresh. The gates
+  read a pull request, its checks and its reviews themselves when they are
+  gathered, in `PairService.gatherGates` ([[merge-gates]]).
+  `PullRequestWatcher`, which read each watched pull request every 20
+  seconds, came with #17 but was never wired in, and was deleted with the
+  other code in the main process that nothing used. Ruled out: keeping it
+  next to the gates that do its job, which left a reader wondering who calls
+  it.
 
 ## Gotchas
 

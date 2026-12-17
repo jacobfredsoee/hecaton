@@ -159,18 +159,21 @@ Nothing yet.
   with its lid closed, and then it sleeps whatever an agent runs, so running
   the checks again does not help until it is on power or its lid is open.
   Before you chase a timeout in a spec you did not change, look at the log.
+- **A passing `npm run test` prints
+  `fatal: Not a valid object name <sha>^{commit}`.** It is git's own error
+  output from `src/main/checkouts/trial-merge.test.ts`, "fetches the head
+  first, so a commit pushed since the last fetch is found", which checks that
+  the commit is not there before the fetch. The `git` helper in
+  `test/helpers/git.ts` runs git with `execFileSync`, which passes git's
+  stderr through. The test passes: read the run's summary, not that line.
 
 ## Known debt
 
-- 2026-12-16 (#341): two tests failed once each under load during #268's
-  checks, and passed when run again. If one fails again, look at it here
-  first.
-  - `e2e/questions.spec.ts`, "a question the taskmaster does not answer
-    comes to you after the wait, saying so": the Team status alert did not
-    show within 5 seconds, in 1 run of 3 alone. That was before #342
-    reworked the spec.
-  - `src/main/platform/exec.test.ts`, "runs in the given folder and writes
-    the input to stdin": the fake `claude` read an empty stdin.
+- 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
+  does not answer comes to you after the wait, saying so", failed once under
+  load during #268's checks, and passed when run again: the Team status alert
+  did not show within 5 seconds, in 1 run of 3 alone. That was before #342
+  reworked the spec. If it fails again, look at it here first.
 - 2026-12-15 (#313): "Pre-PR checks" in `CLAUDE.md` says the worker runs
   them "before every push", next to "a push that changes only files in
   `docs/` ... needs no checks", which reads a little at odds for the worker.
