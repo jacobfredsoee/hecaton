@@ -12,6 +12,7 @@ import {
 } from '../../../shared/agents'
 import type { Effort } from '../../../shared/effort'
 import { placeInLine, waitsForText } from '../../../shared/pairs'
+import { ConfirmInline } from '../ConfirmInline'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import { DoneArea } from './DoneArea'
@@ -328,32 +329,27 @@ function PairGroup({
         )}
       </div>
       {confirming ? (
-        <div
-          className="confirm-inline"
-          role="dialog"
-          aria-label={`Stop the team on #${pair.issueNumber}`}
+        <ConfirmInline
+          label={`Stop the team on #${pair.issueNumber}`}
+          action="Stop"
+          onConfirm={() => void stop()}
+          onCancel={() => setConfirming(false)}
         >
           {pair.clarify ? (
             // A planner alone has no branch, checkout or pull request (#206).
-            <p>
+            <>
               Stop the team on #{pair.issueNumber}? Its planner stops. What it already changed in
               the issue stays.
-            </p>
+            </>
           ) : (
-            <p>
+            <>
               Stop the team on #{pair.issueNumber}? Its sessions stop.
               {pair.branch ? ` The branch ${pair.branch}` : ' Its branch'} and any pull request are
               kept. Changes not committed in its worktree are discarded when the worktree is used
               again.
-            </p>
+            </>
           )}
-          <button type="button" onClick={() => void stop()}>
-            Stop
-          </button>
-          <button type="button" onClick={() => setConfirming(false)}>
-            Cancel
-          </button>
-        </div>
+        </ConfirmInline>
       ) : null}
       {problem ? (
         <p className="agents-error" role="alert">
@@ -610,23 +606,16 @@ function AgentRow({
         <ModelChanger agent={agent} projectId={projectId} onDone={() => setChanging(false)} />
       ) : null}
       {confirming ? (
-        <div
-          className="confirm-inline"
-          role="dialog"
-          aria-label={`${confirming === 'stop' ? 'Stop' : 'Remove'} ${agent.label}`}
+        <ConfirmInline
+          label={`${confirming === 'stop' ? 'Stop' : 'Remove'} ${agent.label}`}
+          action={confirming === 'stop' ? 'Stop' : 'Remove'}
+          onConfirm={() => void act(confirming)}
+          onCancel={() => setConfirming(null)}
         >
-          <p>
-            {confirming === 'stop'
-              ? `Stop ${agent.label}? Its conversation is kept, and you can restart it from Done.`
-              : `Remove ${agent.label} from the list? Its conversation is kept by Claude Code.`}
-          </p>
-          <button type="button" onClick={() => void act(confirming)}>
-            {confirming === 'stop' ? 'Stop' : 'Remove'}
-          </button>
-          <button type="button" onClick={() => setConfirming(null)}>
-            Cancel
-          </button>
-        </div>
+          {confirming === 'stop'
+            ? `Stop ${agent.label}? Its conversation is kept, and you can restart it from Done.`
+            : `Remove ${agent.label} from the list? Its conversation is kept by Claude Code.`}
+        </ConfirmInline>
       ) : null}
     </li>
   )

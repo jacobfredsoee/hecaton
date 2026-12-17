@@ -2,6 +2,7 @@
 // start, and Clarify (#206), work the same from either.
 
 import { useRef, useState, type JSX } from 'react'
+import { ConfirmInline } from '../ConfirmInline'
 import type { IssueGroupName, IssueRow } from '../../../shared/issues'
 import { placeInLine, startsAfter, waitsForText } from '../../../shared/pairs'
 
@@ -253,19 +254,16 @@ export function StartConfirm({
     .filter((blocker) => blocker.state === 'open')
     .map((blocker) => blocker.key)
   return (
-    <div className="confirm-inline" role="dialog" aria-label={`Start #${row.number} anyway`}>
-      <p>
-        Start #{row.number} anyway? It is blocked by {openBlockers.join(', ')}, which{' '}
-        {openBlockers.length === 1 ? 'is' : 'are'} still open. It cannot be merged until{' '}
-        {openBlockers.length === 1 ? 'it closes' : 'they close'}.
-      </p>
-      <button type="button" onClick={() => start.start('anyway')}>
-        Start anyway
-      </button>
-      <button type="button" onClick={() => start.setConfirming(false)}>
-        Cancel
-      </button>
-    </div>
+    <ConfirmInline
+      label={`Start #${row.number} anyway`}
+      action="Start anyway"
+      onConfirm={() => start.start('anyway')}
+      onCancel={() => start.setConfirming(false)}
+    >
+      Start #{row.number} anyway? It is blocked by {openBlockers.join(', ')}, which{' '}
+      {openBlockers.length === 1 ? 'is' : 'are'} still open. It cannot be merged until{' '}
+      {openBlockers.length === 1 ? 'it closes' : 'they close'}.
+    </ConfirmInline>
   )
 }
 
