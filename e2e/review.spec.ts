@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { firstTeam } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(PROJECT_ROOT, 'resources', 'skills')
@@ -19,28 +18,7 @@ test('starts the reviewer on the reported pull request and hands off between the
     const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
-    const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        '--log',
-        log,
-        '--agent',
-        agent,
-        '--role',
-        role,
-        '--token',
-        token
-      ])
-    }
+    const { projectId, record, report } = firstTeam(userDataDir)
 
     // GitHub shows the pull request from the pair's branch.
     const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))

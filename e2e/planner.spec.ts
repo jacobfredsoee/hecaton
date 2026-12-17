@@ -5,10 +5,10 @@
 // and `gh` only.
 
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import type { FakeCall } from '../test/helpers/fakes'
+import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -38,17 +38,13 @@ function pluginDir(call: FakeCall | undefined): string | null {
   return at === -1 ? null : (call?.args[at + 1] ?? null)
 }
 
-/** The selected project's id, and the roles of its first team's record. */
-function stored(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const roles = () => ({
+/** The roles of the selected project's first team: those assigned, and its agents'. */
+function teamRoles(userDataDir: string) {
+  const { record } = firstTeam(userDataDir)
+  return {
     assigned: record().assignment.roles.map((role: { role: string }) => role.role),
     agents: record().agents.map((agent: { role: string }) => agent.role)
-  })
-  return { projectId, roles }
+  }
 }
 
 test('has no Planner in the agent bar while it is off, and Start starts no planner', async () => {
@@ -77,7 +73,7 @@ test('has no Planner in the agent bar while it is off, and Start starts no plann
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const team = teamBlock(page, 3)
     await expect(team.getByRole('button', { name: /^Worker/ })).toContainText('working', SLOW)
-    expect(stored(userDataDir).roles()).toEqual({
+    expect(teamRoles(userDataDir)).toEqual({
       assigned: ['worker', 'reviewer'],
       agents: ['worker', 'reviewer']
     })
@@ -115,7 +111,7 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
       'data-selected',
       'true'
     )
-    const { projectId, roles } = stored(userDataDir)
+    const { projectId } = firstTeam(userDataDir)
     const name = `hecaton-${projectId}-planner-1`
     const brief = scenario.briefs()[name] ?? ''
     expect(brief).toContain('# You are the Planner')
@@ -135,7 +131,10 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const team = teamBlock(page, 3)
     await expect(team.getByRole('button', { name: /^Worker/ })).toContainText('working', SLOW)
-    expect(roles()).toEqual({ assigned: ['worker', 'reviewer'], agents: ['worker', 'reviewer'] })
+    expect(teamRoles(userDataDir)).toEqual({
+      assigned: ['worker', 'reviewer'],
+      agents: ['worker', 'reviewer']
+    })
     await expect(team.getByRole('button', { name: /^Planner/ })).toHaveCount(0)
     await app.close()
   } finally {

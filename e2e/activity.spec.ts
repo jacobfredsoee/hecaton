@@ -2,15 +2,14 @@
 // a tab that is not selected.
 
 import { expect, test, type Locator } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { createRepo } from '../test/helpers/git'
-import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
+import { firstTeam } from './fix-setup'
+import { launchApp, recordNotifications } from './launch'
 import { addProject, autoMergeByDefault, item, setup, teamBlock } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
@@ -40,30 +39,9 @@ test('shows a running pair on its project tab while another project is selected'
     const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const record = () =>
-      JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
+    const { record, report } = firstTeam(userDataDir)
     const sessionOf = (agent: string): string =>
       record().agents.find((candidate: { id: string }) => candidate.id === agent).sessionId
-    const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-      const { role, token } = record().agents.find(
-        (candidate: { id: string }) => candidate.id === agent
-      )
-      const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-      execFileSync(process.execPath, [
-        REPORT,
-        ...args,
-        '--log',
-        log,
-        '--agent',
-        agent,
-        '--role',
-        role,
-        '--token',
-        token
-      ])
-    }
 
     // GitHub as the pull request needs it to merge: open, green, mergeable on HEAD.
     const pullRequest = {

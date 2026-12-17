@@ -6,14 +6,12 @@
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { github, script, SHA1 } from './fix-setup'
+import { firstTeam, github, script, SHA1 } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const STATUS = join(PROJECT_ROOT, 'out', 'cli', 'status.cjs')
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 30_000 }
 
 test("the status command prints the team's agents, pull request, gates and events, and follows the verdict", async () => {
@@ -38,11 +36,9 @@ test("the status command prints the team's agents, pull request, gates and event
       .click()
     await expect(teamStrip(page).locator('.pair-phase')).toHaveText('#3: in review', SLOW)
 
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const record = JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8'))
-      .pairs[0]
-    const file = join(userDataDir, 'teams', projectId, record.id, 'status.json')
+    const team = firstTeam(userDataDir)
+    const record = team.record()
+    const file = join(userDataDir, 'teams', team.projectId, record.id, 'status.json')
     /** What the command prints, as an agent runs it; what it says when it fails. */
     const status = (): string => {
       try {
@@ -79,17 +75,7 @@ test("the status command prints the team's agents, pull request, gates and event
     }).toPass(SLOW)
 
     // The reviewer approves: the command prints the new state.
-    const reviewer = record.agents.find((agent: { id: string }) => agent.id === 'reviewer-1')
-    execFileSync(process.execPath, [
-      REPORT,
-      'verdict',
-      '--verdict',
-      'approve',
-      '--sha',
-      SHA1,
-      ...['--log', join(userDataDir, 'events', projectId, `${record.id}.jsonl`)],
-      ...['--agent', 'reviewer-1', '--role', 'reviewer', '--token', reviewer.token]
-    ])
+    team.report('reviewer-1', 'verdict', '--verdict', 'approve', '--sha', SHA1)
     await expect(() => {
       const approved = status()
       expect(approved).toContain(

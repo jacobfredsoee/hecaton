@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import { git } from '../test/helpers/git'
+import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -31,15 +32,6 @@ function columnNames(page: Page): Promise<string[]> {
   return agentBar(page)
     .getByRole('group')
     .evaluateAll((groups) => groups.map((group) => group.getAttribute('aria-label') ?? ''))
-}
-
-/** The selected project's id, and its first team's record. */
-function stored(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  return { projectId, record }
 }
 
 test('lists the Librarian off, puts it in the bar when on, starts it read-only, and puts it in the team at Start', async () => {
@@ -90,7 +82,7 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
       'data-selected',
       'true'
     )
-    const { projectId, record } = stored(userDataDir)
+    const { projectId, record } = firstTeam(userDataDir)
     const brief = scenario.briefs()[`hecaton-${projectId}-librarian-1`] ?? ''
     expect(brief).toContain('# You are the Librarian')
     expect(brief).toContain(`## Changing files\n\n${READ_ONLY}`)
@@ -181,7 +173,7 @@ for (const wiki of [true, false]) {
       await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
       const team = teamBlock(page, 3)
       await expect(team.getByRole('button', { name: /^Worker/ })).toContainText('working', SLOW)
-      const { projectId, record } = stored(userDataDir)
+      const { projectId, record } = firstTeam(userDataDir)
       const brief = scenario.briefs()[`hecaton-${projectId}-3-worker`] ?? ''
       expect(brief).toContain('# You are the worker')
       if (wiki) {
