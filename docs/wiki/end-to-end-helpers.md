@@ -126,9 +126,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   own, typed with `GhIssue`.
 - **A spec that needs a colour calls `computedColour`, and one that uses
   View > Appearance calls the helpers of `colours.ts` (#374).** It writes no
-  probe of its own, and no `CHOICES` list, `choose` or `menuState`. A colour
-  that is not a window variable, such as `--emblem-cream`, is
-  `computedColour(page, '--emblem-cream')`: the variable name is the
+  probe of its own, and no `CHOICES` list, `choose` or `menuState`. An
+  emblem colour such as `--emblem-cream` is
+  `computedColour(page, '--emblem-cream')`: the whole variable name is the
   argument, so no wrapper per prefix.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
@@ -151,8 +151,8 @@ helpers, which the unit tests use too, are in `test/helpers/`
   terminal five helpers ([[end-to-end-terminal-helpers]]), and #370, which made seven
   `issue()` builders and four inline lists of issues one `ghIssue`, and
   three mappings of label names one `ghLabels`, and #374, which made three
-  copies of the colour probe one `computedColour` and three copies of the
-  Appearance choices and `menuState` one in `colours.ts`.
+  copies of the colour probe one `computedColour`, and three copies of the
+  Appearance choices and two of `menuState` one each in `colours.ts`.
 
 ## Decisions
 
