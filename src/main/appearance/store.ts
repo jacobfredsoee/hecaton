@@ -7,7 +7,7 @@
 
 import { z } from 'zod'
 import { APPEARANCES, DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 
 const fileSchema = z.object({ version: z.literal(1), appearance: z.enum(APPEARANCES) })
 
@@ -33,18 +33,17 @@ export interface AppearanceStoreOptions {
 
 export class AppearanceStore {
   private chosen: Appearance = DEFAULT_APPEARANCE
-  private writes: Promise<void> = Promise.resolve()
+  private readonly writeFile: (value: unknown) => Promise<void>
 
-  constructor(private readonly options: AppearanceStoreOptions) {}
+  constructor(private readonly options: AppearanceStoreOptions) {
+    this.writeFile = jsonFileWriter(options.file)
+  }
 
   /** Reads appearance.json. A missing file is System. */
   async load(): Promise<Appearance> {
     const saved = await readJsonOrSetAside(
       this.options.file,
-      (value) => {
-        const parsed = fileSchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
+      fileSchema,
       this.options.report ?? ((message) => console.warn(message))
     )
     this.chosen = saved?.appearance ?? DEFAULT_APPEARANCE
@@ -62,11 +61,7 @@ export class AppearanceStore {
   async set(appearance: Appearance): Promise<Appearance> {
     this.chosen = appearance
     this.options.onChange?.(appearance)
-    const data = `${JSON.stringify(savedFile(appearance), null, 2)}\n`
-    // Writes happen one after another, so the last one asked for is what stays.
-    const write = this.writes.then(() => writePrivateFile(this.options.file, data))
-    this.writes = write.catch(() => {})
-    await write
+    await this.writeFile(savedFile(appearance))
     return this.chosen
   }
 }

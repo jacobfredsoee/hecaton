@@ -12,6 +12,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
+| Data file | A JSON file in the data folder that a store of the app keeps for itself, such as `projects.json`: read through its schema with `readJsonOrSetAside` and written whole with `jsonFileWriter`. Which files they are is on [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |

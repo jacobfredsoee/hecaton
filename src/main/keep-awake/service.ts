@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 import type { KeepAwakeView } from '../../shared/keep-awake'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import type { AwakeExit, AwakeProcess, AwakeStarter } from '../platform/keep-awake'
 
 const fileSchema = z.object({ version: z.literal(1), on: z.boolean() })
@@ -46,9 +46,11 @@ export class KeepAwakeService {
   private quitting = false
   /** Turning on and off happen one after another, in the order asked for. */
   private changes: Promise<void> = Promise.resolve()
-  private writes: Promise<void> = Promise.resolve()
+  private readonly writeFile: (value: unknown) => Promise<void>
 
-  constructor(private readonly options: KeepAwakeOptions) {}
+  constructor(private readonly options: KeepAwakeOptions) {
+    this.writeFile = jsonFileWriter(options.file)
+  }
 
   /**
    * Reads keep-awake.json and, if the toggle was on when the app quit, turns
@@ -57,10 +59,7 @@ export class KeepAwakeService {
   async load(): Promise<KeepAwakeView> {
     const saved = await readJsonOrSetAside(
       this.options.file,
-      (value) => {
-        const parsed = fileSchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
+      fileSchema,
       this.options.report ?? ((message) => console.warn(message))
     )
     if (startsOnLaunch(saved, this.options.supported)) await this.queue(() => this.turnOn())
@@ -157,11 +156,7 @@ export class KeepAwakeService {
   }
 
   private save(on: boolean): Promise<void> {
-    const data = `${JSON.stringify(savedFile(on), null, 2)}\n`
-    // Writes happen one after another, so the last one asked for is what stays.
-    const write = this.writes.then(() => writePrivateFile(this.options.file, data))
-    this.writes = write.catch(() => {})
-    return write
+    return this.writeFile(savedFile(on))
   }
 
   private emit(): void {

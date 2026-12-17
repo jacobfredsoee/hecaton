@@ -118,3 +118,7 @@ Nothing yet.
 - 2026-12-16 (#341): the comment on `AgentsView.done` in
   `src/shared/agents.ts` says the one that finished first is at the top,
   but `doneOrder` puts the one that finished last at the top (#170).
+- 2026-12-17 (#424): `RoleAgentStore` in `src/main/sessions/role-agents.ts`
+  keeps a project's writer in its `writers` map after the project is
+  removed, as it keeps its last write in the `writes` map. A few closures,
+  no harm.

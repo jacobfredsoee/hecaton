@@ -12,7 +12,7 @@ import {
   type Layout,
   type PaneWidths
 } from '../../shared/layout'
-import { readJsonOrSetAside, writePrivateFile } from '../platform/files'
+import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 
 // Any number is read and then kept within the limits, so a file written when
 // the limits were different still loads. A file written before the project box
@@ -27,23 +27,18 @@ const fileSchema = z.object({
 export class LayoutStore {
   private widths: PaneWidths = { ...DEFAULT_PANE_WIDTHS }
   private boxOpen = DEFAULT_PROJECT_BOX_OPEN
-  private writes: Promise<void> = Promise.resolve()
+  private readonly writeFile: (value: unknown) => Promise<void>
 
   constructor(
     private readonly file: string,
     private readonly report: (message: string) => void = (message) => console.warn(message)
-  ) {}
+  ) {
+    this.writeFile = jsonFileWriter(file)
+  }
 
   /** Reads layout.json. A missing file is the default layout. */
   async load(): Promise<Layout> {
-    const file = await readJsonOrSetAside(
-      this.file,
-      (value) => {
-        const parsed = fileSchema.safeParse(value)
-        return parsed.success ? parsed.data : null
-      },
-      this.report
-    )
+    const file = await readJsonOrSetAside(this.file, fileSchema, this.report)
     if (file) {
       this.widths = clampWidths(file.paneWidths)
       this.boxOpen = file.projectBoxOpen
@@ -73,12 +68,8 @@ export class LayoutStore {
     return this.boxOpen
   }
 
-  private async write(): Promise<void> {
-    const data = `${JSON.stringify({ version: 1, ...this.layout() }, null, 2)}\n`
-    // Writes happen one after another, so the last one asked for is what stays.
-    const write = this.writes.then(() => writePrivateFile(this.file, data))
-    this.writes = write.catch(() => {})
-    await write
+  private write(): Promise<void> {
+    return this.writeFile({ version: 1, ...this.layout() })
   }
 }
 
