@@ -28,7 +28,8 @@ see in the window, a log or a notification.
   `firstLine`.
 - `src/main/platform/keep-awake.ts` (`caffeinateStarter`,
   `startAwakeProcess`) and `src/main/platform/pty.ts` (`spawnPty`): they spawn
-  without `run`, and make the same two errors with the same factories.
+  without `run`. `keep-awake.ts` makes both errors with the factories;
+  `pty.ts` makes only the not-found one.
 - Callers of `firstLine`: `forge/gh.ts`, `projects/discovery.ts`,
   `sessions/claude.ts`, `checkouts/slots.ts` (`gitCommand`),
   `checkouts/trial-merge.ts` and `platform/tools.ts` (`parseVersion`).
@@ -55,12 +56,11 @@ see in the window, a log or a notification.
   and `firstLine`. Eight error sites and six first-line sites had each spelled
   it out, and the message in `run`'s thrown spawn failure had drifted to the
   command alone, where the others named it with its arguments. The factories
-  are static methods on `CommandError`, so the wording lives with the error
-  type. `firstLine` keeps the trim at both ends of the three private copies,
+  are static methods on `CommandError`, as the issue chose, so the wording
+  lives with the error type. `firstLine` keeps the trim at both ends of the three private copies,
   so the sites that only trimmed the start now trim both, with the same
-  result for real output. Ruled out: free functions beside the class, which
-  keep the wording apart from the type; and a factory for the `exited`,
-  `timed-out` and `output-too-large` errors, which no two sites word alike.
+  result for real output. There is no factory for the `exited`, `timed-out`
+  and `output-too-large` errors, since no two sites word them alike.
 
 ## Gotchas
 
