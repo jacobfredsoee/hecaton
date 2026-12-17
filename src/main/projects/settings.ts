@@ -2,15 +2,9 @@
 // file check, which is passed in. Messages are shown next to their field.
 
 import { statSync } from 'node:fs'
-import { effortProblem, type Effort } from '../../shared/effort'
+import type { Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
-import {
-  ALL_GATES_ON,
-  type GateSwitches,
-  type MergeMethod,
-  type ProjectSettings,
-  type SettingsField
-} from '../../shared/projects'
+import type { ProjectSettings, SettingsField } from '../../shared/projects'
 import { ROLE_NAME, SKILL_NAME } from '../roles/format'
 import { checkWikiFolder } from '../roles/wiki'
 
@@ -33,25 +27,6 @@ export type SettingsCheck =
       errorRoles?: Partial<Record<SettingsField, string>>
     }
 
-/**
- * Settings as the window sends them: an effort is any text until it is
- * checked. A project saved before #195 has no role switches, which is all
- * defaults, one saved before #196 has no more skills, one saved before #197
- * no gate switches, which is every gate on, and one saved before #214 no
- * wiki folder, which is the default.
- */
-export type SettingsInput = Omit<
-  ProjectSettings,
-  'roleEfforts' | 'rolesOn' | 'roleSkills' | 'gates' | 'wikiFolder'
-> & {
-  roleEfforts?: Readonly<Record<string, string>>
-  rolesOn?: Readonly<Record<string, boolean>>
-  roleSkills?: Readonly<Record<string, readonly string[]>>
-  gates?: Readonly<Partial<GateSwitches>>
-  wikiFolder?: string
-}
-
-const MERGE_METHODS: readonly MergeMethod[] = ['squash', 'merge', 'rebase']
 // A GitHub login, or a GitHub App's bot account (`name[bot]`).
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:\[bot\])?$/
 const MAX_LABELS = 50
@@ -65,7 +40,7 @@ const MAX_MORE_SKILLS = 20
  * a more skill the role names itself is dropped.
  */
 export function checkSettings(
-  input: SettingsInput,
+  input: ProjectSettings,
   checkFile: (path: string) => FileCheck,
   lockedRoles: ReadonlyMap<string, string> = new Map(),
   ownSkills: ReadonlyMap<string, readonly string[]> = new Map()
@@ -79,9 +54,6 @@ export function checkSettings(
   }
   if (!Number.isInteger(input.maxRounds) || input.maxRounds < 1 || input.maxRounds > 10) {
     errors.maxRounds = 'Maximum review rounds must be a whole number from 1 to 10.'
-  }
-  if (!MERGE_METHODS.includes(input.mergeMethod)) {
-    errors.mergeMethod = 'Choose squash, merge or rebase.'
   }
 
   const account = input.reviewAccount?.trim() || undefined
@@ -119,7 +91,7 @@ export function checkSettings(
 
   // A role left at Default is left out.
   const roleModels: Record<string, string> = {}
-  for (const [role, raw] of Object.entries(input.roleModels ?? {})) {
+  for (const [role, raw] of Object.entries(input.roleModels)) {
     const model = raw.trim()
     if (model === '') continue
     if (!ROLE_NAME.test(role)) {
@@ -131,24 +103,19 @@ export function checkSettings(
     }
   }
 
-  // Only the five levels; a role left at Default is left out (#103).
+  // The levels are an enum by now (#103); only the role name is checked.
   const roleEfforts: Record<string, Effort> = {}
-  for (const [role, raw] of Object.entries(input.roleEfforts ?? {})) {
-    const effort = raw.trim()
-    if (effort === '') continue
-    const problem = effortProblem(effort)
+  for (const [role, effort] of Object.entries(input.roleEfforts)) {
     if (!ROLE_NAME.test(role)) {
       errors.roleEfforts = `"${role}" is not a role name.`
-    } else if (problem) {
-      errors.roleEfforts = problem
     } else {
-      roleEfforts[role] = effort as Effort
+      roleEfforts[role] = effort
     }
   }
 
   // On or off per role (#195). A role left out has its default.
   const rolesOn: Record<string, boolean> = {}
-  for (const [role, on] of Object.entries(input.rolesOn ?? {})) {
+  for (const [role, on] of Object.entries(input.rolesOn)) {
     const lock = lockedRoles.get(role)
     if (!ROLE_NAME.test(role)) {
       errors.rolesOn = `"${role}" is not a role name.`
@@ -163,7 +130,7 @@ export function checkSettings(
   // itself. Whether a skill of that name exists is not checked, as for a role
   // file. A role with none is left out.
   const roleSkills: Record<string, string[]> = {}
-  for (const [role, raw] of Object.entries(input.roleSkills ?? {})) {
+  for (const [role, raw] of Object.entries(input.roleSkills)) {
     if (!ROLE_NAME.test(role)) {
       errors.roleSkills ??= `"${role}" is not a role name.`
       continue
@@ -180,7 +147,7 @@ export function checkSettings(
   }
 
   // A folder inside each repo (#214). Empty is the default.
-  const wiki = checkWikiFolder(input.wikiFolder ?? '')
+  const wiki = checkWikiFolder(input.wikiFolder)
   if ('error' in wiki) errors.wikiFolder = wiki.error
 
   if (Object.keys(errors).length > 0) {
@@ -203,7 +170,7 @@ export function checkSettings(
       roleEfforts,
       rolesOn,
       roleSkills,
-      gates: gateSwitches(input.gates),
+      gates: input.gates,
       wikiFolder: 'folder' in wiki ? wiki.folder : ''
     }
   }
@@ -221,17 +188,6 @@ function checkMoreSkills(raw: readonly string[], own: readonly string[]): string
     if (!names.includes(name) && !own.includes(name)) names.push(name)
   }
   return names.length > MAX_MORE_SKILLS ? `At most ${MAX_MORE_SKILLS} more skills per role.` : names
-}
-
-/** The gate switches as sent, each gate left out being on (#197). */
-function gateSwitches(sent: SettingsInput['gates']): GateSwitches {
-  const on = (gate: keyof GateSwitches): boolean => sent?.[gate] ?? ALL_GATES_ON[gate]
-  return {
-    approved: on('approved'),
-    checks: on('checks'),
-    blockers: on('blockers'),
-    mainHealthy: on('mainHealthy')
-  }
 }
 
 /** Checks the token file with stat only. Its contents are never read. */
