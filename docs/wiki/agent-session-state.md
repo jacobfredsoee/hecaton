@@ -1,7 +1,7 @@
 ---
 title: An agent's session state
 summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -158,10 +158,6 @@ librarian that failed ([[question-librarian]]).
   and `afterStepCall`. Two copies of handing a session as `unknown` until
   the session list has loaded, in `decideTeam` (`src/main/pairs/team.ts`,
   for `teamQuestions`) and `afterStepCall`.
-- 2026-12-16 (#328): the opening comment of `src/main/pairs/lead.ts` says the
-  decision at the start is the one place a led team still waits for its
-  lead, and the comment on `SILENT_AFTER_MS` names only the start and a
-  question's line. Since #219 the after step's line is a third wait.
 - 2026-12-16 (#324): `src/main/pairs/describe.ts` and
   `src/main/pairs/questions.ts` import each other: `describePair` calls
   `teamQuestions`, and `leadGone` calls `pastGrace`. It works because both
@@ -185,9 +181,6 @@ librarian that failed ([[question-librarian]]).
   librarian works, and after five minutes the team needs you with "has not
   decided". Its brief offers the ask only in step 8, so this happens only
   when it improvises.
-- 2026-12-15 (#319): the opening comment of `src/main/pairs/planning.ts` says
-  #211 uses `decidePlanning`. The taskmaster brings the planner in through a
-  request (#208) instead.
 - 2026-12-15 (#288): nit: `pastGrace` is true at exactly the grace, where
   "past" reads like `>`. The doc comment ("missing for the whole grace") and
   the test make it clear.

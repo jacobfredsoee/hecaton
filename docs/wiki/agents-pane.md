@@ -201,6 +201,4 @@ under way without opening each.
 
 ## Known debt
 
-- 2026-12-17 (#275): the comment on `AgentsView.done` in
-  `src/shared/agents.ts` puts the one that finished first at the top
-  (#150), but `doneOrder` sorts the newest first (#170); #376 lists it.
+Nothing yet.

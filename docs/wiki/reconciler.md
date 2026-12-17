@@ -198,9 +198,8 @@ The numbered decisions behind it are 6, 7, 8 and 19 ([[decisions]]).
 
 ## Known debt
 
-- 2026-12-16 (#349): the header comment of `src/main/pairs/decide.ts` points
-  only at [[queue]], though `decide` also stops and removes teams, step 1
-  on this page.
+- 2026-12-17 (#441): the header comment of `src/main/pairs/decide.ts` has
+  a line that runs past 100 characters. Prettier leaves comments alone.
 - 2026-12-17 (#431): `src/main/pairs/service.ts` looks a role up by name inline
   in five places (in `agentsSource` and four more), each reading a different
   field. They are one-line `find`s, left as they are.

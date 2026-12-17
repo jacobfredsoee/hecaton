@@ -1,7 +1,7 @@
 ---
 title: Agent commands
 summary: The commands an agent or a chat runs, where the rules of a request are, the opening they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -178,10 +178,10 @@ wait for its answer.
 
 ## Known debt
 
-- 2026-12-15 (#291): `vite.cli.config.mts:3-4` says each command is "built to
-  one CommonJS file with no dependencies". It has been untrue since #208, and
-  is now untrue for every agent command: each loads shared chunks from
-  `out/cli/assets/`. Only the comment is wrong.
+- 2026-12-17 (#441): the opening comment of `vite.cli.config.mts` says each
+  command is "one CommonJS file that needs no node_modules", and then that
+  shared chunks are loaded by the files. It is no longer wrong, but the two
+  halves sit oddly together, and two of its lines run past 100 characters.
 - 2026-12-16 (#345): the status command loads `src/shared/agents.ts`, through
   the `agents-<hash>.js` chunk, only for `capitalized`, so it also creates
   that file's `Intl.Segmenter` (`graphemes`) when it loads, which it never

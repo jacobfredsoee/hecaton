@@ -123,7 +123,4 @@ report's token it guards only against mistakes.
 
 ## Known debt
 
-- 2026-12-16 (#341): the comment on `'agents.rename'` in
-  `src/shared/ipc.ts` says an empty name takes a chat back to "Chat N". It
-  leaves out that the chat shows the name it gave itself, if it has one
-  (#144).
+Nothing yet.
