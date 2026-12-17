@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, and how a test keeps a fake's rules when it changes them.
+summary: The helpers tests share in test/helpers/, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
 updated: 2026-12-17
 ---
 
@@ -23,11 +23,15 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 - `test/helpers/`: what more than one test file uses, one file per kind:
   - `fakes.ts`: the fake programs in `test/fakes/` ([[testing]]).
     `FAKES_BIN`, `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder
-    that says what the fake `claude` and `gh` answer), `createFakeShell` and
-    `isRunning`. The `FakeScenario` it returns changes what the fakes
-    answer with `setRules`, `untrust`, `attachPrints`, `updateSession` and
-    `removeSession`, and reads what they hold and did with `rules`,
-    `calls`, `typed`, `briefs`, `sessions` and `caffeinates`.
+    that says what the fake `claude` and `gh` answer), `createFakeShell`,
+    `isRunning`, and two free functions: `jsonLines(file)`, the one reader
+    of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
+    after a flag in a call's arguments. The `FakeScenario` it returns
+    changes what the fakes answer with `setRules`, `untrust`,
+    `attachPrints`, `statusLine`, `updateSession` and `removeSession`, runs
+    a command under the scenario's environment with `run`, and reads what
+    they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
+    `sessions` and `caffeinates`.
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
   - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
@@ -85,19 +89,43 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 - A test that changes a fake's rules mid-test and keeps the old ones reads
   them with `scenario.rules(program)` and passes them after its new ones
   to `setRules`: the first rule that matches wins ([[testing]]). It
-  returns `[]` before any rules were set. No test names the fake's
-  `<program>.json` itself (#358).
+  returns `[]` before any rules were set.
+- A test reaches the fakes' state only through `FakeScenario`. It names no
+  file of the fake, such as `<program>.json` (#358), `calls.jsonl`,
+  `claude-typed.jsonl` or `claude-statusline.json` (#368), and does not
+  write the `run` wrapper itself. `scenario.run` is a function over the
+  scenario's own `env`, so `new GhCliForge(scenario.run)` works unbound.
+  `scenario.starts()` is the arguments of each `claude --bg` call, in
+  order, and `flagValue(start, '--model')` reads a flag from one. A test
+  that needs more of the call, such as its `cwd`, reads `calls()`
+  (`pairs.spec.ts`), and one that checks where a flag sits among the
+  arguments keeps `indexOf` (`claude.test.ts`, `--settings` before the
+  prompt). `scenario.statusLine(canned)` writes what Claude Code pipes to
+  the status line, for the fake to print.
+- The fakes' JSON Lines files (`calls`, `typed`, and `requests` in
+  `e2e/fix-setup.ts`) are read with `jsonLines`, which reads a file that is
+  not there yet as no lines and throws on any other error, as
+  `readSessions` does.
 
 ## Decisions
 
 - 2026-12-17 (#358): a fake's current rules are read in one place,
   `rules(program)` on `FakeScenario`, next to `setRules`, which returns
   `[]` when the file is not there yet, as `loadRules` in
-  `test/fakes/fake-program.cjs` does, with the `try`/`catch` of `calls()`
-  and `typed()` in the same file. Ruled out: the eleven
+  `test/fakes/fake-program.cjs` does. Ruled out: the eleven
   `JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))` in the
   specs, which each named the fake's file; and `existsSync`, the fake
   program's style, not this file's.
+- 2026-12-17 (#368): `FakeScenario` hides the fakes' state from the tests:
+  `run`, `starts()` and `statusLine` join `rules`, and `jsonLines` is the one
+  reader of the JSON Lines files, so how the app starts a session (`--bg`,
+  `--flag value`) and the fakes' file names each change in one place, not in
+  about thirty lines of nineteen files. `starts()` returns only the
+  arguments, as `flagValue` needs. `jsonLines` throws on any error but
+  `ENOENT`, where `calls()` and `typed()` took any error as "nothing yet",
+  so a broken file fails the test. Ruled out: a `starts()` that returns the
+  whole call, which no test but one needs; and a local `starts()` in each
+  spec.
 
 ## Gotchas
 
@@ -113,7 +141,12 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Known debt
 
-- 2026-12-17 (#417): `rules()`, `calls()` and `typed()` on `FakeScenario`
-  in `test/helpers/fakes.ts` take any error reading their file as "nothing
-  yet", not only a missing file. `readSessions` in the same file tells
-  `ENOENT` apart and throws the rest.
+- 2026-12-17 (#417, #433): `rules()` and `briefs()` on `FakeScenario` in
+  `test/helpers/fakes.ts` take any error reading their file as "nothing
+  yet", not only a missing file. `readSessions` and `jsonLines` in the same
+  file tell `ENOENT` apart and throw the rest. A reader of one JSON file
+  that does the same would settle both.
+- 2026-12-17 (#433): the test named "under the caller own" in
+  `test/helpers/fakes.test.ts` means the scenario's environment over the
+  caller's, but it does not show that this order wins: a caller `PATH` that
+  loses to the fakes' would pass too.
