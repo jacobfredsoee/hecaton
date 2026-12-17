@@ -1,6 +1,6 @@
 ---
 title: Architecture
-summary: The main process and the window, the modules of the main process, the code they and the agent commands share, and the rules between them.
+summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
 updated: 2026-12-17
 ---
 
@@ -70,6 +70,13 @@ typed contract.
 - `src/preload/index.ts`: the small typed API the window gets, as
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
+  `src/renderer/src/useMainView.ts`: `useMainView(event, request)`, the one
+  hook with which the window follows a view the main process keeps, and
+  `ViewRequest`, which types the pair (#365). Needs, activity, projects,
+  usage, keep awake and appearance are followed with it, by `useNeeds`,
+  `useActivity`, `useProjects`, `UsageBar`, `useKeepAwake` and
+  `useAppearance`. `useIssues` and `useAgents` keep their own copy of the
+  effect, since they follow the selected project only.
 - `src/cli/`: the programs agents and sessions run: the report, request,
   status and chat-name commands, and the status line command. See
   [[agent-commands]].
@@ -104,6 +111,19 @@ typed contract.
 - **The window holds no truth.** It renders what the main process sends and
   sends back what you did, so a reload of the window draws everything again
   from the main process ([[restart-and-reload]]).
+- **A view is asked for once, then followed.** `useMainView` subscribes to
+  the event and asks with the request once. The view is null until the
+  first of them arrives. Every event replaces it, and the answer sets it
+  only when no event came first. `ViewRequest` lets in only a request with
+  no argument whose result is the event's payload, so a mismatched pair
+  fails to compile. An early event is kept over the answer because the
+  answer is never newer: every service behind such a view sends the event
+  of every change it makes, and never answers its request with state it has
+  not sent. `NeedsService`, `ActivityService`, `UsageService`,
+  `ProjectStore`, `applyAppearance` in `src/main/index.ts` and
+  `KeepAwakeService` all keep that rule. An action on such a view, such as
+  `keepAwake.set`, does not write the view from its answer: the change
+  arrives as the event.
 - **Decisions as pure functions.** Gates, the reconciler's decisions, parsers
   and rules such as `checkSettings` take data and return data, so they are
   unit tested without Electron. The executors around them, such as
@@ -132,6 +152,16 @@ typed contract.
   other code in the main process that nothing used. Ruled out: keeping it
   next to the gates that do its job, which left a reader wondering who calls
   it.
+- 2026-12-17 (#365): one hook, `useMainView`, follows a view the main
+  process keeps, where six hooks each had a copy of the same effect. An
+  event that came before the first answer wins, as `useProjects` already
+  did. The other five let the older answer replace it, so the keep-awake
+  toggle could show off while `caffeinate` ran ([[keep-awake]]). The hook
+  returns the view only, so the view has one writer. Ruled out: returning
+  `[view, setView]`, a second writer; a view type the caller names, or a
+  map of events to requests, a second registry next to `Requests` and
+  `Events` in `src/shared/ipc.ts`; and a project mode for `useIssues` and
+  `useAgents`, a flag per caller for two copies.
 
 ## Gotchas
 
@@ -145,6 +175,13 @@ typed contract.
   sets `this.git`, never in a field initializer. The build targets ES2023,
   where a field initializer runs before the parameter properties are set,
   so TypeScript refuses it (TS2729, "used before its initialization").
+- A new view the window follows uses `useMainView`, and the service behind
+  it must keep the rule under How it works: send the event of every change,
+  also when saving fails, and never answer with state it has not sent.
+  Otherwise an early event can leave the window on an older view.
+- TypeScript cannot follow `ViewRequest` inside the generic, so
+  `useMainView` types the answer as `IpcResult<unknown>` and casts its value
+  once, the same kind of cast as in `src/preload/index.ts`.
 
 ## Known debt
 

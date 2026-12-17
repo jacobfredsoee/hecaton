@@ -27,9 +27,10 @@ and its JSON is on [[claude-code-status-line]].
   the usage folder and sends the view on. `src/main/usage/view.ts`:
   `usageView`, `newestSnapshot` and `STALE_AFTER_MS`.
 - `src/shared/usage.ts`: `UsageView` and `UsageWindowView`.
-- `src/renderer/src/usage/UsageBar.tsx`: `UsageBar`, `UsageMeter` and
-  `useUsage`. `ProjectTabs.tsx` places it before **Settings**. Its styles
-  are `.usage`, `.usage-meter`, `.usage-fill` and `.usage-tick`.
+- `src/renderer/src/usage/UsageBar.tsx`: `UsageBar` and `UsageMeter`.
+  `UsageBar` follows the view with `useMainView` ([[architecture]]).
+  `ProjectTabs.tsx` places it before **Settings**. Its styles are `.usage`,
+  `.usage-meter`, `.usage-fill` and `.usage-tick`.
 - IPC: `usage.get` and the event `usage.changed`.
 - Tests: `view.test.ts` and `service.test.ts` in `src/main/usage/`, and
   `src/main/sessions/claude.test.ts`; end to end, `e2e/usage.spec.ts`.

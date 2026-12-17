@@ -1,7 +1,7 @@
 ---
 title: Keep awake
 summary: How the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -31,8 +31,9 @@ is enabled whether or not a project is selected, and off by default.
   `supported`, `on` and `problem`; `KEEP_AWAKE_NAMES`, `keepAwakeTooltip`,
   and the cup, `KEEP_AWAKE_EMBLEMS`, `KEEP_AWAKE_CUP_PAINT` and `STEAM`.
 - `src/renderer/src/keep-awake/`: `KeepAwakeToggle` and `KeepAwakeButton`,
-  drawn with `EmblemButton`, and `useKeepAwake`, which asks with
-  `keepAwake.get` and `keepAwake.set` and hears `keepAwake.changed`.
+  drawn with `EmblemButton`, and `useKeepAwake`, which follows the view
+  with `useMainView` ([[architecture]]), `keepAwake.get` then
+  `keepAwake.changed`, and asks for on or off with `keepAwake.set`.
 - `src/main/index.ts`: creates the service, loads it without waiting, and
   calls `quit()` on `will-quit`. `keepAwakeAvailable` lets an end-to-end test
   say whether the computer can be kept awake.
@@ -85,8 +86,10 @@ with no arms.
   appearance switch keeps its place.
 
 **The state.** `KeepAwakeService` says on only once the process runs. The
-window sends on or off and draws what comes back. Turning on and off run one
-after another, in the order asked for.
+window sends on or off with `keepAwake.set` and draws what
+`keepAwake.changed` says, which the service sends before it answers. The
+answer only ends the busy state. Turning on and off run one after another,
+in the order asked for.
 
 - It cannot start: the toggle stays off, with "Could not keep this Mac awake:"
   and the reason.
@@ -111,6 +114,10 @@ on only if the file says on and the computer can be kept awake.
   steaming. Ruled out: #141's cream cup, on and off, which kept off in full
   colour so it would not look like a disabled button; the grey cup on an
   undimmed purple tile does that now.
+- 2026-12-17 (#365): the toggle draws only what `keepAwake.changed` says,
+  and the answer to `keepAwake.set` only ends the busy state, since
+  `useMainView` owns the view. Ruled out: writing the view from that answer
+  too, a second writer of the view.
 
 ## Gotchas
 
@@ -118,7 +125,9 @@ on only if the file says on and the computer can be kept awake.
   full disk: the toggle shows whether the process runs, whatever the file
   says. The change still fails.
 - At start the app does not wait for the toggle: it turns on in the window
-  once `caffeinate` runs.
+  once `caffeinate` runs. So `keepAwake.changed` can come before the answer
+  to `keepAwake.get`, and the window keeps it over that older answer
+  ([[architecture]]).
 - What it cannot do: a MacBook still sleeps when you close the lid, unless
   it is on power with an external display connected. That is how macOS
   works, and `caffeinate -i` does not change it, so the tooltip says so.
