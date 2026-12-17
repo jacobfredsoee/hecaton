@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, requests, script, SHA1 } from './fix-setup'
+import { firstTeam, github, requests, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -109,10 +109,8 @@ test('the taskmaster asks a librarian, which answers it in a message file and is
     await expect(strip.getByRole('alert')).toHaveCount(0)
 
     // Its question is a message file, and its brief says to read it, read-only, for the issue.
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
-    const pairId = JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8'))
-      .pairs[0].id as string
+    const { projectId, record } = firstTeam(userDataDir)
+    const pairId = record().id as string
     const messages = join(realpathSync(userDataDir), 'teams', projectId, pairId, 'messages')
     const question = readFileSync(join(messages, QUESTION_FILE), 'utf8')
     expect(question).toMatch(/^From: taskmaster-1 \(taskmaster\)\nTo: librarian-q1 \(librarian\)\n/)

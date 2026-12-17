@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
+import { firstTeam } from './fix-setup'
 import { launchApp, type LaunchedApp } from './launch'
 import { addProject, newChat } from './pair-setup'
 import { tempFolder } from '../test/helpers/git'
@@ -168,8 +169,7 @@ test('keeps the name across a model change, a restart from Done and of the app, 
     pane = agentsPane(page)
     const kept = pane.getByRole('button', { name: /^Mirror figure/ })
     await expect(kept).toContainText('idle')
-    const projectId = JSON.parse(readFileSync(join(first.userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
+    const { projectId } = firstTeam(first.userDataDir)
     const agentsFile = join(first.userDataDir, 'agents', `${projectId}.json`)
     expect(readFileSync(agentsFile, 'utf8')).toContain('Mirror figure')
 

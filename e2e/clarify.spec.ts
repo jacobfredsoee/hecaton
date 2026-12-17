@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { script } from './fix-setup'
+import { firstTeam, script } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, boxOf, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -27,15 +27,6 @@ async function selectIssue(page: Page, title: string): Promise<void> {
     .getByRole('button', { name: title })
     .click()
   await expect(issueView(page).getByRole('heading', { name: new RegExp(title) })).toBeVisible()
-}
-
-/** The selected project's id and its first team's record. */
-function stored(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const pairs = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs
-  return { projectId, pairs }
 }
 
 test('Clarify starts a planner alone on the issue, which asks you, updates the issue, and leaves it to Start', async () => {
@@ -81,8 +72,8 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     await expect(running.getByRole('button', { name: 'Clarify' })).toHaveCount(0)
 
     // Its record: one role, no checkout, slot or branch. Its session, in the base folder.
-    const { projectId, pairs } = stored(userDataDir)
-    expect(pairs()[0]).toMatchObject({
+    const { projectId, record } = firstTeam(userDataDir)
+    expect(record()).toMatchObject({
       issueKey: 'fredsoe-io/app#3',
       assignment: { roles: [{ role: 'planner' }], checkout: 'none' },
       slot: null,
@@ -150,6 +141,9 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     // Start puts a worker on it, as on any issue.
     await clarified.getByRole('button', { name: 'Start' }).click()
     await expect(teamBlock(page, 3).getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
+    // The planner's team, then the worker's: two records, more than firstTeam reads.
+    const pairs = () =>
+      JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs
     expect(pairs().map((pair: { status: string }) => pair.status)).toEqual(['done', 'running'])
     await app.close()
   } finally {

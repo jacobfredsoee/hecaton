@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam } from './fix-setup'
+import { launchApp } from './launch'
 import {
   addProject,
   autoMergeByDefault,
@@ -14,7 +14,6 @@ import {
   teamStrip
 } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
@@ -55,32 +54,6 @@ function githubRules(scenario: FakeScenario, branch: string): FakeRule[] {
   ]
 }
 
-function reporter(userDataDir: string) {
-  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-    .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-  const report = (agent: 'worker-1' | 'reviewer-1', ...args: string[]) => {
-    const { role, token } = record().agents.find(
-      (candidate: { id: string }) => candidate.id === agent
-    )
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
-    execFileSync(process.execPath, [
-      REPORT,
-      ...args,
-      '--log',
-      log,
-      '--agent',
-      agent,
-      '--role',
-      role,
-      '--token',
-      token
-    ])
-  }
-  return { record, report }
-}
-
 const merges = (scenario: FakeScenario) =>
   scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
 
@@ -93,7 +66,7 @@ test('merges an approved, green pull request with no click', async () => {
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     scenario.setRules('gh', githubRules(scenario, record().branch))
     // The pair takes the project's default.
     await expect(page.getByRole('checkbox', { name: 'Auto-merge' })).toBeChecked(SLOW)
@@ -132,7 +105,7 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
       .click()
     const pair = teamBlock(page, 4)
     await pair.getByRole('button', { name: /^Worker/ }).click()
-    const { record, report } = reporter(userDataDir)
+    const { record, report } = firstTeam(userDataDir)
     const rules = githubRules(scenario, record().branch)
     scenario.setRules('gh', rules)
 

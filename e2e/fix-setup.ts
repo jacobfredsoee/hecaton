@@ -2,14 +2,18 @@
 // its head, its checks, whether it conflicts and the default branch's latest
 // run set by the test (#88). The fake `claude` plays the agents from a script.
 
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
+import { PROJECT_ROOT } from './launch'
 
 export const SHA1 = 'aaa1111111111111111111111111111111111111'
 export const SHA2 = 'bbb2222222222222222222222222222222222222'
 export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
+/** The report command as the build makes it, which an agent runs from its brief. */
+export const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
 export interface Step {
   role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner' | 'chat'
@@ -138,4 +142,33 @@ export function requests(
  */
 export function typedByRole(scenario: FakeScenario): [role: string, line: string][] {
   return scenario.typed().map(({ name, line }) => [name.split('-').pop() ?? '', line])
+}
+
+/**
+ * The selected project's first team, as the app keeps it in its data folder
+ * (#356): the project's id, the team's record as it is when read, and the
+ * real report command run as one of its agents. The record is read on each
+ * call, so the project may have no team yet when this is called.
+ */
+export function firstTeam(userDataDir: string) {
+  const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
+    .selectedProjectId as string
+  const record = () =>
+    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
+  return {
+    projectId,
+    record,
+    /** Runs the report command as this agent, with its role and token from the record. */
+    report(agent: string, ...args: string[]): void {
+      const { role, token } = record().agents.find(
+        (candidate: { id: string }) => candidate.id === agent
+      )
+      const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
+      execFileSync(process.execPath, [
+        REPORT,
+        ...args,
+        ...['--log', log, '--agent', agent, '--role', role, '--token', token]
+      ])
+    }
+  }
 }

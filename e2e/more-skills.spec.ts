@@ -4,13 +4,12 @@
 // The roles' own skills are read from their files, so the test follows them.
 
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROJECT_ROOT, launchApp } from './launch'
+import { firstTeam } from './fix-setup'
+import { launchApp } from './launch'
 import { addProject, builtInSkills, item, openSettings, setup, teamBlock } from './pair-setup'
 
-const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const SLOW = { timeout: 20_000 }
 
 /** How a brief ends for a role with these skills: the skills paragraph, or no paragraph at all. */
@@ -52,8 +51,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
     const pair = teamBlock(page, 3)
     await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('working')
-    const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
-      .selectedProjectId as string
+    const { projectId, record, report } = firstTeam(userDataDir)
     // The worker's own skills (#203), then the project's.
     expectSkills(brief(`hecaton-${projectId}-3-worker`), [
       ...builtInSkills('worker'),
@@ -61,8 +59,6 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     ])
 
     // The pull request is opened and GitHub shows it: the reviewer starts.
-    const record = () =>
-      JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
     const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))
     scenario.setRules('gh', [
       {
@@ -81,23 +77,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
       },
       ...rules
     ])
-    const { token } = record().agents.find((agent: { id: string }) => agent.id === 'worker-1')
-    execFileSync(process.execPath, [
-      REPORT,
-      'pr-opened',
-      '--pr',
-      '12',
-      '--sha',
-      'abc1234',
-      '--log',
-      join(userDataDir, 'events', projectId, `${record().id}.jsonl`),
-      '--agent',
-      'worker-1',
-      '--role',
-      'worker',
-      '--token',
-      token
-    ])
+    report('worker-1', 'pr-opened', '--pr', '12', '--sha', 'abc1234')
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
     const reviewer = brief(`hecaton-${projectId}-3-reviewer`)
     expect(reviewer).toContain('# You are the reviewer')
