@@ -52,7 +52,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
 - [[models-and-effort]]: where an agent's model and effort come from, the Model and Effort fields, the model line, and a restart on another model or effort.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name and token, and the four places that call it.
-- [[agent-start]]: how a team's agent gets its brief and its session, which starts in the base folder whatever its step, where the brief's values from the team's record are built, and the one place to change each.
+- [[agent-start]]: how a team's agent gets its brief and its session, which starts in the base folder whatever its step, how `launch` starts and saves it with its start time, and the one place to change each.
+- [[team-brief-values]]: where a team agent's brief values are built from the team's record, by its step and for a planner, and its report and request command lines from its report identity with `commandLines`.
 - [[team-agent-starts]]: which method starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again after a minute; and which rules read when an agent was started.
 - [[reconciler]]: the run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, and the clean-up after a merge.
 - [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.

@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
-summary: How PairService writes a team agent's brief, starts its session and keeps it on the agent, and where the brief's values from the team's record are built.
-updated: 2026-12-16
+summary: How PairService writes a team agent's brief, starts its session and keeps it on the agent with its start time, and the one place to change each.
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -14,11 +14,12 @@ and effort, and the tools it runs with no prompt, and the new session is kept
 on the agent in the team's record.
 
 Each of these three parts is one method of `PairService` (#250). A new start
-option for team agents, or a new place for briefs, is one change there. The
-values of the brief of an agent at build, lead, review or after in a running
-team are built from the team's record in one method too, `startFromBrief`
-(#283). A planner's are built in `startPlannerSession`. Which method starts
-an agent when, with which first prompt, is on [[team-agent-starts]].
+option for team agents, or a new place for briefs, is one change there.
+Starting the session and keeping it, once the brief is written, is one
+method too, `launch` (#366). Where the brief's values, its command lines
+among them, are built from the team's record is on [[team-brief-values]].
+Which method starts an agent when, with which first prompt, is on
+[[team-agent-starts]].
 
 What a brief says is on [[briefs]], and each of its values on
 [[brief-values]].
@@ -30,17 +31,17 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
 A question librarian (#220) is in a team, but its brief is the bar brief
 said for its question (`questionBrief` in `src/main/roles/bar-brief.ts`),
 written by `startQuestionLibrarian`, not `writeAgentBrief`. Its session is
-started with `startAgentSession` and saved with `saveAgentSession`, as any
-team agent's ([[asking-a-librarian]]).
+started and saved with `launch`, as any team agent's
+([[asking-a-librarian]]).
 
 ## Where the code is
 
 - `src/main/pairs/service.ts`, on `PairService`:
-  - `startFromBrief(projectId, project, record, agent, roleFile, store, state, pr, kickoff)`
-    builds the brief's values from the team's record by the agent's step,
-    then writes the brief, starts the session and saves it.
   - `writeAgentBrief(projectId, project, pairId, agentId, roleFile, values, wiki, signOff?)`
     renders the role's brief and writes it to the agent's brief file.
+  - `launch(projectId, project, record, agent, roleFile, store, kickoff)`
+    starts a new conversation for an agent whose brief is written, saves it
+    with its start time, and returns the new session's id.
   - `startAgentSession(projectId, project, pairId, agent, roleFile, start)`
     calls `runner.start` and returns the new session's id. `start` is
     `{ kickoff }` for a new conversation or `{ resume }` for an old one.
@@ -48,11 +49,10 @@ team agent's ([[asking-a-librarian]]).
     the start time and, when they changed, the model and effort on the agent.
   - What they read: `teamValues` (the team's own values), `wikiIndexes`,
     `signOff` and `allowedTools`.
-- `src/main/roles/builtin.ts`: `workerValues`, `plannerValues`,
-  `reviewerValues`, `librarianValues` and `leadValues`, the values of each
-  step, and `writeBrief`. `src/main/roles/render.ts`: `renderBrief`, and
-  `signOffParagraph`, the Sign-off section. `src/main/roles/model.ts`:
-  `chooseSkills`. `src/main/roles/sign-off.ts`: `chooseSignOff`.
+- `src/main/roles/builtin.ts`: `writeBrief`. `src/main/roles/render.ts`:
+  `renderBrief`, and `signOffParagraph`, the Sign-off section.
+  `src/main/roles/model.ts`: `chooseSkills`. `src/main/roles/sign-off.ts`:
+  `chooseSignOff`.
 - `src/main/roles/skills.ts`: `roleStartOptions`, the brief file, skills
   folder, model and effort as start options.
 - `src/main/platform/paths.ts`: `briefFile(projectId, pairId, agentId)`,
@@ -62,42 +62,14 @@ team agent's ([[asking-a-librarian]]).
   `--append-system-prompt-file` for the brief, `--plugin-dir` for the skills,
   `--allowed-tools`, `--model`, `--effort`, `--resume`.
 - Tests: `src/main/pairs/service.test.ts`, such as `PairService: the review`
-  and `PairService: the after step (#217)`, and the snapshots of the
-  built-in briefs in `src/main/roles/__snapshots__/builtin.test.ts.snap`.
+  and `PairService: the after step (#217)`.
 
 ## How it works
-
-**The values from the team's record.** `startFromBrief` builds the context
-every team agent's brief shares from the team's record: the issue, the repo,
-the checkout, the branch, the report line, the messages folder, the rounds
-and `planning`. Then it adds the values of the agent's step:
-
-- at review, `reviewerValues` with the pull request and how to post the
-  verdict, from `state.review` ([[approval]]);
-- at after, `librarianValues` with the pull request, whether a role at review
-  reviews its push, the event log, the wiki folder in the checkout, and
-  `{{answers}}` (#219), which `answersSentence` words from the shared
-  context's `lead` and `messages`: where the answers to the team's
-  questions are, and in a led team that a question asked of a librarian
-  (#220) is a file of its own, with its answer in a later file;
-- at lead, `leadValues` (#211): the issue, its repo, the report and
-  request (#208) command lines, and the team's messages folder, where a
-  librarian's answer to it is saved (#220). It has no checkout, branch or
-  rounds: it works in the base folder and reads where the issue stands with
-  `{{status}}`, from the team's own values;
-- at build, `workerValues`, with whether a role at review reviews.
-
-An agent at the before step goes to `startPlannerSession` instead, which
-builds the planner's values from the record itself: its brief is for an
-issue and it reads the repo's own folder (#207). A planning round
-(`startPlanning`) and Restart of a Clarify planner (`restartPlanner`) call
-`startPlannerSession` directly. `startFromBrief` refuses a team with no
-checkout, and a step at review or after with no pull request.
 
 **The brief.** `writeAgentBrief` fills in the role's brief with:
 
 - The team's own values (`teamValues`: `{{status}}`, #210), then the caller's
-  values over them.
+  values over them ([[team-brief-values]]).
 - The skills the role uses in this project as they are now (`chooseSkills`,
   #196).
 - The wiki indexes (#214): the issue's repo in the team's checkout, the
@@ -117,9 +89,18 @@ librarian (#220), and the status command for a role whose brief uses
 
 **The save.** `saveAgentSession` reads the record again
 (`store.get(record.id) ?? record`) and changes only that agent, so nothing
-saved while the session started is lost. `startFromBrief` takes the start
-time before it starts the session, not after. `startPair` and `startClarify`
-keep their own `save` instead: they update the record they are building.
+saved while the session started is lost.
+
+**Start and save, once the brief is written.** `launch` takes the start
+time, starts the session with `startAgentSession` and `{ kickoff }`, and
+saves it with `saveAgentSession`. It takes the time after the brief is
+written and before the session starts, not after: the rules that read
+`startedAt` count from it ([[team-agent-starts]]). `startFromBrief`,
+`startPlannerSession` and `startQuestionLibrarian` end with it. Three other
+starts do not use it: `startPair` and `startClarify` start the session and
+keep it with their own `save`, since they update the record they are
+building, and `restartAgentOnModel` resumes the conversation and saves the
+model and effort too.
 
 ## Decisions
 
@@ -135,12 +116,18 @@ keep their own `save` instead: they update the record they are building.
   an optional model and effort, merged into the agent, so restart on another
   model keeps its one `store.put`. Ruled out: the issue's signature with only
   the session and the time.
-- 2026-12-15 (#211): the role that leads the issue has values of its own,
-  `leadValues`, not the worker's with `{{request}}` added: it has no
-  checkout or branch of its own to work in, and reads where the issue stands
-  with the status command. Its first prompt, and the one after its session
-  was removed, are its own too, since `restartKickoff` speaks of the branch
-  and the pull request.
+- 2026-12-17 (#366): starting a new conversation for an agent whose brief is
+  written, and keeping it with its start time, is one method, `launch`, so
+  how a session starts is read in one place and the later move of the starts
+  out of `PairService` (#408) is a clean move. `startPair`, `startClarify`
+  and `restartAgentOnModel` keep their own start and save (see Start and
+  save). Ruled out: the three copies of the start and save it replaced, in
+  `startQuestionLibrarian`, `startFromBrief` and `startPlannerSession`.
+- 2026-12-17 (#366): `launch` takes the start time itself, just before the
+  session starts, so it needs no time parameter. Before, each start took it
+  at its top, before the brief was written. Nothing reads the time of the
+  brief, and `planning-started` keeps its own stamp. Ruled out: passing the
+  time in, which would have changed the signature the issue gave.
 
 ## Gotchas
 
@@ -151,9 +138,6 @@ keep their own `save` instead: they update the record they are building.
   reach it. When the file is gone it refuses with "Its brief is missing."
 - The values are merged with the team's own first, so a caller's value of the
   same name wins.
-- `planning` in the brief is `state.beforeStepOn` in `startFromBrief`, and
-  `clarifyRole(roles, rolesOn) !== null` in `startPair`. They mean the same:
-  `teamState` works out `beforeStepOn` that way.
 - Each start looks up its role by name in the [[roles]] library, as it is at
   that call.
 - Every agent of a team starts in the project's base folder, whatever its
@@ -169,13 +153,11 @@ keep their own `save` instead: they update the record they are building.
 - 2026-12-15 (#284): `restartAgentOnModel` works out the brief file's path to
   check that it exists, and `startAgentSession` works out the same path again.
   Both use `paths.briefFile`, so they cannot drift apart today.
-- 2026-12-15 (#308): the context of a team agent's brief (issue, repo,
-  checkout, branch, report line, messages, rounds, planning) is written out in
-  two places in `src/main/pairs/service.ts`: `startFromBrief`, and
-  `startPair`, which builds it from the issue and slot it is starting. Two
-  copies are fine; a third goes to a `tech-debt` issue.
 - 2026-12-15 (#313): in `signOffParagraph`, the reviewer's bullet on the
   checks for a head the librarian pushed says the worker's word on the head
   before a push of only the docs still holds. After the librarian's own merge
   of the default branch, the word that holds is the librarian's. A reader
   can work it out.
+- 2026-12-17 (#429): `launch` takes seven positional parameters, as the
+  issue gave it, like `writeAgentBrief` (#284). #408, which moves the starts
+  into a module of their own built with their options, would shorten both.

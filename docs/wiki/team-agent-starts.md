@@ -40,8 +40,8 @@ method of `PairService`, and each goes through the parts of a start on
 ## How it works
 
 **Start.** `startPair` prepares the checkout and branch, and builds the
-context of the brief ([[agent-start]]) for the agents it starts in a new
-team from its own `issue`, `repo`, `slot` and `branch`. Which roles it
+context of the brief ([[team-brief-values]]) for the agents it starts in a
+new team from its own `issue`, `repo`, `slot` and `branch`. Which roles it
 starts is `startingRoles` in `src/main/pairs/assignment.ts`, by step: the
 role at lead when the project has one on, with `leadValues` and
 `leadKickoff` (#211), else the roles at build, with `workerValues` and
@@ -56,10 +56,10 @@ restart on another model.
 | --- | --- | --- |
 | `startPair` | Start: the role at lead when the project has one on (#211), else the roles at build | its own `save` |
 | `startClarify` | Clarify: a planner alone on its issue (#206) | its own `save` |
-| `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), the after step among them (#219), and the agents at build, review and after when their step comes (#283, #211) | `saveAgentSession` |
-| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `saveAgentSession` |
+| `startFromBrief` | By the agent's step: Restart of a removed session (with `restartKickoff`, or `leadRestartKickoff` for a lead, #211), a step a lead's request starts (#208, its agent added first by `addStepAgent`), the after step among them (#219), and the agents at build, review and after when their step comes (#283, #211) | `launch` (#366) |
+| `startPlannerSession` | An agent at the before step: from `startFromBrief`, Restart of a Clarify planner (`restartPlanner`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `launch` |
 | `startStepAgents` | A step's agents with no session, when `advance` comes to the step (#318), each with `startFromBrief`: at build of a led team, once its lead has settled the before step (#211), with `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work; at review, once the pull request is reported (#198), with `reviewerKickoff`; at after, on an approved, signed-off pull request (#217), with `librarianKickoff`, in a led team only when the lead did not decide (#219) | `startFromBrief` |
-| `startQuestionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one ([[question-librarian]]). Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `saveAgentSession` |
+| `startQuestionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one ([[question-librarian]]). Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `launch` |
 | `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief | `saveAgentSession`, with the model and effort |
 
 **A step's start (#318).** `advance` works out the step's kickoff once, for
@@ -103,11 +103,13 @@ before it looks at the team's checkout, since the librarian works in the
 base folder.
 
 **An agent's `startedAt`.** Every start in the table sets the agent's
-`startedAt` in its record to now: `startPair` and `startClarify` themselves,
-the others through `saveAgentSession`, `restartAgentOnModel` and the Restart
-of a removed session included. Restart of a stopped session keeps it. An
-agent of an older record with a session and no `startedAt` counts from the
-record's `createdAt` (`agentFacts`). These rules read it:
+`startedAt` in its record to now: `startPair` and `startClarify`
+themselves, `restartAgentOnModel` through `saveAgentSession`, each once the
+session has started, and the others through `launch` ([[agent-start]]), the
+Restart of a removed session included, which takes it before the session
+starts, after the brief is written (#366). Restart of a stopped session
+keeps it. An agent of an older record with a session and no `startedAt`
+counts from the record's `createdAt` (`agentFacts`). These rules read it:
 
 - the grace of an unlisted session, `pastGrace` ([[agent-session-state]]);
 - the reviewer's `pr-updated` hand-off in `decideTeam`: only an agent at

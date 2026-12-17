@@ -100,8 +100,8 @@ the same file again. It makes the agent with `newTeamAgent`
 the same `-q<n>` ([[session-names]]), and puts the file on it as
 `question`. It saves the record before the session starts, so the
 librarian's answer is checked against its token. `startQuestionLibrarian`
-writes the brief with `questionBrief`, not `writeAgentBrief`, and starts the
-session with `startAgentSession` ([[agent-start]]) and `questionKickoff`:
+writes the brief with `questionBrief`, not `writeAgentBrief`, and starts and
+saves the session with `launch` ([[agent-start]]) and `questionKickoff`:
 "Answer the question in `<file>` in your messages folder. Your brief says
 how." `allowedTools` gives it the report command, the messages folder and
 the request command ([[sessions]]). `requestDone` then writes the app's
