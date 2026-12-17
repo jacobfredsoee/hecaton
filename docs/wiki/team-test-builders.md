@@ -1,0 +1,160 @@
+---
+title: Team test builders
+summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, and the service, team source and role file of agents.test.ts, with their defaults.
+updated: 2026-12-17
+---
+
+## What it does
+
+The tests of the main process build a team's data with builders: the agents
+pane's view of a team and a question in it, and a line of a team's log, in
+`test/helpers/`, and the service, a team's source and a role file in
+`agents.test.ts`, the one file that uses them. Where a builder goes, how it
+takes its changes, and when a copy becomes an issue are on
+[[test-helpers]].
+
+## Where the code is
+
+- `test/helpers/agents.ts`: the agents pane's view of a team
+  ([[agents-pane]]), for the main-process tests: `pairView(change)`, a
+  `PairAgentsView`, built on `pairDescription(change)`, its
+  `PairDescription`, and `teamQuestion(change)`, a `TeamQuestion`
+  ([[questions]]). The tests of `team-status`, `activity`, `needs` and
+  `automerge` build through them.
+- `test/helpers/events.ts`: `agentEvent(time, agent, type, fields,
+  rejected)` and `appEvent(time, type, fields)`, a line of a team's log as
+  the reader gives it (`TeamEvent`, [[event-log]]), for the tests of the
+  team's decisions.
+- `src/renderer/src/agents/PairStrip.test.tsx`: `pair()` and `asked()`, the
+  window's own copy of `pairView()` and `teamQuestion()` (see Known debt).
+- `src/main/sessions/agents.test.ts`: `setup(change)`, every `AgentService`
+  of the file; `pairSource(change)`, every team's source for the agents pane
+  (a `PairAgentsSource`, [[agents-pane]]); and `roleFile(text, file)`, a
+  parsed role file ([[role-files]]).
+
+## How it works
+
+- The four files that use `agents.ts` each keep a thin wrapper:
+  `activity.test.ts` maps its states to `description.agents`,
+  `team-status.test.ts` adds its agents, timeline and merge, and
+  `automerge.test.ts` calls `pairDescription({ phase, label: phase })`.
+- `pairView()` and `pairDescription()` default to a running team in review,
+  with pull request 12, round 1 of 3, no merge, `approver: 'team'`, and no
+  agents, questions or timeline. `teamQuestion()`'s default is the worker's
+  open question with the taskmaster.
+- `pairView()`'s `change.description` replaces the whole description, so a
+  wrapper that sets a part of it passes `pairDescription({ ... })`, as
+  `activity.test.ts` does. A test that needs no pull request sets
+  `pullRequest: null`, as `needs.test.ts` does, since `listNeeds` falls back
+  to the description's number for its "ready to merge" text when there is no
+  merge ([[notifications]]).
+- The tests of a team's decisions, such as `team.test.ts`,
+  `requests.test.ts` and `hold.test.ts` in `src/main/pairs/` and
+  `agents.test.ts` in `src/main/sessions/`, feed them a team's log built
+  with `agentEvent` and `appEvent`. `agentEvent` gives an agent the role of
+  its id up to the first dash, `worker` for `worker-1`. Each file passes the
+  time its own way, and wraps the helpers in short builders, such as
+  `report(agent, type, fields, rejected)` and `app(type, fields)`:
+  - `team`, `describe`, `questions`, `librarian`, `requests`, `lead` and
+    `hold` step an `at()` clock. All but `requests` and `hold` set it back
+    with `clock = 0` in their tests.
+  - `gates.test.ts` steps its clock inside `verdict()`, with no `at()`.
+  - `clarify.test.ts` and `messages.test.ts` use fixed times.
+  - The two `line()` builders in `src/main/sessions/agents.test.ts` take
+    the second as an argument.
+- `setup(change)` in `agents.test.ts` builds a service on a new
+  `FakeSessionRunner` and `fakePtySpawner()` for the projects `app` and
+  `web`. Its terminals call `terminalExited` when they exit, and its
+  `checkEnvironment`, a `vi.fn()` like `onChange`, reports "gh is not signed
+  in", which only the environment test reads. A test passes what it needs
+  in `change`, such as its own `project` lookup or `pairAgents`.
+  `pairSource()` defaults to a running team `pair-1` on `o/app#3` with no
+  agents, events or merge. `roleFile(text, file)` returns a `RoleFile`, as
+  `roleFile(text)` in `bar-brief.test.ts` does; a test adds `source` and
+  `file` for a `LoadedRole`.
+- A test that adds sessions before the service exists takes `runner` from
+  `setup({ pairAgents: () => [source] })` and declares `source` below, as
+  the gates (#89), emblems (#200) and taskmaster (#211) tests do: the
+  constructor never calls `pairAgents`, so it is first read by a method the
+  test calls once `source` exists, such as `selectProject`, `refresh` or
+  `view`. A service made again on the same sessions passes the first
+  one's `runner` in `change`, as `doneSetup` and the #144 talk test do, and
+  `talkSetup`'s `make` its `terminals` too, so only the first hears exits.
+
+## Decisions
+
+- 2026-12-17 (#359): the agents pane's view of a team, its description and a
+  question in it are built for the main-process tests in one place,
+  `test/helpers/agents.ts`, and each test file keeps a thin wrapper, so the
+  next field the view or a question gains is added once. The defaults are
+  those of `PairStrip`'s and `team-status`'s builders, a team in review with
+  pull request 12. Three of the five copies used pull request 12, so with
+  these defaults `automerge`'s wrapper passes only `phase` and `label`, as
+  the issue asked. The gain is the one place: the net is about 13
+  lines, not the 130 the issue estimated, as the wrappers keep their own
+  agents and timelines. Ruled out: the five builders that changed together
+  with `clarify`, `approver`, `autoMerge`, `lead` and `note`; and widening
+  `tsconfig.web.json` to `test/` for `PairStrip.test.tsx`, which was not
+  part of the issue (see [[test-helpers]]).
+- 2026-12-17 (#360): a team's log event is built for the tests in one
+  place, `test/helpers/events.ts`, so a change to `TeamEvent` or to the rule
+  that gives an agent its role is made once, not in eleven files. The helpers
+  take the time and own no clock. They return the narrow variant
+  (`Extract<TeamEvent, { kind: 'agent' }>`, or `'app'`), so a builder that
+  needs an agent's line gets it with no cast, and take `rejected` as
+  `RejectReason | null`, not a `string` cast `as never`. Ruled out: a shared
+  clock, which would tie the files' times together; and moving the
+  `{ kind: 'agent' | 'app' }` literals in `src/main/events/log.test.ts`,
+  `src/main/pairs/events.test.ts` and `src/main/pairs/service.test.ts`,
+  which are mostly what a test expects the reader to give back, not input.
+- 2026-12-17 (#361): every `AgentService` in `agents.test.ts` is built with
+  `setup(change)` and every team's source with `pairSource(change)`, kept in
+  that file since only it uses them, so a new option or field is added
+  once. The other 14 services, most with quiet options before, now take
+  `setup()`'s defaults for what they do not pass. Ruled out: an empty
+  default environment check, which would change the environment test;
+  `checkEnvironment: async () => []` in each place, a copied line no
+  assertion reads; and a `setup()` that returns the runner it was given,
+  more code than its three callers need.
+
+## Gotchas
+
+- A wrapper of `agentEvent` or `appEvent` whose events go into one array
+  with the other kind is annotated `: TeamEvent`. Without it, an array of
+  `report()`s is inferred as agent lines only, and pushing an `app()` onto
+  it fails to typecheck, as it did in `team.test.ts` (#360).
+
+## Known debt
+
+- 2026-12-17 (#420): `agentEvent` and `appEvent` in `test/helpers/events.ts`
+  cast `line` `as never`, so a misspelt event `type` or field in a test
+  still compiles, as it did in each copy before. A typed `type` would cost
+  the wrappers their plain `string`.
+- 2026-12-17 (#420): the `inTimeOrder (#261)` tests in
+  `src/main/events/log.test.ts` keep their own `report(time, type)` and
+  `app(time, type)` builders of a team's log. Let go: they are typed exactly,
+  with `AgentEventType` and `AppEventType` and no cast, so they break at
+  compile time on a change to `TeamEvent`, which the helpers' cast would
+  hide.
+- 2026-12-17 (#419): `pair()` and `asked()` in
+  `src/renderer/src/agents/PairStrip.test.tsx` are a second copy of
+  `pairView()` and `teamQuestion()`, with the description written out. Two
+  copies, so they were let go. A third in a window test is filed as
+  `tech-debt`, and its fix is to let the window's tests reach `test/helpers/`
+  (see [[test-helpers]]), not a third builder.
+- 2026-12-17 (#419): `teamQuestion()`'s default `time` in
+  `test/helpers/agents.ts` is `2026-12-15T10:05:00Z`, without milliseconds,
+  while the tests around it write `.000Z`. No test reads the default.
+- 2026-12-17 (#421): `setup(change)` in `agents.test.ts` returns its own
+  `runner`, `pty`, `terminals`, `onChange` and `checkEnvironment` even when
+  `change` replaces them, and still makes ones nothing uses:
+  `setup({ runner }).runner` is not the `runner` passed in. No caller reads
+  a replaced one. Its `exits` no test reads; #406 drops it.
+- 2026-12-17 (#421): the gates (#89) and emblems (#200) tests in
+  `agents.test.ts` use `source` in a closure above its `const` line. Their
+  sources do not need the runner, so they could be declared first.
+- 2026-12-17 (#421): a team's agent in `agents.test.ts` is written out in
+  five literals and two `agent()` builders; `pairAgent(change)` is #423.
+  `roleFile` is the third parse-and-unwrap of a role file, with
+  `bar-brief.test.ts` and `e2e/pair-setup.ts`; #422 moves it to
+  `test/helpers/roles.ts`.

@@ -97,10 +97,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - **The commit of a change to tests alone** has no one rule yet.
   [`CLAUDE.md`](../../CLAUDE.md#conventions) asks only for a scope that names
   the module. The merged ones have the type `test` (#61, #277, #316),
-  `refactor` (#282, #295, #419) or `fix` (#59, #296), and as scope the module
-  whose code the tests check, such as `forge`, `roles` or `ui`, `e2e` for
-  specs in `e2e/` (#61, #316), or `test` for a helper in `test/helpers/` that
-  the tests of several modules use (#419).
+  `refactor` (#282, #295, #419, #420) or `fix` (#59, #296), and as scope the
+  module whose code the tests check, such as `forge`, `roles` or `ui`, `e2e`
+  for specs in `e2e/` (#61, #316), or `test` for a helper in `test/helpers/`
+  that the tests of several modules use (#419, #420).
 - The helpers tests share and the builders that stay in their test file
   are in [[test-helpers]], and how a test reads a shipped skill or one step
   of a brief in [[skill-and-brief-tests]].

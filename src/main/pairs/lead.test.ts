@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TeamEvent } from '../events/log'
+import { agentEvent, appEvent } from '../../../test/helpers/events'
+import type { RejectReason, TeamEvent } from '../events/log'
 import { beforeStep, decideSilentLead, SILENT_AFTER_MS, type SilentLeadInput } from './lead'
 import type { TeamAgentFacts } from './team'
 
@@ -10,31 +11,17 @@ function at(): string {
   return new Date(T0 + clock * 1000).toISOString()
 }
 
-function report(agent: string, type: string, rejected: string | null = null): TeamEvent {
-  const role = agent.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: at(), agent, role, type } as never,
-    rejected: rejected as never
-  }
-}
-
-function done(step: string, outcome: string): TeamEvent {
-  return {
-    kind: 'app',
-    line: { time: at(), by: 'app', type: 'request-done', request: 'r', step, outcome } as never
-  }
-}
+const report = (agent: string, type: string, rejected: RejectReason | null = null): TeamEvent =>
+  agentEvent(at(), agent, type, {}, rejected)
+const done = (step: string, outcome: string): TeamEvent =>
+  appEvent(at(), 'request-done', { request: 'r', step, outcome })
 
 describe('beforeStep (#211)', () => {
   it('is deciding until the app has carried out a request about the before step', () => {
     clock = 0
     expect(beforeStep([])).toBe('deciding')
     expect(beforeStep([report('taskmaster-1', 'needs-you')])).toBe('deciding')
-    const refused: TeamEvent = {
-      kind: 'app',
-      line: { time: at(), by: 'app', type: 'request-refused', request: 'r', reason: 'No.' } as never
-    }
+    const refused: TeamEvent = appEvent(at(), 'request-refused', { request: 'r', reason: 'No.' })
     expect(beforeStep([refused])).toBe('deciding')
     // A start of a step other than before or build settles nothing.
     expect(beforeStep([done('review', 'started')])).toBe('deciding')
@@ -138,10 +125,7 @@ describe('decideSilentLead (#212)', () => {
     clock = 0
     expect(silent({ events: [done('before', 'skipped')] })).toBeNull()
     expect(silent({ events: [done('before', 'started')] })).toBeNull()
-    const refused: TeamEvent = {
-      kind: 'app',
-      line: { time: at(), by: 'app', type: 'request-refused', request: 'r', reason: 'No.' } as never
-    }
+    const refused: TeamEvent = appEvent(at(), 'request-refused', { request: 'r', reason: 'No.' })
     expect(silent({ events: [report('taskmaster-1', 'request'), refused] })).toEqual({
       kind: 'lead-silent',
       message: MESSAGE

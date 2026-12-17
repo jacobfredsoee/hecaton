@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TeamEvent } from '../events/log'
+import { agentEvent, appEvent } from '../../../test/helpers/events'
+import type { RejectReason, TeamEvent } from '../events/log'
 import { UNLISTED_GRACE_MS } from './describe'
 import { SILENT_AFTER_MS } from './lead'
 import { questionLabel, teamQuestions, type QuestionAgent, type QuestionsInput } from './questions'
@@ -11,23 +12,14 @@ function at(): string {
   return new Date(T0 + clock * 1000).toISOString()
 }
 
-function report(
+const report = (
   agent: string,
   type: string,
   fields: Record<string, unknown> = {},
-  rejected: string | null = null
-): TeamEvent {
-  const role = agent.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: at(), agent, role, type, ...fields } as never,
-    rejected: rejected as never
-  }
-}
-
-function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
-  return { kind: 'app', line: { time: at(), by: 'app', type, ...fields } as never }
-}
+  rejected: RejectReason | null = null
+): TeamEvent => agentEvent(at(), agent, type, fields, rejected)
+const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
+  appEvent(at(), type, fields)
 
 const idle = { status: 'idle' }
 const busy = { status: 'busy' }
