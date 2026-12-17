@@ -9,7 +9,7 @@ function clock(ms: number): string {
 }
 
 test('shows the session and weekly limits from the status line, once a session has answered', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     // What Claude Code pipes to the status line command after an answer.
     const fiveHourReset = Math.floor((Date.now() + 2 * 60 * 60_000) / 60_000) * 60
@@ -42,7 +42,6 @@ test('shows the session and weekly limits from the status line, once a session h
     expect(settings.statusLine.command).toMatch(/statusline\.cjs'? --dir '?\S*usage'?$/)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

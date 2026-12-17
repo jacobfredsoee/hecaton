@@ -41,7 +41,7 @@ async function selectIssue(page: Page, title: string): Promise<void> {
 
 test('Clarify starts a planner alone on the issue, which asks you, updates the issue, and leaves it to Start', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   script(scenario, [
     {
       role: 'planner',
@@ -141,14 +141,13 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     expect(pairs().map((pair: { status: string }) => pair.status)).toEqual(['done', 'running'])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('Clarify in the issue view is disabled, with why, while a team works on the issue', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -165,13 +164,12 @@ test('Clarify in the issue view is disabled, with why, while a team works on the
     ).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('Start and Clarify sit together at the right of a row with a short title', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -198,7 +196,6 @@ test('Start and Clarify sit together at the right of a row with a short title', 
     expect(after.x + after.width).toBeCloseTo(whole.x + whole.width, 0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

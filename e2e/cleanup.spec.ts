@@ -19,7 +19,7 @@ function run(conclusion: 'success' | 'failure'): FakeRule {
 
 test('cleans up after a merge, lists the pair as done, and marks a failing main red', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -124,7 +124,6 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     )
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

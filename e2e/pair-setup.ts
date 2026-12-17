@@ -18,12 +18,14 @@ const GITHUB = 'https://github.com/fredsoe-io/app.git'
  * A project whose repo names GitHub as its origin but fetches from a local
  * bare repository, so the app runs real git with no network. `titles` gives an
  * issue another title, by its number. `origin` is that bare repository.
+ * `cleanup` removes everything this made: `base` and `scenario`.
  */
 export function setup(titles: Partial<Record<number, string>> = {}): {
   base: { path: string; cleanup(): void }
   work: string
   origin: string
   scenario: FakeScenario
+  cleanup(): void
 } {
   const base = tempFolder('hecaton-pair-')
   const origin = createRepoWithOrigin(base.path)
@@ -43,7 +45,11 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app'], stdout: '[]' }
     ]
   })
-  return { base, work: origin.work, origin: origin.origin, scenario }
+  const cleanup = (): void => {
+    base.cleanup()
+    scenario.cleanup()
+  }
+  return { base, work: origin.work, origin: origin.origin, scenario, cleanup }
 }
 
 /**

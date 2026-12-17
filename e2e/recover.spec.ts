@@ -56,7 +56,7 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
   // purpose: 21 to 27 seconds on CI, and one quit that took 9 seconds went past
   // the default 30 (#92).
   test.setTimeout(60_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   // The restart reuses the data folder, so it is the test's own (#333).
   const data = tempFolder('hecaton-e2e-')
   try {
@@ -83,14 +83,13 @@ test('after a relaunch on the same data, the pair is where it was, with no secon
     expect(scenario.typed().map((typed) => typed.line)).toEqual([VERDICT_LINE])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
     data.cleanup()
   }
 })
 
 test('shows a gone session and a stopped one, and Restart brings each back', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   // The restart reuses the data folder, so it is the test's own (#333).
   const appData = tempFolder('hecaton-e2e-')
   try {
@@ -134,8 +133,7 @@ test('shows a gone session and a stopped one, and Restart brings each back', asy
     )
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
     appData.cleanup()
   }
 })

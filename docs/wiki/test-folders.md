@@ -80,7 +80,9 @@ the teardown names it on a run that already fails.
 **End-to-end tests.** `launchApp` removes the data folder and the fake
 scenario it made itself once its app has closed. A test that restarts the
 app on the same data makes its own data folder and removes it: see "A
-launch" on [[end-to-end-tests]].
+launch" on [[end-to-end-tests]]. The base folder and the scenario that
+`setup()` of `e2e/pair-setup.ts` makes are removed by the one `cleanup()` it
+returns ([[end-to-end-helpers]]).
 
 **Finding the test that leaked.** The teardown names prefixes, not tests. To
 map a leftover to its test, give each test its own prefix for a moment, or

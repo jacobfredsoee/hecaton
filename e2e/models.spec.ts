@@ -5,7 +5,7 @@ import { addProject, barColumn, newChat, setup } from './pair-setup'
 
 // #39: the model an agent runs, and restarting it on another one.
 test('shows the model an agent runs, and restarts it on another once it is no longer busy', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     // What Claude Code pipes to the status line: the fake names the model it was
     // started with, as Claude Code does.
@@ -62,7 +62,6 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     expect(scenario.typed()).toEqual([])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

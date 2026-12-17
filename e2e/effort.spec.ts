@@ -15,7 +15,7 @@ import {
 
 // #103: the effort an agent runs at, and restarting it at another one.
 test('starts a chat at the effort chosen for it, and restarts it at another when idle', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     // What Claude Code pipes to the status line: the fake names the model and
     // the effort it was started with, as Claude Code does.
@@ -89,7 +89,6 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     await settings.getByRole('button', { name: 'Close' }).click()
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

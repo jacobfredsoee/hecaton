@@ -43,7 +43,7 @@ function activeFilter(page: Page) {
 }
 
 test('hides and narrows by label, counts what is shown, clears, and keeps the filter across a restart', async () => {
-  const { base, work, scenario } = labelledSetup()
+  const { work, scenario, cleanup } = labelledSetup()
   // The restart reuses the data folder, so it is the test's own (#333).
   const data = tempFolder('hecaton-e2e-')
   try {
@@ -139,14 +139,13 @@ test('hides and narrows by label, counts what is shown, clears, and keeps the fi
     await expect(item(page, 'Ready', 'Mirror figure')).toBeVisible()
     await second.app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
     data.cleanup()
   }
 })
 
 test('keeps the issue of a running pair listed under a filter that would leave it out', async () => {
-  const { base, work, scenario } = labelledSetup()
+  const { work, scenario, cleanup } = labelledSetup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -163,7 +162,6 @@ test('keeps the issue of a running pair listed under a filter that would leave i
     await expect(activeFilter(page)).toContainText('The filter leaves out 1 issue.')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

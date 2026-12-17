@@ -32,7 +32,7 @@ function logLines(userDataDir: string) {
 const gateList = (page: Page) => page.getByRole('list', { name: 'Merge gates' })
 
 test('has a switch per gate, all on, and with Checks off merges a pull request whose check failed', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -84,13 +84,12 @@ test('has a switch per gate, all on, and with Checks off merges a pull request w
     })
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('with Approved off and auto-merge on, merges a pull request with no verdict', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -142,7 +141,6 @@ test('with Approved off and auto-merge on, merges a pull request with no verdict
     })
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

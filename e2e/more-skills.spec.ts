@@ -36,7 +36,7 @@ function expectSkills(brief: string, skills: string[]): void {
 }
 
 test("ends the worker's brief with the project's more skills, and gives the reviewer none of them", async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -79,7 +79,6 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     expect(reviewer).not.toContain('ui-components-preference')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

@@ -19,7 +19,7 @@ const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
 test('with the reviewer off, the worker alone goes from Start to a merge through the button', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -96,7 +96,6 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
     expect(scenario.sessions().map((session) => session.status)).toEqual([undefined])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

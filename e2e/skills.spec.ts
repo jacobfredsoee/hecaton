@@ -15,7 +15,7 @@ function pluginDir(args: string[] | undefined): string | null {
 
 // #202: the skills that ship with the app, loaded into its sessions with a role only.
 test("starts a pair's agent with the app's skills, a chat without, and gives them again on a model change", async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -67,7 +67,6 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
     expect(pluginDir(restart)).toBe(SKILLS)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

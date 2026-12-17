@@ -17,7 +17,7 @@ const moves = (icon: Locator, animation: string) =>
 
 test('shows a running pair on its project tab while another project is selected', async () => {
   test.setTimeout(120_000)
-  const { base, work, scenario } = setup()
+  const { base, work, scenario, cleanup } = setup()
   try {
     // A second project, "shop", with nothing running in it.
     const shop = createRepo(join(base.path, 'shop'), {
@@ -102,7 +102,6 @@ test('shows a running pair on its project tab while another project is selected'
     await expect.poll(() => record().status, { timeout: 30_000 }).toBe('done')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

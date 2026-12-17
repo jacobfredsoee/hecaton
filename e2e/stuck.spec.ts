@@ -10,7 +10,7 @@ const SLOW = { timeout: 30_000 }
 const SHORT_WAIT = { HECATON_E2E_STUCK_MS: '1500' }
 
 test('a pair whose agents are idle while a gate stays closed is shown as stuck', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pass', main: 'success' }))
     script(scenario, [
@@ -48,13 +48,12 @@ test('a pair whose agents are idle while a gate stays closed is shown as stuck',
     await expect(page.getByLabel('1 need you')).toHaveText('1')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('a failing default branch that holds an approved pair is said once, for the project, with its run', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     scenario.setRules('gh', github({ head: SHA1, checks: 'pass', main: 'failure' }))
     script(scenario, [
@@ -98,7 +97,6 @@ test('a failing default branch that holds an approved pair is said once, for the
     ])
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })

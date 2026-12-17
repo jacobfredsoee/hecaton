@@ -36,7 +36,7 @@ function columnNames(page: Page): Promise<string[]> {
 
 test('lists the Librarian off, puts it in the bar when on, starts it read-only, and puts it in the team at Start', async () => {
   test.setTimeout(90_000)
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -109,13 +109,12 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
     await expect(team.getByRole('button', { name: /^Librarian/ })).toHaveCount(0)
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 test('has a Wiki folder field with its default, refuses a folder outside the repo, and saves an empty one as the default', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -150,14 +149,13 @@ test('has a Wiki folder field with its default, refuses a folder outside the rep
     await expect(again.getByLabel('Wiki folder')).toHaveValue('docs/wiki')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
 
 for (const wiki of [true, false]) {
   test(`gives a worker on an issue ${wiki ? 'the wiki index in its checkout, in a repo with a wiki' : 'no word of a wiki, in a repo with none'}`, async () => {
-    const { base, work, scenario } = setup()
+    const { work, scenario, cleanup } = setup()
     try {
       if (wiki) {
         // The repo's default branch has a wiki, so the team's checkout has it too.
@@ -195,8 +193,7 @@ for (const wiki of [true, false]) {
       }
       await app.close()
     } finally {
-      base.cleanup()
-      scenario.cleanup()
+      cleanup()
     }
   })
 }

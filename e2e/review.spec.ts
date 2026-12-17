@@ -11,7 +11,7 @@ const SLOW = { timeout: 20_000 }
 const SKILLS = resolve(PROJECT_ROOT, 'resources', 'skills')
 
 test('starts the reviewer on the reported pull request and hands off between the two', async () => {
-  const { base, work, scenario } = setup()
+  const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
@@ -80,7 +80,6 @@ test('starts the reviewer on the reported pull request and hands off between the
     await expect(strip.getByRole('list', { name: 'Timeline' })).toContainText('Hand-off delivered')
     await app.close()
   } finally {
-    base.cleanup()
-    scenario.cleanup()
+    cleanup()
   }
 })
