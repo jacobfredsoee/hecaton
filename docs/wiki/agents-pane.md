@@ -41,6 +41,12 @@ a ring while something runs in it (#82). The pane widths are on
   `PairAgentsView`, `DoneEntry` and `agentLine`. `src/shared/agent-types.ts`:
   `AGENT_TYPES`. `src/shared/pairs.ts`: `placeInLine` and `waitsForText`.
   `src/main/index.ts`: `queuedPairs`.
+- `src/main/pairs/service.ts`: `PairService.agentsSource`, a team's facts for
+  the pane and its status file: who approves (`approver()`), whether a role
+  at the before step is on (`beforeStepOn()`) and the question wait
+  (`questionWait()`), each read in one place with the reconciler (#367).
+  `src/main/index.ts`: `agentsSourceOf` hands it to `AgentService` and the
+  `TeamStatusWriter`.
 - `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
   `.agent-badge`, `.agent-model`, `.agent-model-typed`, `.pair-group`,
   `.pair-heading`, `.pair-title` and `.queued-pairs`.

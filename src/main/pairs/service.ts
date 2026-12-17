@@ -24,7 +24,7 @@
 
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
-import { whenToRestart, type ModelRestart } from '../sessions/agents'
+import { whenToRestart, type ModelRestart, type PairAgentsSource } from '../sessions/agents'
 import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
@@ -37,11 +37,17 @@ import type {
   PairDescription,
   PairStuck,
   PairsView,
+  PairView,
   RemoveResult,
   RestartResult,
   StartResult
 } from '../../shared/pairs'
-import type { GateSwitches, ProjectSettings, Repo } from '../../shared/projects'
+import {
+  ALL_GATES_ON,
+  type GateSwitches,
+  type ProjectSettings,
+  type Repo
+} from '../../shared/projects'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import {
@@ -78,6 +84,7 @@ import {
   writeBrief
 } from '../roles/builtin'
 import { questionBrief } from '../roles/bar-brief'
+import type { Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
@@ -346,6 +353,41 @@ export class PairService {
     return {
       projectId,
       pairs: records.map((record) => toPairView(record, places.get(record.id) ?? null))
+    }
+  }
+
+  /**
+   * A team as the agents pane shows it, and as its status file holds it
+   * (#210), from the team's view: its facts the reconciler also reads, as it
+   * reads them now: who approves from the gates as they are (#197), whether the
+   * project has a role at the before step on (#207) and how long the lead
+   * waits on a question (#213).
+   */
+  agentsSource(projectId: string, pair: PairView): PairAgentsSource {
+    const project = this.options.project(projectId)
+    const roles = this.options.roles()
+    const stepOf = (role: string): Step | null =>
+      roles.find((candidate) => candidate.name === role)?.step ?? null
+    return {
+      pairId: pair.id,
+      issueKey: pair.issueKey,
+      clarify: pair.clarify,
+      repo: pair.repo,
+      issueNumber: pair.issueNumber,
+      title: pair.title,
+      branch: pair.branch,
+      status: pair.status,
+      agents: pair.agents.map((agent) => ({ ...agent, step: agentStep(agent, stepOf) })),
+      createdAt: pair.createdAt,
+      endedAt: pair.endedAt,
+      events: this.options.events(projectId, pair.id),
+      maxRounds: project?.settings.maxRounds ?? 3,
+      beforeStepOn: project ? this.beforeStepOn(project.settings) : false,
+      ...this.questionWait(),
+      attention: pair.attention,
+      merge: this.mergeView(projectId, pair.id),
+      autoMerge: pair.autoMerge,
+      approver: this.approver(project?.settings.gates ?? ALL_GATES_ON, pair)
     }
   }
 
@@ -1448,9 +1490,7 @@ export class PairService {
       now,
       beforeStepOn: state.beforeStepOn,
       // The wait for the lead on a question, as the window has it (#213).
-      ...(this.options.stuckAfterMs !== undefined
-        ? { questionWaitMs: this.options.stuckAfterMs }
-        : {})
+      ...this.questionWait()
     })
   }
 
@@ -2423,7 +2463,6 @@ export class PairService {
     branch: string,
     now: number
   ): Promise<TeamState> {
-    const roles = this.options.roles()
     const sessions = this.options.sessions()
     const cached = this.pullRequests.get(record.id)
     return {
@@ -2444,7 +2483,7 @@ export class PairService {
       trialMerge: this.trialMerges.get(`${projectId} ${record.id}`) ?? null,
       issueKey: record.issueKey,
       // As the project has it now: switching it on at the round limit starts the round (#207).
-      beforeStepOn: clarifyRole(roles, project.settings.rolesOn) !== null
+      beforeStepOn: this.beforeStepOn(project.settings)
     }
   }
 
@@ -2475,14 +2514,29 @@ export class PairService {
    * Who approves a pair's pull request (#197): `whoApproves`, from the
    * project's gates and the team's roles as they are now.
    */
-  private approver(gates: GateSwitches, record: PairRecord): Approver {
+  private approver(gates: GateSwitches, team: { agents: { role: string }[] }): Approver {
     return whoApproves({
       approvedGate: gates.approved,
       approvers: teamApprovers(
         this.options.roles(),
-        record.agents.map((agent) => agent.role)
+        team.agents.map((agent) => agent.role)
       )
     })
+  }
+
+  /**
+   * Whether the project has a role at the before step on (#207), as it has it
+   * now: switching it on at the round limit starts the round.
+   */
+  private beforeStepOn(settings: ProjectSettings): boolean {
+    return clarifyRole(this.options.roles(), settings.rolesOn) !== null
+  }
+
+  /** How long the lead may sit idle after a question, when shortened (#213). */
+  private questionWait(): { questionWaitMs?: number } {
+    return this.options.stuckAfterMs !== undefined
+      ? { questionWaitMs: this.options.stuckAfterMs }
+      : {}
   }
 
   /** Merges through the button: fresh gates, then `gh pr merge --match-head-commit`. */

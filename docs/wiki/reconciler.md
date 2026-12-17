@@ -41,6 +41,10 @@ when its planner asks.
   your requests through `decide`; `advance`, a running team's run;
   `advanceClarify` ([[teams]]); `advanceQueue` ([[queue]]); `cleanUp`, step
   7; `PULL_REQUEST_RECHECK_MS`.
+- `src/main/pairs/service.ts`, on `PairService`: `agentsSource`, a team's facts
+  for the agents pane and its status file, reads the rules the reconciler
+  reads through the same private helpers: `approver()`, `beforeStepOn()`
+  (also in `teamState`) and `questionWait()` (also in `describe`).
 - `src/main/pairs/decide.ts`: `decide`, which starts, queues or refuses a
   team, stops one and removes one ([[queue]]).
 - `src/main/pairs/assignment.ts`: `startingRoles`, the roles Start starts.
@@ -169,8 +173,17 @@ status file is written, and the issue list is fetched again ([[merging]]).
 
 ## Decisions
 
-Nothing yet. The numbered decisions behind it are 6, 7, 8 and 19
-([[decisions]]).
+The numbered decisions behind it are 6, 7, 8 and 19 ([[decisions]]).
+
+- 2026-12-17 (#367): the agents pane and the status file get a team's facts
+  from `PairService.agentsSource`, not from a copy in `src/main/index.ts`, so
+  the pane and the reconciler read who approves, the before step and the
+  question wait through one helper each and cannot drift apart. `approver()`
+  takes `{ agents: { role }[] }` so a `PairView` fits as well as a record.
+  `beforeStepOn` and `questionWait` are private methods, since both read
+  `PairService`'s own options. Ruled out: returning a null source from
+  `index.ts` while `services.pairs` is unset (the status writer's type does not
+  allow it, and the case cannot happen); `agentsSourceOf` throws instead.
 
 ## Gotchas
 
@@ -188,3 +201,6 @@ Nothing yet. The numbered decisions behind it are 6, 7, 8 and 19
 - 2026-12-16 (#349): the header comment of `src/main/pairs/decide.ts` points
   only at [[queue]], though `decide` also stops and removes teams, step 1
   on this page.
+- 2026-12-17 (#431): `src/main/pairs/service.ts` looks a role up by name inline
+  in five places (in `agentsSource` and four more), each reading a different
+  field. They are one-line `find`s, left as they are.

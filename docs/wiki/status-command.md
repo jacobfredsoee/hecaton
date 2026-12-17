@@ -1,7 +1,7 @@
 ---
 title: The status command
 summary: The status command, with which an agent of a team reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it, what it holds and when it is written.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -33,7 +33,7 @@ agent commands ([[agent-commands]]).
 - `src/main/events/command.ts`: `teamStatusCommandLine` and
   `teamStatusAllowRule`.
 - `src/main/index.ts`: the one `TeamStatusWriter`, over every team of the
-  project that is not queued, built from `pairSource` and the agents view.
+  project that is not queued, built from `agentsSourceOf`, that is `PairService.agentsSource`, and the agents view.
 - `src/main/pairs/service.ts`: `PairService` calls `writeStatus` where the
   file is due (below).
 - `src/main/platform/paths.ts`: `teamStatusFile(projectId, pairId)`.

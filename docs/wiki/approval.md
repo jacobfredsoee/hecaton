@@ -50,8 +50,9 @@ Says how a team's pull request is approved, and by whom.
   the reviewer's brief with how to post its verdict
   (`resources/roles/reviewer.md`).
 - `src/main/forge/gh.ts`: `listReviews`, the pull request's reviews.
-- `src/main/index.ts`: `pairSource`, the team as the agents pane shows it and
-  its status file holds it, calls `whoApproves` over `teamApprovers`.
+- `src/main/pairs/service.ts`: `PairService.agentsSource`, the team as the
+  agents pane shows it and its status file holds it, reads who approves
+  through `approver()`, which calls `whoApproves` over `teamApprovers`.
 - `src/main/ipc/handlers.ts`: `projects.getSettings` sends `newTeamApprovers`.
   `src/renderer/src/projects/SettingsDialog.tsx` asks `whoApproves` with it to
   offer auto-merge, or to say why not.
@@ -135,7 +136,7 @@ only built-in role whose approval counts ([[teams]]).
 ## Decisions
 
 - 2026-12-15 (#245): one function, `teamApprovers`, counts a running team's
-  approvers. `PairService.approver()`, `pairSource` and `signOff()` call it,
+  approvers. `PairService.approver()` (which `agentsSource` also reads) and `signOff()` call it,
   so a change to how a role's approval is read (#222) is made once. Ruled out:
   the four inline lookups and counts it replaced, which had to change
   together.
