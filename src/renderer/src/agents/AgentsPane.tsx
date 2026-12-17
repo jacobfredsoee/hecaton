@@ -304,9 +304,7 @@ function PairGroup({
           <span className="pair-number">#{pair.issueNumber}</span> {pair.title}
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
-        {pair.status === 'running' && pair.merge?.stuck ? (
-          <span className="pair-stuck">stuck</span>
-        ) : null}
+        {pair.merge?.stuck ? <span className="pair-stuck">stuck</span> : null}
         {pair.status === 'merged' || pair.status === 'done' ? (
           <span className="pair-merged">{pair.status === 'done' ? 'Done' : 'Merged'}</span>
         ) : (

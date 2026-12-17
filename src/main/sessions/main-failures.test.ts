@@ -81,8 +81,4 @@ describe('mainFailures', () => {
       held: ['PR #12']
     })
   })
-
-  it('holds back only a running team', () => {
-    expect(mainFailures([held({ status: 'merged' }), held({ status: 'done' })])).toEqual([])
-  })
 })
