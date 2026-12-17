@@ -144,7 +144,7 @@ helpers, which the unit tests use too, are in `test/helpers/`
 ## Decisions
 
 - 2026-12-17 (#371): `setup()` returns one `cleanup()` that removes the
-  base folder and then the scenario, so the 65 callers in 35 specs write one
+  base folder and then the scenario, so the 60 calls in 35 specs write one
   line in their `finally`, not two, and a new thing `setup` makes is one
   change. `base` stays in the return, since a few specs read `base.path`.
   Ruled out: dropping `base` from the return, which those specs need; and
