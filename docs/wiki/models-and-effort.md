@@ -1,7 +1,7 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -25,7 +25,7 @@ settings for each role are on [[project-settings]].
   `--effort` and `--resume` only when they are given.
 - `src/shared/models.ts`: `MODEL_ALIASES`, `MODEL_NAME`, `ModelAndEffort`,
   `modelLine`, `sameModel` and `pendingLine`. `src/shared/effort.ts`:
-  `EFFORT_LEVELS`, `isEffort` and `effortProblem`.
+  `EFFORT_LEVELS` and `isEffort`.
 - `src/shared/agent-types.ts`: `ROLE_CHOICE_EMPTY`, the note under a role's
   fields in the agent bar.
 - `src/renderer/src/models/`: `ModelInput` (with `modelProblem`),
