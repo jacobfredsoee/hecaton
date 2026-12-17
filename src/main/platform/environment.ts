@@ -6,6 +6,7 @@
 import { homedir, userInfo } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { CommandError, runWithEnvironment } from './exec'
+import { errorMessage } from '../../shared/errors'
 
 export interface ResolvedEnvironment {
   env: NodeJS.ProcessEnv
@@ -90,7 +91,7 @@ export async function resolveLoginEnvironment(
       if (env) return { env, source: 'login-shell', shell }
     }
     // Only the message: the error's stdout may hold the full environment, tokens included.
-    return fallback(error instanceof Error ? error.message : String(error))
+    return fallback(errorMessage(error))
   }
 }
 

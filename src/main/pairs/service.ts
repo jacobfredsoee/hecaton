@@ -48,6 +48,7 @@ import {
   type ProjectSettings,
   type Repo
 } from '../../shared/projects'
+import { errorMessage } from '../../shared/errors'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import {
@@ -510,7 +511,7 @@ export class PairService {
               store
             ).catch((error: unknown) => ({
               restarted: false as const,
-              reason: error instanceof Error ? error.message : String(error)
+              reason: errorMessage(error)
             }))
           : { restarted: false, reason: 'No such project.' }
       )
@@ -522,7 +523,7 @@ export class PairService {
           ? await this.restartAgentOnModel(projectId, project, request, store).catch(
               (error: unknown) => ({
                 result: 'refused' as const,
-                reason: error instanceof Error ? error.message : String(error)
+                reason: errorMessage(error)
               })
             )
           : { result: 'refused', reason: 'No such project.' }
@@ -543,7 +544,7 @@ export class PairService {
           ? await this.mergePair(projectId, project, request.pairId, store, 'button').catch(
               (error: unknown) => ({
                 merged: false as const,
-                reason: error instanceof Error ? error.message : String(error)
+                reason: errorMessage(error)
               })
             )
           : { merged: false, reason: 'No such project.' }
@@ -1002,7 +1003,7 @@ export class PairService {
       await save({ status: 'running' })
       return { started: true, pairId }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       if (slot) await slots.free(slot, repo).catch(() => {})
       await save({ status: 'failed', error: reason, endedAt: now() })
       return { started: false, reason }
@@ -1099,7 +1100,7 @@ export class PairService {
       await save({ agents: [agent], status: 'running' })
       return { started: true, pairId, sessionId: agent.sessionId }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       await save({ status: 'failed', error: reason, endedAt: now() })
       return { started: false, reason }
     }
@@ -1202,7 +1203,7 @@ export class PairService {
       const result = await this.options
         .trialMerge(record.repo.path, record.repo.defaultBranch, head.sha)
         .catch((error: unknown) => ({
-          error: error instanceof Error ? error.message : String(error)
+          error: errorMessage(error)
         }))
       this.trialMerges.set(key, { sha: head.sha, ...result })
       state = { ...state, trialMerge: this.trialMerges.get(key) ?? null }
@@ -1554,7 +1555,7 @@ export class PairService {
       } else {
         result = await this.carryOutRequest(projectId, project, record, store, answer, path).catch(
           (error: unknown) => {
-            const why = error instanceof Error ? error.message : String(error)
+            const why = errorMessage(error)
             return {
               refused:
                 answer.type === 'answer'
@@ -2057,7 +2058,7 @@ export class PairService {
       this.startFailedAt.set(key, now)
       return {
         kind: 'start-failed',
-        message: `Could not start the ${what}: ${error instanceof Error ? error.message : String(error)}. Trying again in a minute.`
+        message: `Could not start the ${what}: ${errorMessage(error)}. Trying again in a minute.`
       }
     }
   }
@@ -2585,9 +2586,7 @@ export class PairService {
     } catch (error) {
       merging(false)
       // The head moved since the gates were checked, or gh failed: nothing changes.
-      return refuse(
-        `GitHub did not merge PR #${reported}: ${error instanceof Error ? error.message : String(error)}`
-      )
+      return refuse(`GitHub did not merge PR #${reported}: ${errorMessage(error)}`)
     }
     await appendAppEvent(this.options.paths.eventLog(projectId, record.id), 'merged', {
       pr: reported,
@@ -2675,7 +2674,7 @@ export class PairService {
         }
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       const attention: PairAttention = {
         kind: 'cleanup-failed',
         message: `Cleaning up after the merge failed: ${message} Fix it, and the app tries again.`
@@ -2946,7 +2945,7 @@ export class PairService {
     for (const agent of record.agents) {
       if (!agent.sessionId) continue
       await this.options.runner.stop(agent.sessionId).catch((error: unknown) => {
-        problems.push(`${agent.id}: ${error instanceof Error ? error.message : String(error)}`)
+        problems.push(`${agent.id}: ${errorMessage(error)}`)
       })
     }
     if (record.slot) {

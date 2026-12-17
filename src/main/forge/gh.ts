@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { z } from 'zod'
 import type { MergeMethod } from '../../shared/projects'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
+import { errorMessage } from '../../shared/errors'
 import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
 import {
   ForgeError,
@@ -347,7 +348,7 @@ export function mapIssue(issue: z.infer<typeof issuesSchema>[number]): ForgeIssu
 /** Turns a failed `gh` run into a ForgeError with a kind the window can explain. */
 export function toForgeError(error: unknown): ForgeError {
   if (!(error instanceof CommandError)) {
-    return new ForgeError('unknown', error instanceof Error ? error.message : String(error))
+    return new ForgeError('unknown', errorMessage(error))
   }
   if (error.kind === 'not-found') {
     return new ForgeError('not-installed', 'The GitHub CLI gh is not installed or not on the PATH.')

@@ -4,6 +4,7 @@ import { lstat, readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { CommandError, run } from '../platform/exec'
 import type { Repo, UnusableRepo } from '../../shared/projects'
+import { errorMessage } from '../../shared/errors'
 import { parseGitHubRemote } from './remote'
 
 export type { Repo, UnusableRepo }
@@ -65,7 +66,7 @@ async function readRepoSafely(path: string): Promise<Repo | UnusableRepo> {
   try {
     return await readRepo(path)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     return { path, folder: basename(path), reason: firstLine(message) }
   }
 }

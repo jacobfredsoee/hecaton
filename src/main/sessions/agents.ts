@@ -20,6 +20,7 @@ import { roleEmblem, type AgentEmblem } from '../../shared/emblems'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
 import { roleSetting } from '../../shared/projects'
+import { errorMessage } from '../../shared/errors'
 import type { TeamEvent } from '../events/log'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir } from '../platform/files'
@@ -347,7 +348,9 @@ export class AgentService {
       },
       onListed: () => this.listed(),
       onError: (error) =>
-        this.fail(this.selected, `Could not list sessions: ${message(error)}`, { listing: true })
+        this.fail(this.selected, `Could not list sessions: ${errorMessage(error)}`, {
+          listing: true
+        })
     })
   }
 
@@ -813,7 +816,7 @@ export class AgentService {
       try {
         sessions = await this.options.runner.list()
       } catch (error) {
-        this.fail(projectId, `The talk could not start: ${message(error)}`)
+        this.fail(projectId, `The talk could not start: ${errorMessage(error)}`)
         throw error
       }
       // Only a session whose name is a talk's is one (docs/wiki/session-names.md).
@@ -897,7 +900,7 @@ export class AgentService {
         this.emit(projectId)
         return { sessionId: null, trustTerminalId: terminalId }
       }
-      this.fail(projectId, `The ${waiting.what} could not start: ${message(error)}`)
+      this.fail(projectId, `The ${waiting.what} could not start: ${errorMessage(error)}`)
       throw error
     }
   }
@@ -1057,7 +1060,7 @@ export class AgentService {
       await this.poller.poll()
       return 'restarted'
     } catch (error) {
-      this.fail(projectId, `Could not restart on ${what}: ${message(error)}`)
+      this.fail(projectId, `Could not restart on ${what}: ${errorMessage(error)}`)
       throw error
     }
   }
@@ -1204,7 +1207,7 @@ export class AgentService {
         const times = stopTimes(known, before, this.ownSessions(projectId, sessions), at)
         if (sameStopTimes(known, times)) return false
         store.setStopTimes(projectId, times).catch((error: unknown) => {
-          console.warn(`Could not keep when agents stopped: ${message(error)}`)
+          console.warn(`Could not keep when agents stopped: ${errorMessage(error)}`)
         })
         return true
       }
@@ -1553,10 +1556,6 @@ async function fileExists(path: string): Promise<boolean> {
 
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 function delay(ms: number): Promise<void> {

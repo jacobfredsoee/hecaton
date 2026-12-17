@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { commandEnvironment } from './environment'
+import { errorMessage } from '../../shared/errors'
 
 export interface RunOptions {
   /** Working folder. Defaults to the app's own. */
@@ -88,7 +89,7 @@ export function runWithEnvironment(
     } catch (error) {
       // Some failures, such as arguments that are too long (E2BIG), are thrown
       // instead of emitted.
-      const reason = error instanceof Error ? error.message : String(error)
+      const reason = errorMessage(error)
       reject(
         new CommandError('failed-to-start', command, args, `${command} could not start: ${reason}`)
       )
