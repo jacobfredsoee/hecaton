@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -37,7 +37,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   script,
   `requests`, which reads what each request printed, and `typedByRole`,
   which reads what the app typed into each role: they are on
-  [[fake-agents]].
+  [[fake-agents]]. And `REPORT`, the built report command, and `firstTeam`,
+  which reads the selected project's id and its first team's record and
+  reports as one of its agents: they are on [[first-team]] (#356).
 - `e2e/colours.ts`: the window's colours as tests read them (`variable`,
   `computedColour`), and View > Appearance as tests choose it
   (`chooseInMenu`).
@@ -68,6 +70,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   and `typedByRole` would give its `...-chat-<n>` the role `<n>`, so
   `e2e/chat-name.spec.ts` reads the chat's name from the window and the
   app's data.
+- **A spec that acts as an agent of a team, or reads the app's data**, such
+  as the project's id or the team's record, does it with `firstTeam` and
+  declares no `REPORT` of its own ([[first-team]]).
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -77,9 +82,11 @@ helpers, which the unit tests use too, are in `test/helpers/`
   which made four readers of the requests the fake agents ran one
   `requests`, #339, which made six writers of the fake `claude`'s script
   one `script`, #344, which made twenty-one openers of the settings one
-  `openSettings` and three copies of `autoMergeByDefault` one, and #352,
+  `openSettings` and three copies of `autoMergeByDefault` one, #352,
   which made nineteen savers of the settings one `saveSettings` and seven
-  stubs of the folder dialog calls of `addProject`.
+  stubs of the folder dialog calls of `addProject`, and #356, which made
+  about twenty readers of the first team and reporters as its agents one
+  `firstTeam`.
 
 ## Decisions
 
@@ -114,6 +121,8 @@ helpers, which the unit tests use too, are in `test/helpers/`
 ## Known debt
 
 - The copies of the fake agents' helpers in specs are on [[fake-agents]].
+- The paths of the data folder still built in specs (#413) are on
+  [[first-team]].
 - The debt of the settings helpers is on [[end-to-end-settings-helpers]].
 - 2026-12-17 (#416): two stubs of `dialog.showOpenDialog` are left in
   `e2e/`: `addProject` in `e2e/pair-setup.ts` picks a folder, and
