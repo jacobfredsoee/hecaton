@@ -90,10 +90,11 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
   them with `scenario.rules(program)` and passes them after its new ones
   to `setRules`: the first rule that matches wins ([[testing]]). It
   returns `[]` before any rules were set.
-- A test reaches the fakes' state only through `FakeScenario`. It names no
-  file of the fake, such as `<program>.json` (#358), `calls.jsonl`,
-  `claude-typed.jsonl` or `claude-statusline.json` (#368), and does not
-  write the `run` wrapper itself. `scenario.run` is a function over the
+- A test reaches the fakes' state through `FakeScenario`. Since #358 and
+  #368 it names none of `<program>.json`, `calls.jsonl`,
+  `claude-typed.jsonl` or `claude-statusline.json`, and does not write the
+  `run` wrapper itself. Other files of the fake are still named in
+  `e2e/fix-setup.ts`, a shared helper, and in one test (see Known debt). `scenario.run` is a function over the
   scenario's own `env`, so `new GhCliForge(scenario.run)` works unbound.
   `scenario.starts()` is the arguments of each `claude --bg` call, in
   order, and `flagValue(start, '--model')` reads a flag from one. A test
@@ -141,6 +142,9 @@ end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Known debt
 
+- 2026-12-17 (#433): `seed` in `e2e/agents-scroll.spec.ts` writes
+  `claude-sessions.json` itself, the one test that names a fake's file.
+  `FakeScenario` has no member that seeds sessions.
 - 2026-12-17 (#417, #433): `rules()` and `briefs()` on `FakeScenario` in
   `test/helpers/fakes.ts` take any error reading their file as "nothing
   yet", not only a missing file. `readSessions` and `jsonLines` in the same
