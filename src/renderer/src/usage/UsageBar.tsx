@@ -9,7 +9,6 @@ function describe(window: UsageWindowView): string {
 }
 
 function UsageMeter({ window }: { window: UsageWindowView }): JSX.Element {
-  const short = window.label === 'Current session' ? 'Session' : 'Week'
   return (
     <div
       className="usage-meter"
@@ -20,7 +19,7 @@ function UsageMeter({ window }: { window: UsageWindowView }): JSX.Element {
       aria-valuenow={window.percent ?? undefined}
       title={describe(window)}
     >
-      <span className="usage-label">{short}</span>
+      <span className="usage-label">{window.short}</span>
       <span className="usage-track">
         {window.percent !== null ? (
           <span className="usage-fill" style={{ width: `${window.percent}%` }} />

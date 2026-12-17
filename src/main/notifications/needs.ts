@@ -3,6 +3,7 @@
 
 import { capitalized, type AgentsView, type PairAgentsView } from '../../shared/agents'
 import type { NeedItem } from '../../shared/notifications'
+import { mainFailures } from '../sessions/main-failures'
 
 export interface ProjectNeedsSource {
   projectId: string
@@ -24,9 +25,6 @@ function workSession(pair: PairAgentsView): string | null {
 export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
   const items: NeedItem[] = []
   for (const { projectId, projectName, view } of projects) {
-    // A failing default branch is one item per failed run, for the whole
-    // project, however many pairs it holds back (#88).
-    const mainFailures = new Map<string, { repo: string; reason: string; held: string[] }>()
     // Your own chats: only a permission prompt needs you.
     for (const agent of view.agents) {
       if (agent.badge !== 'permission prompt') continue
@@ -195,14 +193,8 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
 
       // Stuck: a gate holds it back and nobody acts on it (#88).
       const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
-      if (stuck?.gate === 'main-healthy') {
-        const key = `${projectId} main-failed ${pair.repo} ${stuck.link ?? ''}`
-        const failure = mainFailures.get(key) ?? { repo: pair.repo, reason: stuck.reason, held: [] }
-        failure.held.push(
-          pair.merge?.pullRequest ? `PR #${pair.merge.pullRequest.number}` : `#${pair.issueNumber}`
-        )
-        mainFailures.set(key, failure)
-      } else if (stuck) {
+      // A failing default branch is one item per failed run, below.
+      if (stuck && stuck.gate !== 'main-healthy') {
         add({
           key: `${projectId} ${pair.pairId} stuck ${stuck.gate}`,
           kind: 'stuck',
@@ -227,9 +219,11 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       })
     }
 
-    for (const [key, { repo, reason, held }] of mainFailures) {
+    // One item per failed run, for the whole project, however many pairs it
+    // holds back (#88).
+    for (const { key, repo, reason, held } of mainFailures(view.pairs)) {
       items.push({
-        key,
+        key: `${projectId} main-failed ${key}`,
         projectId,
         kind: 'main-failed',
         sessionId: null,

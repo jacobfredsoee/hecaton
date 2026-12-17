@@ -33,7 +33,8 @@ function pair(
         modelLine: null,
         asked: { model: null, effort: null },
         pendingChange: null,
-        canChangeModel: true
+        canChangeModel: true,
+        canRestart: false
       },
       {
         sessionId: 'r1',
@@ -49,7 +50,8 @@ function pair(
         modelLine: null,
         asked: { model: null, effort: null },
         pendingChange: null,
-        canChangeModel: true
+        canChangeModel: true,
+        canRestart: false
       }
     ],
     description: pairDescription({
@@ -71,6 +73,7 @@ function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): Agent
     agents,
     stoppedAgents: [],
     pairs,
+    mainFailures: [],
     done: [],
     queued: [],
     trust: null,
@@ -560,7 +563,8 @@ describe('listNeeds', () => {
       modelLine: null,
       asked: { model: null, effort: null },
       pendingChange: null,
-      canChangeModel: true
+      canChangeModel: true,
+      canRestart: false
     })
     expect(
       listNeeds(project(view([], [chat('c1', 'permission prompt'), chat('c2', 'working')])))

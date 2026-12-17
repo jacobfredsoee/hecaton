@@ -539,6 +539,81 @@ describe('AgentService', () => {
     service.stop()
   })
 
+  it('offers Restart on the agent of a running team whose session is stopped, and on no other', async () => {
+    const { runner, service } = setup({ pairAgents: () => [source] })
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1', status: null, state: 'done' })
+    runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer-1' })
+    const agent = (id: string, sessionId: string) => ({
+      id,
+      role: id.split('-')[0] ?? '',
+      sessionId,
+      startedAt: 1,
+      step: id.startsWith('reviewer') ? ('review' as const) : ('build' as const),
+      model: null,
+      effort: null
+    })
+    const source = pairSource({
+      agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')]
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const restartable = () =>
+      service.view('app').pairs[0]?.agents.map(({ agentId, canRestart }) => [agentId, canRestart])
+    expect(restartable()).toEqual([
+      ['worker-1', true],
+      ['reviewer-1', false]
+    ])
+    // A team that is not running is not restarted from its rows.
+    source.status = 'done'
+    expect(restartable()).toEqual([
+      ['worker-1', false],
+      ['reviewer-1', false]
+    ])
+    service.stop()
+  })
+
+  it('names the teams under Done, so that the rest are the running ones, and the failing default branch once', async () => {
+    const stuck = {
+      gate: 'main-healthy' as const,
+      label: 'Main healthy',
+      reason: 'The latest run on main failed.',
+      since: 0,
+      link: 'https://github.com/o/app/actions/runs/42'
+    }
+    const merge = (number: number): PairAgentsSource['merge'] => ({
+      pullRequest: {
+        number,
+        url: `https://github.com/o/app/pull/${number}`,
+        conflicts: 'none'
+      },
+      gates: [],
+      stuck
+    })
+    const sources = [
+      pairSource({ pairId: 'pair-1', issueNumber: 3, merge: merge(12) }),
+      pairSource({ pairId: 'pair-2', issueNumber: 4, status: 'merged' }),
+      pairSource({ pairId: 'pair-3', issueNumber: 5, status: 'done', merge: merge(14) }),
+      pairSource({ pairId: 'pair-4', issueNumber: 6, merge: merge(15) })
+    ]
+    const { service } = setup({ pairAgents: () => sources })
+    await service.selectProject('app')
+    await service.refresh()
+    const view = service.view('app')
+    expect(view.pairs.map((pair) => pair.pairId)).toEqual(['pair-1', 'pair-2', 'pair-3', 'pair-4'])
+    expect(view.done).toEqual([{ kind: 'pair', pairId: 'pair-3' }])
+    // Only the running teams are held back by the failing branch.
+    expect(view.mainFailures).toEqual([
+      {
+        key: `o/app ${stuck.link}`,
+        repo: 'o/app',
+        reason: stuck.reason,
+        link: stuck.link,
+        held: ['PR #12', 'PR #15']
+      }
+    ])
+    service.stop()
+  })
+
   it('lists a team led by a taskmaster with it first, its emblem and its badge, the others in the order of the path (#211)', async () => {
     const { runner, service } = setup({ pairAgents: () => [source] })
     const steps = {
@@ -641,7 +716,7 @@ describe('AgentService', () => {
       expect(onChange.mock.calls.length).toBeGreaterThan(sent)
       expect(onChange.mock.lastCall?.[0].pairs[0]).toMatchObject({
         description: { phase: 'session gone' },
-        agents: [{ badge: 'session gone', stopped: false }]
+        agents: [{ badge: 'session gone', stopped: false, canRestart: true }]
       })
       service.stop()
     } finally {

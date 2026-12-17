@@ -30,6 +30,7 @@ describe('usageView', () => {
       windows: [
         {
           label: 'Current session',
+          short: 'Session',
           state: 'ok',
           percent: 70,
           resets: 'resets at 19:00',
@@ -37,6 +38,7 @@ describe('usageView', () => {
         },
         {
           label: 'This week',
+          short: 'Week',
           state: 'ok',
           percent: 29,
           resets: 'resets Monday 12:00',
@@ -61,6 +63,7 @@ describe('usageView', () => {
     const passed = snapshot({ fiveHour: { usedPercentage: 95, resetsAt: seconds(NOW - 1000) } })
     expect(usageView(passed, NOW).windows[0]).toEqual({
       label: 'Current session',
+      short: 'Session',
       state: 'reset',
       percent: null,
       resets: null,
@@ -71,6 +74,7 @@ describe('usageView', () => {
   it('shows a window missing from the data as missing', () => {
     expect(usageView(snapshot({ sevenDay: null }), NOW).windows[1]).toEqual({
       label: 'This week',
+      short: 'Week',
       state: 'missing',
       percent: null,
       resets: null,

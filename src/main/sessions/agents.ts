@@ -37,6 +37,7 @@ import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
+import { mainFailures } from './main-failures'
 import { SessionPoller } from './poller'
 import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName } from './talks'
 import {
@@ -548,6 +549,8 @@ export class AgentService {
         badge: stopped && restarting ? 'starting' : badgeFor(session),
         terminalId: this.attached.get(session.id) ?? null,
         stopped: stopped && !restarting,
+        // Only an agent of a running team is restarted from its row (docs/wiki/stuck.md).
+        canRestart: false,
         agentType,
         emblem,
         ...this.modelView(session, asked),
@@ -580,6 +583,7 @@ export class AgentService {
       agents,
       stoppedAgents,
       pairs,
+      mainFailures: mainFailures(pairs),
       done: doneOrder(done),
       queued: this.options.queuedPairs?.(projectId) ?? [],
       trust,
@@ -1362,6 +1366,8 @@ export class AgentService {
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
         const label = capitalized(agent.role)
+        const badge = described?.label ?? 'starting'
+        const stopped = session?.status === null
         return [
           {
             sessionId: agent.sessionId,
@@ -1370,12 +1376,14 @@ export class AgentService {
             name: session?.name ?? agent.id,
             label,
             canRename: false,
-            badge: described?.label ?? 'starting',
+            badge,
             // Its name is its role already (#174).
             agentType: null,
             emblem: roleEmblem({ name: agent.role, title: label, builtIn: builtIn(agent.role) }),
             terminalId: this.attached.get(agent.sessionId) ?? null,
-            stopped: session?.status === null,
+            stopped,
+            // What `restartAgent` offers: a stopped or gone session of a running team.
+            canRestart: pair.status === 'running' && (stopped || badge === 'session gone'),
             ...this.modelView(session ?? { id: agent.sessionId, sessionId: '' }, {
               model: agent.model,
               effort: agent.effort

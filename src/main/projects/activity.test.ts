@@ -39,7 +39,8 @@ function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {
     modelLine: null,
     asked: { model: null, effort: null },
     pendingChange: null,
-    canChangeModel: true
+    canChangeModel: true,
+    canRestart: false
   }
 }
 
@@ -49,6 +50,7 @@ function view(pairs: PairAgentsView[], agents: AgentView[] = []): AgentsView {
     agents,
     stoppedAgents: [],
     pairs,
+    mainFailures: [],
     done: [],
     queued: [],
     trust: null,

@@ -7,6 +7,7 @@ import {
   trustStartLabel,
   type AgentsView,
   type AgentView,
+  type MainFailureView,
   type PairAgentsView,
   type QueuedPairView
 } from '../../../shared/agents'
@@ -56,6 +57,10 @@ export function AgentsPane({
   starter
 }: AgentsPaneProps): JSX.Element {
   const { error } = starter
+  // The teams under Done, as the main process names them: the rest run.
+  const donePairs = new Set(
+    view?.done.flatMap((entry) => (entry.kind === 'pair' ? [entry.pairId] : [])) ?? []
+  )
 
   return (
     <section id="pane-agents" className="pane pane-agents" aria-labelledby="agents-heading">
@@ -77,7 +82,7 @@ export function AgentsPane({
           {error ?? view?.error}
         </p>
       ) : null}
-      {view ? <MainFailures pairs={view.pairs} /> : null}
+      {view ? <MainFailures failures={view.mainFailures} /> : null}
       {view &&
       view.agents.length === 0 &&
       view.done.length === 0 &&
@@ -116,7 +121,7 @@ export function AgentsPane({
           ))}
         </ul>
         {view?.pairs
-          .filter((pair) => pair.status !== 'done')
+          .filter((pair) => !donePairs.has(pair.pairId))
           .map((pair) => (
             <PairGroup
               key={pair.pairId}
@@ -230,33 +235,15 @@ function DoneGroup({
 
 /**
  * A failing default branch that holds pairs back (#88), said once for the
- * project per failed run: no agent in a team can fix it.
+ * project per failed run: no agent in a team can fix it. The main process
+ * groups them.
  */
-function MainFailures({ pairs }: { pairs: PairAgentsView[] }): JSX.Element | null {
-  const failures = new Map<
-    string,
-    { repo: string; reason: string; link?: string; held: string[] }
-  >()
-  for (const pair of pairs) {
-    const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
-    if (stuck?.gate !== 'main-healthy') continue
-    const key = `${pair.repo} ${stuck.link ?? ''}`
-    const failure = failures.get(key) ?? {
-      repo: pair.repo,
-      reason: stuck.reason,
-      ...(stuck.link ? { link: stuck.link } : {}),
-      held: []
-    }
-    failure.held.push(
-      pair.merge?.pullRequest ? `PR #${pair.merge.pullRequest.number}` : `#${pair.issueNumber}`
-    )
-    failures.set(key, failure)
-  }
-  if (failures.size === 0) return null
+function MainFailures({ failures }: { failures: MainFailureView[] }): JSX.Element | null {
+  if (failures.length === 0) return null
   return (
     <>
-      {[...failures].map(([key, failure]) => (
-        <p key={key} className="agents-error" role="alert">
+      {failures.map((failure) => (
+        <p key={failure.key} className="agents-error" role="alert">
           {failure.repo}: {failure.reason} It holds back {failure.held.join(', ')}, and no agent in
           a team can fix it.
           {failure.link ? (
@@ -378,9 +365,7 @@ function PairGroup({
                 {agent.badge}
               </span>
             </button>
-            {pair.status === 'running' &&
-            agent.agentId &&
-            (agent.stopped || agent.badge === 'session gone') ? (
+            {agent.canRestart && agent.agentId ? (
               <button
                 type="button"
                 className="agent-restart"
