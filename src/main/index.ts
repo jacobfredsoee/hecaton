@@ -1,10 +1,8 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { whoApproves } from '../shared/approval'
 import type { IssueRow } from '../shared/issues'
 import type { PairView } from '../shared/pairs'
-import { ALL_GATES_ON } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
 import { trialMerge } from './checkouts/trial-merge'
 import {
@@ -25,8 +23,8 @@ import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { TeamStatusWriter } from './pairs/team-status'
-import { clarifyRole, teamApprovers } from './pairs/assignment'
-import { agentStep, isActive } from './pairs/record'
+import { clarifyRole } from './pairs/assignment'
+import { isActive } from './pairs/record'
 import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
 import type { Step } from './roles/format'
@@ -290,6 +288,13 @@ void app.whenReady().then(async () => {
   const pairsOf = (projectId: string) =>
     [...(services.pairs?.view(projectId).pairs ?? [])].sort((a, b) => a.createdAt - b.createdAt)
 
+  // A team as the agents pane shows it, and as its status file holds it (#210):
+  // PairService puts its facts together. A pair is listed only once it exists.
+  const agentsSourceOf = (projectId: string, pair: PairView): PairAgentsSource => {
+    if (!services.pairs) throw new Error('Teams are not ready yet.')
+    return services.pairs.agentsSource(projectId, pair)
+  }
+
   const issues = new IssueListService({
     forge,
     project: (projectId) => {
@@ -338,39 +343,6 @@ void app.whenReady().then(async () => {
       ? Number(process.env['HECATON_E2E_STUCK_MS'])
       : undefined
 
-  // A team as the agents pane shows it, and as its status file holds it (#210).
-  const pairSource = (projectId: string, pair: PairView): PairAgentsSource => ({
-    pairId: pair.id,
-    issueKey: pair.issueKey,
-    clarify: pair.clarify,
-    repo: pair.repo,
-    issueNumber: pair.issueNumber,
-    title: pair.title,
-    branch: pair.branch,
-    status: pair.status,
-    agents: pair.agents.map((agent) => ({ ...agent, step: agentStep(agent, step) })),
-    createdAt: pair.createdAt,
-    endedAt: pair.endedAt,
-    events: follower.events(projectId, pair.id),
-    maxRounds: findProject(projectId)?.settings.maxRounds ?? 3,
-    // As the project has it now, like the reconciler (#207).
-    beforeStepOn:
-      clarifyRole(roleLibrary.roles.roles, findProject(projectId)?.settings.rolesOn ?? {}) !== null,
-    // The same wait for the lead on a question as the reconciler's (#213).
-    ...(stuckAfterMs !== undefined ? { questionWaitMs: stuckAfterMs } : {}),
-    attention: pair.attention,
-    merge: services.pairs?.mergeView(projectId, pair.id) ?? null,
-    autoMerge: pair.autoMerge,
-    // From the settings as they are now, like the gates (#197).
-    approver: whoApproves({
-      approvedGate: (findProject(projectId)?.settings.gates ?? ALL_GATES_ON).approved,
-      approvers: teamApprovers(
-        roleLibrary.roles.roles,
-        pair.agents.map((agent) => agent.role)
-      )
-    })
-  })
-
   const agentService = new AgentService({
     runner,
     terminals,
@@ -404,7 +376,7 @@ void app.whenReady().then(async () => {
       pairsOf(projectId)
         // A merged pair stays in view until it is cleaned up; then it is listed under Done.
         .filter((pair) => isActive(pair) || pair.status === 'merged' || pair.status === 'done')
-        .map((pair) => pairSource(projectId, pair)),
+        .map((pair) => agentsSourceOf(projectId, pair)),
     // Those waiting their turn, in line (#100), then those waiting for their
     // blockers (#117), then those that left the queue without starting.
     queuedPairs: (projectId) =>
@@ -438,7 +410,7 @@ void app.whenReady().then(async () => {
           pairId: pair.id,
           status: pair.status,
           source: () => {
-            const source = pairSource(projectId, pair)
+            const source = agentsSourceOf(projectId, pair)
             return {
               view: agentService.teamView(source),
               steps: Object.fromEntries(source.agents.map((agent) => [agent.id, agent.step]))

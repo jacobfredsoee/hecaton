@@ -3954,6 +3954,64 @@ describe('PairService: requests (#208)', () => {
   })
 })
 
+describe("PairService.agentsSource: a team's facts for the agents pane (#367)", () => {
+  /** The team's view, as the window gets it, and its source as the pane and the status file get it. */
+  async function source() {
+    const [pair] = service.view('p').pairs
+    if (!pair) throw new Error('No team.')
+    return service.agentsSource('p', pair)
+  }
+
+  it('says who approves from the gates and the team as they are now, like the merge gates (#197)', async () => {
+    await service.start('p', 'o/app#3')
+    // The reviewer is in the team, and its approval counts.
+    expect((await source()).approver).toBe('team')
+
+    settings.gates = { ...settings.gates, approved: false }
+    expect((await source()).approver).toBe('nobody')
+
+    // The gate on again, and no role of the team gives approvals: your click is it.
+    settings.gates = { ...settings.gates, approved: true }
+    roles = roles.map((role) => ({ ...role, approvalCounts: false }))
+    expect((await source()).approver).toBe('you')
+  })
+
+  it('says whether the project has a role at the before step on now, like a run of the reconciler (#207)', async () => {
+    await service.start('p', 'o/app#3')
+    expect((await source()).beforeStepOn).toBe(false)
+
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
+    expect((await source()).beforeStepOn).toBe(true)
+  })
+
+  it('gives the question wait the app is started with, and none when it keeps the default (#213)', async () => {
+    await service.start('p', 'o/app#3')
+    expect(await source()).not.toHaveProperty('questionWaitMs')
+
+    serviceOptions.stuckAfterMs = 60_000
+    service = new PairService(serviceOptions)
+    await service.records('p')
+    expect((await source()).questionWaitMs).toBe(60_000)
+  })
+
+  it('gives the rest of what the pane shows: the team, its agents with their steps, its log and its limit', async () => {
+    await service.start('p', 'o/app#3')
+    const given = await source()
+    expect(given).toMatchObject({
+      pairId: 'pair-1',
+      issueKey: 'o/app#3',
+      status: 'running',
+      maxRounds: 3,
+      merge: null,
+      autoMerge: false
+    })
+    expect(given.agents.map((agent) => [agent.role, agent.step])).toEqual([
+      ['worker', 'build'],
+      ['reviewer', 'review']
+    ])
+  })
+})
+
 describe("PairService: each team's status file (#210)", () => {
   const STATUS = '/code/hecaton/out/cli/status.cjs'
   /**
