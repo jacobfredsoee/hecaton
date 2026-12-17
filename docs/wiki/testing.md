@@ -72,7 +72,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   includes `e2e/` and `test/` next to the main process, and
   `tsconfig.web.json` all of `src/renderer/src/`, so a test file, a spec and
   a type the specs share, such as a script step's `Step` ([[fake-agents]]),
-  are type-checked as the app's code is.
+  are type-checked as the app's code is. It runs both with
+  `--composite false`, so it passes a window test that imports from
+  `test/helpers/`, which `tsc -p tsconfig.web.json` and an editor refuse: see
+  [[test-helpers]].
 - **The fake programs** read a scenario folder, which `createFakeScenario`
   makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
   what it prints for which arguments, and every call is written down for the
@@ -88,9 +91,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - **The commit of a change to tests alone** has no one rule yet.
   [`CLAUDE.md`](../../CLAUDE.md#conventions) asks only for a scope that names
   the module. The merged ones have the type `test` (#61, #277, #316),
-  `refactor` (#282, #295) or `fix` (#59, #296), and as scope the module whose
-  code the tests check, such as `forge`, `roles` or `ui`, or `e2e` for specs
-  in `e2e/` (#61, #316).
+  `refactor` (#282, #295, #419) or `fix` (#59, #296), and as scope the module
+  whose code the tests check, such as `forge`, `roles` or `ui`, `e2e` for
+  specs in `e2e/` (#61, #316), or `test` for a helper in `test/helpers/` that
+  the tests of several modules use (#419).
 - The helpers tests share, the builders that stay in their test file, and
   how a test reads a shipped skill or one step of a brief are in
   [[test-helpers]].
