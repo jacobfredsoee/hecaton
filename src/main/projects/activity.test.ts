@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { pairDescription, pairView } from '../../../test/helpers/agents'
 import type { AgentBadge, AgentsView, AgentView, PairAgentsView } from '../../shared/agents'
 import type { ActivityView } from '../../shared/activity'
 import type { AgentState, PairStatus } from '../../shared/pairs'
@@ -10,36 +11,18 @@ function pair(
   pairId = 'pair-1'
 ): PairAgentsView {
   const roles = ['worker', 'reviewer']
-  return {
+  return pairView({
     pairId,
-    issueKey: 'o/app#3',
-    clarify: false,
-    repo: 'o/app',
-    issueNumber: 3,
-    title: 'Mirror figure',
-    branch: 'hecaton/3-mirror-figure',
     status,
-    agents: [],
-    description: {
-      phase: 'implementing',
-      label: 'implementing',
+    description: pairDescription({
       agents: states.map((state, index) => ({
         id: `${roles[index] ?? 'agent'}-1`,
         role: roles[index] ?? 'agent',
         state,
         label: ''
-      })),
-      questions: [],
-      pullRequest: null,
-      round: { current: 1, max: 3 },
-      timeline: [],
-      rejected: 0
-    },
-    attention: null,
-    merge: null,
-    autoMerge: false,
-    approver: 'team'
-  }
+      }))
+    })
+  })
 }
 
 function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {

@@ -28,7 +28,7 @@ the brief ends with a paragraph that tells the session to load them
 - `src/main/roles/format.ts`: `SKILL_NAME`, the rule for a skill's name.
 - Tests: `src/main/roles/skills.test.ts`; a `describe` per skill in
   `src/main/roles/builtin.test.ts`, which reads it with `shippedSkill`
-  ([[test-helpers]]); and `e2e/skills.spec.ts`.
+  ([[skill-and-brief-tests]]); and `e2e/skills.spec.ts`.
 
 ## How it works
 
