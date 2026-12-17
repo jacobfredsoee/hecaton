@@ -1,7 +1,7 @@
 ---
 title: The report command
 summary: How an agent runs the report command, `hecaton-report`, from the command line its brief gives, what the command checks before it appends a report to the team's event log, and what it leaves to the app.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -13,11 +13,11 @@ line to the team's event log ([[event-log]]) and exits. On a mistake it says
 what to fix and writes nothing, so the agent can correct itself.
 
 Its brief gives the exact command line, with the log, the agent, the role and
-the token filled in ([[agent-start]]); the agent adds the type and its flags.
-The session starts with an allow rule for it, so a report never stops on a
-permission prompt ([[sessions]], [[claude-code-permissions]]). The opening it
-shares with the other agent commands, and how they are built and shipped, are
-on [[agent-commands]]. The event types and who reports which are on
+the token filled in ([[team-brief-values]]); the agent adds the type and its
+flags. The session starts with an allow rule for it, so a report never stops
+on a permission prompt ([[sessions]], [[claude-code-permissions]]). The
+opening it shares with the other agent commands, and how they are built and
+shipped, are on [[agent-commands]]. The event types and who reports which are on
 [[event-log]].
 
 ## Where the code is

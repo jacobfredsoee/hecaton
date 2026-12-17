@@ -43,9 +43,9 @@ Says how a team's pull request is approved, and by whom.
   the answer as `TeamState.review`. Code given a state reads `state.review`
   and does not ask again: `decideTeam`'s check of the token file,
   `gatherGates`, and the reviewer's brief in `startFromBrief` (#283,
-  [[agent-start]]). So they all see the same review account. `signOff()`
-  asks `teamApprovers(...) > 0` to know whether an approval will come, and so
-  when the role at build signs off.
+  [[team-brief-values]]). So they all see the same review account.
+  `signOff()` asks `teamApprovers(...) > 0` to know whether an approval will
+  come, and so when the role at build signs off.
 - `src/main/roles/builtin.ts`: `VerdictMode`, and `reviewerValues`, which fills
   the reviewer's brief with how to post its verdict
   (`resources/roles/reviewer.md`).

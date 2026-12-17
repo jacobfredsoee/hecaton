@@ -1,7 +1,7 @@
 ---
 title: Sign-off
 summary: What the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section and why, its exact format, what each of the two roles does with it, and what the app reads of it.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -27,7 +27,7 @@ team with no role at `after` asks nobody for one.
   and in docs; `renderBrief` puts it after the brief's own text ([[briefs]]).
 - `src/main/pairs/service.ts`, on `PairService`: `signOff`, which calls
   `chooseSignOff` with the team's roles, for `startPair` and
-  `startFromBrief` ([[agent-start]]).
+  `startFromBrief` ([[team-brief-values]]).
 - Tests: `src/main/roles/sign-off.test.ts`, `render.test.ts`, the snapshots
   in `builtin.test.ts`, and `e2e/sign-off.spec.ts` ([[end-to-end-tests]]).
 

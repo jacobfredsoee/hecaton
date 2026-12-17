@@ -25,7 +25,8 @@ step, is on [[led-teams]], where its team's questions stand on
 - `src/main/pairs/assignment.ts`: `startingRoles`, which gives Start the role
   at lead alone when the project has one on.
 - `src/main/roles/builtin.ts`: `leadKickoff` and `leadRestartKickoff`, its
-  two first prompts, and `leadValues`, its brief's values ([[agent-start]]).
+  two first prompts, and `leadValues`, its brief's values
+  ([[team-brief-values]]).
 - `resources/roles/taskmaster.md`: its role file and brief.
 - `resources/skills/leading-an-issue/SKILL.md`: its skill ([[skills]]).
 - Tests: the taskmaster's brief and its snapshot in
@@ -132,7 +133,7 @@ You were started again. Run the status command and continue from what is there. 
 
 It has no branch or pull request of its own to read again, so it does not
 get `restartKickoff`, which the other agents of a team get
-([[team-agent-starts]], and the decision of #211 on [[agent-start]]).
+([[team-agent-starts]], and the decision of #211 on [[team-brief-values]]).
 Restart of a stopped session attaches to it, as for any agent.
 
 **What it asks the app for.** It is the one agent of a team that makes

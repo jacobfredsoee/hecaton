@@ -1,7 +1,7 @@
 ---
 title: Brief values
 summary: The values the app fills into a brief: those of each built-in role, the sentences that stand in for a condition, the team's messages folder, request command and status command, and the three of your own roles.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -19,7 +19,7 @@ missing, and the agent cannot start.
   `whoAnswersSentence` and `answersSentence`.
 - `src/main/pairs/service.ts`, on `PairService`: `startFromBrief` and
   `startPlannerSession` build the values from the team's record
-  ([[agent-start]]); `teamValues` adds `{{status}}`.
+  ([[team-brief-values]]); `teamValues` adds `{{status}}`.
 - `src/main/roles/bar-brief.ts`: `BarBriefProject`, the values of a brief
   from the agent bar. `src/main/sessions/agents.ts`: `newRoleAgent` fills
   them in.
@@ -88,9 +88,11 @@ team and its roles' facts, never from a name:
   librarian's answer to its own question (#220). The planner gets none: its
   questions are for you, in its terminal, also in a led team (#213).
 - `{{request}}` (#208): the request command line, filled in as `{{report}}`
-  is ([[request-command]]). Only a role at `lead` is given it, so a
-  `{{request}}` in another role's brief is a missing value. A question
-  librarian's brief has it too, from `questionBrief` ([[asking-a-librarian]]).
+  is ([[request-command]]): `commandLines` builds both from the agent's
+  report identity ([[team-brief-values]]). Only a role at `lead` is given
+  it, so a `{{request}}` in another role's brief is a missing value. A
+  question librarian's brief has it too, from `questionBrief`
+  ([[asking-a-librarian]]).
 - `{{status}}` (#210): the status command line with the team's status file
   ([[status-command]]), from `teamValues`, in every brief `writeAgentBrief`
   writes, whatever the role. A role whose brief uses it gets its allow rule,
