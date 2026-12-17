@@ -150,8 +150,14 @@ export interface IssueListView {
   refreshedAt: number | null
 }
 
-/** The groups of the issue list (docs/wiki/issue-list.md), as `IssueListView` names them. */
-export type IssueGroupName = 'running' | 'queued' | 'ready' | 'blocked' | 'hasOpenPr'
+/** The groups of the issue list (docs/wiki/issue-list.md), as `IssueListView` names them, in the order the list shows them. */
+export const ISSUE_GROUPS = ['running', 'queued', 'ready', 'blocked', 'hasOpenPr'] as const
+export type IssueGroupName = (typeof ISSUE_GROUPS)[number]
+
+/** The rows of every group, group by group in the list's order. */
+export function issueRows(groups: Pick<IssueListView, IssueGroupName>): IssueRow[] {
+  return ISSUE_GROUPS.flatMap((group) => groups[group])
+}
 
 /**
  * The issue shown in the middle of the window (#85), as the main process last
