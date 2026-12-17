@@ -192,7 +192,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       }
 
       // Stuck: a gate holds it back and nobody acts on it (#88).
-      const stuck = pair.status === 'running' ? pair.merge?.stuck : undefined
+      const stuck = pair.merge?.stuck
       // A failing default branch is one item per failed run, below.
       if (stuck && stuck.gate !== 'main-healthy') {
         add({

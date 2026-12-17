@@ -1338,7 +1338,7 @@ export class AgentService {
       status: pair.status,
       description,
       attention: pair.attention,
-      merge: pair.merge,
+      merge: runningMerge(pair),
       autoMerge: pair.autoMerge,
       approver: pair.approver,
       agents: inPathOrder(pair.agents).flatMap((agent) => {
@@ -1528,6 +1528,15 @@ export class RoleRefusedError extends Error {
     super(message)
     this.name = 'RoleRefusedError'
   }
+}
+
+/**
+ * A team's merge view as the window and the readers of it get it: the stuck
+ * gate stays only while the team runs (#381). The one place that knows it.
+ */
+function runningMerge(pair: PairAgentsSource): PairAgentsView['merge'] {
+  if (pair.status === 'running' || !pair.merge?.stuck) return pair.merge
+  return { ...pair.merge, stuck: undefined }
 }
 
 /** A model and effort as an error message names them: "opus, high effort". */

@@ -495,6 +495,29 @@ describe('AgentService', () => {
     service.stop()
   })
 
+  it('sends a stuck gate only while the team runs (#381)', async () => {
+    const stuck = {
+      gate: 'checks' as const,
+      label: 'Checks',
+      reason: 'A check failed.',
+      since: 1000
+    }
+    const source = pairSource({
+      merge: { pullRequest: null, gates: [], hold: undefined, stuck }
+    })
+    const { service } = setup({ pairAgents: () => [source] })
+    await service.selectProject('app')
+    await service.refresh()
+    const merge = () => service.view('app').pairs[0]?.merge
+    expect(merge()?.stuck).toEqual(stuck)
+    for (const status of ['stopped', 'merged', 'done'] as const) {
+      source.status = status
+      expect(merge()).toBeDefined()
+      expect(merge()?.stuck).toBeUndefined()
+    }
+    service.stop()
+  })
+
   it("gives a pair's worker and reviewer their roles' emblems, running and done (#200)", async () => {
     const yours: { roles: LoadedRole[] } = { roles: [] }
     const { runner, service } = setup({
