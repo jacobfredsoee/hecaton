@@ -3,8 +3,9 @@
 // prompt, or bring the one it has back with a typed line. Pure, like
 // decideTeam, which asks it at the round limit; the executor in service.ts
 // starts the agent or types the line, then writes `planning-started`. The
-// reason picks the first prompt and the line, so #208 and #211, which bring
-// the before step in for reasons of their own, use the same decision.
+// reason picks the first prompt and the line. Its one caller is the round
+// limit; a lead's request (#208, #211) starts the planner through
+// `startFromBrief` in service.ts, not through this decision.
 
 import { planningKickoff, planningLine, type PlanningReason } from '../roles/builtin'
 import { pastGrace } from './describe'

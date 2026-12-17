@@ -1,7 +1,7 @@
 ---
 title: The request command
 summary: How the taskmaster, or a question librarian, runs the request command, `hecaton-request`, its forms, what it checks before it writes, the request line, the app's two answer lines, what it prints and how long it waits.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ## What it does
@@ -122,6 +122,7 @@ one decision 6, which makes the app the controller ([[decisions]]).
 
 ## Known debt
 
-- 2026-12-16 (#354): the opening comment of `src/cli/request.ts` names
-  starting or skipping a step and an answer (#209), but not `ask-librarian`
-  (#220).
+- 2026-12-17 (#441): `src/cli/request.ts`: the opening comment's "the
+  answer's text and the question it reads from standard input" reads
+  awkwardly, and the doc comment of `readStandardInput` runs past 100
+  characters. Prettier leaves comments alone.

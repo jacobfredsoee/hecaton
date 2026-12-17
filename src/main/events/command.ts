@@ -1,8 +1,9 @@
 // The exact report command line an agent is given in its brief, the
 // request command line a role at the lead step is given with it (#208), and
-// the status command line a team's brief may use (#210), with the tool rules
-// that let a session run them, and read its team's messages (#209), with no
-// permission prompt.
+// the status command line a team's brief may use (#210), the status line
+// command every session gets (#28) and the command a chat names itself with
+// (#144), with the tool rules that let a session run them, and read its
+// team's messages (#209), with no permission prompt.
 
 import { dirname, join } from 'node:path'
 

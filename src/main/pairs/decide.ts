@@ -1,6 +1,6 @@
-// The reconciler's decisions: docs/wiki/queue.md. Pure: it takes what is known
-// and returns actions; the executor in service.ts carries them out. This
-// covers step 1, starting a pair, or queueing it when every place is taken
+// The reconciler's decisions: docs/wiki/queue.md and step 1 of
+// docs/wiki/reconciler.md. Pure: it takes what is known and returns actions;
+// the executor in service.ts carries them out. This covers step 1, starting a pair, or queueing it when every place is taken
 // (#100); queueing a blocked issue to wait for its blockers, with "Start when
 // unblocked" (#117); starting queued pairs as places free up; and stopping or
 // removing one. And Clarify (#206): a team of one planner on an issue, with

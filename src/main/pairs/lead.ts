@@ -6,8 +6,9 @@
 // which starts the agents at build, and describePair, which says "deciding",
 // both walk the log with `nextBeforeStep`, so they always agree. A team with
 // no agent at lead never waits for it: its callers ask only for a led team.
-// The decision at the start is the one place a led team still waits for its
-// lead (decision 25), so a lead that stays silent there needs you (#212).
+// The decision at the start and the after step (#219) are the places a led
+// team still waits for its lead (decision 25), so a lead that stays silent
+// there needs you (#212).
 
 import type { PairAttention } from '../../shared/pairs'
 import { issueRef } from '../../shared/issues'
@@ -52,7 +53,9 @@ export function beforeStep(events: readonly TeamEvent[]): BeforeStep {
 
 /**
  * How long a lead may sit idle without deciding before it needs you: after
- * its start (#212), or after the line that told it of a question (#213).
+ * its start (#212), after the line that told it of a question (#213), or
+ * after the line that asked it about the after step (#219). It is also how
+ * long a librarian started for a question may sit idle after its start.
  */
 export const SILENT_AFTER_MS = 5 * 60_000
 

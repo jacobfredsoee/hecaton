@@ -1,5 +1,6 @@
-// The Forge on the `gh` command, through the platform module. Every call uses
-// `--json` and an argument array.
+// The Forge on the `gh` command, through the platform module. Every call is
+// an argument array, and every call that reads uses `--json`; `merge` has
+// none, as `gh pr merge` gives nothing back.
 
 import { tmpdir } from 'node:os'
 import { z } from 'zod'

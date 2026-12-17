@@ -2,8 +2,8 @@
 // whether a pair with auto-merge on is to be merged now. Never past a closed
 // gate or while the merge waits for the after step (#217), never a pair whose
 // approval is your click on Merge (#197), and never a pair that needs you, hit
-// the round limit or plans at it (#207), failed or was stopped, or has an open
-// question, also one with the role that leads the issue (#213).
+// the round limit or plans (#207, #211, #212), failed or was stopped, or has
+// an open question, also one with the role that leads the issue (#213).
 
 import type { Approver } from '../../shared/approval'
 import type {
@@ -39,7 +39,8 @@ const HOLDING: Partial<Record<PairDescription['phase'], string>> = {
   'session gone': "An agent's session is gone.",
   failed: 'An agent failed.',
   'round limit': 'The round limit is reached.',
-  // A team that builds plans only in a planning round at its round limit (#207).
+  // A planning round (#207), also one the team's lead began (#212), and the
+  // before step of a led team, which plans (#211).
   planning: 'A planning round runs.'
 }
 

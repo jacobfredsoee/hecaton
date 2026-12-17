@@ -1,4 +1,4 @@
-// The agents started with one of your own roles (#34): which session is
+// The agents started from the agent bar with a role (#34, #201): which session is
 // which role, and the model and effort each runs on (#39, #103), for chats
 // too, with the name you gave a chat (#115) and the name it gave itself
 // (#144), and the talks about issues (#123), and when the app saw each of
@@ -258,7 +258,8 @@ export class RoleAgentStore {
 
   /**
    * Keeps the name you gave a chat (#115): one line, trimmed, at most 60
-   * characters. Empty forgets it, for "Chat N". Returns the name kept.
+   * characters. Empty forgets it, for the name the chat gave itself (#144), or
+   * "Chat N" if it has none. Returns the name kept.
    */
   async setChatName(projectId: string, sessionId: string, name: string): Promise<string | null> {
     const kept = chatName(name)

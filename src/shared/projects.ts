@@ -102,8 +102,8 @@ export interface ProjectSettings {
   roleEfforts: Record<string, Effort>
   /**
    * Whether each role is on in this project, by role name (#195). A role left
-   * out has its default: the built-in roles at build and review are on, every
-   * other role is off. The role at build is always on, whatever is saved.
+   * out has its default (#326): every built-in role is on, every role of your
+   * own is off. The role at build is always on, whatever is saved.
    */
   rolesOn: Record<string, boolean>
   /**

@@ -7,7 +7,7 @@ import type { ActivityView, ProjectActivity } from '../../shared/activity'
 
 /**
  * A project runs while it has a pair that is starting or running, or a chat
- * or own-role agent at work. It is "working" while any of its agents is at
+ * or agent from the agent bar at work. It is "working" while any of its agents is at
  * work, and "waiting" while every one of them waits.
  */
 export function projectActivity(view: AgentsView): ProjectActivity {

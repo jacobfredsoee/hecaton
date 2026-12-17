@@ -85,7 +85,7 @@ export interface RoleStart {
 /**
  * The start options every session with a role gets: its brief, the skills
  * that ship with the app, and its model and effort when one is chosen. Every
- * start and restart of a pair's agent and of an agent of your own roles goes
+ * start and restart of a pair's agent and of an agent started from the agent bar goes
  * through here, so none can leave the skills out. A chat and a talk have no
  * role, and get no skills (docs/wiki/sessions.md).
  */
