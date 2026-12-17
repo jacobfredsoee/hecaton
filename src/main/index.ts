@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { IssueRow } from '../shared/issues'
+import { issueRows } from '../shared/issues'
 import type { PairView } from '../shared/pairs'
 import { SlotManager } from './checkouts/slots'
 import { trialMerge } from './checkouts/trial-merge'
@@ -29,7 +29,7 @@ import { queueListing } from './pairs/decide'
 import { RoleLibrary } from './roles/loader'
 import type { Step } from './roles/format'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
-import { IssueListService } from './forge/issue-list'
+import { IssueListService, type IssueGroups } from './forge/issue-list'
 import { issueRefreshDue } from './forge/refresh-policy'
 import { ghSignedIn } from './forge/auth'
 import { GhCliForge } from './forge/gh'
@@ -684,21 +684,9 @@ function keepAwakeAvailable(): boolean {
 }
 
 /** The issues a pair can be started on, from the issue list, with what decide() needs. */
-function issuesForPairs(view: {
-  running: IssueRow[]
-  queued: IssueRow[]
-  ready: IssueRow[]
-  blocked: IssueRow[]
-  hasOpenPr: IssueRow[]
-}): Map<string, PairIssue> {
+function issuesForPairs(view: IssueGroups): Map<string, PairIssue> {
   const issues = new Map<string, PairIssue>()
-  for (const row of [
-    ...view.running,
-    ...view.queued,
-    ...view.ready,
-    ...view.blocked,
-    ...view.hasOpenPr
-  ]) {
+  for (const row of issueRows(view)) {
     issues.set(row.key, {
       key: row.key,
       number: row.number,

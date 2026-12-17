@@ -1,4 +1,5 @@
 import { useId, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
+import { ISSUE_GROUPS, issueRows } from '../../../shared/issues'
 import type { IssueGroupName, IssueListView, IssueRow } from '../../../shared/issues'
 import {
   ClarifyAction,
@@ -102,12 +103,7 @@ function IssuesBody({
 
   const failures = view.repos.filter((repo) => repo.error)
   const redRepos = new Set(view.repos.filter((repo) => repo.mainFailed).map((repo) => repo.repo))
-  const empty =
-    view.running.length === 0 &&
-    view.queued.length === 0 &&
-    view.ready.length === 0 &&
-    view.blocked.length === 0 &&
-    view.hasOpenPr.length === 0
+  const empty = issueRows(view).length === 0
   return (
     <div className="issues">
       {failures.map((repo) => (
@@ -130,7 +126,7 @@ function IssuesBody({
               : 'No open issues.'}
         </p>
       ) : null}
-      {GROUP_ORDER.map((group) => (
+      {ISSUE_GROUPS.map((group) => (
         <IssueGroup
           key={group}
           group={group}
@@ -146,14 +142,6 @@ function IssuesBody({
     </div>
   )
 }
-
-const GROUP_ORDER: readonly IssueGroupName[] = [
-  'running',
-  'queued',
-  'ready',
-  'blocked',
-  'hasOpenPr'
-]
 
 function IssueGroup({
   group,
