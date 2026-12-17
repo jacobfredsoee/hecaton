@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { AgentsView } from '../../shared/agents'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
-import { parseRoleFile } from '../roles/format'
+import { parseRoleFile, type RoleFile } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
@@ -19,6 +19,7 @@ import {
   chatNumber,
   inPathOrder,
   whenToRestart,
+  type AgentServiceOptions,
   type ModelRestart,
   type PairAgentsSource
 } from './agents'
@@ -81,7 +82,11 @@ describe('chatNumber', () => {
   })
 })
 
-function setup() {
+/**
+ * A service for the projects app and web, whose terminals tell it when they
+ * exit. `change` replaces any of its options.
+ */
+function setup(change: Partial<AgentServiceOptions> = {}) {
   const runner = new FakeSessionRunner()
   const pty = fakePtySpawner()
   const exits: string[] = []
@@ -106,10 +111,41 @@ function setup() {
     terminals,
     project: (id) => projects[id] ?? null,
     onChange,
-    checkEnvironment
+    checkEnvironment,
+    ...change
   })
   holder.service = service
   return { runner, pty, terminals, service, onChange, checkEnvironment, exits }
+}
+
+/** A running team on o/app#3 with no agents, events or merge yet. `change` replaces any of it. */
+function pairSource(change: Partial<PairAgentsSource> = {}): PairAgentsSource {
+  return {
+    pairId: 'pair-1',
+    issueKey: 'o/app#3',
+    clarify: false,
+    repo: 'o/app',
+    issueNumber: 3,
+    title: 'X',
+    branch: 'hecaton/3-x',
+    status: 'running',
+    agents: [],
+    createdAt: 1,
+    events: [],
+    maxRounds: 3,
+    attention: null,
+    merge: null,
+    autoMerge: false,
+    approver: 'team',
+    ...change
+  }
+}
+
+/** A role file's text, parsed: the tests' role files are always valid. */
+function roleFile(text: string, file: string): RoleFile {
+  const parsed = parseRoleFile(text, file)
+  if (!parsed.ok) throw new Error(parsed.error)
+  return parsed.role
 }
 
 describe('AgentService', () => {
@@ -357,24 +393,10 @@ describe('AgentService', () => {
   it('shows a pair agent whose session is not listed as working for a grace, then as gone', async () => {
     vi.useFakeTimers()
     try {
-      const onChange = vi.fn()
       const startedAt = Date.now()
-      const service = new AgentService({
-        runner: new FakeSessionRunner(),
-        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-        onChange,
-        checkEnvironment: async () => [],
+      const { service, onChange } = setup({
         pairAgents: () => [
-          {
-            pairId: 'pair-1',
-            issueKey: 'o/app#3',
-            clarify: false,
-            repo: 'o/app',
-            issueNumber: 3,
-            title: 'X',
-            branch: 'hecaton/3-x',
-            status: 'running',
+          pairSource({
             agents: [
               {
                 id: 'worker-1',
@@ -386,14 +408,8 @@ describe('AgentService', () => {
                 effort: null
               }
             ],
-            createdAt: startedAt,
-            events: [],
-            maxRounds: 3,
-            attention: null,
-            merge: null,
-            autoMerge: false,
-            approver: 'team' as const
-          }
+            createdAt: startedAt
+          })
         ]
       })
       await service.selectProject('app')
@@ -412,7 +428,7 @@ describe('AgentService', () => {
   })
 
   it('words the badges and the strip from the gates once the pair is approved (#89)', async () => {
-    const runner = new FakeSessionRunner()
+    const { runner, service } = setup({ pairAgents: () => [source] })
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
     runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-app-3-reviewer-1' })
     const line = (
@@ -438,15 +454,7 @@ describe('AgentService', () => {
       reason: '',
       ...(open ? {} : { waitingFor: ['checks'] })
     })
-    const source: PairAgentsSource = {
-      pairId: 'pair-1',
-      issueKey: 'o/app#3',
-      clarify: false,
-      repo: 'o/app',
-      issueNumber: 3,
-      title: 'X',
-      branch: 'hecaton/3-x',
-      status: 'running',
+    const source = pairSource({
       agents: [
         {
           id: 'worker-1',
@@ -467,26 +475,13 @@ describe('AgentService', () => {
           effort: null
         }
       ],
-      createdAt: 1,
       events: [
         line('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }, 1),
         line('worker-1', 'waiting', {}, 2),
         line('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }, 3),
         line('reviewer-1', 'waiting', {}, 4)
       ],
-      maxRounds: 3,
-      attention: null,
-      merge: { pullRequest: null, gates: [gate('approved', true), gate('checks', false)] },
-      autoMerge: false,
-      approver: 'team' as const
-    }
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-      onChange: () => {},
-      checkEnvironment: async () => [],
-      pairAgents: () => [source]
+      merge: { pullRequest: null, gates: [gate('approved', true), gate('checks', false)] }
     })
     await service.selectProject('app')
     await service.refresh()
@@ -514,7 +509,11 @@ describe('AgentService', () => {
   })
 
   it("gives a pair's worker and reviewer their roles' emblems, running and done (#200)", async () => {
-    const runner = new FakeSessionRunner()
+    const yours: { roles: LoadedRole[] } = { roles: [] }
+    const { runner, service } = setup({
+      pairAgents: () => [source],
+      roleAgents: { store: new RoleAgentStore('/nowhere'), roles: () => yours, briefFile: () => '' }
+    })
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1' })
     runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer-1' })
     const agent = (id: string, sessionId: string) => ({
@@ -526,33 +525,8 @@ describe('AgentService', () => {
       model: null,
       effort: null
     })
-    const source: PairAgentsSource = {
-      pairId: 'pair-1',
-      issueKey: 'o/app#3',
-      clarify: false,
-      repo: 'o/app',
-      issueNumber: 3,
-      title: 'X',
-      branch: 'hecaton/3-x',
-      status: 'running',
-      agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')],
-      createdAt: 1,
-      events: [],
-      maxRounds: 3,
-      attention: null,
-      merge: null,
-      autoMerge: false,
-      approver: 'team' as const
-    }
-    const yours: { roles: LoadedRole[] } = { roles: [] }
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-      onChange: () => {},
-      checkEnvironment: async () => [],
-      pairAgents: () => [source],
-      roleAgents: { store: new RoleAgentStore('/nowhere'), roles: () => yours, briefFile: () => '' }
+    const source = pairSource({
+      agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')]
     })
     await service.selectProject('app')
     await service.refresh()
@@ -569,18 +543,17 @@ describe('AgentService', () => {
       { id: 'reviewer', letter: null, title: 'Reviewer' }
     ])
     // A role of yours in a pair, if one ever is (#222), has the shared emblem.
-    const parsed = parseRoleFile(
+    const reviewer = roleFile(
       '---\nname: reviewer\ntitle: Reviewer\ndescription: Reviews.\nbelongs-to: project\nstarted-by: you\nedits-files: false\napproval-counts: false\n---\n\nReview.\n',
       'reviewer.md'
     )
-    if (!parsed.ok) throw new Error(parsed.error)
-    yours.roles = [{ ...parsed.role, source: 'yours', file: 'reviewer.md' }]
+    yours.roles = [{ ...reviewer, source: 'yours', file: 'reviewer.md' }]
     expect(emblems()?.[1]).toEqual({ id: 'yours', letter: 'R', title: 'Reviewer' })
     service.stop()
   })
 
   it('lists a team led by a taskmaster with it first, its emblem and its badge, the others in the order of the path (#211)', async () => {
-    const runner = new FakeSessionRunner()
+    const { runner, service } = setup({ pairAgents: () => [source] })
     const steps = {
       taskmaster: 'lead',
       planner: 'before',
@@ -609,40 +582,18 @@ describe('AgentService', () => {
       rejected: null
     })
     // In the order they joined the team: the planner a request of the taskmaster brought in.
-    const source: PairAgentsSource = {
-      pairId: 'pair-1',
-      issueKey: 'o/app#3',
-      clarify: false,
-      repo: 'o/app',
-      issueNumber: 3,
-      title: 'X',
-      branch: 'hecaton/3-x',
-      status: 'running',
+    const source = pairSource({
       agents: [
         agent('taskmaster-1', 'ccccccc1'),
         agent('worker-1', 'ccccccc2'),
         agent('reviewer-1', 'ccccccc3'),
         agent('planner-1', 'ccccccc4')
       ],
-      createdAt: 1,
       events: [
         line('taskmaster-1', 'request', { request: 'start-step', step: 'before' }, 1),
         line('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }, 2),
         line('worker-1', 'waiting', {}, 3)
-      ],
-      maxRounds: 3,
-      attention: null,
-      merge: null,
-      autoMerge: false,
-      approver: 'team' as const
-    }
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-      onChange: () => {},
-      checkEnvironment: async () => [],
-      pairAgents: () => [source]
+      ]
     })
     await service.selectProject('app')
     await service.refresh()
@@ -683,24 +634,10 @@ describe('AgentService', () => {
   it("re-sends the view when a missing session's grace ends", async () => {
     vi.useFakeTimers()
     try {
-      const onChange = vi.fn()
       const startedAt = Date.now()
-      const service = new AgentService({
-        runner: new FakeSessionRunner(),
-        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-        onChange,
-        checkEnvironment: async () => [],
+      const { service, onChange } = setup({
         pairAgents: () => [
-          {
-            pairId: 'pair-1',
-            issueKey: 'o/app#3',
-            clarify: false,
-            repo: 'o/app',
-            issueNumber: 3,
-            title: 'X',
-            branch: 'hecaton/3-x',
-            status: 'running',
+          pairSource({
             agents: [
               {
                 id: 'worker-1',
@@ -712,14 +649,8 @@ describe('AgentService', () => {
                 effort: null
               }
             ],
-            createdAt: startedAt,
-            events: [],
-            maxRounds: 3,
-            attention: null,
-            merge: null,
-            autoMerge: false,
-            approver: 'team' as const
-          }
+            createdAt: startedAt
+          })
         ]
       })
       await service.selectProject('app')
@@ -742,18 +673,7 @@ describe('AgentService', () => {
 
   describe('typeWhenIdle', () => {
     function typing() {
-      const runner = new FakeSessionRunner()
-      const pty = fakePtySpawner()
-      const terminals = new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} })
-      const service = new AgentService({
-        runner,
-        terminals,
-        project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
-        onChange: () => {},
-        checkEnvironment: async () => [],
-        typing: { gapMs: 1, settleMs: 5, readyMs: 200, lingerMs: 1 }
-      })
-      return { runner, pty, service }
+      return setup({ typing: { gapMs: 1, settleMs: 5, readyMs: 200, lingerMs: 1 } })
     }
     const LINE = 'The reviewer posted a verdict on PR #12. Read it and continue.'
 
@@ -868,14 +788,10 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
 `
 
   function roleSetup() {
-    const runner = new FakeSessionRunner()
     const folder = tempFolder('hecaton-role-agents-')
-    const parsed = parseRoleFile(PLANNER, 'planner.md')
-    if (!parsed.ok) throw new Error(parsed.error)
+    const planner = roleFile(PLANNER, 'planner.md')
     const store = new RoleAgentStore(join(folder.path, 'agents'))
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+    const { runner, service } = setup({
       project: (id) =>
         id === 'app'
           ? {
@@ -887,12 +803,10 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
               settings: { rolesOn: { planner: true } }
             }
           : null,
-      onChange: () => {},
-      checkEnvironment: async () => [],
       roleAgents: {
         store,
         roles: () => ({
-          roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }]
+          roles: [{ ...planner, source: 'yours', file: 'planner.md' }]
         }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
       }
@@ -989,11 +903,11 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
   const ROLES_DIR = join(__dirname, '..', '..', '..', 'resources', 'roles')
 
   function library(): LoadedRole[] {
-    const role = (text: string, file: string, source: 'built-in' | 'yours'): LoadedRole => {
-      const parsed = parseRoleFile(text, file)
-      if (!parsed.ok) throw new Error(parsed.error)
-      return { ...parsed.role, source, file }
-    }
+    const role = (text: string, file: string, source: 'built-in' | 'yours'): LoadedRole => ({
+      ...roleFile(text, file),
+      source,
+      file
+    })
     return [
       role(readFileSync(join(ROLES_DIR, 'worker.md'), 'utf8'), 'worker.md', 'built-in'),
       role(readFileSync(join(ROLES_DIR, 'reviewer.md'), 'utf8'), 'reviewer.md', 'built-in'),
@@ -1015,11 +929,8 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
   }
 
   function barSetup(fileExists?: (path: string) => Promise<boolean>) {
-    const runner = new FakeSessionRunner()
-    const pty = fakePtySpawner()
     const folder = tempFolder('hecaton-bar-roles-')
     const store = new RoleAgentStore(join(folder.path, 'agents'))
-    const holder: { service?: AgentService } = {}
     const project = {
       id: 'app',
       name: 'App',
@@ -1030,15 +941,8 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
         wikiFolder?: string
       }
     }
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(pty.spawn, {
-        data: () => {},
-        exit: (id) => holder.service?.terminalExited(id)
-      }),
+    const { runner, pty, service } = setup({
       project: (id) => (id === 'app' ? project : null),
-      onChange: () => {},
-      checkEnvironment: async () => [],
       roleAgents: {
         store,
         roles: () => ({ roles: library() }),
@@ -1047,7 +951,6 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       },
       ...(fileExists ? { fileExists } : {})
     })
-    holder.service = service
     const brief = (name: string) =>
       readFileSync(join(folder.path, 'briefs', 'app', `${name}.md`), 'utf8')
     return { runner, pty, folder, store, service, project, brief }
@@ -1430,11 +1333,8 @@ You plan for {{project}}.
 `
 
   function modelSetup() {
-    const runner = new FakeSessionRunner()
-    const pty = fakePtySpawner()
     const folder = tempFolder('hecaton-models-')
-    const parsed = parseRoleFile(PLANNER, 'planner.md')
-    if (!parsed.ok) throw new Error(parsed.error)
+    const planner = roleFile(PLANNER, 'planner.md')
     const store = new RoleAgentStore(join(folder.path, 'agents'))
     const running = new Map<string, { id: string; displayName: string }>()
     const runningEffort = new Map<string, string>()
@@ -1451,15 +1351,11 @@ You plan for {{project}}.
         roleSkills: {} as Record<string, string[]>
       }
     }
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} }),
+    const { runner, pty, service } = setup({
       project: (id) => (id === 'app' ? project : null),
-      onChange: () => {},
-      checkEnvironment: async () => [],
       roleAgents: {
         store,
-        roles: () => ({ roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }] }),
+        roles: () => ({ roles: [{ ...planner, source: 'yours', file: 'planner.md' }] }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
         skillsDir: SKILLS_DIR
       },
@@ -1700,34 +1596,21 @@ You plan for {{project}}.
     const { runner, service, restartPair, pairs, folder } = modelSetup()
     try {
       runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
-      pairs.push({
-        pairId: 'pair-1',
-        issueKey: 'o/app#3',
-        clarify: false,
-        repo: 'o/app',
-        issueNumber: 3,
-        title: 'X',
-        branch: 'hecaton/3-x',
-        status: 'running',
-        agents: [
-          {
-            id: 'worker-1',
-            role: 'worker',
-            sessionId: 'bbbbbbb1',
-            startedAt: 1,
-            step: 'build',
-            model: 'sonnet',
-            effort: null
-          }
-        ],
-        createdAt: 1,
-        events: [],
-        maxRounds: 3,
-        attention: null,
-        merge: null,
-        autoMerge: false,
-        approver: 'team' as const
-      })
+      pairs.push(
+        pairSource({
+          agents: [
+            {
+              id: 'worker-1',
+              role: 'worker',
+              sessionId: 'bbbbbbb1',
+              startedAt: 1,
+              step: 'build',
+              model: 'sonnet',
+              effort: null
+            }
+          ]
+        })
+      )
       await service.selectProject('app')
       await service.refresh()
       expect(service.view('app').pairs[0]?.agents[0]).toMatchObject({
@@ -1938,25 +1821,20 @@ You plan.
 `
 
   function nameSetup() {
-    const runner = new FakeSessionRunner()
     const folder = tempFolder('hecaton-chat-names-')
-    const parsed = parseRoleFile(PLANNER, 'planner.md')
-    if (!parsed.ok) throw new Error(parsed.error)
+    const planner = roleFile(PLANNER, 'planner.md')
     const agentsDir = join(folder.path, 'agents')
     const store = new RoleAgentStore(agentsDir)
     const views: AgentsView[] = []
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
+    const { runner, service } = setup({
       project: (id) =>
         id === 'app'
           ? { id: 'app', baseFolder: '/code/app', settings: { rolesOn: { planner: true } } }
           : null,
       onChange: (view) => views.push(view),
-      checkEnvironment: async () => [],
       roleAgents: {
         store,
-        roles: () => ({ roles: [{ ...parsed.role, source: 'yours', file: 'planner.md' }] }),
+        roles: () => ({ roles: [{ ...planner, source: 'yours', file: 'planner.md' }] }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
       }
     })
@@ -2057,19 +1935,14 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
   const KEYS = ['0123456789abcdef0123456789abcdef', 'fedcba9876543210fedcba9876543210']
 
   function ownNameSetup() {
-    const runner = new FakeSessionRunner()
     const folder = tempFolder('hecaton-chat-own-names-')
     const agentsDir = join(folder.path, 'agents')
     const namesDir = join(folder.path, 'chat-names')
     const store = new RoleAgentStore(agentsDir)
     const views: AgentsView[] = []
     const keys = [...KEYS]
-    const service = new AgentService({
-      runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
+    const { runner, service } = setup({
       onChange: (view) => views.push(view),
-      checkEnvironment: async () => [],
       roleAgents: {
         store,
         roles: () => ({ roles: [] }),
@@ -2234,16 +2107,13 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
   it('gives a talk no brief: it keeps the name the app gives it', async () => {
     const { runner, service, folder } = ownNameSetup()
     try {
-      const talks = new AgentService({
+      const { service: talks } = setup({
         runner,
-        terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
         project: () => ({
           id: 'app',
           baseFolder: '/code/app',
           repos: [{ owner: 'o', name: 'app', path: '/code/app' }]
         }),
-        onChange: () => {},
-        checkEnvironment: async () => [],
         roleAgents: {
           store: new RoleAgentStore(join(folder.path, 'agents')),
           roles: () => ({ roles: [] }),
@@ -2272,41 +2142,30 @@ describe('AgentService: talks about an issue (#123)', () => {
   const KEY = 'o/web#12'
 
   function talkSetup({ repos = 1 }: { repos?: number } = {}) {
-    const runner = new FakeSessionRunner()
-    const pty = fakePtySpawner()
     const folder = tempFolder('hecaton-talks-')
     const agentsDir = join(folder.path, 'agents')
-    const holder: { service?: AgentService } = {}
-    const terminals = new TerminalManager(pty.spawn, {
-      data: () => {},
-      exit: (id) => holder.service?.terminalExited(id)
+    const options = (store: RoleAgentStore): Partial<AgentServiceOptions> => ({
+      project: (id) =>
+        id === 'app'
+          ? {
+              id: 'app',
+              baseFolder: '/code/app',
+              repos: [
+                { owner: 'o', name: 'web', path: '/code/app/web' },
+                { owner: 'o', name: 'lib', path: '/code/app/lib' }
+              ].slice(0, repos)
+            }
+          : null,
+      roleAgents: {
+        store,
+        roles: () => ({ roles: [] }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      }
     })
-    const make = (store: RoleAgentStore) =>
-      new AgentService({
-        runner,
-        terminals,
-        project: (id) =>
-          id === 'app'
-            ? {
-                id: 'app',
-                baseFolder: '/code/app',
-                repos: [
-                  { owner: 'o', name: 'web', path: '/code/app/web' },
-                  { owner: 'o', name: 'lib', path: '/code/app/lib' }
-                ].slice(0, repos)
-              }
-            : null,
-        onChange: () => {},
-        checkEnvironment: async () => [],
-        roleAgents: {
-          store,
-          roles: () => ({ roles: [] }),
-          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
-        }
-      })
     const store = new RoleAgentStore(agentsDir)
-    const service = make(store)
-    holder.service = service
+    // The first service hears the terminals' exits; one made again shares its sessions and terminals.
+    const { runner, pty, terminals, service } = setup(options(store))
+    const make = (store: RoleAgentStore) => setup({ runner, terminals, ...options(store) }).service
     return { runner, pty, folder, agentsDir, store, service, make }
   }
 
@@ -2672,32 +2531,18 @@ describe('Done (#150)', () => {
   function doneSetup(folder: string, runner = new FakeSessionRunner()) {
     const clock = { now: 1_000 }
     const store = new RoleAgentStore(join(folder, 'agents'))
-    const pair = (pairId: string, issueNumber: number, endedAt: number): PairAgentsSource => ({
-      pairId,
-      issueKey: `o/app#${issueNumber}`,
-      clarify: false,
-      repo: 'o/app',
-      issueNumber,
-      title: 'X',
-      branch: null,
-      status: 'done',
-      agents: [],
-      createdAt: 1,
-      endedAt,
-      events: [],
-      maxRounds: 3,
-      attention: null,
-      merge: null,
-      autoMerge: false,
-      approver: 'team' as const
-    })
-    const service = new AgentService({
+    const pair = (pairId: string, issueNumber: number, endedAt: number) =>
+      pairSource({
+        pairId,
+        issueKey: `o/app#${issueNumber}`,
+        issueNumber,
+        branch: null,
+        status: 'done',
+        endedAt
+      })
+    const { service } = setup({
       runner,
-      terminals: new TerminalManager(fakePtySpawner().spawn, { data: () => {}, exit: () => {} }),
-      project: (id) => (id === 'app' ? { id: 'app', baseFolder: '/code/app' } : null),
       projectIds: () => ['app'],
-      onChange: () => {},
-      checkEnvironment: async () => [],
       now: () => clock.now,
       pairAgents: () => [pair('pair-1', 3, 2_500), pair('pair-2', 4, 500)],
       roleAgents: { store, roles: () => ({ roles: [] }), briefFile: () => '' }
