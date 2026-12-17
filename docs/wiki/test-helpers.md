@@ -135,7 +135,7 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
   `parseError` takes `object` so it needs no type parameter, and `parsed`
   keeps one so the caller gets the parser's own success type. Ruled out:
   removing `ok` and `error` from the argument tests, which would change
-  hundreds of call sites for no gain; and moving `exec = promisify(execFile)`
+  about fifty call sites for no gain; and moving `exec = promisify(execFile)`
   into the helper, which each test's own run helper uses and the build does
   not.
 - 2026-12-17 (#358): a fake's current rules are read in one place,
