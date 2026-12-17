@@ -47,6 +47,26 @@ export class CommandError extends Error {
     super(message)
     this.name = 'CommandError'
   }
+
+  /** The command is not installed or not on the PATH. */
+  static notFound(command: string, args: readonly string[]): CommandError {
+    return new CommandError('not-found', command, args, `Command not found: ${command}`)
+  }
+
+  /** The operating system could not start the command, for `reason`. */
+  static couldNotStart(command: string, args: readonly string[], reason: string): CommandError {
+    return new CommandError(
+      'failed-to-start',
+      command,
+      args,
+      `${[command, ...args].join(' ')} could not start: ${reason}`
+    )
+  }
+}
+
+/** The first line of a command's output, trimmed, to put in a message. Empty when there is none. */
+export function firstLine(text: string): string {
+  return text.trim().split('\n')[0]?.trim() ?? ''
 }
 
 const DEFAULT_TIMEOUT_MS = 60_000
@@ -89,9 +109,7 @@ export function runWithEnvironment(
       // Some failures, such as arguments that are too long (E2BIG), are thrown
       // instead of emitted.
       const reason = error instanceof Error ? error.message : String(error)
-      reject(
-        new CommandError('failed-to-start', command, args, `${command} could not start: ${reason}`)
-      )
+      reject(CommandError.couldNotStart(command, args, reason))
       return
     }
 
@@ -148,19 +166,10 @@ export function runWithEnvironment(
     child.on('error', (error: NodeJS.ErrnoException) => {
       const cwdMissing = options.cwd !== undefined && !existsSync(options.cwd)
       if (error.code === 'ENOENT' && !cwdMissing) {
-        finish({
-          error: new CommandError('not-found', command, args, `Command not found: ${command}`)
-        })
+        finish({ error: CommandError.notFound(command, args) })
       } else {
         const reason = cwdMissing ? `folder not found: ${options.cwd}` : error.message
-        finish({
-          error: new CommandError(
-            'failed-to-start',
-            command,
-            args,
-            `${label} could not start: ${reason}`
-          )
-        })
+        finish({ error: CommandError.couldNotStart(command, args, reason) })
       }
     })
 

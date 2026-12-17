@@ -4,7 +4,7 @@
 import { isAbsolute } from 'node:path'
 import { isEffort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
-import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
+import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
 import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
 import {
   sessionEnv,
@@ -134,8 +134,4 @@ export function startArgs(
 function checkId(id: string): string {
   if (!SESSION_ID.test(id)) throw new Error(`Not a session id: ${JSON.stringify(id)}`)
   return id
-}
-
-function firstLine(text: string): string {
-  return text.trim().split('\n')[0]?.trim() ?? ''
 }
