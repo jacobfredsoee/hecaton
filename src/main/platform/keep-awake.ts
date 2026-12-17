@@ -56,7 +56,7 @@ export function caffeinateStarter(appPid: number = process.pid): AwakeStarter {
     const args = caffeinateArgs(appPid)
     const file = await which('caffeinate', env)
     if (!file) {
-      throw new CommandError('not-found', 'caffeinate', args, 'Command not found: caffeinate')
+      throw CommandError.notFound('caffeinate', args)
     }
     return startAwakeProcess(file, args, env)
   }
@@ -71,16 +71,13 @@ export function startAwakeProcess(
   args: readonly string[],
   env: NodeJS.ProcessEnv
 ): Promise<AwakeProcess> {
-  const label = [command, ...args].join(' ')
   return new Promise((resolve, reject) => {
     let child: ChildProcess
     try {
       child = spawn(command, args, { env, shell: false, stdio: 'ignore', windowsHide: true })
     } catch (error) {
       const reason = errorMessage(error)
-      reject(
-        new CommandError('failed-to-start', command, args, `${label} could not start: ${reason}`)
-      )
+      reject(CommandError.couldNotStart(command, args, reason))
       return
     }
 
@@ -98,13 +95,8 @@ export function startAwakeProcess(
       if (child.pid !== undefined) return
       reject(
         error.code === 'ENOENT'
-          ? new CommandError('not-found', command, args, `Command not found: ${command}`)
-          : new CommandError(
-              'failed-to-start',
-              command,
-              args,
-              `${label} could not start: ${error.message}`
-            )
+          ? CommandError.notFound(command, args)
+          : CommandError.couldNotStart(command, args, error.message)
       )
     })
     child.once('spawn', () => {

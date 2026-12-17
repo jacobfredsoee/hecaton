@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { MergeMethod } from '../../shared/projects'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { errorMessage } from '../../shared/errors'
-import { CommandError, run, type RunOptions, type RunResult } from '../platform/exec'
+import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
 import {
   ForgeError,
   OPEN_ISSUE_LIMIT,
@@ -382,8 +382,4 @@ export function toForgeError(error: unknown): ForgeError {
 
 function slug(repo: RepoRef): string {
   return `${repo.owner}/${repo.name}`
-}
-
-function firstLine(text: string): string {
-  return text.trim().split('\n')[0]?.trim() ?? ''
 }

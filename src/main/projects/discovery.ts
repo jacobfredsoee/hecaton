@@ -2,7 +2,7 @@
 
 import { lstat, readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { CommandError, run } from '../platform/exec'
+import { CommandError, firstLine, run } from '../platform/exec'
 import type { Repo, UnusableRepo } from '../../shared/projects'
 import { errorMessage } from '../../shared/errors'
 import { parseGitHubRemote } from './remote'
@@ -148,10 +148,6 @@ async function gitResult(
     }
     throw error
   }
-}
-
-function firstLine(text: string): string {
-  return text.trim().split('\n')[0]?.trim() ?? ''
 }
 
 /** Like Promise.all over `items`, with at most `limit` running at once. Keeps the order. */

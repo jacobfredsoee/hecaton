@@ -4,7 +4,7 @@
 // and no index: `git merge-tree --write-tree` only writes objects into the
 // repo's object store. It needs git 2.38 or newer.
 
-import { CommandError, run } from '../platform/exec'
+import { CommandError, firstLine, run } from '../platform/exec'
 import { errorMessage } from '../../shared/errors'
 
 /** The files a trial merge found in conflict (none for a clean merge), or why it could not be done. */
@@ -53,7 +53,7 @@ export async function trialMerge(
     return { files: [...new Set(files.filter((file) => file !== ''))] }
   } catch (error) {
     if (error instanceof CommandError) {
-      const stderr = error.details.stderr?.trim().split('\n')[0] ?? ''
+      const stderr = firstLine(error.details.stderr ?? '')
       return { error: stderr ? `${error.message}: ${stderr}` : error.message }
     }
     return { error: errorMessage(error) }

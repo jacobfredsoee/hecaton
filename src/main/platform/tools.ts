@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { commandEnvironment } from './environment'
-import { CommandError, runWithEnvironment } from './exec'
+import { CommandError, firstLine, runWithEnvironment } from './exec'
 
 /** The full path `name` runs from on the command PATH, or null when it is not installed. */
 export async function which(name: string, env?: NodeJS.ProcessEnv): Promise<string | null> {
@@ -67,6 +67,5 @@ async function toolVersion(name: ToolName, env?: NodeJS.ProcessEnv): Promise<Too
 
 /** The first version number on the first line, as `claude`, `gh` and `git` print it. */
 export function parseVersion(output: string): string | null {
-  const firstLine = output.trim().split('\n')[0] ?? ''
-  return /\d+\.\d+(?:\.\d+)?/.exec(firstLine)?.[0] ?? null
+  return /\d+\.\d+(?:\.\d+)?/.exec(firstLine(output))?.[0] ?? null
 }

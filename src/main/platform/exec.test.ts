@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
-import { CommandError, mergeEnvironment, run } from './exec'
+import { CommandError, firstLine, mergeEnvironment, run } from './exec'
 
 let scenario: FakeScenario | undefined
 afterEach(() => scenario?.cleanup())
@@ -116,6 +116,33 @@ describe('run', () => {
     const error = await failure(run(process.execPath, ['-e', 'x'.repeat(3 * 1024 * 1024)]))
     expect(error.kind).toBe('failed-to-start')
     expect(error.message).toContain('E2BIG')
+  })
+})
+
+describe('firstLine', () => {
+  it('is the first line of the output, trimmed', () => {
+    expect(firstLine('\n  fatal: not a repository  \nhint: run git init\n')).toBe(
+      'fatal: not a repository'
+    )
+  })
+
+  it('is empty when there is no output', () => {
+    expect(firstLine('')).toBe('')
+    expect(firstLine(' \n\n')).toBe('')
+  })
+})
+
+describe('CommandError', () => {
+  it('words a command that is not found by the command alone', () => {
+    const error = CommandError.notFound('gh', ['pr', 'list'])
+    expect(error).toMatchObject({ kind: 'not-found', command: 'gh', args: ['pr', 'list'] })
+    expect(error.message).toBe('Command not found: gh')
+  })
+
+  it('words a command that could not start by the command, its arguments and the reason', () => {
+    const error = CommandError.couldNotStart('git', ['status'], 'spawn E2BIG')
+    expect(error).toMatchObject({ kind: 'failed-to-start', command: 'git', args: ['status'] })
+    expect(error.message).toBe('git status could not start: spawn E2BIG')
   })
 })
 
