@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders of the agents pane's view of a team, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test keeps a fake's rules when it changes them, and how a test makes an agent's start fail.
+summary: The helpers tests share in test/helpers/, the builders of the agents pane's view of a team, the builders that stay in their test file, such as the service, team source and role file of agents.test.ts, and when a copy becomes an issue, why a window test cannot import a helper, how a test keeps a fake's rules when it changes them, and how a test makes an agent's start fail.
 updated: 2026-12-17
 ---
 
@@ -45,6 +45,10 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
     `team-status`, `activity`, `needs` and `automerge` build through them.
 - `src/renderer/src/agents/PairStrip.test.tsx`: `pair()` and `asked()`, the
   window's own copy of `pairView()` and `teamQuestion()` (see Gotchas).
+- `src/main/sessions/agents.test.ts`: `setup(change)`, every `AgentService`
+  of the file; `pairSource(change)`, every team's source for the agents pane
+  (a `PairAgentsSource`, [[agents-pane]]); and `roleFile(text, file)`, a
+  parsed role file ([[role-files]]).
 
 ## How it works
 
@@ -57,10 +61,12 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   relative path, such as
   `import { shippedSkill } from '../../../test/helpers/skills'`. A window
   test, in `src/renderer/`, cannot (see Gotchas).
-- A builder in `test/helpers/` takes a `Partial` of its type, spread last
-  over its defaults, as `rowPair()` and the builders in `agents.ts` do. Its
-  defaults are one ordinary case. A test file whose tests pick the same
-  fields again and again keeps a thin wrapper that sets only those, as the
+- A builder takes a `Partial` of its type, spread last over its defaults,
+  whether it is in `test/helpers/`, as `rowPair()` and the builders in
+  `agents.ts` are, or stays in its test file, as `setup()` and `pairSource()`
+  in `agents.test.ts` do. Its defaults are one ordinary case. A test file
+  whose tests pick the same fields again and again keeps a thin wrapper
+  that sets only those, as the
   four files that use `agents.ts` do: `activity.test.ts` maps its states to
   `description.agents`, `team-status.test.ts` adds its agents, timeline and
   merge, and `automerge.test.ts` calls
@@ -76,6 +82,23 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   `pullRequest: null`, as `needs.test.ts` does, since `listNeeds` falls back
   to the description's number for its "ready to merge" text when there is no
   merge ([[notifications]]).
+- `setup(change)` in `agents.test.ts` builds a service on a new
+  `FakeSessionRunner` and `fakePtySpawner()` for the projects `app` and
+  `web`. Its terminals call `terminalExited` when they exit, and its
+  `checkEnvironment`, a `vi.fn()` like `onChange`, reports "gh is not signed
+  in", which only the environment test reads. A test passes what it needs
+  in `change`, such as its own `project` lookup or `pairAgents`.
+  `pairSource()` defaults to a running team `pair-1` on `o/app#3` with no
+  agents, events or merge. `roleFile(text, file)` returns a `RoleFile`, as
+  `roleFile(text)` in `bar-brief.test.ts` does; a test adds `source` and
+  `file` for a `LoadedRole`.
+- A test that adds sessions before the service exists takes `runner` from
+  `setup({ pairAgents: () => [source] })` and declares `source` below, as
+  the gates (#89), emblems (#200) and taskmaster (#211) tests do: the
+  constructor never calls `pairAgents`, only `selectProject`, `refresh` and
+  `view` do. A service made again on the same sessions passes the first
+  one's `runner` in `change`, as `doneSetup` and the #144 talk test do, and
+  `talkSetup`'s `make` its `terminals` too, so only the first hears exits.
 - Two copies of a builder in two test files are fine, such as `repo(name)` in
   `issue-list.test.ts` and `projectBoxText.test.ts`. A third copy is filed as
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
@@ -124,6 +147,15 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
   with `clarify`, `approver`, `autoMerge`, `lead` and `note`; and widening
   `tsconfig.web.json` to `test/` for `PairStrip.test.tsx`, which was not
   part of the issue (see Gotchas).
+- 2026-12-17 (#361): every `AgentService` in `agents.test.ts` is built with
+  `setup(change)` and every team's source with `pairSource(change)`, kept in
+  that file since only it uses them, so a new option or field is added
+  once. The other 14 services, most with quiet options before, now take
+  `setup()`'s defaults for what they do not pass. Ruled out: an empty
+  default environment check, which would change the environment test;
+  `checkEnvironment: async () => []` in each place, a copied line no
+  assertion reads; and a `setup()` that returns the runner it was given,
+  more code than its three callers need.
 
 ## Gotchas
 
@@ -152,3 +184,16 @@ specs share, in `e2e/`, are on [[end-to-end-helpers]].
 - 2026-12-17 (#419): `teamQuestion()`'s default `time` in
   `test/helpers/agents.ts` is `2026-12-15T10:05:00Z`, without milliseconds,
   while the tests around it write `.000Z`. No test reads the default.
+- 2026-12-17 (#421): `setup(change)` in `agents.test.ts` returns its own
+  `runner`, `pty`, `terminals`, `onChange` and `checkEnvironment` even when
+  `change` replaces them, and still makes ones nothing uses:
+  `setup({ runner }).runner` is not the `runner` passed in. No caller reads
+  a replaced one. Its `exits` no test reads; #406 drops it.
+- 2026-12-17 (#421): the gates (#89) and emblems (#200) tests in
+  `agents.test.ts` use `source` in a closure above its `const` line. Their
+  sources do not need the runner, so they could be declared first.
+- 2026-12-17 (#421): a team's agent in `agents.test.ts` is written out in
+  five literals and two `agent()` builders; `pairAgent(change)` is #423.
+  `roleFile` is the third parse-and-unwrap of a role file, with
+  `bar-brief.test.ts` and `e2e/pair-setup.ts`; #422 moves it to
+  `test/helpers/roles.ts`.
