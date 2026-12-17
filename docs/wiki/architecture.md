@@ -101,6 +101,10 @@ typed contract.
   standard input, terminals through `pty.ts`
   and `caffeinate` through `keep-awake.ts`, all with the environment of your
   login shell, which an app started from the Dock would not have otherwise.
+- **One failure type for a command.** `run` rejects with a `CommandError`
+  whose `kind` says how it failed, and a command that is missing or could not
+  start is worded in one place, with `firstLine` for the output in a message
+  ([[running-commands]]).
 - **An argument array, never a shell string.** `run` takes an executable and
   its arguments. Text from GitHub, such as a title or a branch name, never
   reaches a shell.
