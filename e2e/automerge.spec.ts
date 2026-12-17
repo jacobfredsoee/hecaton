@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
-import { firstTeam } from './fix-setup'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -17,46 +14,6 @@ import {
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
 
-/** GitHub as the pair's pull request needs it: open, green, and mergeable on HEAD. */
-function githubRules(scenario: FakeScenario, branch: string): FakeRule[] {
-  const pullRequest = {
-    number: 12,
-    state: 'OPEN',
-    headRefName: branch,
-    headRefOid: HEAD,
-    isDraft: false,
-    mergeable: 'MERGEABLE',
-    url: 'https://github.com/fredsoe-io/app/pull/12'
-  }
-  return [
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([pullRequest])
-    },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(pullRequest)
-    },
-    {
-      argsPrefix: ['pr', 'checks', '12'],
-      stdout: JSON.stringify([
-        { name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', link: '' }
-      ])
-    },
-    {
-      argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
-      stdout: JSON.stringify([
-        { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
-      ])
-    },
-    { argsPrefix: ['pr', 'merge', '12'], stdout: '' },
-    ...(JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[])
-  ]
-}
-
-const merges = (scenario: FakeScenario) =>
-  scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-
 test('merges an approved, green pull request with no click', async () => {
   const { base, work, scenario } = setup()
   try {
@@ -67,7 +24,13 @@ test('merges an approved, green pull request with no click', async () => {
     const pair = teamBlock(page, 3)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report } = firstTeam(userDataDir)
-    scenario.setRules('gh', githubRules(scenario, record().branch))
+    // GitHub as the pull request needs it: open, green, and mergeable on HEAD.
+    scenario.setRules('gh', [
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }
+      ]),
+      ...scenario.rules('gh')
+    ])
     // The pair takes the project's default.
     await expect(page.getByRole('checkbox', { name: 'Auto-merge' })).toBeChecked(SLOW)
 
@@ -106,7 +69,12 @@ test('does not merge with an open blocker, and merges once the blocker closes', 
     const pair = teamBlock(page, 4)
     await pair.getByRole('button', { name: /^Worker/ }).click()
     const { record, report } = firstTeam(userDataDir)
-    const rules = githubRules(scenario, record().branch)
+    const rules = [
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }
+      ]),
+      ...scenario.rules('gh')
+    ]
     scenario.setRules('gh', rules)
 
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)

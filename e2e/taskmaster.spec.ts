@@ -13,7 +13,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import type { FakeScenario } from '../test/helpers/fakes'
-import { github, requests, script, SHA1, typedByRole, type Step } from './fix-setup'
+import { github, merges, requests, script, SHA1, typedByRole, type Step } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -146,9 +146,7 @@ test('the taskmaster skips planning: the strip says deciding until it does, then
     await expect(merge).toBeEnabled(SLOW)
     await merge.click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
-    expect(
-      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-    ).toHaveLength(1)
+    expect(merges(scenario)).toHaveLength(1)
     // Clean-up stopped the taskmaster with the others.
     await expect
       .poll(() => scenario.sessions().filter((session) => session.status !== undefined), SLOW)
@@ -428,9 +426,7 @@ test('the taskmaster skips the after step: Merge waits for it, then the pull req
 
     await merge.click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
-    expect(
-      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-    ).toHaveLength(1)
+    expect(merges(scenario)).toHaveLength(1)
     expect(appLines(scenario).filter(([, line]) => line === AFTER_LINE)).toHaveLength(1)
     expect(scenario.sessions().map((session) => session.name)).not.toContain(
       'hecaton-work-3-librarian'
@@ -491,9 +487,7 @@ test('the taskmaster starts the after step: the librarian files, and the pull re
     await expect(merge).toBeEnabled(SLOW)
     await merge.click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
-    expect(
-      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-    ).toHaveLength(1)
+    expect(merges(scenario)).toHaveLength(1)
     await app.close()
   } finally {
     base.cleanup()

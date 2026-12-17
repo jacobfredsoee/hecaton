@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { FakeRule } from '../test/helpers/fakes'
-import { firstTeam } from './fix-setup'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -20,39 +17,11 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
 
     const { record, report } = firstTeam(userDataDir)
 
-    const pullRequest = {
-      number: 12,
-      state: 'OPEN',
-      headRefName: record().branch,
-      headRefOid: HEAD,
-      isDraft: false,
-      mergeable: 'MERGEABLE',
-      url: 'https://github.com/fredsoe-io/app/pull/12'
-    }
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[]
     scenario.setRules('gh', [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-        stdout: JSON.stringify([pullRequest])
-      },
-      {
-        argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest)
-      },
-      {
-        argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify([
-          { name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', link: '' }
-        ])
-      },
-      {
-        argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
-        stdout: JSON.stringify([
-          { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
-        ])
-      },
-      { argsPrefix: ['pr', 'merge', '12'], stdout: '' },
-      ...rules
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }
+      ]),
+      ...scenario.rules('gh')
     ])
 
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
@@ -67,9 +36,7 @@ test('keeps Merge disabled while a gate is closed, then merges through the butto
     await merge.click()
 
     await expect(strip).toContainText('PR #12 is merged.', SLOW)
-    expect(
-      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-    ).toMatchObject([
+    expect(merges(scenario)).toMatchObject([
       {
         args: [
           'pr',

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
+import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { firstTeam } from './fix-setup'
+import { firstTeam, pullRequest } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -31,25 +31,17 @@ async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: str
   const agent = (id: string): Agent =>
     record().agents.find((candidate: Agent) => candidate.id === id)
 
-  const pullRequest = {
-    number: 12,
-    state: 'OPEN',
-    headRefName: record().branch,
-    headRefOid: HEAD,
-    isDraft: false,
-    mergeable: 'MERGEABLE',
-    url: 'https://github.com/fredsoe-io/app/pull/12'
-  }
+  const shown = pullRequest(record().branch, HEAD)
   scenario.setRules('gh', [
     {
       argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([pullRequest])
+      stdout: JSON.stringify([shown])
     },
     {
       argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(pullRequest)
+      stdout: JSON.stringify(shown)
     },
-    ...(JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[])
+    ...scenario.rules('gh')
   ])
   report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
   await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
