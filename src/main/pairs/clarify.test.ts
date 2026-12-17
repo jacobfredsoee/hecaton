@@ -1,24 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { agentEvent, appEvent } from '../../../test/helpers/events'
 import type { TeamEvent } from '../events/log'
 import { decideClarify, hasPlanned, type ClarifyState } from './clarify'
 
-function report(type: string, rejected: 'not-allowed' | null = null): TeamEvent {
-  return {
-    kind: 'agent',
-    line: {
-      time: '2026-12-15T10:00:00Z',
-      agent: 'planner-1',
-      role: 'planner',
-      type: type as 'planned'
-    },
-    rejected
-  }
-}
+const report = (type: string, rejected: 'not-allowed' | null = null): TeamEvent =>
+  agentEvent('2026-12-15T10:00:00Z', 'planner-1', type, {}, rejected)
 
-const started: TeamEvent = {
-  kind: 'app',
-  line: { time: '2026-12-15T09:59:00Z', by: 'app', type: 'started' }
-}
+const started: TeamEvent = appEvent('2026-12-15T09:59:00Z', 'started')
 
 function state(change: Partial<ClarifyState>): ClarifyState {
   return {

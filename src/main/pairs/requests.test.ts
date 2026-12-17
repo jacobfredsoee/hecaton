@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { agentEvent, appEvent } from '../../../test/helpers/events'
 import { requestSource } from '../../shared/events'
-import type { TeamEvent } from '../events/log'
+import type { RejectReason, TeamEvent } from '../events/log'
 import {
   broughtBack,
   decideRequests,
@@ -17,23 +18,14 @@ function at(): string {
 }
 
 /** A request line as the request command writes it, and as the log reader read it. */
-function request(
+const request = (
   kind: 'start-step' | 'skip-step',
   step: string,
   agent = 'taskmaster-1',
-  rejected: string | null = null
-): Extract<TeamEvent, { kind: 'agent' }> {
-  const role = agent.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: at(), agent, role, type: 'request', request: kind, step } as never,
-    rejected: rejected as never
-  }
-}
-
-function app(type: string, fields: Record<string, unknown> = {}): TeamEvent {
-  return { kind: 'app', line: { time: at(), by: 'app', type, ...fields } as never }
-}
+  rejected: RejectReason | null = null
+) => agentEvent(at(), agent, 'request', { request: kind, step }, rejected)
+const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
+  appEvent(at(), type, fields)
 
 const idle = { status: 'idle' }
 const busy = { status: 'busy' }
@@ -90,7 +82,7 @@ const reason = (
 
 describe('decideRequests: every rule, in order (#208)', () => {
   it("refuses a request whose token or role is not the agent's, as for a report", () => {
-    for (const rejected of ['wrong-token', 'wrong-role', 'unknown-agent']) {
+    for (const rejected of ['wrong-token', 'wrong-role', 'unknown-agent'] as const) {
       expect(reason(request('start-step', 'before', 'taskmaster-1', rejected))).toBe(
         'The token or role of the request does not match.'
       )
@@ -431,28 +423,15 @@ describe('requestDone and broughtBack (#208)', () => {
 })
 
 /** An answer as the request command writes it (#209), from the lead unless said. */
-function answerTo(
+const answerTo = (
   to: string,
   text = 'The helper is in `src/shared/dates.ts`.\n',
   from = 'taskmaster-1'
-) {
-  const role = from.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: at(), agent: from, role, type: 'request', request: 'answer', to, text } as never,
-    rejected: null
-  } satisfies Extract<TeamEvent, { kind: 'agent' }>
-}
+) => agentEvent(at(), from, 'request', { request: 'answer', to, text })
 
 /** A report of an agent, as the log reader read it. */
-function reported(agentId: string, type: string, fields: Record<string, unknown> = {}) {
-  const role = agentId.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: { time: at(), agent: agentId, role, type, ...fields } as never,
-    rejected: null
-  } satisfies Extract<TeamEvent, { kind: 'agent' }>
-}
+const reported = (agentId: string, type: string, fields: Record<string, unknown> = {}) =>
+  agentEvent(at(), agentId, type, fields)
 
 describe('decideRequests: answering an agent (#209)', () => {
   const asks = () => reported('worker-1', 'needs-you', { question: 'Where is the date helper?' })
@@ -600,21 +579,8 @@ describe('decideRequests: answering an agent (#209)', () => {
 })
 
 /** A question for a librarian as the request command writes it (#220), from the lead unless said. */
-function ask(text = 'Where is `formatDate` used?\nSince when?\n', from = 'taskmaster-1') {
-  const role = from.split('-')[0] ?? ''
-  return {
-    kind: 'agent',
-    line: {
-      time: at(),
-      agent: from,
-      role,
-      type: 'request',
-      request: 'ask-librarian',
-      text
-    } as never,
-    rejected: null
-  } satisfies Extract<TeamEvent, { kind: 'agent' }>
-}
+const ask = (text = 'Where is `formatDate` used?\nSince when?\n', from = 'taskmaster-1') =>
+  agentEvent(at(), from, 'request', { request: 'ask-librarian', text })
 
 /** The app's answer to a question it carried out: it started `agent` with `message`. */
 function asked(
