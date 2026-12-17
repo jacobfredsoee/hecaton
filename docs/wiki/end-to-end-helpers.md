@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, where the terminal helpers are, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -19,8 +19,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `recordNotifications`, which keeps the system notifications and the Dock
   badge off your screen: see [[recording-notifications]].
 - `e2e/pair-setup.ts`: `setup`, a project with one repo and four issues for
-  pair tests. The repo names GitHub as its origin but fetches from a local
-  bare repository, so the app runs real git with no network. The file also
+  pair tests, which returns `{ base, work, origin, scenario, cleanup }`. The
+  repo names GitHub as its origin but fetches from a local bare repository,
+  so the app runs real git with no network. `cleanup()` removes `base` and
+  then `scenario` (#371). The file also
   holds most of the helpers that only the specs share:
   `addProject(app, page, folder, { fullSuite })` (below), the helpers that
   open, change and save the project's settings, `openSettings`,
@@ -58,6 +60,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## How it works
 
+- **A spec that uses `setup` removes what it made with one `cleanup()`
+  (#371).** It calls it in a `finally` right after the `try` that holds the
+  test, and destructures `cleanup` from `setup()`. It leaves `base` out of
+  the destructuring unless it reads `base.path`, as `activity` does to make a
+  second repo inside it. Anything else `setup` makes goes into `cleanup`, so
+  no spec can forget one of the folders and trip the teardown check of
+  [[test-folders]]. A cleanup of the spec's own, such as `data.cleanup()` in
+  `label-filter`, stays a line of its own in the same `finally`. A spec that
+  makes its own `tempFolder` and scenario without `setup` removes each by
+  hand.
 - **A spec's project has the worker and the reviewer on (#326).** Most
   specs were written for that team, a new project's before #326. So
   `addProject` stubs the folder dialog, clicks Add project, waits until the
@@ -131,6 +143,14 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Decisions
 
+- 2026-12-17 (#371): `setup()` returns one `cleanup()` that removes the
+  base folder and then the scenario, so the 65 callers in 35 specs write one
+  line in their `finally`, not two, and a new thing `setup` makes is one
+  change. `base` stays in the return, since a few specs read `base.path`.
+  Ruled out: dropping `base` from the return, which those specs need; and
+  changing `flow.spec.ts`'s own `setup()`, a different function with its own
+  return, and the specs that make their own `tempFolder` and scenario
+  without `setup`, which make different things for different tests.
 - 2026-12-16 (#326): when a new project got every built-in role on, the
   specs written for a worker and a reviewer kept that team through
   `addProject`, which switches the other three off, with `fullSuite` for a
@@ -189,6 +209,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Known debt
 
+- 2026-12-17 (#371): `setup()` in `e2e/flow.spec.ts` is its own function and
+  still has its 5 callers remove `base` and `scenario` on two lines each. A
+  `cleanup()` would work there too, but it is one file.
 - 2026-12-17 (#370): the default `updatedAt` of `ghIssue`,
   `2026-12-11T1${number}:00:00Z`, is not a valid time for an issue number of
   10 or more: `e2e/issues.spec.ts` lists #12 and #13 and gets
