@@ -3,29 +3,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
+import { mergeableRules } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
 const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-function checks(bucket: 'pending' | 'pass'): FakeRule {
-  return {
-    argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
-    stdout: JSON.stringify([
-      {
-        name: 'Checks',
-        bucket,
-        state: bucket === 'pass' ? 'SUCCESS' : 'IN_PROGRESS',
-        workflow: 'CI',
-        link: ''
-      }
-    ]),
-    // gh exits 8 while checks are pending.
-    exitCode: bucket === 'pass' ? 0 : 8
-  }
-}
 
 test('shows the merge gates in the strip, and shows them change', async () => {
   const { base, work, scenario } = setup()
@@ -59,32 +43,11 @@ test('shows the merge gates in the strip, and shows them change', async () => {
       ])
     }
 
-    const pullRequest = {
-      number: 12,
-      state: 'OPEN',
-      headRefName: record().branch,
-      headRefOid: HEAD,
-      isDraft: false,
-      mergeable: 'MERGEABLE',
-      url: 'https://github.com/fredsoe-io/app/pull/12'
-    }
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[]
+    const rules = scenario.rules('gh')
     const withChecks = (bucket: 'pending' | 'pass'): FakeRule[] => [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-        stdout: JSON.stringify([pullRequest])
-      },
-      {
-        argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest)
-      },
-      checks(bucket),
-      {
-        argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
-        stdout: JSON.stringify([
-          { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
-        ])
-      },
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket, state: bucket === 'pass' ? 'SUCCESS' : 'IN_PROGRESS' }
+      ]),
       ...rules
     ]
     scenario.setRules('gh', withChecks('pending'))

@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
+import type { FakeCall, FakeRule, FakeScenario } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
 
 export const SHA1 = 'aaa1111111111111111111111111111111111111'
@@ -43,16 +43,66 @@ function issue(number: number, title: string) {
   }
 }
 
-/** The fake `gh`'s rules for issue #3 and its pull request #12. */
-export function github({ head, checks, main, conflicting = false }: GitHub): FakeRule[] {
-  const pullRequest = {
+/**
+ * Pull request #12 from `branch` as the fake `gh` shows it: open and
+ * mergeable on `head`, with every field the app asks for (`PR_FIELDS` in
+ * `src/main/forge/gh.ts`).
+ */
+export function pullRequest(branch: string, head: string) {
+  return {
     number: 12,
     state: 'OPEN',
-    headRefName: 'hecaton/3-mirror-figure',
+    headRefName: branch,
     headRefOid: head,
     isDraft: false,
-    mergeable: conflicting ? 'CONFLICTING' : 'MERGEABLE',
+    mergeable: 'MERGEABLE',
     url: 'https://github.com/fredsoe-io/app/pull/12'
+  }
+}
+
+/**
+ * The fake `gh`'s rules for pull request #12 from `branch`, as a merge needs
+ * them: open and mergeable on `head`, with these checks, a green latest run on
+ * main, and a merge that goes through. A caller adds its other rules after
+ * them, or puts its own first to answer before them.
+ */
+export function mergeableRules(
+  branch: string,
+  head: string,
+  checks: { name: string; bucket: string; state: string }[]
+): FakeRule[] {
+  const shown = pullRequest(branch, head)
+  const buckets = checks.map((check) => check.bucket)
+  return [
+    {
+      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
+      stdout: JSON.stringify([shown])
+    },
+    {
+      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
+      stdout: JSON.stringify(shown)
+    },
+    {
+      argsPrefix: ['pr', 'checks', '12'],
+      stdout: JSON.stringify(checks.map((check) => ({ ...check, workflow: 'CI', link: '' }))),
+      // gh exits 1 when a check failed and 8 while one is pending.
+      exitCode: buckets.includes('fail') ? 1 : buckets.includes('pending') ? 8 : 0
+    },
+    {
+      argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
+      stdout: JSON.stringify([
+        { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
+      ])
+    },
+    { argsPrefix: ['pr', 'merge', '12'], stdout: '' }
+  ]
+}
+
+/** The fake `gh`'s rules for issue #3 and its pull request #12. */
+export function github({ head, checks, main, conflicting = false }: GitHub): FakeRule[] {
+  const shown = {
+    ...pullRequest('hecaton/3-mirror-figure', head),
+    mergeable: conflicting ? 'CONFLICTING' : 'MERGEABLE'
   }
   const state = { pending: 'IN_PROGRESS', pass: 'SUCCESS', fail: 'FAILURE' }[checks]
   return [
@@ -62,12 +112,12 @@ export function github({ head, checks, main, conflicting = false }: GitHub): Fak
     },
     {
       argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([pullRequest])
+      stdout: JSON.stringify([shown])
     },
     { argsPrefix: ['pr', 'list'], stdout: '[]' },
     {
       argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(pullRequest)
+      stdout: JSON.stringify(shown)
     },
     {
       argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
@@ -130,6 +180,11 @@ export function requests(
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
+}
+
+/** Every `gh pr merge` the fake `gh` received, in order. */
+export function merges(scenario: FakeScenario): FakeCall[] {
+  return scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
 }
 
 /**

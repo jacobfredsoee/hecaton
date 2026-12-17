@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { pullRequest } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -43,23 +44,12 @@ test('starts the reviewer on the reported pull request and hands off between the
     }
 
     // GitHub shows the pull request from the pair's branch.
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))
     scenario.setRules('gh', [
       {
         argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([
-          {
-            number: 12,
-            state: 'OPEN',
-            headRefName: record().branch,
-            headRefOid: 'abc1234',
-            isDraft: false,
-            mergeable: 'MERGEABLE',
-            url: 'https://github.com/fredsoe-io/app/pull/12'
-          }
-        ])
+        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
       },
-      ...rules
+      ...scenario.rules('gh')
     ])
 
     // Pull request opened: the reviewer is started on it.

@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pullRequest } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import {
   addProject,
@@ -70,23 +71,12 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     // The pull request is opened and GitHub shows it: the reviewer starts.
     const record = () =>
       JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))
     scenario.setRules('gh', [
       {
         argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([
-          {
-            number: 12,
-            state: 'OPEN',
-            headRefName: record().branch,
-            headRefOid: 'abc1234',
-            isDraft: false,
-            mergeable: 'MERGEABLE',
-            url: 'https://github.com/fredsoe-io/app/pull/12'
-          }
-        ])
+        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
       },
-      ...rules
+      ...scenario.rules('gh')
     ])
     const { token } = record().agents.find((agent: { id: string }) => agent.id === 'worker-1')
     execFileSync(process.execPath, [

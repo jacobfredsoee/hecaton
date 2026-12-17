@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pullRequest } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -50,23 +51,12 @@ test('asks the worker and the reviewer for a sign-off with the librarian on, and
     expect(workerBrief).toContain(' signed-off --pr <number>')
 
     // GitHub shows the pull request from the team's branch.
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))
     scenario.setRules('gh', [
       {
         argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([
-          {
-            number: 12,
-            state: 'OPEN',
-            headRefName: record().branch,
-            headRefOid: 'abc1234',
-            isDraft: false,
-            mergeable: 'MERGEABLE',
-            url: 'https://github.com/fredsoe-io/app/pull/12'
-          }
-        ])
+        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
       },
-      ...rules
+      ...scenario.rules('gh')
     ])
 
     // The reviewer is started on it, with a brief that ends an approval with its sign-off.

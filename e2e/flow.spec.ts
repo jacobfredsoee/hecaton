@@ -8,9 +8,9 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createFakeScenario, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
+import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
-import { script, typedByRole, type Step } from './fix-setup'
+import { merges, pullRequest, script, typedByRole, type Step } from './fix-setup'
 import { PROJECT_ROOT, launchApp, recordNotifications } from './launch'
 import {
   addProject,
@@ -106,15 +106,7 @@ function setup(appIssueBody = '') {
     git(work, 'remote', 'set-url', 'origin', url)
     git(work, 'config', `url.${origin}.insteadOf`, url)
   }
-  const pullRequest = {
-    number: 12,
-    state: 'OPEN',
-    headRefName: 'hecaton/3-mirror-figure',
-    headRefOid: SHA2,
-    isDraft: false,
-    mergeable: 'MERGEABLE',
-    url: 'https://github.com/fredsoe-io/app/pull/12'
-  }
+  const shown = pullRequest('hecaton/3-mirror-figure', SHA2)
   const libIssues = (open: boolean) => ({
     argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/lib'],
     stdout: JSON.stringify(open ? [issue('lib', 2, 'Map data')] : [])
@@ -127,12 +119,12 @@ function setup(appIssueBody = '') {
     libIssues(libOpen),
     {
       argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([pullRequest])
+      stdout: JSON.stringify([shown])
     },
     { argsPrefix: ['pr', 'list'], stdout: '[]' },
     {
       argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(pullRequest)
+      stdout: JSON.stringify(shown)
     },
     {
       argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
@@ -151,9 +143,6 @@ function setup(appIssueBody = '') {
   const scenario = createFakeScenario({ gh: rules(true) })
   return { base, project, scenario, closeLibIssue: () => scenario.setRules('gh', rules(false)) }
 }
-
-const merges = (scenario: FakeScenario) =>
-  scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
 
 /** The selected project's first team: its record, and its event log's types in order. */
 function firstTeam(userDataDir: string) {
