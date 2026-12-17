@@ -60,6 +60,11 @@ export interface FakeScenario {
   untrust(...folders: string[]): void
   /** Replaces a fake program's rules, for example to close an issue mid-test. */
   setRules(program: 'claude' | 'gh', rules: FakeRule[]): void
+  /**
+   * A fake program's rules as it reads them now, none before any were set:
+   * to keep them after new ones in `setRules`.
+   */
+  rules(program: 'claude' | 'gh'): FakeRule[]
   /** Environment changes that put the fakes first on the PATH. Pass as `run(..., { env })`. */
   env: Record<string, string>
   /** Every call the fakes received, in order. */
@@ -131,6 +136,15 @@ export function createFakeScenario(
     },
     setRules: (program, programRules) => {
       writeAtomic(join(dir, `${program}.json`), JSON.stringify(programRules))
+    },
+    rules: (program) => {
+      let text: string
+      try {
+        text = readFileSync(join(dir, `${program}.json`), 'utf8')
+      } catch {
+        return []
+      }
+      return JSON.parse(text) as FakeRule[]
     },
     env: {
       PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),

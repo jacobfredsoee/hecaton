@@ -5,8 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { firstTeam } from './fix-setup'
+import { firstTeam, pullRequest } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -66,23 +65,12 @@ test("ends the worker's brief with the project's more skills, and gives the revi
     ])
 
     // The pull request is opened and GitHub shows it: the reviewer starts.
-    const rules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))
     scenario.setRules('gh', [
       {
         argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([
-          {
-            number: 12,
-            state: 'OPEN',
-            headRefName: record().branch,
-            headRefOid: 'abc1234',
-            isDraft: false,
-            mergeable: 'MERGEABLE',
-            url: 'https://github.com/fredsoe-io/app/pull/12'
-          }
-        ])
+        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
       },
-      ...rules
+      ...scenario.rules('gh')
     ])
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', 'abc1234')
     await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)

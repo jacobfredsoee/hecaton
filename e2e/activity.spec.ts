@@ -2,11 +2,9 @@
 // a tab that is not selected.
 
 import { expect, test, type Locator } from '@playwright/test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FakeRule } from '../test/helpers/fakes'
 import { createRepo } from '../test/helpers/git'
-import { firstTeam } from './fix-setup'
+import { firstTeam, mergeableRules } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
 import { addProject, autoMergeByDefault, item, setup, teamBlock } from './pair-setup'
 
@@ -44,40 +42,13 @@ test('shows a running pair on its project tab while another project is selected'
       record().agents.find((candidate: { id: string }) => candidate.id === agent).sessionId
 
     // GitHub as the pull request needs it to merge: open, green, mergeable on HEAD.
-    const pullRequest = {
-      number: 12,
-      state: 'OPEN',
-      headRefName: record().branch,
-      headRefOid: HEAD,
-      isDraft: false,
-      mergeable: 'MERGEABLE',
-      url: 'https://github.com/fredsoe-io/app/pull/12'
-    }
     scenario.setRules('gh', [
       { argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/shop'], stdout: '[]' },
       { argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/shop'], stdout: '[]' },
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-        stdout: JSON.stringify([pullRequest])
-      },
-      {
-        argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest)
-      },
-      {
-        argsPrefix: ['pr', 'checks', '12'],
-        stdout: JSON.stringify([
-          { name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', link: '' }
-        ])
-      },
-      {
-        argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
-        stdout: JSON.stringify([
-          { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
-        ])
-      },
-      { argsPrefix: ['pr', 'merge', '12'], stdout: '' },
-      ...(JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[])
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }
+      ]),
+      ...scenario.rules('gh')
     ])
 
     // Select the other project: the pair's project shows it runs, the other does not.

@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, and the copies in specs that should call them.
 updated: 2026-12-17
 ---
 
@@ -29,9 +29,16 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `agentBar`, `item`, `teamBlock`, `teamStrip` and `gate`, and the measuring
   helpers ([[measuring-the-window]]) (#314).
 - `e2e/fix-setup.ts`: a pair whose pull request #12 is on GitHub as the fake
-  `gh` shows it (#88). `github` makes the fake `gh`'s rules from the head,
-  the checks, a conflict and the default branch's latest run, which the test
-  sets, with `SHA1` and `SHA2` for heads, and `wikiConflict` makes a commit
+  `gh` shows it (#88). `pullRequest(branch, head)` is that pull request's
+  object: open and mergeable on `head`, with every field of `PR_FIELDS` in
+  `src/main/forge/gh.ts`. `mergeableRules(branch, head,
+  checks)` is the fake `gh`'s rules for a merge of it: `pr list --head`,
+  `pr view 12`, `pr checks 12` with these checks, a green latest run on
+  main and a `pr merge 12` that goes through. `merges(scenario)` reads every
+  `gh pr merge` the fake received, in order (#358). `github` makes the fake
+  `gh`'s rules for issue #3 and pull request #12 from the head, the checks,
+  a conflict and the default branch's latest run, which the test sets, with
+  `SHA1` and `SHA2` for heads, and `wikiConflict` makes a commit
   that conflicts with `main` in one wiki page alone (#218). For a team, or a
   chat, the fake `claude` plays, it holds `Step`, `script`, which writes the
   script,
@@ -73,6 +80,20 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - **A spec that acts as an agent of a team, or reads the app's data**, such
   as the project's id or the team's record, does it with `firstTeam` and
   declares no `REPORT` of its own ([[first-team]]).
+- **A spec that takes a team to an open, green, mergeable pull request**
+  gives the fake `gh` `mergeableRules(record().branch, HEAD, checks)` with
+  `setRules`, and after them the rules it had, read with
+  `scenario.rules('gh')` ([[test-helpers]]). The first rule that matches
+  wins ([[testing]]), so a rule a spec puts before `mergeableRules`
+  answers first, as `activity`'s two rules for its second repo do, and
+  the rules it had answer only what `mergeableRules` does not. `gates`
+  reads the rules once, before it sets its pending and then its passed
+  checks. A spec that only shows the pull request, or needs rules of its
+  own around it, writes its rules and calls `pullRequest` for the object:
+  `flow`, whose list is like `github`'s, `cleanup`, whose `run list` rule
+  changes mid-test and which shows a second pull request, #13, as a spread
+  of `pullRequest`, and `more-skills`, `recover`, `review` and `sign-off`.
+  A spec reads the merges the app made with `merges(scenario)`.
 - **The rule of three** holds for these helpers as for the others
   ([[test-helpers]]): two copies in two specs are fine, and a third is filed
   as an issue labelled `tech-debt`, such as #320, which made six copies of
@@ -84,9 +105,12 @@ helpers, which the unit tests use too, are in `test/helpers/`
   one `script`, #344, which made twenty-one openers of the settings one
   `openSettings` and three copies of `autoMergeByDefault` one, #352,
   which made nineteen savers of the settings one `saveSettings` and seven
-  stubs of the folder dialog calls of `addProject`, and #356, which made
+  stubs of the folder dialog calls of `addProject`, #356, which made
   about twenty readers of the first team and reporters as its agents one
-  `firstTeam`.
+  `firstTeam`, and #358, which made thirteen pull request objects one
+  `pullRequest`, six lists of the rules for a merge one `mergeableRules`,
+  eleven reads of `gh.json` one `scenario.rules('gh')` and nine readers of
+  the merges one `merges`.
 
 ## Decisions
 
@@ -106,6 +130,19 @@ helpers, which the unit tests use too, are in `test/helpers/`
   without `fullSuite`, which would switch the taskmaster, the planner and
   the librarian off in specs that did not ask; and a cancel option on
   `addProject` for `projects.spec.ts`, a mode for one caller.
+- 2026-12-17 (#358): pull request #12 on the fake `gh` is one
+  `pullRequest(branch, head)`, and the rules for a merge of it one
+  `mergeableRules(branch, head, checks)`, so a field the app adds to
+  `PR_FIELDS`, or a new call on the merge path, is one change. Neither
+  takes a flag: `github` spreads `pullRequest` and sets `mergeable` for its
+  conflicting case, and a second pull request is a spread with its own
+  `number` and `url`. `mergeableRules` works out the exit code of
+  `pr checks` from the buckets, as `github` does ([[testing]]), which kept
+  `gates`' exit code 8 for its pending check. Ruled out: a flag for the
+  exit code, or `gates` patching the rule afterwards; keeping `automerge`'s
+  `githubRules` as a wrapper, so every spec reads the same way; and
+  `github`'s own list calling `mergeableRules`, since it differs in its
+  issues, its catch-all `pr list` and its check's name.
 
 ## Gotchas
 
@@ -117,6 +154,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   the wait, a second project's Settings click can land on the first project.
   With `fullSuite` `addProject` does not wait, so the spec waits for the tab
   itself, as `e2e/roles-settings.spec.ts` does.
+- A rule for `gh pr checks` gives the exit code gh would give for its
+  checks ([[testing]]). `mergeableRules` and `github` work it out from the
+  buckets; a rule written by hand sets it itself.
 
 ## Known debt
 
@@ -124,6 +164,22 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - The paths of the data folder still built in specs (#413) are on
   [[first-team]].
 - The debt of the settings helpers is on [[end-to-end-settings-helpers]].
+- 2026-12-17 (#418): the fake `gh` is still shown pull request #12 by hand,
+  with a `pr list --head` rule eight times and a `pr view 12` rule five
+  times, in `github` in `e2e/fix-setup.ts`, `mergeableRules` next to it,
+  and `flow`, `cleanup`, `recover`, `review`, `sign-off` and `more-skills`.
+  #418 makes them one `shownRules(shown)` next to `pullRequest`.
+- 2026-12-17 (#417): the green check
+  `{ name: 'Checks', bucket: 'pass', state: 'SUCCESS' }` is written six
+  times as an argument of `mergeableRules` (`activity`, `automerge` twice,
+  `gate-switches`, `merge`, `worker-only`), and the pending one twice. It
+  is data passed to one helper, not logic, so it was let go.
+- 2026-12-17 (#417): in the second test of `gate-switches` and in
+  `worker-only`, the second `setRules` spreads `scenario.rules('gh')`,
+  which by then holds the first `mergeableRules` list, so old rules pile up
+  behind the new ones. The first match wins, so they never answer.
+- 2026-12-17 (#417): seven specs still declare their own
+  `const HEAD = 'abc1234567890abcdef1234567890abcdef12345'`.
 - 2026-12-17 (#416): two stubs of `dialog.showOpenDialog` are left in
   `e2e/`: `addProject` in `e2e/pair-setup.ts` picks a folder, and
   `cancelFolderPicker` in `e2e/projects.spec.ts` cancels. Two copies are

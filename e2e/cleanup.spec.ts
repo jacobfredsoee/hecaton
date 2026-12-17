@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
-import { REPORT } from './fix-setup'
+import { pullRequest, REPORT } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, gate, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -54,28 +54,24 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     // The pull request's head is the branch's own commit, so it counts as merged locally.
     const branch = records()[0].branch as string
     const head = git(work, 'rev-parse', branch)
-    const pullRequest = (number: number, headRefName: string, headRefOid: string) => ({
-      number,
-      state: 'OPEN',
-      headRefName,
-      headRefOid,
-      isDraft: false,
-      mergeable: 'MERGEABLE',
-      url: `https://github.com/fredsoe-io/app/pull/${number}`
-    })
-    const baseRules = JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[]
+    const other = {
+      ...pullRequest('other', 'abc1234'),
+      number: 13,
+      url: 'https://github.com/fredsoe-io/app/pull/13'
+    }
+    const baseRules = scenario.rules('gh')
     const rules = (pipeline: FakeRule): FakeRule[] => [
       {
         argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', branch],
-        stdout: JSON.stringify([pullRequest(12, branch, head)])
+        stdout: JSON.stringify([pullRequest(branch, head)])
       },
       {
         argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest(12, branch, head))
+        stdout: JSON.stringify(pullRequest(branch, head))
       },
       {
         argsPrefix: ['pr', 'view', '13', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest(13, 'other', 'abc1234'))
+        stdout: JSON.stringify(other)
       },
       {
         argsPrefix: ['pr', 'checks'],

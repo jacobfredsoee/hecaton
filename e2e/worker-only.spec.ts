@@ -3,10 +3,7 @@
 // your click on Merge is the approval. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { FakeRule, FakeScenario } from '../test/helpers/fakes'
-import { firstTeam } from './fix-setup'
+import { firstTeam, mergeableRules, merges } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -20,49 +17,6 @@ import {
 
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
-
-/** GitHub as the worker's pull request needs it: open and mergeable on HEAD, with one check. */
-function githubRules(
-  scenario: FakeScenario,
-  branch: string,
-  bucket: 'pending' | 'pass'
-): FakeRule[] {
-  const pullRequest = {
-    number: 12,
-    state: 'OPEN',
-    headRefName: branch,
-    headRefOid: HEAD,
-    isDraft: false,
-    mergeable: 'MERGEABLE',
-    url: 'https://github.com/fredsoe-io/app/pull/12'
-  }
-  const state = bucket === 'pass' ? 'SUCCESS' : 'IN_PROGRESS'
-  return [
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([pullRequest])
-    },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(pullRequest)
-    },
-    {
-      argsPrefix: ['pr', 'checks', '12'],
-      stdout: JSON.stringify([{ name: 'Checks', bucket, state, workflow: 'CI', link: '' }])
-    },
-    {
-      argsPrefix: ['run', 'list', '-R', 'fredsoe-io/app', '--branch', 'main'],
-      stdout: JSON.stringify([
-        { status: 'completed', conclusion: 'success', headSha: 'f00', url: 'u' }
-      ])
-    },
-    { argsPrefix: ['pr', 'merge', '12'], stdout: '' },
-    ...(JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8')) as FakeRule[])
-  ]
-}
-
-const merges = (scenario: FakeScenario) =>
-  scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
 
 test('with the reviewer off, the worker alone goes from Start to a merge through the button', async () => {
   const { base, work, scenario } = setup()
@@ -99,7 +53,12 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
 
     // The worker opens its pull request while its checks still run.
     const { record, report } = firstTeam(userDataDir)
-    scenario.setRules('gh', githubRules(scenario, record().branch, 'pending'))
+    scenario.setRules('gh', [
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pending', state: 'IN_PROGRESS' }
+      ]),
+      ...scenario.rules('gh')
+    ])
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
     report('worker-1', 'waiting')
     await expect(strip).toContainText('#3: waiting for checks', SLOW)
@@ -109,7 +68,12 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
     )
 
     // The checks pass: it is ready to merge, and waits for your click.
-    scenario.setRules('gh', githubRules(scenario, record().branch, 'pass'))
+    scenario.setRules('gh', [
+      ...mergeableRules(record().branch, HEAD, [
+        { name: 'Checks', bucket: 'pass', state: 'SUCCESS' }
+      ]),
+      ...scenario.rules('gh')
+    ])
     report('worker-1', 'waiting')
     await expect(strip).toContainText('#3: ready to merge', SLOW)
     for (const words of ['in review', 'approved', 'waiting for reviewer', /round \d/]) {

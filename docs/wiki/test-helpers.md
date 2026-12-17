@@ -1,6 +1,6 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the builders of the agents pane's view of a team, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
+summary: The helpers tests share in test/helpers/, the builders of the agents pane's view of a team, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test keeps a fake's rules when it changes them, how a test reads a shipped skill or one step of a brief, and how a test makes an agent's start fail.
 updated: 2026-12-17
 ---
 
@@ -20,7 +20,10 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   - `fakes.ts`: the fake programs in `test/fakes/` ([[testing]]).
     `FAKES_BIN`, `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder
     that says what the fake `claude` and `gh` answer), `createFakeShell` and
-    `isRunning`.
+    `isRunning`. The `FakeScenario` it returns changes what the fakes
+    answer with `setRules`, `untrust`, `attachPrints`, `updateSession` and
+    `removeSession`, and reads what they hold and did with `rules`,
+    `calls`, `typed`, `briefs`, `sessions` and `caffeinates`.
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
   - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
@@ -87,6 +90,11 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   and `role()` in `src/main/projects/roles.test.ts`. They make fixture data
   whose title each test picks, not text the app shows, so they would not
   change with the display rule and do not call the helper (#325).
+- A test that changes a fake's rules mid-test and keeps the old ones reads
+  them with `scenario.rules(program)` and passes them after its new ones
+  to `setRules`: the first rule that matches wins ([[testing]]). It
+  returns `[]` before any rules were set. No test names the fake's
+  `<program>.json` itself (#358).
 - A test that checks a shipped skill ([[glossary]]) reads its `SKILL.md` with
   `shippedSkill(name)`, which returns `{ text, facts, body, flat }`:
   - `text`: the whole file.
@@ -132,6 +140,14 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
   Ruled out: the 13 cuts written out in the tests, each with its own regular
   expression or `indexOf` pair, some flattened and some not, and some running
   to the end of the brief; and returning `''` for a missing step.
+- 2026-12-17 (#358): a fake's current rules are read in one place,
+  `rules(program)` on `FakeScenario`, next to `setRules`, which returns
+  `[]` when the file is not there yet, as `loadRules` in
+  `test/fakes/fake-program.cjs` does, with the `try`/`catch` of `calls()`
+  and `typed()` in the same file. Ruled out: the eleven
+  `JSON.parse(readFileSync(join(scenario.dir, 'gh.json'), 'utf8'))` in the
+  specs, which each named the fake's file; and `existsSync`, the fake
+  program's style, not this file's.
 - 2026-12-17 (#359): the agents pane's view of a team, its description and a
   question in it are built for the main-process tests in one place,
   `test/helpers/agents.ts`, and each test file keeps a thin wrapper, so the
@@ -178,6 +194,10 @@ share, in `e2e/`, are on [[end-to-end-helpers]].
 
 ## Known debt
 
+- 2026-12-17 (#417): `rules()`, `calls()` and `typed()` on `FakeScenario`
+  in `test/helpers/fakes.ts` take any error reading their file as "nothing
+  yet", not only a missing file. `readSessions` in the same file tells
+  `ENOENT` apart and throws the rest.
 - 2026-12-15 (#317): `stepOf` in `src/main/roles/builtin.test.ts` ends a step
   at any line that starts with `## `. A step that one day shows a Markdown
   template with a `## ` line at column 0 would end early, and a

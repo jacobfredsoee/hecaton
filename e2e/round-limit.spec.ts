@@ -8,7 +8,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch'
-import { github, script, SHA1, SHA2, typedByRole, type Step } from './fix-setup'
+import { github, merges, script, SHA1, SHA2, typedByRole, type Step } from './fix-setup'
 import {
   addProject,
   item,
@@ -130,9 +130,7 @@ test('at the round limit the planner settles it with you, and the worker goes on
     await expect(merge).toBeEnabled(SLOW)
     await merge.click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
-    expect(
-      scenario.calls().filter((call) => call.args[0] === 'pr' && call.args[1] === 'merge')
-    ).toHaveLength(1)
+    expect(merges(scenario)).toHaveLength(1)
     await app.close()
   } finally {
     base.cleanup()

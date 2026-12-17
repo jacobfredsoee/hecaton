@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs, where the tests are, and how to tell a red main, or a Mac that slept, from your own failure.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, where the tests are, and how to tell a red main, or a Mac that slept, from your own failure.
 updated: 2026-12-17
 ---
 
@@ -77,9 +77,15 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `test/helpers/`, which `tsc -p tsconfig.web.json` and an editor refuse: see
   [[test-helpers]].
 - **The fake programs** read a scenario folder, which `createFakeScenario`
-  makes and names in `HECATON_FAKE_DIR`. A list of rules per program says
-  what it prints for which arguments, and every call is written down for the
-  test to read. A call no rule matches prints its arguments and exits 99, so
+  makes and names in `HECATON_FAKE_DIR`. A list of rules per program, in
+  `<program>.json`, says what it prints for which arguments, and every call
+  is written down for the test to read. The first rule whose `args` are the
+  call's arguments, or whose `argsPrefix` they start with, answers: it
+  prints its `stdout` and `stderr` and exits with its `exitCode`, 0 when it
+  has none (`matches` in `test/fakes/fake-program.cjs`). So a rule put
+  first answers before the rest, and one behind a rule that matches the
+  same call never answers. A missing `<program>.json` is no rules
+  (`loadRules`). A call no rule matches prints its arguments and exits 99, so
   a test that forgot a rule fails loudly. With no rule the fake `claude`
   also keeps background sessions, as Claude Code does, and can play a team's
   agents from a script ([[fake-agents]]).
@@ -134,6 +140,13 @@ Nothing yet.
 - **A test that reads the repo's own `docs/`, `README.md` or `CLAUDE.md`**
   would make a push of only those files need the checks after all. Add one
   only with a change to "Pre-PR checks" in `CLAUDE.md`.
+- **A fake rule for `gh pr checks` gives gh's exit code.** gh exits 1 when
+  a check failed and 8 while one is pending, even with `--json`.
+  `getChecks` in `src/main/forge/gh.ts` takes 0, 1 and 8 as an answer when
+  gh printed JSON. It asks with `--required` first, and for every check
+  when gh says no required checks reported, so a rule whose `argsPrefix`
+  stops before `--required` answers both. A fake that exits 0 on a
+  failed check still passes, but is not what gh does (#358).
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/`, `test/fakes/` or
