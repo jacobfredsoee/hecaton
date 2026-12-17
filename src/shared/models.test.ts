@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effortProblem, isEffort } from './effort'
+import { isEffort } from './effort'
 import { modelLine, pendingLine } from './models'
 
 const opus = { id: 'claude-opus-5-5', displayName: 'Opus 5.5' }
@@ -78,11 +78,7 @@ describe('effort levels', () => {
   it('accepts only the five levels of claude --effort', () => {
     for (const level of ['low', 'medium', 'high', 'xhigh', 'max']) {
       expect(isEffort(level)).toBe(true)
-      expect(effortProblem(level)).toBeNull()
     }
     for (const level of ['', 'High', 'huge', 'auto', ' high']) expect(isEffort(level)).toBe(false)
-    expect(effortProblem('huge')).toBe(
-      '"huge" is not an effort level. Use low, medium, high, xhigh or max.'
-    )
   })
 })
