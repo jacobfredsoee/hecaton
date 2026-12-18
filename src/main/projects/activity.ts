@@ -4,6 +4,7 @@
 
 import type { AgentsView } from '../../shared/agents'
 import type { ActivityView, ProjectActivity } from '../../shared/activity'
+import { isActive } from '../../shared/pairs'
 
 /**
  * A project runs while it has a pair that is starting or running, or a chat
@@ -11,9 +12,7 @@ import type { ActivityView, ProjectActivity } from '../../shared/activity'
  * work, and "waiting" while every one of them waits.
  */
 export function projectActivity(view: AgentsView): ProjectActivity {
-  const running = view.pairs.filter(
-    (pair) => pair.status === 'starting' || pair.status === 'running'
-  )
+  const running = view.pairs.filter(isActive)
   const pairAgents = running.reduce(
     (count, pair) =>
       count + pair.description.agents.filter((agent) => agent.state.kind === 'working').length,

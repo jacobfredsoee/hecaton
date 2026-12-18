@@ -8,7 +8,7 @@
 // for a pair that waits for it.
 
 import { issueRef, parseIssueKey, STILL_OPEN_AFTER_MERGE_MS } from '../../shared/issues'
-import { joinAnd, type PairStatus } from '../../shared/pairs'
+import { isActive, joinAnd, type PairStatus } from '../../shared/pairs'
 
 export interface IssueFacts {
   /** The issue's open blockers, as issue keys. */
@@ -99,22 +99,22 @@ export type Action =
 /** What becomes of a queued pair whose turn it is. */
 export type QueueTurn = Extract<Action, { type: 'start-queued' | 'leave-queue' }>
 
-const ACTIVE: readonly PairStatus[] = ['starting', 'running']
 /**
  * The pairs that take a place under the cap. A merged pair keeps its place
  * until it is cleaned up, moments later, so the next one never takes a
  * checkout that is still being released.
  */
-const HOLDS_A_PLACE: readonly PairStatus[] = [...ACTIVE, 'merged']
+const statusHoldsAPlace = (status: PairStatus): boolean =>
+  isActive({ status }) || status === 'merged'
 /** A pair with one of these works on its issue, so an issue it blocks can wait for it (#117). */
-const WORKS_ON: readonly PairStatus[] = [...ACTIVE, 'queued']
+const worksOn = (status: PairStatus): boolean => isActive({ status }) || status === 'queued'
 
 /**
  * Whether a pair takes a place under "Teams at once". A team that clarifies
  * its issue (#206) takes none: it has no checkout.
  */
 function holdsAPlace(pair: Pick<PairFacts, 'status' | 'clarify'>): boolean {
-  return HOLDS_A_PLACE.includes(pair.status) && pair.clarify !== true
+  return statusHoldsAPlace(pair.status) && pair.clarify !== true
 }
 /**
  * How long after a merge its issue may take to close (#117). GitHub closes the
@@ -131,7 +131,7 @@ export function decide(state: ReconcileState): Action[] {
 
   for (const { requestId, pairId } of state.stops) {
     const pair = state.pairs.find((candidate) => candidate.id === pairId)
-    if (!pair || !ACTIVE.includes(pair.status)) {
+    if (!pair || !isActive(pair)) {
       actions.push({ type: 'refuse-stop', requestId, pairId, reason: 'This team is not running.' })
     } else {
       stopping.add(pairId)
@@ -151,7 +151,7 @@ export function decide(state: ReconcileState): Action[] {
   }
 
   const pairs = state.pairs.filter((pair) => !removing.has(pair.id))
-  const active = pairs.filter((pair) => ACTIVE.includes(pair.status) && !stopping.has(pair.id))
+  const active = pairs.filter((pair) => isActive(pair) && !stopping.has(pair.id))
   let running = pairs.filter((pair) => holdsAPlace(pair) && !stopping.has(pair.id)).length
   const busy = new Set(active.map((pair) => pair.issueKey))
   const listedAt = state.listedAt ?? null
@@ -295,7 +295,7 @@ export function workedOn(
     const mayStillClose =
       (pair.status === 'merged' || pair.status === 'done') &&
       (endedAt === null || listedAt === null || listedAt < endedAt + MERGED_ISSUE_CLOSES_WITHIN_MS)
-    if (WORKS_ON.includes(pair.status) || mayStillClose) worked.add(pair.issueKey)
+    if (worksOn(pair.status) || mayStillClose) worked.add(pair.issueKey)
   }
   return worked
 }

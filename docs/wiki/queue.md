@@ -1,7 +1,7 @@
 ---
 title: The queue
 summary: How a project runs at most "Teams at once" teams and queues the rest, first in, first out; when a queued team starts or leaves; how a team waiting for its blockers moves on or leaves; which issues a team works on; and the pure functions that decide.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -21,7 +21,9 @@ never queued and takes no place ([[teams]]).
   `nextFromQueue`, the next in line with the start checks run again;
   `startRefusal`; `queueOrder`, `queuePlaces`, `queueListing` and
   `removable`. For waiting teams: `workedOn`, `whenUnblockedRefusal`,
-  `waitingFate`, `isWaiting` and `MERGED_ISSUE_CLOSES_WITHIN_MS`.
+  `waitingFate`, `isWaiting` and `MERGED_ISSUE_CLOSES_WITHIN_MS`. It asks
+  `isActive` in `src/shared/pairs.ts` which teams are at work, starting or
+  running ([[team-records]]).
 - `src/main/pairs/service.ts`, on `PairService`: `queueState`, what `decide`
   is given; `queuePair`, `startQueued`, `leaveQueue` and `advanceQueue`.
 - `src/main/forge/issue-list.ts`: `IssueListService.settled` and `listedAt`.
@@ -139,4 +141,7 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-18 (#469): `statusHoldsAPlace` and `worksOn` in
+  `src/main/pairs/decide.ts` take a status and wrap it as `isActive({ status })`.
+  Taking the pair, as `holdsAPlace` does, would read more simply. #470 would
+  remove `statusHoldsAPlace` anyway.

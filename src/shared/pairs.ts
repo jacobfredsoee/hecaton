@@ -14,6 +14,11 @@ import { issueRef } from './issues'
 export type PairStatus =
   'queued' | 'starting' | 'running' | 'failed' | 'stopped' | 'merged' | 'done'
 
+/** A team at work on its issue: starting or running. */
+export function isActive(pair: { status: PairStatus }): boolean {
+  return pair.status === 'starting' || pair.status === 'running'
+}
+
 /** What became of pressing Restart on an agent whose session stopped or is gone. */
 export type RestartResult =
   { restarted: true; how: 'resumed' | 'started' } | { restarted: false; reason: string }

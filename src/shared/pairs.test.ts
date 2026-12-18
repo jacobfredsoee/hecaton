@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { issueRef } from './issues'
-import { joinAnd, joinOr, placeInLine, startsAfter, waitsForText } from './pairs'
+import {
+  isActive,
+  joinAnd,
+  joinOr,
+  placeInLine,
+  startsAfter,
+  waitsForText,
+  type PairStatus
+} from './pairs'
 
 describe('placeInLine (#100)', () => {
   it.each([
@@ -48,5 +56,19 @@ describe('naming blockers (#117)', () => {
     expect(startsAfter('o/app#114', ['o/app#113'])).toBe('#114 starts after #113 is closed.')
     expect(waitsForText('o/app#113', ['o/app#111', 'o/app#103'])).toBe('waits for #111, #103')
     expect(waitsForText('o/app#113', ['o/lib#7'])).toBe('waits for o/lib#7')
+  })
+})
+
+describe('isActive (#397)', () => {
+  it.each<[PairStatus, boolean]>([
+    ['starting', true],
+    ['running', true],
+    ['queued', false],
+    ['failed', false],
+    ['stopped', false],
+    ['merged', false],
+    ['done', false]
+  ])('%s: %s', (status, active) => {
+    expect(isActive({ status })).toBe(active)
   })
 })
