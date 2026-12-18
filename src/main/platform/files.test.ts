@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { tempFolder } from '../../../test/helpers/git'
 import {
   appendPrivateFile,
   fileExists,
@@ -11,11 +11,13 @@ import {
   writePrivateFile
 } from './files'
 
+let folder: ReturnType<typeof tempFolder>
 let root: string
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'hecaton-files-'))
+  folder = tempFolder('hecaton-files-')
+  root = folder.path
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() => folder.cleanup())
 
 const mode = (path: string) => statSync(path).mode & 0o777
 

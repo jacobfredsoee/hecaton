@@ -1,19 +1,21 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tempFolder } from '../../../test/helpers/git'
 import { watchFolder } from './watch'
 
+let folder: ReturnType<typeof tempFolder>
 let root: string
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'hecaton-watch-'))
+  folder = tempFolder('hecaton-watch-')
+  root = folder.path
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.doUnmock('node:fs')
   vi.resetModules()
-  rmSync(root, { recursive: true, force: true })
+  folder.cleanup()
 })
 
 /** watchFolder over a fake `fs.watch`, so a change is made by calling `change()`. */

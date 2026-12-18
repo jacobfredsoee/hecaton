@@ -1,7 +1,7 @@
 ---
 title: Test folders
 summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, and how a test makes and removes its own.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -73,6 +73,21 @@ so the check sees it. Remove it where its owner ends:
 - one folder in one test: `try { ... } finally { folder.cleanup() }`, with
   the `try` right after the folder is made.
 
+`tempFolder` gives the real path (`realpathSync`), so on macOS it is
+`/private/var/...`, and its `cleanup()` retries the removal (#333). Every test
+in `src/main/platform/` makes its folder this way (#405). A test that builds
+its expected paths from the folder it made does not depend on which form of
+the path it gets.
+
+Four places keep `mkdtempSync` on purpose (#405):
+
+- `createFakeScenario` and `createFakeShell` in `test/helpers/fakes.ts`, and
+  `launchApp` in `e2e/launch.ts` for its data folder: `tempFolder` would
+  give the real path, which changes `scenario.dir` and `userDataDir` for
+  everything that reads them. Each still removes its folder itself.
+- `test/global-setup.test.ts`, which makes stand-in leftovers by hand to
+  test the sweep and the check.
+
 A fake scenario from `createFakeScenario` has a `cleanup()` too. A test that
 fails before its `try` leaves its folder to the run folder's removal, and
 the teardown names it on a run that already fails.
@@ -107,6 +122,13 @@ compare. That is how #333 found the two `AgentService` tests below.
   already had stay. The run folder's removal is the backstop for a test that
   fails before its `try`. Ruled out: moving each one to an `afterEach`, which
   the backstop makes unneeded.
+- 2026-12-18 (#405): `files`, `environment`, `tools` and `watch` tests in
+  `src/main/platform/` make their folders with `tempFolder`, so a test's
+  folder is made and removed one way. `watch.test.ts` came in with #375 after
+  the issue's list was taken, and was converted too since the reason covers
+  it. `createFakeScenario`, `createFakeShell` and `e2e/launch.ts` keep
+  `mkdtempSync`. Ruled out: moving them to `tempFolder`, whose real path
+  would change `scenario.dir` and `userDataDir`.
 
 ## Gotchas
 
@@ -149,6 +171,13 @@ compare. That is how #333 found the two `AgentService` tests below.
 
 ## Known debt
 
+- 2026-12-18 (#477): `test/helpers/fakes.test.ts` makes its `hecaton-jsonl-`
+  folder with `mkdtempSync` and removes it with `rmSync` in a `try`/`finally`.
+  It would be `tempFolder('hecaton-jsonl-')` with `folder.cleanup()` in the
+  `finally`.
+- 2026-12-18 (#477): `tools.test.ts` in `src/main/platform/` keeps `folder`
+  after its `afterEach`, so a later test that makes no `binFolder` calls
+  `cleanup()` again on a removed folder. Harmless (`force: true`).
 - 2026-12-16 (#335): `leftBehind` in `test/global-setup.ts` takes the last
   six characters off a name as the ones `mkdtemp` adds. A leftover made
   under another name shows with a cut prefix. Cosmetic.
