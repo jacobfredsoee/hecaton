@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -142,7 +142,7 @@ decides, and lines with the same time keep their order in the log.
 The decisions that need the time order call it, then filter for
 themselves: `describePair`, the Approved gate (`approved` in `gates.ts`),
 `decideTeam`, `decideRequests` and `openQuestion` (`requests.ts`),
-`beforeStep` and `decideSilentLead` (`lead.ts`), `teamQuestions`
+`beforeStep` and `latestLine` (`lead.ts`, which `decideSilentLead` calls), `teamQuestions`
 (`questions.ts`, #213), `questionLibrarians` (`librarian.ts`, #220), and
 `afterStepCall` (`after.ts`, #219).
 

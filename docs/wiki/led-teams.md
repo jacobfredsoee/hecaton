@@ -1,7 +1,7 @@
 ---
 title: Led teams
 summary: How a team led by a taskmaster runs: Start with the taskmaster alone, the before decision and the build step, the line that wakes it when an agent fails, going back to planning, a silent taskmaster, its decision about the after step, and what happens when it fails or stops.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -25,7 +25,9 @@ is due, and when a librarian it asked has answered.
 
 - `src/main/pairs/lead.ts`: `nextBeforeStep` and `beforeStep`, where the
   before step stands; `decideSilentLead`, `silentSince` and
-  `SILENT_AFTER_MS`.
+  `SILENT_AFTER_MS`; `latestLine`, the one reader of an agent's latest
+  accepted line (#401), which `decideSilentLead`, `afterStepCall` and
+  `teamQuestions` read for the lead.
 - `src/main/pairs/team.ts`: `decideTeam`, its `build`, the lines to the
   lead and its `after` in a led team.
 - `src/main/pairs/after.ts`: `afterStepCall`, `afterStepSkipped` and
@@ -147,6 +149,13 @@ team.
 
 ## Decisions
 
+- 2026-12-18 (#401): `latestLine(events, agentId)` in `lead.ts` takes any
+  agent id, so it is a plain fact about the log, and returns the log's own
+  line type (without the token), not `AgentEventLine`. The rule "the lead
+  cannot act" stays written twice (`afterStepCall`, `teamQuestions`), and
+  `openQuestion` in `requests.ts` stays apart: it leaves requests out, so
+  it answers another question. Ruled out: sharing the cannot-act rule, two
+  copies being fine.
 - 2026-12-15 (#211): a team led by the taskmaster gets its checkout at
   Start, as any team, so the checkout is held while the issue is planned.
   The issue chose this as the default, and Jacob may change it. Ruled out,

@@ -1,7 +1,7 @@
 ---
 title: An agent's session state
 summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -40,9 +40,10 @@ Claude Code was seen to do is on [[claude-code-sessions]].
 - `src/main/pairs/planning.ts`: `decidePlanning`.
 - `src/main/pairs/requests.ts`: `atWork`, the request command's check.
 - `src/main/pairs/lead.ts`: `decideSilentLead`, a lead that sits idle
-  without deciding (#212), and `silentSince`, whether a lead's session has
+  without deciding (#212), `silentSince`, whether a lead's session has
   sat idle for the wait, which it shares with `teamQuestions` and
-  `afterStepCall`.
+  `afterStepCall`, and `latestLine`, the one reader of an agent's latest
+  accepted line (#401), which those three decisions read for the lead.
 - `src/main/pairs/questions.ts`: `teamQuestions` and `leadGone`, whether
   the lead can take a question (#213, [[question-wait]]) or decide about the
   after step (#219).
@@ -150,12 +151,9 @@ librarian that failed ([[question-librarian]]).
 
 ## Known debt
 
-- 2026-12-16 (#328): two copies of "the lead's latest accepted line", in
-  `decideSilentLead` (`src/main/pairs/lead.ts`) and `afterStepCall`
-  (`src/main/pairs/after.ts`).
 - 2026-12-16 (#328): two copies of "the lead cannot act: its latest line is
   `failed`, or `leadGone`", in `teamQuestions` (`src/main/pairs/questions.ts`)
-  and `afterStepCall`. Two copies of handing a session as `unknown` until
+  and `afterStepCall`, both built on `latestLine` (#401). Two copies of handing a session as `unknown` until
   the session list has loaded, in `decideTeam` (`src/main/pairs/team.ts`,
   for `teamQuestions`) and `afterStepCall`.
 - 2026-12-16 (#324): `src/main/pairs/describe.ts` and
