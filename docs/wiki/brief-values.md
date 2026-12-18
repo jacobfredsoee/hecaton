@@ -1,7 +1,7 @@
 ---
 title: Brief values
 summary: The values the app fills into a brief: those of each built-in role, the sentences that stand in for a condition, the team's messages folder, request command and status command, and the three of your own roles.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -17,8 +17,8 @@ missing, and the agent cannot start.
   `reviewerValues`, `librarianValues`, `plannerValues` and `leadValues`,
   and the sentences: `WHO_REVIEWS`, `roundLimitSentence`,
   `whoAnswersSentence` and `answersSentence`.
-- `src/main/pairs/service.ts`, on `PairService`: `startFromBrief` and
-  `startPlannerSession` build the values from the team's record
+- `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`: `fromBrief` and
+  `planner` build the values from the team's record
   ([[team-brief-values]]); `teamValues` adds `{{status}}`.
 - `src/main/roles/bar-brief.ts`: `BarBriefProject`, the values of a brief
   from the agent bar. `src/main/sessions/agents.ts`: `newRoleAgent` fills

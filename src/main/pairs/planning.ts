@@ -5,7 +5,7 @@
 // starts the agent or types the line, then writes `planning-started`. The
 // reason picks the first prompt and the line. Its one caller is the round
 // limit; a lead's request (#208, #211) starts the planner through
-// `startFromBrief` in service.ts, not through this decision.
+// `fromBrief` in agent-start.ts, not through this decision.
 
 import { planningKickoff, planningLine, type PlanningReason } from '../roles/builtin'
 import { pastGrace } from './describe'

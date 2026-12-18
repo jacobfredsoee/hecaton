@@ -1,7 +1,7 @@
 ---
 title: Question librarian
 summary: A question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -30,7 +30,7 @@ built and its one answer are on [[asking-a-librarian]], and the role on
   `decideLibrarianStops` in the team's run, and the branch of `restartAgent`
   for a question librarian. Also `agentFacts`, which calls `agentStep` and
   sets `forQuestion`, `updateStuck`, which reads `forQuestion`, and
-  `startFromBrief` (the roles that sign off), which each keep it off the
+  `TeamAgentStarts.fromBrief` (the roles that sign off), which each keep it off the
   path.
 - `src/main/pairs/record.ts`: `agentStep`, an agent's step on the path,
   which holds the rule that an agent with `question` is at no step (#330);
@@ -125,15 +125,15 @@ back. `updateStuck` leaves it out of its check that every started agent is
 idle, since the app stops it once it is done.
 
 **Its other readers.** These read `question` themselves, since each decides
-something other than a step: `startQuestionLibrarian` reads the question's
+something other than a step: `TeamAgentStarts.questionLibrarian` reads the question's
 file ([[asking-a-librarian]]); `restartAgent` starts a removed one again on
-it (below); `startFromBrief` leaves question librarians out of the team's
+it (below); `fromBrief` leaves question librarians out of the team's
 roles that `signOff` reads, so the role of one does not count as a role at
 the after step, which decides whether a brief asks for a sign-off (#215);
 and `allowedTools` gives it the request command, as it gives the lead.
 
 **Restart.** A question librarian whose session was removed starts again
-through `startQuestionLibrarian`, with its question brief and first prompt,
+through `questionLibrarian`, with its question brief and first prompt,
 for the agent that `questionLibrarians` says asked it. With no accepted ask
 for it in the log, Restart refuses: "The question it was started for is not
 in the team's log." A stopped one is attached to like any agent

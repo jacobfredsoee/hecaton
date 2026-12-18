@@ -1,7 +1,7 @@
 ---
 title: Approval
 summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -42,9 +42,9 @@ Says how a team's pull request is approved, and by whom.
   is there. `teamState` asks it each time it builds a team's state and keeps
   the answer as `TeamState.review`. Code given a state reads `state.review`
   and does not ask again: `decideTeam`'s check of the token file,
-  `gatherGates`, and the reviewer's brief in `startFromBrief` (#283,
+  `gatherGates`, and the reviewer's brief in `TeamAgentStarts.fromBrief` (#283,
   [[team-brief-values]]). So they all see the same review account.
-  `signOff()` asks `teamApprovers(...) > 0` to know whether an approval will
+  `TeamAgentStarts.signOff` (private) asks `teamApprovers(...) > 0` to know whether an approval will
   come, and so when the role at build signs off.
 - `src/main/roles/builtin.ts`: `VerdictMode`, and `reviewerValues`, which fills
   the reviewer's brief with how to post its verdict
@@ -136,7 +136,7 @@ only built-in role whose approval counts ([[teams]]).
 ## Decisions
 
 - 2026-12-15 (#245): one function, `teamApprovers`, counts a running team's
-  approvers. `PairService.approver()` (which `agentsSource` also reads) and `signOff()` call it,
+  approvers. `PairService.approver()` (which `agentsSource` also reads) and `TeamAgentStarts.signOff` call it,
   so a change to how a role's approval is read (#222) is made once. Ruled out:
   the four inline lookups and counts it replaced, which had to change
   together.

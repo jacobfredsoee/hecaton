@@ -1,7 +1,7 @@
 ---
 title: The worker
 summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -25,7 +25,7 @@ team with a librarian its brief has a Sign-off section ([[sign-off]]).
   the lines typed to it, `handoffLine`, `plannedLine`, `fixLine` and
   `answerLine`.
 - `src/main/pairs/service.ts`, on `PairService`: `startPair` and `advance`
-  start it, and `startFromBrief` starts it again ([[team-agent-starts]]).
+  start it, and `TeamAgentStarts.fromBrief` starts it again ([[team-agent-starts]]).
 - Tests: the worker's brief and its snapshot in
   `src/main/roles/builtin.test.ts`, and `e2e/flow.spec.ts`
   ([[end-to-end-tests]]).

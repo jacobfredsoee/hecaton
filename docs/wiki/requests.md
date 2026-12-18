@@ -1,7 +1,7 @@
 ---
 title: Requests
 summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, and how each request is answered once.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -91,7 +91,7 @@ flag for them:
   the step, `addStepAgent` adds the role the project has on at it as one
   more agent, `<role>-1` with a fresh token, saved before its session
   starts ([[new-team-agent]]), such as `planner-1` for `before`.
-  `startFromBrief` starts it with its brief and the step's first prompt,
+  `TeamAgentStarts.fromBrief` starts it with its brief and the step's first prompt,
   `stepKickoff`: Clarify's for the planner, and the one the path gives each
   other step ([[team-agent-starts]]). A start that fails is refused, "Could
   not start the before step: `<why>`.", and is not tried again: the

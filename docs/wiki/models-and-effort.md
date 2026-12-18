@@ -1,7 +1,7 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -50,7 +50,8 @@ settings for each role are on [[project-settings]].
   `applyModelChanges`, `applyModelChange` and `restartOnModel`, with
   `modelChanges`, the pending changes; and `whenToRestart`.
 - `src/main/pairs/service.ts`: `restartOnModel` and `restartAgentOnModel`
-  for a team's agent, and the `model-changed` event.
+  for a team's agent, and the `model-changed` event. The resume is
+  `TeamAgentStarts.resumeOnModel` in `src/main/pairs/agent-start.ts`.
 - Tests: `src/main/roles/model.test.ts`, `src/shared/models.test.ts`,
   `src/renderer/src/models/modelList.test.ts`, `claude.test.ts`,
   `agents.test.ts` and `src/main/pairs/service.test.ts`; end to end,

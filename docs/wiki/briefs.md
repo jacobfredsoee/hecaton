@@ -1,7 +1,7 @@
 ---
 title: Briefs
 summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -33,8 +33,8 @@ paragraph on [[sign-off]].
 - `src/main/roles/model.ts`: `chooseSkills`. `src/main/roles/wiki.ts`:
   `wikiIndexPaths` and `findWikiIndexes`. `src/main/roles/sign-off.ts`:
   `chooseSignOff`. `src/main/roles/builtin.ts`: `writeBrief`.
-- `src/main/pairs/service.ts`, on `PairService`: `writeAgentBrief` and
-  `wikiIndexes`, for a team's agent ([[agent-start]]).
+- `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`: the private
+  `writeAgentBrief` and `wikiIndexes`, for a team's agent ([[agent-start]]).
   `src/main/sessions/agents.ts`: `newRoleAgent`, for the agent bar.
 - `resources/roles/`: the built-in briefs, below each role's facts.
 - Tests: `src/main/roles/render.test.ts`, `bar-brief.test.ts`,

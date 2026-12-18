@@ -1,7 +1,7 @@
 ---
 title: The taskmaster
 summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -19,9 +19,9 @@ step, is on [[led-teams]], where its team's questions stand on
 ## Where the code is
 
 - `src/main/pairs/service.ts`, on `PairService`: `startPair` starts its
-  session at Start, `restartAgent` starts it again through `startFromBrief`
-  after its session was removed, and `allowedTools` gives it its allow
-  rules.
+  session at Start, `restartAgent` starts it again through `TeamAgentStarts.fromBrief`
+  after its session was removed. `allowedTools` in
+  `src/main/pairs/agent-start.ts` gives it its allow rules.
 - `src/main/pairs/assignment.ts`: `startingRoles`, which gives Start the role
   at lead alone when the project has one on.
 - `src/main/roles/builtin.ts`: `leadKickoff` and `leadRestartKickoff`, its

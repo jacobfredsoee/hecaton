@@ -1,7 +1,7 @@
 ---
 title: The planner
 summary: The built-in role at the before step: its ways in, from the agent bar, on an issue and at the round limit, its brief and reports, and the six rules by which it updates an issue.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -25,9 +25,8 @@ taskmaster's request, or at the round limit ([[teams]]).
 - `src/main/roles/builtin.ts`: `plannerValues` ([[brief-values]]); its first
   prompts `clarifyKickoff`, `clarifyRestartKickoff` and `planningKickoff`;
   and `planningLine`, the line that brings it back.
-- `src/main/pairs/service.ts`, on `PairService`: `startClarify` and
-  `startPlannerSession`, and `addStepAgent` for a planner that joins a
-  running team ([[round-limit]], [[requests]]).
+- `src/main/pairs/service.ts`, on `PairService`: `startClarify`, and
+  `addStepAgent` for a planner that joins a running team ([[round-limit]], [[requests]]).
 - Tests: the planner's brief and its snapshot in
   `src/main/roles/builtin.test.ts`, and `e2e/planner.spec.ts`,
   `e2e/clarify.spec.ts` and `e2e/round-limit.spec.ts`

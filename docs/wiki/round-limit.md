@@ -1,7 +1,7 @@
 ---
 title: The round limit and planning rounds
 summary: How the rounds of requested changes are counted, what happens at the round limit, how the planner is brought in for a planning round and what the team does while it runs and after, and how a planning round the taskmaster began differs.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -31,7 +31,7 @@ goes on after it, unless it reaches the limit.
 - `src/main/pairs/describe.ts`: `describePair`, the phase, the round and the
   "waiting for planner" badges.
 - `src/main/pairs/service.ts`, on `PairService`: `startPlanning`, with
-  `addStepAgent` and `startPlannerSession`, through `retryStart` in
+  `addStepAgent`, which start the planner with `TeamAgentStarts.planner`, through `retryStart` in
   `advance`.
 - `src/main/roles/builtin.ts`: `PlanningReason`, `planningKickoff`,
   `planningLine` and `plannedLine`; `roundLimitSentence`, what the worker's
