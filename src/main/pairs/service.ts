@@ -51,16 +51,7 @@ import {
 import { errorMessage } from '../../shared/errors'
 import type { SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
-import {
-  folderReadRule,
-  reportAllowRule,
-  reportCommandLine,
-  requestAllowRule,
-  requestCommandLine,
-  teamStatusAllowRule,
-  teamStatusCommandLine,
-  type ReportRuntime
-} from '../events/command'
+import type { ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
 import { ensurePrivateDir, fileExists, writePrivateFile } from '../platform/files'
@@ -71,27 +62,15 @@ import {
   continueKickoff,
   leadKickoff,
   leadRestartKickoff,
-  leadValues,
   librarianKickoff,
-  librarianValues,
-  plannerValues,
-  questionKickoff,
   restartKickoff,
   reviewerKickoff,
-  reviewerValues,
   stepKickoff,
-  workerKickoff,
-  workerValues,
-  writeBrief
+  workerKickoff
 } from '../roles/builtin'
-import { questionBrief } from '../roles/bar-brief'
 import type { Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
-import { chooseSkills } from '../roles/model'
-import { renderBrief } from '../roles/render'
-import { chooseSignOff, type SignOff } from '../roles/sign-off'
-import { roleStartOptions } from '../roles/skills'
-import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
+import { wikiFolderOf } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import {
   clarifyAssignment,
@@ -103,6 +82,7 @@ import {
   stepRole,
   teamApprovers
 } from './assignment'
+import { agentTeam, TeamAgentStarts } from './agent-start'
 import { decideClarify } from './clarify'
 import {
   decide,
@@ -330,7 +310,11 @@ export class PairService {
   /** Per project: its repos whose default branch failed after a merge, by `owner/name`. */
   private readonly red = new Map<string, Map<string, PairRecord['repo']>>()
 
-  constructor(private readonly options: PairServiceOptions) {}
+  private readonly starts: TeamAgentStarts
+
+  constructor(private readonly options: PairServiceOptions) {
+    this.starts = new TeamAgentStarts(options)
+  }
 
   /** The project's pairs, oldest first. */
   async records(projectId: string): Promise<PairRecord[]> {
@@ -937,67 +921,37 @@ export class PairService {
         ...(continued ? { continued: true } : {})
       })
 
-      const wiki = await this.wikiIndexes(project, { repoPath: repo.path, path: slot.path })
-      const agents = structuredClone(record.agents)
       for (const name of starting) {
-        const agent = agents.find((candidate) => candidate.role === name)
+        const agent = record.agents.find((candidate) => candidate.role === name)
         const roleFile = role(name)
         if (!agent || !roleFile) throw new Error(`The role ${name} is not loaded.`)
-        const { report, request } = this.commandLines(projectId, pairId, agent)
-        const facts = { key: issue.key, number: issue.number, title: issue.title, url: issue.url }
-        // The role that leads the issue has its own values and first prompt (#211).
-        const lead = roleFile.step === 'lead'
-        await this.writeAgentBrief(
+        // The role that leads the issue has its own first prompt (#211), and
+        // an existing branch is continued, which the worker is told (#64).
+        const kickoff =
+          roleFile.step === 'lead'
+            ? leadKickoff(issue.key)
+            : continued
+              ? continueKickoff(issue.key, branch)
+              : workerKickoff(issue.key)
+        const started = await this.starts.fromBrief(
           projectId,
           project,
-          pairId,
-          agent.id,
-          roleFile,
-          lead
-            ? leadValues({
-                issue: facts,
-                repo: { owner: repo.owner, name: repo.name },
-                report,
-                request,
-                messages: this.options.paths.messagesDir(projectId, pairId)
-              })
-            : workerValues({
-                issue: facts,
-                repo: { owner: repo.owner, name: repo.name, defaultBranch: repo.defaultBranch },
-                checkout: slot.path,
-                branch,
-                report,
-                messages: this.options.paths.messagesDir(projectId, pairId),
-                maxRounds: project.settings.maxRounds,
-                planning: clarifyRole(roles, project.settings.rolesOn) !== null,
-                lead: leadRole,
-                reviewed
-              }),
-          wiki,
-          this.signOff(
-            roleFile,
-            assignment.roles.map((member) => member.role),
-            { repo, report },
-            wikiFolderOf(project.settings)
-          )
-        )
-        agent.sessionId = await this.startAgentSession(
-          projectId,
-          project,
-          pairId,
+          record,
           agent,
           roleFile,
+          store,
+          // Start never starts a reviewer, so it has no review identity to give.
           {
-            // An existing branch is continued, and the worker is told so (#64).
-            kickoff: lead
-              ? leadKickoff(issue.key)
-              : continued
-                ? continueKickoff(issue.key, branch)
-                : workerKickoff(issue.key)
-          }
+            planning: this.beforeStepOn(project.settings),
+            lead: leadRole,
+            reviewed,
+            review: { kind: 'comment' }
+          },
+          null,
+          kickoff
         )
-        agent.startedAt = now()
-        await save({ agents: structuredClone(agents) })
+        if ('refused' in started) throw new Error(started.refused)
+        await save({ agents: (store.get(pairId) ?? record).agents })
       }
       await save({ status: 'running' })
       return { started: true, pairId }
@@ -1077,27 +1031,17 @@ export class PairService {
       await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
       await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
       await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
-      await this.writeAgentBrief(
+      const sessionId = await this.starts.planner(
         projectId,
         project,
-        pairId,
-        agent.id,
+        record,
+        agent,
         roleFile,
-        plannerValues({
-          issue: { key: issue.key, number: issue.number, title: issue.title, url: issue.url },
-          repo: { owner: repo.owner, name: repo.name },
-          folder: repo.path,
-          report: this.commandLines(projectId, pairId, agent).report
-        }),
-        // It reads the repo's own folder: it has no checkout.
-        await this.wikiIndexes(project, { repoPath: repo.path, path: repo.path })
+        store,
+        clarifyKickoff(issue.key)
       )
-      agent.sessionId = await this.startAgentSession(projectId, project, pairId, agent, roleFile, {
-        kickoff: clarifyKickoff(issue.key)
-      })
-      agent.startedAt = now()
-      await save({ agents: [agent], status: 'running' })
-      return { started: true, pairId, sessionId: agent.sessionId }
+      await save({ agents: (store.get(pairId) ?? record).agents, status: 'running' })
+      return { started: true, pairId, sessionId }
     } catch (error) {
       const reason = errorMessage(error)
       await save({ status: 'failed', error: reason, endedAt: now() })
@@ -1635,14 +1579,14 @@ export class PairService {
       state.agents.some((candidate) => candidate.approvalCounts)
     )
     if (kickoff === null) return { refused: `The turn of the ${answer.step} step has not come.` }
-    const started = await this.startFromBrief(
+    const started = await this.starts.fromBrief(
       projectId,
       project,
       current,
       agent,
       roleFile,
       store,
-      state,
+      agentTeam(state),
       decision.reported,
       kickoff
     )
@@ -1690,62 +1634,11 @@ export class PairService {
     const current = { ...latest, agents: [...latest.agents, agent] }
     await store.put(current)
     this.options.onChange(projectId)
-    await this.startQuestionLibrarian(projectId, project, current, agent, roleFile, store, {
+    await this.starts.questionLibrarian(projectId, project, current, agent, roleFile, store, {
       agent: message.from.agent,
       role: message.from.role
     })
     return { done: requestDone(answer, null) }
-  }
-
-  /**
-   * Starts the session of a librarian started for a question (#220), read-only,
-   * in the project's base folder: its brief is the one an agent of its role
-   * started from the agent bar gets, said for the question, with the team's
-   * messages folder, the file and its report and request command lines. Its
-   * first prompt is the fixed line that names the file. Keeps the session on
-   * the agent in the team's record.
-   */
-  private async startQuestionLibrarian(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    agent: PairRecord['agents'][number],
-    roleFile: LoadedRole,
-    store: PairStore,
-    askedBy: { agent: string; role: string }
-  ): Promise<string> {
-    const file = agent.question
-    if (file === undefined) throw new Error(`${agent.id} was not started for a question.`)
-    const { report, request } = this.commandLines(projectId, record.id, agent)
-    const repos = project.repos.map((repo) => `${repo.owner}/${repo.name} at ${repo.path}`)
-    await writeBrief(
-      this.options.paths.briefFile(projectId, record.id, agent.id),
-      questionBrief(
-        roleFile,
-        {
-          project: project.name ?? projectId,
-          baseFolder: project.baseFolder,
-          repos: repos.length > 0 ? repos.join('; ') : 'none'
-        },
-        {
-          skills: chooseSkills(roleFile, project.settings),
-          // Read-only in the base folder: each repo's wiki in its own folder (#214).
-          wiki: await this.wikiIndexes(project, {
-            repoPath: record.repo.path,
-            path: record.repo.path
-          })
-        },
-        {
-          issue: record.issueKey,
-          messages: this.options.paths.messagesDir(projectId, record.id),
-          file,
-          askedBy,
-          report,
-          request
-        }
-      )
-    )
-    return this.launch(projectId, project, record, agent, roleFile, store, questionKickoff(file))
   }
 
   /**
@@ -1802,7 +1695,7 @@ export class PairService {
         projectId,
         pairId,
         agent.id,
-        await this.startQuestionLibrarian(projectId, project, record, agent, roleFile, store, {
+        await this.starts.questionLibrarian(projectId, project, record, agent, roleFile, store, {
           agent: asker.id,
           role: asker.role
         })
@@ -1810,13 +1703,13 @@ export class PairService {
     }
     // A planner alone on its issue has no checkout or pull request (#206). One
     // brought into a team that builds its issue (#207) is started again by
-    // `startFromBrief`.
+    // `TeamAgentStarts.fromBrief`.
     if (isClarify(record) || !record.branch || !record.slot) {
       return this.restarted(
         projectId,
         pairId,
         agent.id,
-        await this.startPlannerSession(
+        await this.starts.planner(
           projectId,
           project,
           record,
@@ -1830,14 +1723,14 @@ export class PairService {
     const now = (this.options.now ?? Date.now)()
     const state = await this.teamState(projectId, project, record, record.branch, now)
     const pr = decideTeam(state).reported
-    const started = await this.startFromBrief(
+    const started = await this.starts.fromBrief(
       projectId,
       project,
       record,
       agent,
       roleFile,
       store,
-      state,
+      agentTeam(state),
       pr,
       // The role that leads the issue reads where it stands with the status command (#211).
       roleFile.step === 'lead' ? leadRestartKickoff() : restartKickoff(record.issueKey, pr)
@@ -1860,123 +1753,8 @@ export class PairService {
   }
 
   /**
-   * Starts the session of an agent of a team that builds its issue, with its
-   * brief as filled in now and this first prompt, and keeps the session on
-   * the agent in the team's record. For Restart of an agent whose session was
-   * removed, for a step a request of the team's lead starts (#208), and, from
-   * `advance` through `startStepAgents`, for the agents at build of a led
-   * team (#211), review and after when their step comes (#283). By
-   * step (#198): an agent at before gets its brief for an issue and reads the
-   * repo's own folder (#207), an agent at review the reviewer's values, an
-   * agent at after the librarian's (#217), an agent at lead its own with
-   * the request command (#208, #211), every other the worker's, told who
-   * reviews from its own team. Refused for review or after with no pull
-   * request.
-   */
-  private async startFromBrief(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    agent: PairRecord['agents'][number],
-    roleFile: LoadedRole,
-    store: PairStore,
-    state: TeamState,
-    pr: number | null,
-    kickoff: string
-  ): Promise<{ sessionId: string } | { refused: string }> {
-    if (roleFile.step === 'before') {
-      const sessionId = await this.startPlannerSession(
-        projectId,
-        project,
-        record,
-        agent,
-        roleFile,
-        store,
-        kickoff
-      )
-      return { sessionId }
-    }
-    if (!record.branch || !record.slot) return { refused: 'This team has no checkout.' }
-    const { report, request } = this.commandLines(projectId, record.id, agent)
-    const context = {
-      issue: {
-        key: record.issueKey,
-        number: record.issueNumber,
-        title: record.issueTitle,
-        url: record.issueUrl
-      },
-      repo: {
-        owner: record.repo.owner,
-        name: record.repo.name,
-        defaultBranch: record.repo.defaultBranch
-      },
-      checkout: record.slot.path,
-      branch: record.branch,
-      report,
-      messages: this.options.paths.messagesDir(projectId, record.id),
-      maxRounds: project.settings.maxRounds,
-      planning: state.beforeStepOn,
-      // Who gets a question, from the team and not from a name (#213).
-      lead: state.agents.find((candidate) => candidate.step === 'lead')?.role ?? null
-    }
-    const reviewed = state.agents.some((candidate) => candidate.step === 'review')
-    let values: Record<string, string>
-    if (roleFile.step === 'after') {
-      if (pr === null) return { refused: 'No pull request has been reported for it to file in.' }
-      values = librarianValues({
-        ...context,
-        pr,
-        reviewed,
-        log: this.options.paths.eventLog(projectId, record.id),
-        wikiFolder: join(record.slot.path, wikiFolderOf(project.settings))
-      })
-    } else if (roleFile.step === 'review') {
-      if (pr === null) return { refused: 'No pull request has been reported for it to review.' }
-      const review = state.review
-      values = reviewerValues({
-        ...context,
-        pr,
-        verdict:
-          review.kind === 'review-account'
-            ? { kind: 'review-account', account: review.account, tokenFile: review.tokenFile }
-            : { kind: 'comment' }
-      })
-    } else if (roleFile.step === 'lead') {
-      values = leadValues({ ...context, request })
-    } else {
-      values = workerValues({ ...context, reviewed })
-    }
-    // The wikis (#214).
-    const wiki = await this.wikiIndexes(project, {
-      repoPath: record.repo.path,
-      path: record.slot.path
-    })
-    // Sign-offs as the team's roles are (#215). A librarian started for a
-    // question (#220) is not at the after step.
-    const signOff = this.signOff(
-      roleFile,
-      record.agents.filter((member) => member.question === undefined).map((member) => member.role),
-      context,
-      wikiFolderOf(project.settings)
-    )
-    await this.writeAgentBrief(
-      projectId,
-      project,
-      record.id,
-      agent.id,
-      roleFile,
-      values,
-      wiki,
-      signOff
-    )
-    return {
-      sessionId: await this.launch(projectId, project, record, agent, roleFile, store, kickoff)
-    }
-  }
-
-  /**
    * Starts the agents of a step that have no session yet, when the step's
-   * turn comes in `advance` (#318): each with `startFromBrief`, the step's
+   * turn comes in `advance` (#318): each with `TeamAgentStarts.fromBrief`, the step's
    * pull request and first prompt, then writes the step's app event with the
    * agent's id, and its role next to `undecided` (#219), and tells the window.
    * A role that is not loaded, or a refusal, is thrown, so it becomes the
@@ -2004,14 +1782,14 @@ export class PairService {
       if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
       const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
       if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
-      const started = await this.startFromBrief(
+      const started = await this.starts.fromBrief(
         projectId,
         project,
         current,
         agent,
         roleFile,
         store,
-        state,
+        agentTeam(state),
         start.pr,
         start.kickoff
       )
@@ -2055,43 +1833,6 @@ export class PairService {
         message: `Could not start the ${what}: ${errorMessage(error)}. Trying again in a minute.`
       }
     }
-  }
-
-  /**
-   * Starts the session of a team's agent at the before step, with this first
-   * prompt (#206, #207): its brief for the issue, as filled in now, in the
-   * project's base folder. It reads the repo's own folder, never a checkout.
-   * Keeps the session on the agent in the team's record.
-   */
-  private async startPlannerSession(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    agent: PairRecord['agents'][number],
-    roleFile: LoadedRole,
-    store: PairStore,
-    kickoff: string
-  ): Promise<string> {
-    await this.writeAgentBrief(
-      projectId,
-      project,
-      record.id,
-      agent.id,
-      roleFile,
-      plannerValues({
-        issue: {
-          key: record.issueKey,
-          number: record.issueNumber,
-          title: record.issueTitle,
-          url: record.issueUrl
-        },
-        repo: { owner: record.repo.owner, name: record.repo.name },
-        folder: record.repo.path,
-        report: this.commandLines(projectId, record.id, agent).report
-      }),
-      await this.wikiIndexes(project, { repoPath: record.repo.path, path: record.repo.path })
-    )
-    return this.launch(projectId, project, record, agent, roleFile, store, kickoff)
   }
 
   /**
@@ -2147,15 +1888,7 @@ export class PairService {
     const name = agent.role
     const roleFile = roles.find((candidate) => candidate.name === name)
     if (!roleFile) throw new Error(`the role ${name} is not loaded`)
-    await this.startPlannerSession(
-      projectId,
-      project,
-      current,
-      agent,
-      roleFile,
-      store,
-      plan.kickoff
-    )
+    await this.starts.planner(projectId, project, current, agent, roleFile, store, plan.kickoff)
     this.typed.add(key)
     await appendAppEvent(log, 'planning-started', { ...details, agent: agent.id }, () => begun)
     this.options.onChange(projectId)
@@ -2236,17 +1969,16 @@ export class PairService {
       return refuse('Its brief is missing.')
     }
     if (session.status !== null) await this.options.runner.stop(session.id)
-    const choice = { model: request.choice.model, effort: request.choice.effort }
-    const sessionId = await this.startAgentSession(
+    const sessionId = await this.starts.resumeOnModel(
       projectId,
       project,
-      record.id,
-      { ...agent, ...choice },
+      record,
+      agent,
       this.options.roles().find((candidate) => candidate.name === agent.role),
-      { resume: session.sessionId }
+      store,
+      session.sessionId,
+      { model: request.choice.model, effort: request.choice.effort }
     )
-    const now = (this.options.now ?? Date.now)()
-    await this.saveAgentSession(store, record, agent.id, { sessionId, ...choice, startedAt: now })
     // The old session would list under the same name. Its conversation is kept by Claude Code.
     await this.options.runner.remove(session.id).catch(() => {})
     await appendAppEvent(this.options.paths.eventLog(projectId, record.id), 'model-changed', {
@@ -2708,209 +2440,6 @@ export class PairService {
     }
     this.red.set(projectId, red)
     if (changed) this.options.onRepoHealth?.(projectId)
-  }
-
-  /**
-   * Writes the brief of a team's agent where its session reads it (#250):
-   * its role's brief with these values and the team's own (#210), the skills
-   * the role uses in this project as they are now (#196), the wikis (#214)
-   * and the sign-off it asks for (#215).
-   */
-  private async writeAgentBrief(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    pairId: string,
-    agentId: string,
-    roleFile: LoadedRole,
-    values: Record<string, string>,
-    wiki: readonly WikiIndex[],
-    signOff: SignOff | null = null
-  ): Promise<void> {
-    await writeBrief(
-      this.options.paths.briefFile(projectId, pairId, agentId),
-      renderBrief(
-        roleFile,
-        { ...this.teamValues(projectId, pairId), ...values },
-        chooseSkills(roleFile, project.settings),
-        wiki,
-        signOff
-      )
-    )
-  }
-
-  /**
-   * Starts the session of a team's agent (#250), named for it, in the
-   * project's base folder, with the brief `writeAgentBrief` wrote, its model
-   * and effort, and the tools it runs with no prompt. `start` is the first
-   * prompt of a new conversation, or the conversation to resume. Returns the
-   * new session's id.
-   */
-  private startAgentSession(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    pairId: string,
-    agent: PairRecord['agents'][number],
-    roleFile: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
-    start: { kickoff: string } | { resume: string }
-  ): Promise<string> {
-    return this.options.runner.start({
-      name: agent.sessionName,
-      cwd: project.baseFolder,
-      ...start,
-      ...roleStartOptions({
-        briefFile: this.options.paths.briefFile(projectId, pairId, agent.id),
-        skillsDir: this.options.skillsDir,
-        model: agent.model,
-        effort: agent.effort
-      }),
-      allowedTools: this.allowedTools(roleFile, agent, projectId, pairId)
-    })
-  }
-
-  /**
-   * Keeps a new session on its agent in the team's record (#250), with the
-   * model and effort it runs on when they changed. Saved on the record as it
-   * is now, so nothing saved while the session started is lost.
-   */
-  private async saveAgentSession(
-    store: PairStore,
-    record: PairRecord,
-    agentId: string,
-    session: { sessionId: string; startedAt: number } & Partial<ModelAndEffort>
-  ): Promise<void> {
-    const latest = store.get(record.id) ?? record
-    await store.put({
-      ...latest,
-      agents: latest.agents.map((candidate) =>
-        candidate.id === agentId ? { ...candidate, ...session } : candidate
-      )
-    })
-  }
-
-  /**
-   * Starts a new conversation for a team's agent whose brief is written
-   * (#366): starts its session with this first prompt and keeps it on the
-   * agent, with the time taken before the start. Returns the new session's id.
-   */
-  private async launch(
-    projectId: string,
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    record: PairRecord,
-    agent: PairRecord['agents'][number],
-    roleFile: LoadedRole,
-    store: PairStore,
-    kickoff: string
-  ): Promise<string> {
-    const now = (this.options.now ?? Date.now)()
-    const sessionId = await this.startAgentSession(projectId, project, record.id, agent, roleFile, {
-      kickoff
-    })
-    await this.saveAgentSession(store, record, agent.id, { sessionId, startedAt: now })
-    return sessionId
-  }
-
-  /**
-   * The tools a team's agent runs with no permission prompt: the report
-   * command, reading its team's message files (#209), for a role at the
-   * lead step and a librarian started for a question (#220) the request
-   * command too (#208), and for a role whose brief has the status command,
-   * that one (#210).
-   */
-  private allowedTools(
-    role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
-    agent: Pick<PairRecord['agents'][number], 'question'>,
-    projectId: string,
-    pairId: string
-  ): string[] {
-    const runtime = this.options.reportRuntime
-    const requests = role?.step === 'lead' || agent.question !== undefined
-    return [
-      reportAllowRule(runtime),
-      folderReadRule(this.options.paths.messagesDir(projectId, pairId)),
-      ...(requests ? [requestAllowRule(runtime)] : []),
-      ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : [])
-    ]
-  }
-
-  /**
-   * What every brief of a team's agent may use besides its role's own values
-   * (#210): `{{status}}`, the status command line with the team's status
-   * file, as `{{report}}` is the report command line.
-   */
-  private teamValues(projectId: string, pairId: string): { status: string } {
-    return {
-      status: teamStatusCommandLine(
-        this.options.reportRuntime,
-        this.options.paths.teamStatusFile(projectId, pairId)
-      )
-    }
-  }
-
-  /**
-   * A team agent's report and request command lines (#366), with its one
-   * identity: its team's event log, its id, its role and its token. A brief
-   * uses the request line only for a role at the lead step and a librarian
-   * started for a question (#208, #220).
-   */
-  private commandLines(
-    projectId: string,
-    pairId: string,
-    agent: Pick<PairRecord['agents'][number], 'id' | 'role' | 'token'>
-  ): { report: string; request: string } {
-    const identity = {
-      log: this.options.paths.eventLog(projectId, pairId),
-      agent: agent.id,
-      role: agent.role,
-      token: agent.token
-    }
-    return {
-      report: reportCommandLine(this.options.reportRuntime, identity),
-      request: requestCommandLine(this.options.reportRuntime, identity)
-    }
-  }
-
-  /**
-   * The wiki indexes for a brief of a team's agent (#214): the issue's repo
-   * in the team's checkout, the project's other repos in their own folders.
-   */
-  private async wikiIndexes(
-    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
-    checkout: { repoPath: string; path: string }
-  ): Promise<WikiIndex[]> {
-    return findWikiIndexes(
-      wikiIndexPaths({
-        repos: project.repos,
-        wikiFolder: wikiFolderOf(project.settings),
-        checkout
-      }),
-      this.options.fileExists ?? fileExists
-    )
-  }
-
-  /**
-   * The sign-off an agent's brief asks for (#215): only in a team with a role
-   * at the after step, which the project had on when the team started
-   * (#217), and by the agent's step. The role at build signs off on the
-   * approval, or right after it reports the pull request in a team where no
-   * agent's approval counts.
-   */
-  private signOff(
-    role: LoadedRole,
-    team: readonly string[],
-    context: { repo: { owner: string; name: string; defaultBranch: string }; report: string },
-    wikiFolder: string
-  ): SignOff | null {
-    const roles = this.options.roles()
-    const facts = (name: string) => roles.find((candidate) => candidate.name === name)
-    return chooseSignOff({
-      role,
-      librarian: team.some((name) => facts(name)?.step === 'after'),
-      approval: teamApprovers(roles, team) > 0,
-      repo: `${context.repo.owner}/${context.repo.name}`,
-      report: context.report,
-      defaultBranch: context.repo.defaultBranch,
-      wikiFolder
-    })
   }
 
   /**
