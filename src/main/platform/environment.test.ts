@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeShell } from '../../../test/helpers/fakes'
+import { tempFolder } from '../../../test/helpers/git'
 import {
   commandEnvironment,
   parseMarkedEnvironment,
@@ -24,9 +25,9 @@ function fakeShell(name: 'zsh' | 'bash' | 'fish'): string {
 }
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'hecaton-env-'))
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
-  return dir
+  const folder = tempFolder('hecaton-env-')
+  cleanups.push(folder.cleanup)
+  return folder.path
 }
 
 const HOME = '/Users/someone'

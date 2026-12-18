@@ -1,20 +1,21 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, FAKES_BIN, type FakeScenario } from '../../../test/helpers/fakes'
+import { tempFolder } from '../../../test/helpers/git'
 import { parseVersion, versions, which } from './tools'
 
 let scenario: FakeScenario | undefined
-let dir: string | undefined
+let folder: ReturnType<typeof tempFolder> | undefined
 afterEach(() => {
   scenario?.cleanup()
-  if (dir) rmSync(dir, { recursive: true, force: true })
+  folder?.cleanup()
 })
 
 /** A folder with small scripts, and an environment whose PATH is the fakes, it and node only. */
 function binFolder(scripts: Record<string, string>): NodeJS.ProcessEnv {
-  dir = mkdtempSync(join(tmpdir(), 'hecaton-bin-'))
+  folder = tempFolder('hecaton-bin-')
+  const dir = folder.path
   for (const [name, body] of Object.entries(scripts)) {
     writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
     chmodSync(join(dir, name), 0o755)
@@ -30,7 +31,7 @@ describe('which', () => {
   it('finds the first executable on the PATH', async () => {
     const env = binFolder({ git: 'exit 0' })
     expect(await which('gh', env)).toBe(join(FAKES_BIN, 'gh'))
-    expect(await which('git', env)).toBe(join(dir ?? '', 'git'))
+    expect(await which('git', env)).toBe(join(folder?.path ?? '', 'git'))
   })
 
   it.each(['no-such-tool', 'not-executable', '', '../bin/gh', '/usr/bin/env'])(
@@ -58,7 +59,7 @@ describe('versions', () => {
     expect(await versions(env)).toEqual([
       { name: 'claude', path: join(FAKES_BIN, 'claude'), version: '2.1.332' },
       { name: 'gh', path: join(FAKES_BIN, 'gh'), version: '2.83.0' },
-      { name: 'git', path: join(dir ?? '', 'git'), version: '2.50.1' }
+      { name: 'git', path: join(folder?.path ?? '', 'git'), version: '2.50.1' }
     ])
   })
 
