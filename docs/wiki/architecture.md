@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -78,7 +78,9 @@ typed contract.
   `firstCharacters`, the first characters of a text as you see them;
   `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
   name or a label with its first letter capitalised where it starts a line
-  you read (#325). A new helper of that kind goes here too.
+  you read (#325); and `noteText`, the line under a question for a note, "Role:
+  text" or the text alone when the note has no role (#396). A new helper of
+  that kind goes here too.
 - `src/shared/errors.ts`: `errorMessage(error: unknown)`, the one way to turn
   a thrown value into text: an `Error`'s message, or `String(error)` for
   anything else (#387). Every `catch` in the main process that needs the text
@@ -170,6 +172,16 @@ typed contract.
   `role()` in `src/main/notifications/needs.ts`, and an inline one in
   `AgentService` in `src/main/sessions/agents.ts`), four copies across the
   main process, the shared code and the window that had to change together.
+- 2026-12-18 (#396): the line under a question for a note is said by one
+  helper, `noteText` in `src/shared/agents.ts`, beside `capitalized`. The
+  strip's `OpenQuestion` and `QuestionList` (the lead's note, and what a
+  librarian found) and the body of a "needs you" notification in
+  `src/main/notifications/needs.ts` all call it, so screen and notification
+  say a note the same way. It takes `{ role: string | null; text: string }`,
+  so a librarian's `lookedUp`, whose role is always set, needs no cast, and it
+  returns a plain string, not JSX, so the main process can use it. Ruled out:
+  a copy in each place, four of them in two files that had to change
+  together.
 - 2026-12-17 (#357): nothing in `forge` keeps pull requests fresh. The gates
   read a pull request, its checks and its reviews themselves when they are
   gathered, in `PairService.gatherGates` ([[merge-gates]]).

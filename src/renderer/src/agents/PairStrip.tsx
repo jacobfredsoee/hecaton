@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { capitalized, type PairAgentsView } from '../../../shared/agents'
+import { capitalized, noteText, type PairAgentsView } from '../../../shared/agents'
 import type { MergeView, PairStuck, TeamQuestion } from '../../../shared/pairs'
 
 interface PairStripProps {
@@ -49,12 +49,7 @@ function OpenQuestion({
       <p>
         {who} asks: {question.text}
       </p>
-      {note ? (
-        <p className="pair-question-note">
-          {note.role ? `${capitalized(note.role)}: ` : ''}
-          {note.text}
-        </p>
-      ) : null}
+      {note ? <p className="pair-question-note">{noteText(note)}</p> : null}
     </div>
   )
 }
@@ -79,16 +74,9 @@ function QuestionList({ pair }: { pair: PairAgentsView }): JSX.Element {
             <span className="pair-question-state">{question.label}</span>
           </p>
           {question.lookedUp ? (
-            <p className="pair-question-note">
-              {capitalized(question.lookedUp.role)}: {question.lookedUp.text}
-            </p>
+            <p className="pair-question-note">{noteText(question.lookedUp)}</p>
           ) : null}
-          {question.note ? (
-            <p className="pair-question-note">
-              {question.note.role ? `${capitalized(question.note.role)}: ` : ''}
-              {question.note.text}
-            </p>
-          ) : null}
+          {question.note ? <p className="pair-question-note">{noteText(question.note)}</p> : null}
         </li>
       ))}
     </ol>

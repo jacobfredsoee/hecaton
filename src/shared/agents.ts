@@ -43,6 +43,15 @@ export function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/**
+ * The line under a question for a note (#396): its role capitalised, a colon,
+ * then its text, as `Taskmaster: ask Jacob`. A note with no role is its text
+ * alone. On screen and in a notification it is said the same way.
+ */
+export function noteText(note: { role: string | null; text: string }): string {
+  return `${note.role ? `${capitalized(note.role)}: ` : ''}${note.text}`
+}
+
 /** A short word for an agent's state, or Claude Code's own words when they are unknown. */
 export type AgentBadge =
   'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})

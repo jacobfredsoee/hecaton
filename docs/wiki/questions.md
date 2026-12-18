@@ -1,7 +1,7 @@
 ---
 title: A team's questions
 summary: Where each question an agent of a team asks with `needs-you` stands, worked out from the log by `teamQuestions`, with the taskmaster, with a librarian it asked, answered, sent to planning or with you, and who reads it.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -56,7 +56,8 @@ answer may hold on [[answers]].
   `decideAutoMerge`. `src/main/pairs/team-status.ts`: `teamStatus`
   ([[status-command]]).
 - `src/renderer/src/agents/PairStrip.tsx`: `OpenQuestion` and
-  `QuestionList`.
+  `QuestionList`. `src/shared/agents.ts`: `noteText`, the line under a
+  question for a note.
 - `resources/roles/taskmaster.md`, steps 8 and 10;
   `resources/skills/leading-an-issue/SKILL.md`, "Questions from your team";
   and `{{whoAnswers}}` in `worker.md`, `reviewer.md` and `librarian.md`.
@@ -119,10 +120,10 @@ line: `passing` while a question it passed on is open, so its badge says
 | --- | --- |
 | `describePair` | The badges: `asked` while a question is with the lead, with a librarian or answered, "waiting for planner" once sent to planning, `needs-you` once it comes to you, and `passed-on` on the lead. The phase is "needs you" only for a question that comes to you. Every question, the newest first. An open question sets the merge stage's `held`. |
 | `decideTeam` | The line to the lead, once per `needs-you` whose question is open and `with-lead`. The planned line to an asker whose `sentToPlanningAt` falls in the planning round that the `planned` ends. |
-| `listNeeds` | The open question of an agent that needs you, from `PairDescription.questions`: the title "passed on by the taskmaster" and the note under the question. The item is keyed by the question's time. |
+| `listNeeds` | The open question of an agent that needs you, from `PairDescription.questions`: the title "passed on by the taskmaster" and the note under the question, said by `noteText`. The item is keyed by the question's time. |
 | `decideAutoMerge` | Holds while any question is open: "An agent has an open question." |
 | `teamStatus` | The open questions, the oldest first, each with `agent`, `text` and its label as `state`, such as "with a librarian". |
-| `PairStrip` | At the top, `OpenQuestion` draws an open question with the lead or a librarian as a plain line, and one with you or passed on as an alert. An open question that is answered or sent to planning is in the list only. `QuestionList` holds every question, with what a librarian found (`lookedUp`) in full under it, then the note. |
+| `PairStrip` | At the top, `OpenQuestion` draws an open question with the lead or a librarian as a plain line, and one with you or passed on as an alert. An open question that is answered or sent to planning is in the list only. `QuestionList` holds every question, with what a librarian found (`lookedUp`) in full under it, then the note. The note and what a librarian found are said by `noteText`. |
 
 **After the answer's line.** `describePair` counts a hand-off delivered to
 the asker since its `needs-you` as what it waited for, as after `waiting`
@@ -132,6 +133,9 @@ and holds auto-merge.
 
 ## Decisions
 
+- 2026-12-18 (#396): a note under a question, on screen and in a
+  notification, is said by `noteText` in `src/shared/agents.ts`, not written
+  where it is drawn. See [[architecture]].
 - 2026-12-16 (#213): passing on is read from the open questions, as the
   issue suggested: a lead's `needs-you` while teammates' questions are with
   it passes all of them on, with its report as the note. It needed no
@@ -192,6 +196,3 @@ and holds auto-merge.
   as "Librarian: ..." under both, even when the lead asked about one, and
   the other's wait is paused until the librarian is done. The request names
   no question, so the app cannot tell them apart.
-- 2026-12-16 (#324): nit: the note line, the role and ": " then the text,
-  is written twice in `src/renderer/src/agents/PairStrip.tsx`, in
-  `OpenQuestion` and `QuestionList`. Two copies, fine for now.

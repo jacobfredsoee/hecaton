@@ -1,7 +1,7 @@
 // What needs you across all projects (docs/wiki/notifications.md), and which of
 // it is new. Pure: built from the agents views the window also gets.
 
-import { capitalized, type AgentsView, type PairAgentsView } from '../../shared/agents'
+import { capitalized, noteText, type AgentsView, type PairAgentsView } from '../../shared/agents'
 import type { NeedItem } from '../../shared/notifications'
 import { mainFailures } from '../sessions/main-failures'
 
@@ -82,9 +82,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             title: passedOn
               ? `${heading}: ${capitalized(agent.role)} asks, passed on by the ${passedOn}`
               : `${heading}: ${capitalized(agent.role)} asks`,
-            body: note
-              ? `${state.question}\n${note.role ? `${capitalized(note.role)}: ` : ''}${note.text}`
-              : state.question
+            body: note ? `${state.question}\n${noteText(note)}` : state.question
           })
         } else if (state.kind === 'permission-prompt') {
           add({
