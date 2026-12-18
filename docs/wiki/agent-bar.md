@@ -1,7 +1,7 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -143,4 +143,4 @@ rest of the stylesheet still writes its spacing in pixels.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-18 (#456): `AgentBar` calls `agentTypeEmblem(type.id)` for each type, which looks the type up by id again when the type is already at hand. Harmless, and it keeps one place that builds an agent type's emblem.
