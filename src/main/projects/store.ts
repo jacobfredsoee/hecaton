@@ -181,9 +181,14 @@ export class ProjectStore {
 
   /** The full record of a project, settings included. */
   project(id: string): Project {
+    return structuredClone(this.record(id))
+  }
+
+  /** The stored project itself, not a copy, or `UnknownProjectError`. The one place that throws it for an id. */
+  private record(id: string): Project {
     const project = this.registry.projects.find((candidate) => candidate.id === id)
     if (!project) throw new UnknownProjectError(id)
-    return structuredClone(project)
+    return project
   }
 
   /** Adds a base folder as a project and selects it. A folder already added is just selected. */
@@ -215,7 +220,7 @@ export class ProjectStore {
 
   /** Forgets a project. Nothing in its folder is touched. */
   async remove(id: string): Promise<void> {
-    this.project(id)
+    this.record(id)
     this.registry.projects = this.registry.projects.filter((project) => project.id !== id)
     if (this.registry.selectedProjectId === id) {
       this.registry.selectedProjectId = this.registry.projects[0]?.id ?? null
@@ -225,16 +230,14 @@ export class ProjectStore {
 
   /** Replaces a project's settings with ones already checked. Pairs started afterwards use them. */
   async updateSettings(id: string, settings: ProjectSettings): Promise<void> {
-    const project = this.registry.projects.find((candidate) => candidate.id === id)
-    if (!project) throw new UnknownProjectError(id)
+    const project = this.record(id)
     project.settings = settingsSchema.parse(settings)
     await this.save()
   }
 
   /** Replaces the project's label filter on its issue list (#76). */
   async setLabelFilter(id: string, filter: LabelFilter): Promise<void> {
-    const project = this.registry.projects.find((candidate) => candidate.id === id)
-    if (!project) throw new UnknownProjectError(id)
+    const project = this.record(id)
     project.labelFilter = labelFilterSchema.parse(filter)
     await this.save()
   }
@@ -244,8 +247,7 @@ export class ProjectStore {
    * Generalist's, or a role's by `role:<name>` (#201).
    */
   async setAgentChoice(id: string, key: AgentChoiceKey, choice: ModelAndEffort): Promise<void> {
-    const project = this.registry.projects.find((candidate) => candidate.id === id)
-    if (!project) throw new UnknownProjectError(id)
+    const project = this.record(id)
     project.agentChoices = withAgentChoice(project.agentChoices, key, choice)
     await this.save()
   }
@@ -280,14 +282,14 @@ export class ProjectStore {
   }
 
   async select(id: string): Promise<void> {
-    this.project(id)
+    this.record(id)
     this.registry.selectedProjectId = id
     await this.save()
   }
 
   /** Finds the project's repos again. */
   async rescan(id: string): Promise<void> {
-    const { baseFolder } = this.project(id)
+    const { baseFolder } = this.record(id)
     const discovery = await this.discover(baseFolder)
     // The project may have been removed while discovery ran.
     const project = this.registry.projects.find((candidate) => candidate.id === id)
