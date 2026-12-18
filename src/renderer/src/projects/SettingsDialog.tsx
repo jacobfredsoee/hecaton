@@ -210,19 +210,24 @@ export function SettingsDialog({
     setFailure(result.ok ? null : result.error.message)
   }
 
+  // The id ties the message to its field's aria-describedby.
+  const errorLine = (name: SettingsField): JSX.Element | null =>
+    errors[name] ? (
+      <p className="settings-error" id={`setting-${name}-message`} role="alert">
+        {errors[name]}
+      </p>
+    ) : null
+
   const field = (name: SettingsField, label: string, control: ReactNode): JSX.Element => (
     <div className="settings-field">
       <label htmlFor={`setting-${name}`}>{label}</label>
       {control}
-      {errors[name] ? (
-        <p className="settings-error" id={`setting-${name}-message`} role="alert">
-          {errors[name]}
-        </p>
-      ) : warnings[name] ? (
-        <p className="settings-warning" id={`setting-${name}-message`}>
-          {warnings[name]}
-        </p>
-      ) : null}
+      {errorLine(name) ??
+        (warnings[name] ? (
+          <p className="settings-warning" id={`setting-${name}-message`}>
+            {warnings[name]}
+          </p>
+        ) : null)}
     </div>
   )
 
@@ -494,26 +499,10 @@ export function SettingsDialog({
                   </div>
                 )
               })}
-              {errors.rolesOn ? (
-                <p className="settings-error" id="setting-rolesOn-message" role="alert">
-                  {errors.rolesOn}
-                </p>
-              ) : null}
-              {errors.roleModels ? (
-                <p className="settings-error" id="setting-roleModels-message" role="alert">
-                  {errors.roleModels}
-                </p>
-              ) : null}
-              {errors.roleEfforts ? (
-                <p className="settings-error" id="setting-roleEfforts-message" role="alert">
-                  {errors.roleEfforts}
-                </p>
-              ) : null}
-              {errors.roleSkills !== undefined && skillsErrorRole === undefined ? (
-                <p className="settings-error" id="setting-roleSkills-message" role="alert">
-                  {errors.roleSkills}
-                </p>
-              ) : null}
+              {errorLine('rolesOn')}
+              {errorLine('roleModels')}
+              {errorLine('roleEfforts')}
+              {skillsErrorRole === undefined ? errorLine('roleSkills') : null}
               {invalidRoles.length > 0 ? (
                 <div className="settings-roles-invalid">
                   <p id="settings-roles-invalid-title">
