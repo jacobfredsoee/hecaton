@@ -1,17 +1,17 @@
 ---
 title: A team agent's brief values
 summary: Where the values of a team agent's brief are built from the team's record, the context every brief shares, each step's values and the planner's, and the report and request command lines built from the agent's report identity.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
 
 Before a team's agent starts, the values of its brief are built from the
 team's record and handed to `writeAgentBrief` ([[agent-start]]). Those of an
-agent at build, lead, review or after in a running team are built in one
-method, `startFromBrief` (#283). A planner's are built in
-`startPlannerSession`, Start's in `startPair`, Clarify's in `startClarify`
-and a question librarian's in `startQuestionLibrarian`.
+agent at build, lead, review or after are built in one method,
+`TeamAgentStarts.fromBrief` (#283), Start's included (#408). A planner's are
+built in `planner`, which Clarify calls too, and a question librarian's in
+`questionLibrarian`. All three are in `src/main/pairs/agent-start.ts`.
 
 Every brief of a team's agent gives its report command line, and some its
 request command line. Both are built in one place, `commandLines` (#366),
@@ -22,11 +22,14 @@ Which method starts an agent when is on [[team-agent-starts]].
 
 ## Where the code is
 
-- `src/main/pairs/service.ts`, on `PairService`:
-  - `startFromBrief(projectId, project, record, agent, roleFile, store, state, pr, kickoff)`
+- `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`:
+  - `fromBrief(projectId, project, record, agent, roleFile, store, team, pr, kickoff)`
     builds the brief's values from the team's record by the agent's step,
-    then writes the brief and ends with `launch` ([[agent-start]]).
-  - `startPlannerSession(projectId, project, record, agent, roleFile, store, kickoff)`
+    then writes the brief and ends with `launch` ([[agent-start]]). `team`
+    is an `AgentTeam` (`planning`, `lead`, `reviewed`, `review`), which
+    `agentTeam(state)` works out from a `TeamState`, so Start, which has
+    none yet, can call it too.
+  - `planner(projectId, project, record, agent, roleFile, store, kickoff)`
     builds a planner's values from the record, then does the same.
   - `commandLines(projectId, pairId, agent)` returns `{ report, request }`,
     the agent's two command lines.
@@ -41,7 +44,7 @@ Which method starts an agent when is on [[team-agent-starts]].
 
 ## How it works
 
-**The values from the team's record.** `startFromBrief` builds the context
+**The values from the team's record.** `fromBrief` builds the context
 every team agent's brief shares from the team's record: the issue, the repo,
 the checkout, the branch, the report line, the messages folder, the rounds
 and `planning`. Then it adds the values of the agent's step:
@@ -61,20 +64,19 @@ and `planning`. Then it adds the values of the agent's step:
   `{{status}}`, from the team's own values;
 - at build, `workerValues`, with whether a role at review reviews.
 
-An agent at the before step goes to `startPlannerSession` instead, which
+An agent at the before step goes to `planner` instead, which
 builds the planner's values from the record itself: its brief is for an
-issue and it reads the repo's own folder (#207). A planning round
-(`startPlanning`) and Restart of a Clarify planner (`restartAgent`) call
-`startPlannerSession` directly. `startFromBrief` refuses a team with no
+issue and it reads the repo's own folder (#207). Clarify (`startClarify`),
+a planning round (`startPlanning`) and Restart of a Clarify planner
+(`restartAgent`) call `planner` directly. `fromBrief` refuses a team with no
 checkout, and a step at review or after with no pull request.
 
 **The command lines.** An agent has one report identity for the report and
 the request commands: its team's event log (`paths.eventLog`), its id, its
 role and its token. `commandLines` builds both lines from it, with
 `reportCommandLine` and `requestCommandLine`, and every brief of a team's
-agent takes its `{{report}}` and `{{request}}` from it: those of `startPair`,
-`startClarify`, `startFromBrief`, `startPlannerSession` and
-`startQuestionLibrarian`. It always builds both, though a brief uses the
+agent takes its `{{report}}` and `{{request}}` from it: those of
+`fromBrief`, `planner` and `questionLibrarian`. It always builds both, though a brief uses the
 request line only for a role at the lead step (#208) and a question
 librarian (#220).
 
@@ -90,7 +92,9 @@ librarian (#220).
   in one method, `commandLines`, from its one report identity, so the
   identity is read in one place. Ruled out: the five copies of the identity
   it replaced, in `startPair`, `startClarify`, `startQuestionLibrarian`,
-  `startFromBrief` and `startPlannerSession`, which had to change together.
+  `startFromBrief` and `startPlannerSession` (now `fromBrief`, `planner`
+  and `questionLibrarian` of `TeamAgentStarts`, #408), which had to change
+  together.
 - 2026-12-17 (#366): `commandLines` builds both lines for every agent, also
   one whose brief uses only the report line. They are pure string builders,
   so it costs nothing and keeps one return shape. Ruled out: a method per
@@ -98,23 +102,19 @@ librarian (#220).
 
 ## Gotchas
 
-- `planning` in the brief is `state.beforeStepOn` in `startFromBrief`, and
-  `clarifyRole(roles, rolesOn) !== null` in `startPair`. They mean the same:
-  `teamState` works out `beforeStepOn` that way.
+- `planning` in the brief is `AgentTeam.planning`: `state.beforeStepOn`
+  through `agentTeam`, and `clarifyRole(roles, rolesOn) !== null` from
+  Start. They mean the same: `teamState` works out `beforeStepOn` that way.
 - `service.ts` spells an agent of a team's record
-  `PairRecord['agents'][number]`, not `AgentRecord`, as `commandLines` and
-  `launch` do. It is the same type, from `src/main/pairs/record.ts`.
+  `PairRecord['agents'][number]`, and `agent-start.ts` gives that type its
+  own name, `AgentRecord`. It is the same type `src/main/pairs/record.ts`
+  exports ([[agent-start]], Known debt).
 
 ## Known debt
 
-- 2026-12-15 (#308): the context of a team agent's brief (issue, repo,
-  checkout, branch, report line, messages, rounds, planning) is written out in
-  two places in `src/main/pairs/service.ts`: `startFromBrief`, and
-  `startPair`, which builds it from the issue and slot it is starting. Two
-  copies are fine; a third goes to a `tech-debt` issue.
-- 2026-12-17 (#429): `startPair` and `startFromBrief` in
-  `src/main/pairs/service.ts` still work out the team's event log path
-  themselves (`paths.eventLog`), for the `started` event and the `log` of
-  `librarianValues`, from which its `{{questionsCommand}}` is built, and
+- 2026-12-17 (#429): `startPair` in `src/main/pairs/service.ts` (for the
+  `started` event) and `fromBrief` in `src/main/pairs/agent-start.ts` (for the
+  `log` of `librarianValues`, from which its `{{questionsCommand}}` is built)
+  still work out the team's event log path themselves (`paths.eventLog`), and
   `commandLines` works it out again. It is a pure path function, so they
   cannot drift apart. Taste.

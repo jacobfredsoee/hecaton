@@ -1,7 +1,7 @@
 ---
 title: Teams
 summary: Which roles make up a team, worked out from role facts and never from a name; what each fact decides; that a team keeps the roles it started with; a team with no reviewer; and a team of one planner that clarifies its issue.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -30,7 +30,7 @@ with you (#206).
   an issue from the project's settings as they are now; `agentFacts`, which
   reads each agent's facts from the role library on every run;
   `startClarify` and `advanceClarify`. `restartAgent` starts a removed
-  planner again with `startPlannerSession` and `clarifyRestartKickoff`.
+  planner again with `TeamAgentStarts.planner` and `clarifyRestartKickoff`.
 - `src/main/pairs/clarify.ts`: `decideClarify` and `hasPlanned`.
 - `src/main/pairs/decide.ts`: `decide` and `workedOn`, with the `clarify`
   start.

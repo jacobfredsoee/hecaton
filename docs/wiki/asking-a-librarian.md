@@ -1,7 +1,7 @@
 ---
 title: Asking a librarian
 summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -35,8 +35,9 @@ on [[taskmaster]], and the role on [[librarian]]. The Questions list is on
   `ask-librarian` case of `RequestAnswer` and of `requestDone`.
 - `src/main/pairs/assignment.ts`: `questionRole`, the role asked.
 - `src/main/pairs/service.ts`, on `PairService`: `askLibrarian` carries out
-  the request, `startQuestionLibrarian` writes the brief and starts the
-  session, and `allowedTools` gives it the request command.
+  the request. `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`:
+  `questionLibrarian` writes the brief and starts the session, and
+  `allowedTools` gives it the request command.
 - `src/main/pairs/messages.ts`: `MessageFile.question`, null for the
   question's own file, and `nextMessageNumber`, which counts every saved
   file.
@@ -99,7 +100,7 @@ the same file again. It makes the agent with `newTeamAgent`
 (`chooseModel`, `chooseEffort`), then sets its id, ends its session name in
 the same `-q<n>` ([[session-names]]), and puts the file on it as
 `question`. It saves the record before the session starts, so the
-librarian's answer is checked against its token. `startQuestionLibrarian`
+librarian's answer is checked against its token. `TeamAgentStarts.questionLibrarian`
 writes the brief with `questionBrief`, not `writeAgentBrief`, and starts and
 saves the session with `launch` ([[agent-start]]) and `questionKickoff`:
 "Answer the question in `<file>` in your messages folder. Your brief says
@@ -189,7 +190,7 @@ question", "Done: asked librarian-q1 the question in
 - 2026-12-16 (#332): `questionRole` and `clarifyRole` in
   `src/main/pairs/assignment.ts` are two copies of "the first role on with a
   fact, by name". Two copies, fine for now.
-- 2026-12-16 (#332): `startQuestionLibrarian` in `src/main/pairs/service.ts`
+- 2026-12-16 (#332): `questionLibrarian` in `src/main/pairs/agent-start.ts`
   writes the brief's repos line, `<owner>/<name> at <path>`, as
   `src/main/sessions/agents.ts` does for the agent bar. Two copies, fine for
   now.
