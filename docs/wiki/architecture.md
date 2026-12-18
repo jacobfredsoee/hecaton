@@ -107,7 +107,8 @@ typed contract.
   usage, keep awake and appearance are followed with it, by `useNeeds`,
   `useActivity`, `useProjects`, `UsageBar`, `useKeepAwake` and
   `useAppearance`. `useIssues` and `useAgents` keep their own copy of the
-  effect, since they follow the selected project only.
+  effect, since they follow the selected project only. `useOneAtATime.ts`
+  beside it is the guard against a double click ([[window]]).
 - `src/cli/`: the programs agents and sessions run: the report, request,
   status and chat-name commands, and the status line command. See
   [[agent-commands]].

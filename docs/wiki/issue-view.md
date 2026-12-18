@@ -1,7 +1,7 @@
 ---
 title: The issue view
 summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -82,7 +82,8 @@ so its terminal shows in place of the issue. In the view it stays, disabled,
 while a team works on the issue or it is queued, with why under the actions:
 "Clarify: A team is working on this issue." or "Clarify: This issue is
 queued. Remove it from the queue first." A refused click says why where a
-refused Start does. On a row it shows only while it can be used
+refused Start does. A double click on Clarify asks once, with `useOneAtATime`
+([[window]], #394); Start is not guarded. On a row it shows only while it can be used
 ([[issue-list]]). With the planner off, **Talk about it** is back, and talks
 already started stay in the agents pane.
 

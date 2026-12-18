@@ -86,7 +86,7 @@ planner, the rows under Ready, Blocked and Has open PR have **Clarify** next
 to their start buttons, with the tooltip "Starts the planner on this issue. It
 asks you until the issue is clear, then updates it." One click starts a team
 of one planner on the issue ([[teams]]), and the button says
-"Clarifying" while it starts. Whether a row has it comes from the main process
+"Clarifying" while it starts; a double click asks once, with `useOneAtATime` ([[window]], #394). Whether a row has it comes from the main process
 with the row (`clarify`, from the pure `clarifyAction`):
 
 - none when no role at the before step is on;
