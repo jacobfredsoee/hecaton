@@ -266,8 +266,7 @@ export class ProjectStore {
    * stays as it is.
    */
   async move(id: string, index: number): Promise<void> {
-    const from = this.registry.projects.findIndex((candidate) => candidate.id === id)
-    if (from === -1) throw new UnknownProjectError(id)
+    const from = this.registry.projects.indexOf(this.record(id))
     const count = this.registry.projects.length
     if (!Number.isInteger(index) || index < 0 || index >= count) {
       throw new ProjectIndexError(index, count)
