@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -21,8 +21,10 @@ single-instance lock, which is per data folder. A folder given with
 ## Where the code is
 
 - `src/main/platform/paths.ts`: `appPaths(root)` names every file and folder
-  below. `safeId` refuses an id that could leave the folder.
-  `sourceRunDataFolder` picks `Hecaton Dev`.
+  below, including `rolesDir`, the roles folder, which `src/main/index.ts`
+  hands to `RoleLibrary` and to the Open roles folder action instead of
+  joining `roles` itself. `safeId` refuses an id that could leave the
+  folder. `sourceRunDataFolder` picks `Hecaton Dev`.
 - `src/main/index.ts`: sets the data folder before anything reads it, and
   before the single-instance lock.
 - `src/main/platform/files.ts`: `writePrivateFile`, `appendPrivateFile` and
@@ -63,7 +65,6 @@ single-instance lock, which is per data folder. A folder given with
 | `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer, or a question for a librarian (#220). See "Message files" below. |
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |
 | `roles/` | Your own role files, with the example the app puts there ([[role-files]]). |
-| `logs/` | Named in `appPaths`, but nothing writes it: the app logs to the console. |
 
 **Message files.** An answer from one agent of a team to another's question,
 such as `001-taskmaster-1-to-worker-1.md`, or a question the taskmaster asks
@@ -158,6 +159,13 @@ saved, so it is harmless.
   did, since a schema that accepts `undefined` would read a broken file as
   empty; and folding in `TeamStatusWriter` and the readers of `usage/` and
   `chat-names/`, which are not copies but follow other rules.
+- 2026-12-18 (#399): `appPaths` names only the folders and files something
+  uses. It names the roles folder as `rolesDir`, where `src/main/index.ts`
+  had joined `roles` by hand three times, and no longer names `logs/`, which
+  nothing wrote, nor a project's events folder (`eventsDir`), which nothing
+  read: `eventLog` builds the path of a team's log. Ruled out: keeping the
+  two names for later, since a name nothing uses has no test of being
+  right, and anyone who needs a folder adds it with its first user.
 - 2026-12-16 (#326): the one-time save of the role switches is a flag in
   `projects.json`, `roleSwitchesSaved`, read as `false` when it is missing.
   Ruled out: `version: 2`, since `registrySchema` takes `version` as the
@@ -190,8 +198,6 @@ saved, so it is harmless.
   `writePrivateFile` does, but synchronously and with their own handling of
   errors: the chat-name command writes to stderr, the status line stays
   silent. They predate #362.
-- 2026-12-15 (#289): `logsDir` in `appPaths`, in
-  `src/main/platform/paths.ts`, names `logs/`, which nothing writes.
 - 2026-12-15 (#289): one line of the opening comment of
   `src/main/pairs/messages.ts` runs to 82 characters, past the 80 it wraps
   at.

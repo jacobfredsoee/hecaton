@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
 summary: The tools the app is built with, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -55,7 +55,11 @@ so you can tell which build you are running.
 processor into `dist/`: `dist/mac-arm64/` on Apple silicon, `dist/mac/` on
 Intel. It is ad hoc signed, not signed with a developer identity or
 notarised, so it runs on the Mac that built it. Four things are unpacked next
-to the app archive, `app.asar.unpacked`, so they are real files:
+to the app archive, `app.asar.unpacked`, so they are real files. In
+`src/main/index.ts` one local function, `unpacked(path)`, turns the path of
+the first three into its unpacked form, and leaves a path that is not inside
+the archive as it is, so a run from the source folder reads the checkout's
+own files (#399):
 
 - `out/cli/`, the agent commands. A brief's report command line runs
   `ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`.

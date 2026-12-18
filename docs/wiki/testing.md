@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, where the tests are, and how to tell a red main, or a Mac that slept, from your own failure.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -196,3 +196,7 @@ Nothing yet.
   them "before every push", next to "a push that changes only files in
   `docs/` ... needs no checks", which reads a little at odds for the worker.
   Its brief always runs them, which costs only time.
+- 2026-12-18 (#471): in one full `npm run e2e` run under load, the specs
+  `round-limit`, `scrollbar` and `settings` timed out launching the app, and
+  passed when run again. Flaky launches, not caused by #399. If it happens
+  again, look at the launch in `e2e/launch.ts` first.
