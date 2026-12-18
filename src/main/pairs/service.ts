@@ -29,18 +29,19 @@ import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
 import { pullRequestUrl, type BlockerView } from '../../shared/issues'
-import type {
-  ClarifyResult,
-  MergeResult,
-  MergeView,
-  PairAttention,
-  PairDescription,
-  PairStuck,
-  PairsView,
-  PairView,
-  RemoveResult,
-  RestartResult,
-  StartResult
+import {
+  isActive,
+  type ClarifyResult,
+  type MergeResult,
+  type MergeView,
+  type PairAttention,
+  type PairDescription,
+  type PairStuck,
+  type PairsView,
+  type PairView,
+  type RemoveResult,
+  type RestartResult,
+  type StartResult
 } from '../../shared/pairs'
 import {
   ALL_GATES_ON,
@@ -116,7 +117,6 @@ import {
 } from './decide'
 import {
   agentStep,
-  isActive,
   isClarify,
   newTeamAgent,
   newTeamRecord,

@@ -217,11 +217,6 @@ export function newTeamAgent({
   }
 }
 
-/** A pair still working: starting or running. */
-export function isActive(pair: Pick<PairRecord, 'status'>): boolean {
-  return pair.status === 'starting' || pair.status === 'running'
-}
-
 /**
  * A team of one planner on its issue, from Clarify (#206): its assignment has
  * no checkout. It takes no place under the cap, never has a branch, a

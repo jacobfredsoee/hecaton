@@ -15,7 +15,7 @@ import {
   type IssueRow,
   type LabelFilter
 } from '../../shared/issues'
-import type { PairStatus } from '../../shared/pairs'
+import { isActive, type PairStatus } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { errorMessage } from '../../shared/errors'
 import { mapLimit } from '../projects/discovery'
@@ -157,8 +157,7 @@ export function groupIssues(
   }
   // The sort is stable, so rows with the same number keep the order of the repos.
   rows.sort((a, b) => a.number - b.number)
-  const isRunning = (row: IssueRow): boolean =>
-    row.pair !== null && (row.pair.status === 'starting' || row.pair.status === 'running')
+  const isRunning = (row: IssueRow): boolean => row.pair !== null && isActive(row.pair)
   const isQueued = (row: IssueRow): boolean => row.pair?.status === 'queued'
   const isBlocked = (row: IssueRow): boolean => row.blockers.some((b) => b.state === 'open')
   const waiting = rows.filter((row) => !isRunning(row) && !isQueued(row))
@@ -186,7 +185,7 @@ export function groupIssues(
  */
 export function clarifyAction(clarifies: boolean, pair: IssueRow['pair']): IssueRow['clarify'] {
   if (!clarifies) return null
-  if (pair?.status === 'starting' || pair?.status === 'running') {
+  if (pair && isActive(pair)) {
     return { allowed: false, reason: 'A team is working on this issue.' }
   }
   if (pair?.status === 'queued') {

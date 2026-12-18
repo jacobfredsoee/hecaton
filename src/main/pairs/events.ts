@@ -4,7 +4,8 @@
 import { followEventLog, type TeamAgents, type TeamEvent } from '../events/log'
 import type { AppPaths } from '../platform/paths'
 import type { Step } from '../roles/format'
-import { agentStep, isActive, type PairRecord } from './record'
+import { isActive } from '../../shared/pairs'
+import { agentStep, type PairRecord } from './record'
 
 export interface PairEventFollowerOptions {
   paths: AppPaths
