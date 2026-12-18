@@ -55,6 +55,11 @@ export const SKILL_NAME = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/
 /** `{{name}}`, where name starts with a letter. */
 export const PLACEHOLDER = /\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g
 
+/** The placeholders a brief uses, each once, in the order they first appear. */
+export function placeholdersOf(brief: string): string[] {
+  return [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
+}
+
 type FactKey =
   | 'name'
   | 'title'
@@ -216,7 +221,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
     .join('\n')
     .trim()
   if (brief === '') return fail('The brief, below the facts, is empty.')
-  const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
+  const placeholders = placeholdersOf(brief)
 
   return {
     ok: true,
