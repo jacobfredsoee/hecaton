@@ -516,8 +516,8 @@ describe('IssueListService', () => {
   })
 })
 
-function blocked(number: number, body: string, updatedAt = '2026-12-01T00:00:00Z'): ForgeIssue {
-  return { ...issue(number, updatedAt), body }
+function blocked(number: number, body: string): ForgeIssue {
+  return { ...issue(number, '2026-12-01T00:00:00Z'), body }
 }
 
 describe('blockers', () => {

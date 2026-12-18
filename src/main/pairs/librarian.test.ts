@@ -22,16 +22,16 @@ const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
   appEvent(at(), type, fields)
 
 /** The lead's question, and the app starting `agent` for it. */
-function ask(text: string, agent = 'librarian-q1', number = 1): TeamEvent[] {
+function ask(text: string): TeamEvent[] {
   const request = report('taskmaster-1', 'request', { request: 'ask-librarian', text })
   return [
     request,
     app('request-done', {
       request: requestSource(request.line),
       outcome: 'asked-librarian',
-      agent,
+      agent: 'librarian-q1',
       fromRole: 'taskmaster',
-      message: `00${number}-taskmaster-1-to-${agent}.md`,
+      message: '001-taskmaster-1-to-librarian-q1.md',
       text: 'asked'
     })
   ]

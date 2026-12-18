@@ -583,18 +583,14 @@ const ask = (text = 'Where is `formatDate` used?\nSince when?\n', from = 'taskma
   agentEvent(at(), from, 'request', { request: 'ask-librarian', text })
 
 /** The app's answer to a question it carried out: it started `agent` with `message`. */
-function asked(
-  question: Extract<TeamEvent, { kind: 'agent' }>,
-  agent = 'librarian-q1',
-  message = `001-taskmaster-1-to-${agent}.md`
-): TeamEvent {
+function asked(question: Extract<TeamEvent, { kind: 'agent' }>): TeamEvent {
   return app('request-done', {
     request: requestSource(question.line),
     outcome: 'asked-librarian',
-    agent,
+    agent: 'librarian-q1',
     fromRole: 'taskmaster',
-    message,
-    text: `asked ${agent} the question in ${message}.`
+    message: '001-taskmaster-1-to-librarian-q1.md',
+    text: 'asked librarian-q1 the question in 001-taskmaster-1-to-librarian-q1.md.'
   })
 }
 

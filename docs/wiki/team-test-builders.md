@@ -1,7 +1,7 @@
 ---
 title: Team test builders
 summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service, team source and role file of agents.test.ts, with their defaults.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -187,7 +187,7 @@ and when a copy becomes an issue are on [[test-helpers]].
   `runner`, `pty`, `terminals`, `onChange` and `checkEnvironment` even when
   `change` replaces them, and still makes ones nothing uses:
   `setup({ runner }).runner` is not the `runner` passed in. No caller reads
-  a replaced one. Its `exits` no test reads; #406 drops it.
+  a replaced one.
 - 2026-12-17 (#421): the gates (#89) and emblems (#200) tests in
   `agents.test.ts` use `source` in a closure above its `const` line. Their
   sources do not need the runner, so they could be declared first.
@@ -205,3 +205,10 @@ and when a copy becomes an issue are on [[test-helpers]].
 - 2026-12-17 (#434): the verdict and conflict `describe`s of `team.test.ts`
   each declare their own `heron` const, which shadows the top-level
   `heron()`.
+- 2026-12-18 (#478): `askLibrarian()` in `src/main/pairs/questions.test.ts`
+  has the name of `askLibrarian` in `PairService` (see
+  [[asking-a-librarian]]), yet it only builds the lead's `ask-librarian`
+  request and the app's `asked-librarian` `request-done`. `ask()` in
+  `librarian.test.ts`, `asked()` in `requests.test.ts` and a copy in
+  `describe.test.ts` build the same pair by hand; `tech-debt` #480 moves them
+  into one builder in `test/helpers/events.ts`, which removes the clash.

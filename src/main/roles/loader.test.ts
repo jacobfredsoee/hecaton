@@ -17,7 +17,7 @@ beforeEach(() => {
 })
 afterEach(() => dir.cleanup())
 
-function role(facts: Record<string, string>, brief = 'Do the job for {{project}}.'): string {
+function role(facts: Record<string, string>): string {
   const all = {
     name: 'planner',
     title: 'Planner',
@@ -28,7 +28,7 @@ function role(facts: Record<string, string>, brief = 'Do the job for {{project}}
   }
   return `---\n${Object.entries(all)
     .map(([k, v]) => `${k}: ${v}`)
-    .join('\n')}\n---\n${brief}\n`
+    .join('\n')}\n---\nDo the job for {{project}}.\n`
 }
 
 const worker = role({ name: 'worker', title: 'Worker', step: 'build', 'edits-files': 'true' })

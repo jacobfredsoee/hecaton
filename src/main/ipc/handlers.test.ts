@@ -183,7 +183,6 @@ function setup(
     forge,
     issues,
     runner,
-    agents,
     projects,
     pairs,
     awake,

@@ -90,12 +90,10 @@ describe('chatNumber', () => {
 function setup(change: Partial<AgentServiceOptions> = {}) {
   const runner = new FakeSessionRunner()
   const pty = fakePtySpawner()
-  const exits: string[] = []
   const holder: { service?: AgentService } = {}
   const terminals = new TerminalManager(pty.spawn, {
     data: () => {},
     exit: (id) => {
-      exits.push(id)
       holder.service?.terminalExited(id)
     }
   })
@@ -116,7 +114,7 @@ function setup(change: Partial<AgentServiceOptions> = {}) {
     ...change
   })
   holder.service = service
-  return { runner, pty, terminals, service, onChange, checkEnvironment, exits }
+  return { runner, pty, terminals, service, onChange, checkEnvironment }
 }
 
 /** A running team on o/app#3 with no agents, events or merge yet. `change` replaces any of it. */
