@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { UNLISTED_GRACE_MS } from './describe'
 import { SILENT_AFTER_MS } from './lead'
@@ -17,7 +18,7 @@ const report = (
   type: string,
   fields: Record<string, unknown> = {},
   rejected: RejectReason | null = null
-): TeamEvent => agentEvent(at(), agent, type, fields, rejected)
+) => agentEvent(at(), agent, type, fields, rejected)
 const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
   appEvent(at(), type, fields)
 
@@ -54,7 +55,7 @@ function answer(to: string, text: string): TeamEvent[] {
   return [
     request,
     app('request-done', {
-      request: `taskmaster-1 request ${request.line.time}`,
+      request: requestSource(request.line),
       outcome: 'answered',
       agent: to,
       fromRole: 'taskmaster',
@@ -69,7 +70,7 @@ function step(request: string, outcome: string): TeamEvent[] {
   return [
     asked,
     app('request-done', {
-      request: `taskmaster-1 request ${asked.line.time}`,
+      request: requestSource(asked.line),
       step: 'before',
       outcome
     })
@@ -326,7 +327,7 @@ function askLibrarian(text = 'Why are archived rows kept?'): TeamEvent[] {
   return [
     request,
     app('request-done', {
-      request: `taskmaster-1 request ${request.line.time}`,
+      request: requestSource(request.line),
       outcome: 'asked-librarian',
       agent: 'librarian-q1',
       fromRole: 'taskmaster',
@@ -341,7 +342,7 @@ function looksUp(text: string): TeamEvent[] {
   return [
     request,
     app('request-done', {
-      request: `librarian-q1 request ${request.line.time}`,
+      request: requestSource(request.line),
       outcome: 'answered',
       agent: 'taskmaster-1',
       fromRole: 'librarian',
@@ -418,7 +419,7 @@ describe('teamQuestions: a question the lead asked a librarian about (#220)', ()
     ])
     events.push(
       app('handoff-delivered', {
-        source: `librarian-q1 request ${looked[0]?.line.time}`,
+        source: requestSource({ agent: 'librarian-q1', time: looked[0]?.line.time ?? '' }),
         to: 'taskmaster-1',
         text: 'x'
       })

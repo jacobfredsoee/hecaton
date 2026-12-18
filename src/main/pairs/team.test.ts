@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { requestSource } from '../../shared/events'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { SILENT_AFTER_MS } from './lead'
@@ -1846,11 +1847,8 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
   const waiting = () => worker({ sessionId: null, startedAt: null, session: null })
   /** A request of the lead, and the app's answer to it. */
   function answered(request: string, step: string, outcome: string): TeamEvent[] {
-    const asked = report('taskmaster-1', 'request', { request, step })
-    return [
-      asked,
-      app('request-done', { request: `taskmaster-1 request ${asked.line.time}`, step, outcome })
-    ]
+    const asked = agentEvent(at(), 'taskmaster-1', 'request', { request, step })
+    return [asked, app('request-done', { request: requestSource(asked.line), step, outcome })]
   }
   const build = (agents: TeamAgentFacts[], events: TeamEvent[]) =>
     decideTeam(state({ agents, events })).build
@@ -1860,9 +1858,12 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
     const started = [app('started', { issue: 'fredsoe-io/app#3' })]
     expect(build([lead(), waiting(), reviewer()], started)).toBeNull()
     // A request the app refused settles nothing.
-    const asked = report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    const asked = agentEvent(at(), 'taskmaster-1', 'request', {
+      request: 'start-step',
+      step: 'before'
+    })
     const refused = app('request-refused', {
-      request: `taskmaster-1 request ${asked.line.time}`,
+      request: requestSource(asked.line),
       reason: 'This project has no role on at the before step.'
     })
     expect(build([lead(), waiting(), reviewer()], [...started, asked, refused])).toBeNull()
@@ -1998,11 +1999,11 @@ describe('decideTeam: a team led by a role at the lead step (#211)', () => {
 describe('decideTeam: a led team after its first decision (#212)', () => {
   /** A request of the lead about the before step, and the app's answer to it. */
   function answered(request: string, outcome: string, agent?: string): TeamEvent[] {
-    const asked = report('taskmaster-1', 'request', { request, step: 'before' })
+    const asked = agentEvent(at(), 'taskmaster-1', 'request', { request, step: 'before' })
     return [
       asked,
       app('request-done', {
-        request: `taskmaster-1 request ${asked.line.time}`,
+        request: requestSource(asked.line),
         step: 'before',
         outcome,
         ...(agent ? { agent } : {})
@@ -2452,8 +2453,8 @@ describe('decideTeam: the after step in a led team (#219)', () => {
   }
   /** A request of the lead about the after step, and the app's answer to it. */
   function answered(request: string, answer: Record<string, unknown>): TeamEvent[] {
-    const sent = report('falcon-1', 'request', { request, step: 'after' })
-    const source = `falcon-1 request ${sent.line.time}`
+    const sent = agentEvent(at(), 'falcon-1', 'request', { request, step: 'after' })
+    const source = requestSource(sent.line)
     return [
       sent,
       app(answer['reason'] ? 'request-refused' : 'request-done', { request: source, ...answer })

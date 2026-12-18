@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { askedLine, decideLibrarianStops, questionLibrarians } from './librarian'
 import type { TeamAgentFacts } from './team'
@@ -16,7 +17,7 @@ const report = (
   type: string,
   fields: Record<string, unknown> = {},
   rejected: RejectReason | null = null
-): TeamEvent => agentEvent(at(), agent, type, fields, rejected)
+) => agentEvent(at(), agent, type, fields, rejected)
 const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
   appEvent(at(), type, fields)
 
@@ -26,7 +27,7 @@ function ask(text: string, agent = 'librarian-q1', number = 1): TeamEvent[] {
   return [
     request,
     app('request-done', {
-      request: `taskmaster-1 request ${request.line.time}`,
+      request: requestSource(request.line),
       outcome: 'asked-librarian',
       agent,
       fromRole: 'taskmaster',
@@ -42,7 +43,7 @@ function answers(from: string, to = 'taskmaster-1'): TeamEvent[] {
   return [
     request,
     app('request-done', {
-      request: `${from} request ${request.line.time}`,
+      request: requestSource(request.line),
       outcome: 'answered',
       agent: to,
       fromRole: from.split('-')[0],
@@ -90,7 +91,7 @@ describe('questionLibrarians (#220)', () => {
     const answer = answers('librarian-q1')
     events.push(...answer, app('agent-stopped', { agent: 'librarian-q1', source: 'x' }))
     expect(questionLibrarians(events).get('librarian-q1')).toMatchObject({
-      answered: `librarian-q1 request ${answer[0]?.line.time}`,
+      answered: requestSource({ agent: 'librarian-q1', time: answer[0]?.line.time ?? '' }),
       stopped: true
     })
   })
@@ -116,7 +117,7 @@ describe('questionLibrarians (#220)', () => {
     const refused = report('taskmaster-1', 'request', { request: 'ask-librarian', text: 'x' })
     const events = [
       refused,
-      app('request-refused', { request: `taskmaster-1 request ${refused.line.time}`, reason: 'x' }),
+      app('request-refused', { request: requestSource(refused.line), reason: 'x' }),
       ...answers('librarian-1')
     ]
     expect([...questionLibrarians(events).keys()]).toEqual([])
@@ -148,7 +149,7 @@ describe('decideLibrarianStops (#220)', () => {
     })
     events.push(
       refused,
-      app('request-refused', { request: `librarian-q1 request ${refused.line.time}`, reason: 'x' })
+      app('request-refused', { request: requestSource(refused.line), reason: 'x' })
     )
     expect(decideLibrarianStops({ agents: [librarian()], events })).toEqual([])
   })
@@ -158,7 +159,7 @@ describe('decideLibrarianStops (#220)', () => {
     const events = [...ask('Why?')]
     const answer = answers('librarian-q1')
     events.push(...answer)
-    const source = `librarian-q1 request ${answer[0]?.line.time}`
+    const source = requestSource({ agent: 'librarian-q1', time: answer[0]?.line.time ?? '' })
     expect(decideLibrarianStops({ agents: [librarian()], events })).toEqual([
       { agentId: 'librarian-q1', sessionId: 'session-q1', source }
     ])
