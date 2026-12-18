@@ -29,7 +29,7 @@ System or Dark ([[colours-and-themes]]).
   `roleChoiceKey`.
 - `src/renderer/src/agents/useAgentStarter.ts`: `useAgentStarter`, which
   starts a chat (`agents.newChat`), a role's agent (`agents.newRole`) or a
-  talk, one at a time. The trust row in the agents pane and Talk about it use
+  talk, one at a time with `useOneAtATime` ([[window]], #394). The trust row in the agents pane and Talk about it use
   it too.
 - `src/main/projects/roles.ts`: `barRoles`, the roles in the bar ([[roles]]).
 - `src/main/projects/agent-choices.ts`: `agentChoice`, `agentChoices` and
@@ -82,7 +82,7 @@ the Effort field looks like the Model field (#179), is on
   the settings keep theirs.
 
 **Starting.** While one starts, its icon is busy and no icon starts anything
-until it is done; a double click starts one agent. A folder Claude Code does
+until it is done; a double click starts one agent, as `useOneAtATime` guards ([[window]]). A folder Claude Code does
 not trust yet is asked about in a terminal ([[sessions]]), and a failed or
 refused start is said in the agents pane. With no project, every icon and
 its fields are disabled, and the bar has Generalist alone.

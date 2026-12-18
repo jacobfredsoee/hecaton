@@ -1,7 +1,7 @@
 ---
 title: The window
-summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, the status bar with the app's version, and `ConfirmInline`, the one "are you sure?" the window asks.
-updated: 2026-12-17
+summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" the window asks, and `useOneAtATime`, the one guard against a double click.
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -74,6 +74,10 @@ colours on [[label-colours]].
   `App.tsx` and `StatusBar.tsx`; the shared pieces that belong to one part
   live in that part's folder, such as `EffortSelect` and `ModelInput` in
   `models/`. Its test is `ConfirmInline.test.tsx` beside it.
+- `src/renderer/src/useOneAtATime.ts`: `useOneAtATime`, the guard against a
+  double click (#394), beside `useMainView`. It returns `{ busy, run(task) }`.
+  `useKeepAwake`, `useAgentStarter` and `useIssueStart` in `IssueParts.tsx`
+  (for Clarify) use it.
 - `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
   minimum of 900 x 600 ([[security]] for its settings).
 - Tests: `e2e/app.spec.ts` (the panes under the strip, the version),
@@ -126,6 +130,21 @@ starting an issue that is blocked anyway (`StartConfirm` in `IssueParts.tsx`,
 uses it, with no copy of its own. `ModelChanger` is not one: it has fields of
 its own ([[models-and-effort]]).
 
+**One request at a time (#394).** An action that asks the main process, and
+that must not be asked twice by a double click, runs through `useOneAtATime`.
+`run(task)` does nothing and returns `false` when a task runs already.
+Otherwise it sets a ref at once and `busy` with it, starts the task, and
+returns `true`; when the task settles, by a result, a rejection or a throw
+before its first `await`, it resets both. The ref is what guards, because the
+second click comes before React draws `busy`; `busy` is for drawing. The task
+may set its own state, as `useAgentStarter` sets `startingKey` and
+`startingTalk` and clears them in a `finally`. A new action that must run once
+at a time uses it, with no ref of its own. The three users are keep awake
+([[keep-awake]]), starting an agent from the agent bar ([[agent-bar]]) and
+Clarify on an issue ([[issue-list]], [[issue-view]]). Start on an issue,
+`start` in `useIssueStart`, is not guarded, so a double click on it still
+asks twice; whether it should be is left to Jacob.
+
 **The status bar (#142).** Along the bottom, the app's name and version,
 "Hecaton 1.1.12", so you can tell which build you are running. A build of
 anything but a commit on `main`, such as a branch or a run from source with
@@ -144,6 +163,16 @@ worked out is on [[stack-and-tooling]].
   merging `confirm` and `confirm-inline` into one class, which would change
   how the project tabs' confirm looks; and giving `ModelChanger` the
   component, as it is not a copy.
+- 2026-12-18 (#394): the three copies of the guard against a double click
+  (a ref set at once plus a busy state) are one hook, `useOneAtATime`, so the
+  reason is written once. It resets in a `finally`, so a rejected request now
+  frees the guard, where the keep-awake and Clarify copies reset only on
+  success. Ruled out: guarding `start` in `useIssueStart` too, which changes
+  what a double click does and is Jacob's to decide; a unit test of the hook,
+  since the window has no setup for rendering hooks (the e2e specs that press
+  the three actions are the check); and treating the other
+  `useRef(false)` flags in the window (`decided`, `refocus`, the drag flags) as
+  copies, as they do other jobs and are never reset when a request settles.
 
 ## Gotchas
 
@@ -160,3 +189,9 @@ worked out is on [[stack-and-tooling]].
 - 2026-12-17 (#382): `ConfirmInline.test.tsx` renders static markup, so it does
   not press the buttons. The end-to-end specs that press the four confirms
   cover the clicks.
+- 2026-12-18 (#394): in `useAgentStarter` (`start`), the busy check now comes
+  after `modelProblem`. While an agent is starting, a start with a bad model
+  sets the model error before `run` refuses it, where before it did nothing.
+  The error is true, so it is harmless.
+- 2026-12-18 (#394): `useOneAtATime` has no unit test of its own. It could get
+  one if the window ever gets a hook-rendering setup.

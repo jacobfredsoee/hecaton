@@ -1,7 +1,7 @@
 ---
 title: Keep awake
 summary: How the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -33,7 +33,8 @@ is enabled whether or not a project is selected, and off by default.
 - `src/renderer/src/keep-awake/`: `KeepAwakeToggle` and `KeepAwakeButton`,
   drawn with `EmblemButton`, and `useKeepAwake`, which follows the view
   with `useMainView` ([[architecture]]), `keepAwake.get` then
-  `keepAwake.changed`, and asks for on or off with `keepAwake.set`.
+  `keepAwake.changed`, and asks for on or off with `keepAwake.set`, one at a time with
+  `useOneAtATime` ([[window]], #394).
 - `src/main/index.ts`: creates the service, loads it without waiting, and
   calls `quit()` on `will-quit`. `keepAwakeAvailable` lets an end-to-end test
   say whether the computer can be kept awake.
