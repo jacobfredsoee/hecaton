@@ -2,12 +2,20 @@
 // folders with 0700: they are readable by you only.
 
 import { randomBytes } from 'node:crypto'
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import type { ZodType } from 'zod'
 
 export const PRIVATE_FILE_MODE = 0o600
 export const PRIVATE_DIR_MODE = 0o700
+
+/** Whether something is there: a file or a folder. Any failure to see it counts as no. */
+export async function fileExists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false
+  )
+}
 
 /** Creates the folder and any missing parents, readable by you only. */
 export async function ensurePrivateDir(path: string): Promise<void> {

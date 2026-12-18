@@ -28,8 +28,9 @@ single-instance lock, which is per data folder. A folder given with
 - `src/main/index.ts`: sets the data folder before anything reads it, and
   before the single-instance lock.
 - `src/main/platform/files.ts`: `writePrivateFile`, `appendPrivateFile` and
-  `ensurePrivateDir`, and the one reader and the one writer of the data
-  files, `readJsonOrSetAside` and `jsonFileWriter`.
+  `ensurePrivateDir`, the one reader and the one writer of the data files,
+  `readJsonOrSetAside` and `jsonFileWriter`, and `fileExists`, the one check
+  that a path is there.
 - The store of each data file, which reads it with `readJsonOrSetAside` and
   its schema and holds its writer as `writeFile`: `ProjectStore` in
   `src/main/projects/store.ts`, `PairStore` in `src/main/pairs/record.ts`,
@@ -143,6 +144,16 @@ saved, so it is harmless.
 
 ## Decisions
 
+- 2026-12-18 (#402): "is this path there" is one function, `fileExists` in
+  `src/main/platform/files.ts`, where the agents, the checkout slots and the
+  pair service each had a private copy. It is true for a file and for a
+  folder, and any failure to see the path counts as no. The `fileExists`
+  options of `AgentServiceOptions` and `PairServiceOptions` stay so tests can fake
+  the file system; the shared function is their default. Ruled out: folding
+  in the other uses of `access`, which are not copies: the brief check in
+  `src/main/sessions/agents.ts` wants the error thrown, `roles/skills.ts`
+  uses it inside a try, and `platform/tools.ts` checks `X_OK`, that a file
+  can be run.
 - 2026-12-17 (#362): the data files have one reader and one writer in
   `src/main/platform/files.ts`, where they had six adapters, a second copy
   of the reader in `ProjectStore.load` and five write queues, so "a file
@@ -190,6 +201,9 @@ saved, so it is harmless.
 
 ## Known debt
 
+- 2026-12-18 (#474): the header comment of `src/main/platform/files.ts`
+  ("Writing the app's own data files") no longer covers the file, since it
+  holds `fileExists`, a read-only check.
 - 2026-12-17 (#424): `TeamStatusWriter` in `src/main/pairs/team-status.ts`
   writes the writer's format, `${JSON.stringify(x, null, 2)}\n`, by hand.
   Two copies, and it follows other rules, so it stays.

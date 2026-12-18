@@ -36,7 +36,7 @@ typed contract.
 
 | Module | What it holds |
 | --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files, the login-shell environment, finding tools, watching a folder ([[watching-a-folder]]), keeping the Mac awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files and the check that a path is there, the login-shell environment, finding tools, watching a folder ([[watching-a-folder]]), keeping the Mac awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
 | `projects` | The project registry in `projects.json`, repo discovery, the settings and `checkSettings` ([[project-settings]]), which roles a project has on, the agent bar's choices, and what runs in each project for its tab. |
 | `forge` | The interface `Forge` for issues, pull requests, checks, reviews and merging, with one implementation, `GhCliForge`. Also "Blocked by" lines, and the issue list and its label filter. |
 | `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names and talks. |

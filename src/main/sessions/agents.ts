@@ -23,7 +23,7 @@ import { roleSetting } from '../../shared/projects'
 import { errorMessage } from '../../shared/errors'
 import type { TeamEvent } from '../events/log'
 import { newToken } from '../events/tokens'
-import { ensurePrivateDir } from '../platform/files'
+import { ensurePrivateDir, fileExists } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
 import { STEPS, type Step } from '../roles/format'
@@ -1545,13 +1545,6 @@ function runningMerge(pair: PairAgentsSource): PairAgentsView['merge'] {
 /** A model and effort as an error message names them: "opus, high effort". */
 function describeChoice({ model, effort }: ModelAndEffort): string {
   return `${model ?? 'your default model'}, ${effort ? `${effort} effort` : 'your default effort'}`
-}
-
-async function fileExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 function escape(text: string): string {

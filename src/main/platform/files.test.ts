@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { appendPrivateFile, jsonFileWriter, readJsonOrSetAside, writePrivateFile } from './files'
+import {
+  appendPrivateFile,
+  fileExists,
+  jsonFileWriter,
+  readJsonOrSetAside,
+  writePrivateFile
+} from './files'
 
 let root: string
 beforeEach(() => {
@@ -30,6 +36,20 @@ describe('writePrivateFile', () => {
     expect(readFileSync(path, 'utf8')).toBe('new')
     expect(mode(path)).toBe(0o600)
     expect(readdirSync(root)).toEqual(['projects.json'])
+  })
+})
+
+describe('fileExists', () => {
+  it('is true for a file and for a folder', async () => {
+    const path = join(root, 'there.txt')
+    writeFileSync(path, 'x')
+    expect(await fileExists(path)).toBe(true)
+    expect(await fileExists(root)).toBe(true)
+  })
+
+  it('is false for a path that is not there, also under a folder that is not there', async () => {
+    expect(await fileExists(join(root, 'missing.txt'))).toBe(false)
+    expect(await fileExists(join(root, 'no-folder', 'missing.txt'))).toBe(false)
   })
 })
 

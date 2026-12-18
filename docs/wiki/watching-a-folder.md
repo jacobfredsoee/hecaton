@@ -1,7 +1,7 @@
 ---
 title: Watching a folder
 summary: How the app reads a folder again after a change and on a poll, the one helper for it in the platform module, the two safeguards it always has, and who uses it.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -54,7 +54,8 @@ both for all three, so they cannot drift apart again (#375).
 
 - 2026-12-17 (#375): watching a folder is one function in a new file,
   `src/main/platform/watch.ts`, where three services each had a copy that had
-  drifted. It is not in `platform/files.ts`, which is about private files.
+  drifted. It is not in `platform/files.ts`, which holds the private files, the data
+  files and `fileExists`, and none of them watches anything.
   It has only the two timings as options. `RoleLibrary.start()` therefore no
   longer rejects when `watch()` throws; its only caller, `src/main/index.ts`,
   creates the folder first and already catches a rejection. Ruled out: a
