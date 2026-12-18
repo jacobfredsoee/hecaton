@@ -37,7 +37,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - `test/helpers/`: what more than one test file uses, such as the in-memory
   fakes and temporary git repositories: see [[test-helpers]].
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each
-  runs `test/fakes/fake-program.cjs`, whose top says what they answer.
+  runs `test/fakes/fake-program.cjs`, whose top says what they answer and
+  which file fakes each program: `fake-claude.cjs` (background sessions,
+  attach, the trust prompt, the status line), `fake-agents.cjs` (the scripted
+  agents, [[fake-agents]]), `fake-caffeinate.cjs`, and `fake-state.cjs` with
+  `readJson` and `writeAtomic`, the helpers they share for state files.
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests, which a
   spec opens with `openFakeTerminal` ([[end-to-end-terminal-helpers]]).
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
@@ -108,7 +112,16 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-18 (#407): `test/fakes/` is split by the program it fakes, with
+  `fake-program.cjs` keeping the rules and `main`, and `readJson(file,
+  fallback)` in `fake-state.cjs` is only for "the file, or a default". A read
+  with no default stays a plain `JSON.parse`: the session store in
+  `runScript`, `endTurn` and attach must be there, so a missing one still
+  fails loudly, and the script file and the status-line JSON are each
+  checked with `existsSync` first and skipped when missing. The trust
+  prompt moved from `fakeDefaults` into `fakeClaude`, which runs the sessions
+  first and then the trust prompt. Ruled out: one `readJson` for every read,
+  which would hide a missing file.
 
 ## Gotchas
 
@@ -187,6 +200,10 @@ Nothing yet.
 
 ## Known debt
 
+- 2026-12-18 (#479): `claude-attach.json` is still read with `existsSync` and
+  `JSON.parse` in `test/fakes/fake-claude.cjs`, a seventh "or a default" read
+  that #407 did not count. `const { print } = readJson(attachFile, {})` would
+  fold it in.
 - 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
   does not answer comes to you after the wait, saying so", failed once under
   load during #268's checks, and passed when run again: the Team status alert

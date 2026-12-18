@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -42,7 +42,7 @@ Code". Each fact ends with the version, the date and the issue, such as
   started may be missing from the list, and `pastGrace`, the one place that
   decides when a missing session counts as gone. Who asks it is on
   [[agent-session-state]].
-- `test/fakes/fake-program.cjs`: the fake `claude` of the tests, which copies
+- `test/fakes/fake-claude.cjs`: the fake `claude` of the tests, which copies
   these behaviours.
 
 ## How it works

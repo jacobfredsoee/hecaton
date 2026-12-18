@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, and which spec covers what.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -24,8 +24,9 @@ flow, from adding a project to a cleaned-up merge.
   the specs share, such as `setup` ([[end-to-end-helpers]]), and `script`
   and `requests` for a team the fake `claude` plays ([[fake-agents]]). A
   spec imports a helper from there instead of writing its own copy.
-- `test/fakes/fake-program.cjs`: what the fake programs do, with the
-  scenario folder and the script that plays the agents described at its top
+- `test/fakes/fake-program.cjs`: the fake programs, with the scenario folder
+  described at its top, which lists the file of each program. The script that
+  plays the agents is described at the top of `test/fakes/fake-agents.cjs`
   ([[fake-agents]]).
 - `test/fakes/shell/fake-login-shell.sh`: the login shell a launched app
   reads its environment from.

@@ -1,7 +1,7 @@
 ---
 title: Fake agents
 summary: How the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -17,9 +17,11 @@ with no script step, does it with `firstTeam` ([[first-team]]).
 
 ## Where the code is
 
-- `test/fakes/fake-program.cjs`: the fake programs ([[testing]]). The script
-  and the requests file are described at its top. `runRequests` runs a
-  step's requests and writes their records.
+- `test/fakes/fake-agents.cjs`: the scripted agents the fake `claude` plays
+  ([[testing]]). The script and the requests file are described at its top.
+  `runScript` runs the steps and `runRequests` runs a step's requests and
+  writes their records. The fake `claude` itself is
+  `test/fakes/fake-claude.cjs`.
 - `e2e/fix-setup.ts`, the helpers for a team, or a chat, the fake plays (the
   rest of the file is on [[end-to-end-helpers]]):
   - `Step`: one script step, for one of the five roles of a team or for a
@@ -63,7 +65,7 @@ the session finishes its turn once they are done.
 
 **A step that reports nothing** writes `reports: []`, since `Step` keeps
 `reports` required. The fake runs reports only when the list is not empty
-(`runScript` in `test/fakes/fake-program.cjs`), so `reports: []` runs as no
+(`runScript` in `test/fakes/fake-agents.cjs`), so `reports: []` runs as no
 `reports` did: with no requests either, the session finishes its turn at
 once. Most specs that play a team have such a step, and a chat's step that
 only names itself is one too.
@@ -149,11 +151,14 @@ the call:
 
 ## Known debt
 
+- 2026-12-18 (#479): the header of `test/fakes/fake-agents.cjs` keeps the
+  old file's wrap: a short line, "the app's answer, which the app gives",
+  in the paragraph on `requests`.
 - 2026-12-16 (#350): `Step` is looser than what the fake can run. With one
   `Step` for every role, the type lets a team step carry `chatName` and a
   chat's step carry reports or `requests`, which no spec writes. The fake
   would fail such a step with `No command like ... in <brief>`
-  (`commandFromBrief` in `test/fakes/fake-program.cjs`), because the
+  (`commandFromBrief` in `test/fakes/fake-agents.cjs`), because the
   session's brief lacks the command: only a chat's brief (`chatBrief` in
   `src/main/sessions/chat-names.ts`) has the chat-name command, and it has
   no report or request command.
