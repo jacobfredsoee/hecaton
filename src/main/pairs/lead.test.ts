@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { agentEvent, appEvent } from '../../../test/helpers/events'
 import type { RejectReason, TeamEvent } from '../events/log'
-import { beforeStep, decideSilentLead, SILENT_AFTER_MS, type SilentLeadInput } from './lead'
+import {
+  beforeStep,
+  decideSilentLead,
+  latestLine,
+  SILENT_AFTER_MS,
+  type SilentLeadInput
+} from './lead'
 import type { TeamAgentFacts } from './team'
 
 const T0 = Date.UTC(2026, 11, 15, 10, 0, 0)
@@ -53,6 +59,35 @@ describe('beforeStep (#211)', () => {
     const skip = done('before', 'skipped')
     const later = done('before', 'started')
     expect(beforeStep([later, skip])).toBe('settled')
+  })
+})
+
+describe('latestLine', () => {
+  it('is the latest accepted line of the agent, in the order things happened', () => {
+    clock = 0
+    const first = report('taskmaster-1', 'needs-you')
+    const second = report('taskmaster-1', 'failed')
+    expect(latestLine([first, second], 'taskmaster-1')?.type).toBe('failed')
+    // The log order does not matter, the times do.
+    expect(latestLine([second, first], 'taskmaster-1')?.type).toBe('failed')
+  })
+
+  it('skips a line the app refused', () => {
+    clock = 0
+    const accepted = report('taskmaster-1', 'needs-you')
+    const refused = report('taskmaster-1', 'failed', 'wrong-token')
+    expect(latestLine([accepted, refused], 'taskmaster-1')?.type).toBe('needs-you')
+    expect(latestLine([refused], 'taskmaster-1')).toBeUndefined()
+  })
+
+  it('does not take another agent line or one of the app', () => {
+    clock = 0
+    const mine = report('taskmaster-1', 'needs-you')
+    const theirs = report('worker-1', 'failed')
+    const app = done('before', 'skipped')
+    expect(latestLine([mine, theirs, app], 'taskmaster-1')?.type).toBe('needs-you')
+    expect(latestLine([theirs, app], 'taskmaster-1')).toBeUndefined()
+    expect(latestLine([], 'taskmaster-1')).toBeUndefined()
   })
 })
 
