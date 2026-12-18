@@ -156,10 +156,7 @@ void app.whenReady().then(async () => {
   // The skills that ship with the app (decision 40), one plugin folder that
   // sessions with a role load with --plugin-dir. Packaged, it is unpacked next
   // to the app archive, as real files, like the roles.
-  const skillsDir = join(app.getAppPath(), 'resources', 'skills').replace(
-    'app.asar',
-    'app.asar.unpacked'
-  )
+  const skillsDir = unpacked(join(app.getAppPath(), 'resources', 'skills'))
 
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
@@ -170,14 +167,11 @@ void app.whenReady().then(async () => {
       if (selected) onRolesChanged.agents?.notify(selected)
     },
     // Packaged, the roles are unpacked next to the app archive, as real files.
-    builtInDir: join(app.getAppPath(), 'resources', 'roles').replace(
-      'app.asar',
-      'app.asar.unpacked'
-    ),
-    userDir: join(paths.root, 'roles'),
+    builtInDir: unpacked(join(app.getAppPath(), 'resources', 'roles')),
+    userDir: paths.rolesDir,
     skillsDir
   })
-  await ensurePrivateDir(join(paths.root, 'roles'))
+  await ensurePrivateDir(paths.rolesDir)
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
   const roleAgentStore = new RoleAgentStore(paths.agentsDir)
 
@@ -188,7 +182,7 @@ void app.whenReady().then(async () => {
     ? {
         kind: 'electron',
         executable: process.execPath,
-        script: reportScript.replace('app.asar', 'app.asar.unpacked')
+        script: unpacked(reportScript)
       }
     : { kind: 'node', script: reportScript }
 
@@ -599,7 +593,7 @@ void app.whenReady().then(async () => {
         }
       },
       openRolesFolder: async () => {
-        const dir = join(paths.root, 'roles')
+        const dir = paths.rolesDir
         await ensureExample(dir)
         // Nothing opens on screen while a test runs (#66).
         const failure = launchedByTest() ? null : await showFolder(dir)
@@ -642,6 +636,15 @@ void app.whenReady().then(async () => {
  * choice in the menu goes to the store, which applies it at once and then
  * saves it, as a choice with the switch does (#163).
  */
+/**
+ * A resource's path in the unpacked folder next to the app archive
+ * (electron-builder's asarUnpack): real files, which a session or a child
+ * process can read. Unchanged when the path is not inside the archive.
+ */
+function unpacked(path: string): string {
+  return path.replace('app.asar', 'app.asar.unpacked')
+}
+
 function showAppearance(store: AppearanceStore): void {
   nativeTheme.themeSource = store.appearance()
   const template = appMenuTemplate({

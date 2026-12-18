@@ -14,12 +14,8 @@ export interface AppPaths {
   keepAwakeFile: string
   /** The window's appearance from View > Appearance (#157). App-wide, not per project. */
   appearanceFile: string
-  /** The app's own log folder. */
-  logsDir: string
   /** The pair records of one project. */
   pairsFile(projectId: string): string
-  /** The event log folder of one project. */
-  eventsDir(projectId: string): string
   /** The event log of one pair. */
   eventLog(projectId: string, pairId: string): string
   /**
@@ -41,6 +37,8 @@ export interface AppPaths {
   briefFile(projectId: string, pairId: string, agentId: string): string
   /** The rate limit snapshots the status line command writes, one file per session. */
   usageDir: string
+  /** Your role files (#201), next to the built-in ones that ship with the app. */
+  rolesDir: string
   /** The agents started from the agent bar, per project. */
   agentsDir: string
   /** The filled-in brief of an agent started from the agent bar, or of a chat (#144). */
@@ -58,8 +56,8 @@ export function appPaths(root: string): AppPaths {
     layoutFile: join(root, 'layout.json'),
     keepAwakeFile: join(root, 'keep-awake.json'),
     appearanceFile: join(root, 'appearance.json'),
-    logsDir: join(root, 'logs'),
     usageDir: join(root, 'usage'),
+    rolesDir: join(root, 'roles'),
     agentsDir: join(root, 'agents'),
     chatNamesDir: join(root, 'chat-names'),
     chatNameFile: (key) => join(root, 'chat-names', `${safeId(key, 'chat key')}.json`),
@@ -71,7 +69,6 @@ export function appPaths(root: string): AppPaths {
         `${safeId(sessionName, 'session name')}.md`
       ),
     pairsFile: (projectId) => join(root, 'pairs', `${safeId(projectId, 'project id')}.json`),
-    eventsDir: (projectId) => join(root, 'events', safeId(projectId, 'project id')),
     slotsFile: (projectId) => join(root, 'slots', `${safeId(projectId, 'project id')}.json`),
     briefFile: (projectId, pairId, agentId) =>
       join(
