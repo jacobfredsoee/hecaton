@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { issueRef } from './issues'
-import { joinAnd, placeInLine, startsAfter, waitsForText } from './pairs'
+import { joinAnd, joinOr, placeInLine, startsAfter, waitsForText } from './pairs'
 
 describe('placeInLine (#100)', () => {
   it.each([
@@ -32,6 +32,13 @@ describe('naming blockers (#117)', () => {
     expect(joinAnd(['#1'])).toBe('#1')
     expect(joinAnd(['#1', '#2'])).toBe('#1 and #2')
     expect(joinAnd(['#1', '#2', '#3'])).toBe('#1, #2 and #3')
+  })
+
+  it('joins words into a sentence with "or"', () => {
+    expect(joinOr([])).toBe('')
+    expect(joinOr(['a'])).toBe('a')
+    expect(joinOr(['a', 'b'])).toBe('a or b')
+    expect(joinOr(['a', 'b', 'c'])).toBe('a, b or c')
   })
 
   it('says what Start when unblocked did, and what a waiting pair waits for', () => {

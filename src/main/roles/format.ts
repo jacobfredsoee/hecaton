@@ -4,6 +4,7 @@
 
 import { EFFORT_LEVELS, isEffort, type Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
+import { joinOr } from '../../shared/pairs'
 
 /**
  * The steps of an issue's path a role can work at (decision 26): `lead` for
@@ -184,9 +185,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
   const step = Array.isArray(stepValue) ? '' : stepValue?.trim()
   if (step === '') return fail('"step" needs a value. For a role with no step, leave the line out.')
   if (step !== undefined && !isStep(step)) {
-    return fail(
-      `"step" must be ${STEPS.slice(0, -1).join(', ')} or ${STEPS.at(-1)}, not "${stepValue}".`
-    )
+    return fail(`"step" must be ${joinOr(STEPS)}, not "${stepValue}".`)
   }
 
   const skillsValue = raw.get('skills') ?? []
@@ -209,9 +208,7 @@ export function parseRoleFile(text: string, file: string): ParsedRole {
   if (Array.isArray(effortValue)) return fail('"effort" is one level, not a list.')
   const effort = effortValue?.trim()
   if (effort !== undefined && !isEffort(effort)) {
-    return fail(
-      `"effort" must be ${EFFORT_LEVELS.slice(0, -1).join(', ')} or max, not "${effortValue}".`
-    )
+    return fail(`"effort" must be ${joinOr(EFFORT_LEVELS)}, not "${effortValue}".`)
   }
 
   const brief = lines

@@ -21,14 +21,15 @@
 // "passed to you". Every question is listed with where it stands, and an open
 // one holds auto-merge back wherever it is.
 
-import type {
-  AgentState,
-  Gate,
-  MergeHold,
-  PairDescription,
-  PairPhase,
-  TeamQuestion,
-  TimelineEntry
+import {
+  joinAnd,
+  type AgentState,
+  type Gate,
+  type MergeHold,
+  type PairDescription,
+  type PairPhase,
+  type TeamQuestion,
+  type TimelineEntry
 } from '../../shared/pairs'
 import { requestAnswerText, type AppEventLine } from '../../shared/events'
 import { inTimeOrder, type TeamEvent } from '../events/log'
@@ -404,11 +405,6 @@ function mergeStage(
   return merge.autoMerge && !merge.held ? { kind: 'merging' } : { kind: 'ready-to-merge' }
 }
 
-/** Words in a list: `a`, `a and b`, `a, b and c`. */
-function listed(words: string[]): string {
-  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words.join('')
-}
-
 /** What a `needs-you` report says on the agent's badge, from where its question stands (#213). */
 type Asking = (agentId: string, question: string) => AgentState
 
@@ -466,7 +462,7 @@ export function stateLabel(state: AgentState): string {
     case 'working':
       return 'working'
     case 'waiting':
-      return state.for.length > 0 ? `waiting for ${listed(state.for)}` : 'waiting'
+      return state.for.length > 0 ? `waiting for ${joinAnd(state.for)}` : 'waiting'
     case 'needs-you':
       return 'needs you'
     case 'asked':
@@ -487,7 +483,7 @@ export function stateLabel(state: AgentState): string {
       return 'idle'
     case 'approved':
       return state.waitingFor.length > 0
-        ? `approved, waiting for ${listed(state.waitingFor)}`
+        ? `approved, waiting for ${joinAnd(state.waitingFor)}`
         : 'approved'
     case 'ready-to-merge':
       return 'ready to merge'
