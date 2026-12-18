@@ -20,7 +20,6 @@ import { terminalKeyAction } from './keys'
 import { OutputWriter } from './writer'
 
 export interface TerminalInstance {
-  id: string
   terminal: Terminal
   fit: FitAddon
   /** The element the terminal draws into. Moved into whichever view shows it. */
@@ -34,7 +33,7 @@ const instances = new Map<string, TerminalInstance>()
 // Output for a terminal whose instance does not exist yet, with its exit line
 // if it has ended (#97).
 const early = new EarlyOutput()
-const exitListeners = new Set<(id: string, exitCode: number) => void>()
+const exitListeners = new Set<(id: string) => void>()
 
 window.hecaton.subscribe('terminal.data', ({ id, data, offset }) => {
   const instance = instances.get(id)
@@ -54,7 +53,7 @@ window.hecaton.subscribe('terminal.exit', ({ id, exitCode }) => {
   const instance = instances.get(id)
   if (instance) instance.writer.add({ data: exitLine(exitCode), offset: null })
   else early.exit(id, exitCode)
-  for (const listener of exitListeners) listener(id, exitCode)
+  for (const listener of exitListeners) listener(id)
 })
 
 /**
@@ -116,7 +115,7 @@ export function createTerminalInstance(id: string): TerminalInstance {
       dropReplies = false
     })
   })
-  const instance: TerminalInstance = { id, terminal, fit, element, opened: false, writer }
+  const instance: TerminalInstance = { terminal, fit, element, opened: false, writer }
   instances.set(id, instance)
 
   for (const output of early.take(id)) writer.add(output)
@@ -177,7 +176,7 @@ export function disposeTerminalInstance(id: string): void {
 }
 
 /** Calls `listener` when a terminal's command ends. Returns a function that stops it. */
-export function onTerminalExit(listener: (id: string, exitCode: number) => void): () => void {
+export function onTerminalExit(listener: (id: string) => void): () => void {
   exitListeners.add(listener)
   return () => {
     exitListeners.delete(listener)

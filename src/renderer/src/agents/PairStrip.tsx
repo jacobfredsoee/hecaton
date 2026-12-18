@@ -26,14 +26,8 @@ function roleOf(pair: PairAgentsView, agentId: string | null): string {
  * not. One the lead answered or sent to planning is in the Questions list
  * only. Every text is drawn as text.
  */
-function OpenQuestion({
-  pair,
-  question
-}: {
-  pair: PairAgentsView
-  question: TeamQuestion
-}): JSX.Element | null {
-  const who = roleOf(pair, question.agent)
+function OpenQuestion({ question }: { question: TeamQuestion }): JSX.Element | null {
+  const who = capitalized(question.role)
   // With a librarian the lead asked (#220), it is still the lead's to answer.
   if (question.state === 'with-lead' || question.state === 'with-librarian') {
     return (
@@ -70,7 +64,7 @@ function QuestionList({ pair }: { pair: PairAgentsView }): JSX.Element {
         >
           <p>
             <time dateTime={question.time}>{clock(question.time)}</time>{' '}
-            {roleOf(pair, question.agent)}: {question.text}{' '}
+            {capitalized(question.role)}: {question.text}{' '}
             <span className="pair-question-state">{question.label}</span>
           </p>
           {question.lookedUp ? (
@@ -123,11 +117,7 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
       {description.questions
         .filter((question) => question.open)
         .map((question) => (
-          <OpenQuestion
-            key={`${question.agent} ${question.time}`}
-            pair={pair}
-            question={question}
-          />
+          <OpenQuestion key={`${question.agent} ${question.time}`} question={question} />
         ))}
       <div className="pair-facts">
         {/* A done pair's log is no longer read, so its own status says where it stands.

@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import {
   AGENT_TYPES,
+  agentTypeEmblem,
   ROLE_CHOICE_EMPTY,
   ROLE_STARTS_ON,
   roleChoiceKey,
@@ -57,14 +58,10 @@ export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
       key: type.id,
       name: type.name,
       title: `${type.name}\n${type.description}\n${STARTS_ON}`,
-      emblem: { id: type.emblem, letter: null, title: type.name },
+      emblem: agentTypeEmblem(type.id),
       fieldNote: null,
       start: (choice: StartChoice) => {
-        switch (type.starts.kind) {
-          case 'chat':
-            starter.startChat(choice)
-            return
-        }
+        starter.startChat(choice)
       }
     })),
     ...(project?.barRoles ?? []).map((role) => ({
