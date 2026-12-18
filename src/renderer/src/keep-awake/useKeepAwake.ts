@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback } from 'react'
 import type { KeepAwakeView } from '../../../shared/keep-awake'
 import { useMainView } from '../useMainView'
+import { useOneAtATime } from '../useOneAtATime'
 
 export interface KeepAwake {
   /** As the main process last sent it. Null until it has answered. */
@@ -14,21 +15,16 @@ export interface KeepAwake {
 /** The keep-awake toggle (#114), as the main process reports it. */
 export function useKeepAwake(): KeepAwake {
   const view = useMainView('keepAwake.changed', 'keepAwake.get')
-  const [busy, setBusy] = useState(false)
-  // A double click asks once: the second click comes before React draws busy.
-  const running = useRef(false)
+  const { busy, run } = useOneAtATime()
 
-  const set = useCallback((on: boolean): void => {
-    if (running.current) return
-    running.current = true
-    setBusy(true)
-    // The new state arrives as `keepAwake.changed`, which the main process
-    // sends for the change before it answers.
-    void window.hecaton.request('keepAwake.set', { on }).then(() => {
-      running.current = false
-      setBusy(false)
-    })
-  }, [])
+  const set = useCallback(
+    (on: boolean): void => {
+      // The new state arrives as `keepAwake.changed`, which the main process
+      // sends for the change before it answers.
+      run(() => window.hecaton.request('keepAwake.set', { on }))
+    },
+    [run]
+  )
 
   return { view, busy, set }
 }

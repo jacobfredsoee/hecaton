@@ -137,6 +137,12 @@ export function joinAnd(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
 }
 
+/** Words in a sentence, with "or": `a`, `a or b`, `a, b or c`. */
+export function joinOr(words: readonly string[]): string {
+  if (words.length <= 1) return words[0] ?? ''
+  return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1] ?? ''}`
+}
+
 /**
  * What "Start when unblocked" says it did (#117), with the issue's open
  * blockers: `#113 starts after #111 and #103 are closed.`

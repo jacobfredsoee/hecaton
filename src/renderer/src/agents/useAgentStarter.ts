@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { roleChoiceKey, type AgentChoiceKey } from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
 import { modelProblem } from '../models/ModelInput'
+import { useOneAtATime } from '../useOneAtATime'
 import type { AgentSelection } from './AgentsPane'
 
 /** What an agent is started on: the model as typed, empty for Default, and an effort or null for Default. */
@@ -67,12 +68,10 @@ export function useAgentStarter(
   projectId: string | null,
   onSelect: (selection: AgentSelection) => void
 ): AgentStarter {
-  const [starting, setStarting] = useState(false)
+  const { busy: starting, run } = useOneAtATime()
   const [startingKey, setStartingKey] = useState<AgentChoiceKey | null>(null)
   const [startingTalk, setStartingTalk] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  /** Set at once, before the window draws again, so a double click starts one agent. */
-  const busy = useRef(false)
   /** What the last chat was started on, for Start chat once its folder is trusted. */
   const lastChat = useRef<StartChoice>(DEFAULT_CHOICE)
   /** What each role was last started on, for its start once the folder is trusted (#201). */
@@ -81,10 +80,10 @@ export function useAgentStarter(
   /** Runs one start with the request's model and effort, each left out for Default. */
   const start = (
     choice: StartChoice,
-    run: (projectId: string, args: RequestChoice) => Promise<Started>,
+    begin: (projectId: string, args: RequestChoice) => Promise<Started>,
     what: { key: AgentChoiceKey } | { talk: string }
   ): boolean => {
-    if (!projectId || busy.current) return false
+    if (!projectId) return false
     const problem = modelProblem(choice.model)
     if (problem) {
       setError(problem)
@@ -95,26 +94,22 @@ export function useAgentStarter(
       ...(model ? { model } : {}),
       ...(choice.effort ? { effort: choice.effort } : {})
     }
-    busy.current = true
-    setStarting(true)
-    setStartingKey('key' in what ? what.key : null)
-    setStartingTalk('talk' in what ? what.talk : null)
-    void run(projectId, args)
-      .then((result) => {
+    return run(async () => {
+      setStartingKey('key' in what ? what.key : null)
+      setStartingTalk('talk' in what ? what.talk : null)
+      try {
+        const result = await begin(projectId, args)
         if (result && 'error' in result) {
           setError(result.error)
           return
         }
         setError(null)
         if (result) onSelect(result)
-      })
-      .finally(() => {
-        busy.current = false
-        setStarting(false)
+      } finally {
         setStartingKey(null)
         setStartingTalk(null)
-      })
-    return true
+      }
+    })
   }
 
   const startChat = (choice: StartChoice): boolean => {

@@ -14,6 +14,7 @@ import {
   type AgentEventLine,
   type RequestStep
 } from '../shared/events'
+import { joinOr } from '../shared/pairs'
 import { readFlags } from './command'
 import { checkIdentity } from './report-args'
 
@@ -30,7 +31,7 @@ export interface ParsedRequest {
 
 const FLAGS = ['log', 'agent', 'role', 'token', 'step', 'to'] as const
 
-const STEP_LIST = `${REQUEST_STEPS.slice(0, -1).join(', ')} or ${REQUEST_STEPS.at(-1)}`
+const STEP_LIST = joinOr(REQUEST_STEPS)
 
 export const REQUEST_USAGE = `Usage: hecaton-request start-step    --step <${REQUEST_STEPS.join('|')}>
        hecaton-request skip-step     --step <${REQUEST_STEPS.join('|')}>
