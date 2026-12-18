@@ -48,7 +48,7 @@ const report = (
   type: string,
   fields: Record<string, unknown> = {},
   rejected: RejectReason | null = null
-): TeamEvent => agentEvent(at(), agent, type, fields, rejected)
+) => agentEvent(at(), agent, type, fields, rejected)
 const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
   appEvent(at(), type, fields)
 
@@ -616,7 +616,7 @@ describe('describePair', () => {
       const events = [
         skip,
         app('request-done', {
-          request: `taskmaster-1 request ${skip.line.time}`,
+          request: requestSource(skip.line),
           step: 'before',
           outcome: 'skipped'
         }),
@@ -1380,7 +1380,7 @@ describe('describePair: questions (#213)', () => {
     return [
       skip,
       app('request-done', {
-        request: `taskmaster-1 request ${skip.line.time}`,
+        request: requestSource(skip.line),
         step: 'before',
         outcome: 'skipped'
       })
@@ -1496,7 +1496,7 @@ describe('describePair: questions (#213)', () => {
       report('worker-1', 'needs-you', { question: 'Round or square?' }),
       asked,
       app('request-done', {
-        request: `taskmaster-1 request ${asked.line.time}`,
+        request: requestSource(asked.line),
         step: 'before',
         outcome: 'started',
         agent: 'planner-1'
@@ -1557,7 +1557,7 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
     const events: TeamEvent[] = [
       skip,
       app('request-done', {
-        request: `taskmaster-1 request ${skip.line.time}`,
+        request: requestSource(skip.line),
         step: 'before',
         outcome: 'skipped'
       }),
@@ -1569,7 +1569,7 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
     events.push(
       ask,
       app('request-done', {
-        request: `taskmaster-1 request ${ask.line.time}`,
+        request: requestSource(ask.line),
         outcome: 'asked-librarian',
         agent: 'librarian-q1',
         fromRole: 'taskmaster',
@@ -1598,7 +1598,7 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
     events.push(
       answer,
       app('request-done', {
-        request: `librarian-q1 request ${answer.line.time}`,
+        request: requestSource(answer.line),
         outcome: 'answered',
         agent: 'taskmaster-1',
         fromRole: 'librarian',
@@ -1606,14 +1606,14 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
         text: `saved ${reply} for taskmaster-1.`
       }),
       app('handoff-delivered', {
-        source: `librarian-q1 request ${answer.line.time}`,
+        source: requestSource(answer.line),
         to: 'taskmaster-1',
         text: 'x',
         message: reply
       }),
       app('agent-stopped', {
         agent: 'librarian-q1',
-        source: `librarian-q1 request ${answer.line.time}`
+        source: requestSource(answer.line)
       })
     )
     const after = describePair({
