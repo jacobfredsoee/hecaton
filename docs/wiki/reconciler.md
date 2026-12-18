@@ -1,7 +1,7 @@
 ---
 title: The reconciler
 summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, how a team's run reads its log, and the clean-up after a merge.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -40,7 +40,7 @@ when its planner asks.
   a project; `runOnce`, the run in order; `handleRequests` and `carryOut`,
   your requests through `decide`; `advance`, a running team's run;
   `advanceClarify` ([[teams]]); `advanceQueue` ([[queue]]); `cleanUp`, step
-  7; `PULL_REQUEST_RECHECK_MS`.
+  7; `endTeam`, where a team ends ([[status-command]]); `PULL_REQUEST_RECHECK_MS`.
 - `src/main/pairs/service.ts`, on `PairService`: `agentsSource`, a team's facts
   for the agents pane and its status file, reads the rules the reconciler
   reads through the same private helpers: `approver()`, `beforeStepOn()`
@@ -162,7 +162,7 @@ because the merge hold is one of their inputs (#219, [[merge-gates]]).
 the steps still to do, from what is true now: stop the sessions still
 running (stopped, not removed, so their conversations are kept), release
 the slot if it is still held, write `cleaned` if it is not written, and mark
-the team `done`. So a clean-up cut off halfway simply runs again. It starts
+the team `done` (through `endTeam`). So a clean-up cut off halfway simply runs again. It starts
 from the run after the merge, and does nothing while the session list has
 not loaded. When a step fails, such as a main checkout that cannot be
 switched, the team shows "Cleaning up after the merge failed: `<why>` Fix
@@ -203,3 +203,6 @@ The numbered decisions behind it are 6, 7, 8 and 19 ([[decisions]]).
 - 2026-12-17 (#431): `src/main/pairs/service.ts` looks a role up by name inline
   in five places (in `agentsSource` and four more), each reading a different
   field. They are one-line `find`s, left as they are.
+- 2026-12-18 (#465): `(this.options.now ?? Date.now)()` is written out in
+  `advanceClarify`, `stopPair` and several other places in
+  `src/main/pairs/service.ts`. Each is one expression, left as it is.

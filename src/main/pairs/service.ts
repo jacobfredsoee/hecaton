@@ -1141,16 +1141,11 @@ export class PairService {
       if (step.type === 'stop-sessions') {
         for (const sessionId of step.sessionIds) await this.options.runner.stop(sessionId)
       } else {
-        const latest = store.get(record.id) ?? record
-        await store.put({
-          ...latest,
+        await this.endTeam(projectId, store, record, {
           status: 'done',
           attention: null,
           endedAt: (this.options.now ?? Date.now)()
         })
-        // Its last status file, before its log is let go (#210).
-        await this.options.writeStatus?.(projectId)
-        this.options.onChange(projectId)
         this.options.onPlanned?.(projectId)
       }
     }
@@ -2665,11 +2660,7 @@ export class PairService {
             branchDeleted: released?.deleted ?? null
           })
         } else if (step.type === 'mark-done') {
-          const latest = store.get(record.id) ?? record
-          await store.put({ ...latest, status: 'done', attention: null })
-          // Its last status file, before its log is let go (#210).
-          await this.options.writeStatus?.(projectId)
-          this.options.onChange(projectId)
+          await this.endTeam(projectId, store, record, { status: 'done', attention: null })
           this.options.onRepoHealth?.(projectId)
         }
       }
@@ -2934,6 +2925,23 @@ export class PairService {
     return { kind: 'review-account', account, tokenFile, tokenFileExists: await exists(tokenFile) }
   }
 
+  /**
+   * Ends a team: saves the latest of its record with `ending`, writes its last
+   * status file before its log is let go (#210), then tells the window. The
+   * one order of the three places that end a team.
+   */
+  private async endTeam(
+    projectId: string,
+    store: PairStore,
+    record: PairRecord,
+    ending: Partial<PairRecord> & Pick<PairRecord, 'status'>
+  ): Promise<void> {
+    const latest = store.get(record.id) ?? record
+    await store.put({ ...latest, ...ending })
+    await this.options.writeStatus?.(projectId)
+    this.options.onChange(projectId)
+  }
+
   private async stopPair(
     projectId: string,
     pairId: string,
@@ -2957,10 +2965,10 @@ export class PairService {
     }
     const log = this.options.paths.eventLog(projectId, pairId)
     await appendAppEvent(log, 'stopped', {}).catch(() => {})
-    await store.put({ ...record, status: 'stopped', endedAt: (this.options.now ?? Date.now)() })
-    // Its last status file, before its log is let go (#210).
-    await this.options.writeStatus?.(projectId)
-    this.options.onChange(projectId)
+    await this.endTeam(projectId, store, record, {
+      status: 'stopped',
+      endedAt: (this.options.now ?? Date.now)()
+    })
     return problems.length > 0
       ? { stopped: true, reason: `Some sessions did not stop: ${problems.join('; ')}` }
       : { stopped: true }
