@@ -74,6 +74,25 @@ export function silentSince(
   return session.status === 'idle' && now - since >= waitMs
 }
 
+/**
+ * The latest line the app accepted from an agent, in the order things
+ * happened: a line it refused (a wrong token, say) is skipped, and so is
+ * another agent's. Undefined when it has none. The lead's latest line is what
+ * the decisions that wait for the lead read: whether it is silent, whether it
+ * failed.
+ */
+export function latestLine(
+  events: readonly TeamEvent[],
+  agentId: string
+): Extract<TeamEvent, { kind: 'agent' }>['line'] | undefined {
+  for (const event of inTimeOrder(events).reverse()) {
+    if (event.kind === 'agent' && event.rejected === null && event.line.agent === agentId) {
+      return event.line
+    }
+  }
+  return undefined
+}
+
 export interface SilentLeadInput {
   agents: readonly TeamAgentFacts[]
   events: readonly TeamEvent[]
@@ -100,15 +119,8 @@ export function decideSilentLead(input: SilentLeadInput): PairAttention | null {
   if (!lead || !input.sessionsKnown || lead.startedAt === null) return null
   if (!silentSince(lead.session, lead.startedAt, input.now, input.silentAfterMs)) return null
   if (beforeStep(input.events) !== 'deciding') return null
-  const latest = inTimeOrder(input.events)
-    .filter((event) => event.kind === 'agent' && event.rejected === null)
-    .findLast((event) => event.kind === 'agent' && event.line.agent === lead.id)
-  if (
-    latest?.kind === 'agent' &&
-    (latest.line.type === 'needs-you' || latest.line.type === 'failed')
-  ) {
-    return null
-  }
+  const latest = latestLine(input.events, lead.id)
+  if (latest?.type === 'needs-you' || latest?.type === 'failed') return null
   return {
     kind: 'lead-silent',
     message: `The ${lead.role} has not decided whether ${issueRef(input.issueKey, input.issueKey)} is planned first. Ask it in its terminal, or stop the team.`

@@ -30,7 +30,7 @@ import type { QuestionState, TeamQuestion } from '../../shared/pairs'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { pastGrace } from './describe'
-import { silentSince } from './lead'
+import { latestLine, silentSince } from './lead'
 import { askedLine, questionLibrarians } from './librarian'
 import { savedAnswer } from './messages'
 import { bringsInBefore } from './rounds'
@@ -100,7 +100,6 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
   const answers = new Map<string, string>()
   /** The questions the lead's latest `needs-you` passed on, while it is its latest line. */
   let passedOn: QuestionEntry[] | null = null
-  let leadFailed = false
   /** The librarians the lead asked a question (#220). */
   const librarians = [...questionLibrarians(input.events).values()]
   /** The lead's questions with a librarian are with it again, after the line `waitOn`. */
@@ -166,7 +165,6 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
     const { line } = event
     const isLead = line.agent === lead?.id
     if (isLead) {
-      leadFailed = line.type === 'failed'
       passedOn = null
     }
     if (line.type === 'request') {
@@ -215,7 +213,9 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
   // A question with the lead comes to you when the lead cannot act, or sat
   // idle the wait after its line without a move. One with a librarian, when
   // the librarian sat idle the wait after its start with no answer (#220).
-  const cannotAct = lead !== null && (leadFailed || leadGone(lead, input.now))
+  const cannotAct =
+    lead !== null &&
+    (latestLine(input.events, lead.id)?.type === 'failed' || leadGone(lead, input.now))
   for (const entry of questions) {
     if (lead !== null && entry.open && entry.state === 'with-lead') {
       const typed = typedAt.get(entry.waitOn)

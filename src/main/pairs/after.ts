@@ -11,7 +11,7 @@
 
 import type { AppEventLine } from '../../shared/events'
 import { inTimeOrder, type TeamEvent } from '../events/log'
-import { silentSince } from './lead'
+import { latestLine, silentSince } from './lead'
 import { leadGone } from './questions'
 import type { TeamAgentFacts } from './team'
 
@@ -62,10 +62,7 @@ export function afterStepCall(input: AfterStepInput): AfterStepCall {
   const { lead, events, pr, now } = input
   if (afterStepSkipped(events)) return 'skipped'
   const ordered = inTimeOrder(events)
-  const latest = ordered
-    .filter((event) => event.kind === 'agent' && event.rejected === null)
-    .findLast((event) => event.kind === 'agent' && event.line.agent === lead.id)
-  const failed = latest?.kind === 'agent' && latest.line.type === 'failed'
+  const failed = latestLine(events, lead.id)?.type === 'failed'
   const session = input.sessionsKnown || lead.session === null ? lead.session : 'unknown'
   if (failed || leadGone({ ...lead, session }, now)) return 'undecided'
   const source = afterStepSource(pr)
