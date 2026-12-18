@@ -12,7 +12,7 @@
 // step, which is every role of yours in this round, is written for exactly
 // this start and gets its own. The rule reads the step, never a role's name.
 
-import { PLACEHOLDER, type RoleFacts, type RoleFile } from './format'
+import { placeholdersOf, type RoleFacts, type RoleFile } from './format'
 import { renderBrief } from './render'
 import type { WikiIndex } from './wiki'
 
@@ -154,7 +154,7 @@ export function builtBarBrief(
   { files, skills, wiki = [] }: BarBriefFacts
 ): string {
   const brief = builtTemplate(files)
-  const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
+  const placeholders = placeholdersOf(brief)
   return renderBrief(
     { name: role.name, brief, placeholders },
     { ...project, title: role.title, description: role.description },
@@ -216,7 +216,7 @@ export function questionBrief(
     role.step !== null
       ? `${builtTemplate('read-only', STARTED_FOR_QUESTION)}\n\n${QUESTION_STEPS}`
       : [role.brief, readOnlyParagraph(), STARTED_FOR_QUESTION, QUESTION_STEPS].join('\n\n')
-  const placeholders = [...new Set([...brief.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''))]
+  const placeholders = placeholdersOf(brief)
   return renderBrief(
     { name: role.name, brief, placeholders },
     {

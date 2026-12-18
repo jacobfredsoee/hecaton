@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoleFile } from './format'
+import { parseRoleFile, placeholdersOf } from './format'
 
 const FACTS = {
   name: 'reviewer',
@@ -265,5 +265,18 @@ describe('parseRoleFile', () => {
         error: `planner.md: ${error}`
       })
     })
+  })
+})
+
+describe('placeholdersOf', () => {
+  it('lists each placeholder once, in the order it first appears', () => {
+    expect(placeholdersOf('{{issue}} and {{repo}}, then {{issue}} again')).toEqual([
+      'issue',
+      'repo'
+    ])
+  })
+
+  it('skips text that is not a placeholder', () => {
+    expect(placeholdersOf('{{ 1bad }} {{}} {single} plain')).toEqual([])
   })
 })
