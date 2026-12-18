@@ -2,12 +2,12 @@
 // working copy, created only when needed and kept afterwards, and the repo's
 // own checkout is never switched under unsaved work.
 
-import { access, appendFile, mkdir, readFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
 import { CommandError, firstLine, run } from '../platform/exec'
-import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
+import { fileExists, jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { issueBranch } from './branch'
 
 export type SlotKind = 'worktree' | 'main'
@@ -283,7 +283,7 @@ export class SlotManager {
     const taken = new Set(slots.map((slot) => slot.id))
     // A folder already on disk is never reused, for example a worktree left
     // from before the registry was lost: its files are not the app's to change.
-    const onDisk = (id: string): Promise<boolean> => exists(join(repo.path, WORKTREES, id))
+    const onDisk = (id: string): Promise<boolean> => fileExists(join(repo.path, WORKTREES, id))
     let n = 1
     while (taken.has(`hecaton-${n}`) || (await onDisk(`hecaton-${n}`))) n++
     const id = `hecaton-${n}`
@@ -381,20 +381,13 @@ export class SlotManager {
   }
 }
 
-function exists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
-}
-
 /**
  * Whether a worktree slot's folder is still a worktree. Not whether the folder
  * exists: in a folder that lost its `.git` file, for example to an `rm -rf`
  * stopped partway, git finds the repo's own checkout above it and acts on that.
  */
 function isWorktree(path: string): Promise<boolean> {
-  return exists(join(path, '.git'))
+  return fileExists(join(path, '.git'))
 }
 
 async function gitCommand(cwd: string, args: string[]): Promise<string> {

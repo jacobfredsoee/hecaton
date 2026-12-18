@@ -25,7 +25,6 @@
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart, type PairAgentsSource } from '../sessions/agents'
-import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
 import { pullRequestUrl, type BlockerView } from '../../shared/issues'
@@ -64,7 +63,7 @@ import {
 } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
 import type { Forge, Pipeline, PullRequestInfo } from '../forge/forge'
-import { ensurePrivateDir, writePrivateFile } from '../platform/files'
+import { ensurePrivateDir, fileExists, writePrivateFile } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import {
   clarifyKickoff,
@@ -2233,7 +2232,7 @@ export class PairService {
     if (!session.sessionId) return refuse('Claude Code did not say which conversation it holds.')
     // The brief is not part of the conversation, so it is given again.
     const briefFile = this.options.paths.briefFile(projectId, record.id, agent.id)
-    if (!(await (this.options.fileExists ?? defaultFileExists)(briefFile))) {
+    if (!(await (this.options.fileExists ?? fileExists)(briefFile))) {
       return refuse('Its brief is missing.')
     }
     if (session.status !== null) await this.options.runner.stop(session.id)
@@ -2884,7 +2883,7 @@ export class PairService {
         wikiFolder: wikiFolderOf(project.settings),
         checkout
       }),
-      this.options.fileExists ?? defaultFileExists
+      this.options.fileExists ?? fileExists
     )
   }
 
@@ -2921,7 +2920,7 @@ export class PairService {
   private async reviewIdentity(settings: ProjectSettings): Promise<ReviewIdentity> {
     const { reviewAccount: account, reviewTokenFile: tokenFile } = settings
     if (!account || !tokenFile) return { kind: 'comment' }
-    const exists = this.options.fileExists ?? defaultFileExists
+    const exists = this.options.fileExists ?? fileExists
     return { kind: 'review-account', account, tokenFile, tokenFileExists: await exists(tokenFile) }
   }
 
@@ -3010,11 +3009,4 @@ function repoOf(
 
 function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {
   return a?.kind === b?.kind && a?.message === b?.message
-}
-
-async function defaultFileExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
