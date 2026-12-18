@@ -5,6 +5,7 @@
 // `statusWriteDue` decide what is written and when; `TeamStatusWriter` writes.
 
 import type { PairAgentsView } from '../../shared/agents'
+import { pullRequestUrl } from '../../shared/issues'
 import type { PairStatus } from '../../shared/pairs'
 import { statusRuns, TEAM_STATUS_VERSION, type TeamStatus } from '../../shared/team-status'
 import { writePrivateFile } from '../platform/files'
@@ -57,7 +58,7 @@ export function teamStatus({ view, steps }: TeamStatusSource): Omit<TeamStatus, 
         ? null
         : {
             number,
-            url: pr?.url ?? `https://github.com/${view.repo}/pull/${number}`,
+            url: pr?.url ?? pullRequestUrl(view.repo, number),
             checks: pr?.checks ?? null,
             conflicts: pr?.conflicts ?? null
           },

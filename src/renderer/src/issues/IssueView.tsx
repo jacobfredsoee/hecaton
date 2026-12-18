@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type JSX } from 'react'
-import { parseIssueKey, type IssueDetail, type IssueRow } from '../../../shared/issues'
+import { issueUrl, parseIssueKey, type IssueDetail, type IssueRow } from '../../../shared/issues'
 import {
   ClarifyAction,
   ClarifyNote,
@@ -55,8 +55,7 @@ export function IssueView({
   const parsed = parseIssueKey(issueKey)
   const row = detail?.state === 'open' ? detail.row : shown
   const url =
-    row?.url ??
-    (parsed ? `https://github.com/${parsed.owner}/${parsed.repo}/issues/${parsed.number}` : null)
+    row?.url ?? (parsed ? issueUrl(`${parsed.owner}/${parsed.repo}`, parsed.number) : null)
 
   return (
     <article className="issue-view" aria-labelledby="issue-view-title">

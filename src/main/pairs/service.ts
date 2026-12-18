@@ -28,7 +28,7 @@ import { whenToRestart, type ModelRestart, type PairAgentsSource } from '../sess
 import { access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
-import type { BlockerView } from '../../shared/issues'
+import { pullRequestUrl, type BlockerView } from '../../shared/issues'
 import type {
   ClarifyResult,
   MergeResult,
@@ -2396,7 +2396,7 @@ export class PairService {
     const view: MergeView = {
       pullRequest: {
         number: reported,
-        url: pullRequest?.url ?? `https://github.com/${repo.owner}/${repo.name}/pull/${reported}`,
+        url: pullRequest?.url ?? pullRequestUrl(`${repo.owner}/${repo.name}`, reported),
         ...(switches.checks ? { checks: checks?.summary ?? 'unknown' } : {}),
         conflicts: pullRequest?.conflicts ?? 'unknown'
       },

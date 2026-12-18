@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ISSUE_GROUPS, issueRows, type IssueRow } from './issues'
+import { ISSUE_GROUPS, issueRows, issueUrl, pullRequestUrl, type IssueRow } from './issues'
 
 function row(number: number): IssueRow {
   return { key: `o/r#${number}`, number } as IssueRow
@@ -24,5 +24,12 @@ describe('issueRows', () => {
 
   it('names the five groups in the order the list shows them', () => {
     expect(ISSUE_GROUPS).toEqual(['running', 'queued', 'ready', 'blocked', 'hasOpenPr'])
+  })
+})
+
+describe('pullRequestUrl and issueUrl', () => {
+  it('write the web address of a pull request and of an issue', () => {
+    expect(pullRequestUrl('fredsoe-io/app', 12)).toBe('https://github.com/fredsoe-io/app/pull/12')
+    expect(issueUrl('fredsoe-io/app', 7)).toBe('https://github.com/fredsoe-io/app/issues/7')
   })
 })
