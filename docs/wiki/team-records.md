@@ -1,7 +1,7 @@
 ---
 title: Team records
 summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -35,7 +35,7 @@ ended.
 
 - `src/main/pairs/record.ts`: the record's zod schema and its type
   `PairRecord`; `newTeamRecord`, the fields every new record shares;
-  `isActive` and `isClarify`; `agentStep`, an agent's step on the path,
+  `isClarify`; `agentStep`, an agent's step on the path,
   none for a question librarian ([[question-librarian]]); `toPairView`, the record
   as the window shows it; and `PairStore`, the file of one project.
 - `src/main/pairs/service.ts`: the three places a new record is built, each
@@ -45,6 +45,10 @@ ended.
     team's turn comes.
   - `startClarify`: a team that clarifies, one planner from **Clarify**,
     status `starting`.
+- `src/shared/pairs.ts`: `PairStatus`, and `isActive`, the one rule for a team
+  at work on its issue, starting or running (#397). The reconciler
+  (`decide`), the event follower, `PairService`, `projectActivity` and the
+  issue list (`groupIssues`, `clarifyAction`) all ask it.
 - `src/main/pairs/service.ts`: `PairIssue`, the issue as `PairService` is
   given it, built by `src/main/index.ts` from the issue list.
 - Tests: `src/main/pairs/record.test.ts`.
@@ -96,6 +100,15 @@ ended.
 
 ## Decisions
 
+- 2026-12-18 (#397): "a team at work on its issue, starting or running" has
+  one definition, `isActive` in `src/shared/pairs.ts` next to `PairStatus`,
+  so a new status between starting and running changes one place. 
+  `record.ts` does not re-export it, so there is one way to reach it. The
+  two rules in `decide.ts` built on it (a team that holds a place under the
+  cap, a team that works on its issue) are predicates on top of `isActive`,
+  not status lists. `statusRuns` stays apart: it adds `merged`, a different
+  rule. Ruled out: a re-export from `record.ts`, which would leave two ways to
+  reach it.
 - 2026-12-15 (#251): one builder, `newTeamRecord`, gives every new record
   the fields it shares with the others, so one more fact about the issue or
   the repo on a record is added in one place, not three. It takes no flags:
@@ -131,6 +144,11 @@ ended.
 
 ## Known debt
 
+- 2026-12-18 (#469): "starting, running or merged", a team until it is
+  cleaned up after its merge, is written three times: `statusRuns` in
+  `src/shared/team-status.ts`, `statusHoldsAPlace` in
+  `src/main/pairs/decide.ts` and `isActive`-with-merged in
+  `src/main/pairs/events.ts`. Filed as #470 (`tech-debt`, rule of three).
 - 2026-12-15 (#319): two places still take the first agent (see Gotchas).
   The Done list's tie-break name, in `AgentService` in
   `src/main/sessions/agents.ts`, is `pair.agents[0]`, the taskmaster's
