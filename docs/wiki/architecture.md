@@ -84,12 +84,15 @@ typed contract.
 - `src/shared/pairs.ts`: beside the pair types, `joinAnd(names)` and
   `joinOr(words)`, the two ways to say a list of words in a message: `a, b and
   c` and `a, b or c`, and the one word alone or nothing for a list of one or
-  none (#398). A message that lists words calls one of them: the pair
-  description's badge text (`stateLabel` in `src/main/pairs/describe.ts`),
-  the role file errors for `step` and `effort` (`parseRoleFile` in
-  `src/main/roles/format.ts`), and the step list of the request command's
-  usage (`src/cli/request-args.ts`). The `' and '` joins of role names in
-  `team.ts` and `gates.ts` are not these: they say "a and b and c" and stay.
+  none (#398). A message that lists words calls one of them. `joinAnd` is
+  called by the pair description's badge text (`stateLabel` in
+  `src/main/pairs/describe.ts`), `startsAfter` in `src/shared/pairs.ts`, and
+  the blocker reasons of `whenUnblockedRefusal` and `waitingFate` in
+  `src/main/pairs/decide.ts`. `joinOr` is called by the role file errors
+  for `step` and `effort` (`parseRoleFile` in `src/main/roles/format.ts`) and
+  by the step list of the request command's usage (`src/cli/request-args.ts`).
+  The `' and '` joins of role names in `team.ts` and `gates.ts` are not
+  these: they say "a and b and c" and stay.
 - `src/shared/errors.ts`: `errorMessage(error: unknown)`, the one way to turn
   a thrown value into text: an `Error`'s message, or `String(error)` for
   anything else (#387). Every `catch` in the main process that needs the text
