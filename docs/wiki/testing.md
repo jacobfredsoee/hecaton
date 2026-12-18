@@ -115,9 +115,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 - 2026-12-18 (#407): `test/fakes/` is split by the program it fakes, with
   `fake-program.cjs` keeping the rules and `main`, and `readJson(file,
   fallback)` in `fake-state.cjs` is only for "the file, or a default". A read
-  that must fail when the file is missing stays a plain `JSON.parse`, such as
-  the script file, the session store in `runScript`, `endTurn` and attach,
-  and the status-line JSON, so a missing file still fails loudly. The trust
+  with no default stays a plain `JSON.parse`: the session store in
+  `runScript`, `endTurn` and attach must be there, so a missing one still
+  fails loudly, and the script file and the status-line JSON are each
+  checked with `existsSync` first and skipped when missing. The trust
   prompt moved from `fakeDefaults` into `fakeClaude`, which runs the sessions
   first and then the trust prompt. Ruled out: one `readJson` for every read,
   which would hide a missing file.
