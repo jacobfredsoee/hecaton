@@ -81,6 +81,15 @@ typed contract.
   you read (#325); and `noteText`, the line under a question for a note, "Role:
   text" or the text alone when the note has no role (#396). A new helper of
   that kind goes here too.
+- `src/shared/pairs.ts`: beside the pair types, `joinAnd(names)` and
+  `joinOr(words)`, the two ways to say a list of words in a message: `a, b and
+  c` and `a, b or c`, and the one word alone or nothing for a list of one or
+  none (#398). A message that lists words calls one of them: the pair
+  description's badge text (`stateLabel` in `src/main/pairs/describe.ts`),
+  the role file errors for `step` and `effort` (`parseRoleFile` in
+  `src/main/roles/format.ts`), and the step list of the request command's
+  usage (`src/cli/request-args.ts`). The `' and '` joins of role names in
+  `team.ts` and `gates.ts` are not these: they say "a and b and c" and stay.
 - `src/shared/errors.ts`: `errorMessage(error: unknown)`, the one way to turn
   a thrown value into text: an `Error`'s message, or `String(error)` for
   anything else (#387). Every `catch` in the main process that needs the text
@@ -236,6 +245,14 @@ typed contract.
   so it agrees with the team status file ([[status-command]]). Ruled out: a
   `repoName(parsed)` helper for the callers' join, since they join different
   shapes and are not copies; see Known debt.
+- 2026-12-18 (#398): a list of words in a message is said by `joinAnd` or the
+  new `joinOr` in `src/shared/pairs.ts`. The role file errors and the request
+  command's step list each wrote the `slice(0, -1).join(', ')` and the "or" by
+  hand, and `describe.ts` had a private `listed` that copied `joinAnd`; all are
+  gone and no message changed. Ruled out: one `join(words, conjunction)`, since
+  two small functions are two copies, within the rule of three (see Known
+  debt); and giving the `' and '` joins of role names in `team.ts` and
+  `gates.ts` to `joinAnd`, since that would change what the app says.
 
 ## Gotchas
 
@@ -286,3 +303,7 @@ typed contract.
   shorten them if more callers turn up. The two functions are also tested in one
   `it` in `src/shared/issues.test.ts`; two would name a failure more precisely.
   Taste only.
+- 2026-12-18 (#468): `joinAnd` and `joinOr` in `src/shared/pairs.ts` differ only
+  in the conjunction. Two copies are fine; a third, such as "a, b, nor c", goes
+  to one function that takes the word. They also live in a module about pairs;
+  a text module could hold them if more word helpers turn up. Taste only.
