@@ -59,7 +59,7 @@ let resumed: string[]
 let forge: FakeForge
 let paths: AppPaths
 /** The rule that lets a team's agent read its team's message files with no prompt (#209). */
-const reads = (pairId = 'pair-1'): string => `Read(/${paths.messagesDir('p', pairId)}/**)`
+const reads = (): string => `Read(/${paths.messagesDir('p', 'pair-1')}/**)`
 let clock: number
 /** What was typed into which session, and what the fake typer answers. */
 let typed: { sessionId: string; line: string }[]

@@ -322,8 +322,11 @@ describe('teamQuestions (#213)', () => {
 })
 
 /** The lead asks a librarian (#220), and the app starts `librarian-q1` for it. */
-function askLibrarian(text = 'Why are archived rows kept?'): TeamEvent[] {
-  const request = report('taskmaster-1', 'request', { request: 'ask-librarian', text })
+function askLibrarian(): TeamEvent[] {
+  const request = report('taskmaster-1', 'request', {
+    request: 'ask-librarian',
+    text: 'Why are archived rows kept?'
+  })
   return [
     request,
     app('request-done', {
