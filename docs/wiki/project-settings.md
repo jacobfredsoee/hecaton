@@ -1,7 +1,7 @@
 ---
 title: Project settings
 summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part and the wiki folder.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -162,6 +162,17 @@ edit, is read as the default by `wikiFolderOf`, so a brief never points
 outside a repo. A folder per repo of one project is not built: #214 left it
 out.
 
+**Error lines (#404).** A field's error is drawn by one inner function of
+`SettingsDialog`, `errorLine(name)`: a `settings-error` paragraph with the
+role `alert` and the id `setting-<name>-message`, which the field's
+`aria-describedby` points to. It returns `null` when the field has no error.
+`field()` uses it for the ordinary fields, and falls back to the field's
+warning when there is no error (`errorLine(name) ?? warning`). The four
+role fields (`rolesOn`, `roleModels`, `roleEfforts`, `roleSkills`) call it
+under the rows. `roleSkills` shows there only when no role's row shows it,
+as the per-role "more skills" message has its own id and stays apart, like
+the dialog's failure line, which has no id.
+
 **The agent bar's choices (#113)** are kept in `projects.json` too, but are
 not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
@@ -201,6 +212,14 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   set aside with every project in it. A comment above `settingsSchema` says
   so. Ruled out: the schema reading the limits. Whether a value between the
   limit and 20 should load is a question of behaviour, left open.
+
+- 2026-12-18 (#404): the five copies of the error line in `SettingsDialog`
+  became one `errorLine`, an inner function of the component so that it reads
+  `errors` from state like `field()`. The warning stays in `field()`, since
+  a mode flag in the helper would serve one caller. Ruled out: a separate
+  component, which would need `errors` passed in, and folding the per-role
+  skills message and the failure line into the helper, as they have their own
+  ids and reasons to change.
 
 ## Gotchas
 
@@ -255,3 +274,7 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   past them. Kept on purpose since #389 (see Decisions).
 - 2026-12-17 (#389): `MAX_ROUNDS_MAX` in `src/shared/projects.ts` reads
   twice as "max". It follows the field name `maxRounds`. Taste.
+- 2026-12-18 (#404): the id `setting-<name>-message` is still written in more
+  than one place in `SettingsDialog.tsx`: in the warning line of `field()`
+  and in the literal `aria-describedby` lists of two controls. The issue
+  asked only for the error line, so it was let go.
