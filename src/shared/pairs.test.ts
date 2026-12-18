@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { issueRef } from './issues'
-<<<<<<< HEAD
 import {
   isActive,
   joinAnd,
