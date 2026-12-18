@@ -13,6 +13,16 @@ export function parseIssueKey(key: string): { owner: string; repo: string; numbe
   return { owner: match[1] ?? '', repo: match[2] ?? '', number: Number(match[3]) }
 }
 
+/** The web address of a pull request. The one place that writes GitHub's host and its pages. */
+export function pullRequestUrl(repo: string, number: number): string {
+  return `https://github.com/${repo}/pull/${number}`
+}
+
+/** The web address of an issue, as `pullRequestUrl` is of a pull request. */
+export function issueUrl(repo: string, number: number): string {
+  return `https://github.com/${repo}/issues/${number}`
+}
+
 /**
  * An issue as text next to another issue `from`: `#12` in the same repo, and
  * `owner/name#12` in another.

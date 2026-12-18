@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Hecaton
@@ -27,7 +27,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[moving-the-design]]: how a part of `docs/design.md` was moved into this wiki, how the last part left the file, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
 - [[repointing-citations]]: what still points at text a part of the move takes out of the design or off a wiki page, in comments, the design, the wiki's citations of the design and its links between pages, and the searches that find each.
 - [[waiting-decisions]]: where a dated decision waited during the move for a topic page not written yet; nothing waits there since #276.
-- [[architecture]]: the main process and the window, the modules of the main process, how the window follows a view the main process keeps with `useMainView`, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts` and `errorMessage` in `src/shared/errors.ts`, and the rules between them.
+- [[architecture]]: the main process and the window, the modules of the main process, how the window follows a view the main process keeps with `useMainView`, the code they and the agent commands share, such as the text helpers in `src/shared/agents.ts` and `errorMessage` in `src/shared/errors.ts` and `pullRequestUrl` and `issueUrl` in `src/shared/issues.ts`, and the rules between them.
 - [[running-commands]]: how `run` fails with a `CommandError`, its five kinds, the one wording of a command that is missing or could not start, and `firstLine` for the first line of a command's output in a message.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
 - [[event-log]]: a team's event log, its lines, every event type an agent reports or the app writes with its words on the timeline, how the app reads and checks a line and which it rejects, and the order of the lines.

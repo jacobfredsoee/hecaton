@@ -1,7 +1,7 @@
 ---
 title: Issue list
 summary: How a project's open issues are grouped and sorted, where the list sits in the right pane, Clarify on a row, how a row's buttons sit on its line, and how a pair is matched to its issue's row.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -41,8 +41,10 @@ pane under the project box with the base folder, **Rescan** and the repos
   type `IssueGroupName` derived from it, and `issueRows(groups)`, the rows of
   every group in that order. `issue-list.ts`, `IssuesPane.tsx` (the order of
   its groups and its empty check), `label-filter.ts` (counting labels) and
-  `issuesForPairs` in `index.ts` read from them. Its test is
-  `src/shared/issues.test.ts`.
+  `issuesForPairs` in `index.ts` read from them. It also holds
+  `pullRequestUrl` and `issueUrl`, the one place that writes the web address
+  of a pull request and an issue ([[architecture]]); `groupIssues` uses
+  `issueUrl` for a blocker's link. Its test is `src/shared/issues.test.ts`.
 - `src/renderer/src/issues/`: `IssuesPane.tsx` draws the pane, the groups
   and a row's lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
   `ClarifyAction`, `ClarifyNote`, `StartAction` and `StartError`.

@@ -91,6 +91,13 @@ typed contract.
   `src/main/platform/tools.ts` takes the message only of a `CommandError` and
   `String(error)` of anything else; and `src/main/projects/store.ts` logs
   `String(error)` alone, which keeps the `Error: ` prefix.
+- `src/shared/issues.ts`: beside the issue's types, `pullRequestUrl(repo,
+  number)` and `issueUrl(repo, number)`, the one place that writes GitHub's
+  host and its pages for a pull request and an issue (#390). `repo` is one
+  `owner/name` string. `PairStrip.tsx`, `IssueView.tsx`, `issue-list.ts`,
+  `team-status.ts` and `PairService` call them, and so does any code that
+  needs such a link. A caller that holds a parsed key or a repo object joins
+  `owner/name` itself.
 - `src/preload/index.ts`: the small typed API the window gets, as
   `window.hecaton`.
 - `src/renderer/`: the window, in React.
@@ -219,6 +226,17 @@ typed contract.
   `src/main/projects/store.ts`, and the `CommandError` check in
   `src/main/platform/tools.ts`, are also left: they are other rules.
 
+- 2026-12-18 (#390): the web address of a pull request or an issue is written
+  by `pullRequestUrl` and `issueUrl` in `src/shared/issues.ts`, since five
+  places in the main process and the window each wrote `https://github.com/...`
+  by hand, and another forge (#306) would have to change them all. They live in
+  `src/shared/` and not in `forge/`, because the window needs them and cannot
+  import from `src/main/`. The team strip's "PR #N" link uses the URL the forge
+  reported (`pair.merge?.pullRequest?.url`) and falls back to `pullRequestUrl`,
+  so it agrees with the team status file ([[status-command]]). Ruled out: a
+  `repoName(parsed)` helper for the callers' join, since they join different
+  shapes and are not copies; see Known debt.
+
 ## Gotchas
 
 - `CLAUDE.md`'s layout table names nine of the modules. `appearance`,
@@ -261,3 +279,10 @@ typed contract.
   `pairs.clarify` still write `projectId: projectArg.shape.id` instead of
   spreading `projectIdArg.shape`. Each reads the same project rule, so no rule
   is copied; spreading it would only make them alike.
+- 2026-12-18 (#390): `${x.owner}/${x.repo}` (or `.name`) is joined by hand where
+  a caller holds a parsed key or a repo object, before it calls `pullRequestUrl`
+  or `issueUrl` (`issue-list.ts`, `IssueView.tsx`, `PairService`). Not a copy
+  under the rule of three, since the shapes differ; a `repoName(parsed)` would
+  shorten them if more callers turn up. The two functions are also tested in one
+  `it` in `src/shared/issues.test.ts`; two would name a failure more precisely.
+  Taste only.

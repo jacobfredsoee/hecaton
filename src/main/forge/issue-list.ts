@@ -4,6 +4,7 @@
 import {
   ISSUE_GROUPS,
   issueKey,
+  issueUrl,
   parseIssueKey,
   STILL_OPEN_AFTER_MERGE_MS,
   type BlockerView,
@@ -95,7 +96,7 @@ export function groupIssues(
   const blocker = (key: IssueKey): BlockerView => {
     const parsed = parseIssueKey(key)
     const repo = parsed ? `${parsed.owner}/${parsed.repo}` : ''
-    const url = parsed ? `https://github.com/${repo}/issues/${parsed.number}` : ''
+    const url = parsed ? issueUrl(repo, parsed.number) : ''
     if (completeRepos.has(repo)) {
       return { key, url, state: open.has(key) ? 'open' : 'closed', unreadable: false }
     }

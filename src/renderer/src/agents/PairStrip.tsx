@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import { capitalized, noteText, type PairAgentsView } from '../../../shared/agents'
+import { pullRequestUrl } from '../../../shared/issues'
 import type { MergeView, PairStuck, TeamQuestion } from '../../../shared/pairs'
 
 interface PairStripProps {
@@ -128,7 +129,9 @@ export function PairStrip({ projectId, pair }: PairStripProps): JSX.Element {
         {stuck ? <span className="pair-stuck">stuck</span> : null}
         {description.pullRequest !== null ? (
           <a
-            href={`https://github.com/${pair.repo}/pull/${description.pullRequest}`}
+            href={
+              pair.merge?.pullRequest?.url ?? pullRequestUrl(pair.repo, description.pullRequest)
+            }
             target="_blank"
             rel="noreferrer"
           >
