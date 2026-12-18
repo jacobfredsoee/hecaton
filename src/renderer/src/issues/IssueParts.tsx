@@ -1,10 +1,11 @@
 // Parts of an issue that the list and the issue view (#85) both show, so a
 // start, and Clarify (#206), work the same from either.
 
-import { useRef, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { ConfirmInline } from '../ConfirmInline'
 import { issueRef, type IssueGroupName, type IssueRow } from '../../../shared/issues'
 import { placeInLine, startsAfter, waitsForText } from '../../../shared/pairs'
+import { useOneAtATime } from '../useOneAtATime'
 
 export const GROUP_TITLES: Record<IssueGroupName, string> = {
   running: 'Running',
@@ -49,11 +50,9 @@ export function useIssueStart(
 ): IssueStart {
   const [confirming, setConfirming] = useState(false)
   const [starting, setStarting] = useState(false)
-  const [clarifying, setClarifying] = useState(false)
+  const { busy: clarifying, run: runClarify } = useOneAtATime()
   const [refusal, setRefusal] = useState<string | null>(null)
   const [queued, setQueued] = useState<IssueStart['queued']>(null)
-  /** Set at once, before the window draws again, so a double click asks once. */
-  const asking = useRef(false)
   const start = (how: StartHow): void => {
     setConfirming(false)
     setStarting(true)
@@ -76,13 +75,9 @@ export function useIssueStart(
       })
   }
   const clarify = (): void => {
-    if (asking.current) return
-    asking.current = true
-    setConfirming(false)
-    setClarifying(true)
-    void window.hecaton.request('pairs.clarify', { projectId, issueKey }).then((result) => {
-      asking.current = false
-      setClarifying(false)
+    runClarify(async () => {
+      setConfirming(false)
+      const result = await window.hecaton.request('pairs.clarify', { projectId, issueKey })
       setQueued(null)
       if (!result.ok) setRefusal(result.error.message)
       else if (!result.value.started) setRefusal(result.value.reason)
