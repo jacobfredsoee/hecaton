@@ -5,6 +5,7 @@ import {
   CHAT_NAME_MAX,
   chatName,
   firstCharacters,
+  noteText,
   trustStartLabel,
   type AgentView
 } from './agents'
@@ -51,6 +52,16 @@ describe('capitalized (#325)', () => {
 
   it('leaves an empty text empty', () => {
     expect(capitalized('')).toBe('')
+  })
+})
+
+describe('noteText (#396)', () => {
+  it('says the role capitalised, a colon, then the text', () => {
+    expect(noteText({ role: 'taskmaster', text: 'ask Jacob' })).toBe('Taskmaster: ask Jacob')
+  })
+
+  it('is the text alone when the note has no role', () => {
+    expect(noteText({ role: null, text: 'ask Jacob' })).toBe('ask Jacob')
   })
 })
 
