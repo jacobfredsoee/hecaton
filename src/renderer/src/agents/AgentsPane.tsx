@@ -17,6 +17,7 @@ import { ConfirmInline } from '../ConfirmInline'
 import { EffortSelect } from '../models/EffortSelect'
 import { ModelInput, modelProblem } from '../models/ModelInput'
 import { DoneArea } from './DoneArea'
+import { RunLink } from './RunLink'
 import { SmallEmblem } from './SmallEmblem'
 import type { AgentStarter } from './useAgentStarter'
 
@@ -247,14 +248,7 @@ function MainFailures({ failures }: { failures: MainFailureView[] }): JSX.Elemen
         <p key={failure.key} className="agents-error" role="alert">
           {failure.repo}: {failure.reason} It holds back {failure.held.join(', ')}, and no agent in
           a team can fix it.
-          {failure.link ? (
-            <>
-              {' '}
-              <a href={failure.link} target="_blank" rel="noreferrer">
-                Open the run
-              </a>
-            </>
-          ) : null}
+          <RunLink link={failure.link} />
         </p>
       ))}
     </>

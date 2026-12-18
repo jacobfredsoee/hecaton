@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { capitalized, noteText, type PairAgentsView } from '../../../shared/agents'
 import { pullRequestUrl } from '../../../shared/issues'
 import type { MergeView, PairStuck, TeamQuestion } from '../../../shared/pairs'
+import { RunLink } from './RunLink'
 
 interface PairStripProps {
   projectId: string
@@ -87,14 +88,7 @@ function StuckLine({ stuck }: { stuck: PairStuck }): JSX.Element {
       {since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. {stuck.label}:{' '}
       {stuck.reason}
       {stuck.gate === 'main-healthy' ? ' No agent in the team can fix it.' : null}
-      {stuck.link ? (
-        <>
-          {' '}
-          <a href={stuck.link} target="_blank" rel="noreferrer">
-            Open the run
-          </a>
-        </>
-      ) : null}
+      <RunLink link={stuck.link} />
     </p>
   )
 }
@@ -299,14 +293,7 @@ function MergeGates({
             <GateIcon open={gate.open} />
             <span className="gate-text">
               <span className="gate-label">{gate.label}:</span> {gate.reason}
-              {gate.link ? (
-                <>
-                  {' '}
-                  <a href={gate.link} target="_blank" rel="noreferrer">
-                    Open the run
-                  </a>
-                </>
-              ) : null}
+              <RunLink link={gate.link} />
             </span>
           </li>
         ))}
