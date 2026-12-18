@@ -11,7 +11,6 @@ describe('the agent types of the agent bar (#113)', () => {
     expect(type.description.trim()).not.toBe('')
     // Its two sizes are drawn in `emblems.ts`, and tested there.
     expect(Object.keys(EMBLEMS)).toContain(type.emblem)
-    expect(['chat']).toContain(type.starts.kind)
   })
 
   it('has unique ids and names', () => {
@@ -23,8 +22,7 @@ describe('the agent types of the agent bar (#113)', () => {
     expect(AGENT_TYPES[0]).toMatchObject({
       id: 'general',
       name: 'Generalist',
-      description: 'Starts a chat with no role.',
-      starts: { kind: 'chat' }
+      description: 'Starts a chat with no role.'
     })
   })
 

@@ -22,13 +22,10 @@ export const DEFAULT_VALUE = ''
  * field's placeholder, such as "Default model" or "Role file: opus", then the
  * aliases.
  */
-export function listEntries(
-  placeholder: string,
-  aliases: readonly string[] = MODEL_ALIASES
-): readonly ListEntry[] {
+export function listEntries(placeholder: string): readonly ListEntry[] {
   return [
     { value: DEFAULT_VALUE, text: placeholder },
-    ...aliases.map((alias) => ({ value: alias, text: alias }))
+    ...MODEL_ALIASES.map((alias) => ({ value: alias, text: alias }))
   ]
 }
 

@@ -3,7 +3,7 @@
 
 import { useRef, useState, type JSX } from 'react'
 import { ConfirmInline } from '../ConfirmInline'
-import type { IssueGroupName, IssueRow } from '../../../shared/issues'
+import { issueRef, type IssueGroupName, type IssueRow } from '../../../shared/issues'
 import { placeInLine, startsAfter, waitsForText } from '../../../shared/pairs'
 
 export const GROUP_TITLES: Record<IssueGroupName, string> = {
@@ -319,9 +319,7 @@ export function IssueBlockers({ row }: { row: IssueRow }): JSX.Element | null {
           <span className="blocker-ref">
             Blocked by{' '}
             <a href={blocker.url} target="_blank" rel="noreferrer">
-              {blocker.key.startsWith(`${row.repo}#`)
-                ? `#${blocker.key.split('#')[1]}`
-                : blocker.key}
+              {issueRef(blocker.key, row.key)}
             </a>
           </span>{' '}
           <span className="blocker-state">

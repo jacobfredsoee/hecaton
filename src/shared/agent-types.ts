@@ -8,12 +8,6 @@
 
 import type { AgentEmblem, EmblemId } from './emblems'
 
-/**
- * What a click on a type's icon starts. A chat is a session with no role. A
- * role in the bar starts an agent of that role (#201), from `barRoles`.
- */
-export type AgentStart = { kind: 'chat' }
-
 export interface AgentType {
   /** Its key in the remembered choices: lower-case letters and dashes. */
   id: string
@@ -26,7 +20,6 @@ export interface AgentType {
   description: string
   /** Its emblem in `EMBLEMS`: large on its button, small in front of each of its agents (#200). */
   emblem: EmblemId
-  starts: AgentStart
 }
 
 /** The types the bar shows, in order from the left, before the roles. */
@@ -37,8 +30,7 @@ export const AGENT_TYPES = [
     // The chat it starts is listed as "Chat N" until it names itself (#144) or you name it.
     name: 'Generalist',
     description: 'Starts a chat with no role.',
-    emblem: 'generalist',
-    starts: { kind: 'chat' }
+    emblem: 'generalist'
   }
 ] as const satisfies readonly AgentType[]
 
