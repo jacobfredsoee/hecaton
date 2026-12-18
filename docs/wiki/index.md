@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Hecaton
