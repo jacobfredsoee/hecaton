@@ -629,14 +629,6 @@ void app.whenReady().then(async () => {
 })
 
 /**
- * Sets the app's menu, with the saved appearance checked in View > Appearance,
- * and the appearance itself (#157). `nativeTheme.themeSource` is what
- * `prefers-color-scheme` says in the window, and what the title bar and the
- * menus are drawn in: System follows the Mac, at once when it changes. A
- * choice in the menu goes to the store, which applies it at once and then
- * saves it, as a choice with the switch does (#163).
- */
-/**
  * A resource's path in the unpacked folder next to the app archive
  * (electron-builder's asarUnpack): real files, which a session or a child
  * process can read. Unchanged when the path is not inside the archive.
@@ -645,6 +637,14 @@ function unpacked(path: string): string {
   return path.replace('app.asar', 'app.asar.unpacked')
 }
 
+/**
+ * Sets the app's menu, with the saved appearance checked in View > Appearance,
+ * and the appearance itself (#157). `nativeTheme.themeSource` is what
+ * `prefers-color-scheme` says in the window, and what the title bar and the
+ * menus are drawn in: System follows the Mac, at once when it changes. A
+ * choice in the menu goes to the store, which applies it at once and then
+ * saves it, as a choice with the switch does (#163).
+ */
 function showAppearance(store: AppearanceStore): void {
   nativeTheme.themeSource = store.appearance()
   const template = appMenuTemplate({
