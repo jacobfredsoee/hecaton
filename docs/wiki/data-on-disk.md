@@ -147,7 +147,7 @@ saved, so it is harmless.
   `src/main/platform/files.ts`, where the agents, the checkout slots and the
   pair service each had a private copy. It is true for a file and for a
   folder, and any failure to see the path counts as no. The `fileExists`
-  options of `AgentsOptions` and `PairServiceOptions` stay so tests can fake
+  options of `AgentServiceOptions` and `PairServiceOptions` stay so tests can fake
   the file system; the shared function is their default. Ruled out: folding
   in the other uses of `access`, which are not copies: the brief check in
   `src/main/sessions/agents.ts` wants the error thrown, `roles/skills.ts`
