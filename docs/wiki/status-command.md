@@ -1,7 +1,7 @@
 ---
 title: The status command
 summary: The status command, with which an agent of a team reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it, what it holds and when it is written.
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 ## What it does
@@ -35,7 +35,10 @@ agent commands ([[agent-commands]]).
 - `src/main/index.ts`: the one `TeamStatusWriter`, over every team of the
   project that is not queued, built from `agentsSourceOf`, that is `PairService.agentsSource`, and the agents view.
 - `src/main/pairs/service.ts`: `PairService` calls `writeStatus` where the
-  file is due (below).
+  file is due (below). The private `endTeam` is where a team ends: it saves
+  the team's latest record with how it ended, writes the last file, then
+  calls `onChange`. `stopPair`, `cleanUp` (step `mark-done`) and
+  `advanceClarify` all end a team through it.
 - `src/main/platform/paths.ts`: `teamStatusFile(projectId, pairId)`.
 - Tests: `src/main/pairs/team-status.test.ts`,
   `src/shared/team-status.test.ts`, `src/cli/team-status-args.test.ts`,
@@ -164,7 +167,8 @@ that has started:
   what woke it;
 - then at the end of the run;
 - once more for a team that is stopped, marked done after a merge, or done
-  clarifying its issue, before the change that lets its event log go.
+  clarifying its issue, before the change that lets its event log go: the
+  one `PairService.endTeam` does for all three.
 
 `statusWriteDue` decides: while the team runs, when what the file says
 changed, and at least once a minute, so `writtenAt` shows the app is alive.
@@ -180,6 +184,16 @@ again in the next run.
   it stands, in place of version 1's one `question`, since a team can have
   several open at once and the taskmaster answers each by the asker's id.
   Ruled out: keeping `question` next to the list.
+- 2026-12-18 (#393): the three places that end a team (stopped, done after a
+  merge, done clarifying) call one private `PairService.endTeam`, so the
+  order of #210 (record saved, last status file written, then the window
+  told, which lets the event log go) is written once and cannot drift
+  between them. `ending` is `Partial<PairRecord>` with `status` required, so
+  each caller passes only the fields it sets (`attention`, `endedAt`), and
+  its own hook (`onPlanned`, `onRepoHealth`, none for a stop) stays with the
+  caller. `stopPair` now saves the latest record from the store, not the one
+  it read first, as the other two always did. Ruled out: a flag or a branch
+  per caller in the helper.
 
 ## Gotchas
 
