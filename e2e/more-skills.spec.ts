@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { flagValue } from '../test/helpers/fakes'
-import { firstTeam, pullRequest } from './fix-setup'
+import { firstTeam, pullRequest, shownRules } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -64,10 +64,7 @@ test("ends the worker's brief with the project's more skills, and gives the revi
 
     // The pull request is opened and GitHub shows it: the reviewer starts.
     scenario.setRules('gh', [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
-      },
+      ...shownRules(pullRequest(record().branch, 'abc1234')),
       ...scenario.rules('gh')
     ])
     report('worker-1', 'pr-opened', '--pr', '12', '--sha', 'abc1234')

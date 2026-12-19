@@ -4,7 +4,7 @@
 // the team's history shows it. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
-import { firstTeam, pullRequest } from './fix-setup'
+import { firstTeam, pullRequest, shownRules } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, switchRolesOn, teamBlock, teamStrip } from './pair-setup'
 
@@ -34,10 +34,7 @@ test('asks the worker and the reviewer for a sign-off with the librarian on, and
 
     // GitHub shows the pull request from the team's branch.
     scenario.setRules('gh', [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
-      },
+      ...shownRules(pullRequest(record().branch, 'abc1234')),
       ...scenario.rules('gh')
     ])
 

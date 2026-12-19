@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { firstTeam, pullRequest } from './fix-setup'
+import { firstTeam, pullRequest, shownRules } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip, terminalText } from './pair-setup'
 
@@ -32,17 +32,7 @@ async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: str
     record().agents.find((candidate: Agent) => candidate.id === id)
 
   const shown = pullRequest(record().branch, HEAD)
-  scenario.setRules('gh', [
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([shown])
-    },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(shown)
-    },
-    ...scenario.rules('gh')
-  ])
+  scenario.setRules('gh', [...shownRules(shown), ...scenario.rules('gh')])
   report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
   await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
   report('reviewer-1', 'verdict', '--verdict', 'request-changes', '--sha', HEAD)

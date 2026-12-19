@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { flagValue } from '../test/helpers/fakes'
-import { firstTeam, pullRequest } from './fix-setup'
+import { firstTeam, pullRequest, shownRules } from './fix-setup'
 import { PROJECT_ROOT, launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -23,10 +23,7 @@ test('starts the reviewer on the reported pull request and hands off between the
 
     // GitHub shows the pull request from the pair's branch.
     scenario.setRules('gh', [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', record().branch],
-        stdout: JSON.stringify([pullRequest(record().branch, 'abc1234')])
-      },
+      ...shownRules(pullRequest(record().branch, 'abc1234')),
       ...scenario.rules('gh')
     ])
 
