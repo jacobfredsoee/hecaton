@@ -137,8 +137,7 @@ function setup(appIssueBody = '') {
 
 /** The types of the selected project's first team's event log, in order. */
 function logTypes(userDataDir: string): string[] {
-  const { projectId, record } = firstTeam(userDataDir)
-  return readFileSync(join(userDataDir, 'events', projectId, `${record().id}.jsonl`), 'utf8')
+  return readFileSync(firstTeam(userDataDir).log(), 'utf8')
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line).type as string)

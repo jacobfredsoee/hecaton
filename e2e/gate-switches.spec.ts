@@ -3,7 +3,6 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { firstTeam, mergeableRules, merges } from './fix-setup'
 import { launchApp } from './launch'
 import {
@@ -22,8 +21,7 @@ const SLOW = { timeout: 20_000 }
 
 /** The lines of the selected project's first team's event log, in order. */
 function logLines(userDataDir: string) {
-  const { projectId, record } = firstTeam(userDataDir)
-  return readFileSync(join(userDataDir, 'events', projectId, `${record().id}.jsonl`), 'utf8')
+  return readFileSync(firstTeam(userDataDir).log(), 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { type: string; via?: string })

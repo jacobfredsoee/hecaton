@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { firstTeam, pullRequest } from './fix-setup'
@@ -26,8 +25,7 @@ async function pairInReview(page: Page, scenario: FakeScenario, userDataDir: str
   const pair = teamBlock(page, 3)
   await expect(pair.getByRole('button', { name: /^Worker/ })).toBeVisible()
 
-  const { projectId, record, report } = firstTeam(userDataDir)
-  const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
+  const { pairsFile, record, report } = firstTeam(userDataDir)
   const agent = (id: string): Agent =>
     record().agents.find((candidate: Agent) => candidate.id === id)
 
