@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { agentEvent, appEvent, askedLibrarian } from '../../../test/helpers/events'
 import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { askedLine, decideLibrarianStops, questionLibrarians } from './librarian'
@@ -22,20 +22,7 @@ const app = (type: string, fields: Record<string, unknown> = {}): TeamEvent =>
   appEvent(at(), type, fields)
 
 /** The lead's question, and the app starting `agent` for it. */
-function ask(text: string): TeamEvent[] {
-  const request = report('taskmaster-1', 'request', { request: 'ask-librarian', text })
-  return [
-    request,
-    app('request-done', {
-      request: requestSource(request.line),
-      outcome: 'asked-librarian',
-      agent: 'librarian-q1',
-      fromRole: 'taskmaster',
-      message: '001-taskmaster-1-to-librarian-q1.md',
-      text: 'asked'
-    })
-  ]
-}
+const ask = (text: string): TeamEvent[] => askedLibrarian(at(), text)
 
 /** An answer of `from`, and the app saving it. */
 function answers(from: string, to = 'taskmaster-1'): TeamEvent[] {
@@ -57,7 +44,7 @@ describe('askedLine (#220)', () => {
   it('reads the librarian the app said it started for a question', () => {
     const [, done] = ask('Why?')
     expect(done?.kind === 'app' && askedLine(done.line)).toEqual({
-      request: `taskmaster-1 request ${new Date(T0 + clock * 1000 - 1000).toISOString()}`,
+      request: `taskmaster-1 request ${new Date(T0 + clock * 1000).toISOString()}`,
       agent: 'librarian-q1'
     })
   })

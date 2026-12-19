@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { agentEvent, appEvent, askedLibrarian } from '../../../test/helpers/events'
 import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { UNLISTED_GRACE_MS } from './describe'
@@ -322,23 +322,8 @@ describe('teamQuestions (#213)', () => {
 })
 
 /** The lead asks a librarian (#220), and the app starts `librarian-q1` for it. */
-function askLibrarian(): TeamEvent[] {
-  const request = report('taskmaster-1', 'request', {
-    request: 'ask-librarian',
-    text: 'Why are archived rows kept?'
-  })
-  return [
-    request,
-    app('request-done', {
-      request: requestSource(request.line),
-      outcome: 'asked-librarian',
-      agent: 'librarian-q1',
-      fromRole: 'taskmaster',
-      message: '002-taskmaster-1-to-librarian-q1.md',
-      text: 'asked'
-    })
-  ]
-}
+const askLibrarian = (): TeamEvent[] =>
+  askedLibrarian(at(), 'Why are archived rows kept?', '002-taskmaster-1-to-librarian-q1.md')
 /** The librarian's answer to the lead, and the app saving it. */
 function looksUp(text: string): TeamEvent[] {
   const request = report('librarian-q1', 'request', { request: 'answer', to: 'taskmaster-1', text })

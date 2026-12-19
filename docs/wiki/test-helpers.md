@@ -49,8 +49,9 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
     (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
   - `agents.ts`: `pairView`, `pairDescription` and `teamQuestion`, the
     agents pane's view of a team ([[team-test-builders]]).
-  - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log
-    ([[team-test-builders]]).
+  - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log, and
+    `askedLibrarian`, the lead's question to a librarian and the app's start
+    of `librarian-q1` for it ([[team-test-builders]]).
   - `roles.ts`: `roleFile(text, file)`, a role file's text parsed
     ([[role-files]]): it returns the `RoleFile` or throws the parser's
     reason, since the role files the tests write and the app ships are always
@@ -91,8 +92,9 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
   an issue labelled `tech-debt`, by the rule of three (decision 38, see
   [[decisions]]), such as #281, which made three copies of the row's view of
   a pair one `rowPair()`, and #360, which made the builders of a team's log
-  event in eleven test files `agentEvent` and `appEvent`. The rule holds
-  inside one file too: #364 made four `inReview()`s and about a dozen inline
+  event in eleven test files `agentEvent` and `appEvent`, and #480, which
+  made four hand copies of the lead asking a librarian `askedLibrarian`. The
+  rule holds inside one file too: #364 made four `inReview()`s and about a dozen inline
   blocks in `service.test.ts` the builders at its top
   ([[pair-service-tests]]).
 - A copy counts only when it would change with the others. Three builders

@@ -25,7 +25,9 @@ and when a copy becomes an issue are on [[test-helpers]].
 - `test/helpers/events.ts`: `agentEvent(time, agent, type, fields,
   rejected)` and `appEvent(time, type, fields)`, a line of a team's log as
   the reader gives it (`TeamEvent`, [[event-log]]), for the tests of the
-  team's decisions.
+  team's decisions; and `askedLibrarian(time, text, message)`, the lead's
+  question to a librarian: its `ask-librarian` request and the app's
+  `request-done` that started `librarian-q1` for it ([[asking-a-librarian]]).
 - `src/renderer/src/agents/PairStrip.test.tsx`: `pair()` and `asked()`, the
   window's own copy of `pairView()` and `teamQuestion()` (see Known debt).
 - `src/main/sessions/agents.test.ts`: `setup(change)`, every `AgentService`
@@ -70,6 +72,15 @@ and when a copy becomes an issue are on [[test-helpers]].
   - `clarify.test.ts` and `messages.test.ts` use fixed times.
   - The two `line()` builders in `src/main/sessions/agents.test.ts` take
     the second as an argument.
+- `askedLibrarian(time, text, message)` returns the two lines as the tuple
+  `[request, done]`, so `const [, done] = ...` keeps its types with no cast.
+  Both carry the one `time` the caller gives, and `message` defaults to
+  `001-taskmaster-1-to-librarian-q1.md`. The app line's `text` is the app's
+  own wording, `asked librarian-q1 the question in <message>.`.
+  `librarian.test.ts` (`ask`), `questions.test.ts` (`askLibrarian`, with its
+  `002-...` file), `requests.test.ts` (`started`) and `describe.test.ts` call
+  it. `requests.test.ts` keeps its own `ask()` for the tests that need the
+  request alone.
 - `setup(change)` in `agents.test.ts` builds a service on a new
   `FakeSessionRunner` and `fakePtySpawner()` for the projects `app` and
   `web`. Its terminals call `terminalExited` when they exit, and its
@@ -141,6 +152,16 @@ and when a copy becomes an issue are on [[test-helpers]].
   `{ kind: 'agent' | 'app' }` literals in `src/main/events/log.test.ts`,
   `src/main/pairs/events.test.ts` and `src/main/pairs/service.test.ts`,
   which are mostly what a test expects the reader to give back, not input.
+- 2026-12-19 (#480): "the lead asked a librarian" is built for the tests in
+  one place, `askedLibrarian` in `test/helpers/events.ts`, so a change to
+  what the app writes when it asks a librarian is made once, not in four
+  files. Both lines carry the one `time`, where the old helpers spent two
+  clock ticks; the only assertion that read the gap, `askedLine`'s expected
+  request time in `librarian.test.ts`, now expects the request's own time.
+  The app line's `text` is the app's real wording everywhere, as two old
+  copies wrote `'asked'` and no test read it. Ruled out: the lone
+  `asked-librarian` `request-done` in `messages.test.ts`, which has no request
+  before it and is not this pair (see Known debt).
 - 2026-12-17 (#361): every `AgentService` in `agents.test.ts` is built with
   `setup(change)` and every team's source with `pairSource(change)`, kept in
   that file since only it uses them, so a new option or field is added
@@ -226,8 +247,10 @@ and when a copy becomes an issue are on [[test-helpers]].
   `heron()`.
 - 2026-12-18 (#478): `askLibrarian()` in `src/main/pairs/questions.test.ts`
   has the name of `askLibrarian` in `PairService` (see
-  [[asking-a-librarian]]), yet it only builds the lead's `ask-librarian`
-  request and the app's `asked-librarian` `request-done`. `ask()` in
-  `librarian.test.ts`, `asked()` in `requests.test.ts` and a copy in
-  `describe.test.ts` build the same pair by hand; `tech-debt` #480 moves them
-  into one builder in `test/helpers/events.ts`, which removes the clash.
+  [[asking-a-librarian]]), yet it only calls `askedLibrarian` for the lead's
+  question and the app's start of `librarian-q1`. #480 moved the four hand
+  copies of that pair into the builder, but this wrapper kept its name.
+- 2026-12-19 (#489): `src/main/pairs/messages.test.ts` still builds an
+  `asked-librarian` `request-done` by hand, with `text: 'asked'` and a fixed
+  `request` string. It is a single line with no request before it, not the
+  pair `askedLibrarian` makes, so it was let go.

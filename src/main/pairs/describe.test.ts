@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { agentEvent, appEvent, askedLibrarian } from '../../../test/helpers/events'
 import type { Gate, GateName } from '../../shared/pairs'
 import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
@@ -1564,19 +1564,8 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
       report('worker-1', 'implementing'),
       report('worker-1', 'needs-you', { question: 'Include archived rows?' })
     ]
-    const ask = report('taskmaster-1', 'request', { request: 'ask-librarian', text: QUESTION })
     const file = '001-taskmaster-1-to-librarian-q1.md'
-    events.push(
-      ask,
-      app('request-done', {
-        request: requestSource(ask.line),
-        outcome: 'asked-librarian',
-        agent: 'librarian-q1',
-        fromRole: 'taskmaster',
-        message: file,
-        text: `asked librarian-q1 the question in ${file}.`
-      })
-    )
+    events.push(...askedLibrarian(at(), QUESTION, file))
     const d = describePair({
       now: NOW,
       agents: [lead, ...agents(), librarian({ status: 'busy', waitingFor: null })],
