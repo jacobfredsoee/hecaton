@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEvent, appEvent } from '../../../test/helpers/events'
+import { agentEvent, appEvent, askedLibrarian } from '../../../test/helpers/events'
 import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
 import {
@@ -582,18 +582,6 @@ describe('decideRequests: answering an agent (#209)', () => {
 const ask = (text = 'Where is `formatDate` used?\nSince when?\n', from = 'taskmaster-1') =>
   agentEvent(at(), from, 'request', { request: 'ask-librarian', text })
 
-/** The app's answer to a question it carried out: it started `agent` with `message`. */
-function asked(question: Extract<TeamEvent, { kind: 'agent' }>): TeamEvent {
-  return app('request-done', {
-    request: requestSource(question.line),
-    outcome: 'asked-librarian',
-    agent: 'librarian-q1',
-    fromRole: 'taskmaster',
-    message: '001-taskmaster-1-to-librarian-q1.md',
-    text: 'asked librarian-q1 the question in 001-taskmaster-1-to-librarian-q1.md.'
-  })
-}
-
 /** A librarian started for a question, by its id, listed idle unless said. */
 const questionLibrarian = (change: Partial<RequestAgent> = {}) =>
   agent('librarian-q1', null, { role: 'librarian', title: 'Librarian', ...change })
@@ -724,10 +712,7 @@ describe('decideRequests: the answer of a librarian started for a question (#220
   const agents = () => [taskmaster(), worker(), reviewer(), questionLibrarian()]
   const decide = (...events: TeamEvent[]) => decideRequests(state({ events, agents: agents() }))
   /** The question, and the app's answer that started librarian-q1. */
-  const started = (): TeamEvent[] => {
-    const question = ask(QUESTION)
-    return [question, asked(question)]
-  }
+  const started = (): TeamEvent[] => askedLibrarian(at(), QUESTION)
 
   it('accepts its answer to the agent that asked it, which has no open question', () => {
     const before = started()
