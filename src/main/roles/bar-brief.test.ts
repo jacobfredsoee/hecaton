@@ -7,18 +7,14 @@ import {
   type BarBriefProject,
   type BarFiles
 } from './bar-brief'
-import { parseRoleFile, type RoleFile } from './format'
+import { roleFile } from '../../../test/helpers/roles'
+import type { RoleFile } from './format'
 import { chooseSkills } from './model'
 import { skillsParagraph, wikiParagraph } from './render'
 
 // Made-up roles: which brief is used follows the step, never the name (#201).
-function roleFile(text: string): RoleFile {
-  const parsed = parseRoleFile(text, 'role.md')
-  if (!parsed.ok) throw new Error(parsed.error)
-  return parsed.role
-}
-
-const BUILDER = roleFile(`---
+const BUILDER = roleFile(
+  `---
 name: builder
 title: Builder
 description: Builds what the issue asks
@@ -28,9 +24,12 @@ approval-counts: false
 skills: [hecaton:implementing, tidy-code]
 ---
 You build {{issue}} in {{checkout}}. Report with {{report}}.
-`)
+`,
+  'role.md'
+)
 
-const CHECKER = roleFile(`---
+const CHECKER = roleFile(
+  `---
 name: checker
 title: Checker
 description: Checks the pull request
@@ -39,9 +38,12 @@ edits-files: false
 approval-counts: true
 ---
 You check pull request {{pr}}.
-`)
+`,
+  'role.md'
+)
 
-const SCOUT = roleFile(`---
+const SCOUT = roleFile(
+  `---
 name: scout
 title: Scout
 description: Looks things up
@@ -50,7 +52,9 @@ approval-counts: false
 skills: [hecaton:skill-check]
 ---
 You scout for {{project}} in {{baseFolder}}. The repos are {{repos}}.
-`)
+`,
+  'role.md'
+)
 
 /** What the app gives the brief for a role with only its own skills. */
 function own(role: RoleFile, files: BarFiles): BarBriefFacts {
@@ -175,7 +179,8 @@ describe('the brief of a bar start, for a role read-only from the bar (#214)', (
   const READ_ONLY = 'You are here to answer questions. Change no files, and do not commit or push.'
 
   it('tells a role with the fact to change no files, although its edits-files is true', () => {
-    const keeper = roleFile(`---
+    const keeper = roleFile(
+      `---
 name: keeper
 title: Keeper
 description: Keeps the notes
@@ -185,14 +190,17 @@ read-only-from-bar: true
 approval-counts: false
 ---
 You keep the notes of {{issue}}.
-`)
+`,
+      'role.md'
+    )
     expect(keeper.editsFiles).toBe(true)
     expect(brief(keeper)).toContain(READ_ONLY)
     expect(brief(keeper)).not.toContain('You may change files')
   })
 
   it('reads the fact, not the name: a role named librarian without it is not read-only', () => {
-    const librarian = roleFile(`---
+    const librarian = roleFile(
+      `---
 name: librarian
 title: Librarian
 description: Keeps the wiki
@@ -201,7 +209,9 @@ edits-files: true
 approval-counts: false
 ---
 You keep the wiki of {{issue}}.
-`)
+`,
+      'role.md'
+    )
     expect(brief(librarian)).toContain('You may change files in the project')
     expect(brief(librarian)).not.toContain(READ_ONLY)
   })
@@ -214,7 +224,8 @@ You keep the wiki of {{issue}}.
   })
 
   it('tells a role of yours with the fact, on its own brief, after it and before its skills', () => {
-    const asker = roleFile(`---
+    const asker = roleFile(
+      `---
 name: asker
 title: Asker
 description: Answers questions
@@ -224,7 +235,9 @@ approval-counts: false
 skills: [grill-me]
 ---
 You answer questions about {{project}}.
-`)
+`,
+      'role.md'
+    )
     expect(brief(asker)).toBe(
       `You answer questions about App.\n\n## Changing files\n\n${READ_ONLY}\n\n${skillsParagraph(['grill-me'])}`
     )

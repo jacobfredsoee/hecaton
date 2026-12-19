@@ -6,10 +6,10 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parseRoleFile } from '../src/main/roles/format'
 import type { HecatonApi } from '../src/shared/ipc'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { roleFile } from '../test/helpers/roles'
 import { ghIssue } from './fix-setup'
 import { PROJECT_ROOT } from './launch'
 
@@ -394,7 +394,5 @@ export function gate(page: Page, label: string) {
 export function builtInSkills(role: string): string[] {
   const file = `${role}.md`
   const text = readFileSync(resolve(__dirname, '..', 'resources', 'roles', file), 'utf8')
-  const parsed = parseRoleFile(text, file)
-  if (!parsed.ok) throw new Error(parsed.error)
-  return parsed.role.skills
+  return roleFile(text, file).skills
 }
