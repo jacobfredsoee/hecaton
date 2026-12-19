@@ -923,10 +923,7 @@ describe('PairService: the review', () => {
     const tokenFile = join(base.path, 'review token')
     settings.reviewAccount = 'hansi-bot'
     settings.reviewTokenFile = tokenFile
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
+    await inReview()
     expect((await service.records('p'))[0]?.attention).toEqual({
       kind: 'review-token-missing',
       message: `The review token file ${tokenFile} does not exist, so the reviewer was not started. Create it, or change the review account in Settings.`
@@ -969,11 +966,7 @@ describe('PairService: the review', () => {
 
   it('marks the pair at the round limit and hands nothing more off', async () => {
     settings.maxRounds = 1
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    const { worker: workerSession } = await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
     runner.update(workerSession, { status: 'idle' })
     await service.reconcile('p')
@@ -982,11 +975,7 @@ describe('PairService: the review', () => {
   })
 
   it('marks the pair when the session a hand-off is for has stopped', async () => {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    const { worker: workerSession } = await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await runner.stop(workerSession)
     await service.reconcile('p')
@@ -1787,11 +1776,7 @@ describe("PairService: a team that follows the project's roles (#198)", () => {
 
 describe('PairService: after the app restarts', () => {
   it('reads the log again and delivers no hand-off a second time', async () => {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const workerSession = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    const { worker: workerSession } = await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
     runner.update(workerSession, { status: 'idle' })
     await service.reconcile('p')
@@ -2067,10 +2052,7 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
 
   it('gives the reviewer the paragraph too, and an agent started again the wiki as it is then', async () => {
     there = (path) => path.endsWith('/docs/wiki/index.md') && path.startsWith('/code/other')
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
+    await inReview()
     const other = wikiParagraph([{ repo: 'o/other', path: '/code/other/docs/wiki/index.md' }])
     expect(brief('reviewer-1')).toContain(other ?? '')
 
@@ -2200,10 +2182,7 @@ describe('PairService: the after step (#217)', () => {
   async function approved(): Promise<void> {
     settings.rolesOn = { ...WORKER_AND_REVIEWER, librarian: true }
     greenChecks()
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
+    await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await report('reviewer-1', 'waiting')
     await idle('worker-1', 'reviewer-1')
@@ -2443,10 +2422,7 @@ describe('PairService: the after step (#217)', () => {
 
   it('starts nothing with the librarian off, and merges as before', async () => {
     greenChecks()
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
+    await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
     await idle('worker-1', 'reviewer-1')
     await service.reconcile('p')
@@ -4045,11 +4021,7 @@ describe("PairService: each team's status file (#210)", () => {
   })
 
   it('is written before a hand-off is typed, in the same run, with what the run found, and at its end', async () => {
-    await service.start('p', 'o/app#3')
-    openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
-    await service.reconcile('p')
-    const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    const { worker } = await inReview()
     await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
     runner.update(worker, { status: 'idle', state: 'done', waitingFor: null })
 

@@ -1,7 +1,7 @@
 ---
 title: PairService tests
 summary: How a test of PairService in src/main/pairs/service.test.ts starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -94,7 +94,16 @@ All in `src/main/pairs/service.test.ts`:
   callers keep main's run their own way. Ruled out: a separate checks-only
   green helper, a second "green" for two callers that do not need it; and
   changing the test bodies that take `inReview()`'s steps inline, which
-  #364 did not list (see Known debt).
+  #364 did not list (#426 did, see below).
+- 2026-12-19 (#426): the eight test bodies that took `inReview()`'s four
+  steps inline now call it, so "a team in review" is written once. Set-up a
+  test needs before the team starts (settings, `there`, `greenChecks()`)
+  stays before the call, and a test that read the worker's session
+  afterwards takes it from what `inReview()` returns. Ruled out: calling
+  `inReview()` in the tests that do something between the four steps (a
+  `runner.untrusted.add`, a settings change, `greenChecks()` or
+  `failingChecks()`, a second report before the reconcile) or that skip the
+  reconcile: they are different set-ups, not copies, and stay inline.
 
 ## Gotchas
 
@@ -109,5 +118,7 @@ All in `src/main/pairs/service.test.ts`:
 - 2026-12-17 (#427): `inReview()` puts the reviewer's session in `''` when
   the reviewer is off, in the worker-alone tests of #197 and #198. Nothing
   reads it there today.
-- 2026-12-17 (#427): eight test bodies still take `inReview()`'s four steps
-  inline; #426 makes them call it.
+- 2026-12-19 (#487): `approvedPair()` in `PairService: auto-merge` calls
+  `greenChecks()` between `openPullRequest` and the `pr-opened` report. If
+  it called `greenChecks()` first, it could probably use `inReview()` too,
+  as `approved()` in the after step does. #426 did not list it.
