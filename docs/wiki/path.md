@@ -1,7 +1,7 @@
 ---
 title: The path
 summary: The five roles and the steps an issue goes through, which steps always run and which the taskmaster decides, the path with and without a taskmaster, and the after step, in which the librarian files what the issue taught in the same pull request before the merge: when it starts, its session, its push, the merge's wait, and the rest of the team's life.
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -118,7 +118,8 @@ app starts the librarian itself only when the taskmaster does not decide
 
 **Its session** starts in the project's base folder like the team's
 others, on the model and effort the project gives the role
-([[models-and-effort]]), with the librarian's brief ([[librarian]]) and
+([[models-and-effort]]), or in a led team the one the taskmaster chose for
+it ([[lead-choice]]), with the librarian's brief ([[librarian]]) and
 the first prompt:
 
 ```

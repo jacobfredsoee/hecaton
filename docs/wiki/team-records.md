@@ -30,6 +30,12 @@ ended.
   Start, with no session until their step starts them. A question librarian
   the taskmaster asks (#220) is added to it later, with `question` set, and
   stays in it once stopped ([[question-librarian]]).
+- **The assignment** lists each role with its model and effort, and the
+  kind of checkout (decision 23). A role's entry has `chosen` when the
+  taskmaster chose a model, an effort or both for it (#432): left out when
+  it chose nothing. The choice counts from the first start of the role's
+  agent at its step ([[lead-choice]]). A choice for a role the assignment
+  does not list yet, such as the planner of a led team, adds its entry.
 
 ## Where the code is
 
@@ -77,6 +83,13 @@ ended.
   | `startAnyway` | from **Start anyway** | the queued team's, or `false` | `false` |
   | `waitsFor` | its open blockers, from **Start when unblocked**, or `null` | `null` | `null` |
 
+- **Who is in the team is read from the assignment only at Start.**
+  `startPair` works out `startingRoles`, `reviewed` and the lead's role from
+  it once, as it builds the agents. Later its roles are read only by
+  `startsOn`, for a choice, and its checkout by `isClarify`. So an entry
+  added afterwards, such as the planner's for a choice (#432), adds no agent
+  and changes no rule. An agent added later is made from `roleAssignment`
+  ([[new-team-agent]]).
 - **The order of the agents** is the order of `TEAM_STEPS` in
   `src/main/pairs/assignment.ts`: lead, build, review, after (#211), as
   `teamRoles` lists the roles. An agent that joins later, such as a planner

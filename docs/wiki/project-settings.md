@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project and the one-time save of older projects' switches, its Merge gates part and the wiki folder.
-updated: 2026-12-18
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part and the wiki folder.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -22,6 +22,7 @@ reconciler's next run ([[merge-gates]]).
 | `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 (`MAX_ROUNDS_MAX`, #389) | `3` |
 | `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
+| `leadChoosesModels`: whether the taskmaster may choose the model and effort of a role left at Default (#432, [[lead-choice]]) | The taskmaster picks the model and effort of roles left at Default | `false`. A project saved before #432 has it off |
 | `rolesOn`: whether each role is on, by role name (#195) | The switch of each role | `{}`: each role's default, below |
 | `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for each role | `{}`: none |
 | `gates`: whether each merge gate is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | Merge gates | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
@@ -64,8 +65,16 @@ lead (#211) to the librarian at after, then the roles with no step,
 built-in before yours, each by title. A row has the role's title, its
 description, "Built-in" or "Yours", a switch, Model for and Effort for the
 role, the role's own skills and More skills. Left at Default, a role runs on
-the model and effort its role file names, or on your Claude Code default.
+the model and effort its role file names, or on your Claude Code default,
+unless the taskmaster chose for it.
 
+- **The taskmaster's choice (#432).** Above the rows, a checkbox, **The
+  taskmaster picks the model and effort of roles left at Default**, off by
+  default, with "Only while the Taskmaster is on. A role with its model or
+  effort set here keeps it." under it (`LEAD_CHOOSES_HELP`). It is always
+  shown and always saved, whether the taskmaster is on or not; it does
+  something only in a led team. How the taskmaster chooses, and when a
+  choice counts, is on [[lead-choice]].
 - **The switch** is a checkbox with the role `switch`, so a screen reader
   says "Reviewer, on". Switching a role off keeps whatever is saved for it.
 - **The role at `build` is locked on** (decision 28), with "Always on. Every
@@ -278,3 +287,7 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   than one place in `SettingsDialog.tsx`: in the warning line of `field()`
   and in the literal `aria-describedby` lists of two controls. The issue
   asked only for the error line, so it was let go.
+- 2026-12-19 (#490): the capitals of the taskmaster's checkbox differ in
+  `src/renderer/src/projects/SettingsDialog.tsx`: its label says "The
+  taskmaster picks ...", from the issue, and its note,
+  `LEAD_CHOOSES_HELP`, "Only while the Taskmaster is on." App text.

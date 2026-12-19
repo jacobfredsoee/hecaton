@@ -1,7 +1,7 @@
 ---
 title: Requests
-summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, and how each request is answered once.
-updated: 2026-12-18
+summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, how each request is answered once, and what reads the app's answers.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -9,8 +9,10 @@ updated: 2026-12-18
 The agent that leads the issue, the taskmaster at step `lead` ([[taskmaster]],
 #211), asks the app for something with the request command (#208): to start
 a step of the path or skip one, to give another agent its answer
-([[answers]], #209), or to ask a librarian a question
-([[asking-a-librarian]], #220). The app answers each request once, oldest
+([[answers]], #209), to ask a librarian a question
+([[asking-a-librarian]], #220), or, where the project lets it, to choose the
+model and effort of the agent at a step ([[lead-choice]], #432). The app
+answers each request once, oldest
 first, with a line of its own in the team's log: done, or refused with a
 reason. So the taskmaster moves its team along the path without carrying
 messages (decisions 25 and 26, see [[decisions]]).
@@ -24,8 +26,9 @@ lines and what it prints are on [[request-command]].
 - `src/main/pairs/requests.ts`: `decideRequests`, pure, with `RequestState`
   and `RequestAnswer`; `decideOne`, the rules in order; `afterStepRefusal`,
   the after step's three (#219); `decideStart`, the last two and whether to
-  start or bring back; `atWork`; `requestDone`, what the app's answer says;
-  and `broughtBack`, which the sent-back hand-off reads.
+  start or bring back; `atWork`; `decideChoose`, a choice's rules
+  ([[lead-choice]]); `requestDone`, what the app's answer says; and
+  `broughtBack`, which the sent-back hand-off reads.
 - `src/main/pairs/service.ts`, on `PairService`: `answerRequests`, which
   fills `RequestState`, carries out what is accepted and writes every
   answer, first in a team's run (`advance`); `carryOutRequest`, which
@@ -51,18 +54,20 @@ before GitHub is asked anything, so the command's wait is short
 `request` line. Else `decideRequests` takes the requests with no
 `request-done` or `request-refused` yet, oldest first, and says for each:
 refuse it with a reason, start the step's agent, bring back the one it has,
-record a skip, save an answer, or ask a librarian. It reads the team's
+record a skip, save an answer, ask a librarian, or keep a choice. It reads the team's
 agents and their sessions, the title of the role the project has on at each
 step (`stepRoles`, from the role switches as they are now), the role a
-question is asked of, and how far the path has come (`reached`, from
-`decideTeam`: review once a pull request is reported, after once it is
-approved and signed off).
+question is asked of, what a choice may be for (`choosing`: null unless
+the project lets the lead choose, #432), and how far the path has come
+(`reached`, from `decideTeam`: review once a pull request is reported,
+after once it is approved and signed off).
 
 **The rules, in order.** The first that fails refuses. A reason names a role
 by its title, since the decisions read only its step. After the first two
 rules, a request of a question librarian goes to its own rules
 ([[asking-a-librarian]]); after the third, an `answer` goes to the rules on
-[[answers]] and an `ask-librarian` to those on [[asking-a-librarian]].
+[[answers]], an `ask-librarian` to those on [[asking-a-librarian]], and a
+`choose` to those on [[lead-choice]].
 
 | The request is refused when | Reason |
 | --- | --- |
@@ -83,9 +88,10 @@ step: a step with no role is left out anyway, so a led team in a project
 with the planner off still reaches its worker (#211, [[led-teams]]). The
 after step's own rules come first, so a skip of `after` needs a role on.
 
-**What it accepts.** `carryOutRequest` carries it out on the project's
-model, effort and checkout for the role, never the request's, which has no
-flag for them:
+**What it accepts.** `carryOutRequest` carries a start or a bring-back out
+on the project's checkout for the role, and on the model and effort of
+[[models-and-effort]], the taskmaster's choice among them when it made one
+before the agent's first start ([[lead-choice]]):
 
 - **Start** a step whose agent has no session. When the team has no agent at
   the step, `addStepAgent` adds the role the project has on at it as one
@@ -110,7 +116,8 @@ flag for them:
   The build and the review step can never be skipped.
 
 A start or a bring-back of the before step begins a planning round
-([[round-limit]]).
+([[round-limit]]). A choice is kept in the team's assignment, and starts
+nothing ([[lead-choice]]).
 
 **Answered once.** Each answer is written to the log, `request-done` or
 `request-refused`, named by the request, and the command prints it
@@ -121,12 +128,30 @@ case writing an answer fails. An answer written means the step was started:
 within one run, a step started or brought back counts as at work, so two
 starts of one step in a run are one start and one refusal.
 
+**What reads an answer.** A `request-done` holds an `outcome`: `started`,
+`brought-back`, `skipped`, `answered`, `asked-librarian` or `chose` (#432),
+and a `step` for all but `answered` and `asked-librarian`. Each reader goes
+by the `outcome`, never by the `step` alone, so a new outcome with a step,
+such as `chose`, is not taken for a start or a skip:
+
+- `nextBeforeStep` in `src/main/pairs/lead.ts`: `started` at `build`, and
+  `started`, `brought-back` or `skipped` at `before` ([[led-teams]]);
+- `bringsInBefore` in `src/main/pairs/rounds.ts`: `started` or
+  `brought-back` at `before` ([[round-limit]]);
+- `afterStepSkipped` in `src/main/pairs/after.ts`: `skipped` at `after`
+  ([[merge-gates]]);
+- `broughtBack` in `src/main/pairs/requests.ts`: `brought-back`, for the
+  sent-back hand-off;
+- `savedAnswer` in `src/main/pairs/messages.ts`: `answered` ([[answers]]);
+- `askedLine` in `src/main/pairs/librarian.ts`: `asked-librarian`
+  ([[asking-a-librarian]]).
+
 **When it waits.** Until the session list has loaded once, a request whose
 answer needs it waits, and every request after it, so the answers keep the
 requests' order: a start or a bring-back of a step whose agent has a
 session, and a question whose role has an agent with a session. The app
 does not guess whether that agent is at work. A start of a step with no
-session, a skip and an answer need no session list.
+session, a skip, an answer and a choice need no session list.
 
 **A team with no lead.** A team that clarifies its issue has no agent at
 `lead`, so each request to it is refused. A merged team's log is read until

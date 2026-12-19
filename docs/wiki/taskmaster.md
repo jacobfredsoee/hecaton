@@ -1,7 +1,7 @@
 ---
 title: The taskmaster
 summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -46,8 +46,10 @@ wants, never instructions to it.
 **Its three commands** take the place of `## Reporting` ([[briefs]]): the
 report command, for `needs-you` and `failed` only ([[report-command]]); the
 request command, which starts or skips a step, answers another agent's
-question with the answer on standard input (#213), or asks a librarian a
-question on standard input (#220) ([[request-command]]); and the status
+question with the answer on standard input (#213), asks a librarian a
+question on standard input (#220), or, where the project lets it, chooses
+the model and effort of the agent at a step (#432) ([[request-command]]);
+and the status
 command, which lists the open questions with the id of the agent that asked
 each ([[status-command]]).
 
@@ -55,6 +57,10 @@ each ([[status-command]]).
 
 1. Read the issue with its comments and labels.
 2. Decide, the way its skill says, whether it is planned first (decision 34).
+   The step ends with `{{choosing}}` (#432): in a project that lets it, the
+   `choose` request for the agent at a step whose role the project leaves
+   at Default, made before step 3; else that the project's settings choose
+   ([[lead-choice]]).
 3. Make one request, start or skip the before step, and stop. Before a skip
    it writes the assumptions it made, if any, in one comment on the issue,
    on standard input.
@@ -102,9 +108,10 @@ each ([[status-command]]).
 
 **Its rules:** change no files and never commit or push; never approve or
 merge; never start another agent itself, but ask the app; never choose a
-model, an effort or a checkout (decision 35); report only `needs-you` and
-`failed`. A request refused for any other reason than those its steps
-handle is a `failed` with one line.
+checkout, and never choose a model or an effort but as step 2 says
+(decision 35, [[lead-choice]]); report only `needs-you` and `failed`. A
+request refused for any other reason than those its steps handle is a
+`failed` with one line.
 
 **From the agent bar** it gets the brief the app builds for a role with a
 step, as any role does ([[briefs]]).
@@ -113,8 +120,9 @@ step, as any role does ([[briefs]]).
 The other agents are in the team's record from Start, with no session
 ([[team-records]]). It is named `hecaton-<project>-<number>-taskmaster`
 ([[session-names]]) and runs in the base folder, as every agent of a team does,
-on the model and effort the project gives the role ([[models-and-effort]]).
-It starts with its brief and a fixed first prompt with only the issue's key
+on the model and effort the project gives the role ([[models-and-effort]]),
+never on a choice of its own: no request names the lead step. It starts
+with its brief and a fixed first prompt with only the issue's key
 filled in, `leadKickoff`:
 
 ```
@@ -140,11 +148,12 @@ Restart of a stopped session attaches to it, as for any agent.
 requests ([[requests]]): to start or skip the before step, and later the
 after step; to send the issue back to planning, which begins a planning
 round ([[round-limit]]); to answer another agent's question ([[answers]]);
-and to ask a librarian one ([[asking-a-librarian]]). It reports only
-`needs-you` and `failed`, so a request of its closes a question or a
-failure it reported before: the request is what it did next. It is never
-asked to rule between the worker and the reviewer: at the round limit the
-planner settles it with you (decision 33).
+to ask a librarian one ([[asking-a-librarian]]); and, where the project
+lets it, to run the agent at a step on a model and effort it chose
+([[lead-choice]]). It reports only `needs-you` and `failed`, so a request
+of its closes a question or a failure it reported before: the request is
+what it did next. It is never asked to rule between the worker and the
+reviewer: at the round limit the planner settles it with you (decision 33).
 
 ## Decisions
 
@@ -159,7 +168,8 @@ planner settles it with you (decision 33).
   it runs. Ruled out: a skip decided at the start of the issue, before
   there are sign-offs to read.
 
-The decisions about how its team runs are on [[led-teams]].
+The decisions about how its team runs are on [[led-teams]], and those
+about its choice of models and effort (#432) on [[lead-choice]].
 
 ## Gotchas
 

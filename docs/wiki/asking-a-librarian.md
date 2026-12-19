@@ -1,7 +1,7 @@
 ---
 title: Asking a librarian
 summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -97,7 +97,8 @@ line ([[data-on-disk]]).
 number comes from the log, so a run that stopped before its answer writes
 the same file again. It makes the agent with `newTeamAgent`
 ([[new-team-agent]]), on the model and effort the project gives the role
-(`chooseModel`, `chooseEffort`), then sets its id, ends its session name in
+(`chooseModel`, `chooseEffort`), never on a choice of the taskmaster's,
+since it is at no step ([[lead-choice]]), then sets its id, ends its session name in
 the same `-q<n>` ([[session-names]]), and puts the file on it as
 `question`. It saves the record before the session starts, so the
 librarian's answer is checked against its token. `TeamAgentStarts.questionLibrarian`

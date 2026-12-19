@@ -1,13 +1,14 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
 
 Every session runs on a model and an effort: the ones chosen for that agent,
-the project's for its role, the role file's, or your Claude Code default.
+the project's for its role, the taskmaster's choice where the project lets
+it ([[lead-choice]]), the role file's, or your Claude Code default.
 You choose them with two fields that look and work the same in the agent
 bar, in **Model and effort** on an agent, and for a role in a project's
 settings. Each agent's model line says what it really runs on. A change on
@@ -20,11 +21,13 @@ settings for each role are on [[project-settings]].
 ## Where the code is
 
 - `src/main/roles/model.ts`: `chooseModel` and `chooseEffort`, the order of
-  the sources (`ModelSources`, `EffortSources`).
+  the sources (`ModelSources`, `EffortSources`), the `lead` source among
+  them (#432).
 - `src/shared/projects.ts`: `roleSetting`, the one read of what a project
   saved for a role (#377). `src/main/pairs/assignment.ts`: `roleAssignment`,
   the one place a team role's `{ role, model, effort }` is chosen, from the
-  project's setting and the role file. `clarifyAssignment`,
+  project's setting, the lead's choice and the role file, and `startsOn`,
+  what a team's agent starts on ([[lead-choice]]). `clarifyAssignment`,
   `defaultAssignment`, and `addStepAgent` and `askLibrarian` in
   `src/main/pairs/service.ts` call it ([[new-team-agent]]). The agent bar's
   start in `AgentService` (`src/main/sessions/agents.ts`) calls
@@ -65,14 +68,17 @@ settings for each role are on [[project-settings]].
 them for your Claude Code default. Each comes from, the strongest first: the
 choice for this one agent (under an icon of the agent bar, #113, or in
 **Model and effort**), the project's setting for its role (`roleModels`,
-`roleEfforts`), the role file's `model` and `effort`, and else your default.
+`roleEfforts`), the taskmaster's choice for a role the project leaves at
+Default (#432), the role file's `model` and `effort`, and else your default.
 `chooseModel` and `chooseEffort` decide the order, and `startArgs` writes
 the command line. The project's setting is read with `roleSetting`, and a
 team's role gets its model and effort from `roleAssignment`, which does
-that read and the two choices (#377). A team's assignment keeps one model and one effort per
-role, and each agent in the team's record keeps the ones it runs on
-([[team-records]]). The taskmaster does not choose them (decision 35, see
-[[decisions]]).
+that read and the two choices (#377). A team's assignment keeps one model
+and one effort per role, with the taskmaster's choice as `chosen`, and each
+agent in the team's record keeps the ones it runs on ([[team-records]]).
+The taskmaster chooses only in a project that lets it, for an agent not
+started yet, and its choice counts from that agent's first start
+([[lead-choice]], decision 35 in [[decisions]]).
 
 **Models and levels.** The app keeps no list of model names. It offers
 Claude Code's aliases, `MODEL_ALIASES` (`fable`, `opus`, `sonnet`, `haiku`),
