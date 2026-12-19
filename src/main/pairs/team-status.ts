@@ -6,8 +6,8 @@
 
 import type { PairAgentsView } from '../../shared/agents'
 import { pullRequestUrl } from '../../shared/issues'
-import type { PairStatus } from '../../shared/pairs'
-import { statusRuns, TEAM_STATUS_VERSION, type TeamStatus } from '../../shared/team-status'
+import { statusRuns, type PairStatus } from '../../shared/pairs'
+import { TEAM_STATUS_VERSION, type TeamStatus } from '../../shared/team-status'
 import { writePrivateFile } from '../platform/files'
 import type { Step } from '../roles/format'
 import { AFTER_STEP_LABEL } from './stuck'

@@ -4,7 +4,7 @@
 import { followEventLog, type TeamAgents, type TeamEvent } from '../events/log'
 import type { AppPaths } from '../platform/paths'
 import type { Step } from '../roles/format'
-import { isActive } from '../../shared/pairs'
+import { statusRuns } from '../../shared/pairs'
 import { agentStep, type PairRecord } from './record'
 
 export interface PairEventFollowerOptions {
@@ -26,7 +26,7 @@ export class PairEventFollower {
   /** Follows every running pair of the project, and lets go of the others. */
   sync(projectId: string, pairs: PairRecord[]): void {
     // A merged pair stays in view until it is cleaned up, with its history.
-    const active = pairs.filter((pair) => isActive(pair) || pair.status === 'merged')
+    const active = pairs.filter((pair) => statusRuns(pair.status))
     const wanted = new Set(active.map((pair) => key(projectId, pair.id)))
     for (const [id, follow] of this.follows) {
       if (id.startsWith(`${projectId}/`) && !wanted.has(id)) {

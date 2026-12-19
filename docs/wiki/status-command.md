@@ -1,7 +1,7 @@
 ---
 title: The status command
 summary: The status command, with which an agent of a team reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it, what it holds and when it is written.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -25,8 +25,9 @@ agent commands ([[agent-commands]]).
   writes it, and `STATUS_REWRITE_MS` is the minute.
 - `src/shared/team-status.ts`: the type `TeamStatus`, `TEAM_STATUS_VERSION`,
   `parseTeamStatus`, and `formatTeamStatus`, which prints it, with `oneLine`,
-  `ago`, `statusRuns`, `STATUS_EVENTS` and `STATUS_OLD_MS`. Shared, so the
-  command bundles it.
+  `ago`, `STATUS_EVENTS` and `STATUS_OLD_MS`. Shared, so the command bundles
+  it. It imports `statusRuns` from `src/shared/pairs.ts`, where the rule
+  "starting, running or merged" lives ([[team-records]]).
 - `src/cli/team-status.ts`: the command's `main`, built to `status.cjs`.
   `src/cli/team-status-args.ts`: `TEAM_STATUS_USAGE` and
   `parseTeamStatusArgs`.
