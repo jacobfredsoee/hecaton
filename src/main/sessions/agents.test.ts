@@ -140,6 +140,22 @@ function pairSource(change: Partial<PairAgentsSource> = {}): PairAgentsSource {
   }
 }
 
+/** A team's worker `worker-1` on session `bbbbbbb1`, building. `change` replaces any of it. */
+function pairAgent(
+  change: Partial<PairAgentsSource['agents'][number]> = {}
+): PairAgentsSource['agents'][number] {
+  return {
+    id: 'worker-1',
+    role: 'worker',
+    sessionId: 'bbbbbbb1',
+    startedAt: 1,
+    step: 'build',
+    model: null,
+    effort: null,
+    ...change
+  }
+}
+
 /** A role file's text, parsed: the tests' role files are always valid. */
 function roleFile(text: string, file: string): RoleFile {
   const parsed = parseRoleFile(text, file)
@@ -396,17 +412,7 @@ describe('AgentService', () => {
       const { service, onChange } = setup({
         pairAgents: () => [
           pairSource({
-            agents: [
-              {
-                id: 'worker-1',
-                role: 'worker',
-                sessionId: 'bbbbbbb1',
-                startedAt,
-                step: 'build',
-                model: null,
-                effort: null
-              }
-            ],
+            agents: [pairAgent({ startedAt })],
             createdAt: startedAt
           })
         ]
@@ -441,24 +447,8 @@ describe('AgentService', () => {
     })
     const source = pairSource({
       agents: [
-        {
-          id: 'worker-1',
-          role: 'worker',
-          sessionId: 'bbbbbbb1',
-          startedAt: 1,
-          step: 'build',
-          model: null,
-          effort: null
-        },
-        {
-          id: 'reviewer-1',
-          role: 'reviewer',
-          sessionId: 'bbbbbbb2',
-          startedAt: 1,
-          step: 'review',
-          model: null,
-          effort: null
-        }
+        pairAgent(),
+        pairAgent({ id: 'reviewer-1', role: 'reviewer', sessionId: 'bbbbbbb2', step: 'review' })
       ],
       events: [
         line('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }, 1),
@@ -524,15 +514,13 @@ describe('AgentService', () => {
     })
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1' })
     runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer-1' })
-    const agent = (id: string, sessionId: string) => ({
-      id,
-      role: id.split('-')[0] ?? '',
-      sessionId,
-      startedAt: 1,
-      step: id.startsWith('reviewer') ? ('review' as const) : ('build' as const),
-      model: null,
-      effort: null
-    })
+    const agent = (id: string, sessionId: string) =>
+      pairAgent({
+        id,
+        role: id.split('-')[0] ?? '',
+        sessionId,
+        step: id.startsWith('reviewer') ? 'review' : 'build'
+      })
     const source = pairSource({
       agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')]
     })
@@ -564,15 +552,13 @@ describe('AgentService', () => {
     const { runner, service } = setup({ pairAgents: () => [source] })
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1', status: null, state: 'done' })
     runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer-1' })
-    const agent = (id: string, sessionId: string) => ({
-      id,
-      role: id.split('-')[0] ?? '',
-      sessionId,
-      startedAt: 1,
-      step: id.startsWith('reviewer') ? ('review' as const) : ('build' as const),
-      model: null,
-      effort: null
-    })
+    const agent = (id: string, sessionId: string) =>
+      pairAgent({
+        id,
+        role: id.split('-')[0] ?? '',
+        sessionId,
+        step: id.startsWith('reviewer') ? 'review' : 'build'
+      })
     const source = pairSource({
       agents: [agent('worker-1', 'bbbbbbb1'), agent('reviewer-1', 'bbbbbbb2')]
     })
@@ -646,7 +632,7 @@ describe('AgentService', () => {
     const agent = (id: string, sessionId: string) => {
       const role = (id.split('-')[0] ?? '') as keyof typeof steps
       runner.add({ id: sessionId, name: `hecaton-app-3-${role}` })
-      return { id, role, sessionId, startedAt: 1, step: steps[role], model: null, effort: null }
+      return pairAgent({ id, role, sessionId, step: steps[role] })
     }
     const line = (agentId: string, type: string, fields: Record<string, unknown>, second: number) =>
       agentEvent(
@@ -712,17 +698,7 @@ describe('AgentService', () => {
       const { service, onChange } = setup({
         pairAgents: () => [
           pairSource({
-            agents: [
-              {
-                id: 'worker-1',
-                role: 'worker',
-                sessionId: 'bbbbbbb1',
-                startedAt,
-                step: 'build',
-                model: null,
-                effort: null
-              }
-            ],
+            agents: [pairAgent({ startedAt })],
             createdAt: startedAt
           })
         ]
@@ -1713,17 +1689,7 @@ You plan for {{project}}.
       runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-app-3-worker-1' })
       pairs.push(
         pairSource({
-          agents: [
-            {
-              id: 'worker-1',
-              role: 'worker',
-              sessionId: 'bbbbbbb1',
-              startedAt: 1,
-              step: 'build',
-              model: 'sonnet',
-              effort: null
-            }
-          ]
+          agents: [pairAgent({ model: 'sonnet' })]
         })
       )
       await service.selectProject('app')
