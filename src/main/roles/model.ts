@@ -10,17 +10,23 @@ export interface ModelSources {
   agent?: string | null
   /** The project's setting for the agent's role. */
   project?: string | null
+  /**
+   * Chosen for the agent of a team by the role that leads its issue (#432),
+   * for a role the project left at Default. Below the project's setting, so a
+   * setting made since wins.
+   */
+  lead?: string | null
   /** The role file's `model` fact. */
   roleFile?: string | null
 }
 
 /**
  * The model to start an agent on, strongest first: the choice for this agent,
- * the project's setting for its role, the role file. Null means your Claude
- * Code default: no --model is passed.
+ * the project's setting for its role, the lead's choice (#432), the role
+ * file. Null means your Claude Code default: no --model is passed.
  */
 export function chooseModel(sources: ModelSources): string | null {
-  for (const value of [sources.agent, sources.project, sources.roleFile]) {
+  for (const value of [sources.agent, sources.project, sources.lead, sources.roleFile]) {
     const model = value?.trim()
     if (model) return model
   }
@@ -32,17 +38,20 @@ export interface EffortSources {
   agent?: Effort | null
   /** The project's setting for the agent's role. */
   project?: Effort | null
+  /** Chosen for the agent of a team by the role that leads its issue (#432), as for the model. */
+  lead?: Effort | null
   /** The role file's `effort` fact. */
   roleFile?: Effort | null
 }
 
 /**
  * The effort to start an agent at, in the same order as the model: the choice
- * for this agent, the project's setting for its role, the role file. Null
- * means your Claude Code default: no --effort is passed.
+ * for this agent, the project's setting for its role, the lead's choice
+ * (#432), the role file. Null means your Claude Code default: no --effort is
+ * passed.
  */
 export function chooseEffort(sources: EffortSources): Effort | null {
-  return sources.agent ?? sources.project ?? sources.roleFile ?? null
+  return sources.agent ?? sources.project ?? sources.lead ?? sources.roleFile ?? null
 }
 
 /** What `chooseSkills` reads of a project's settings: the more skills per role. */

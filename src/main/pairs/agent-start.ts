@@ -35,7 +35,7 @@ import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import type { SessionRunner } from '../sessions/runner'
-import { teamApprovers } from './assignment'
+import { startsOn, teamApprovers } from './assignment'
 import type { PairRecord, PairStore } from './record'
 import type { ReviewIdentity, TeamState } from './team'
 
@@ -162,7 +162,12 @@ export class TeamAgentStarts {
             : { kind: 'comment' }
       })
     } else if (roleFile.step === 'lead') {
-      values = leadValues({ ...context, request })
+      values = leadValues({
+        ...context,
+        request,
+        // Whether it chooses the model and effort of a role left at Default (#432).
+        chooses: project.settings.leadChoosesModels
+      })
     } else {
       values = workerValues({ ...context, reviewed: team.reviewed })
     }
@@ -389,8 +394,10 @@ export class TeamAgentStarts {
 
   /**
    * Starts a new conversation for a team's agent whose brief is written
-   * (#366): starts its session with this first prompt and keeps it on the
-   * agent, with the time taken before the start. Returns the new session's id.
+   * (#366): starts its session with this first prompt on the model and effort
+   * of `startsOn`, which at its first start can be the lead's choice (#432),
+   * and keeps them on the agent with the session and the time taken before
+   * the start. Returns the new session's id.
    */
   private async launch(
     projectId: string,
@@ -402,10 +409,16 @@ export class TeamAgentStarts {
     kickoff: string
   ): Promise<string> {
     const now = (this.options.now ?? Date.now)()
-    const sessionId = await this.startSession(projectId, project, record.id, agent, roleFile, {
-      kickoff
-    })
-    await this.saveSession(store, record, agent.id, { sessionId, startedAt: now })
+    const runsOn = startsOn(agent, record.assignment, roleFile, project.settings)
+    const sessionId = await this.startSession(
+      projectId,
+      project,
+      record.id,
+      { ...agent, ...runsOn },
+      roleFile,
+      { kickoff }
+    )
+    await this.saveSession(store, record, agent.id, { sessionId, ...runsOn, startedAt: now })
     return sessionId
   }
 

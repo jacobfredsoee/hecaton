@@ -66,6 +66,11 @@ export interface LeadBriefContext {
   request: string
   /** The team's messages folder (#220). */
   messages: string
+  /**
+   * Whether the project lets it choose the model and effort of a role the
+   * project leaves at Default (#432), as the brief is written.
+   */
+  chooses: boolean
 }
 
 /**
@@ -197,8 +202,23 @@ export function leadValues(context: LeadBriefContext): Record<string, string> {
     ...issueValues(context),
     report: context.report,
     request: context.request,
-    messages: context.messages
+    messages: context.messages,
+    choosing: choosingSentence(context.chooses, context.request)
   }
+}
+
+/**
+ * What the brief of the role that leads the issue says about the model and
+ * effort of its team's agents (#432), as it is for the project when the brief
+ * is written: with the project's option on, the request that chooses them
+ * for a role left at Default, and when; else that the project's settings
+ * choose them, and no request. A brief has no conditions, so this is one more
+ * value.
+ */
+export function choosingSentence(chooses: boolean, request: string): string {
+  return chooses
+    ? `This project lets you choose the model and effort of the agent at a step whose role it leaves at Default. Decide, the way the skill says under "Models and effort", whether an agent of your team runs on less than the default, and if so, ask for it before your request of step 3, one request per step, with \`--model\`, \`--effort\` or both: \`${request} choose --step <before|build|review|after> --model <model> --effort <low|medium|high|xhigh|max>\`. An agent runs on what you chose from its first start, and the steps after the before step start by themselves, so choose for them now. The app refuses a role whose model or effort is set in this project. In doubt, choose nothing.`
+    : "This project's settings choose the model and effort of every agent of your team."
 }
 
 /** The planner's values for its brief on an issue (#205). */

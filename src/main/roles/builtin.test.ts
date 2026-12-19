@@ -7,6 +7,7 @@ import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '..
 import {
   afterStepLine,
   answerLine,
+  choosingSentence,
   failedLine,
   fixLine,
   handoffLine,
@@ -1192,7 +1193,8 @@ describe('the taskmaster', () => {
     repo: { owner: 'fredsoe-io', name: 'memini' },
     report: reportCommandLine(runtime, identity),
     request: requestCommandLine(runtime, identity),
-    messages: context.messages
+    messages: context.messages,
+    chooses: false
   }
   // The team's own value (#210), as PairService adds it to every brief.
   const status = teamStatusCommandLine(
@@ -1383,7 +1385,47 @@ describe('the taskmaster', () => {
     expect(flat()).toContain(
       'Never start another agent yourself. Ask the app with the request command.'
     )
-    expect(flat()).toContain('Never choose a model, an effort or a checkout.')
+    expect(flat()).toContain(
+      'Never choose a checkout, and never choose a model or an effort but as step 2 says.'
+    )
+  })
+
+  // #432: the request that chooses a model and effort, only with the project's option on.
+  it("with the option off, says the project's settings choose, and has no choose request", () => {
+    expect(stepOf(brief(), 2)).toContain(
+      "This project's settings choose the model and effort of every agent of your team."
+    )
+    expect(brief()).not.toContain(' choose --step')
+    expect(choosingSentence(false, leadContext.request)).toBe(
+      "This project's settings choose the model and effort of every agent of your team."
+    )
+  })
+
+  it('with the option on, gives the choose request in step 2, before the request of step 3', () => {
+    const on = renderBrief(
+      role('taskmaster'),
+      { ...leadValues({ ...leadContext, chooses: true }), status },
+      role('taskmaster').skills
+    )
+    const step2 = stepOf(on, 2)
+    expect(step2).toContain(
+      'This project lets you choose the model and effort of the agent at a step whose role it leaves at Default.'
+    )
+    expect(step2).toContain(
+      'Decide, the way the skill says under "Models and effort", whether an agent of your team runs on less than the default, and if so, ask for it before your request of step 3, one request per step'
+    )
+    expect(step2).toContain(
+      `\`${leadContext.request} choose --step <before|build|review|after> --model <model> --effort <low|medium|high|xhigh|max>\``
+    )
+    expect(step2).toContain(
+      'The app refuses a role whose model or effort is set in this project. In doubt, choose nothing.'
+    )
+    expect(on).not.toContain("This project's settings choose the model and effort")
+    // The rest of the brief is the same.
+    const { request } = leadContext
+    expect(on.replace(choosingSentence(true, request), '')).toBe(
+      brief().replace(choosingSentence(false, request), '')
+    )
   })
 
   it('ends with the skills paragraph that names its skill', () => {
@@ -1517,6 +1559,25 @@ describe('the leading-an-issue skill', () => {
       'What would change what is built still goes to planning, not to a search.'
     )
     expect(facts).toMatch(/having it looked up/)
+  })
+
+  // #432: the judgement for choosing a model and effort where the project lets it.
+  it('holds the judgement for a model and effort: the least that does the job well', () => {
+    expect(flat).toContain(
+      'Where the project lets you, you choose the model and the effort of an agent of your team whose role the project leaves at its default. A role whose model or effort the project sets keeps it.'
+    )
+    expect(flat).toContain('Choose the least that does the job well:')
+    expect(flat).toContain(
+      'A small, clear change with a tight "done when", such as most `tech-debt` issues, can run on a smaller model or at a lower effort.'
+    )
+    expect(flat).toContain(
+      'A change across several modules, or one that needs design judgement, keeps the default.'
+    )
+    expect(flat).toContain(
+      'The agent that reviews is never set below the agent that builds: where nothing else checks the work, as with no CI, its review is the safety net.'
+    )
+    expect(flat).toContain('In doubt, leave the default.')
+    expect(facts).toMatch(/which model and effort the agents of your team run on/)
   })
 
   // #219: the rule for skipping the step that files what the issue taught.

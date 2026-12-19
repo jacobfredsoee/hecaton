@@ -17,6 +17,16 @@ describe('chooseModel', () => {
   it('skips an empty choice rather than letting it win', () => {
     expect(chooseModel({ agent: ' ', project: 'claude-opus-5-5' })).toBe('claude-opus-5-5')
   })
+
+  // #432: the lead's choice for a role left at Default.
+  it("puts the lead's choice above the role file and your default, and the project above it", () => {
+    expect(chooseModel({ lead: 'sonnet', roleFile: 'opus' })).toBe('sonnet')
+    expect(chooseModel({ lead: 'sonnet' })).toBe('sonnet')
+    // A setting made since the choice wins, and so does the choice for this one agent.
+    expect(chooseModel({ project: 'opus', lead: 'sonnet' })).toBe('opus')
+    expect(chooseModel({ agent: 'haiku', project: 'opus', lead: 'sonnet' })).toBe('haiku')
+    expect(chooseModel({ lead: ' ', roleFile: 'opus' })).toBe('opus')
+  })
 })
 
 describe('chooseEffort', () => {
@@ -30,6 +40,14 @@ describe('chooseEffort', () => {
   it('gives your Claude Code default when nothing chooses one', () => {
     expect(chooseEffort({})).toBeNull()
     expect(chooseEffort({ agent: null, project: undefined, roleFile: null })).toBeNull()
+  })
+
+  // #432: in the same order as the model.
+  it("puts the lead's choice above the role file and your default, and the project above it", () => {
+    expect(chooseEffort({ lead: 'high', roleFile: 'max' })).toBe('high')
+    expect(chooseEffort({ lead: 'high' })).toBe('high')
+    expect(chooseEffort({ project: 'max', lead: 'high' })).toBe('max')
+    expect(chooseEffort({ agent: 'low', project: 'max', lead: 'high' })).toBe('low')
   })
 })
 

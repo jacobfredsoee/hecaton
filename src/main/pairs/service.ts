@@ -44,6 +44,7 @@ import {
 } from '../../shared/pairs'
 import {
   ALL_GATES_ON,
+  roleSetting,
   type GateSwitches,
   type ProjectSettings,
   type Repo
@@ -70,6 +71,7 @@ import {
 } from '../roles/builtin'
 import type { Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
+import { chooseModel } from '../roles/model'
 import { wikiFolderOf } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
 import {
@@ -80,7 +82,8 @@ import {
   roleAssignment,
   startingRoles,
   stepRole,
-  teamApprovers
+  teamApprovers,
+  withChoice
 } from './assignment'
 import { agentTeam, TeamAgentStarts } from './agent-start'
 import { decideClarify } from './clarify'
@@ -111,7 +114,13 @@ import { mergeHold } from './hold'
 import { decideSilentLead } from './lead'
 import { decideLibrarianStops, questionLibrarians } from './librarian'
 import { messageFileText } from './messages'
-import { decideRequests, requestDone, type RequestAnswer, type RequestDone } from './requests'
+import {
+  decideRequests,
+  requestDone,
+  type RequestAnswer,
+  type RequestDone,
+  type RequestState
+} from './requests'
 import { decideStuck } from './stuck'
 import {
   checksFailedOnHead,
@@ -1465,15 +1474,14 @@ export class PairService {
     }
     // The role a question is asked of (#220), by its facts.
     const asked = questionRole(roles, project.settings.rolesOn)
+    const agents = path?.state.agents ?? this.agentFacts(record)
     const answers = decideRequests({
       running: record.status === 'running',
-      agents: (path?.state.agents ?? this.agentFacts(record)).map((agent) => ({
-        ...agent,
-        title: title(agent.role)
-      })),
+      agents: agents.map((agent) => ({ ...agent, title: title(agent.role) })),
       events,
       stepRoles,
       questionRole: asked ? { name: asked.name, title: asked.title } : null,
+      choosing: this.choosing(project.settings, agents, title),
       reached: path?.decision.reached ?? { review: false, after: false },
       sessionsKnown: this.options.sessions() !== null,
       now: (this.options.now ?? Date.now)()
@@ -1500,13 +1508,17 @@ export class PairService {
                   ? `Could not save the answer: ${why}`
                   : answer.type === 'ask-librarian'
                     ? `Could not ask a librarian: ${why}`
-                    : `Could not start the ${answer.step} step: ${why}`
+                    : answer.type === 'choose'
+                      ? `Could not keep the choice: ${why}`
+                      : `Could not start the ${answer.step} step: ${why}`
             }
           }
         )
       }
       this.typed.add(key)
-      if (answer.type === 'start' || answer.type === 'ask-librarian') changed = true
+      if (answer.type === 'start' || answer.type === 'ask-librarian' || answer.type === 'choose') {
+        changed = true
+      }
       if ('refused' in result) {
         await appendAppEvent(log, 'request-refused', {
           request: answer.source,
@@ -1529,7 +1541,8 @@ export class PairService {
    * hand-off of decideTeam. A skip is only recorded. An answer is saved as
    * its message file (#209), readable by you only; the line that tells its
    * agent to read it is a hand-off of decideTeam too. A question for a
-   * librarian starts one (#220).
+   * librarian starts one (#220). A choice is kept in the team's assignment
+   * (#432).
    */
   private async carryOutRequest(
     projectId: string,
@@ -1550,6 +1563,7 @@ export class PairService {
     if (answer.type === 'ask-librarian') {
       return this.askLibrarian(projectId, project, record, store, answer)
     }
+    if (answer.type === 'choose') return this.keepChoice(project, record, store, answer)
     if (answer.type === 'bring-back') {
       if (answer.stopped && this.options.resume) {
         // If it does not resume, the hand-off says the session is stopped.
@@ -1592,6 +1606,57 @@ export class PairService {
     )
     if ('refused' in started) return started
     return { done: requestDone(answer, { id: agent.id, title: roleFile.title }) }
+  }
+
+  /**
+   * Keeps a choice of the lead's (#432) on the entry of its role in the
+   * team's assignment, so the role's agent at the step runs on it from its
+   * first start, also one the team adds there later, such as the role at
+   * before. Brought back or restarted, an agent keeps what it ran on.
+   */
+  private async keepChoice(
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    answer: Extract<RequestAnswer, { type: 'choose' }>
+  ): Promise<{ done: RequestDone } | { refused: string }> {
+    const roleFile = this.options.roles().find((candidate) => candidate.name === answer.role)
+    if (!roleFile) return { refused: `The role ${answer.role} is not loaded.` }
+    const latest = store.get(record.id) ?? record
+    await store.put({
+      ...latest,
+      assignment: withChoice(latest.assignment, roleFile, project.settings, answer.choice)
+    })
+    return { done: requestDone(answer, null) }
+  }
+
+  /**
+   * What a choice of the lead's may be for (#432): null when the project does
+   * not let it choose. Else, at each step, the role of the team's agent there,
+   * or the role the project has on there when the team has none yet, such as
+   * the role at before, with whether the project sets its model and its
+   * effort.
+   */
+  private choosing(
+    settings: ProjectSettings,
+    agents: readonly Pick<TeamAgentFacts, 'role' | 'step'>[],
+    title: (name: string) => string
+  ): RequestState['choosing'] {
+    if (!settings.leadChoosesModels) return null
+    const choosing: NonNullable<RequestState['choosing']> = {}
+    for (const step of REQUEST_STEPS) {
+      const name =
+        agents.find((agent) => agent.step === step)?.role ??
+        stepRole(this.options.roles(), settings.rolesOn, step)?.name
+      if (name === undefined) continue
+      choosing[step] = {
+        role: name,
+        title: title(name),
+        modelSet: chooseModel({ project: roleSetting(settings.roleModels, name) }) !== null,
+        effortSet: roleSetting(settings.roleEfforts, name) !== undefined
+      }
+    }
+    return choosing
   }
 
   /**

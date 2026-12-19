@@ -1529,7 +1529,7 @@ node /Applications/Hecaton.app/Contents/Resources/out/cli/status.cjs --file '/Us
    \`gh issue view 556 --repo fredsoe-io/memini --comments\`.
 
 2. Decide whether the issue is planned first, the way the
-   \`hecaton:leading-an-issue\` skill says.
+   \`hecaton:leading-an-issue\` skill says. This project's settings choose the model and effort of every agent of your team.
 
 3. Make one request, then stop:
 
@@ -1683,8 +1683,8 @@ node /Applications/Hecaton.app/Contents/Resources/out/cli/status.cjs --file '/Us
 - Change no files, and never commit or push.
 - Never approve, and never merge. The app merges.
 - Never start another agent yourself. Ask the app with the request command.
-- Never choose a model, an effort or a checkout. The project's settings hold
-  for every agent of your team.
+- Never choose a checkout, and never choose a model or an effort but as
+  step 2 says.
 - Report only \`needs-you\` and \`failed\`. Your requests show what you decided.
 - If a request is refused for any other reason, or you cannot go on, say why
   and stop:

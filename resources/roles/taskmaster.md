@@ -70,7 +70,7 @@ the pull request, the gates and the events so far. It changes nothing. Add
    `gh issue view {{issueNumber}} --repo {{repo}} --comments`.
 
 2. Decide whether the issue is planned first, the way the
-   `hecaton:leading-an-issue` skill says.
+   `hecaton:leading-an-issue` skill says. {{choosing}}
 
 3. Make one request, then stop:
 
@@ -224,8 +224,8 @@ the pull request, the gates and the events so far. It changes nothing. Add
 - Change no files, and never commit or push.
 - Never approve, and never merge. The app merges.
 - Never start another agent yourself. Ask the app with the request command.
-- Never choose a model, an effort or a checkout. The project's settings hold
-  for every agent of your team.
+- Never choose a checkout, and never choose a model or an effort but as
+  step 2 says.
 - Report only `needs-you` and `failed`. Your requests show what you decided.
 - If a request is refused for any other reason, or you cannot go on, say why
   and stop:

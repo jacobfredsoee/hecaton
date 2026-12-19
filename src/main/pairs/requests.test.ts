@@ -7,7 +7,8 @@ import {
   decideRequests,
   requestDone,
   type RequestAgent,
-  type RequestState
+  type RequestState,
+  type StepChoice
 } from './requests'
 
 const T0 = Date.UTC(2026, 11, 15, 10, 0, 0)
@@ -58,6 +59,7 @@ function state(change: Partial<RequestState>): RequestState {
     events: [],
     stepRoles: { before: 'Planner', build: 'Worker', review: 'Reviewer' },
     questionRole: { name: 'librarian', title: 'Librarian' },
+    choosing: null,
     reached: { review: false, after: false },
     sessionsKnown: true,
     now: T0 + 60_000,
@@ -817,5 +819,164 @@ describe('decideRequests: the answer of a librarian started for a question (#220
     expect(decideRequests(state({ events, agents: agents(), running: false }))).toMatchObject([
       { type: 'refuse', reason: 'The team is not running.' }
     ])
+  })
+})
+
+/** A choice as the request command writes it (#432), from the lead unless said. */
+const choose = (
+  step: string | undefined,
+  choice: { model?: string; effort?: string },
+  from = 'taskmaster-1'
+) => agentEvent(at(), from, 'request', { request: 'choose', step, ...choice })
+
+describe('decideRequests: choosing a model and effort (#432)', () => {
+  /** A role at Default at every step but after, as a project with the option on gives it. */
+  const role = (name: string, change: Partial<StepChoice> = {}): StepChoice => ({
+    role: name,
+    title: name.charAt(0).toUpperCase() + name.slice(1),
+    modelSet: false,
+    effortSet: false,
+    ...change
+  })
+  const choosing = {
+    before: role('planner'),
+    build: role('worker'),
+    review: role('reviewer')
+  }
+  /** A led team before its worker and reviewer start. */
+  const led = [
+    taskmaster(),
+    worker({ sessionId: null, startedAt: null, session: null }),
+    reviewer({ sessionId: null, startedAt: null, session: null })
+  ]
+  const on = { choosing, agents: led }
+
+  it('keeps a model and an effort for the role at a step its agent has not started, by its name', () => {
+    expect(answer(choose('build', { model: 'sonnet', effort: 'high' }), on)).toEqual({
+      type: 'choose',
+      source: expect.any(String),
+      step: 'build',
+      role: 'worker',
+      title: 'Worker',
+      choice: { model: 'sonnet', effort: 'high' }
+    })
+    // Either alone, and a full model name; the part not chosen is left out.
+    expect(answer(choose('review', { effort: 'low' }), on)).toMatchObject({
+      role: 'reviewer',
+      choice: { effort: 'low' }
+    })
+    expect(answer(choose('build', { model: 'claude-haiku-5-5' }), on)).toMatchObject({
+      choice: { model: 'claude-haiku-5-5' }
+    })
+    // The role at before, which joins the team later, by the project's role there.
+    expect(answer(choose('before', { model: 'opus' }), on)).toMatchObject({
+      step: 'before',
+      role: 'planner'
+    })
+  })
+
+  it('refuses every choice with the option off, saying so', () => {
+    expect(reason(choose('build', { model: 'sonnet' }), { agents: led })).toBe(
+      'This project does not let the Taskmaster choose models and effort.'
+    )
+  })
+
+  it('refuses what the project sets for the role, and takes what it leaves at Default', () => {
+    const set = { ...on, choosing: { ...choosing, build: role('worker', { modelSet: true }) } }
+    expect(reason(choose('build', { model: 'sonnet' }), set)).toBe(
+      "The Worker's model is set in this project."
+    )
+    expect(reason(choose('build', { model: 'sonnet', effort: 'low' }), set)).toBe(
+      "The Worker's model is set in this project."
+    )
+    // Its effort is still at Default.
+    expect(answer(choose('build', { effort: 'low' }), set)).toMatchObject({
+      type: 'choose',
+      choice: { effort: 'low' }
+    })
+    const effortSet = {
+      ...on,
+      choosing: { ...choosing, review: role('reviewer', { effortSet: true }) }
+    }
+    expect(reason(choose('review', { effort: 'max' }), effortSet)).toBe(
+      "The Reviewer's effort is set in this project."
+    )
+    expect(answer(choose('review', { model: 'opus' }), effortSet)).toMatchObject({
+      type: 'choose'
+    })
+  })
+
+  it('refuses a step with no role on, as a start is', () => {
+    expect(reason(choose('after', { model: 'haiku' }), on)).toBe(
+      'This project has no role on at the after step.'
+    )
+  })
+
+  it('refuses once the agent at the step was started: before, or in this run', () => {
+    // The worker of `state` has a session.
+    expect(reason(choose('build', { model: 'sonnet' }), { choosing })).toBe(
+      'The Worker was already started. A choice counts only before its first start.'
+    )
+    // Stopped or gone, it was started all the same.
+    const stopped = worker({ session: { status: null } })
+    expect(
+      reason(choose('build', { effort: 'low' }), { choosing, agents: [taskmaster(), stopped] })
+    ).toBe('The Worker was already started. A choice counts only before its first start.')
+    // A start first, then a choice: refused. A choice first, then a start: both.
+    const start = request('start-step', 'before')
+    const after = choose('before', { model: 'sonnet' })
+    expect(
+      decideRequests(state({ ...on, events: [start, after] })).map((given) => given.type)
+    ).toEqual(['start', 'refuse'])
+    const first = choose('before', { model: 'sonnet' })
+    const then = request('start-step', 'before')
+    expect(
+      decideRequests(state({ ...on, events: [first, then] })).map((given) => given.type)
+    ).toEqual(['choose', 'start'])
+  })
+
+  it('refuses a line written by hand with no step, no model or effort, or one the command refuses', () => {
+    const shape = 'A choice names its step and a model, an effort or both.'
+    expect(reason(choose(undefined, { model: 'sonnet' }), on)).toBe(shape)
+    expect(reason(choose('build', {}), on)).toBe(shape)
+    expect(reason(choose('build', { model: 'Big Model' }), on)).toBe('Not a model: Big Model.')
+    expect(reason(choose('build', { effort: 'huge' }), on)).toBe('Not an effort level: huge.')
+  })
+
+  it('checks the rules in order', () => {
+    // A role that does not lead, before the option.
+    expect(reason(choose('build', { model: 'sonnet' }, 'worker-1'))).toBe(
+      'Only the role that leads the issue can make a request.'
+    )
+    // The option, before the model and the step.
+    expect(reason(choose('after', { model: 'Big Model' }), { agents: led })).toBe(
+      'This project does not let the Taskmaster choose models and effort.'
+    )
+    // The model, before the step's role.
+    expect(reason(choose('after', { model: 'Big Model' }), on)).toBe('Not a model: Big Model.')
+    // The project's setting, before the start.
+    const set = { choosing: { ...choosing, build: role('worker', { modelSet: true }) } }
+    expect(reason(choose('build', { model: 'sonnet' }), set)).toBe(
+      "The Worker's model is set in this project."
+    )
+  })
+
+  it("says what it kept, as the command prints it after 'Done: ', with the role's title", () => {
+    const source = 'taskmaster-1 request 2026-12-15T10:00:01.000Z'
+    const done = (choice: { model?: string; effort?: 'high' }) =>
+      requestDone(
+        { type: 'choose', source, step: 'build', role: 'worker', title: 'Worker', choice },
+        null
+      )
+    expect(done({ model: 'sonnet', effort: 'high' })).toEqual({
+      request: source,
+      step: 'build',
+      outcome: 'chose',
+      model: 'sonnet',
+      effort: 'high',
+      text: 'chose sonnet, high effort for the Worker.'
+    })
+    expect(done({ model: 'sonnet' }).text).toBe('chose sonnet for the Worker.')
+    expect(done({ effort: 'high' }).text).toBe('chose high effort for the Worker.')
   })
 })

@@ -1,14 +1,16 @@
 // A team's make-up: which roles take part, on which model and effort each, and which kind
 // of checkout (decision 23). The app writes this default one. The role that
-// leads the issue (#211) decides only which steps run (decision 35), so
-// carrying it out stays the same.
+// leads the issue (#211) decides which steps run (decision 35), and in a
+// project that lets it, the model and effort of a role left at Default
+// (#432), so carrying it out stays the same.
 
 import type { Effort } from '../../shared/effort'
+import type { ModelAndEffort } from '../../shared/models'
 import { roleSetting } from '../../shared/projects'
 import { roleIsOn, type SwitchFacts } from '../projects/roles'
 import { chooseEffort, chooseModel } from '../roles/model'
 import type { RoleFacts, Step } from '../roles/format'
-import type { Assignment } from './record'
+import type { AgentRecord, Assignment } from './record'
 
 /** What the team rule reads of a role in the library. */
 export type TeamCandidate = SwitchFacts & Pick<RoleFacts, 'model' | 'effort'>
@@ -27,26 +29,81 @@ export interface AssignmentInput {
   roleEfforts?: Readonly<Record<string, Effort>>
 }
 
+/** What the role that leads the issue chose for a role (#432), as an assignment keeps it. */
+export type LeadChoice = NonNullable<Assignment['roles'][number]['chosen']>
+
 /**
  * A role's assignment in a project: the project's setting for the role, then
- * the role file's, else null for your Claude Code default. The one place the
- * model and effort of a role are chosen, read without the prototype.
+ * what the role that leads the issue chose for it (#432), then the role
+ * file's, else null for your Claude Code default. The one place the model and
+ * effort of a role are chosen, read without the prototype.
  */
 export function roleAssignment(
   role: Pick<RoleFacts, 'name' | 'model' | 'effort'>,
-  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>
+  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>,
+  chosen: LeadChoice = {}
 ): Assignment['roles'][number] {
   return {
     role: role.name,
     model: chooseModel({
       project: roleSetting(settings.roleModels, role.name),
+      lead: chosen.model,
       roleFile: role.model
     }),
     effort: chooseEffort({
       project: roleSetting(settings.roleEfforts, role.name),
+      lead: chosen.effort,
       roleFile: role.effort
     })
   }
+}
+
+/**
+ * The assignment with a choice the role that leads the issue made for a role
+ * (#432): kept on the role's entry, over what it chose before for the same
+ * part, and the entry runs on it as `roleAssignment` gives. A role the
+ * assignment does not list yet, such as the role at before, which joins a
+ * team later, is added to it.
+ */
+export function withChoice(
+  assignment: Assignment,
+  role: Pick<RoleFacts, 'name' | 'model' | 'effort'>,
+  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>,
+  choice: LeadChoice
+): Assignment {
+  const listed = assignment.roles.some((entry) => entry.role === role.name)
+  const roles = listed ? assignment.roles : [...assignment.roles, roleAssignment(role, settings)]
+  return {
+    ...assignment,
+    roles: roles.map((entry) => {
+      if (entry.role !== role.name) return entry
+      const chosen = { ...entry.chosen, ...choice }
+      return { ...roleAssignment(role, settings, chosen), chosen }
+    })
+  }
+}
+
+/**
+ * The model and effort an agent of a team starts on: what its record gives
+ * it, except at the first start of an agent whose role the role that leads
+ * the issue chose for (#432). That one runs on `roleAssignment` with the
+ * choice, under the project's setting as it is now, so a setting made since
+ * the choice wins. Once started, an agent keeps what it ran on, also when it
+ * is started again. A librarian asked a question (#220) is at no step, and
+ * never gets a choice.
+ */
+export function startsOn(
+  agent: Pick<AgentRecord, 'role' | 'model' | 'effort' | 'sessionId' | 'question'>,
+  assignment: Pick<Assignment, 'roles'>,
+  role: Pick<RoleFacts, 'name' | 'model' | 'effort'>,
+  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>
+): ModelAndEffort {
+  const own = { model: agent.model, effort: agent.effort }
+  if (agent.sessionId !== null || agent.question !== undefined) return own
+  const chosen = assignment.roles.find((entry) => entry.role === agent.role)?.chosen
+  if (chosen === undefined) return own
+  const { model, effort } = roleAssignment(role, settings, chosen)
+  return { model, effort }
 }
 
 /**

@@ -2,6 +2,8 @@
 // command (#208) and the app's reader share these definitions, so a line a
 // command accepts is one the app reads.
 
+import type { Effort } from './effort'
+
 /** Events agents report with `hecaton-report`. */
 export const AGENT_EVENT_TYPES = [
   'implementing',
@@ -44,10 +46,16 @@ export const APP_EVENT_TYPES = [
 /**
  * What an agent asks the app with `hecaton-request` (#208): to start a step
  * of the issue's path, or to skip one, to answer another agent's question
- * (#209), or to ask a librarian a question (#220). A merge is never a
- * request.
+ * (#209), to ask a librarian a question (#220), or to choose the model and
+ * effort of the agent at a step (#432). A merge is never a request.
  */
-export const REQUEST_KINDS = ['start-step', 'skip-step', 'answer', 'ask-librarian'] as const
+export const REQUEST_KINDS = [
+  'start-step',
+  'skip-step',
+  'answer',
+  'ask-librarian',
+  'choose'
+] as const
 export type RequestKind = (typeof REQUEST_KINDS)[number]
 
 /** The most characters an answer may have (#209), and a question for a librarian (#220). */
@@ -146,7 +154,8 @@ export type Verdict = 'approve' | 'request-changes'
  * One agent's line in the log: a report, or a request (#208), which has the
  * type `request` and names what it asks for in `request` and `step`. An
  * answer (#209) names the agent it is for in `to`, and holds its `text`. A
- * question for a librarian (#220) holds its `text`.
+ * question for a librarian (#220) holds its `text`. A choice (#432) holds the
+ * `model`, the `effort` or both it chose for the agent at its `step`.
  */
 export interface AgentEventLine {
   time: string
@@ -162,6 +171,8 @@ export interface AgentEventLine {
   step?: RequestStep
   to?: string
   text?: string
+  model?: string
+  effort?: Effort
   token: string
 }
 

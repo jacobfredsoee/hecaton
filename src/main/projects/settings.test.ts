@@ -14,6 +14,7 @@ const DEFAULTS: ProjectSettings = {
   maxRounds: 3,
   roleModels: {},
   roleEfforts: {},
+  leadChoosesModels: false,
   rolesOn: {},
   roleSkills: {},
   gates: ALL_GATES_ON,
@@ -32,6 +33,15 @@ describe('checkSettings', () => {
     expect(checkSettings(DEFAULTS, privateFile)).toEqual({
       ok: true,
       settings: DEFAULTS,
+      warnings: {}
+    })
+  })
+
+  // #432: the taskmaster's choice of a model and effort for a role left at Default.
+  it('saves whether the taskmaster picks the model and effort of roles left at Default', () => {
+    expect(checkSettings({ ...DEFAULTS, leadChoosesModels: true }, privateFile)).toEqual({
+      ok: true,
+      settings: { ...DEFAULTS, leadChoosesModels: true },
       warnings: {}
     })
   })

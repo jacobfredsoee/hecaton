@@ -181,6 +181,7 @@ export function checkSettings(
       maxRounds: input.maxRounds,
       roleModels,
       roleEfforts,
+      leadChoosesModels: input.leadChoosesModels,
       rolesOn,
       roleSkills,
       gates: input.gates,

@@ -8,9 +8,11 @@ import {
   newTeamApprovers,
   roleAssignment,
   startingRoles,
+  startsOn,
   stepRole,
   teamApprovers,
-  teamRoles
+  teamRoles,
+  withChoice
 } from './assignment'
 
 type Role = RoleFacts & { source: RoleSource }
@@ -402,5 +404,109 @@ describe('roleAssignment', () => {
       model: null,
       effort: null
     })
+  })
+
+  // #432: what the role that leads the issue chose.
+  it("takes the lead's choice over the role file, and the project's setting over it", () => {
+    const chosen = { model: 'haiku', effort: 'high' } as const
+    expect(roleAssignment(worker, {}, chosen)).toEqual({
+      role: 'worker',
+      model: 'haiku',
+      effort: 'high'
+    })
+    expect(roleAssignment(worker, { roleModels: { worker: 'opus' } }, chosen)).toEqual({
+      role: 'worker',
+      model: 'opus',
+      effort: 'high'
+    })
+    // A part it did not choose comes from the role file.
+    expect(roleAssignment(worker, {}, { effort: 'max' })).toEqual({
+      role: 'worker',
+      model: 'sonnet',
+      effort: 'max'
+    })
+  })
+})
+
+// #432: a choice of the role that leads the issue, kept in the team's assignment.
+describe('withChoice', () => {
+  const team = {
+    roles: [
+      { role: 'taskmaster', model: null, effort: null },
+      { role: 'worker', model: 'opus', effort: null }
+    ],
+    checkout: 'worktree' as const
+  }
+
+  it("keeps it on the role's entry, which runs on it", () => {
+    expect(withChoice(team, role('worker'), {}, { model: 'sonnet', effort: 'high' })).toEqual({
+      roles: [
+        { role: 'taskmaster', model: null, effort: null },
+        {
+          role: 'worker',
+          model: 'sonnet',
+          effort: 'high',
+          chosen: { model: 'sonnet', effort: 'high' }
+        }
+      ],
+      checkout: 'worktree'
+    })
+  })
+
+  it('adds to what it chose before, a later choice of the same part winning', () => {
+    const once = withChoice(team, role('worker'), {}, { model: 'sonnet' })
+    const twice = withChoice(once, role('worker'), {}, { effort: 'low' })
+    expect(twice.roles[1]).toEqual({
+      role: 'worker',
+      model: 'sonnet',
+      effort: 'low',
+      chosen: { model: 'sonnet', effort: 'low' }
+    })
+    expect(withChoice(twice, role('worker'), {}, { model: 'haiku' }).roles[1]?.chosen).toEqual({
+      model: 'haiku',
+      effort: 'low'
+    })
+  })
+
+  it('adds a role the team does not list yet, such as the role at before', () => {
+    const planner = role('planner', { step: 'before', effort: 'max' })
+    expect(withChoice(team, planner, {}, { model: 'haiku' }).roles).toEqual([
+      ...team.roles,
+      { role: 'planner', model: 'haiku', effort: 'max', chosen: { model: 'haiku' } }
+    ])
+  })
+})
+
+// #432: an agent runs on the lead's choice from its first start, and keeps what it ran on.
+describe('startsOn', () => {
+  const chosen = {
+    roles: [
+      { role: 'worker', model: 'sonnet', effort: 'high' as const, chosen: { model: 'sonnet' } }
+    ]
+  }
+  const agent = {
+    role: 'worker',
+    model: null,
+    effort: null,
+    sessionId: null
+  }
+  const worker = role('worker', { effort: 'high' })
+
+  it("starts an agent never started on its role's choice", () => {
+    expect(startsOn(agent, chosen, worker, {})).toEqual({ model: 'sonnet', effort: 'high' })
+  })
+
+  it("lets the project's setting made since the choice win", () => {
+    expect(startsOn(agent, chosen, worker, { roleModels: { worker: 'opus' } })).toEqual({
+      model: 'opus',
+      effort: 'high'
+    })
+  })
+
+  it('keeps what its record gives with no choice, once started, and for a question', () => {
+    const own = { model: 'opus', effort: 'low' as const }
+    expect(startsOn({ ...agent, ...own }, { roles: [] }, worker, {})).toEqual(own)
+    expect(startsOn({ ...agent, ...own, sessionId: 's1' }, chosen, worker, {})).toEqual(own)
+    expect(startsOn({ ...agent, ...own, question: '001-x.md' }, chosen, worker, {})).toEqual(own)
   })
 })

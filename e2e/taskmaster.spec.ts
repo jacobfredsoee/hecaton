@@ -8,16 +8,20 @@
 // on, an approved and signed-off pull request is put to the taskmaster, which
 // skips the after step, and the pull request merges, or starts it, and the
 // librarian files. #326: a new project has the taskmaster on, so its team on
-// Start begins with it. The fake `claude` plays every role, and runs the real
-// request command from the taskmaster's brief; the fake `gh` is GitHub.
+// Start begins with it. #432: with the project's option on, the taskmaster
+// picks the model and effort of a role left at Default. The fake `claude`
+// plays every role, and runs the real request command from the taskmaster's
+// brief; the fake `gh` is GitHub.
 
 import { expect, test, type Page } from '@playwright/test'
-import type { FakeScenario } from '../test/helpers/fakes'
+import { flagValue, type FakeScenario } from '../test/helpers/fakes'
 import { github, merges, requests, script, SHA1, typedByRole, type Step } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
   item,
+  openSettings,
+  saveSettings,
   setup,
   switchRolesOn,
   teamBlock,
@@ -480,6 +484,75 @@ test('the taskmaster starts the after step: the librarian files, and the pull re
     await merge.click()
     await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
     expect(merges(scenario)).toHaveLength(1)
+    await app.close()
+  } finally {
+    cleanup()
+  }
+})
+
+test('the taskmaster picks the model and effort of the worker left at Default, and the worker starts on them (#432)', async () => {
+  test.setTimeout(60_000)
+  const { work, scenario, cleanup } = setup()
+  try {
+    const CHOOSE = ['choose', '--step', 'build', '--model', 'sonnet', '--effort', 'high']
+    script(scenario, [
+      {
+        role: 'taskmaster',
+        on: 'start',
+        reports: [],
+        requests: [CHOOSE, ['skip-step', '--step', 'before']]
+      },
+      { role: 'worker', on: 'start', reports: [['implementing']] }
+    ])
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    // The taskmaster on, and the option next to the roles' Model and Effort; the Worker at Default.
+    const settings = await openSettings(page)
+    await settings
+      .getByRole('group', { name: 'Roles' })
+      .getByRole('switch', { name: 'Taskmaster', exact: true })
+      .check()
+    const option = settings.getByLabel(
+      'The taskmaster picks the model and effort of roles left at Default'
+    )
+    await expect(option).not.toBeChecked()
+    await option.check()
+    await saveSettings(settings)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    await expect
+      .poll(() => printed(scenario), SLOW)
+      .toEqual([
+        {
+          args: CHOOSE,
+          status: 0,
+          stdout: 'Done: chose sonnet, high effort for the Worker.\n'
+        },
+        {
+          args: ['skip-step', '--step', 'before'],
+          status: 0,
+          stdout: 'Done: skipped the before step.\n'
+        }
+      ])
+
+    // The worker is started with what was chosen for it.
+    const workerStarts = () =>
+      scenario.starts().filter((args) => flagValue(args, '--name') === 'hecaton-work-3-worker')
+    await expect.poll(() => workerStarts().length, SLOW).toBe(1)
+    const [start] = workerStarts()
+    expect(flagValue(start, '--model')).toBe('sonnet')
+    expect(flagValue(start, '--effort')).toBe('high')
+
+    // Its row says what it runs on, and the timeline what was chosen and by whom.
+    const team = teamBlock(page, 3)
+    await expect(team.getByLabel('Model of Worker')).toContainText('sonnet, high effort', SLOW)
+    await team.getByRole('button', { name: /^Taskmaster/ }).click()
+    const timeline = teamStrip(page).getByRole('list', { name: 'Timeline' })
+    await expect(timeline).toContainText(
+      'Taskmaster asked to choose sonnet, high effort for the build step',
+      SLOW
+    )
+    await expect(timeline).toContainText('Done: chose sonnet, high effort for the Worker.')
     await app.close()
   } finally {
     cleanup()

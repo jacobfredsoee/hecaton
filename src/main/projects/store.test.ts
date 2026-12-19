@@ -82,6 +82,8 @@ describe('ProjectStore', () => {
       maxRounds: 3,
       roleModels: {},
       roleEfforts: {},
+      // The taskmaster picks no model or effort (#432).
+      leadChoosesModels: false,
       // Nothing saved per role: every built-in role is on by default (#195, #326).
       rolesOn: {},
       // No more skills for any role (#196).
@@ -272,6 +274,7 @@ describe('ProjectStore', () => {
     const { settings } = projects.project('old')
     expect(settings).toEqual({
       ...stored,
+      leadChoosesModels: false,
       rolesOn: {},
       roleSkills: {},
       gates: ALL_GATES_ON,
@@ -321,10 +324,33 @@ describe('ProjectStore', () => {
     expect(log).not.toHaveBeenCalled()
     expect(projects.project('old').settings).toEqual({
       ...stored,
+      leadChoosesModels: false,
       roleSkills: {},
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       wikiFolder: 'docs/wiki'
     })
+  })
+
+  it("loads a project saved before the taskmaster's choice of models with it off, without changing its file (#432)", async () => {
+    const text = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [
+        {
+          id: 'old',
+          name: 'old',
+          baseFolder: '/code/old',
+          settings: { roleModels: { worker: 'opus' } }
+        }
+      ]
+    })
+    writeFileSync(file, text)
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.project('old').settings.leadChoosesModels).toBe(false)
+    expect(projects.project('old').settings.roleModels).toEqual({ worker: 'opus' })
+    expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
   it('gives a project saved before the wiki folder the default, without changing its file (#214)', async () => {
@@ -589,6 +615,7 @@ describe('ProjectStore', () => {
       maxRounds: 3,
       roleModels: {},
       roleEfforts: {},
+      leadChoosesModels: true,
       rolesOn: { researcher: true },
       roleSkills: { worker: ['ui-components-preference'] },
       gates: { approved: true, checks: false, blockers: true, mainHealthy: true },
