@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
 import { firstTeam, REPORT } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, item, setup, teamBlock, teamStrip } from './pair-setup'
@@ -15,7 +14,7 @@ test('shows where a pair stands as its agents report, with the real report comma
     await pair.getByRole('button', { name: /^Worker/ }).click()
 
     // The worker reports as its brief says, with its token from the pair's record.
-    const { projectId, record, report } = firstTeam(userDataDir)
+    const { record, log, report } = firstTeam(userDataDir)
 
     const strip = teamStrip(page)
     await expect(strip).toContainText('#3: implementing')
@@ -47,12 +46,11 @@ test('shows where a pair stands as its agents report, with the real report comma
     )
 
     // A report with a wrong token is ignored, and the strip says so.
-    const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
     execFileSync(process.execPath, [
       REPORT,
       'implementing',
       '--log',
-      log,
+      log(),
       '--agent',
       'worker-1',
       '--role',

@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Hecaton
@@ -107,12 +107,12 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[pair-service-tests]]: how a test of `PairService` in `src/main/pairs/service.test.ts` starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.
 - [[skill-and-brief-tests]]: how a test reads a shipped skill with `shippedSkill` or cuts one step out of a brief with `stepOf`, what a shipped skill's test refuses, and the debt in both.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, and which spec covers what.
-- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `shownRules`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
+- [[end-to-end-helpers]]: the helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data, the paths of its log, pairs file and folder, and reports, `pullRequest`, `shownRules`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
 - [[end-to-end-terminal-helpers]]: how an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, and types `window.hecaton` with `HecatonApi`.
 - [[end-to-end-settings-helpers]]: the helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
 - [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
 - [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-- [[first-team]]: how an end-to-end spec reads the selected project's id and its first team's record from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
+- [[first-team]]: how an end-to-end spec reads the selected project's id, its first team's record and the paths of the team's event log, pairs file and folder from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.

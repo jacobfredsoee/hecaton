@@ -6,7 +6,6 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { firstTeam, script } from './fix-setup'
 import { ghIssue } from './fix-setup'
 import { launchApp } from './launch'
@@ -79,7 +78,7 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     await expect(running.getByRole('button', { name: 'Clarify' })).toHaveCount(0)
 
     // Its record: one role, no checkout, slot or branch. Its session, in the base folder.
-    const { projectId, record } = firstTeam(userDataDir)
+    const { projectId, pairsFile, record } = firstTeam(userDataDir)
     expect(record()).toMatchObject({
       issueKey: 'fredsoe-io/app#3',
       assignment: { roles: [{ role: 'planner' }], checkout: 'none' },
@@ -133,8 +132,7 @@ test('Clarify starts a planner alone on the issue, which asks you, updates the i
     await clarified.getByRole('button', { name: 'Start' }).click()
     await expect(teamBlock(page, 3).getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
     // The planner's team, then the worker's: two records, more than firstTeam reads.
-    const pairs = () =>
-      JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs
+    const pairs = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs
     expect(pairs().map((pair: { status: string }) => pair.status)).toEqual(['done', 'running'])
     await app.close()
   } finally {
