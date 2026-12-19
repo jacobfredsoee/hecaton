@@ -4,7 +4,7 @@ import type { AgentsView } from '../../shared/agents'
 import { agentEvent } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
-import { parseRoleFile, type RoleFile } from '../roles/format'
+import { roleFile } from '../../../test/helpers/roles'
 import type { LoadedRole } from '../roles/loader'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
@@ -154,13 +154,6 @@ function pairAgent(
     effort: null,
     ...change
   }
-}
-
-/** A role file's text, parsed: the tests' role files are always valid. */
-function roleFile(text: string, file: string): RoleFile {
-  const parsed = parseRoleFile(text, file)
-  if (!parsed.ok) throw new Error(parsed.error)
-  return parsed.role
 }
 
 describe('AgentService', () => {

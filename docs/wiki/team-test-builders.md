@@ -1,15 +1,15 @@
 ---
 title: Team test builders
-summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service, team source and role file of agents.test.ts, with their defaults.
-updated: 2026-12-18
+summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service and team source of agents.test.ts, with their defaults.
+updated: 2026-12-19
 ---
 
 ## What it does
 
 The tests of the main process build a team's data with builders: the agents
 pane's view of a team and a question in it, and a line of a team's log, in
-`test/helpers/`, and the service, a team's source and a role file in
-`agents.test.ts`, the one file that uses them. The builders of a
+`test/helpers/`, and the service and a team's source in `agents.test.ts`,
+the one file that uses them. The builders of a
 `PairService` test, a team in review, its checks and its pull request, are
 on [[pair-service-tests]]. Where a builder goes, how it takes its changes,
 and when a copy becomes an issue are on [[test-helpers]].
@@ -30,8 +30,8 @@ and when a copy becomes an issue are on [[test-helpers]].
   window's own copy of `pairView()` and `teamQuestion()` (see Known debt).
 - `src/main/sessions/agents.test.ts`: `setup(change)`, every `AgentService`
   of the file; `pairSource(change)`, every team's source for the agents pane
-  (a `PairAgentsSource`, [[agents-pane]]); and `roleFile(text, file)`, a
-  parsed role file ([[role-files]]).
+  (a `PairAgentsSource`, [[agents-pane]]). Its role files come from
+  `roleFile` in `test/helpers/roles.ts` ([[test-helpers]]).
 - `src/main/pairs/team.test.ts`: the fixtures at the top of the file, beside
   `worker()` and `reviewer()`: `head(change)`, a `PullRequestHead`;
   `lead(change)` and `planner(change)`, the `TeamAgentFacts` of those two
@@ -76,9 +76,9 @@ and when a copy becomes an issue are on [[test-helpers]].
   in", which only the environment test reads. A test passes what it needs
   in `change`, such as its own `project` lookup or `pairAgents`.
   `pairSource()` defaults to a running team `pair-1` on `o/app#3` with no
-  agents, events or merge. `roleFile(text, file)` returns a `RoleFile`, as
-  `roleFile(text)` in `bar-brief.test.ts` does; a test adds `source` and
-  `file` for a `LoadedRole`.
+  agents, events or merge. A test builds a role with `roleFile(text, file)`
+  from `test/helpers/roles.ts`, which returns a `RoleFile`, and adds
+  `source` and `file` for a `LoadedRole`.
 - A test that adds sessions before the service exists takes `runner` from
   `setup({ pairAgents: () => [source] })` and declares `source` below, as
   the gates (#89), emblems (#200) and taskmaster (#211) tests do: the
@@ -193,9 +193,6 @@ and when a copy becomes an issue are on [[test-helpers]].
   sources do not need the runner, so they could be declared first.
 - 2026-12-17 (#421): a team's agent in `agents.test.ts` is written out in
   five literals and two `agent()` builders; `pairAgent(change)` is #423.
-  `roleFile` is the third parse-and-unwrap of a role file, with
-  `bar-brief.test.ts` and `e2e/pair-setup.ts`; #422 moves it to
-  `test/helpers/roles.ts`.
 - 2026-12-17 (#434): the round-limit tests in `team.test.ts` still declare a
   local `const head = failing('bbb2222')`, which shadows the shared `head()`
   builder. It was there before #369 and is harmless.
