@@ -7,7 +7,7 @@
 // The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { firstTeam, requests, script } from './fix-setup'
 import { launchApp } from './launch'
@@ -33,8 +33,8 @@ test('a worker that answers is refused: only the role that leads the issue can, 
     await addProject(app, page, work)
 
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const team = teamBlock(page, 3)
-    await team.getByRole('button', { name: /^Worker/ }).click()
+    const pair = teamBlock(page, 3)
+    await pair.getByRole('button', { name: /^Worker/ }).click()
     const timeline = teamStrip(page).getByRole('list', { name: 'Timeline' })
     await expect(timeline).toContainText('Worker answered reviewer-1', SLOW)
     await expect(timeline).toContainText(`Refused: ${REFUSAL}`, SLOW)
@@ -54,10 +54,8 @@ test('a worker that answers is refused: only the role that leads the issue can, 
 
     // The worker was started with its team's messages folder in its brief,
     // made when the team started, readable by you only. Nothing was saved there.
-    const { projectId, record } = firstTeam(userDataDir)
-    const pairId = record().id as string
-    // The app names the data folder by its real path: /private/var for /var on macOS.
-    const messages = join(realpathSync(userDataDir), 'teams', projectId, pairId, 'messages')
+    const team = firstTeam(userDataDir)
+    const messages = join(team.folder(), 'messages')
     expect(scenario.briefs()['hecaton-work-3-worker']).toContain(
       `Your messages folder is \`${messages}\`.`
     )
@@ -65,7 +63,7 @@ test('a worker that answers is refused: only the role that leads the issue can, 
     expect(readdirSync(messages)).toEqual([])
 
     // The answer's text reached the app as written, in the team's log.
-    const log = readFileSync(join(userDataDir, 'events', projectId, `${pairId}.jsonl`), 'utf8')
+    const log = readFileSync(team.log(), 'utf8')
     const asked = log
       .split('\n')
       .filter(Boolean)

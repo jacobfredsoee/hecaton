@@ -8,7 +8,7 @@
 // The fake `gh` is GitHub.
 
 import { expect, test } from '@playwright/test'
-import { readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { firstTeam, github, requests, script, SHA1 } from './fix-setup'
@@ -117,9 +117,7 @@ test('the taskmaster asks a librarian, which answers it in a message file and is
     await expect(strip.getByRole('alert')).toHaveCount(0)
 
     // Its question is a message file, and its brief says to read it, read-only, for the issue.
-    const { projectId, record } = firstTeam(userDataDir)
-    const pairId = record().id as string
-    const messages = join(realpathSync(userDataDir), 'teams', projectId, pairId, 'messages')
+    const messages = join(firstTeam(userDataDir).folder(), 'messages')
     const question = readFileSync(join(messages, QUESTION_FILE), 'utf8')
     expect(question).toMatch(/^From: taskmaster-1 \(taskmaster\)\nTo: librarian-q1 \(librarian\)\n/)
     expect(question).not.toContain('Question:')

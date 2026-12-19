@@ -1,7 +1,7 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
-updated: 2026-12-17
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data, the paths of its log, pairs file and folder, and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -54,8 +54,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `requests`, which reads what each request printed, and `typedByRole`,
   which reads what the app typed into each role: they are on
   [[fake-agents]]. And `REPORT`, the built report command, and `firstTeam`,
-  which reads the selected project's id and its first team's record and
-  reports as one of its agents: they are on [[first-team]] (#356).
+  which reads the selected project's id and its first team's record, gives
+  the paths of its log, pairs file and folder, and reports as one of its
+  agents: they are on [[first-team]] (#356, #413).
 - `e2e/colours.ts`: the window's colours as tests read them: `variable`,
   which reads a colour variable from the root, and `computedColour(page,
   variable)`, which gives the colour a variable has on a probe `span`, as
@@ -115,8 +116,8 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `e2e/chat-name.spec.ts` reads the chat's name from the window and the
   app's data.
 - **A spec that acts as an agent of a team, or reads the app's data**, such
-  as the project's id or the team's record, does it with `firstTeam` and
-  declares no `REPORT` of its own ([[first-team]]).
+  as the project's id, the team's record or the path of its log, does it with
+  `firstTeam` and declares no `REPORT` of its own ([[first-team]]).
 - **A spec that takes a team to an open, green, mergeable pull request**
   gives the fake `gh` `mergeableRules(record().branch, HEAD, checks)` with
   `setRules`, and after them the rules it had, read with
@@ -279,8 +280,8 @@ helpers, which the unit tests use too, are in `test/helpers/`
   from `./fix-setup` in two lines, where `ghIssue` could join the existing
   import.
 - The copies of the fake agents' helpers in specs are on [[fake-agents]].
-- The paths of the data folder still built in specs (#413) are on
-  [[first-team]].
+- The paths of the data folder still built in specs, such as
+  `agents/<project-id>.json`, are on [[first-team]].
 - The debt of the settings helpers is on [[end-to-end-settings-helpers]].
 - 2026-12-17 (#418): the fake `gh` is still shown pull request #12 by hand,
   with a `pr list --head` rule eight times and a `pr view 12` rule five

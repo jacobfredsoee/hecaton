@@ -3,7 +3,7 @@
 // run set by the test (#88). The fake `claude` plays the agents from a script.
 
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { jsonLines, type FakeCall, type FakeRule, type FakeScenario } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
@@ -216,28 +216,37 @@ export function typedByRole(scenario: FakeScenario): [role: string, line: string
 
 /**
  * The selected project's first team, as the app keeps it in its data folder
- * (#356): the project's id, the team's record as it is when read, and the
- * real report command run as one of its agents. The record is read on each
- * call, so the project may have no team yet when this is called.
+ * (#356): the project's id, the path of the project's pairs file, the team's
+ * record as it is when read, the paths of its event log and of its folder,
+ * and the real report command run as one of its agents. The record is read on
+ * each call, so the project may have no team yet when this is called. The
+ * folder is under the data folder's real path, as the app names it
+ * (/private/var for /var on macOS); the log and the pairs file are under the
+ * path given.
  */
 export function firstTeam(userDataDir: string) {
   const projectId = JSON.parse(readFileSync(join(userDataDir, 'projects.json'), 'utf8'))
     .selectedProjectId as string
-  const record = () =>
-    JSON.parse(readFileSync(join(userDataDir, 'pairs', `${projectId}.json`), 'utf8')).pairs[0]
+  const pairsFile = join(userDataDir, 'pairs', `${projectId}.json`)
+  const record = () => JSON.parse(readFileSync(pairsFile, 'utf8')).pairs[0]
+  const log = () => join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
   return {
     projectId,
+    pairsFile,
     record,
+    /** The path of the team's event log. */
+    log,
+    /** The path of the team's folder, with its `status.json` and its `messages`. */
+    folder: () => join(realpathSync(userDataDir), 'teams', projectId, record().id),
     /** Runs the report command as this agent, with its role and token from the record. */
     report(agent: string, ...args: string[]): void {
       const { role, token } = record().agents.find(
         (candidate: { id: string }) => candidate.id === agent
       )
-      const log = join(userDataDir, 'events', projectId, `${record().id}.jsonl`)
       execFileSync(process.execPath, [
         REPORT,
         ...args,
-        ...['--log', log, '--agent', agent, '--role', role, '--token', token]
+        ...['--log', log(), '--agent', agent, '--role', role, '--token', token]
       ])
     }
   }

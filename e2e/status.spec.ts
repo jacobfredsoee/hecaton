@@ -38,7 +38,7 @@ test("the status command prints the team's agents, pull request, gates and event
 
     const team = firstTeam(userDataDir)
     const record = team.record()
-    const file = join(userDataDir, 'teams', team.projectId, record.id, 'status.json')
+    const file = join(team.folder(), 'status.json')
     /** What the command prints, as an agent runs it; what it says when it fails. */
     const status = (): string => {
       try {
