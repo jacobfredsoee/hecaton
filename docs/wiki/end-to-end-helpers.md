@@ -1,7 +1,7 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
-updated: 2026-12-17
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data and reports, `pullRequest`, `shownRules`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -38,9 +38,13 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `gh` shows it (#88). `pullRequest(branch, head)` is that pull request's
   object: open and mergeable on `head`, with every field of `PR_FIELDS` in
   `src/main/forge/gh.ts`. `mergeableRules(branch, head,
-  checks)` is the fake `gh`'s rules for a merge of it: `pr list --head`,
-  `pr view 12`, `pr checks 12` with these checks, a green latest run on
-  main and a `pr merge 12` that goes through. `merges(scenario)` reads every
+  checks)` is the fake `gh`'s rules for a merge of it: `shownRules` of it,
+  `pr checks 12` with these checks, a green latest run on main and a
+  `pr merge 12` that goes through. `shownRules(shown)` takes a pull request
+  object and gives the two rules by which the fake `gh` shows it, as the app
+  asks (`src/main/forge/gh.ts`): `pr list -R fredsoe-io/app --head <its
+  branch>` answering a list of it, and `pr view <its number> -R
+  fredsoe-io/app` answering it (#418). `merges(scenario)` reads every
   `gh pr merge` the fake received, in order (#358). `ghIssue(number, title,
   fields)` is an issue as `gh issue list --json` prints it, of type `GhIssue`,
   which lists the fields `issuesSchema` in `src/main/forge/gh.ts` reads, and
@@ -126,10 +130,13 @@ helpers, which the unit tests use too, are in `test/helpers/`
   the rules it had answer only what `mergeableRules` does not. `gates`
   reads the rules once, before it sets its pending and then its passed
   checks. A spec that only shows the pull request, or needs rules of its
-  own around it, writes its rules and calls `pullRequest` for the object:
-  `flow`, whose list is like `github`'s, `cleanup`, whose `run list` rule
-  changes mid-test and which shows a second pull request, #13, as a spread
-  of `pullRequest`, and `more-skills`, `recover`, `review` and `sign-off`.
+  own around it, spreads `shownRules(pullRequest(branch, head))` and writes
+  only its other rules (#418): `flow`, whose list is like `github`'s,
+  `cleanup`, whose `run list` rule changes mid-test and which shows a
+  second pull request, #13, with a second `shownRules` of a spread of
+  `pullRequest`, and `more-skills`, `recover`, `review` and `sign-off`. No
+  spec writes a `pr list --head` or a `pr view` rule by hand. The `pr list`
+  rules that remain answer `[]`, as a catch-all, and show no pull request.
   A spec reads the merges the app made with `merges(scenario)`.
 - **A spec that lists an issue in the fake `gh`** builds it with
   `ghIssue(number, title, fields)`, and its labels with `ghLabels(names)`.
@@ -169,10 +176,23 @@ helpers, which the unit tests use too, are in `test/helpers/`
   fourteen local finders of the three panes and about thirty inline ones
   four exports of `e2e/pair-setup.ts`, and #374, which made three
   copies of the colour probe one `computedColour`, and three copies of the
-  Appearance choices and two of `menuState` one each in `colours.ts`.
+  Appearance choices and two of `menuState` one each in `colours.ts`, and
+  #418, which made eight `pr list --head` rules and five `pr view 12` rules
+  one `shownRules`.
 
 ## Decisions
 
+- 2026-12-19 (#418): the fake `gh` shows a pull request through one
+  `shownRules(shown)` in `e2e/fix-setup.ts`, next to `pullRequest`, so a
+  change in how the app finds or reads a pull request is one change. It
+  takes no flag: `review`, `sign-off` and `more-skills` needed only the list
+  rule and now get both, and `cleanup` gets an unused `pr list --head other`
+  rule for #13. Both are harmless, and a variant would need a flag. The
+  `--head` rule always ends with the branch, as four of the eight copies
+  did, so it matches only the pair's own branch. In `github` the `pr view`
+  rule moved before the catch-all `pr list`; the two never match one call.
+  Ruled out: a flag for a list-only rule; and touching the catch-all
+  `pr list` rules answering `[]`, which show no pull request.
 - 2026-12-17 (#374): the colour probe is one `computedColour` in
   `e2e/colours.ts`, and `AppearanceChoice` is derived from the exported
   `APPEARANCE_CHOICES` tuple, so the list `menuState` walks and the type
@@ -277,16 +297,14 @@ helpers, which the unit tests use too, are in `test/helpers/`
   `2026-12-11T10:${number}:00Z` or a fixed time.
 - 2026-12-17 (#370): `e2e/clarify.spec.ts` and `e2e/flow.spec.ts` import
   from `./fix-setup` in two lines, where `ghIssue` could join the existing
-  import.
+  import. #418 grew the import of `flow.spec.ts` and left the second line.
 - The copies of the fake agents' helpers in specs are on [[fake-agents]].
 - The paths of the data folder still built in specs (#413) are on
   [[first-team]].
 - The debt of the settings helpers is on [[end-to-end-settings-helpers]].
-- 2026-12-17 (#418): the fake `gh` is still shown pull request #12 by hand,
-  with a `pr list --head` rule eight times and a `pr view 12` rule five
-  times, in `github` in `e2e/fix-setup.ts`, `mergeableRules` next to it,
-  and `flow`, `cleanup`, `recover`, `review`, `sign-off` and `more-skills`.
-  #418 makes them one `shownRules(shown)` next to `pullRequest`.
+- 2026-12-19 (#418): `fredsoe-io/app` is written out in `shownRules`,
+  `mergeableRules` and `github`, all in `e2e/fix-setup.ts` and all meaning
+  the fake repo. It was let go.
 - 2026-12-17 (#417): the green check
   `{ name: 'Checks', bucket: 'pass', state: 'SUCCESS' }` is written six
   times as an argument of `mergeableRules` (`activity`, `automerge` twice,
