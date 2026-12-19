@@ -9,7 +9,15 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
 import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
-import { firstTeam, merges, pullRequest, script, typedByRole, type Step } from './fix-setup'
+import {
+  firstTeam,
+  merges,
+  pullRequest,
+  script,
+  shownRules,
+  typedByRole,
+  type Step
+} from './fix-setup'
 import { ghIssue } from './fix-setup'
 import { launchApp, recordNotifications } from './launch'
 import {
@@ -108,15 +116,8 @@ function setup(appIssueBody = '') {
       stdout: JSON.stringify([ghIssue(3, 'Mirror figure', { body: appIssueBody })])
     },
     libIssues(libOpen),
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([shown])
-    },
+    ...shownRules(shown),
     { argsPrefix: ['pr', 'list'], stdout: '[]' },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(shown)
-    },
     {
       argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
       stdout: JSON.stringify([

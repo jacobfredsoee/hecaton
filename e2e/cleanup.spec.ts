@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FakeRule } from '../test/helpers/fakes'
 import { git } from '../test/helpers/git'
-import { pullRequest, REPORT } from './fix-setup'
+import { pullRequest, REPORT, shownRules } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, gate, issuesPane, item, setup, teamBlock, teamStrip } from './pair-setup'
 
@@ -61,18 +61,8 @@ test('cleans up after a merge, lists the pair as done, and marks a failing main 
     }
     const baseRules = scenario.rules('gh')
     const rules = (pipeline: FakeRule): FakeRule[] => [
-      {
-        argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', branch],
-        stdout: JSON.stringify([pullRequest(branch, head)])
-      },
-      {
-        argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(pullRequest(branch, head))
-      },
-      {
-        argsPrefix: ['pr', 'view', '13', '-R', 'fredsoe-io/app'],
-        stdout: JSON.stringify(other)
-      },
+      ...shownRules(pullRequest(branch, head)),
+      ...shownRules(other),
       {
         argsPrefix: ['pr', 'checks'],
         stdout: JSON.stringify([

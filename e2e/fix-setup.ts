@@ -85,6 +85,23 @@ export function pullRequest(branch: string, head: string) {
 }
 
 /**
+ * The two rules by which the fake `gh` shows a pull request, as the app asks
+ * for it: found by its branch in a list, and read by its number.
+ */
+export function shownRules(shown: ReturnType<typeof pullRequest>): FakeRule[] {
+  return [
+    {
+      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head', shown.headRefName],
+      stdout: JSON.stringify([shown])
+    },
+    {
+      argsPrefix: ['pr', 'view', String(shown.number), '-R', 'fredsoe-io/app'],
+      stdout: JSON.stringify(shown)
+    }
+  ]
+}
+
+/**
  * The fake `gh`'s rules for pull request #12 from `branch`, as a merge needs
  * them: open and mergeable on `head`, with these checks, a green latest run on
  * main, and a merge that goes through. A caller adds its other rules after
@@ -95,17 +112,9 @@ export function mergeableRules(
   head: string,
   checks: { name: string; bucket: string; state: string }[]
 ): FakeRule[] {
-  const shown = pullRequest(branch, head)
   const buckets = checks.map((check) => check.bucket)
   return [
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([shown])
-    },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(shown)
-    },
+    ...shownRules(pullRequest(branch, head)),
     {
       argsPrefix: ['pr', 'checks', '12'],
       stdout: JSON.stringify(checks.map((check) => ({ ...check, workflow: 'CI', link: '' }))),
@@ -134,15 +143,8 @@ export function github({ head, checks, main, conflicting = false }: GitHub): Fak
       argsPrefix: ['issue', 'list', '-R', 'fredsoe-io/app'],
       stdout: JSON.stringify([ghIssue(3, 'Mirror figure')])
     },
-    {
-      argsPrefix: ['pr', 'list', '-R', 'fredsoe-io/app', '--head'],
-      stdout: JSON.stringify([shown])
-    },
+    ...shownRules(shown),
     { argsPrefix: ['pr', 'list'], stdout: '[]' },
-    {
-      argsPrefix: ['pr', 'view', '12', '-R', 'fredsoe-io/app'],
-      stdout: JSON.stringify(shown)
-    },
     {
       argsPrefix: ['pr', 'checks', '12', '-R', 'fredsoe-io/app'],
       stdout: JSON.stringify([{ name: 'e2e', bucket: checks, state, workflow: 'CI', link: '' }]),
