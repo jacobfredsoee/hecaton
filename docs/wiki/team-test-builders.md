@@ -8,9 +8,8 @@ updated: 2026-12-19
 
 The tests of the main process build a team's data with builders: the agents
 pane's view of a team and a question in it, and a line of a team's log, in
-`test/helpers/`, and the service and a team's source in `agents.test.ts`,
-the one file that uses them: the service, a team's source and a team's
-agent. The builders of a
+`test/helpers/`, and the service, a team's source and a team's agent in
+`agents.test.ts`, the one file that uses them. The builders of a
 `PairService` test, a team in review, its checks and its pull request, are
 on [[pair-service-tests]]. Where a builder goes, how it takes its changes,
 and when a copy becomes an issue are on [[test-helpers]].
@@ -158,7 +157,8 @@ and when a copy becomes an issue are on [[test-helpers]].
   #39 and `effort` in #103 were) is added once and typed on
   `PairAgentsSource['agents'][number]`. Five seven-field literals and three
   `agent(id, sessionId)` builders now pass only what differs; the third
-  builder, in the team-order test, was not named in the issue but had the
+  builder, in the Restart test ("offers Restart on the agent of a running
+  team whose session is stopped"), was not named in the issue but had the
   same literal. The builders keep their role and step rules, which belong to
   the tests that use them. Ruled out: moving those rules into `pairAgent()`,
   which would have needed flags; and the talk records of `store.addTalk` in
@@ -211,8 +211,9 @@ and when a copy becomes an issue are on [[test-helpers]].
 - 2026-12-17 (#421): the gates (#89) and emblems (#200) tests in
   `agents.test.ts` use `source` in a closure above its `const` line. Their
   sources do not need the runner, so they could be declared first.
-- 2026-12-19 (#423): the two `agent(id, sessionId)` builders of the #200 and
-  #211-era tests in `agents.test.ts` are still the same four lines twice. Two
+- 2026-12-19 (#423): the two `agent(id, sessionId)` builders of the #200 emblems
+  test and the Restart test in `agents.test.ts` are still the same four
+  lines twice. Two
   copies are fine; a third earns a file-level builder.
 - 2026-12-17 (#434): the round-limit tests in `team.test.ts` still declare a
   local `const head = failing('bbb2222')`, which shadows the shared `head()`
