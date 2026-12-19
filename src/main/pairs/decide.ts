@@ -8,7 +8,7 @@
 // for a pair that waits for it.
 
 import { issueRef, parseIssueKey, STILL_OPEN_AFTER_MERGE_MS } from '../../shared/issues'
-import { isActive, joinAnd, type PairStatus } from '../../shared/pairs'
+import { isActive, joinAnd, statusRuns, type PairStatus } from '../../shared/pairs'
 
 export interface IssueFacts {
   /** The issue's open blockers, as issue keys. */
@@ -99,22 +99,17 @@ export type Action =
 /** What becomes of a queued pair whose turn it is. */
 export type QueueTurn = Extract<Action, { type: 'start-queued' | 'leave-queue' }>
 
-/**
- * The pairs that take a place under the cap. A merged pair keeps its place
- * until it is cleaned up, moments later, so the next one never takes a
- * checkout that is still being released.
- */
-const statusHoldsAPlace = (status: PairStatus): boolean =>
-  isActive({ status }) || status === 'merged'
 /** A pair with one of these works on its issue, so an issue it blocks can wait for it (#117). */
 const worksOn = (status: PairStatus): boolean => isActive({ status }) || status === 'queued'
 
 /**
- * Whether a pair takes a place under "Teams at once". A team that clarifies
- * its issue (#206) takes none: it has no checkout.
+ * Whether a pair takes a place under "Teams at once". A merged pair keeps its
+ * place until it is cleaned up, moments later, so the next one never takes a
+ * checkout that is still being released. A team that clarifies its issue
+ * (#206) takes none: it has no checkout.
  */
 function holdsAPlace(pair: Pick<PairFacts, 'status' | 'clarify'>): boolean {
-  return statusHoldsAPlace(pair.status) && pair.clarify !== true
+  return statusRuns(pair.status) && pair.clarify !== true
 }
 /**
  * How long after a merge its issue may take to close (#117). GitHub closes the

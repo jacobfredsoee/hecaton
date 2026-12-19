@@ -6,6 +6,7 @@ import {
   joinOr,
   placeInLine,
   startsAfter,
+  statusRuns,
   waitsForText,
   type PairStatus
 } from './pairs'
@@ -70,5 +71,19 @@ describe('isActive (#397)', () => {
     ['done', false]
   ])('%s: %s', (status, active) => {
     expect(isActive({ status })).toBe(active)
+  })
+})
+
+describe('statusRuns (#470)', () => {
+  it.each<[PairStatus, boolean]>([
+    ['starting', true],
+    ['running', true],
+    ['merged', true],
+    ['queued', false],
+    ['failed', false],
+    ['stopped', false],
+    ['done', false]
+  ])('%s: %s', (status, runs) => {
+    expect(statusRuns(status)).toBe(runs)
   })
 })

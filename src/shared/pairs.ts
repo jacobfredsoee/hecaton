@@ -19,6 +19,15 @@ export function isActive(pair: { status: PairStatus }): boolean {
   return pair.status === 'starting' || pair.status === 'running'
 }
 
+/**
+ * Whether a team with this status is not yet cleaned up: from its start until
+ * it is cleaned up after its merge, so a merged team still counts for the
+ * moments before its cleanup.
+ */
+export function statusRuns(status: PairStatus): boolean {
+  return isActive({ status }) || status === 'merged'
+}
+
 /** What became of pressing Restart on an agent whose session stopped or is gone. */
 export type RestartResult =
   { restarted: true; how: 'resumed' | 'started' } | { restarted: false; reason: string }

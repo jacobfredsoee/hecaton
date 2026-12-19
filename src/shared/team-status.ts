@@ -5,7 +5,7 @@
 // Electron.
 
 import { capitalized } from './agents'
-import type { GateName, PairStatus, TimelineEntry } from './pairs'
+import { statusRuns, type GateName, type PairStatus, type TimelineEntry } from './pairs'
 
 /**
  * The version of the status file's shape. A reader refuses any other. 2: the
@@ -163,15 +163,6 @@ export function parseTeamStatus(value: unknown): TeamStatus | null {
     orNull(value['hold'], isHold) &&
     listOf(value['events'], isEvent)
   return valid ? (value as unknown as TeamStatus) : null
-}
-
-/**
- * Whether a team with this status still runs, as its status file sees it:
- * from its start until it is cleaned up after its merge. Its file is kept up
- * to date meanwhile; once it has ended, the last one stays.
- */
-export function statusRuns(status: PairStatus): boolean {
-  return status === 'starting' || status === 'running' || status === 'merged'
 }
 
 /**
