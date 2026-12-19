@@ -1,6 +1,6 @@
 ---
 title: Team test builders
-summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service and team source of agents.test.ts, with their defaults.
+summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service, team source and team agent of agents.test.ts, with their defaults.
 updated: 2026-12-19
 ---
 
@@ -9,7 +9,8 @@ updated: 2026-12-19
 The tests of the main process build a team's data with builders: the agents
 pane's view of a team and a question in it, and a line of a team's log, in
 `test/helpers/`, and the service and a team's source in `agents.test.ts`,
-the one file that uses them. The builders of a
+the one file that uses them: the service, a team's source and a team's
+agent. The builders of a
 `PairService` test, a team in review, its checks and its pull request, are
 on [[pair-service-tests]]. Where a builder goes, how it takes its changes,
 and when a copy becomes an issue are on [[test-helpers]].
@@ -30,7 +31,8 @@ and when a copy becomes an issue are on [[test-helpers]].
   window's own copy of `pairView()` and `teamQuestion()` (see Known debt).
 - `src/main/sessions/agents.test.ts`: `setup(change)`, every `AgentService`
   of the file; `pairSource(change)`, every team's source for the agents pane
-  (a `PairAgentsSource`, [[agents-pane]]). Its role files come from
+  (a `PairAgentsSource`, [[agents-pane]]); and `pairAgent(change)`, every
+  agent of such a team (`PairAgentsSource['agents'][number]`). Its role files come from
   `roleFile` in `test/helpers/roles.ts` ([[test-helpers]]).
 - `src/main/pairs/team.test.ts`: the fixtures at the top of the file, beside
   `worker()` and `reviewer()`: `head(change)`, a `PullRequestHead`;
@@ -76,7 +78,13 @@ and when a copy becomes an issue are on [[test-helpers]].
   in", which only the environment test reads. A test passes what it needs
   in `change`, such as its own `project` lookup or `pairAgents`.
   `pairSource()` defaults to a running team `pair-1` on `o/app#3` with no
-  agents, events or merge. A test builds a role with `roleFile(text, file)`
+  agents, events or merge. `pairAgent()` defaults to the worker `worker-1`
+  on session `bbbbbbb1`, `startedAt: 1`, `step: 'build'`, `model: null` and
+  `effort: null`, and a test passes only what differs, such as
+  `pairAgent({ model: 'sonnet' })`. The `agent(id, sessionId)` builders of
+  three tests keep their own rules, the role from the id and the step from
+  the role, and build through `pairAgent({ id, role, sessionId, step })`.
+  A test builds a role with `roleFile(text, file)`
   from `test/helpers/roles.ts`, which returns a `RoleFile`, and adds
   `source` and `file` for a `LoadedRole`.
 - A test that adds sessions before the service exists takes `runner` from
@@ -144,6 +152,18 @@ and when a copy becomes an issue are on [[test-helpers]].
   assertion reads; and a `setup()` that returns the runner it was given,
   more code than its three callers need.
 
+- 2026-12-19 (#423): every agent of a team in `agents.test.ts` is built with
+  `pairAgent(change)`, beside `pairSource(change)` and kept in that file,
+  since only it uses it, so the next field of a team's agent (as `model` in
+  #39 and `effort` in #103 were) is added once and typed on
+  `PairAgentsSource['agents'][number]`. Five seven-field literals and three
+  `agent(id, sessionId)` builders now pass only what differs; the third
+  builder, in the team-order test, was not named in the issue but had the
+  same literal. The builders keep their role and step rules, which belong to
+  the tests that use them. Ruled out: moving those rules into `pairAgent()`,
+  which would have needed flags; and the talk records of `store.addTalk` in
+  the file, which look alike but are not a team's agents.
+
 - 2026-12-17 (#369): the pull request head, the lead, the planner, the
   after-step team and its signed-off log are declared once at the top of
   `team.test.ts`, so a new field of `PullRequestHead` or `TeamAgentFacts` is
@@ -191,8 +211,9 @@ and when a copy becomes an issue are on [[test-helpers]].
 - 2026-12-17 (#421): the gates (#89) and emblems (#200) tests in
   `agents.test.ts` use `source` in a closure above its `const` line. Their
   sources do not need the runner, so they could be declared first.
-- 2026-12-17 (#421): a team's agent in `agents.test.ts` is written out in
-  five literals and two `agent()` builders; `pairAgent(change)` is #423.
+- 2026-12-19 (#423): the two `agent(id, sessionId)` builders of the #200 and
+  #211-era tests in `agents.test.ts` are still the same four lines twice. Two
+  copies are fine; a third earns a file-level builder.
 - 2026-12-17 (#434): the round-limit tests in `team.test.ts` still declare a
   local `const head = failing('bbb2222')`, which shadows the shared `head()`
   builder. It was there before #369 and is harmless.

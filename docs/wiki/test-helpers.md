@@ -9,8 +9,8 @@ updated: 2026-12-19
 Tests build their data, and read the Markdown the app ships, with small
 helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. The builders of
-a team's data, the agents pane's view, a team's log and the service and team
-source of `agents.test.ts`, are on [[team-test-builders]].
+a team's data, the agents pane's view, a team's log and the service, team
+source and team agent of `agents.test.ts`, are on [[team-test-builders]].
 The builders at the top of `src/main/pairs/service.test.ts`, such as a team
 in review and green checks, are on [[pair-service-tests]]. How a test reads
 a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
@@ -80,8 +80,8 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
   test, in `src/renderer/`, cannot (see Gotchas).
 - A builder takes a `Partial` of its type, spread last over its defaults,
   whether it is in `test/helpers/`, as `rowPair()` and the builders in
-  `agents.ts` are, or stays in its test file, as `setup()` and `pairSource()`
-  in `agents.test.ts` do. Its defaults are one ordinary case. A test file
+  `agents.ts` are, or stays in its test file, as `setup()`, `pairSource()` and
+  `pairAgent()` in `agents.test.ts` do. Its defaults are one ordinary case. A test file
   whose tests pick the same fields again and again keeps a thin wrapper
   that sets only those, as the four files that use `agents.ts` do
   ([[team-test-builders]]). Other tests call the builder directly, as the
