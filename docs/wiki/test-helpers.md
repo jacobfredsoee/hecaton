@@ -1,7 +1,7 @@
 ---
 title: Test helpers
-summary: The helpers tests share in test/helpers/, the one build of the agent commands and the one reader of a parse result, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-17
+summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -9,8 +9,8 @@ updated: 2026-12-17
 Tests build their data, and read the Markdown the app ships, with small
 helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. The builders of
-a team's data, the agents pane's view, a team's log and the service, team
-source and role file of `agents.test.ts`, are on [[team-test-builders]].
+a team's data, the agents pane's view, a team's log and the service and team
+source of `agents.test.ts`, are on [[team-test-builders]].
 The builders at the top of `src/main/pairs/service.test.ts`, such as a team
 in review and green checks, are on [[pair-service-tests]]. How a test reads
 a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
@@ -51,6 +51,12 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
     agents pane's view of a team ([[team-test-builders]]).
   - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log
     ([[team-test-builders]]).
+  - `roles.ts`: `roleFile(text, file)`, a role file's text parsed
+    ([[role-files]]): it returns the `RoleFile` or throws the parser's
+    reason, since the role files the tests write and the app ships are always
+    valid. `agents.test.ts`, `bar-brief.test.ts` and `builtInSkills` in
+    `e2e/pair-setup.ts` use it. `format.test.ts` calls `parseRoleFile`
+    itself, because it tests the parser and its errors.
   - `cli.ts`: the agent commands ([[agent-commands]]) for the tests.
     `buildCommands()` builds them with Vite, as `vite.cli.config.mts` says,
     into a temporary folder and returns it (`path`, `cleanup()`), for the
@@ -128,6 +134,15 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 
 ## Decisions
 
+- 2026-12-19 (#422): a parsed role file is made in one place, `roleFile` in
+  `test/helpers/roles.ts`, so a change to what `parseRoleFile` returns is one
+  edit in the tests. It takes the file name as an argument, so
+  `bar-brief.test.ts`, which used to fix `role.md` inside its own copy,
+  passes `'role.md'` at each call. Ruled out: moving it into `cli.ts` beside
+  `parsed`, which reads the agent commands' `T | { error }` contract, not the
+  role parser's `{ ok }` one; and having `format.test.ts` use it, since that
+  test reads the error case.
+
 - 2026-12-17 (#378): the build of the agent commands for the tests, and the
   reading of a parser's result, are each in one place, `test/helpers/cli.ts`,
   so a change to how the commands are built or to the parse contract is one
@@ -170,6 +185,10 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 
 ## Known debt
 
+- 2026-12-19 (#484): in `src/main/roles/bar-brief.test.ts` the import of
+  `../../../test/helpers/roles` sits between the `./bar-brief` and
+  `./format` imports, not with the other imports from outside the folder.
+  Lint accepts it.
 - 2026-12-17 (#443): `buildCommands` in `test/helpers/cli.ts` makes its
   temporary folder before the build and returns it only after, so when the
   build throws, the test's `out` is never set and its `afterAll` leaves the
