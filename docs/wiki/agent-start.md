@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
 summary: How TeamAgentStarts writes a team agent's brief, starts its session and keeps it on the agent with its start time, and the one place to change each.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -46,8 +46,9 @@ started and saved with `launch`, as any team agent's
   - `writeAgentBrief(projectId, project, pairId, agentId, roleFile, values, wiki, signOff?)`
     renders the role's brief and writes it to the agent's brief file.
   - `launch(projectId, project, record, agent, roleFile, store, kickoff)`
-    starts a new conversation for an agent whose brief is written, saves it
-    with its start time, and returns the new session's id.
+    starts a new conversation for an agent whose brief is written, on the
+    model and effort of `startsOn` (#432), saves it with them and its start
+    time, and returns the new session's id.
   - `startSession(projectId, project, pairId, agent, roleFile, start)`
     calls `runner.start` and returns the new session's id. `start` is
     `{ kickoff }` for a new conversation or `{ resume }` for an old one.
@@ -101,8 +102,14 @@ librarian (#220), and the status command for a role whose brief uses
 saved while the session started is lost.
 
 **Start and save, once the brief is written.** `launch` takes the start
-time, starts the session with `startSession` and `{ kickoff }`, and
-saves it with `saveSession`. It takes the time after the brief is
+time, works out the model and effort with `startsOn` in
+`src/main/pairs/assignment.ts`, starts the session on them with
+`startSession` and `{ kickoff }`, and saves it with them with
+`saveSession`. `startsOn` gives the agent's own model and effort, except at
+the first start of an agent whose role the taskmaster chose for: then the
+choice under the project's setting as it is now ([[lead-choice]]). Since
+every new conversation goes through `launch`, that is the one place a
+choice is applied. It takes the time after the brief is
 written and before the session starts, not after: the rules that read
 `startedAt` count from it ([[team-agent-starts]]). `fromBrief`, `planner`
 and `questionLibrarian` end with it, and so every start of a new

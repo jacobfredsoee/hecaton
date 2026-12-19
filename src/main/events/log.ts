@@ -5,6 +5,7 @@
 import { open, stat } from 'node:fs/promises'
 import { watch, type FSWatcher } from 'node:fs'
 import { z } from 'zod'
+import { EFFORT_LEVELS } from '../../shared/effort'
 import {
   AGENT_EVENT_TYPES,
   APP_EVENT_TYPES,
@@ -78,6 +79,10 @@ const agentLineSchema = z.object({
   // An answer (#209): the agent it is for, and its text.
   to: z.string().optional(),
   text: z.string().optional(),
+  // A choice (#432). The app checks the model when it answers, as it checks
+  // an answer's text.
+  model: z.string().optional(),
+  effort: z.enum(EFFORT_LEVELS).optional(),
   token: z.string()
 })
 

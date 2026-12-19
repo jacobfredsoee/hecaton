@@ -33,6 +33,8 @@ interface Form {
   maxRounds: string
   roleModels: Record<string, string>
   roleEfforts: Record<string, Effort>
+  /** Whether the taskmaster picks the model and effort of roles left at Default (#432). */
+  leadChoosesModels: boolean
   /** What is saved per role, with your changes (#195). A role left out has the row's own value. */
   rolesOn: Record<string, boolean>
   /** More skills per role, comma-separated as typed (#196). */
@@ -73,6 +75,10 @@ const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] 
 const WIKI_FOLDER_HELP =
   'Where each repo keeps its wiki. The librarian writes here, and every agent reads it.'
 
+/** Under the taskmaster's choice of models and effort (#432). */
+const LEAD_CHOOSES_HELP =
+  'Only while the Taskmaster is on. A role with its model or effort set here keeps it.'
+
 /** Under Auto-merge by default when a new team's approval would be your click on Merge (#197). */
 const AUTO_MERGE_NOT_OFFERED =
   'Not offered: no role in this project gives approvals, so your click on Merge is the approval. Switch the Approved gate off to let pull requests merge by themselves.'
@@ -89,6 +95,7 @@ function toForm(settings: ProjectSettings): Form {
     maxRounds: String(settings.maxRounds),
     roleModels: { ...settings.roleModels },
     roleEfforts: { ...settings.roleEfforts },
+    leadChoosesModels: settings.leadChoosesModels,
     rolesOn: { ...settings.rolesOn },
     roleSkills: Object.fromEntries(
       Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
@@ -124,6 +131,7 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     maxRounds: Number(form.maxRounds),
     roleModels: form.roleModels,
     roleEfforts: form.roleEfforts,
+    leadChoosesModels: form.leadChoosesModels,
     rolesOn: Object.fromEntries(Object.entries(form.rolesOn).filter(([name]) => !locked.has(name))),
     roleSkills: Object.fromEntries(
       Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
@@ -402,6 +410,22 @@ export function SettingsDialog({
               aria-describedby="setting-rolesOn-message setting-roleModels-message setting-roleEfforts-message setting-roleSkills-message"
             >
               <legend>Roles</legend>
+              {field(
+                'leadChoosesModels',
+                'The taskmaster picks the model and effort of roles left at Default',
+                <>
+                  <input
+                    id="setting-leadChoosesModels"
+                    type="checkbox"
+                    checked={form.leadChoosesModels}
+                    aria-describedby="setting-leadChoosesModels-note"
+                    onChange={(event) => update('leadChoosesModels', event.target.checked)}
+                  />
+                  <p className="settings-field-note" id="setting-leadChoosesModels-note">
+                    {LEAD_CHOOSES_HELP}
+                  </p>
+                </>
+              )}
               {roles.map((role) => {
                 const on = shownOn(role, form)
                 const switchId = `setting-on-${role.name}`

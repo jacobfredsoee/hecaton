@@ -1,7 +1,7 @@
 ---
 title: The request command
 summary: How the taskmaster, or a question librarian, runs the request command, `hecaton-request`, its forms, what it checks before it writes, the request line, the app's two answer lines, what it prints and how long it waits.
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -9,14 +9,16 @@ updated: 2026-12-17
 The agent that leads a team, the role at step `lead` ([[taskmaster]]), asks
 the app for something with the request command (#208, decision 24, see
 [[decisions]]): to start or skip a step of the path, to give another agent
-its answer (#209), or to ask a librarian a question (#220). A question
+its answer (#209), to ask a librarian a question (#220), or to choose the
+model and effort of the agent at a step (#432). A question
 librarian uses it for its one answer. The command appends one request line
 to the team's event log ([[event-log]]), waits for the app's answer in the
 same log, and prints it.
 
 This page is the command. The rules by which the app accepts or refuses a
 request, and what it does with one, are on [[requests]]. The `answer` form
-is on [[answers]], and the `ask-librarian` form on [[asking-a-librarian]].
+is on [[answers]], the `ask-librarian` form on [[asking-a-librarian]], and
+the `choose` form on [[lead-choice]].
 Its opening, build and allow rule are shared with the other agent commands
 ([[agent-commands]]).
 
@@ -26,7 +28,8 @@ Its opening, build and allow rule are shared with the other agent commands
   `readStandardInput` and `readFrom`.
 - `src/cli/request-args.ts`: `REQUEST_USAGE` and `parseRequestArgs`, with
   `readFlags` from `src/cli/command.ts` ([[agent-commands]]) and
-  `checkIdentity` from `src/cli/report-args.ts` ([[report-command]]).
+  `checkIdentity` from `src/cli/report-args.ts` ([[report-command]]), and
+  `checkChoice` for a choice.
 - `src/cli/request-answer.ts`: `findAnswer`, `waitForAnswer`,
   `REQUEST_WAIT_MS` and `REQUEST_POLL_MS`.
 - `src/shared/events.ts`: `REQUEST_KINDS`, `REQUEST_STEPS`, `requestSource`
@@ -47,6 +50,9 @@ Its opening, build and allow rule are shared with the other agent commands
 hecaton-request start-step|skip-step --step before|build|review|after
 hecaton-request answer --to <agent id>        (the answer on standard input)
 hecaton-request ask-librarian                 (the question on standard input)
+hecaton-request choose --step before|build|review|after
+                --model <model> --effort low|medium|high|xhigh|max
+                                              (--model, --effort or both)
                 --log <path> --agent <id> --role <role> --token <token>
 ```
 
@@ -59,24 +65,32 @@ command filled in, and the session starts with its allow rule
 **What it checks.** The first mistake is printed with what to fix, and the
 command exits 2 and writes nothing ([[agent-commands]]):
 
-- the flags as the report command reads them, with `--step` and `--to`;
+- the flags as the report command reads them, with `--step`, `--to`,
+  `--model` and `--effort`;
 - one request of `REQUEST_KINDS`. `merge` is told "The app merges. A merge
   is never a request."; a second word after `answer` or `ask-librarian` is
   told to pass the text on standard input;
 - the four flags as the report command checks them;
-- for `start-step` and `skip-step`, `--step`, one of `before`, `build`,
-  `review` and `after`, and no `--to`;
+- `--model` and `--effort` only for `choose`: any other request is told
+  "`<request>` does not take --model.";
+- for `start-step`, `skip-step` and `choose`, `--step`, one of `before`,
+  `build`, `review` and `after`, and no `--to`;
+- for `choose`, `--model`, `--effort` or both: a model is an alias or a full
+  model name (`MODEL_NAME`), and an effort one of the levels
+  ([[lead-choice]]);
 - for `answer` and `ask-librarian`, the flags and the text by their own
   rules ([[answers]], [[asking-a-librarian]]).
 
-It has no flag for an issue, a model, an effort or a checkout: a request is
-for the issue whose log it is written to, and the app chooses the rest as
-for any start (decision 35). Then the log's folder must exist, as for a
-report.
+It has no flag for an issue or a checkout: a request is for the issue whose
+log it is written to, and the app chooses the checkout as for any start
+(decision 35). Only `choose` names a model or an effort, and the app
+refuses it unless the project lets the taskmaster choose. Then the log's
+folder must exist, as for a report.
 
 **What it writes.** One line, stamped now, with one append, as the report
 command writes a report. An answer holds `to` and `text` in place of `step`,
-and a question `text`:
+a question `text`, and a choice its `step` with the `model`, the `effort` or
+both:
 
 ```json
 {"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"start-step","step":"before","token":"..."}
@@ -89,10 +103,11 @@ request as `<agent> request <time>` (`requestSource`):
   `started`, the `agent` started when one was, and "started the before
   step."; a bring-back `brought-back`, the `agent` and "sent the issue back
   to the Planner."; a skip `skipped` and "skipped the before step.". An
-  answer's, `answered`, is on [[answers]], and a question's,
-  `asked-librarian`, on [[asking-a-librarian]].
+  answer's, `answered`, is on [[answers]], a question's, `asked-librarian`,
+  on [[asking-a-librarian]], and a choice's, `chose`, with its `model` and
+  `effort`, on [[lead-choice]].
 - `request-refused`, with the `reason` from the rules on [[requests]],
-  [[answers]] or [[asking-a-librarian]].
+  [[answers]], [[asking-a-librarian]] or [[lead-choice]].
 
 **What it prints.** Once its line is written, it reads the log from where
 the log ended before it, every 250 ms for up to 15 seconds, for the app's
@@ -105,7 +120,8 @@ answers it once it runs.
 
 **On the timeline** a start shows as "asked to start the before step", a
 skip as "asked to skip the before step", and the app's answer as the
-command printed it. An answer's and a question's words are on their pages.
+command printed it. An answer's, a question's and a choice's words are on
+their pages.
 
 ## Decisions
 

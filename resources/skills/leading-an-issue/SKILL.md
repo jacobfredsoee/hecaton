@@ -1,6 +1,6 @@
 ---
 name: leading-an-issue
-description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, later on whether it goes back to planning, such as when an agent of your team fails, what to do with a question an agent of your team asked, such as answering it or having it looked up, or whether what the issue taught is filed once its pull request is approved and signed off.
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, which model and effort the agents of your team run on where the project lets you choose, later on whether it goes back to planning, such as when an agent of your team fails, what to do with a question an agent of your team asked, such as answering it or having it looked up, or whether what the issue taught is filed once its pull request is approved and signed off.
 ---
 
 # Leading an issue
@@ -61,6 +61,24 @@ Planning costs the owner's time. It is there to catch an issue that drifted
 from what was decided, or was written too vaguely. Most issues go straight to
 the build. When you are torn between the two, ask yourself what the builder
 would have to guess: if the answer is nothing the owner cares about, build.
+
+## Models and effort
+
+Where the project lets you, you choose the model and the effort of an agent
+of your team whose role the project leaves at its default. A role whose
+model or effort the project sets keeps it. Choose the least that does the
+job well:
+
+- A small, clear change with a tight "done when", such as most `tech-debt`
+  issues, can run on a smaller model or at a lower effort.
+- A change across several modules, or one that needs design judgement,
+  keeps the default.
+- The agent that reviews is never set below the agent that builds: where
+  nothing else checks the work, as with no CI, its review is the safety net.
+- In doubt, leave the default.
+
+Choose before the agent's step starts. From its first start it keeps what
+it runs on.
 
 ## Going back later
 

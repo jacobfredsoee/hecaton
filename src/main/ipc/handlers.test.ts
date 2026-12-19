@@ -869,6 +869,7 @@ describe('settings requests', () => {
     maxRounds: 5,
     roleModels: { reviewer: 'opus' },
     roleEfforts: { worker: 'high' as const },
+    leadChoosesModels: true,
     rolesOn: { researcher: true },
     roleSkills: { worker: ['ui-components-preference'] },
     gates: { approved: true, checks: false, blockers: true, mainHealthy: false },
@@ -886,6 +887,16 @@ describe('settings requests', () => {
       ok: true,
       value: { settings, warnings: {}, roles: [], invalidRoles: [], newTeamApprovers: 0 }
     })
+  })
+
+  it("saves settings sent without the taskmaster's choice of models with it off (#432)", async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const without: Partial<typeof settings> = { ...settings }
+    delete without.leadChoosesModels
+    expect(
+      await request('projects.updateSettings', { id: 'app', settings: without })
+    ).toMatchObject({ ok: true, value: { saved: true, settings: { leadChoosesModels: false } } })
   })
 
   it('saves settings sent without a wiki folder, or with an empty one, with the default, and refuses one outside the repo (#214)', async () => {

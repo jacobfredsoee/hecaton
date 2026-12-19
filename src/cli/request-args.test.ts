@@ -59,10 +59,10 @@ describe('parseRequestArgs (#208)', () => {
 
   it('names the requests there are for an unknown one, or none', () => {
     expect(error(['start', '--step', 'before', ...ID])).toBe(
-      'Unknown request "start". Requests: start-step, skip-step, answer, ask-librarian.'
+      'Unknown request "start". Requests: start-step, skip-step, answer, ask-librarian, choose.'
     )
     expect(error(['--step', 'before', ...ID])).toBe(
-      'Give a request first. Requests: start-step, skip-step, answer, ask-librarian.'
+      'Give a request first. Requests: start-step, skip-step, answer, ask-librarian, choose.'
     )
     expect(error(['start-step', 'skip-step', '--step', 'before', ...ID])).toBe(
       'Give exactly one request, not "start-step" "skip-step".'
@@ -102,12 +102,75 @@ describe('parseRequestArgs (#208)', () => {
     )
   })
 
-  it('has no flag for an issue, a model, an effort or a checkout', () => {
-    for (const flag of ['--issue', '--model', '--effort', '--checkout', '--pr']) {
+  it('has no flag for an issue or a checkout, and only a choice takes a model or an effort', () => {
+    for (const flag of ['--issue', '--checkout', '--pr']) {
       expect(error(['start-step', '--step', 'build', flag, 'x', ...ID])).toBe(
         `Unknown flag ${flag}.`
       )
     }
+    expect(error(['start-step', '--step', 'build', '--model', 'sonnet', ...ID])).toBe(
+      'start-step does not take --model.'
+    )
+    expect(error(['skip-step', '--step', 'before', '--effort', 'low', ...ID])).toBe(
+      'skip-step does not take --effort.'
+    )
+    expect(
+      parseError(parseRequestArgs(['answer', '--to', 'worker-1', '--model', 'sonnet', ...ID]))
+    ).toBe('answer does not take --model.')
+    expect(error(['ask-librarian', '--effort', 'low', ...ID])).toBe(
+      'ask-librarian does not take --effort.'
+    )
+  })
+})
+
+describe('parseRequestArgs: choose (#432)', () => {
+  it('takes --step and a model, an effort or both, as a request line', () => {
+    expect(
+      ok(['choose', '--step', 'build', '--model', 'sonnet', '--effort', 'high', ...ID])
+    ).toEqual({
+      log: '/data/events/app/pair-1.jsonl',
+      line: {
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'choose',
+        step: 'build',
+        model: 'sonnet',
+        effort: 'high',
+        token: 'a1b2c3d4e5f6a7b8'
+      }
+    })
+    // A part not given is left out of the line.
+    expect(ok(['choose', '--step', 'review', '--effort=max', ...ID]).line).not.toHaveProperty(
+      'model'
+    )
+    expect(
+      ok(['choose', '--step', 'before', '--model', 'claude-haiku-5-5', ...ID]).line
+    ).not.toHaveProperty('effort')
+  })
+
+  it('needs a step, and a model, an effort or both', () => {
+    expect(error(['choose', '--model', 'sonnet', ...ID])).toBe(
+      '--step is required: before, build, review or after.'
+    )
+    expect(error(['choose', '--step', 'lead', '--model', 'sonnet', ...ID])).toBe(
+      '--step must be before, build, review or after, not "lead".'
+    )
+    expect(error(['choose', '--step', 'build', ...ID])).toBe(
+      'choose needs --model, --effort or both.'
+    )
+    expect(error(['choose', '--step', 'build', '--to', 'worker-1', '--model', 'x', ...ID])).toBe(
+      'choose does not take --to.'
+    )
+  })
+
+  it('takes a model name and one of the levels, and says what else to give', () => {
+    expect(error(['choose', '--step', 'build', '--model', 'Big Model', ...ID])).toBe(
+      '--model must be an alias such as sonnet, or a full model name such as claude-sonnet-5-5, not "Big Model".'
+    )
+    expect(error(['choose', '--step', 'build', '--effort', 'huge', ...ID])).toBe(
+      '--effort must be low, medium, high, xhigh or max, not "huge".'
+    )
   })
 })
 

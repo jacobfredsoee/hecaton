@@ -1040,6 +1040,43 @@ describe('describePair: requests (#208)', () => {
     expect(d.agents.find((agent) => agent.id === 'worker-1')?.label).toBe('waiting for reviewer')
     expect(d.phase).toBe('implementing')
   })
+
+  // #432: what the lead chose, for which step, and what the app kept for whom.
+  it("shows a choice of a model and effort and the app's answer, and the choice settles nothing", () => {
+    clock = 0
+    const lead: DescribeAgent = {
+      id: 'taskmaster-1',
+      role: 'taskmaster',
+      step: 'lead',
+      startedAt: STARTED,
+      session: idle
+    }
+    const events = [
+      report('taskmaster-1', 'request', {
+        request: 'choose',
+        step: 'build',
+        model: 'sonnet',
+        effort: 'high'
+      }),
+      app('request-done', {
+        request: 'r',
+        step: 'build',
+        outcome: 'chose',
+        model: 'sonnet',
+        effort: 'high',
+        text: 'chose sonnet, high effort for the Worker.'
+      }),
+      report('taskmaster-1', 'request', { request: 'choose', step: 'review', effort: 'max' })
+    ]
+    const d = describePair({ now: NOW, agents: [lead], events, maxRounds: 3 })
+    expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      ['taskmaster-1', 'asked to choose sonnet, high effort for the build step'],
+      [null, 'Done: chose sonnet, high effort for the Worker.'],
+      ['taskmaster-1', 'asked to choose max effort for the review step']
+    ])
+    // A choice is no decision about the before step: the team is still deciding.
+    expect(d.phase).toBe('deciding')
+  })
 })
 
 describe('describePair: answers (#209)', () => {

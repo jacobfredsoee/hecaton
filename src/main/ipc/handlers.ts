@@ -96,6 +96,8 @@ const settingsArg = z.strictObject({
   roleModels: z.record(z.string().max(64), z.string().max(100)).default({}),
   // The window offers only the levels (#103).
   roleEfforts: z.record(z.string().max(64), z.enum(EFFORT_LEVELS)).default({}),
+  // Settings sent without it leave models and effort to the settings (#432).
+  leadChoosesModels: z.boolean().default(false),
   rolesOn: z.record(z.string().max(64), z.boolean()).default({}),
   // Generous bounds: the check says what is wrong with a name, or with a 21st (#196).
   roleSkills: z.record(z.string().max(64), z.array(z.string().max(200)).max(200)).default({}),

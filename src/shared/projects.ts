@@ -119,6 +119,13 @@ export interface ProjectSettings {
    */
   roleEfforts: Record<string, Effort>
   /**
+   * Whether the role that leads an issue, the taskmaster, may choose the model
+   * and effort of the agents of its team whose role this project leaves at
+   * Default (#432). Off by default: the project's settings hold (decision 35).
+   * A role with its model or effort set keeps it.
+   */
+  leadChoosesModels: boolean
+  /**
    * Whether each role is on in this project, by role name (#195). A role left
    * out has its default (#326): every built-in role is on, every role of your
    * own is off. The role at build is always on, whatever is saved.

@@ -345,6 +345,36 @@ describe('parseEventLog: requests (#208)', () => {
     })
   })
 
+  // #432: a choice holds the model, the effort or both it chose for the agent at its step.
+  it('reads a choice with its step, model and effort, and counts an effort that is no level as a bad line', () => {
+    const choice = (effort: string) =>
+      line({
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'choose',
+        step: 'build',
+        model: 'sonnet',
+        effort,
+        token: 't4skm4stert0ken0'
+      })
+    const { events, badLines } = parseEventLog([choice('high'), choice('huge')].join('\n'), team)
+    expect(events).toMatchObject([
+      {
+        kind: 'agent',
+        line: {
+          type: 'request',
+          request: 'choose',
+          step: 'build',
+          model: 'sonnet',
+          effort: 'high'
+        },
+        rejected: null
+      }
+    ])
+    expect(badLines).toBe(1)
+  })
+
   it("reads the app's two answers, and counts a request for something else as a bad line", () => {
     const text = [
       line({ by: 'app', type: 'request-done', request: 'taskmaster-1 request t', text: 'x' }),

@@ -1,7 +1,7 @@
 ---
 title: Skills
 summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -111,8 +111,17 @@ What the app needs of a role is in its brief.
   too vague to tell what the problem is; not when only the how is missing.
   A small gap with one obvious answer goes to the build, with the assumption
   in one comment that starts with "Assumption:". An issue labelled
-  `needs:jacob` is always planned first, and planning is rare. Three parts
-  apply the rule later:
+  `needs:jacob` is always planned first, and planning is rare. Four parts
+  follow:
+  - "Models and effort" (#432): where the project lets it, choose the model
+    and effort of an agent of the team whose role the project leaves at
+    its default, the least that does the job well. A small, clear change
+    with a tight "done when", such as most `tech-debt` issues, can run on a
+    smaller model or a lower effort; a change across several modules, or
+    one that needs design judgement, keeps the default. The agent that
+    reviews is never set below the agent that builds: where nothing else
+    checks the work, as with no CI, its review is the safety net. In doubt, leave the default. Choose before
+    the agent's step starts ([[lead-choice]]).
   - "Going back later" (#212): until the merge it can send an issue back to
     planning. When an agent fails, read its reason first: plan when it is
     about what the issue asks; for anything else, such as a broken tool, a

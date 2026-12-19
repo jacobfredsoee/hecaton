@@ -32,6 +32,7 @@ import {
   type TimelineEntry
 } from '../../shared/pairs'
 import { requestAnswerText, type AppEventLine } from '../../shared/events'
+import { choiceText } from '../../shared/models'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { nextBeforeStep, type BeforeStep } from './lead'
@@ -531,6 +532,10 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       if (line.request === 'answer') return `answered ${line.to}`
       // A question for a librarian (#220): its text is in its file too.
       if (line.request === 'ask-librarian') return 'asked a librarian a question'
+      // A choice (#432): what it chose, and for which step.
+      if (line.request === 'choose') {
+        return `asked to choose ${choiceText(line)} for the ${line.step} step`
+      }
       return `asked to ${line.request === 'skip-step' ? 'skip' : 'start'} the ${line.step} step`
   }
 }

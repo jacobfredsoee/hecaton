@@ -1,7 +1,7 @@
 ---
 title: Brief values
 summary: The values the app fills into a brief: those of each built-in role, the sentences that stand in for a condition, the team's messages folder, request command and status command, and the three of your own roles.
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -16,7 +16,7 @@ missing, and the agent cannot start.
 - `src/main/roles/builtin.ts`: the values of each step, `workerValues`,
   `reviewerValues`, `librarianValues`, `plannerValues` and `leadValues`,
   and the sentences: `WHO_REVIEWS`, `roundLimitSentence`,
-  `whoAnswersSentence` and `answersSentence`.
+  `whoAnswersSentence`, `answersSentence` and `choosingSentence`.
 - `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`: `fromBrief` and
   `planner` build the values from the team's record
   ([[team-brief-values]]); `teamValues` adds `{{status}}`.
@@ -47,6 +47,7 @@ missing, and the agent cannot start.
 | `{{answers}}` | Librarian | Where the answers to those questions are (below) |
 | `{{folder}}` | Planner | The repo's own folder, which it reads only |
 | `{{request}}` | Taskmaster | The request command line (below) |
+| `{{choosing}}` | Taskmaster | Whether it chooses models and effort (below) |
 | `{{status}}` | Every team agent | The status command line (below) |
 
 The planner (#205) has no checkout, branch, pull request or rounds. Nor has
@@ -77,6 +78,13 @@ team and its roles' facts, never from a name:
   except a question it asked a librarian, whose answer is in a later file
   with the question on its `Question:` line (#220); else "The human answered
   them in the agents' terminals, so the log holds only the questions."
+- `{{choosing}}` (#432), the taskmaster's, from the project's
+  `leadChoosesModels` when its brief is written: with it on, that it may
+  choose the model and effort of the agent at a step whose role the project
+  leaves at Default, the way its skill says, before its request of step 3,
+  with the `choose` command line built from `{{request}}`; else "This
+  project's settings choose the model and effort of every agent of your
+  team." `leadValues` takes the setting as `chooses` ([[lead-choice]]).
 
 **The team's folder and commands.**
 
@@ -108,8 +116,8 @@ three, and the role's `{{title}}` and `{{description}}` ([[briefs]]).
 
 - 2026-12-15 (#198): a brief has placeholders and no conditions, so what
   differs from team to team, such as who reviews, is one more value: a
-  sentence worked out from the team's roles, not from a name. #207, #213 and
-  #219 added theirs the same way. Ruled out: conditions in a role file,
+  sentence worked out from the team's roles, not from a name. #207, #213,
+  #219 and #432 added theirs the same way. Ruled out: conditions in a role file,
   which its format does not have.
 
 ## Gotchas

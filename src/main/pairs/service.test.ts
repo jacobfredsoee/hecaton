@@ -122,6 +122,7 @@ beforeEach(async () => {
     maxRounds: 3,
     roleModels: {},
     roleEfforts: {},
+    leadChoosesModels: false,
     rolesOn: { ...WORKER_AND_REVIEWER },
     roleSkills: {},
     gates: { ...ALL_GATES_ON },
@@ -4392,5 +4393,173 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
       await service.reconcile('p')
       expect((await record())?.attention).toBeNull()
     })
+  })
+})
+
+describe("PairService: the taskmaster's choice of a model and effort (#432)", () => {
+  const REQUEST = '/code/hecaton/out/cli/request.cjs'
+
+  beforeEach(() => {
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, taskmaster: true, planner: true }
+    settings.leadChoosesModels = true
+  })
+
+  const record = async () => (await service.records('p'))[0]
+  const agentOf = async (agentId: string) =>
+    (await record())?.agents.find((agent) => agent.id === agentId)
+  /** The app's answers to the team's requests, as the request command reads them. */
+  const answers = async () =>
+    (await events('pair-1'))
+      .filter((event) => event.kind === 'app' && event.line.type.startsWith('request-'))
+      .map((event) => event.line as Record<string, unknown>)
+  const choose = (step: string, choice: { model?: string; effort?: string }) =>
+    report('taskmaster-1', 'request', { request: 'choose', step, ...choice })
+  const skipBefore = () =>
+    report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+  /** What the session of this name was started with, the last time. */
+  const startOf = (name: string) => runner.started.filter((start) => start.name === name).at(-1)
+
+  it('starts the worker on what the taskmaster chose for it, and keeps the choice in the assignment', async () => {
+    await service.start('p', 'o/app#3')
+    await choose('build', { model: 'sonnet', effort: 'high' })
+    await skipBefore()
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      {
+        type: 'request-done',
+        request: expect.stringMatching(/^taskmaster-1 request /),
+        step: 'build',
+        outcome: 'chose',
+        model: 'sonnet',
+        effort: 'high',
+        text: 'chose sonnet, high effort for the Worker.'
+      },
+      { type: 'request-done', step: 'before', outcome: 'skipped' }
+    ])
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-worker')).toMatchObject({ model: 'sonnet', effort: 'high' })
+    expect(await agentOf('worker-1')).toMatchObject({ model: 'sonnet', effort: 'high' })
+    expect((await record())?.assignment.roles).toEqual([
+      { role: 'taskmaster', model: null, effort: null },
+      {
+        role: 'worker',
+        model: 'sonnet',
+        effort: 'high',
+        chosen: { model: 'sonnet', effort: 'high' }
+      },
+      { role: 'reviewer', model: null, effort: null }
+    ])
+  })
+
+  it('starts the reviewer on its choice once the pull request is reported, and the worker it chose nothing for on the defaults', async () => {
+    await service.start('p', 'o/app#3')
+    await choose('review', { effort: 'max' })
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-worker')).not.toHaveProperty('model')
+    expect(startOf('hecaton-p-3-worker')).not.toHaveProperty('effort')
+    openPullRequest((await record())?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-reviewer')).toMatchObject({ effort: 'max' })
+    expect(startOf('hecaton-p-3-reviewer')).not.toHaveProperty('model')
+  })
+
+  it('starts the planner the team adds at the before step on its choice', async () => {
+    await service.start('p', 'o/app#3')
+    await choose('before', { model: 'haiku' })
+    await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { outcome: 'chose', step: 'before', text: 'chose haiku for the Planner.' },
+      { outcome: 'started', step: 'before', agent: 'planner-1' }
+    ])
+    expect(startOf('hecaton-p-3-planner')).toMatchObject({ model: 'haiku' })
+    expect(await agentOf('planner-1')).toMatchObject({ model: 'haiku', effort: null })
+  })
+
+  it('refuses every choice with the option off, and the worker runs on the defaults', async () => {
+    settings.leadChoosesModels = false
+    await service.start('p', 'o/app#3')
+    await choose('build', { model: 'sonnet' })
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      {
+        type: 'request-refused',
+        reason: 'This project does not let the Taskmaster choose models and effort.'
+      },
+      { type: 'request-done', outcome: 'skipped' }
+    ])
+    expect(startOf('hecaton-p-3-worker')).not.toHaveProperty('model')
+    expect((await record())?.assignment.roles[1]).not.toHaveProperty('chosen')
+  })
+
+  it("refuses what the project sets for the role, and the worker keeps the project's setting", async () => {
+    settings.roleModels = { worker: 'opus' }
+    await service.start('p', 'o/app#3')
+    await choose('build', { model: 'sonnet' })
+    await choose('build', { effort: 'low' })
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-refused', reason: "The Worker's model is set in this project." },
+      { type: 'request-done', outcome: 'chose', text: 'chose low effort for the Worker.' },
+      { type: 'request-done', outcome: 'skipped' }
+    ])
+    expect(startOf('hecaton-p-3-worker')).toMatchObject({ model: 'opus', effort: 'low' })
+  })
+
+  it("lets the project's setting made after a choice win when the agent starts", async () => {
+    await service.start('p', 'o/app#3')
+    await choose('build', { model: 'sonnet', effort: 'high' })
+    await service.reconcile('p')
+    settings.roleModels = { worker: 'opus' }
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-worker')).toMatchObject({ model: 'opus', effort: 'high' })
+    expect(await agentOf('worker-1')).toMatchObject({ model: 'opus', effort: 'high' })
+  })
+
+  it('refuses a choice once the agent at the step was started, and a restarted agent keeps what it ran on', async () => {
+    await service.start('p', 'o/app#3')
+    await choose('build', { model: 'sonnet', effort: 'high' })
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    await choose('build', { model: 'haiku' })
+    await service.reconcile('p')
+    expect((await answers()).at(-1)).toMatchObject({
+      type: 'request-refused',
+      reason: 'The Worker was already started. A choice counts only before its first start.'
+    })
+
+    // Removed, it starts again on what it ran on, even with a setting made since.
+    settings.roleModels = { worker: 'opus' }
+    await runner.remove((await agentOf('worker-1'))?.sessionId ?? '')
+    expect(await service.restart('p', 'pair-1', 'worker-1')).toMatchObject({ how: 'started' })
+    expect(runner.started.filter((start) => start.name === 'hecaton-p-3-worker')).toHaveLength(2)
+    expect(startOf('hecaton-p-3-worker')).toMatchObject({ model: 'sonnet', effort: 'high' })
+  })
+
+  it("gives the taskmaster's brief the choose request only with the option on", async () => {
+    await service.start('p', 'o/app#3')
+    const on = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
+    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
+    expect(on).toContain(`node ${REQUEST} ${flags} choose --step <before|build|review|after>`)
+
+    await service.stop('p', 'pair-1')
+    settings.leadChoosesModels = false
+    await service.start('p', 'o/app#3')
+    const team = (await service.records('p')).find((pair) => pair.status === 'running')
+    const off = readFileSync(paths.briefFile('p', team?.id ?? '', 'taskmaster-1'), 'utf8')
+    expect(off).not.toContain(' choose --step')
+    expect(off).toContain(
+      "This project's settings choose the model and effort of every agent of your team."
+    )
   })
 })

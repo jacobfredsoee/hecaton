@@ -1,7 +1,7 @@
 ---
 title: Which start does what
-summary: Which method of PairService, and which of TeamAgentStarts, starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model; how a failed start is tried again; and which rules read when an agent was started.
-updated: 2026-12-18
+summary: Which method of PairService, and which of TeamAgentStarts, starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model; that a step's start reads the team's record again first; how a failed start is tried again; and which rules read when an agent was started.
+updated: 2026-12-19
 ---
 
 ## What it does
@@ -78,6 +78,13 @@ id, and its `role` next to `undecided` (#219), and sends the change notice.
 It skips an agent that is gone or already has a session, and a team with no
 branch or slot. A role that is not loaded, or a refusal from
 `fromBrief`, is thrown.
+
+**The record read again.** `startStepAgents` reads each agent's record from
+the store before its start, and `carryOutRequest` and `startPlanning` read
+it before theirs (`store.get(record.id) ?? record`). So a start sees what
+was saved earlier in the same run, such as a choice of the taskmaster's
+kept in the assignment (#432), and `launch` starts the agent on it
+([[lead-choice]], [[agent-start]]).
 
 **A failed start is tried again after a minute.** `advance` runs each step's
 start, and a planning round's, through `retryStart`, keyed by `<pair> build`,

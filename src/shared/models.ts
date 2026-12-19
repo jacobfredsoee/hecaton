@@ -77,3 +77,13 @@ export function pendingLine(asked: ModelAndEffort, change: ModelAndEffort): stri
   }
   return `Restarts on ${parts.join(', ')} when idle`
 }
+
+/**
+ * A model and an effort chosen for an agent, as a line says them (#432):
+ * "sonnet, high effort", "sonnet" or "high effort". A part not chosen is not
+ * named.
+ */
+export function choiceText(choice: { model?: string | null; effort?: Effort | null }): string {
+  const parts = [choice.model, choice.effort ? `${choice.effort} effort` : null]
+  return parts.filter((part): part is string => typeof part === 'string' && part !== '').join(', ')
+}

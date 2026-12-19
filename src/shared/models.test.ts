@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isEffort } from './effort'
-import { modelLine, pendingLine } from './models'
+import { choiceText, modelLine, pendingLine } from './models'
 
 const opus = { id: 'claude-opus-5-5', displayName: 'Opus 5.5' }
 const sonnet = { id: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5' }
@@ -80,5 +80,15 @@ describe('effort levels', () => {
       expect(isEffort(level)).toBe(true)
     }
     for (const level of ['', 'High', 'huge', 'auto', ' high']) expect(isEffort(level)).toBe(false)
+  })
+})
+
+// #432: what the lead chose for an agent, as its request and the app's answer say it.
+describe('choiceText', () => {
+  it('names the model and the effort chosen, and leaves out a part not chosen', () => {
+    expect(choiceText({ model: 'sonnet', effort: 'high' })).toBe('sonnet, high effort')
+    expect(choiceText({ model: 'claude-haiku-5-5' })).toBe('claude-haiku-5-5')
+    expect(choiceText({ effort: 'low' })).toBe('low effort')
+    expect(choiceText({ model: null, effort: 'max' })).toBe('max effort')
   })
 })

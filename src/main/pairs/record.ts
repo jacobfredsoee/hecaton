@@ -44,7 +44,16 @@ const assignmentSchema = z.object({
     z.object({
       role: z.string(),
       model: z.string().nullable(),
-      effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+      effort: z.enum(EFFORT_LEVELS).nullable().default(null),
+      /**
+       * What the role that leads the issue chose for this role (#432), for a
+       * model or an effort the project left at Default. It counts from the
+       * first start of the role's agent at its step, under the project's
+       * setting as it is then. Left out when it chose nothing.
+       */
+      chosen: z
+        .object({ model: z.string().optional(), effort: z.enum(EFFORT_LEVELS).optional() })
+        .optional()
     })
   ),
   /**
