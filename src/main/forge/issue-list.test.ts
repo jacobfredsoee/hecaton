@@ -8,6 +8,7 @@ import {
   externalBlockers,
   groupIssues,
   IssueListService,
+  type IssueListProject,
   type PairOfIssue,
   type RepoIssues
 } from './issue-list'
@@ -19,7 +20,8 @@ function issue(number: number, updatedAt: string, labels: string[] = []): ForgeI
     body: '',
     labels,
     url: `https://github.com/o/app/issues/${number}`,
-    updatedAt
+    updatedAt,
+    author: 'jacob'
   }
 }
 
@@ -35,6 +37,7 @@ function pairOf(number: number, fields: Partial<PairOfIssue> = {}): PairOfIssue 
     queuedAt: null,
     waitsFor: null,
     clarify: false,
+    autoQueued: false,
     ...fields
   }
 }
@@ -127,6 +130,35 @@ describe('groupIssues', () => {
     // One that left the queue is back in its group, with no place.
     expect(ready.map((row) => [row.key, row.pair?.status, row.pair?.place])).toEqual([
       ['o/app#3', 'failed', null]
+    ])
+  })
+
+  it('gives each row its author, and says on a queued row whether auto queue queued it (#430)', () => {
+    const { queued, ready } = groupIssues(
+      [
+        {
+          repo: app,
+          issues: [
+            issue(1, '2026-12-01T00:00:00Z'),
+            { ...issue(2, '2026-12-02T00:00:00Z'), author: 'stranger' },
+            issue(3, '2026-12-03T00:00:00Z')
+          ],
+          pullRequests: []
+        }
+      ],
+      [],
+      new Map(),
+      [
+        pairOf(1, { status: 'queued', place: 1, autoQueued: true }),
+        pairOf(3, { status: 'queued', place: 2 })
+      ]
+    )
+    expect(queued.map((row) => [row.key, row.author, row.pair?.autoQueued])).toEqual([
+      ['o/app#1', 'jacob', true],
+      ['o/app#3', 'jacob', false]
+    ])
+    expect(ready.map((row) => [row.key, row.author, row.pair])).toEqual([
+      ['o/app#2', 'stranger', null]
     ])
   })
 
@@ -352,6 +384,38 @@ describe('IssueListService', () => {
 
     const groups = service.groups('p')
     expect(groups.ready.map((row) => row.key)).toEqual(['o/app#2', 'o/app#3'])
+  })
+
+  it("says whether the project's auto queue is on, for the switch on the list (#430)", async () => {
+    const project: IssueListProject = { repos: [repo('app')], hiddenLabels: [] }
+    const service = new IssueListService({
+      forge: new FakeForge(),
+      project: () => project,
+      onChange: vi.fn()
+    })
+    expect(service.view('p').autoQueue).toBe(false)
+    project.autoQueue = true
+    expect(service.view('p').autoQueue).toBe(true)
+  })
+
+  it('tells auto queue once per refresh that it ended, after the window has the list (#430)', async () => {
+    const forge = new FakeForge()
+    const seen: string[] = []
+    const service = new IssueListService({
+      forge,
+      project: () => ({ repos: [repo('app'), repo('lib')], hiddenLabels: [] }),
+      onChange: (view) => seen.push(`list ${view.ready.length}`),
+      onRefreshed: (projectId) => seen.push(`refreshed ${projectId} ${service.settled(projectId)}`)
+    })
+    forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])
+    await service.refresh('p')
+    expect(seen.filter((line) => line.startsWith('refreshed'))).toEqual(['refreshed p true'])
+    expect(seen.at(-2)).toBe('list 1')
+
+    // A failed fetch ends a refresh too: auto queue then finds the list as it was.
+    forge.failures.set('o/lib', new ForgeError('network', 'Could not reach GitHub.'))
+    await service.refresh('p')
+    expect(seen.filter((line) => line.startsWith('refreshed'))).toHaveLength(2)
   })
 
   it('shows one failing repo with its reason and still lists the others', async () => {

@@ -25,6 +25,8 @@ export const AGENT_EVENT_TYPES = [
 
 /** Events the app writes to the same log. */
 export const APP_EVENT_TYPES = [
+  // A team auto queue queued (#430), written just before its `started`.
+  'auto-queued',
   'started',
   'build-step-started',
   'reviewer-started',

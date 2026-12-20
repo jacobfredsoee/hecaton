@@ -546,6 +546,8 @@ function appText(line: AppEventLine): string {
   if (answer !== null) return answer
   const { type } = line
   switch (type) {
+    case 'auto-queued':
+      return 'Queued by auto queue'
     case 'started':
       return 'Team started'
     case 'build-step-started':

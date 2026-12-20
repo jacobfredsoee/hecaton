@@ -44,6 +44,8 @@ export interface GhIssue {
   labels: { id: string; name: string; description: string; color: string }[]
   url: string
   updatedAt: string
+  /** Who opened it (#430). Left out, as in most specs: no author, so auto queue never takes it. */
+  author?: { login: string }
 }
 
 /**

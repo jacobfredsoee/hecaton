@@ -90,17 +90,11 @@ export function checkSettings(
     }
   }
 
-  const labels: string[] = []
-  for (const raw of input.hiddenLabels) {
-    const label = raw.trim()
-    if (label === '') continue
-    if (label.length > MAX_LABEL_LENGTH) {
-      errors.hiddenLabels = `A label can be at most ${MAX_LABEL_LENGTH} characters: ${label.slice(0, 20)}...`
-      break
-    }
-    if (!labels.includes(label)) labels.push(label)
-  }
-  if (labels.length > MAX_LABELS) errors.hiddenLabels = `At most ${MAX_LABELS} hidden labels.`
+  const labels = checkLabels(input.hiddenLabels, 'hidden labels')
+  if (typeof labels === 'string') errors.hiddenLabels = labels
+  // The labels auto queue leaves alone (#430), by the same rule.
+  const leaveAlone = checkLabels(input.autoQueueLeaveAlone, 'labels to leave alone')
+  if (typeof leaveAlone === 'string') errors.autoQueueLeaveAlone = leaveAlone
 
   // A role left at Default is left out.
   const roleModels: Record<string, string> = {}
@@ -163,7 +157,11 @@ export function checkSettings(
   const wiki = checkWikiFolder(input.wikiFolder)
   if ('error' in wiki) errors.wikiFolder = wiki.error
 
-  if (Object.keys(errors).length > 0) {
+  if (
+    Object.keys(errors).length > 0 ||
+    typeof labels === 'string' ||
+    typeof leaveAlone === 'string'
+  ) {
     return Object.keys(errorRoles).length > 0
       ? { ok: false, errors, warnings, errorRoles }
       : { ok: false, errors, warnings }
@@ -185,9 +183,29 @@ export function checkSettings(
       rolesOn,
       roleSkills,
       gates: input.gates,
-      wikiFolder: 'folder' in wiki ? wiki.folder : ''
+      wikiFolder: 'folder' in wiki ? wiki.folder : '',
+      autoQueue: input.autoQueue,
+      autoQueueLeaveAlone: leaveAlone
     }
   }
+}
+
+/**
+ * A list of labels as it is saved, or what is wrong with it: trimmed, an
+ * empty one and a second copy dropped. `what` names the list in the message,
+ * such as "hidden labels".
+ */
+function checkLabels(raw: readonly string[], what: string): string[] | string {
+  const labels: string[] = []
+  for (const each of raw) {
+    const label = each.trim()
+    if (label === '') continue
+    if (label.length > MAX_LABEL_LENGTH) {
+      return `A label can be at most ${MAX_LABEL_LENGTH} characters: ${label.slice(0, 20)}...`
+    }
+    if (!labels.includes(label)) labels.push(label)
+  }
+  return labels.length > MAX_LABELS ? `At most ${MAX_LABELS} ${what}.` : labels
 }
 
 /**

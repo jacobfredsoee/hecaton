@@ -477,7 +477,8 @@ describe('listNeeds', () => {
         title: 'Check-in',
         place: 1,
         waitsFor: null,
-        error: null
+        error: null,
+        autoQueued: false
       },
       {
         pairId: 'pair-3',
@@ -487,7 +488,8 @@ describe('listNeeds', () => {
         title: 'Detailed map',
         place: null,
         waitsFor: null,
-        error: 'An open pull request already closes o/app#5.'
+        error: 'An open pull request already closes o/app#5.',
+        autoQueued: false
       },
       // Waiting for its blockers (#117) needs no one.
       {
@@ -498,7 +500,8 @@ describe('listNeeds', () => {
         title: 'Next link',
         place: null,
         waitsFor: ['o/app#4'],
-        error: null
+        error: null,
+        autoQueued: false
       }
     ]
     expect(listNeeds(project({ ...view([]), queued }))).toEqual([

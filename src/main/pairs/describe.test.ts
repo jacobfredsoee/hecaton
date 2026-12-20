@@ -78,6 +78,19 @@ describe('describePair', () => {
     ])
   })
 
+  it('says first on the timeline that auto queue queued the team (#430)', () => {
+    const description = describePair({
+      now: NOW,
+      agents: agents({ 'reviewer-1': { session: null } }),
+      events: [app('auto-queued', { issue: 'o/app#3' }), app('started')],
+      maxRounds: 3
+    })
+    expect(description.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'Queued by auto queue'],
+      [null, 'Team started']
+    ])
+  })
+
   it('follows a pull request through review, changes and approval', () => {
     const events = [
       report('worker-1', 'implementing'),

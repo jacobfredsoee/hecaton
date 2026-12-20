@@ -14,6 +14,7 @@ export function rowPair(
     place: null,
     waitsFor: null,
     clarify: false,
+    autoQueued: false,
     ...fields
   }
 }

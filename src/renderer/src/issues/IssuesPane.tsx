@@ -45,6 +45,7 @@ export function IssuesPane({
         <h2 id="issues-heading" className="pane-title">
           Issues
         </h2>
+        {projectId && view ? <AutoQueueSwitch projectId={projectId} on={view.autoQueue} /> : null}
         {projectId ? (
           <>
             <button
@@ -79,6 +80,42 @@ export function IssuesPane({
         onClarified={onClarified}
       />
     </section>
+  )
+}
+
+/**
+ * Auto queue (#430), at the top of the list where it acts: on, every open
+ * issue a team can take is queued, also new ones. It shows what the main
+ * process last sent, so it turns once the change is saved.
+ */
+function AutoQueueSwitch({ projectId, on }: { projectId: string; on: boolean }): JSX.Element {
+  const [error, setError] = useState<string | null>(null)
+  const set = async (value: boolean): Promise<void> => {
+    const result = await window.hecaton.request('issues.setAutoQueue', { projectId, on: value })
+    setError(result.ok ? null : result.error.message)
+  }
+  return (
+    <>
+      <span
+        className="auto-queue"
+        title="Queues every open issue a team can take, also new ones, each time the list is fetched."
+      >
+        {/* A switch: a screen reader says "Auto queue, on". */}
+        <input
+          id="auto-queue-switch"
+          type="checkbox"
+          role="switch"
+          checked={on}
+          onChange={(event) => void set(event.target.checked)}
+        />
+        <label htmlFor="auto-queue-switch">Auto queue</label>
+      </span>
+      {error ? (
+        <p className="issues-error auto-queue-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
   )
 }
 

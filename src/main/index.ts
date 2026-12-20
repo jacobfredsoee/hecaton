@@ -22,6 +22,7 @@ import { ActivityService } from './projects/activity'
 import { PairEventFollower } from './pairs/events'
 import { electronNotifier } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
+import { AutoQueue } from './pairs/auto-queue'
 import { TeamStatusWriter } from './pairs/team-status'
 import { clarifyRole } from './pairs/assignment'
 import { queueListing } from './pairs/decide'
@@ -222,6 +223,7 @@ void app.whenReady().then(async () => {
     needs?: NeedsService
     activity?: ActivityService
     issues?: IssueListService
+    autoQueue?: AutoQueue
   } = {}
   // The badges on the tabs, the agents and the Dock: what needs you, and what runs where.
   const updateBadges = (): void => {
@@ -296,7 +298,8 @@ void app.whenReady().then(async () => {
         ? {
             repos: project.repos,
             hiddenLabels: project.settings.hiddenLabels,
-            labelFilter: project.labelFilter
+            labelFilter: project.labelFilter,
+            autoQueue: project.settings.autoQueue
           }
         : null
     },
@@ -310,7 +313,8 @@ void app.whenReady().then(async () => {
         place: pair.place,
         queuedAt: pair.queuedAt,
         waitsFor: pair.waitsFor,
-        clarify: pair.clarify
+        clarify: pair.clarify,
+        autoQueued: pair.autoQueued
       })),
     redRepos: (projectId) => services.pairs?.redRepos(projectId) ?? [],
     // Whether a blocked issue can wait for its blockers: a pair must work on each (#117).
@@ -325,7 +329,9 @@ void app.whenReady().then(async () => {
       emitEvent('issues.changed', view)
       // Blockers may have closed: the merge gates, and auto-merge, look again.
       void services.pairs?.reconcile(view.projectId)
-    }
+    },
+    // Each fetch ends with auto queue looking at the list (#430). No polling of its own.
+    onRefreshed: (projectId) => void services.autoQueue?.run(projectId)
   })
   services.issues = issues
 
@@ -381,7 +387,8 @@ void app.whenReady().then(async () => {
         title: pair.title,
         place: pair.place,
         waitsFor: pair.waitsFor,
-        error: pair.status === 'failed' ? pair.error : null
+        error: pair.status === 'failed' ? pair.error : null,
+        autoQueued: pair.autoQueued
       })),
     // A session that went idle may be waiting for a hand-off.
     onSessions: () => {
@@ -458,6 +465,7 @@ void app.whenReady().then(async () => {
     }
   })
   services.pairs = pairService
+  services.autoQueue = new AutoQueue({ project: findProject, issues, pairs: pairService, forge })
 
   // What needs you, across all projects: notifications and badges (docs/wiki/notifications.md).
   const shown: { window?: BrowserWindow } = {}

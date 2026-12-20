@@ -91,7 +91,10 @@ describe('ProjectStore', () => {
       // Every merge gate on (#197).
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       // Each repo's wiki in the default folder (#214).
-      wikiFolder: 'docs/wiki'
+      wikiFolder: 'docs/wiki',
+      // Auto queue off, leaving ideas and issues that wait on you alone (#430).
+      autoQueue: false,
+      autoQueueLeaveAlone: ['idea', 'needs:jacob']
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -278,7 +281,9 @@ describe('ProjectStore', () => {
       rolesOn: {},
       roleSkills: {},
       gates: ALL_GATES_ON,
-      wikiFolder: 'docs/wiki'
+      wikiFolder: 'docs/wiki',
+      autoQueue: false,
+      autoQueueLeaveAlone: ['idea', 'needs:jacob']
     })
     const library: LibraryRole[] = [
       { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
@@ -327,7 +332,9 @@ describe('ProjectStore', () => {
       leadChoosesModels: false,
       roleSkills: {},
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
-      wikiFolder: 'docs/wiki'
+      wikiFolder: 'docs/wiki',
+      autoQueue: false,
+      autoQueueLeaveAlone: ['idea', 'needs:jacob']
     })
   })
 
@@ -351,6 +358,39 @@ describe('ProjectStore', () => {
     expect(projects.project('old').settings.leadChoosesModels).toBe(false)
     expect(projects.project('old').settings.roleModels).toEqual({ worker: 'opus' })
     expect(readFileSync(file, 'utf8')).toBe(text)
+  })
+
+  it('loads a project saved before auto queue with it off and the default labels left alone, without changing its file (#430)', async () => {
+    const text = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }]
+    })
+    writeFileSync(file, text)
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.project('old').settings).toMatchObject({
+      maxRounds: 4,
+      autoQueue: false,
+      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+    })
+    expect(readFileSync(file, 'utf8')).toBe(text)
+  })
+
+  it('turns auto queue on and off from the switch on the issue list, and keeps it across a restart (#430)', async () => {
+    const { projects, onChange } = store()
+    await projects.add('/code/app')
+    await projects.setAutoQueue('app', true)
+    expect(projects.project('app').settings.autoQueue).toBe(true)
+    expect(onChange).toHaveBeenLastCalledWith(projects.state())
+
+    const again = store()
+    await again.projects.load()
+    expect(again.projects.project('app').settings.autoQueue).toBe(true)
+    await again.projects.setAutoQueue('app', false)
+    expect(again.projects.project('app').settings.autoQueue).toBe(false)
+    await expect(again.projects.setAutoQueue('gone', true)).rejects.toThrow(UnknownProjectError)
   })
 
   it('gives a project saved before the wiki folder the default, without changing its file (#214)', async () => {
@@ -619,7 +659,9 @@ describe('ProjectStore', () => {
       rolesOn: { researcher: true },
       roleSkills: { worker: ['ui-components-preference'] },
       gates: { approved: true, checks: false, blockers: true, mainHealthy: true },
-      wikiFolder: 'notes/wiki'
+      wikiFolder: 'notes/wiki',
+      autoQueue: true,
+      autoQueueLeaveAlone: ['later']
     }
     writeFileSync(
       file,

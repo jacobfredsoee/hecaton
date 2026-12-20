@@ -31,6 +31,8 @@ export class FakeForge implements Forge {
   readonly reviews = new Map<string, Review[]>()
   /** The default branch pipeline by repo slug. */
   readonly pipelines = new Map<string, Pipeline>()
+  /** Who can push, as `owner/name login` (#430). Everyone else cannot. */
+  readonly pushers = new Set<string>()
 
   async findPullRequest(repo: RepoRef, branch: string): Promise<PullRequestInfo | null> {
     return this.answer('findPullRequest', repo, () => {
@@ -117,6 +119,10 @@ export class FakeForge implements Forge {
     return this.answer('getIssueState', { owner: parsed.owner, name: parsed.repo }, () =>
       this.closed.has(key) ? 'closed' : 'open'
     )
+  }
+
+  async canPush(repo: RepoRef, login: string): Promise<boolean> {
+    return this.answer('canPush', repo, () => this.pushers.has(`${slug(repo)} ${login}`))
   }
 
   private async answer<T>(method: string, repo: RepoRef, value: () => T): Promise<T> {

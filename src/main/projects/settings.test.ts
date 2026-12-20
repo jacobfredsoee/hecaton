@@ -18,7 +18,9 @@ const DEFAULTS: ProjectSettings = {
   rolesOn: {},
   roleSkills: {},
   gates: ALL_GATES_ON,
-  wikiFolder: 'docs/wiki'
+  wikiFolder: 'docs/wiki',
+  autoQueue: false,
+  autoQueueLeaveAlone: ['idea', 'needs:jacob']
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -136,6 +138,37 @@ describe('checkSettings', () => {
   it('refuses a label that is too long', () => {
     expect(errors({ hiddenLabels: ['x'.repeat(51)] })).toMatchObject({
       hiddenLabels: expect.stringContaining('at most 50')
+    })
+  })
+
+  describe('auto queue (#430)', () => {
+    it('keeps the switch, and the labels it leaves alone trimmed, each once', () => {
+      expect(
+        checkSettings(
+          { ...DEFAULTS, autoQueue: true, autoQueueLeaveAlone: [' idea ', '', 'later', 'later'] },
+          privateFile
+        )
+      ).toEqual({
+        ok: true,
+        warnings: {},
+        settings: { ...DEFAULTS, autoQueue: true, autoQueueLeaveAlone: ['idea', 'later'] }
+      })
+    })
+
+    it('keeps an empty list: auto queue then leaves no label alone', () => {
+      const result = checkSettings({ ...DEFAULTS, autoQueueLeaveAlone: [' '] }, privateFile)
+      expect(result).toMatchObject({ ok: true, settings: { autoQueueLeaveAlone: [] } })
+    })
+
+    it('refuses a label that is too long, and too many labels, by the rule of hidden labels', () => {
+      expect(errors({ autoQueueLeaveAlone: ['x'.repeat(51)] })).toEqual({
+        autoQueueLeaveAlone: `A label can be at most 50 characters: ${'x'.repeat(20)}...`
+      })
+      const many = Array.from({ length: 51 }, (_, index) => `label-${index}`)
+      expect(errors({ autoQueueLeaveAlone: many })).toEqual({
+        autoQueueLeaveAlone: 'At most 50 labels to leave alone.'
+      })
+      expect(errors({ hiddenLabels: many })).toEqual({ hiddenLabels: 'At most 50 hidden labels.' })
     })
   })
 

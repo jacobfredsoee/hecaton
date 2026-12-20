@@ -40,7 +40,8 @@ function queued(id: string, issue: number, queuedAt: number): PairRecord {
     endedAt: null,
     queuedAt,
     startAnyway: issue === 3,
-    waitsFor: null
+    waitsFor: null,
+    autoQueued: false
   }
 }
 
@@ -86,6 +87,30 @@ describe('PairStore', () => {
     expect(store.all()).toMatchObject([
       { status: 'done', queuedAt: null, startAnyway: false, waitsFor: null }
     ])
+  })
+
+  it('reads a file written before auto queue with no team of its and no issue taken out (#430)', async () => {
+    const path = join(dir.path, 'pairs', 'old.json')
+    const old: Partial<PairRecord> = queued('pair-1', 2, 1)
+    delete old.autoQueued
+    writeFileSync(path, JSON.stringify({ version: 1, next: 2, pairs: [old] }))
+    const store = new PairStore(path)
+    await store.load()
+    expect(store.all()).toMatchObject([{ autoQueued: false }])
+    expect(store.takenOut()).toEqual([])
+  })
+
+  it('keeps the issues taken out of auto queue across a reload, each once, until brought back (#430)', async () => {
+    const path = join(dir.path, 'pairs', 'app.json')
+    const store = new PairStore(path)
+    await store.load()
+    await store.setTakenOut(['o/app#2', 'o/app#3'], true)
+    await store.setTakenOut(['o/app#2'], true)
+    await store.setTakenOut(['o/app#3', 'o/app#9'], false)
+
+    const reloaded = new PairStore(path)
+    await reloaded.load()
+    expect(reloaded.takenOut()).toEqual(['o/app#2'])
   })
 
   it('keeps a pair waiting for its blockers across a reload, still waiting (#117)', async () => {
