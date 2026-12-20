@@ -141,7 +141,8 @@ export const SMALL_EMBLEM_RULES: readonly ContrastRule[] = SMALL_EMBLEM.rows.map
  * the agent bar's colour and opens into it, outlined along its top and sides;
  * the others sit flat on the strip, with a thin line between two of them, a
  * faint background under the pointer, and × gets a small round background
- * under the pointer.
+ * under the pointer. The thumb of their row's scrollbar is drawn in the
+ * line between tabs, on the strip above them (#485).
  */
 export const PROJECT_TABS = {
   strip: '--bg-strip',
@@ -156,10 +157,11 @@ export const PROJECT_TABS = {
 
 /**
  * What must be seen of the project tabs: the selected tab on the strip at
- * 1.3:1, its outline and the lines between tabs on the strip at 3:1 (WCAG
- * 1.4.11), and the names at 4.5:1 on every background a tab can have: the
- * strip, a tab under the pointer and the selected tab (WCAG 1.4.3). × under
- * the pointer is drawn in full-strength text on its round background.
+ * 1.3:1, its outline and the lines between tabs, which the scrollbar's thumb
+ * is drawn in too, on the strip at 3:1 (WCAG 1.4.11), and the names at 4.5:1
+ * on every background a tab can have: the strip, a tab under the pointer and
+ * the selected tab (WCAG 1.4.3). × under the pointer is drawn in
+ * full-strength text on its round background.
  */
 export const PROJECT_TAB_RULES: readonly ContrastRule[] = [
   { foreground: PROJECT_TABS.selected, background: PROJECT_TABS.strip, minimum: SELECTED_MINIMUM },

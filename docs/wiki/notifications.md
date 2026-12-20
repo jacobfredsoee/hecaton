@@ -1,7 +1,7 @@
 ---
 title: Notifications
 summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -110,15 +110,21 @@ holds its gate, so stuck again on another gate is a new item.
 
 **The counts.** The Dock badge is the number of open items; it is set only
 when that changes. Each project's tab shows its own count, a red pill
-named "2 need you" ([[window]]), and each agent that needs you has a mark,
-"!", named "Needs you".
+named "2 need you" ([[project-tabs]]), and each agent that needs you has a
+mark, "!", named "Needs you".
 
 **A click** brings the window forward, selects the item's project and shows
-the item's agent there ([[issue-view]]). An item about a team as a whole,
-such as a stuck team, a round limit or a team ready to merge, opens its
-agent at build, the worker, also when a taskmaster or a planner is listed
-above it (#211): `workSession` finds it by its step, and falls back to the
-team's first agent. A silent taskmaster's item (#212) opens the
+the item's agent there ([[issue-view]]). It selects through the projects
+store, as a click on a project's tab does (`projects.select`): `onOpen` in
+`src/main/index.ts` calls `registry.projects.select`, then sends
+`needs.open`. So the window sees a change of `selectedProjectId`, and
+whatever follows the selection follows a click on a notification too, such
+as the project's tab scrolled into view ([[project-tabs]]).
+
+An item about a team as a whole, such as a stuck team, a round limit or a
+team ready to merge, opens its agent at build, the worker, also when a
+taskmaster or a planner is listed above it (#211): `workSession` finds it by
+its step, and falls back to the team's first agent. A silent taskmaster's item (#212) opens the
 taskmaster's terminal instead: you talk to it. An item on no agent only
 selects its project.
 

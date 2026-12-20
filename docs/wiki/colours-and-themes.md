@@ -1,7 +1,7 @@
 ---
 title: Colours and themes
 summary: The window's colours as variables with a light value each, the contrast limits and how a selection is marked, the checks, light mode with View > Appearance and the appearance switch, and the terminals' themes. The label pills' colours are on label-colours.
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -72,14 +72,15 @@ list), it has its own background, at least 1.3:1 against the backgrounds
 around it, full-strength text, and a shape that marks it, so it does not
 depend on telling colours apart. For terminal tabs and rows the shape is an
 accent line 2 px wide: along the bottom of a terminal tab, the left of a row.
-For project tabs it is the folder ([[window]]), with no accent line. Tabs and
-agents that are not selected have quieter text; in the issue list the other
-titles turn quieter only while an issue is shown, since the list is also
-read on its own.
+For project tabs it is the folder ([[project-tabs]]), with no accent line.
+Tabs and agents that are not selected have quieter text; in the issue list
+the other titles turn quieter only while an issue is shown, since the list is
+also read on its own.
 
 - `PROJECT_TAB_RULES` checks the project tabs as a set: the selected tab
   (`--bg-bar`) against the strip (`--bg-strip`) at 1.3:1, its outline and
-  the lines between tabs against the strip at 3:1, and the names at 4.5:1 on
+  the lines between tabs, `--tab-separator`, which the row's scrollbar thumb
+  is drawn in too (#485), against the strip at 3:1, and the names at 4.5:1 on
   the strip, on a tab under the pointer and on the selected tab. The strip
   is darker than the agent bar in both modes, and the usage bar's track, on
   the strip, has the agent bar's colour.

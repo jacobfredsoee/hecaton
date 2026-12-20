@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
 summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -9,7 +9,7 @@ updated: 2026-12-17
 Adding a base folder creates a project (decision 2, see [[decisions]]). The
 app finds the git repositories in it, the project's repos, and shows the
 folders it cannot use with the reason, never silently dropped. Each project is
-a tab across the top of the window, with its own issues, agents, teams and
+a tab across the top of the window ([[project-tabs]]), with its own issues, agents, teams and
 settings ([[project-settings]]). On top of its issue list, the project box
 shows its base folder, **Rescan** and its repos (#111, #126). The tabs can
 be dragged into any order, as in Chrome, or moved from the keyboard, and the
@@ -121,8 +121,11 @@ own.
   the strip is a click. A drag does not change which project is selected, and
   pressing × never starts one.
 - **From the keyboard**, Option+Shift+Left and Option+Shift+Right (Alt+Shift
-  on Windows) move the focused tab one place. The focus stays on it, and a
-  screen reader hears its new place, such as "hecaton, 3 of 7".
+  on Windows) move the focused tab one place. The focus stays on it, the row
+  scrolls to keep it in view ([[project-tabs]]), and a screen reader hears
+  its new place, such as "hecaton, 3 of 7".
+- **A drag on a scrolled row** still lands where the tab is drawn: the drop
+  place is worked out from how far the pointer moved.
 
 ## Decisions
 

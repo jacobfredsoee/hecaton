@@ -175,7 +175,7 @@ still within Done but not when Done itself moves: the pure `keptScrollTop`
 works out the scroll from where the rows in view were just before the
 change.
 
-**What runs, on a project's tab (#82).** A project's tab ([[window]]) shows
+**What runs, on a project's tab (#82).** A project's tab ([[project-tabs]]) shows
 a small ring while something runs in it, so you see which projects have work
 under way without opening each.
 

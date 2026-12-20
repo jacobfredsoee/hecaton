@@ -1,6 +1,6 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, and which spec covers what.
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and how to put screenshots of the window on a pull request.
 updated: 2026-12-20
 ---
 
@@ -115,7 +115,7 @@ cover the flow and the cases a unit test cannot show:
 | `status.spec.ts` | The built status command on a team's status file, in review and after the approval (#210) |
 | `keep-awake.spec.ts` | Keep awake on and off against the fake `caffeinate`, which, like the real one with `-w`, ends when the app does, and kept across a restart (#114) |
 | `appearance.spec.ts`, `appearance-switch.spec.ts` | View > Appearance and the Light, System and Dark switch, with an open terminal and across a restart (#157, #163, #171) |
-| `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182) |
+| `project-tabs.spec.ts` | The selected project tab joined to the agent bar, in light and dark, and a tab under the pointer (#182). With projects added until the row overflows, at the window's minimum size: `+`, both usage bars and **Settings** inside the window, the wheel and a sideways swipe, the thin thumb, and the selected tab kept in view after a selection, a click and a move from the keyboard, and a drag on the scrolled row (#485) |
 | `agent-bar.spec.ts`, `effort.spec.ts` | The Effort field looks like the Model field, in the agent bar, in **Model and effort** and in the settings (#179) |
 | `scrollbar.spec.ts` | A terminal shown again after it was hidden follows its output and scrolls with its scrollbar (#188) |
 | `taskmaster.spec.ts` | A new project's team begins with the taskmaster alone on Start (#326). A led team (#211): the taskmaster alone while the strip says "deciding", a skip of the before step through the worker, the reviewer and Merge to a cleaned-up team, and a start of it whose planner asks you before the worker starts, each with the pane's order and the timeline. A worker that fails wakes the taskmaster, which sends the issue back to planning, and the worker reads it again when the planner is done; a taskmaster that makes no request needs you until it decides (#212). Once the pull request is approved and signed off, the taskmaster gets its line once and Merge waits for it: a skip of the after step merges with no librarian, and a start brings the librarian in, which files before the merge (#219). With the taskmaster's choice switched on in the settings dialog and the worker at Default, the taskmaster chooses `sonnet` and `high`, and the worker starts with `--model sonnet --effort high`, which its row and the timeline show (#432, [[lead-choice]]) |
@@ -125,10 +125,19 @@ cover the flow and the cases a unit test cannot show:
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 
 How the window should look, which these specs check, is on [[window]],
-[[agent-bar]], [[icons-and-emblems]], [[keep-awake]], [[colours-and-themes]]
+[[project-tabs]], [[agent-bar]], [[icons-and-emblems]], [[keep-awake]], [[colours-and-themes]]
 and [[label-colours]], and the panes on [[agents-pane]], [[badges]],
 [[terminal-pane]], [[issue-view]], [[issue-list]] and [[usage-bar]]. How a
 spec measures it is on [[measuring-the-window]].
+
+**Screenshots for a pull request** (#182, #485), when an issue asks for
+them. Take them in a throwaway Playwright spec that launches the built app
+with `launchApp`: the hidden window still draws, at 2x, and View >
+Appearance gives light and dark. Commit them under `pr-screenshots/<issue>/`,
+link them in the pull request body by that commit's SHA, as
+`https://github.com/<owner>/<repo>/blob/<sha>/pr-screenshots/<issue>/<name>.png?raw=true`,
+and remove them in the next commit, so they never reach `main`. The
+throwaway spec is not committed.
 
 ## Decisions
 
