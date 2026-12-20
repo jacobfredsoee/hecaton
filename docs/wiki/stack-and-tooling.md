@@ -140,15 +140,23 @@ the same number.
 ## Gotchas
 
 - **The React Compiler lint rules** (`eslint-plugin-react-hooks` 7, in
-  `src/renderer/`) are errors, so `npm run lint` fails on some code that
-  runs fine. `react-hooks/immutability` refuses a write to a value passed
-  into a hook, such as `scrollLeft` on a ref given as an argument;
-  `react-hooks/set-state-in-effect` refuses a `setState` called straight in
-  an effect, such as measuring after every render in a `useLayoutEffect`
-  with no dependencies. The way through: the hook makes its ref with its own
-  `useRef`, returns it and writes to the page through it, and state is set
-  from an event or a callback, as `useTabScroll` does (#485,
-  [[project-tabs]]).
+  `src/renderer/`) are errors, so `npm run lint` (`eslint .`) fails on some
+  code that runs fine; a warning does not fail it. Checked with 7.1.1 on
+  2026-12-20 (#485), by linting small hooks from standard input with
+  `npx eslint --stdin --stdin-filename src/renderer/src/projects/probe.tsx`,
+  which writes no file:
+  - `react-hooks/immutability` refuses a write to a DOM element a hook is
+    given as an argument: `function useReveal(row: HTMLDivElement | null)`
+    with `row.scrollLeft = to` gives "This value cannot be modified". A
+    write through a ref passes, whether the hook is given the ref or makes
+    it with its own `useRef`, as `useTabScroll` does ([[project-tabs]]).
+  - `react-hooks/set-state-in-effect` refuses a `setState` called straight
+    in an effect with a value that is not read from the page, such as
+    `setWidth(1)`, with or without dependencies. A value measured from a
+    ref, such as `setWidth(ref.current.scrollWidth)`, is let through, and so
+    is a `setState` in an observer's callback, such as a `ResizeObserver`'s.
+  - A `setState` in an effect with no dependencies gets the
+    `react-hooks/exhaustive-deps` warning, which does not fail the lint.
 - `scripts/install-mac.sh` builds `origin/main` in its own clone, so it
   never builds what you have in a checkout, and the installed app gets a
   clean number, not `-dev`.

@@ -132,10 +132,12 @@ A tab is revealed:
 - 2026-12-20 (#485): the thumb is drawn in `--tab-separator`, which
   `PROJECT_TAB_RULES` already holds to 3:1 on the strip in both modes, so no
   new colour was needed.
-- 2026-12-20 (#485): the thumb is measured only when it is about to show.
-  Ruled out: measuring it after every render, with a `useLayoutEffect` with
-  no dependencies and a `ResizeObserver`, which the React Compiler lint
-  rules refuse ([[stack-and-tooling]]).
+- 2026-12-20 (#485): the thumb is measured only when it is about to show,
+  when the pointer enters the row or the row scrolls, since it is hidden at
+  every other moment. The worker first measured it after every render, in a
+  `useLayoutEffect` with no dependencies, and dropped that on a lint
+  warning: `react-hooks/exhaustive-deps` warns about a `setState` in an
+  effect with no dependencies ([[stack-and-tooling]]).
 - 2026-12-20 (#485): a notification for the project already selected does
   not scroll the row, since the selection does not change. Ruled out:
   subscribing `ProjectTabs` to `needs.open` for that case, which would have
@@ -159,4 +161,6 @@ A tab is revealed:
 - 2026-12-20 (#485): the thumb is not measured again on a window resize, or
   when a tab is removed without a scroll. It is hidden then until the
   pointer enters the row, which measures it first, so a wrong thumb is never
-  seen.
+  seen. A `ResizeObserver` on the row would measure it again on a resize: set
+  up in a `useEffect` with `[]`, with a callback that sets the thumb, it
+  passes the lint.
