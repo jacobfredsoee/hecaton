@@ -1,7 +1,7 @@
 ---
 title: The agents pane
 summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, how the pane scrolls in its own areas, and the ring on a project's tab while something runs in it.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -117,7 +117,9 @@ and sends each team agent with its `step`.
 **Queued (#100, #117).** Below the running teams: the teams waiting their
 turn, each with its place ("1st in line") and **Remove**, then those waiting
 for their blockers, with "waits for #111, #103" in place of a place, then
-any that left the queue without starting, with why ([[queue]]).
+any that left the queue without starting, with why ([[queue]]). A team auto
+queue queued has an "auto" mark after its place or its "waits for", from
+`QueuedPairView.autoQueued` ([[auto-queue]], #430).
 
 **Done (#102, #150, #170).** A collapsed group at the bottom with the
 stopped chats, talks and role agents and the done teams, counted together:

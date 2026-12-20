@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -38,12 +38,12 @@ typed contract.
 | --- | --- |
 | `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files and the check that a path is there, the login-shell environment, finding tools, watching a folder ([[watching-a-folder]]), keeping the Mac awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
 | `projects` | The project registry in `projects.json`, repo discovery, the settings and `checkSettings` ([[project-settings]]), which roles a project has on, the agent bar's choices, and what runs in each project for its tab. |
-| `forge` | The interface `Forge` for issues, pull requests, checks, reviews and merging, with one implementation, `GhCliForge`. Also "Blocked by" lines, and the issue list and its label filter. |
+| `forge` | The interface `Forge` for issues, pull requests, checks, reviews, a login's permission and merging, with one implementation, `GhCliForge` ([[forge]]). Also "Blocked by" lines, and the issue list and its label filter. |
 | `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names and talks. |
 | `checkouts` | Checkout slots: created, prepared for an issue and released. Also branch names and the trial merge that finds conflicting files. |
 | `events` | The event log: reading, following and writing it, and the command lines a brief gives an agent. The commands themselves are in `src/cli/`. |
 | `roles` | The role library ([[roles]]): loading the built-in roles and yours ([[role-files]]), filling in briefs ([[briefs]], [[brief-values]]), skills ([[skills]]), sign-offs and the wiki folder. |
-| `pairs` | Team records, the reconciler and its executor, gates, hand-offs, requests and answers, merge, cleanup, and each team's status file ([[status-command]]). |
+| `pairs` | Team records, the reconciler and its executor, gates, hand-offs, requests and answers, merge, cleanup, each team's status file ([[status-command]]), and auto queue ([[auto-queue]]). |
 | `keep-awake` | The keep-awake toggle: whether its process runs, and `keep-awake.json` ([[keep-awake]]). |
 | `appearance` | Light or dark: the one choice that View > Appearance and the appearance switch set, kept in `appearance.json`, and the app's menu. |
 | `layout` | The window's layout in `layout.json`: pane widths and the project box. |

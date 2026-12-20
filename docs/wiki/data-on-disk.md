@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -55,7 +55,7 @@ single-instance lock, which is per data folder. A folder given with
 | `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
-| `pairs/<project-id>.json` | The project's team records, queued teams and teams that clarify among them. See [[team-records]]. |
+| `pairs/<project-id>.json` | The project's team records, queued teams and teams that clarify among them ([[team-records]]), and `takenOut`, the keys of the issues you took out of auto queue (#430, [[auto-queue]]). A file written before #430 has no `takenOut`, and reads as an empty list. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per team. See [[event-log]]. |
 | `slots/<project-id>.json` | The checkout slots of each repo: path, kind, the team that holds it and its branch. |
 | `agents/<project-id>.json` | What the app started outside a team: the agents started from the agent bar with a role (#201), with session, role, title, number, model and effort; each chat, by session, with the model and effort it was started on, the name you gave it (#115), and since #144 the key of its name file and the name it gave itself, kept apart from yours; the talks about issues (#123), with session, name, issue, start, model and effort; and when the app saw each of them stop (#150), since Claude Code's listing has no stop time and Done is sorted by it. |
@@ -125,8 +125,8 @@ aside ([[chat-names]], [[usage-bar]]).
 `registrySchema`, `projectSchema` and `settingsSchema` in
 `src/main/projects/store.ts`. A key the file does not have gets the schema's
 default, so a file an older build wrote reads as it did then, plus the
-defaults of what it lacks, such as `gates` (#197) and `wikiFolder` (#214)
-([[project-settings]]). A key the schema does not know is dropped on reading
+defaults of what it lacks, such as `gates` (#197), `wikiFolder` (#214),
+and `autoQueue` and `autoQueueLeaveAlone` (#430) ([[project-settings]]). A key the schema does not know is dropped on reading
 (a zod object strips it) and is gone from the file at the next write, so an
 older build forgets what a newer one added. Only `agentChoices` keeps keys it
 does not know. A `version` other than `1` fails the schema, and the file is

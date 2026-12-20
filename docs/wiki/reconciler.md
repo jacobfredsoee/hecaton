@@ -1,7 +1,7 @@
 ---
 title: The reconciler
 summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, how a team's run reads its log, and the clean-up after a merge.
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -67,7 +67,8 @@ when its planner asks.
 session list changes, and for one project when the event follower has read
 new lines of a team's log, when its issue list changes, when its "Teams at
 once" changes, and when you start, clarify, stop, remove, merge or
-restart, or change auto-merge or a model. Runs of one project never
+restart, or change auto-merge or a model, and when auto queue asks for a
+start or a removal ([[auto-queue]]). Runs of one project never
 overlap: each waits for the one before (`reconcile`).
 
 **A run, in order** (`runOnce`): your requests (auto-merge switches,
@@ -77,6 +78,13 @@ through `decide`, then Merge); then each team: a running team's run
 whose requests are refused and which is cleaned up from the run after its
 merge on; then the queue ([[queue]]); then the watch on the default branch
 ([[merging]]) and the status files ([[status-command]]).
+
+**Requests sent together.** A run takes every request waiting when it
+begins, and `decide` takes the starts in the order they were sent. So
+requests sent at the same moment, as auto queue sends its own, land in one
+run, in order. A start `decide` accepts in a run counts as worked on for a
+later **Start when unblocked** in the same run, so a blocker queued first
+lets the issue it blocks wait for it ([[blocked-by]]).
 
 **The seven steps for each team.**
 

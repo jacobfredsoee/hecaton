@@ -1,7 +1,7 @@
 ---
 title: Team records
 summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -20,6 +20,8 @@ ended.
 - A queued team is a record too (#100): status `queued`, the time it was
   queued and whether with **Start anyway**, with no slot, branch or agents
   until it starts. So the queue survives a restart in the same order.
+- `autoQueued` says auto queue queued or started the team, not you (#430,
+  [[auto-queue]]). A queued team keeps it when it starts.
 - A team waiting for its blockers (#117) is a queued record with the open
   blockers it waits for, `waitsFor`, so it is still waiting after a restart.
   How the queue uses them is on [[queue]].
@@ -82,6 +84,7 @@ ended.
   | `queuedAt` | now | the queued team's, or `null` | `null` |
   | `startAnyway` | from **Start anyway** | the queued team's, or `false` | `false` |
   | `waitsFor` | its open blockers, from **Start when unblocked**, or `null` | `null` | `null` |
+  | `autoQueued` | whether auto queue asked for it (#430) | the queued team's, or whether auto queue asked | `false` |
 
 - **Who is in the team is read from the assignment only at Start.**
   `startPair` works out `startingRoles`, `reviewed` and the lead's role from
@@ -101,7 +104,7 @@ ended.
   session starts. How they are saved on the record then is in [[agent-start]].
 - A queued team that starts keeps its id, and `startPair` builds its record
   again from `newTeamRecord`, so `createdAt` becomes the time it started. Its
-  `queuedAt` and `startAnyway` are carried over.
+  `queuedAt`, `startAnyway` and `autoQueued` are carried over.
 - The builder copies the four repo fields one by one, so a `Repo`'s `folder`
   never reaches the record.
 - Its return type is an explicit `Pick<PairRecord, ...>` of the fields it
@@ -158,9 +161,9 @@ ended.
   `newTeamRecord` and its return type. One that differs by kind of team goes
   in each of the three callers.
 - The schema gives some fields a default (`attention`, `mergedHead`,
-  `queuedAt`, `startAnyway`, `waitsFor`, and an agent's `effort` and
-  `startedAt`), so a file written before they were kept still reads. The type
-  still requires them on a record the app builds.
+  `queuedAt`, `startAnyway`, `waitsFor`, `autoQueued`, and an agent's
+  `effort` and `startedAt`), so a file written before they were kept still
+  reads. The type still requires them on a record the app builds.
 - The code and the file say "pair" for any team, a team that clarifies too;
   the window says "team" (see [[glossary]]).
 - The first agent of a record, or of a team's view, is not the agent that
