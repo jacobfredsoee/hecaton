@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
-summary: The tools the app is built with, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
-updated: 2026-12-18
+summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -20,7 +20,9 @@ so you can tell which build you are running.
 - `tsconfig.base.json`, `tsconfig.node.json`, `tsconfig.web.json`:
   TypeScript, strict.
 - `eslint.config.mjs`, `.prettierrc.yaml`, `.prettierignore`,
-  `.editorconfig`: lint and format.
+  `.editorconfig`: lint and format. For `src/renderer/`, ESLint has
+  `eslint-plugin-react-hooks` 7 with its recommended rules, which include
+  the React Compiler's (see Gotchas).
 - `electron.vite.config.ts`: the build of the main process, the preload
   script and the window, with the Content Security Policy ([[security]]) and
   the version.
@@ -137,6 +139,16 @@ the same number.
 
 ## Gotchas
 
+- **The React Compiler lint rules** (`eslint-plugin-react-hooks` 7, in
+  `src/renderer/`) are errors, so `npm run lint` fails on some code that
+  runs fine. `react-hooks/immutability` refuses a write to a value passed
+  into a hook, such as `scrollLeft` on a ref given as an argument;
+  `react-hooks/set-state-in-effect` refuses a `setState` called straight in
+  an effect, such as measuring after every render in a `useLayoutEffect`
+  with no dependencies. The way through: the hook makes its ref with its own
+  `useRef`, returns it and writes to the page through it, and state is set
+  from an event or a callback, as `useTabScroll` does (#485,
+  [[project-tabs]]).
 - `scripts/install-mac.sh` builds `origin/main` in its own clone, so it
   never builds what you have in a checkout, and the installed app gets a
   clean number, not `-dev`.

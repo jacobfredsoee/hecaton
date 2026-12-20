@@ -1,7 +1,7 @@
 ---
 title: Measuring the window in tests
 summary: Why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -68,8 +68,11 @@ the row's gap as the space between the issue's number and its title.
   another, or on the same Mac with another display as the main one (#280).
   Check where the elements you care about are instead, as the Done test in
   `e2e/agents-scroll.spec.ts` does (see Decisions). Or set the size with
-  `setSize` before you measure, as the second test in that file does and
-  `e2e/agent-bar.spec.ts` does (the window's minimum size). On the hidden
+  `setSize` before you measure, as the second test in that file does, and
+  `e2e/agent-bar.spec.ts` and `e2e/project-tabs.spec.ts` do (the window's
+  minimum size). To make a row overflow on any screen, add to it until its
+  `scrollWidth` is larger than its `clientWidth`, as the scrolling test in
+  `e2e/project-tabs.spec.ts` adds projects (#485). On the hidden
   window of a test, macOS keeps a size set this way, even one past the work
   area, but never one below the window's minimum of 900 x 600: the second
   test asks for 1200 x 560 and gets 1200 x 600. Checked with Electron 45.7.0
@@ -106,3 +109,13 @@ the row's gap as the space between the issue's number and its title.
 - 2026-12-15 (#316): `interface Box` in `e2e/scrollbar.spec.ts`, which
   `scrollbar()` returns, repeats the shape of what `boxOf` returns. Two
   copies are fine.
+- 2026-12-20 (#485): `within` in `e2e/project-tabs.spec.ts` is the third
+  check that one box lies inside another from left to right, after `inside`
+  in `e2e/pairs.spec.ts` and `inView` in `e2e/agent-bar.spec.ts`. Filed as
+  #493 (`tech-debt`).
+- 2026-12-20 (#485): two copies each, which are fine, between
+  `e2e/project-tabs.spec.ts` and `e2e/agent-bar.spec.ts`: setting the window
+  to its minimum size, reading `innerWidth` (`windowWidth` in the first,
+  inline in the second), and the overflow `scrollWidth - clientWidth`. A
+  third copy of any of them is filed as `tech-debt`, by the rule of three
+  ([[worker]]).

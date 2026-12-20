@@ -1,7 +1,7 @@
 ---
 title: The window
-summary: The window's layout from top to bottom, the drawing, the project tabs as folder tabs with the usage bar and Settings at the strip's right end, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" the window asks, and `useOneAtATime`, the one guard against a double click.
-updated: 2026-12-18
+summary: The window's layout from top to bottom, the drawing and the page of each part, why a bar must set `min-width: 0` in the window's grid, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" the window asks, and `useOneAtATime`, the one guard against a double click.
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -46,9 +46,10 @@ Hecaton has one window. From top to bottom it holds:
  Hecaton 1.1.12
 ```
 
-The panes are on their own pages: the agents on [[agents-pane]], with their
-[[badges]]; the terminal and the strip under it on [[terminal-pane]], with
-the panes' widths; the selected issue on [[issue-view]]; the issue list on
+The strip with the project tabs, `+`, the usage bars and **Settings** is on
+[[project-tabs]]. The panes are on their own pages: the agents on
+[[agents-pane]], with their [[badges]]; the terminal and the strip under it
+on [[terminal-pane]], with the panes' widths; the selected issue on [[issue-view]]; the issue list on
 [[issue-list]], under the project box of [[projects-and-repos]]. The usage
 bars are on [[usage-bar]], and what needs you on [[notifications]]. The
 emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], the
@@ -62,10 +63,7 @@ colours on [[label-colours]].
   project.
 - `src/renderer/src/styles.css`: `.app`, a grid of four rows: 36 px for the
   strip, the agent bar's own height, the panes, and 24 px for the status bar.
-  The strip is `.tab-bar`, the tabs `.project-tabs` and `.project-tab`.
-- `src/renderer/src/projects/ProjectTabs.tsx`: `ProjectTabs`, with the tabs,
-  `+`, the usage bars and **Settings**, and `ActivityIcon`, the ring on a tab
-  where something runs. Dragging a tab is `tabDrag.ts` ([[projects-and-repos]]).
+  The strip is `.tab-bar` ([[project-tabs]]), the agent bar `.agent-bar`.
 - `src/renderer/src/StatusBar.tsx`: `StatusBar`. `src/renderer/src/appInfo.ts`:
   `useAppInfo`, which asks the main process for the name and version once
   (`app.getInfo` in `src/main/ipc/handlers.ts`).
@@ -80,41 +78,10 @@ colours on [[label-colours]].
   (for Clarify) use it.
 - `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
   minimum of 900 x 600 ([[security]] for its settings).
-- Tests: `e2e/app.spec.ts` (the panes under the strip, the version),
-  `e2e/project-tabs.spec.ts` (the folder tabs in light and dark, a tab under
-  the pointer), and `src/renderer/src/projects/tabDrag.test.ts`.
+- Tests: `e2e/app.spec.ts` (the panes under the strip, the version). The
+  strip's tests are on [[project-tabs]].
 
 ## How it works
-
-**The project tabs (#82, #182).** They are folder tabs, as Chrome's are.
-
-- The strip behind them has a colour of its own, `--bg-strip`, darker than
-  the agent bar under it, with a `--border` line between the two.
-- The selected tab has the agent bar's background, `--bg-bar`, and opens into
-  it with no line between them, so tab and bar read as one folder. It has
-  rounded top corners (8 px) and small outward curves at its bottom corners,
-  and its `--border` outline runs along its top and sides and curves out into
-  the line under the other tabs. That shape is what marks it, so it is seen
-  without telling colours apart ([[colours-and-themes]]).
-- The other tabs sit flat on the strip with quieter text. A thin line,
-  `--tab-separator`, stands between two tabs that are not selected. It is
-  hidden next to the selected tab and next to one under the pointer, which
-  gets a faint, rounded background (`--bg-tab-hover`).
-- A tab holds its project's name, the ring when something runs in it (#82),
-  the count of what needs you, and × at its right end, which gets a small
-  round background under the pointer. It is as wide as these need, so a name
-  is never cut off. Its tooltip is the project's base folder.
-- With more tabs than room, the row scrolls sideways, with no scrollbar
-  drawn.
-- A tab can be dragged, or moved from the keyboard, into another place,
-  which is kept ([[projects-and-repos]], #183). × asks before it forgets the
-  project.
-- `+` comes right after the last tab. The usage bars and **Settings** stay at
-  the strip's right end. **Settings** is there only while a project is
-  selected.
-
-When a tab shows its ring is on [[agents-pane]], and the count of what
-needs you on [[notifications]].
 
 **The question before something cannot be taken back (#382).** Every inline
 "are you sure?" in the window is a `ConfirmInline`, so how a confirm looks
@@ -153,10 +120,6 @@ worked out is on [[stack-and-tooling]].
 
 ## Decisions
 
-- 2026-12-13 (#182): the project tabs are folder tabs, as Chrome's are, and
-  the selected one is marked by its shape, joined to the agent bar. Ruled
-  out: the 2 px accent line along the bottom of the selected tab, which #83
-  had given it; terminal tabs keep theirs.
 - 2026-12-17 (#382): the window's four inline confirms are one `ConfirmInline`
   and the project tabs' one keeps its class `confirm` through a `className`
   prop, so the look stays as it was and the CSS is not touched. Ruled out:
@@ -176,6 +139,14 @@ worked out is on [[stack-and-tooling]].
 
 ## Gotchas
 
+- **A bar whose content should scroll sideways needs `min-width: 0`.**
+  `.app` is a grid with rows only, so its one column is `auto`, and a grid
+  item keeps `min-width: auto`. A bar whose content is wider than the window
+  then widens the whole column, and the window's right end goes off screen,
+  instead of the bar holding to the window's width and its content
+  scrolling. `.agent-bar` (#201) and `.tab-bar` (#485, [[project-tabs]])
+  each set `min-width: 0` for this. Without it, 8 projects made the strip
+  1922 px wide in a 1400 px window.
 - The panes start right under the agent bar, whose height follows its
   icons: a change to `--bar-icon-size` moves every pane ([[icons-and-emblems]]).
 - The window's size differs from Mac to Mac, so a test must not depend on it

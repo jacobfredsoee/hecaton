@@ -1,7 +1,7 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -113,9 +113,12 @@ rest of the stylesheet still writes its spacing in pixels.
 - The bar has 8 px of padding above and below and 12 px at the sides, and
   16 px between two icons and before the toggles.
 - At the window's smallest width, 900 px, six icons fit. More than fit
-  scroll sideways in their part of the bar, as the project tabs do, with no
-  scrollbar drawn, and the toggles stay in view at the right end. The bar is
-  always as wide as the window: it never grows with its icons.
+  scroll sideways in their part of the bar, `.agent-types`, with no
+  scrollbar drawn, and the toggles stay in view at the right end. Only a
+  trackpad's sideways swipe scrolls them: unlike the project tabs
+  ([[project-tabs]]), a mouse wheel does not (see Known debt). The bar is
+  always as wide as the window: it never grows with its icons, since it has
+  `min-width: 0` (the gotcha on [[window]]).
 - The toggles are a grid of one column as wide as an icon: Keep awake's
   square on top, the appearance switch 8 px under it, where Generalist's
   Model field is. The square's row keeps its height where Keep awake is
@@ -143,4 +146,9 @@ rest of the stylesheet still writes its spacing in pixels.
 
 ## Known debt
 
+- 2026-12-20 (#485): a mouse wheel does not scroll the bar's icons
+  (`.agent-types`) sideways, nor the terminal tabs above the terminal
+  (`.terminal-tabs` in `TerminalPane.tsx`), though both scroll with a
+  trackpad. The project tabs do, through the wheel listener in
+  `useTabScroll` and `wheelScroll` ([[project-tabs]]). Not part of #485.
 - 2026-12-18 (#456): `AgentBar` calls `agentTypeEmblem(type.id)` for each type, which looks the type up by id again when the type is already at hand. Harmless, and it keeps one place that builds an agent type's emblem.

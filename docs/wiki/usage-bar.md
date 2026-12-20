@@ -1,12 +1,12 @@
 ---
 title: The usage bars
 summary: The two bars at the top of the window that show how much of the subscription's session and weekly limits is used, where their figures come from, and what they show when the figures are missing, old or past their reset.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
 
-At the right end of the strip, before **Settings** ([[window]]), two bars
+At the right end of the strip, before **Settings** ([[project-tabs]]), two bars
 show how much of the subscription's limits is used, like claude.ai's usage
 page: **Session**, the five-hour window, and **Week** (#28). Each has its
 percent and a tick for how far through the window the clock is, so it is
@@ -81,6 +81,12 @@ accessible name only.
 - The bars show "Session" and "Week", but their accessible names start
   "Current session" and "This week". The end-to-end tests find the bars by
   those names.
+- A test that needs both bars at once, with no session and no status line,
+  writes a snapshot into its own data folder before it launches the app:
+  `usage/<any name>.json` with `capturedAt` (milliseconds), and `fiveHour`
+  and `sevenDay`, each with `usedPercentage` and `resetsAt` (seconds), as
+  the right-end test in `e2e/project-tabs.spec.ts` does (#485). Snapshots
+  outlive a restart, so the bars show at once.
 
 ## Known debt
 
