@@ -25,7 +25,10 @@
   /* Lines: --border separates panes and outlines controls, --border-quiet only spaces rows apart */
   --border: #848b9c;
   --border-quiet: #3a404d;
-  /* The thin line between two project tabs that are not selected (#182) */
+  /*
+   * The thin line between two project tabs that are not selected (#182), and
+   * the thumb of their row's scrollbar (#485)
+   */
   --tab-separator: #5f646e;
   /* Text */
   --text: #e3e5ea;
@@ -178,6 +181,11 @@ body,
   display: flex;
   align-items: center;
   gap: 4px;
+  /*
+   * As wide as the window, however many tabs it holds: they scroll (#485), as
+   * the agent bar's icons do (#201).
+   */
+  min-width: 0;
   padding: 0 8px 0 0;
   background: var(--bg-strip);
   border-bottom: 1px solid var(--border);
@@ -364,9 +372,32 @@ body,
   visibility: hidden;
 }
 
-/* With reduced motion, the tabs jump to their places instead. */
+/*
+ * The row's thin scrollbar, as VS Code's tabs have one (#485): only its thumb,
+ * 4 px high, in the room above the tabs. So it covers no tab, takes no height,
+ * and the selected tab still opens into the agent bar. It shows while the
+ * pointer is over the row or the row scrolls, and lets the pointer through.
+ */
+.project-tabs-scrollbar {
+  position: absolute;
+  top: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tab-separator);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.project-tabs:hover + .project-tabs-scrollbar,
+.project-tabs-scrollbar[data-scrolling='true'] {
+  opacity: 1;
+}
+
+/* With reduced motion, the tabs jump to their places instead, and the scrollbar shows at once. */
 @media (prefers-reduced-motion: reduce) {
-  .project-tabs[data-dragging='true'] .project-tab {
+  .project-tabs[data-dragging='true'] .project-tab,
+  .project-tabs-scrollbar {
     transition: none;
   }
 }
@@ -390,8 +421,13 @@ body,
   outline-offset: -2px;
 }
 
-/* `+` sits right after the last tab, in line with the tabs' names. */
+/*
+ * `+` sits right after the last tab, in line with the tabs' names. With more
+ * tabs than room it stays at the right end of the row (#485): it, the usage
+ * bars and Settings keep their size, and only the row of tabs gives way.
+ */
 .project-add {
+  flex-shrink: 0;
   align-self: flex-end;
   width: 24px;
   height: 24px;
@@ -1393,6 +1429,7 @@ body,
 }
 
 .tab-bar-settings {
+  flex-shrink: 0;
   margin-left: auto;
   padding: 4px 10px;
   border: none;
@@ -1956,6 +1993,7 @@ body,
 
 .usage {
   display: flex;
+  flex-shrink: 0;
   gap: 14px;
   align-items: center;
   margin-left: auto;

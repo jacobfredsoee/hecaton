@@ -19,6 +19,7 @@ import {
   dropIndex,
   type TabSpan
 } from './tabDrag'
+import { useTabScroll } from './useTabScroll'
 
 interface ProjectTabsProps {
   state: ProjectsState | null
@@ -83,7 +84,8 @@ function orderOf(state: ProjectsState | null): string {
  * The project tabs across the top, with `+` to add one. A tab can be dragged
  * along the strip into another place, or moved one place with Option+Shift+Left
  * and Right (#183). The main process keeps the order; the tabs show the order
- * it sends.
+ * it sends. More tabs than room scroll sideways, as VS Code's editor tabs do,
+ * and the selected one is kept in view (#485).
  */
 export function ProjectTabs({
   state,
@@ -102,6 +104,9 @@ export function ProjectTabs({
   const refocus = useRef<string | null>(null)
   const tabs = useRef(new Map<string, HTMLDivElement>())
   const buttons = useRef(new Map<string, HTMLButtonElement>())
+  /** The project whose tab, moved from the keyboard, is scrolled into view once its new place arrives. */
+  const revealMoved = useRef<string | null>(null)
+  const { rowRef, thumb, scrolling, onScroll, onPointerEnter, reveal } = useTabScroll()
 
   // Once the order changed, a drag is over: let go and arrived, or a tab was
   // added or removed meanwhile, which ends it where it is. Its shifts are
@@ -113,6 +118,22 @@ export function ProjectTabs({
     setDragView(null)
   }
   const shown = dragView && dragView.order === order ? dragView : null
+
+  // The selected tab is scrolled into view, whatever selected it: a click, a
+  // notification or a project just added (#485).
+  const selectedId = state?.selectedProjectId ?? null
+  useLayoutEffect(() => {
+    if (selectedId) reveal(tabs.current.get(selectedId))
+  }, [selectedId, reveal])
+
+  // A tab moved from the keyboard is scrolled into view in its new place
+  // (#485), before its button gets the focus back, so the focus does not
+  // scroll the row too.
+  useLayoutEffect(() => {
+    const id = revealMoved.current
+    revealMoved.current = null
+    if (id) reveal(tabs.current.get(id))
+  }, [order, reveal])
 
   // Moving a tab can take the focus off it, when its button is moved in the page.
   useLayoutEffect(() => {
@@ -155,6 +176,8 @@ export function ProjectTabs({
       dragged.current = false
       return
     }
+    // A tab partly hidden comes wholly into view, also the one selected already.
+    reveal(tabs.current.get(project.id))
     void window.hecaton.request('projects.select', { id: project.id })
   }
 
@@ -263,8 +286,12 @@ export function ProjectTabs({
     event.preventDefault()
     const to = index + step
     if (press.current || shown || to < 0 || to >= count) return
+    revealMoved.current = project.id
     const next = await move(project, to)
-    if (!next) return
+    if (!next) {
+      revealMoved.current = null
+      return
+    }
     const place = next.projects.findIndex((candidate) => candidate.id === project.id)
     if (place !== -1) setAnnouncement(tabPlaceText(project.name, place, next.projects.length))
   }
@@ -272,10 +299,13 @@ export function ProjectTabs({
   return (
     <nav className="tab-bar" aria-label="Projects">
       <div
+        ref={rowRef}
         className="project-tabs"
         role="tablist"
         aria-label="Projects"
         data-dragging={shown ? 'true' : undefined}
+        onScroll={onScroll}
+        onPointerEnter={onPointerEnter}
       >
         {state?.projects.map((project, index, all) => {
           const selected = project.id === state.selectedProjectId
@@ -331,6 +361,15 @@ export function ProjectTabs({
           )
         })}
       </div>
+      {/* Drawn over the strip, so it takes no room (#485). The row scrolls by keyboard focus too. */}
+      {thumb ? (
+        <div
+          className="project-tabs-scrollbar"
+          aria-hidden="true"
+          data-scrolling={scrolling ? 'true' : undefined}
+          style={{ left: thumb.left, width: thumb.width }}
+        />
+      ) : null}
       <span className="visually-hidden" role="status">
         {announcement}
       </span>
