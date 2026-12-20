@@ -1,7 +1,7 @@
 ---
 title: The issue view
 summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -59,6 +59,9 @@ link: **Open on GitHub** is in the view.
   reason, such as a label the project hides or a list that may be cut off,
   gets "This issue is no longer in the issue list." Either way the view keeps
   the link, and the title if it showed the issue open before.
+  `IssueListService.detail` answers `state: 'closed'` for the first and
+  `'not-listed'` for the second, and auto queue reads it the same way to
+  forget a closed issue ([[auto-queue]]).
 
 **What it shows.** The number and title, the repo as `owner/name` when the
 project has several, the labels, the group (Running, Queued, Ready, Blocked

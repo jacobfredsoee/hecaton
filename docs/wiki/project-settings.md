@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part and the wiki folder.
-updated: 2026-12-19
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, auto queue and the labels it leaves alone, and the wiki folder.
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -19,6 +19,8 @@ reconciler's next run ([[merge-gates]]).
 | `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
+| `autoQueue`: whether the app queues every open issue a team can take, also new ones (#430, [[auto-queue]]). Also the switch at the top of the issue list | Auto queue | `false`. A project saved before #430 has it off |
+| `autoQueueLeaveAlone`: the labels whose issues auto queue never queues (#430) | Labels auto queue leaves alone, comma-separated | `idea` and `needs:jacob` (`DEFAULT_LEAVE_ALONE`), also for a project saved before #430 |
 | `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 (`MAX_ROUNDS_MAX`, #389) | `3` |
 | `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
@@ -31,16 +33,18 @@ reconciler's next run ([[merge-gates]]).
 ## Where the code is
 
 - `src/shared/projects.ts`: `ProjectSettings`, `DEFAULT_WIKI_FOLDER`,
-  `PAIRS_AT_ONCE_MAX` and `MAX_ROUNDS_MAX`, the limits of Teams at once and
+  `DEFAULT_LEAVE_ALONE`, `PAIRS_AT_ONCE_MAX` and `MAX_ROUNDS_MAX`, the limits of Teams at once and
   Maximum review rounds (#389), `ALL_GATES_ON`, the `RoleRow` the dialog
   draws, and `roleSetting`, the one read of what a project saved for a role
   (#377).
 - `src/main/projects/store.ts`: `settingsSchema` (looser on purpose, see the
   limits below), the defaults as read from `projects.json`, and `ProjectStore`, which keeps the settings and
-  `agentChoices`, and whose `saveRoleSwitchesOnce` saves the role switches
-  of the projects added before #326.
+  `agentChoices`, whose `saveRoleSwitchesOnce` saves the role switches
+  of the projects added before #326, and whose `setAutoQueue` saves the
+  switch on the issue list alone.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
-  dialog sends before anything is saved. It takes `ProjectSettings`, as both
+  dialog sends before anything is saved, with `checkLabels`, its one check
+  of a list of labels. `checkSettings` takes `ProjectSettings`, as both
   its callers in `src/main/ipc/handlers.ts` give it: saved settings parsed by
   `settingsSchema`, and the window's parsed by `settingsArg`.
 - `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
@@ -158,6 +162,23 @@ auto-merge never merges such a team. The dialog asks `whoApproves` with
 Approved switch as it is in the dialog. So with the reviewer switched off,
 the note shows once that is saved, the next time the dialog opens.
 
+**Auto queue (#430).** Under Hidden labels, a switch, **Auto queue**, a
+checkbox with the role `switch`, with "Queues every open issue a team can
+take, also new ones, each time the issue list is fetched. Off leaves the
+queue as it is." under it (`AUTO_QUEUE_HELP`). Then **Labels auto queue
+leaves alone (comma-separated)**. The switch at the top of the issue list
+sets the same `autoQueue`, with `issues.setAutoQueue`. A save that turns it
+on fetches the project's list once, so auto queue looks at once. What it
+does is on [[auto-queue]].
+
+`checkLabels` checks the hidden labels and the labels auto queue leaves
+alone by one rule: each label trimmed, an empty one and a second copy
+dropped, at most 50 characters a label ("A label can be at most 50
+characters: ..."), and at most 50 labels ("At most 50 hidden labels." or
+"At most 50 labels to leave alone."). An empty list is kept: auto queue
+then leaves no label alone, though it still never sees an issue with a
+hidden label.
+
 **The wiki folder (#214).** A text field under Maximum review rounds,
 holding `docs/wiki` in a new project, with "Where each repo keeps its wiki.
 The librarian writes here, and every agent reads it." under it as its
@@ -221,6 +242,10 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   set aside with every project in it. A comment above `settingsSchema` says
   so. Ruled out: the schema reading the limits. Whether a value between the
   limit and 20 should load is a question of behaviour, left open.
+
+- 2026-12-20 (#430): the hidden labels' check became `checkLabels`, which
+  checks the labels auto queue leaves alone too, with the list's name in
+  its message, rather than a second copy of that loop.
 
 - 2026-12-18 (#404): the five copies of the error line in `SettingsDialog`
   became one `errorLine`, an inner function of the component so that it reads

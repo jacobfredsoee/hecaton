@@ -260,11 +260,19 @@ type Pending =
       issueKey: string
       force: boolean
       whenUnblocked: boolean
+      /** From auto queue (#430), not from you. */
+      auto: boolean
       done(result: StartResult): void
     }
   | { kind: 'clarify'; issueKey: string; done(result: ClarifyResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
-  | { kind: 'remove'; pairId: string; done(result: RemoveResult): void }
+  | {
+      kind: 'remove'
+      pairId: string
+      /** You removed it, so auto queue does not queue its issue again (#430). */
+      byYou: boolean
+      done(result: RemoveResult): void
+    }
   | { kind: 'merge'; pairId: string; done(result: MergeResult): void }
   | {
       kind: 'auto-merge'
@@ -398,7 +406,25 @@ export class PairService {
     whenUnblocked = false
   ): Promise<StartResult> {
     return new Promise((done) =>
-      this.enqueue(projectId, { kind: 'start', issueKey, force, whenUnblocked, done })
+      this.enqueue(projectId, { kind: 'start', issueKey, force, whenUnblocked, auto: false, done })
+    )
+  }
+
+  /**
+   * Auto queue (#430) asks for a pair on an issue, as Start does, or for a
+   * blocked one as Start when unblocked does. Its team is marked as auto
+   * queue's, and a start by auto queue brings back no issue you took out.
+   */
+  autoQueue(projectId: string, issueKey: string, whenUnblocked: boolean): Promise<StartResult> {
+    return new Promise((done) =>
+      this.enqueue(projectId, {
+        kind: 'start',
+        issueKey,
+        force: false,
+        whenUnblocked,
+        auto: true,
+        done
+      })
     )
   }
 
@@ -423,9 +449,35 @@ export class PairService {
     return whenUnblockedRefusal(issueKey, openBlockers, workedOn(records.map(facts), listedAt))
   }
 
-  /** Takes a queued pair out of the queue, or one that left it without starting (#100). */
+  /**
+   * Takes a queued pair out of the queue, or one that left it without
+   * starting (#100). Auto queue does not queue its issue again (#430).
+   */
   remove(projectId: string, pairId: string): Promise<RemoveResult> {
-    return new Promise((done) => this.enqueue(projectId, { kind: 'remove', pairId, done }))
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'remove', pairId, byYou: true, done })
+    )
+  }
+
+  /**
+   * Takes a pair auto queue queued out of the queue, as its issue got a label
+   * auto queue leaves alone (#430). Unlike Remove, the issue is not taken out
+   * of auto queue: without the label, it can be queued again.
+   */
+  leaveAlone(projectId: string, pairId: string): Promise<RemoveResult> {
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'remove', pairId, byYou: false, done })
+    )
+  }
+
+  /** The issues you took out of auto queue (#430), by key. */
+  async takenOut(projectId: string): Promise<string[]> {
+    return (await this.store(projectId)).takenOut()
+  }
+
+  /** Forgets issues you took out of auto queue (#430), once they are closed. */
+  async forgetTakenOut(projectId: string, keys: readonly string[]): Promise<void> {
+    await (await this.store(projectId)).setTakenOut(keys, false)
   }
 
   /**
@@ -677,29 +729,48 @@ export class PairService {
         request.done({ removed: false, reason: action.reason })
       } else if (action.type === 'start-pair' && request?.kind === 'start') {
         const issue = issues.get(action.issueKey)
+        // A Start by hand brings back an issue you took out of auto queue (#430).
+        if (!request.auto) await store.setTakenOut([action.issueKey], false)
         request.done(
           project && issue
-            ? await this.startPair(projectId, project, issue, store)
+            ? await this.startPair(projectId, project, issue, store, undefined, request.auto)
             : notListed(action.issueKey)
         )
       } else if (action.type === 'queue-pair' && request?.kind === 'start') {
         const issue = issues.get(action.issueKey)
+        if (!request.auto) await store.setTakenOut([action.issueKey], false)
         request.done(
           project && issue
-            ? await this.queuePair(projectId, project, issue, { force: action.force }, store)
+            ? await this.queuePair(
+                projectId,
+                project,
+                issue,
+                { force: action.force, auto: request.auto },
+                store
+              )
             : notListed(action.issueKey)
         )
       } else if (action.type === 'wait-pair' && request?.kind === 'start') {
         const issue = issues.get(action.issueKey)
+        if (!request.auto) await store.setTakenOut([action.issueKey], false)
         request.done(
           project && issue
-            ? await this.queuePair(projectId, project, issue, { waitsFor: action.waitsFor }, store)
+            ? await this.queuePair(
+                projectId,
+                project,
+                issue,
+                { waitsFor: action.waitsFor, auto: request.auto },
+                store
+              )
             : notListed(action.issueKey)
         )
       } else if (action.type === 'stop-pair' && request?.kind === 'stop') {
         request.done(await this.stopPair(projectId, action.pairId, store))
       } else if (action.type === 'remove-pair' && request?.kind === 'remove') {
+        const removed = store.get(action.pairId)
         await store.remove(action.pairId)
+        // Auto queue does not queue an issue you removed again (#430).
+        if (request.byYou && removed) await store.setTakenOut([removed.issueKey], true)
         this.options.onChange(projectId)
         request.done({ removed: true })
       } else if (action.type === 'start-queued') {
@@ -748,13 +819,13 @@ export class PairService {
    * Every place is taken: the issue waits its turn (#100). Or it waits for
    * its open blockers, with no place in line, from "Start when unblocked"
    * (#117). The record has no slot, branch or agents until it starts; those
-   * are made then.
+   * are made then. `auto` marks it as auto queue's (#430).
    */
   private async queuePair(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
-    how: { force: boolean } | { waitsFor: string[] },
+    how: ({ force: boolean } | { waitsFor: string[] }) & { auto: boolean },
     store: PairStore
   ): Promise<StartResult> {
     const repo = repoOf(project, issue)
@@ -772,7 +843,8 @@ export class PairService {
       status: 'queued',
       queuedAt: now,
       startAnyway: 'force' in how && how.force,
-      waitsFor: 'waitsFor' in how ? how.waitsFor : null
+      waitsFor: 'waitsFor' in how ? how.waitsFor : null,
+      autoQueued: how.auto
     })
     this.options.onChange(projectId)
     if ('waitsFor' in how) {
@@ -845,14 +917,16 @@ export class PairService {
    * start once it has settled the before step. The checkout is prepared
    * either way. A queued pair (#100) keeps its id, and gets the team of the
    * moment it starts (#198); everything else is made now, as for a pair
-   * started at once.
+   * started at once. `auto` is a pair auto queue started at once (#430); a
+   * queued one keeps whose it was.
    */
   private async startPair(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
     store: PairStore,
-    queued?: PairRecord
+    queued?: PairRecord,
+    auto = false
   ): Promise<{ started: true; pairId: string } | { started: false; reason: string }> {
     const now = this.options.now ?? Date.now
     const repo = repoOf(project, issue)
@@ -888,7 +962,8 @@ export class PairService {
       status: 'starting',
       queuedAt: queued?.queuedAt ?? null,
       startAnyway: queued?.startAnyway ?? false,
-      waitsFor: null
+      waitsFor: null,
+      autoQueued: queued?.autoQueued ?? auto
     }
     const save = async (change: Partial<PairRecord>): Promise<void> => {
       record = { ...record, ...change }
@@ -923,6 +998,8 @@ export class PairService {
       // by you only. It stays when the team ends.
       await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
       await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
+      // Its timeline says auto queue put it there (#430), before it started.
+      if (record.autoQueued) await appendAppEvent(log, 'auto-queued', { issue: issue.key })
       await appendAppEvent(log, 'started', {
         issue: issue.key,
         agents: record.agents.map((agent) => agent.id),
@@ -1023,7 +1100,8 @@ export class PairService {
       status: 'starting',
       queuedAt: null,
       startAnyway: false,
-      waitsFor: null
+      waitsFor: null,
+      autoQueued: false
     }
     const save = async (change: Partial<PairRecord>): Promise<void> => {
       record = { ...record, ...change }
@@ -2562,6 +2640,8 @@ export class PairService {
       status: 'stopped',
       endedAt: (this.options.now ?? Date.now)()
     })
+    // Auto queue does not queue an issue whose team you stopped again (#430).
+    await store.setTakenOut([record.issueKey], true)
     return problems.length > 0
       ? { stopped: true, reason: `Some sessions did not stop: ${problems.join('; ')}` }
       : { stopped: true }

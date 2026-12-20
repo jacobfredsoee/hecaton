@@ -216,6 +216,12 @@ export function StartAction({
           : row.pair?.waitsFor
             ? waitsForText(row.key, row.pair.waitsFor)
             : 'Queued'}
+        {/* Auto queue queued it, not you (#430). */}
+        {row.pair?.autoQueued ? (
+          <span className="auto-queued" title="Queued by auto queue">
+            auto
+          </span>
+        ) : null}
       </span>
     )
   }

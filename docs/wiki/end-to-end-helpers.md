@@ -1,7 +1,7 @@
 ---
 title: End-to-end helpers
 summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `setup` and the one `cleanup()` it returns, `addProject` and the worker and reviewer it leaves on, the one stub of the folder dialog that picks a folder, `firstTeam` for the first team's data, the paths of its log, pairs file and folder, and reports, `pullRequest`, `shownRules`, `mergeableRules` and `merges` for pull request #12 on the fake `gh`, `ghIssue` and `ghLabels` for an issue it lists, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the terminal helpers are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -145,7 +145,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   its `url` and `updatedAt` `2026-12-11T1${number}:00:00Z`. `fields` is a
   `Partial<GhIssue>` spread last, so a spec sets only what it picks, such as
   `body`, `labels` or, for an issue of another repo, that repo's `url`. No
-  spec writes the object out. `rules()` in `issue-view.spec.ts` stays its
+  spec writes the object out. `GhIssue`'s `author` is optional (#430): left
+  out, as in most specs, the issue has no author, so auto queue never takes
+  it. `auto-queue.spec.ts` passes `author: { login }`, with a fake `gh`
+  rule for each login's permission ([[forge]]). `rules()` in `issue-view.spec.ts` stays its
   own, typed with `GhIssue`.
 - **A spec that needs a colour calls `computedColour`, and one that uses
   View > Appearance calls the helpers of `colours.ts` (#374).** It writes no

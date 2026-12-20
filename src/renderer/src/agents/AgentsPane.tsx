@@ -433,6 +433,12 @@ function QueuedPair({ projectId, pair }: { projectId: string; pair: QueuedPairVi
             : pair.waitsFor
               ? waitsForText(pair.issueKey, pair.waitsFor)
               : 'not started'}
+          {/* Auto queue queued it, not you (#430). */}
+          {pair.autoQueued ? (
+            <span className="auto-queued" title="Queued by auto queue">
+              auto
+            </span>
+          ) : null}
         </span>
         <button type="button" onClick={() => void remove()}>
           Remove

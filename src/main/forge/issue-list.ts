@@ -57,6 +57,8 @@ export interface PairOfIssue {
   waitsFor: string[] | null
   /** A team of one planner, from Clarify (#206). It merges nothing. */
   clarify: boolean
+  /** Queued, or started, by auto queue (#430). */
+  autoQueued: boolean
 }
 
 /** What is known about a blocker outside the project's repos. */
@@ -128,7 +130,8 @@ export function groupIssues(
           now - pair.mergedAt >= STILL_OPEN_AFTER_MERGE_MS,
         place: pair.status === 'queued' ? pair.place : null,
         waitsFor: pair.status === 'queued' ? pair.waitsFor : null,
-        clarify: pair.clarify
+        clarify: pair.clarify,
+        autoQueued: pair.autoQueued
       }
     ])
   )
@@ -145,6 +148,7 @@ export function groupIssues(
         title: issue.title,
         labels: issue.labels,
         url: issue.url,
+        author: issue.author,
         pullRequest: closingPr.get(key) ?? null,
         blockers: parseBlockers(issue.body, repo.owner, repo.name).map(blocker),
         pair: pairOf.get(key) ?? null,
@@ -239,6 +243,8 @@ export interface IssueListProject {
   hiddenLabels: string[]
   /** The window's label filter (#76). Pairs always see every issue. */
   labelFilter?: LabelFilter
+  /** Whether the project's auto queue is on (#430), for the switch on the list. Left out: off. */
+  autoQueue?: boolean
 }
 
 /** The groups of a project's issue list, before the label filter. */
@@ -263,6 +269,11 @@ export interface IssueListOptions {
    * Clarify (#206). Left out: none has.
    */
   clarifies?(projectId: string): boolean
+  /**
+   * A refresh of the project's list ended (#430): auto queue looks at it.
+   * Called once per refresh, after the window was sent the list.
+   */
+  onRefreshed?(projectId: string): void
   now?: () => number
 }
 
@@ -337,7 +348,8 @@ export class IssueListService {
         mainFailed: red.has(`${repo.owner}/${repo.name}`)
       })),
       ...filtered,
-      refreshedAt: fetched.length > 0 ? Math.max(...fetched) : null
+      refreshedAt: fetched.length > 0 ? Math.max(...fetched) : null,
+      autoQueue: project?.autoQueue ?? false
     }
   }
 
@@ -396,6 +408,7 @@ export class IssueListService {
     // Also covers a repo another project was already fetching, which emitted
     // only to that project.
     this.emit(projectId)
+    this.options.onRefreshed?.(projectId)
   }
 
   /**

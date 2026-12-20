@@ -1,7 +1,7 @@
 ---
 title: Issue list
-summary: How a project's open issues are grouped and sorted, where the list sits in the right pane, Clarify on a row, how a row's buttons sit on its line, and how a pair is matched to its issue's row.
-updated: 2026-12-18
+summary: How a project's open issues are grouped and sorted, where the list sits in the right pane with the Auto queue switch at its top, Clarify on a row, how a row's buttons sit on its line, and how a pair is matched to its issue's row.
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -21,18 +21,23 @@ of a label's pill depends on its name ([[label-colours]], #125).
 A row can be started, clarified and selected: a selected issue shows in the
 middle of the window ([[issue-view]]). Its "Blocked by" lines and **Start
 when unblocked** are on [[blocked-by]], and the **Filter** control that
-narrows the list by label is on [[label-filter]]. The list fills the right
-pane under the project box with the base folder, **Rescan** and the repos
-([[projects-and-repos]]). When it is fetched is on [[issue-list-fetch]].
+narrows the list by label is on [[label-filter]]. The **Auto queue** switch
+at the top of the list, which queues every issue a team can take, is on
+[[auto-queue]]. The list fills the right pane under the project box with the
+base folder, **Rescan** and the repos ([[projects-and-repos]]). When it is
+fetched is on [[issue-list-fetch]].
 
 ## Where the code is
 
 - `src/main/forge/issue-list.ts`: `PairOfIssue`, a pair as the list needs it;
   `groupIssues`, which groups and sorts the issues; `clarifyAction`; and
-  `IssueListService`, which fetches through the `Forge`, groups and
-  refreshes. Its `groups()` is before the label filter, and is what pairs
-  read; `view()` is narrowed by the [[label-filter]] and goes to the window;
-  `detail()` answers `issues.get`.
+  `IssueListService`, which fetches through the `Forge` ([[forge]]), groups
+  and refreshes. Its `groups()` is before the label filter, and is what
+  pairs and auto queue read; `view()` is narrowed by the [[label-filter]]
+  and goes to the window, with whether auto queue is on; `detail()` answers
+  `issues.get`. Its option `onRefreshed` is called once at the end of each
+  `refresh`, after the window was sent the list: auto queue looks then
+  ([[auto-queue]]).
 - `src/main/index.ts`: builds each `PairOfIssue` from the project's pairs, for
   the service's `pairs` option, and gives pairs the unfiltered groups.
 - `src/shared/issues.ts`: what the window gets, such as `IssueRow`,
@@ -45,14 +50,15 @@ pane under the project box with the base folder, **Rescan** and the repos
   `pullRequestUrl` and `issueUrl`, the one place that writes the web address
   of a pull request and an issue ([[architecture]]); `groupIssues` uses
   `issueUrl` for a blocker's link. Its test is `src/shared/issues.test.ts`.
-- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the pane, the groups
-  and a row's lines; `IssueParts.tsx` the row's parts, with `CLARIFY_TIP`,
-  `ClarifyAction`, `ClarifyNote`, `StartAction` and `StartError`.
+- `src/renderer/src/issues/`: `IssuesPane.tsx` draws the pane, the groups,
+  a row's lines and `AutoQueueSwitch`; `IssueParts.tsx` the row's parts,
+  with `CLARIFY_TIP`, `ClarifyAction`, `ClarifyNote`, `StartAction` and
+  `StartError`.
 - `src/renderer/src/styles.css`: a row's line (`.issue-line`), its start
   buttons (`.issue-start`), a blocked row's line of starts (`.issue-actions`)
   and the issue view's actions (`.issue-view-actions`).
-- IPC: `issues.list`, `issues.get`, `issues.refresh`, `pairs.clarify`, and
-  the event `issues.changed`.
+- IPC: `issues.list`, `issues.get`, `issues.refresh`, `issues.setAutoQueue`,
+  `pairs.clarify`, and the event `issues.changed`.
 - Tests: `src/main/forge/issue-list.test.ts`, and `e2e/issues.spec.ts`,
   `blocked.spec.ts` and `clarify.spec.ts`.
   `test/helpers/issues.ts` holds `rowPair`, which `issue-list.test.ts` and
@@ -67,7 +73,7 @@ returns the groups, so it is tested without Electron.
 | Group | Rule |
 | --- | --- |
 | Running | A pair is starting or running on the issue. A team that clarifies it (#206) says "Clarifying" where a pair says "Running". |
-| Queued | A pair waits its turn for it (#100), with its place in line ("1st in line"), the next one first. Then the pairs waiting for their blockers (#117), with "waits for #111, #103" (their open blockers) instead of a place. |
+| Queued | A pair waits its turn for it (#100), with its place in line ("1st in line"), the next one first. Then the pairs waiting for their blockers (#117), with "waits for #111, #103" (their open blockers) instead of a place. A pair auto queue queued has an "auto" mark after either ([[auto-queue]], #430). |
 | Blocked | No pair is running or queued, and at least one blocker is open. Shows the blockers, with "Start anyway" and "Start when unblocked" under them. |
 | Has open PR | No pair is running or queued, no blocker is open, and an open pull request closes it. Has no Start: the main process refuses one with "An open pull request already closes owner/name#N." |
 | Ready | Every other issue: no pair running or queued, no open blocker and no open pull request. |
@@ -112,8 +118,12 @@ issue view the actions sit in `.issue-view-actions`, which is only as wide as
 they are, so an automatic margin there, such as the one the place in line
 (`.issue-queued`) keeps, has no free space to take.
 
-**The pane.** The list is under the project box, with its [[label-filter]]
-next to **Refresh**. Nothing in the pane scrolls sideways: a long unbroken
+**The pane.** The list is under the project box. Its header has the title,
+the **Auto queue** switch, a checkbox with the role `switch`, and the
+[[label-filter]] next to **Refresh**. The switch shows what the main process
+last sent, so it turns once the change is saved, and an error saving it
+shows on a line of its own under the header. Nothing in the pane scrolls
+sideways: a long unbroken
 word, in a title or in an error from `gh` such as a URL, wraps, so it never
 pushes **Start** out of the pane. When Start queues an issue, its result
 says so and gives the place instead of an error (#100): "Queued, 1st in
@@ -125,9 +135,13 @@ several pairs, the last one given wins. The service passes them newest last,
 so a row shows the latest. A pair's `id` plays no part in grouping: it only
 passes through to the row.
 
+Each row also carries its issue's `author`, the login of who opened it, or
+empty when GitHub gave none ([[forge]]), for auto queue.
+
 There are two shapes of a pair. `PairOfIssue` is what the list is given.
-`IssueRow['pair']` is the row's view of it: `id`, `status`, `error` and
-`clarify` as given, `place` and `waitsFor` only while it is queued, and
+`IssueRow['pair']` is the row's view of it: `id`, `status`, `error`,
+`clarify` and `autoQueued` as given, `place` and `waitsFor` only while it
+is queued, and
 `stillOpenAfterMerge`, worked out from `mergedAt` and `now` (five minutes
 after the merge, never for a team that clarifies, see [[merging]]).
 `queuedAt` is not on the row: it orders the Queued group's pairs that wait

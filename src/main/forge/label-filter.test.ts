@@ -17,6 +17,7 @@ function row(number: number, labels: string[], running = false): IssueRow {
     title: `Issue ${number}`,
     labels,
     url: `https://github.com/o/app/issues/${number}`,
+    author: 'jacob',
     pullRequest: null,
     blockers: [],
     pair: running ? rowPair() : null,

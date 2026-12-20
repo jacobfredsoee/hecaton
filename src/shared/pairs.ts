@@ -107,6 +107,8 @@ export interface PairView {
    * blockers, as issue keys. Otherwise null.
    */
   waitsFor: string[] | null
+  /** Queued, or started, by auto queue (#430), not by you. */
+  autoQueued: boolean
 }
 
 export interface PairsView {

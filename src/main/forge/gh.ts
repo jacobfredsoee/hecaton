@@ -1,6 +1,7 @@
 // The Forge on the `gh` command, through the platform module. Every call is
-// an argument array, and every call that reads uses `--json`; `merge` has
-// none, as `gh pr merge` gives nothing back.
+// an argument array, and every call that reads uses `--json`, but `canPush`,
+// whose `gh api` prints JSON by itself; `merge` has none, as `gh pr merge`
+// gives nothing back.
 
 import { tmpdir } from 'node:os'
 import { z } from 'zod'
@@ -34,7 +35,8 @@ const issuesSchema = z.array(
     body: z.string().nullish(),
     labels: z.array(z.object({ name: z.string() })).nullish(),
     url: z.string(),
-    updatedAt: z.string()
+    updatedAt: z.string(),
+    author: z.object({ login: z.string() }).nullish()
   })
 )
 
@@ -55,6 +57,14 @@ const pullRequestsSchema = z.array(
 )
 
 const issueStateSchema = z.object({ state: z.string() })
+
+// GitHub's older word for a login's permission on a repo: maintain is write,
+// and triage is read.
+const permissionSchema = z.object({ permission: z.string() })
+
+// A GitHub login. Anything else, such as a bot's `app/<name>`, is never put
+// in a path for GitHub's API.
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 
 const PR_FIELDS = ['number', 'state', 'headRefName', 'headRefOid', 'isDraft', 'mergeable', 'url']
 
@@ -104,7 +114,7 @@ export class GhCliForge implements Forge {
   async listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]> {
     const data = await this.gh(
       ['issue', 'list', '-R', slug(repo), '--state', 'open', '--limit', ISSUE_LIMIT],
-      ['number', 'title', 'body', 'labels', 'url', 'updatedAt'],
+      ['number', 'title', 'body', 'labels', 'url', 'updatedAt', 'author'],
       issuesSchema
     )
     return data.map(mapIssue)
@@ -119,6 +129,24 @@ export class GhCliForge implements Forge {
       issueStateSchema
     )
     return state.toUpperCase() === 'OPEN' ? 'open' : 'closed'
+  }
+
+  async canPush(repo: RepoRef, login: string): Promise<boolean> {
+    if (!LOGIN.test(login)) return false
+    const path = `repos/${slug(repo)}/collaborators/${login}/permission`
+    let stdout: string
+    try {
+      stdout = (await this.runCommand('gh', ['api', path], { timeoutMs: 30_000 })).stdout
+    } catch (error) {
+      throw toForgeError(error)
+    }
+    let parsed: z.infer<typeof permissionSchema>
+    try {
+      parsed = permissionSchema.parse(JSON.parse(stdout))
+    } catch {
+      throw new ForgeError('unknown', 'gh api printed unexpected JSON')
+    }
+    return parsed.permission === 'admin' || parsed.permission === 'write'
   }
 
   async listOpenPullRequests(repo: RepoRef): Promise<ForgePullRequest[]> {
@@ -341,7 +369,8 @@ export function mapIssue(issue: z.infer<typeof issuesSchema>[number]): ForgeIssu
     body: issue.body ?? '',
     labels: (issue.labels ?? []).map((label) => label.name),
     url: issue.url,
-    updatedAt: issue.updatedAt
+    updatedAt: issue.updatedAt,
+    author: issue.author?.login ?? ''
   }
 }
 

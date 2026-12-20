@@ -43,6 +43,9 @@ interface Form {
   gates: GateSwitches
   /** The folder inside each repo where it keeps its wiki (#214). */
   wikiFolder: string
+  /** Auto queue (#430), and the labels it leaves alone, comma-separated as typed. */
+  autoQueue: boolean
+  autoQueueLeaveAlone: string
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -75,6 +78,10 @@ const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] 
 const WIKI_FOLDER_HELP =
   'Where each repo keeps its wiki. The librarian writes here, and every agent reads it.'
 
+/** Under Auto queue (#430). */
+const AUTO_QUEUE_HELP =
+  'Queues every open issue a team can take, also new ones, each time the issue list is fetched. Off leaves the queue as it is.'
+
 /** Under the taskmaster's choice of models and effort (#432). */
 const LEAD_CHOOSES_HELP =
   'Only while the Taskmaster is on. A role with its model or effort set here keeps it.'
@@ -101,7 +108,9 @@ function toForm(settings: ProjectSettings): Form {
       Object.entries(settings.roleSkills).map(([role, names]) => [role, names.join(', ')])
     ),
     gates: { ...settings.gates },
-    wikiFolder: settings.wikiFolder
+    wikiFolder: settings.wikiFolder,
+    autoQueue: settings.autoQueue,
+    autoQueueLeaveAlone: settings.autoQueueLeaveAlone.join(', ')
   }
 }
 
@@ -137,7 +146,9 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
       Object.entries(form.roleSkills).map(([role, text]) => [role, commaList(text)])
     ),
     gates: form.gates,
-    wikiFolder: form.wikiFolder.trim()
+    wikiFolder: form.wikiFolder.trim(),
+    autoQueue: form.autoQueue,
+    autoQueueLeaveAlone: commaList(form.autoQueueLeaveAlone)
   }
 }
 
@@ -344,6 +355,32 @@ export function SettingsDialog({
                 id="setting-hiddenLabels"
                 value={form.hiddenLabels}
                 onChange={(event) => update('hiddenLabels', event.target.value)}
+              />
+            )}
+            {field(
+              'autoQueue',
+              'Auto queue',
+              <>
+                <input
+                  id="setting-autoQueue"
+                  type="checkbox"
+                  role="switch"
+                  checked={form.autoQueue}
+                  aria-describedby="setting-autoQueue-note"
+                  onChange={(event) => update('autoQueue', event.target.checked)}
+                />
+                <p className="settings-field-note" id="setting-autoQueue-note">
+                  {AUTO_QUEUE_HELP}
+                </p>
+              </>
+            )}
+            {field(
+              'autoQueueLeaveAlone',
+              'Labels auto queue leaves alone (comma-separated)',
+              <input
+                id="setting-autoQueueLeaveAlone"
+                value={form.autoQueueLeaveAlone}
+                onChange={(event) => update('autoQueueLeaveAlone', event.target.value)}
               />
             )}
             {field(

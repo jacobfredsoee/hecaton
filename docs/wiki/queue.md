@@ -1,7 +1,7 @@
 ---
 title: The queue
 summary: How a project runs at most "Teams at once" teams and queues the rest, first in, first out; when a queued team starts or leaves; how a team waiting for its blockers moves on or leaves; which issues a team works on; and the pure functions that decide.
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -12,7 +12,9 @@ place is taken queues the issue instead of refusing it (#100), and the team
 starts by itself when its turn comes. A blocked issue can instead wait for
 its blockers with **Start when unblocked** (#117, [[blocked-by]]): it has no
 place in line until they are closed. A team that clarifies its issue is
-never queued and takes no place ([[teams]]).
+never queued and takes no place ([[teams]]). With the project's **Auto
+queue** on, the app sends these starts itself for every issue a team can
+take, through the same rules ([[auto-queue]], #430).
 
 ## Where the code is
 
@@ -27,6 +29,7 @@ never queued and takes no place ([[teams]]).
   and a merged team not yet cleaned up (`holdsAPlace`; [[team-records]]).
 - `src/main/pairs/service.ts`, on `PairService`: `queueState`, what `decide`
   is given; `queuePair`, `startQueued`, `leaveQueue` and `advanceQueue`.
+  Auto queue's `autoQueue` and `leaveAlone` requests are on [[auto-queue]].
 - `src/main/forge/issue-list.ts`: `IssueListService.settled` and `listedAt`.
 - `src/main/index.ts`: `reconcileAll`, which has the issue list of a project
   with a running or queued team fetched once a minute (`issueRefreshDue` in
@@ -82,7 +85,9 @@ once, so the next link in a chain does not wait for the minute
 ([[merging]]).
 
 **Remove** takes a queued team, or one that left the queue, out of the list
-with no confirmation: nothing of it was started (`removable`).
+with no confirmation: nothing of it was started (`removable`). It also takes
+the issue out of auto queue, as Stop does, until you start it by hand
+([[auto-queue]]).
 
 **Waiting for blockers (#117).** A waiting team is a queued team with the
 open blockers it waits for, `waitsFor`. It has no place in line: it takes

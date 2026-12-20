@@ -68,7 +68,8 @@ function setup(
       body: '',
       labels: [],
       url: 'https://github.com/o/app/issues/1',
-      updatedAt: '2026-12-01T00:00:00Z'
+      updatedAt: '2026-12-01T00:00:00Z',
+      author: 'jacob'
     }
   ])
   const projects = new ProjectStore(join(tempPath('hecaton-h-'), 'projects.json'), {
@@ -82,7 +83,8 @@ function setup(
         return {
           repos: project.repos,
           hiddenLabels: project.settings.hiddenLabels,
-          labelFilter: project.labelFilter
+          labelFilter: project.labelFilter,
+          autoQueue: project.settings.autoQueue
         }
       } catch {
         return null
@@ -666,7 +668,8 @@ describe('issue requests', () => {
         body: '',
         labels: ['blocked'],
         url: 'https://github.com/o/app/issues/1',
-        updatedAt: '2026-12-01T00:00:00Z'
+        updatedAt: '2026-12-01T00:00:00Z',
+        author: 'jacob'
       },
       {
         number: 2,
@@ -674,7 +677,8 @@ describe('issue requests', () => {
         body: '',
         labels: ['priority:must'],
         url: 'https://github.com/o/app/issues/2',
-        updatedAt: '2026-12-02T00:00:00Z'
+        updatedAt: '2026-12-02T00:00:00Z',
+        author: 'jacob'
       }
     ])
     await issues.refresh('app')
@@ -708,6 +712,34 @@ describe('issue requests', () => {
     expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
       ok: true,
       value: { ready: [{ number: 1 }, { number: 2 }], filteredOut: 0 }
+    })
+  })
+
+  it('turns auto queue on from the switch on the issue list, sends the list and fetches it, and off again (#430)', async () => {
+    const { request, issues, projects } = setup()
+    await request('projects.add')
+    const refresh = vi.spyOn(issues, 'refresh')
+    const notify = vi.spyOn(issues, 'notify')
+
+    expect(await request('issues.setAutoQueue', { projectId: 'app', on: true })).toEqual({
+      ok: true,
+      value: null
+    })
+    expect(projects.project('app').settings.autoQueue).toBe(true)
+    expect(notify).toHaveBeenCalledWith('app')
+    expect(refresh).toHaveBeenCalledWith('app')
+    expect(await request('issues.list', { projectId: 'app' })).toMatchObject({
+      ok: true,
+      value: { autoQueue: true }
+    })
+
+    refresh.mockClear()
+    await request('issues.setAutoQueue', { projectId: 'app', on: false })
+    expect(projects.project('app').settings.autoQueue).toBe(false)
+    // Off queues nothing new: no fetch for it.
+    expect(refresh).not.toHaveBeenCalled()
+    expect(await request('issues.setAutoQueue', { projectId: 'gone', on: true })).toMatchObject({
+      ok: false
     })
   })
 
@@ -873,7 +905,9 @@ describe('settings requests', () => {
     rolesOn: { researcher: true },
     roleSkills: { worker: ['ui-components-preference'] },
     gates: { approved: true, checks: false, blockers: true, mainHealthy: false },
-    wikiFolder: 'notes/wiki'
+    wikiFolder: 'notes/wiki',
+    autoQueue: false,
+    autoQueueLeaveAlone: ['idea', 'later']
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -897,6 +931,41 @@ describe('settings requests', () => {
     expect(
       await request('projects.updateSettings', { id: 'app', settings: without })
     ).toMatchObject({ ok: true, value: { saved: true, settings: { leadChoosesModels: false } } })
+  })
+
+  it('saves settings sent without auto queue with it off and the default labels left alone (#430)', async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const without: Partial<typeof settings> = { ...settings }
+    delete without.autoQueue
+    delete without.autoQueueLeaveAlone
+    expect(
+      await request('projects.updateSettings', { id: 'app', settings: without })
+    ).toMatchObject({
+      ok: true,
+      value: {
+        saved: true,
+        settings: { autoQueue: false, autoQueueLeaveAlone: ['idea', 'needs:jacob'] }
+      }
+    })
+  })
+
+  it('fetches the issue list once auto queue is turned on in the settings, and not when it stays on (#430)', async () => {
+    const { request, issues } = setup()
+    await request('projects.add')
+    const refresh = vi.spyOn(issues, 'refresh')
+    await request('projects.updateSettings', { id: 'app', settings })
+    expect(refresh).not.toHaveBeenCalled()
+    await request('projects.updateSettings', {
+      id: 'app',
+      settings: { ...settings, autoQueue: true }
+    })
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await request('projects.updateSettings', {
+      id: 'app',
+      settings: { ...settings, autoQueue: true, maxRounds: 4 }
+    })
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   it('saves settings sent without a wiki folder, or with an empty one, with the default, and refuses one outside the repo (#214)', async () => {
