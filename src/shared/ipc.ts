@@ -137,6 +137,12 @@ export interface Requests {
   }
   /** Removes every label from the project's label filter. */
   'issues.clearFilter': { arg: { projectId: string }; result: null }
+  /**
+   * Turns the project's auto queue on or off (#430), from the switch at the
+   * top of the issue list. Turned on, the list is fetched again, and every
+   * issue a team can take is queued. The list arrives as `issues.changed`.
+   */
+  'issues.setAutoQueue': { arg: { projectId: string; on: boolean }; result: null }
   'agents.list': { arg: { projectId: string }; result: AgentsView }
   /**
    * Starts a plain session in the project's base folder. When Claude Code does

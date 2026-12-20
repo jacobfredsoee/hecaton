@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -78,6 +78,7 @@ it, and the app only what **Read and checked** below says.
 
 | Type | When | Details | On the timeline |
 | --- | --- | --- | --- |
+| `auto-queued` | A team that auto queue asked for starts, at once or from the queue (#430, [[auto-queue]]): just before its `started`, so it is the log's first line | `issue` | Queued by auto queue |
 | `started` | Start, also of a team that clarifies (#206) | `issue`, `agents`, and `continued: true` when the issue's branch already had work (#64, #211) | Team started |
 | `build-step-started` | An agent at build of a led team starts, once the before step is settled (#211, [[led-teams]]) | `agent` | Build step started |
 | `reviewer-started` | An agent at review starts on the reported pull request (#198) | `agent`, `pr` | Reviewer started |

@@ -14,7 +14,7 @@ import type { NeedsService } from '../notifications/service'
 import type { ActivityService } from '../projects/activity'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
-import type { InvalidRoleFile } from '../../shared/projects'
+import { DEFAULT_LEAVE_ALONE, type InvalidRoleFile } from '../../shared/projects'
 import type { IssueListService } from '../forge/issue-list'
 import { EMPTY_LABEL_FILTER, MAX_FILTER_LABELS, setLabelState } from '../forge/label-filter'
 import { RoleRefusedError, UnknownAgentError, type AgentService } from '../sessions/agents'
@@ -111,7 +111,13 @@ const settingsArg = z.strictObject({
     })
     .prefault({}),
   // Settings sent without it keep the default folder (#214): empty is the default.
-  wikiFolder: z.string().max(1000).default('')
+  wikiFolder: z.string().max(1000).default(''),
+  // Settings sent without them have auto queue off and leave the default labels alone (#430).
+  autoQueue: z.boolean().default(false),
+  autoQueueLeaveAlone: z
+    .array(z.string().max(200))
+    .max(200)
+    .default(() => [...DEFAULT_LEAVE_ALONE])
 })
 
 export function createHandlers(context: HandlerContext): RequestHandlers<Requests> {
@@ -267,7 +273,10 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
             ...(check.errorRoles ? { errorRoles: check.errorRoles } : {})
           }
         }
+        const wasOn = projects.project(id).settings.autoQueue
         await projects.updateSettings(id, check.settings)
+        // Auto queue turned on looks at a fresh list at once (#430).
+        if (check.settings.autoQueue && !wasOn) void issues.refresh(id)
         return { saved: true, settings: check.settings, errors: {}, warnings: check.warnings }
       }
     },
@@ -334,6 +343,17 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         requireProject(projects, projectId)
         await projects.setLabelFilter(projectId, EMPTY_LABEL_FILTER)
         issues.notify(projectId)
+        return null
+      }
+    },
+    'issues.setAutoQueue': {
+      arg: z.strictObject({ projectId: projectArg.shape.id, on: z.boolean() }),
+      handle: async ({ projectId, on }) => {
+        requireProject(projects, projectId)
+        await projects.setAutoQueue(projectId, on)
+        issues.notify(projectId)
+        // Turned on, it looks at a fresh list at once (#430): each fetch ends with a look.
+        if (on) void issues.refresh(projectId)
         return null
       }
     },

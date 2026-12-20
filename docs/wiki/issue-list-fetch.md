@@ -1,7 +1,7 @@
 ---
 title: When the issue list is fetched
 summary: When the app fetches a project's issue list from GitHub: the selected project while the window is focused, a project in the background with a running or queued team, on focus, and the fetches outside the minute's rule.
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 ## What it does
@@ -46,8 +46,14 @@ minute's fetch comes 60 to 70 seconds after the last.
 **Outside the rule.** A project's list is also fetched when it is selected,
 when a rescan changes its repos or its hidden labels change, when the window
 asks for a list not loaded yet, on **Refresh**, after a merge and when its
-repo's default branch turns red or clears ([[merging]]), and when a planner
-reports `planned`. These do not go through `issueRefreshDue`.
+repo's default branch turns red or clears ([[merging]]), when a planner
+reports `planned`, and when auto queue is turned on, from its switch or a
+settings save. These do not go through `issueRefreshDue`.
+
+**After a fetch.** With the project's auto queue on, every fetch, whatever
+started it, ends with auto queue looking at the list. It has no timer of
+its own, so it sees new issues only as often as this page's rules fetch
+them ([[auto-queue]]).
 
 ## Decisions
 

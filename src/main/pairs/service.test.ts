@@ -126,7 +126,9 @@ beforeEach(async () => {
     rolesOn: { ...WORKER_AND_REVIEWER },
     roleSkills: {},
     gates: { ...ALL_GATES_ON },
-    wikiFolder: 'docs/wiki'
+    wikiFolder: 'docs/wiki',
+    autoQueue: false,
+    autoQueueLeaveAlone: ['idea', 'needs:jacob']
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()
@@ -613,6 +615,89 @@ describe('PairService: Start when unblocked (#117)', () => {
       ['pair-2', 'queued', ['o/app#1']]
     ])
     expect(again.view('p').pairs[1]).toMatchObject({ place: null, waitsFor: ['o/app#1'] })
+  })
+})
+
+describe('PairService: auto queue (#430)', () => {
+  /** The lines the app wrote to a team's log, by type. */
+  const appLines = async (pairId: string): Promise<string[]> =>
+    (await events(pairId)).flatMap((event) => (event.kind === 'app' ? [event.line.type] : []))
+
+  it("starts or queues an issue as Start does, marks the team as auto queue's, and its log says so first", async () => {
+    expect(await service.autoQueue('p', 'o/app#1', false)).toMatchObject({ started: true })
+    expect(await service.autoQueue('p', 'o/app#2', false)).toMatchObject({
+      queued: true,
+      place: 1
+    })
+    expect(await service.start('p', 'o/app#3')).toMatchObject({ queued: true, place: 2 })
+    expect(
+      service.view('p').pairs.map(({ id, status, autoQueued }) => [id, status, autoQueued])
+    ).toEqual([
+      ['pair-1', 'running', true],
+      ['pair-2', 'queued', true],
+      ['pair-3', 'queued', false]
+    ])
+    expect(await appLines('pair-1')).toEqual(['auto-queued', 'started'])
+
+    // Queued, it keeps the mark once it starts.
+    await service.stop('p', 'pair-1')
+    await service.reconcile('p')
+    expect((await service.records('p')).find((pair) => pair.id === 'pair-2')).toMatchObject({
+      status: 'running',
+      autoQueued: true
+    })
+    expect(await appLines('pair-2')).toEqual(['auto-queued', 'started'])
+  })
+
+  it('queues a blocked issue to wait for its blockers, as Start when unblocked does', async () => {
+    const list = new Map([
+      ['o/app#1', issue(1)],
+      ['o/app#2', issue(2, { openBlockers: ['o/app#1'] })]
+    ])
+    const local = followed(new PairService({ ...serviceOptions, issues: () => list }), eventCache)
+    // In one run, lowest first: the blocker queued just before counts.
+    const [first, second] = await Promise.all([
+      local.autoQueue('p', 'o/app#1', false),
+      local.autoQueue('p', 'o/app#2', true)
+    ])
+    expect(first).toMatchObject({ started: true })
+    expect(second).toMatchObject({ queued: true, place: null, waitsFor: ['o/app#1'] })
+    expect((await local.records('p'))[1]).toMatchObject({ status: 'queued', autoQueued: true })
+  })
+
+  it('keeps the issues you remove from the queue, or whose team you stop, until you start one by hand', async () => {
+    await service.start('p', 'o/app#1')
+    await service.autoQueue('p', 'o/app#2', false)
+    await service.start('p', 'o/app#3')
+    expect(await service.takenOut('p')).toEqual([])
+
+    await service.remove('p', 'pair-2')
+    await service.stop('p', 'pair-1')
+    expect(await service.takenOut('p')).toEqual(['o/app#2', 'o/app#1'])
+
+    // Auto queue brings none back; a start by hand does.
+    await service.autoQueue('p', 'o/app#1', false)
+    expect(await service.takenOut('p')).toEqual(['o/app#2', 'o/app#1'])
+    await service.start('p', 'o/app#2')
+    expect(await service.takenOut('p')).toEqual(['o/app#1'])
+
+    // Kept across a restart, until forgotten.
+    const again = new PairService(serviceOptions)
+    expect(await again.takenOut('p')).toEqual(['o/app#1'])
+    await again.forgetTakenOut('p', ['o/app#1'])
+    expect(await again.takenOut('p')).toEqual([])
+  })
+
+  it('takes its own queued team out quietly when its issue is left alone: nothing taken out, nothing failed', async () => {
+    await service.start('p', 'o/app#1')
+    await service.autoQueue('p', 'o/app#2', false)
+    expect(await service.leaveAlone('p', 'pair-2')).toEqual({ removed: true })
+    expect((await service.records('p')).map((pair) => pair.id)).toEqual(['pair-1'])
+    expect(await service.takenOut('p')).toEqual([])
+    expect(await service.leaveAlone('p', 'pair-1')).toEqual({
+      removed: false,
+      reason: 'This team is not queued.'
+    })
   })
 })
 

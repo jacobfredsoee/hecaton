@@ -60,6 +60,11 @@ export interface IssueRow {
   title: string
   labels: string[]
   url: string
+  /**
+   * The login of who opened it, or empty when GitHub gave none. Auto queue
+   * (#430) queues an issue only when its author can push to the repo.
+   */
+  author: string
   /** The open pull request that closes it, if any. */
   pullRequest: { number: number; url: string } | null
   /** From the "Blocked by" lines in its body. */
@@ -77,6 +82,8 @@ export interface IssueRow {
     waitsFor: string[] | null
     /** A team of one planner, from Clarify (#206): the row says "Clarifying" while it runs. */
     clarify: boolean
+    /** Queued, or started, by auto queue (#430): the row under Queued says "auto". */
+    autoQueued: boolean
   } | null
   /**
    * For a blocked issue (#117): whether "Start when unblocked" can queue it,
@@ -158,6 +165,8 @@ export interface IssueListView {
   filteredOut: number
   /** When the list was last fetched, in ms since the epoch. Null before the first fetch. */
   refreshedAt: number | null
+  /** Whether the project's auto queue is on (#430), for the switch at the top of the list. */
+  autoQueue: boolean
 }
 
 /** The groups of the issue list (docs/wiki/issue-list.md), as `IssueListView` names them, in the order the list shows them. */

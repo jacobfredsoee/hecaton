@@ -115,13 +115,25 @@ const recordSchema = z.object({
    * its open blockers, as issue keys. Null when it does not wait: it is in
    * line, or never waited, or its blockers closed.
    */
-  waitsFor: z.array(z.string()).nullable().default(null)
+  waitsFor: z.array(z.string()).nullable().default(null),
+  /**
+   * Queued, or started, by auto queue (#430), not by you. Kept once it
+   * starts, so its log says so. Records written before have none.
+   */
+  autoQueued: z.boolean().default(false)
 })
 
 const fileSchema = z.object({
   version: z.literal(1),
   next: z.number().int().positive(),
-  pairs: z.array(recordSchema)
+  pairs: z.array(recordSchema),
+  /**
+   * The issues you took out of auto queue (#430), by key: you removed one
+   * from the queue, or stopped its team. Auto queue does not queue them again
+   * until you start one by hand, or it is closed. A file written before has
+   * none.
+   */
+  takenOut: z.array(z.string()).default([])
 })
 
 export type AgentRecord = z.infer<typeof agentSchema>
@@ -252,6 +264,7 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
     queuedAt: pair.queuedAt,
     place,
     waitsFor: pair.status === 'queued' ? pair.waitsFor : null,
+    autoQueued: pair.autoQueued,
     branch: pair.branch,
     agents: pair.agents.map(
       ({ id, role, sessionName, sessionId, startedAt, model, effort, question }) => ({
@@ -271,7 +284,7 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
 
 /** The pair records of one project. Every change is written at once. */
 export class PairStore {
-  private file_: z.infer<typeof fileSchema> = { version: 1, next: 1, pairs: [] }
+  private file_: z.infer<typeof fileSchema> = { version: 1, next: 1, pairs: [], takenOut: [] }
   private loaded = false
   private readonly writeFile: (value: unknown) => Promise<void>
 
@@ -326,6 +339,27 @@ export class PairStore {
   /** Takes a record away, then writes the file. Only a queued pair is removed this way (#100). */
   async remove(id: string): Promise<void> {
     this.file_.pairs = this.file_.pairs.filter((pair) => pair.id !== id)
+    await this.writeFile(this.file_)
+  }
+
+  /** The issues you took out of auto queue (#430), by key. */
+  takenOut(): string[] {
+    return [...this.file_.takenOut]
+  }
+
+  /**
+   * Marks issues taken out of auto queue by you (#430), or brings them back,
+   * then writes the file if that changed anything.
+   */
+  async setTakenOut(keys: readonly string[], out: boolean): Promise<void> {
+    const before = new Set(this.file_.takenOut)
+    const after = new Set(before)
+    for (const key of keys) {
+      if (out) after.add(key)
+      else after.delete(key)
+    }
+    if (after.size === before.size && [...after].every((key) => before.has(key))) return
+    this.file_.takenOut = [...after]
     await this.writeFile(this.file_)
   }
 }

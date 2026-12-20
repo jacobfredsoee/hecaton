@@ -218,6 +218,8 @@ export interface QueuedPairView {
   waitsFor: string[] | null
   /** Why it could not start when its turn came; null while it waits. */
   error: string | null
+  /** Queued by auto queue (#430): its row says "auto". */
+  autoQueued: boolean
 }
 
 export interface AgentsView {

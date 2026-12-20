@@ -91,6 +91,12 @@ export const PAIRS_AT_ONCE_MAX = 8
 /** The most Maximum review rounds a project can have (#389). One limit, read by the check and the dialog. */
 export const MAX_ROUNDS_MAX = 10
 
+/**
+ * The labels auto queue leaves alone when nothing else is saved (#430): ideas
+ * and issues that wait on you.
+ */
+export const DEFAULT_LEAVE_ALONE: readonly string[] = ['idea', 'needs:jacob']
+
 /** A project's settings: docs/wiki/project-settings.md. */
 export interface ProjectSettings {
   pairsAtOnce: number
@@ -139,6 +145,13 @@ export interface ProjectSettings {
   roleSkills: Record<string, string[]>
   /** Whether each merge gate is on in this project (#197). All on by default. */
   gates: GateSwitches
+  /**
+   * Auto queue (#430): whether the app queues every open issue a team can
+   * take, also new ones, without anyone pressing Start. Off by default.
+   */
+  autoQueue: boolean
+  /** The labels whose issues auto queue never queues (#430). `DEFAULT_LEAVE_ALONE` by default. */
+  autoQueueLeaveAlone: string[]
   /**
    * The folder inside each repo of the project where it keeps its wiki
    * (#214), the same for all of them. `docs/wiki` by default.

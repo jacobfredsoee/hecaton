@@ -23,7 +23,8 @@ const ISSUES = [
     body: 'Blocked by #9',
     labels: [{ id: 'L1', name: 'area:ui', description: '', color: 'fff' }],
     url: 'https://github.com/o/app/issues/12',
-    updatedAt: '2026-12-11T16:26:43Z'
+    updatedAt: '2026-12-11T16:26:43Z',
+    author: { id: 'U_1', is_bot: false, login: 'jacob', name: 'Jacob' }
   },
   {
     number: 13,
@@ -31,7 +32,9 @@ const ISSUES = [
     body: null,
     labels: [],
     url: 'https://github.com/o/app/issues/13',
-    updatedAt: '2026-12-10T00:00:00Z'
+    updatedAt: '2026-12-10T00:00:00Z',
+    // A deleted account.
+    author: null
   }
 ]
 
@@ -58,7 +61,7 @@ const PULL_REQUESTS = [
 ]
 
 describe('GhCliForge against the fake gh', () => {
-  it('lists open issues with their labels', async () => {
+  it('lists open issues with their labels and authors', async () => {
     const { forge, scenario } = forgeWith([
       { argsPrefix: ['issue', 'list', '-R', 'o/app'], stdout: JSON.stringify(ISSUES) }
     ])
@@ -69,7 +72,8 @@ describe('GhCliForge against the fake gh', () => {
         body: 'Blocked by #9',
         labels: ['area:ui'],
         url: 'https://github.com/o/app/issues/12',
-        updatedAt: '2026-12-11T16:26:43Z'
+        updatedAt: '2026-12-11T16:26:43Z',
+        author: 'jacob'
       },
       {
         number: 13,
@@ -77,7 +81,8 @@ describe('GhCliForge against the fake gh', () => {
         body: '',
         labels: [],
         url: 'https://github.com/o/app/issues/13',
-        updatedAt: '2026-12-10T00:00:00Z'
+        updatedAt: '2026-12-10T00:00:00Z',
+        author: ''
       }
     ])
     expect(scenario.calls()[0]?.args).toEqual([
@@ -90,8 +95,38 @@ describe('GhCliForge against the fake gh', () => {
       '--limit',
       '500',
       '--json',
-      'number,title,body,labels,url,updatedAt'
+      'number,title,body,labels,url,updatedAt,author'
     ])
+  })
+
+  it('tells whether a login can push to a repo from its permission there (#430)', async () => {
+    const permission = (login: string, value: string): FakeRule => ({
+      args: ['api', `repos/o/app/collaborators/${login}/permission`],
+      stdout: JSON.stringify({ permission: value, role_name: value, user: { login } })
+    })
+    const { forge, scenario } = forgeWith([
+      permission('jacob', 'admin'),
+      // GitHub says write for the maintain role too, and read for triage.
+      permission('hansi-bot', 'write'),
+      permission('reader', 'read'),
+      permission('stranger', 'none'),
+      {
+        args: ['api', 'repos/o/app/collaborators/ghost/permission'],
+        stderr: 'gh: Not Found (HTTP 404)\n',
+        exitCode: 1
+      }
+    ])
+    const app = { owner: 'o', name: 'app' }
+    expect(await forge.canPush(app, 'jacob')).toBe(true)
+    expect(await forge.canPush(app, 'hansi-bot')).toBe(true)
+    expect(await forge.canPush(app, 'reader')).toBe(false)
+    expect(await forge.canPush(app, 'stranger')).toBe(false)
+    await expect(forge.canPush(app, 'ghost')).rejects.toMatchObject({ kind: 'no-access' })
+    // Text from GitHub that is not a login never reaches a path for its API.
+    expect(await forge.canPush(app, '')).toBe(false)
+    expect(await forge.canPush(app, 'app/dependabot')).toBe(false)
+    expect(await forge.canPush(app, '../../user')).toBe(false)
+    expect(scenario.calls()).toHaveLength(5)
   })
 
   it('lists open pull requests with the issues they close', async () => {

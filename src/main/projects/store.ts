@@ -10,6 +10,7 @@ import { EFFORT_LEVELS } from '../../shared/effort'
 import type { LabelFilter } from '../../shared/issues'
 import type { ModelAndEffort } from '../../shared/models'
 import {
+  DEFAULT_LEAVE_ALONE,
   DEFAULT_WIKI_FOLDER,
   type ProjectSettings,
   type ProjectsState,
@@ -54,7 +55,10 @@ export const settingsSchema = z.object({
     })
     .prefault({}),
   // A project saved before #214 keeps its wiki in the default folder.
-  wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER)
+  wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER),
+  // A project saved before #430 has auto queue off, and leaves the default labels alone.
+  autoQueue: z.boolean().default(false),
+  autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE])
 })
 
 export type { ProjectSettings }
@@ -234,6 +238,13 @@ export class ProjectStore {
   async updateSettings(id: string, settings: ProjectSettings): Promise<void> {
     const project = this.record(id)
     project.settings = settingsSchema.parse(settings)
+    await this.save()
+  }
+
+  /** Turns the project's auto queue on or off (#430), from the switch at the top of its issue list. */
+  async setAutoQueue(id: string, on: boolean): Promise<void> {
+    const project = this.record(id)
+    project.settings.autoQueue = on
     await this.save()
   }
 

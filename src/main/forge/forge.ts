@@ -17,6 +17,8 @@ export interface ForgeIssue {
   url: string
   /** ISO 8601. */
   updatedAt: string
+  /** The login of who opened it, or empty when GitHub gave none, as for a deleted account. */
+  author: string
 }
 
 export interface ForgePullRequest {
@@ -87,6 +89,12 @@ export interface Forge {
   listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]>
   /** Works for any repo you can read, not only the project's. */
   getIssueState(key: IssueKey): Promise<'open' | 'closed'>
+  /**
+   * Whether a GitHub login can push to the repo (#430): its permission there
+   * is write, maintain or admin. Auto queue runs agents only on issues from
+   * such authors.
+   */
+  canPush(repo: RepoRef, login: string): Promise<boolean>
   listOpenPullRequests(repo: RepoRef): Promise<ForgePullRequest[]>
   /** The pull request from this branch: an open one if there is one, else the newest. */
   findPullRequest(repo: RepoRef, branch: string): Promise<PullRequestInfo | null>
