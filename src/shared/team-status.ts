@@ -6,6 +6,7 @@
 
 import { capitalized } from './agents'
 import { statusRuns, type GateName, type PairStatus, type TimelineEntry } from './pairs'
+import { counted } from './words'
 
 /**
  * The version of the status file's shape. A reader refuses any other. 2: the
@@ -205,7 +206,7 @@ export function ago(ms: number): string {
         : seconds < 48 * 3600
           ? [Math.floor(seconds / 3600), 'hour']
           : [Math.floor(seconds / 86_400), 'day']
-  return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+  return `${counted(count, unit)} ago`
 }
 
 /** Rows of words in columns, each column as wide as its widest word and two spaces. */

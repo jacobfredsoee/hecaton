@@ -3,6 +3,7 @@
 // window.
 
 import type { ProjectView } from '../../../shared/projects'
+import { counted } from '../../../shared/words'
 
 /** The name of the arrow that opens or closes the box. */
 export function projectBoxToggleName(open: boolean): string {
@@ -12,7 +13,7 @@ export function projectBoxToggleName(open: boolean): string {
 /** The arrow's tooltip: its name, and while collapsed how many repos it would show. */
 export function projectBoxToggleTitle(open: boolean, repoCount: number): string {
   if (open) return projectBoxToggleName(open)
-  return `Show ${repoCount} ${repoCount === 1 ? 'repo' : 'repos'}`
+  return `Show ${counted(repoCount, 'repo')}`
 }
 
 /**
@@ -22,8 +23,7 @@ export function projectBoxToggleTitle(open: boolean, repoCount: number): string 
  */
 export function projectBoxNote(project: Pick<ProjectView, 'repos' | 'unusable'>): string | null {
   const unusable = project.unusable.length
-  if (unusable === 1) return '1 folder cannot be used'
-  if (unusable > 1) return `${unusable} folders cannot be used`
+  if (unusable > 0) return `${counted(unusable, 'folder')} cannot be used`
   if (project.repos.length === 0) return 'No git repositories found'
   return null
 }

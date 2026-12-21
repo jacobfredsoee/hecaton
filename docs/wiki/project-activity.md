@@ -16,7 +16,8 @@ agent the tab shows nothing.
 
 - `src/main/projects/activity.ts`: `projectActivity`, pure, a project's
   agents view in, its open agents and words out; `NOT_OPEN`, the four states
-  of a team agent whose session does not run; `activityLabel`, the words;
+  of a team agent whose session does not run; `activityLabel`, the words,
+  with `counted` ([[architecture]]);
   and `ActivityService`, which keeps every project's open agents and sends
   them only when they change.
 - `src/shared/activity.ts`: `ProjectActivity` (`projectId`, `open` and
@@ -116,10 +117,6 @@ agent the tab shows nothing.
 
 ## Known debt
 
-- 2026-12-21 (#499): `activityLabel` says a count and its noun with the same
-  expression as `slots.ts`, `builtin.ts`, `projectBoxText.ts` and
-  `team-status.ts`: #498 (`tech-debt`) is for one `counted` helper in
-  `src/shared/`.
 - 2026-12-21 (#504): in `ProjectTabs`, the variable `running` holds a
   project's open agents (`running.open`); `open` or `activity` would be a
   truer name.
