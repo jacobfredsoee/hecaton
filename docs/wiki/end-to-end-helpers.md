@@ -17,9 +17,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through
   ([[end-to-end-tests]]), with `args` after the app's own (#303), and
   `PROJECT_ROOT`. `startAgain`, which starts the app a second time on the
-  same data folder, and `appEnvironment`, the environment both start it
-  with. Next to them, `recordNotifications`, which keeps the system
-  notifications and the Dock badge off your screen: see
+  same data folder, and `appEnvironment`, which builds the environment of
+  both from a scenario. Next to them, `recordNotifications`, which keeps
+  the system notifications and the Dock badge off your screen: see
   [[recording-notifications]].
 - `e2e/pair-setup.ts`: `setup`, a project for pair tests with the one
   `cleanup()` it returns, and `addProject`, which adds a folder through Add
@@ -88,11 +88,13 @@ helpers, which the unit tests use too, are in `test/helpers/`
 - **A spec that starts the app with a folder, or a second time,** as
   `hecaton <folder>` does (#303), passes the folder in `launchApp`'s `args`
   and calls `startAgain(launched, args)`. That spawns the same Electron
-  binary on `launched`'s data folder, with the same `appEnvironment` and its
-  output ignored. It resolves with the exit code once the second start has
-  handed its arguments to the open app and quit, and stops one still running
-  after 20 seconds, such as one that took the lock, and rejects. Playwright
-  does not know of it, so a spec checks what it did in `launched.page`, as
+  binary on `launched`'s data folder, with its output ignored. Its
+  environment is built by the same `appEnvironment` from `launched`'s
+  scenario, but without the `env` option given to `launchApp`, so a variable
+  a spec passed there does not reach the second start. It resolves with the
+  exit code once the second start has handed its arguments to the open app
+  and quit, and stops one still running after 20 seconds, such as one that
+  took the lock, and rejects. Playwright does not know of it, so a spec checks what it did in `launched.page`, as
   `e2e/open-folder.spec.ts` does ([[hecaton-command]]).
 - **A spec that plays a team or a chat** writes the fake `claude`'s script
   with `script`. A spec that plays a team reads back what happened with
