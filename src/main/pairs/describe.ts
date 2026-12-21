@@ -194,9 +194,12 @@ export function describePair({
     rounds = nextRounds(rounds, event, maxRounds)
     before = nextBeforeStep(before, event)
     if (event.kind === 'app') {
-      const { to } = event.line
+      const { to, agent } = event.line
       if (event.line.type === 'handoff-delivered' && typeof to === 'string') handedOff.add(to)
-      timeline.push({ time: event.line.time, agent: null, text: appText(event.line) })
+      // An edit the guard refused (#300) is the app's line, shown under its
+      // agent. It says nothing of where the agent stands.
+      const under = event.line.type === 'edit-blocked' && typeof agent === 'string' ? agent : null
+      timeline.push({ time: event.line.time, agent: under, text: appText(event.line) })
       continue
     }
     const { line } = event
@@ -593,6 +596,11 @@ function appText(line: AppEventLine): string {
     case 'agent-stopped':
       // A librarian started for a question, once it was done (#220).
       return typeof line['agent'] === 'string' ? `Stopped ${line['agent']}` : 'Stopped an agent'
+    case 'edit-blocked':
+      // An edit outside the team's checkout, which the guard refused (#300).
+      return typeof line['path'] === 'string'
+        ? `Blocked an edit outside the checkout: ${line['path']}`
+        : 'Blocked an edit outside the checkout'
     default:
       return type
   }

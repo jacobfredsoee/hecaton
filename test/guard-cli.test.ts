@@ -1,0 +1,111 @@
+// Runs the built guard command (#300) as Claude Code runs a PreToolUse hook:
+// the tool call as JSON on standard input, the answer on standard output.
+
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { parseEventLog } from '../src/main/events/log'
+import { buildCommands } from './helpers/cli'
+import { tempFolder } from './helpers/git'
+
+let out: { path: string; cleanup(): void }
+let folder: { path: string; cleanup(): void }
+let script: string
+let checkout: string
+let logs: string
+
+beforeAll(async () => {
+  out = await buildCommands()
+  script = join(out.path, 'guard.cjs')
+  folder = tempFolder('hecaton-guard-')
+  checkout = join(realpathSync(folder.path), 'checkout')
+  logs = join(realpathSync(folder.path), 'events')
+  mkdirSync(join(checkout, 'src'), { recursive: true })
+  mkdirSync(logs)
+  // A link in the checkout to a folder outside it, outside the temp folders too.
+  symlinkSync('/usr', join(checkout, 'system'))
+}, 60_000)
+
+afterAll(() => {
+  out?.cleanup()
+  folder?.cleanup()
+})
+
+/** Runs the guard on a Write of `path`, as Claude Code would. */
+function guard(path: string, log: string, input?: string) {
+  const call = { cwd: checkout, tool_name: 'Write', tool_input: { file_path: path, content: 'x' } }
+  return spawnSync(
+    process.execPath,
+    [script, '--log', log, '--agent', 'worker-1', '--checkout', checkout],
+    { input: input ?? JSON.stringify(call), encoding: 'utf8' }
+  )
+}
+
+const agents = { 'worker-1': { role: 'worker', token: '0123456789abcdef', step: 'build' as const } }
+
+describe('hecaton-guard, built', () => {
+  it('says nothing to an edit inside the checkout, and writes nothing', () => {
+    const log = join(logs, 'inside.jsonl')
+    const run = guard(join(checkout, 'src', 'main.ts'), log)
+    expect(run.status).toBe(0)
+    expect(run.stdout).toBe('')
+    expect(existsSync(log)).toBe(false)
+  })
+
+  it("refuses an edit outside the checkout with its reason, and writes the app's line under the agent", () => {
+    const log = join(logs, 'outside.jsonl')
+    const run = guard('/usr/hecaton-guard-test.txt', log)
+    expect(run.status).toBe(0)
+    expect(JSON.parse(run.stdout)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: `Hecaton keeps this team's agents in their checkout. /usr/hecaton-guard-test.txt is outside ${checkout}. Edit only inside ${checkout}, or ask a question if the change belongs elsewhere.`
+      }
+    })
+    const { events, badLines } = parseEventLog(readFileSync(log, 'utf8'), agents)
+    expect(badLines).toBe(0)
+    expect(events).toEqual([
+      {
+        kind: 'app',
+        line: {
+          agent: 'worker-1',
+          path: '/usr/hecaton-guard-test.txt',
+          time: expect.any(String),
+          by: 'app',
+          type: 'edit-blocked'
+        }
+      }
+    ])
+    expect(statSync(log).mode & 0o777).toBe(0o600)
+  })
+
+  it('refuses an edit through a link out of the checkout, and names the path the link leads to', () => {
+    const log = join(logs, 'link.jsonl')
+    const run = guard(join(checkout, 'system', 'notes.txt'), log)
+    expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecisionReason).toContain(
+      '/usr/notes.txt is outside'
+    )
+  })
+
+  it('still refuses when the log cannot be written', () => {
+    const run = guard('/usr/hecaton-guard-test.txt', join(logs, 'missing', 'pair-1.jsonl'))
+    expect(run.status).toBe(0)
+    expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision).toBe('deny')
+    expect(run.stderr).toContain('hecaton-guard: could not write to')
+  })
+
+  it('blocks the edit with exit 2 when it cannot read the tool call', () => {
+    const log = join(logs, 'unreadable.jsonl')
+    const run = guard('', log, 'not json')
+    expect(run.status).toBe(2)
+    expect(run.stderr).toBe('hecaton-guard: the tool call on standard input is not JSON.\n')
+    const noPath = guard('', log, JSON.stringify({ cwd: checkout, tool_input: {} }))
+    expect(noPath.status).toBe(2)
+    expect(noPath.stderr).toBe(
+      'hecaton-guard: The tool call names no file_path or notebook_path.\n'
+    )
+    expect(existsSync(log)).toBe(false)
+  })
+})
