@@ -33,7 +33,9 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 - `src/**/*.test.ts(x)`: unit and integration tests, next to the code they
   test. `test/*.test.ts` holds a few more, such as the tests of the built agent
-  commands ([[agent-commands]]).
+  commands ([[agent-commands]]), and `test/install-command.test.ts`, which
+  runs the `hecaton` command and its installer against a fake `open` that
+  logs each call ([[hecaton-command]]).
 - `test/helpers/`: what more than one test file uses, such as the in-memory
   fakes and temporary git repositories: see [[test-helpers]].
 - `test/fakes/bin/`: the fake `claude`, `gh` and `caffeinate` programs. Each

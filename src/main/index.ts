@@ -50,6 +50,12 @@ import {
 } from './platform'
 import { sourceRunDataFolder } from './platform/paths'
 import { spawnPty } from './platform/pty'
+import {
+  openFolder,
+  openRequestFrom,
+  parseOpenRequest,
+  type OpenRequest
+} from './projects/open-folder'
 import { barRoles } from './projects/roles'
 import { ProjectStore, type Project } from './projects/store'
 import { isAppPage } from './security'
@@ -78,8 +84,12 @@ const ownDataFolder = sourceRunDataFolder({
 })
 if (ownDataFolder) app.setPath('userData', ownDataFolder)
 
-// One Hecaton at a time: starting it again brings the existing window forward.
-const primary = app.requestSingleInstanceLock()
+// `hecaton <folder>` (#303): the folder this start was given, if any.
+const folderRequest = openRequestFrom(process.argv, process.defaultApp === true, process.cwd())
+
+// One Hecaton at a time: starting it again brings the existing window forward,
+// and hands it the folder, which it opens.
+const primary = app.requestSingleInstanceLock(folderRequest ?? undefined)
 if (!primary) app.quit()
 
 // Ask the login shell for its PATH now, so `claude`, `gh` and `git` are found
@@ -615,7 +625,20 @@ void app.whenReady().then(async () => {
   // A reload's new xterms must not answer what the old ones answered (#127).
   window.webContents.on('did-start-loading', () => terminals.pageLoading())
   shown.window = window
-  app.on('second-instance', () => bringForward(window))
+  // Selects the folder's project, or adds it as one (#303).
+  const open = (request: OpenRequest | null): void => {
+    if (!request) return
+    void openFolder(request, {
+      projects: store,
+      onProblem: (message) => emitEvent('projects.openFailed', { message })
+    }).catch((error: unknown) => console.error('Opening a folder failed:', error))
+  }
+  app.on('second-instance', (_event, _argv, _cwd, data) => {
+    bringForward(window)
+    open(parseOpenRequest(data))
+  })
+  // The folder this start was given, now that the projects are loaded.
+  open(folderRequest)
 
   // The reconciler also runs on a timer, not only when you press a button.
   const reconcileTimer = setInterval(reconcileAll, 10_000)

@@ -1,7 +1,7 @@
 ---
 title: Restart and reload
-summary: What the app keeps when it restarts, and how a terminal still shows its output after a reload of the window.
-updated: 2026-12-15
+summary: What the app keeps when it restarts, how a terminal still shows its output after a reload of the window, and which of the window's subscriptions get the events held while its page loads.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -22,7 +22,8 @@ again still shows what it printed.
 ## Where the code is
 
 - `src/main/ipc/index.ts`: `sendEventsOnceLoaded` holds the events for the
-  window while its page loads, and before the window exists (#92).
+  window while its page loads, and before the window exists (#92), and
+  sends them on `did-stop-loading`.
 - `src/main/sessions/terminals.ts`: `TerminalManager`, the open terminals.
   `replay(id)` gives a new xterm the latest output with its size;
   `pageLoading()` marks a reload.
@@ -48,6 +49,16 @@ The window keeps each terminal's output until it has made that terminal's
 xterm, then writes it there. A terminal whose command ended meanwhile keeps
 its output too, followed by its exit line, for the 20 most recently ended
 terminals that have no xterm yet (#97).
+
+The held events reach only what has subscribed by `did-stop-loading`, when
+the page's scripts have run. A subscription made at module level, as the
+page's scripts run, is sure to have: `terminals/registry.ts`'s, and
+`projects/openFailures.ts`'s for a folder that opened nothing
+([[hecaton-command]], #303). A React effect may subscribe later and miss
+them. A view the window follows with `useMainView` does not lose anything,
+since it also asks for the view with a request ([[architecture]]). A one-off
+event that a component shows, such as `projects.openFailed`, needs a
+module-level subscription that keeps it until the component subscribes.
 
 **The replay (#118).** Each terminal keeps at least the last half a MiB of
 characters it printed. What is kept starts at a line or an escape sequence,
