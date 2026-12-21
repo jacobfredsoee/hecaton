@@ -254,6 +254,12 @@ const AUTO_MERGE_RETRY_MS = 60_000
 /** How long after a merge its repo's default branch is watched, unless it is red. */
 const WATCH_AFTER_MERGE_MS = 60 * 60_000
 
+/** The answer to a start or Clarify whose project or issue is gone. */
+const notListed = (key: string): { started: false; reason: string } => ({
+  started: false,
+  reason: `${key} is not in the issue list.`
+})
+
 type Pending =
   | {
       kind: 'start'
@@ -705,10 +711,6 @@ export class PairService {
     actions: Action[],
     requests: ReadonlyMap<string, Pending>
   ): Promise<void> {
-    const notListed = (key: string): { started: false; reason: string } => ({
-      started: false,
-      reason: `${key} is not in the issue list.`
-    })
     for (const action of actions) {
       const request = 'requestId' in action ? requests.get(action.requestId) : undefined
       if (
@@ -728,41 +730,28 @@ export class PairService {
       } else if (action.type === 'refuse-remove' && request?.kind === 'remove') {
         request.done({ removed: false, reason: action.reason })
       } else if (action.type === 'start-pair' && request?.kind === 'start') {
-        const issue = issues.get(action.issueKey)
-        // A Start by hand brings back an issue you took out of auto queue (#430).
-        if (!request.auto) await store.setTakenOut([action.issueKey], false)
-        request.done(
-          project && issue
-            ? await this.startPair(projectId, project, issue, store, undefined, request.auto)
-            : notListed(action.issueKey)
+        await this.acceptStart(request, action.issueKey, project, issues, store, (project, issue) =>
+          this.startPair(projectId, project, issue, store, undefined, request.auto)
         )
       } else if (action.type === 'queue-pair' && request?.kind === 'start') {
-        const issue = issues.get(action.issueKey)
-        if (!request.auto) await store.setTakenOut([action.issueKey], false)
-        request.done(
-          project && issue
-            ? await this.queuePair(
-                projectId,
-                project,
-                issue,
-                { force: action.force, auto: request.auto },
-                store
-              )
-            : notListed(action.issueKey)
+        await this.acceptStart(request, action.issueKey, project, issues, store, (project, issue) =>
+          this.queuePair(
+            projectId,
+            project,
+            issue,
+            { force: action.force, auto: request.auto },
+            store
+          )
         )
       } else if (action.type === 'wait-pair' && request?.kind === 'start') {
-        const issue = issues.get(action.issueKey)
-        if (!request.auto) await store.setTakenOut([action.issueKey], false)
-        request.done(
-          project && issue
-            ? await this.queuePair(
-                projectId,
-                project,
-                issue,
-                { waitsFor: action.waitsFor, auto: request.auto },
-                store
-              )
-            : notListed(action.issueKey)
+        await this.acceptStart(request, action.issueKey, project, issues, store, (project, issue) =>
+          this.queuePair(
+            projectId,
+            project,
+            issue,
+            { waitsFor: action.waitsFor, auto: request.auto },
+            store
+          )
         )
       } else if (action.type === 'stop-pair' && request?.kind === 'stop') {
         request.done(await this.stopPair(projectId, action.pairId, store))
@@ -792,6 +781,27 @@ export class PairService {
         this.options.onChange(projectId)
       }
     }
+  }
+
+  /**
+   * Carries out a start decide() accepted, starting or queueing the pair with
+   * `start`, and answers the request. A Start by hand brings back an issue you
+   * took out of auto queue (#430).
+   */
+  private async acceptStart(
+    request: Extract<Pending, { kind: 'start' }>,
+    issueKey: string,
+    project: ReturnType<PairServiceOptions['project']>,
+    issues: Map<string, PairIssue>,
+    store: PairStore,
+    start: (
+      project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+      issue: PairIssue
+    ) => Promise<StartResult>
+  ): Promise<void> {
+    const issue = issues.get(issueKey)
+    if (!request.auto) await store.setTakenOut([issueKey], false)
+    request.done(project && issue ? await start(project, issue) : notListed(issueKey))
   }
 
   /**
