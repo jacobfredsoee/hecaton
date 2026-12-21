@@ -148,9 +148,11 @@ window's mode ([[colours-and-themes]]).
 - Changing `--bar-icon-size` moves every pane, which start under the agent
   bar ([[window]]).
 - The busy ring turns with `@keyframes activity-turn`, named for the ring
-  that turned on a project's tab (#82). That ring is gone (#502,
-  [[project-activity]]), and the busy ring is now the keyframes' only user,
-  so they sit next to it in `styles.css`.
+  that turns on a project's tab while an agent works (#82, #510,
+  [[project-activity]]). Both rings use them, the busy ring in 0.9 s and the
+  tab's in 2.4 s, so a change to them moves both. They sit next to the busy
+  ring in `styles.css`, where #502 moved them, with a comment that names
+  both rings.
 
 ## Known debt
 

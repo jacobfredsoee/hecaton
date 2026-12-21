@@ -111,9 +111,10 @@ comes to you later is notified once ([[questions]]). A stuck team's key
 holds its gate, so stuck again on another gate is a new item.
 
 **The counts.** The Dock badge is the number of open items; it is set only
-when that changes. Each project's tab shows its own count, a red pill
-named "2 need you" ([[project-tabs]]), and each agent that needs you has a
-mark, "!", named "Needs you".
+when that changes. Each project's tab shows its own count, named
+"2 need you" ([[project-tabs]]): a red pill with a number, 16 px high and,
+with one digit, 16 px wide (`.needs-count`). Each agent that needs you has
+a mark, "!", named "Needs you".
 
 **A click** brings the window forward, selects the item's project and shows
 the item's agent there ([[issue-view]]). It selects through the projects
