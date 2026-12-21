@@ -1,7 +1,7 @@
 ---
 title: Stuck, and Restart
 summary: When a running team counts as stuck, the other reasons a running team needs you, and how Restart brings back an agent whose session stopped or is gone.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -187,3 +187,10 @@ session missing from the list counts as gone after 45 seconds on
   because of the stuck check, and its comment no longer says so.
 - A taskmaster stopped by hand keeps its team from ever counting as stuck:
   that debt is on [[agent-session-state]].
+- 2026-12-21 (#509): `decideStuck` in `src/main/pairs/stuck.ts` takes
+  `needsYou` from `needsYouPhase` of the team's phase (`PairService`). Past
+  its before step, the taskmaster's own open question no longer sets that
+  phase ([[question-holds]]), so a team whose only open question is the
+  taskmaster's own can be shown as stuck when a gate stays closed and every
+  agent is idle, though the taskmaster's badge already says it needs you.
+  #507 left `decideStuck` as it is.

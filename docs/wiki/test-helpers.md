@@ -9,8 +9,9 @@ updated: 2026-12-21
 Tests build their data, and read the Markdown the app ships, with small
 helpers. What more than one test file uses is in `test/helpers/`, one file
 per kind. A builder that one file uses stays in that file. The builders of
-a team's data, the agents pane's view, a team's log and the service, team
-source and team agent of `agents.test.ts`, are on [[team-test-builders]].
+a team's data, the agents pane's view and the service, team source and team
+agent of `agents.test.ts`, are on [[team-test-builders]], and those of a
+team's log on [[team-log-builders]].
 The builders at the top of `src/main/pairs/service.test.ts`, such as a team
 in review and green checks, are on [[pair-service-tests]]. How a test reads
 a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
@@ -50,9 +51,10 @@ on [[fake-gh-helpers]].
     (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
   - `agents.ts`: `pairView`, `pairDescription` and `teamQuestion`, the
     agents pane's view of a team ([[team-test-builders]]).
-  - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log, and
+  - `events.ts`: `agentEvent` and `appEvent`, a line of a team's log,
     `askedLibrarian`, the lead's question to a librarian and the app's start
-    of `librarian-q1` for it ([[team-test-builders]]).
+    of `librarian-q1` for it, and `ledApproval`, a led team's log as far as
+    its approval ([[team-log-builders]]).
   - `roles.ts`: `roleFile(text, file)`, a role file's text parsed
     ([[role-files]]): it returns the `RoleFile` or throws the parser's
     reason, since the role files the tests write and the app ships are always

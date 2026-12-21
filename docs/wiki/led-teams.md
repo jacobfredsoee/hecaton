@@ -1,7 +1,7 @@
 ---
 title: Led teams
 summary: How a team led by a taskmaster runs: Start with the taskmaster alone, the before decision and the build step, the line that wakes it when an agent fails, going back to planning, a silent taskmaster, its decision about the after step, and what happens when it fails or stops.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -141,11 +141,11 @@ redo.
 
 **When it fails or stops,** it needs you as any agent of a team, with
 Restart ([[taskmaster]] has its first prompt then). Until the before step is
-settled, a failed or gone taskmaster holds the team. After that the team
-never waits for it: its badge still shows it, hand-offs, gates and the merge
-go on ([[agent-session-state]]), and the after step runs without its
-decision. Stop, and the clean-up after a merge, stop it with the rest of the
-team.
+settled, a failed or gone taskmaster holds the team, and so does its own
+question to you. After that the team never waits for it: its badge still
+shows it, hand-offs, gates and the merge go on ([[agent-session-state]],
+[[question-holds]], #507), and the after step runs without its decision.
+Stop, and the clean-up after a merge, stop it with the rest of the team.
 
 ## Decisions
 

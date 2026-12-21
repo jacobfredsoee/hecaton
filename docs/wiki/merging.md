@@ -1,7 +1,7 @@
 ---
 title: Merging
 summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up, the watch on the default branch and the red mark, and the issue list fetched again.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -101,13 +101,16 @@ starts from the project's "Auto-merge by default" setting, and you can turn it
 on or off while the team runs. `decideAutoMerge` (step 6) merges a team with
 the switch on only when it is running, every gate it has on is open, the
 after step does not hold it (#217), and nothing about it needs you: no
-reconciler alert, and no phase that holds it. `HOLDING` in
+reconciler alert, no phase that holds it, and no question that holds it
+("An agent has an open question.", [[question-holds]]). `HOLDING` in
 `src/main/pairs/automerge.ts` names those phases of `describePair`, each
 with the reason the strip gives: "needs you", "permission prompt", "session
 gone", "failed", "round limit" and "planning" (a planning round, #207). The
 same list is `needsYouPhase`. A failed or gone taskmaster sets no phase once
 its team is past the before step, so it holds nothing then (#211,
-[[agent-session-state]]). A failed or stopped team is never merged. The
+[[agent-session-state]]), and neither does its own question to you (#507):
+its decision about the after step (#219) is then its only hold on the merge.
+A failed or stopped team is never merged. The
 merge takes the same path as the button, and the `merged` event records
 `via: "auto"`. Turning the switch on while every gate is open merges in the
 run it starts. If the merge does not go through, the strip says

@@ -83,7 +83,9 @@ on it after five minutes with nobody acting, or after 30,
   app types nothing into it ([[teams]]).
 - **A failed agent of a led team** needs you as before, and its taskmaster
   is woken too. A failed or gone taskmaster still needs you after the
-  before step is settled, though its team goes on ([[led-teams]]).
+  before step is settled, and so does its own question, until a request of
+  the taskmaster closes it, though its team goes on ([[led-teams]],
+  [[question-holds]]).
 - **A done team** needs nothing more. A pull request that GitHub has not
   confirmed yet is not listed: the app checks it again by itself.
 
