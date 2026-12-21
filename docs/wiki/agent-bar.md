@@ -1,7 +1,7 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -29,8 +29,9 @@ System or Dark ([[colours-and-themes]]).
   `roleChoiceKey`.
 - `src/renderer/src/agents/useAgentStarter.ts`: `useAgentStarter`, which
   starts a chat (`agents.newChat`), a role's agent (`agents.newRole`) or a
-  talk, one at a time with `useOneAtATime` ([[window]], #394). The trust row in the agents pane and Talk about it use
-  it too.
+  talk, one at a time with `useOneAtATime` ([[window]], #394). The trust
+  row in the agents pane, Talk about it and Explain on a team
+  (`startExplainer`, [[explainers]]) use it too.
 - `src/main/projects/roles.ts`: `barRoles`, the roles in the bar ([[roles]]).
 - `src/main/projects/agent-choices.ts`: `agentChoice`, `agentChoices` and
   `withAgentChoice`. `ProjectStore.setAgentChoice` in

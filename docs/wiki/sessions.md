@@ -1,20 +1,22 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
 
 A session is one Claude Code background session that the app starts and
 owns ([[glossary]]): each agent of a team, each agent started from the
-agent bar, each chat and each talk. The app starts it with `claude --bg`,
-follows it with `claude agents --json --all`, shows it with `claude attach`,
-and stops and removes it with `claude stop` and `claude rm`. What Claude
-Code was seen to do with each is on [[claude-code-sessions]].
+agent bar, each chat, each talk and each explainer. The app starts it with
+`claude --bg`, follows it with `claude agents --json --all`, shows it with
+`claude attach`, stops and removes it with `claude stop` and `claude rm`,
+and reads a team agent's recent output with `claude logs` for an explainer
+([[explainers]]). What Claude Code was seen to do with each is on
+[[claude-code-sessions]].
 
-This page holds what every session shares. Chats and talks are on
-[[chats-and-talks]], what the app types into a session on
+This page holds what every session shares. Chats, talks and explainers are
+on [[chats-and-talks]], what the app types into a session on
 [[typing-into-sessions]], and the model and effort on [[models-and-effort]].
 How a team's agent gets its brief and session is on [[agent-start]], and
 which start does what on [[team-agent-starts]].
@@ -22,7 +24,8 @@ which start does what on [[team-agent-starts]].
 ## Where the code is
 
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
-  `SessionRunner`: `start`, `list`, `stop`, `remove` and `attachCommand`;
+  `SessionRunner`: `start`, `list`, `stop`, `remove`, `logs` and
+  `attachCommand`;
   and `startArgs`, the command line of a start.
 - `src/main/sessions/runner.ts`: `StartOptions`, `SESSION_PREFIX`,
   `SessionStartError`, `WorkspaceNotTrustedError`, `isSessionMarker` and
@@ -98,32 +101,33 @@ its session stops or goes, or its project is no longer selected, except for
 the terminal does is on [[claude-code-terminal]], and how it keeps its
 output across a reload on [[restart-and-reload]].
 
-**An untrusted folder.** When `claude --bg` refuses a folder Claude Code
-does not trust (`parseNotTrusted`), the app opens an interactive `claude`
-in a terminal in the folder Claude Code names, so you can accept the trust
-prompt. The agents pane then has a button after what is started
-(`trustStartLabel`): **Start chat**, **Start talk**, or the role's title,
-such as **Start Worker**. That button, or the end of the trust terminal,
-tries the start once more, and the terminal closes once the session runs.
-If the folder is still not trusted, the pane says so:
+**An untrusted folder.** When `claude --bg` refuses a folder Claude Code does
+not trust (`parseNotTrusted`), the app opens an interactive `claude` in a
+terminal in the folder Claude Code names, so you can accept the trust prompt.
+The agents pane then has a button after what is started (`trustStartLabel`):
+**Start chat**, **Start talk**, **Start explainer**, or the role's title, such
+as **Start Worker**. That button, or the end of the trust terminal, tries the
+start once more, and the terminal closes once the session runs. If the folder is
+still not trusted, the pane says so:
 
 - Pressed while the trust terminal is still open: "Claude Code does not
   trust <folder> yet. Choose Yes in the terminal, then press Start chat.",
   with the button's own name.
 - Once the trust terminal has ended: "Claude Code still does not trust
   <folder>. Choose Generalist in the agent bar, to be asked again.", with
-  the role's title, or "Talk about it on the issue" for a talk.
+  the role's title, "Talk about it on the issue" for a talk, or "Explain on
+  the team" for an explainer.
 
-This holds for a chat, a talk and an agent from the bar with a role.
+This holds for a chat, a talk, an explainer and an agent from the bar with a
+role.
 
 What waits is data the start passes to `startInBaseFolder` (#384): a
-`TrustWaiting` with its name in a failure message (`what`), the fields the
-trust box shows (`view`), where to start it again (`askAgain`) and its own
-`retry()`. `newChat`, `newRoleAgent` and `talk` each build one. `AgentService`
+`TrustWaiting` with its name in a failure message (`what`), the fields the trust
+box shows (`view`), where to start it again (`askAgain`) and its own `retry()`.
+`newChat`, `newRoleAgent`, `talk` and `explain` each build one. `AgentService`
 keeps one `OpenTrust`, the trust terminal with its `waiting`, while the prompt
-is open, and `terminalExited` calls `waiting.retry()`. No code branches on
-the kind of start, so a new start that can meet the prompt adds no branch
-here.
+is open, and `terminalExited` calls `waiting.retry()`. No code branches on the
+kind of start, so a new start that can meet the prompt adds no branch here.
 
 **Allow rules.** A session runs these with no permission prompt (decision
 17), at every start: the first, after its session was removed, and on
@@ -136,6 +140,7 @@ another model. Each command's rule is `Bash(<program> *)`
 | A team's agent at the lead step (#208), and a question librarian (#220) | The request command too |
 | A team's agent whose role's brief uses `{{status}}` (#210) | The status command too |
 | A chat (#144) | The chat-name command |
+| An explainer (#305) | `Read(//<its team's folder>/**)`, which covers the team's status file, the agents' output files and the messages ([[explainers]]) |
 | An agent from the bar, a talk | None |
 
 The Read rule is there because the messages folder is in the app's data
@@ -150,9 +155,10 @@ the app's skills for that session only ([[claude-code-plugins]]). Every
 start of one does: the first, a team's agent started again after its
 session was removed, and a change of model or effort, since a copy started
 with `--resume` keeps no plugin. A Restart that attaches to a stopped
-session keeps the one it had. A chat and a talk have no role and get none,
-so a chat stays a session with no special skills (#113). The folder is an
-absolute path, one item of the argument array, and comes before the
+session keeps the one it had. A chat, a talk and an explainer have no role
+and get none, so a chat stays a session with no special skills (#113). The
+folder is an absolute path, one item of the argument array, and comes before
+the
 prompt: `--plugin-dir` takes one value, so it cannot swallow it. Packaged,
 it is unpacked next to the app's archive (`skillsDir`); a run from the
 source folder points at that checkout's `resources/skills/`.

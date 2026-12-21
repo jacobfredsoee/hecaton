@@ -38,7 +38,9 @@ on [[fake-gh-helpers]].
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
   - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
-    `untrusted` set.
+    `untrusted` set, and whose `logs` returns what its `output` map holds
+    for a session, an empty string when it holds nothing, and throws for a
+    session not listed (#305).
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
   - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,

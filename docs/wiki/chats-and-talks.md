@@ -1,18 +1,19 @@
 ---
 title: Chats and talks
-summary: Chats, talks and agents from the agent bar once they stop, Done and when each stopped, and talks about an issue. The names of chats are on chat-names.
-updated: 2026-12-17
+summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short. The names of chats are on chat-names, and explainers in full on explainers.
+updated: 2026-12-21
 ---
 
 ## What it does
 
 A chat is a session with no role that you start from the agent bar
 (Generalist). A talk (#123) is a chat about one issue, started from the
-issue view. They, and the agents you start from the agent bar with a role
-(#201), are the sessions the app starts outside a team. Each is recorded in
-`agents/<project-id>.json` ([[data-on-disk]]), listed in the agents pane
-while it runs and under **Done** once it stops, and can be restarted from
-there.
+issue view. An explainer (#305) is a chat about one running team, started
+with **Explain** on its heading ([[explainers]]). They, and the agents you
+start from the agent bar with a role (#201), are the sessions the app starts
+outside a team. Each is recorded in `agents/<project-id>.json`
+([[data-on-disk]]), listed in the agents pane while it runs and under
+**Done** once it stops, and can be restarted from there.
 
 A chat is called "Chat N" until it names itself or you give it a name
 ([[chat-names]]). What every session shares, its start and its name among
@@ -26,9 +27,11 @@ them, is on [[sessions]] and [[session-names]].
   `restartOnModel`.
 - `src/main/sessions/done.ts`: `stopTimes`, `sameStopTimes` and `doneOrder`.
 - `src/main/sessions/role-agents.ts`: `RoleAgentStore`, with each record's
-  talk and stop time.
+  talk, explainer and stop time.
 - `src/main/sessions/talks.ts`: `talkPrompt` and `talkLabel`, with the
   talk's session name ([[session-names]]).
+- `src/main/sessions/explainers.ts`: an explainer's prompt, label, session
+  name and `explainAction`, with the rest of its code on [[explainers]].
 - `src/shared/agents.ts`: `AgentView.talkAbout`.
 - The window: `AgentRow` and `DoneGroup` in
   `src/renderer/src/agents/AgentsPane.tsx`, `DoneArea.tsx`,
@@ -40,11 +43,11 @@ them, is on [[sessions]] and [[session-names]].
 
 ## How it works
 
-**Stopped (#102).** A chat, a talk or an agent from the bar whose session
-is stopped, by **Stop** in the app or in any other way, is listed under
-**Done** in the agents pane, not with what runs. `agentGroup` decides: the
-session, and whether it is being restarted, in; the top list, Done or
-nowhere out.
+**Stopped (#102).** A chat, a talk, an explainer or an agent from the bar
+whose session is stopped, by **Stop** in the app or in any other way, is
+listed under **Done** in the agents pane, not with what runs. `agentGroup`
+decides: the session, and whether it is being restarted, in; the top list,
+Done or nowhere out.
 
 - **Restart** on it attaches, which resumes the session on the same
   conversation ([[claude-code-sessions]]). It is back in the top list at
@@ -105,9 +108,27 @@ pane. The button, and **Open talk** once the issue has a talk, are on
 - A folder not trusted yet is asked about as for a chat; the button in the
   agents pane then reads **Start talk** ([[sessions]]).
 
+**Explainers (#305).** **Explain** on a running team's heading starts an
+explainer, a chat with no role in the project's base folder like a talk,
+that reads the team's status, timeline, its agents' recent terminal output,
+issue and pull request, says in a few lines where the team stands, and then
+answers your questions. It only reads. One per team, as one talk per issue:
+while its session is listed, stopped or not, Explain opens that one, and one
+removed is forgotten. It is listed with the chats as "Explain #12", with the
+actions of a talk. Before every click the app writes each agent's output to
+files in the team's folder, which the explainer reads under one Read rule.
+How it starts, its prompt and the output files are on [[explainers]].
+
 ## Decisions
 
-Nothing yet. The decisions about the names of chats are on [[chat-names]].
+- 2026-12-21 (#305): an explainer is kept in its own `explainers` list in
+  `agents/<project-id>.json`, by team. Ruled out: a talk's record with a
+  team id, since a talk is one per issue and `addTalk` replaces any record
+  with the same issue key, so a talk and an explainer on the same issue
+  would have replaced each other. The cost is second copies of the talk's
+  code, listed under Known debt on [[explainers]].
+
+The decisions about the names of chats are on [[chat-names]].
 
 ## Gotchas
 

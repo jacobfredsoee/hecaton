@@ -51,9 +51,9 @@ too.
 
 - **An open agent** is one whose session runs, whatever it is doing:
   - every agent in the agents pane's top list, `AgentsView.agents`: a chat,
-    talk or role agent from the agent bar, idle, working, at a permission
-    prompt or starting ([[agents-pane]]). One under Done, whose session
-    stopped, does not count ([[chats-and-talks]]).
+    talk, explainer or role agent from the agent bar, idle, working, at a
+    permission prompt or starting ([[agents-pane]]). One under Done, whose
+    session stopped, does not count ([[chats-and-talks]]).
   - every agent of a team that is starting or running (`isActive`), unless
     its state is in `NOT_OPEN`: `stopped`, `vanished` (session gone),
     `not-started` or `failed`. Every other `AgentState` is a session that

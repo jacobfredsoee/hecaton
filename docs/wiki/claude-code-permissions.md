@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, and Read rules.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -118,8 +118,13 @@ folder with spaces in its path (`~/Library/Application Support/Hecaton Probe
   (2.1.345, 2026-12-15, #209)
 
 So a team's agent starts with the report command's rule and the Read rule for
-its messages folder, a chat with the chat-name rule, and the prompt always
+its messages folder, a chat with the chat-name rule, an explainer with the
+Read rule for its team's folder (#305, [[explainers]]), and the prompt always
 comes before `--allowed-tools` ([[sessions]]).
+
+Not checked yet: whether a Read rule for a folder also lets a session list
+the folder with no prompt, not only read a file it is given by name. An
+explainer has to find the output files in its team's folder itself (#305).
 
 ## Decisions
 

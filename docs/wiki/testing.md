@@ -93,8 +93,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   same call never answers. A missing `<program>.json` is no rules
   (`loadRules`). A call no rule matches prints its arguments and exits 99, so
   a test that forgot a rule fails loudly. With no rule the fake `claude`
-  also keeps background sessions, as Claude Code does, and can play a team's
-  agents from a script ([[fake-agents]]).
+  also keeps background sessions, as Claude Code does, answers `logs <id>`
+  with `<session name> recent output`, the name in bold, an escape code as
+  the real one prints them (#305), and can play a team's agents from a
+  script ([[fake-agents]]).
 - **The code under test runs commands with the run's environment.** `run`
   in `src/main/platform/exec.ts` takes `commandEnvironment` from
   `src/main/platform/environment.ts`, which is `process.env` until

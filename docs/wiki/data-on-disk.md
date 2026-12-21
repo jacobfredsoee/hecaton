@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -58,13 +58,14 @@ single-instance lock, which is per data folder. A folder given with
 | `pairs/<project-id>.json` | The project's team records, queued teams and teams that clarify among them ([[team-records]]), and `takenOut`, the keys of the issues you took out of auto queue (#430, [[auto-queue]]). A file written before #430 has no `takenOut`, and reads as an empty list. |
 | `events/<project-id>/<pair-id>.jsonl` | One event log per team. See [[event-log]]. |
 | `slots/<project-id>.json` | The checkout slots of each repo: path, kind, the team that holds it and its branch. |
-| `agents/<project-id>.json` | What the app started outside a team: the agents started from the agent bar with a role (#201), with session, role, title, number, model and effort; each chat, by session, with the model and effort it was started on, the name you gave it (#115), and since #144 the key of its name file and the name it gave itself, kept apart from yours; the talks about issues (#123), with session, name, issue, start, model and effort; and when the app saw each of them stop (#150), since Claude Code's listing has no stop time and Done is sorted by it. |
+| `agents/<project-id>.json` | What the app started outside a team: the agents started from the agent bar with a role (#201), with session, role, title, number, model and effort; each chat, by session, with the model and effort it was started on, the name you gave it (#115), and since #144 the key of its name file and the name it gave itself, kept apart from yours; the talks about issues (#123), with session, name, issue, start, model and effort; the explainers of teams (#305, [[explainers]]), one per team, with session, name, team, issue, start, model and effort; and when the app saw each of them stop (#150), since Claude Code's listing has no stop time and Done is sorted by it. |
 | `chat-names/<key>.json` | The name a chat last gave itself (#144), `{ "name": "..." }`, written by the chat-name command. One per chat started since #144, by a random key of 32 hex characters. The app reads it into `agents/<project-id>.json` and deletes it when the chat is removed. |
 | `usage/<session-id>.json` | What a session's status line last saw: the time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
 | `briefs/<project-id>/<pair-id>-<agent-id>.md` | A team agent's filled-in brief, passed with `--append-system-prompt-file` ([[agent-start]]). An agent started from the agent bar, and a chat (#144), has `briefs/<project-id>/<session-name>.md`. |
 | `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, a team that clarifies its issue too. It stays when the team ends, as its event log does. |
 | `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer, or a question for a librarian (#220). See "Message files" below. |
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |
+| `teams/.../output/<agent-id>.txt` | An agent's recent terminal output from `claude logs`, escape codes taken out, for the team's explainer (#305). Written whole for every agent with a session on each click on **Explain**, and never read by the app. See [[explainers]]. |
 | `roles/` | Your own role files, with the example the app puts there ([[role-files]]). |
 
 **Message files.** An answer from one agent of a team to another's question,

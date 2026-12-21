@@ -35,7 +35,8 @@ glance what runs. The keep-awake cup is drawn from the same parts.
   what the main process sends. `titleLetter` uses `firstCharacters` from
   `src/shared/agents.ts`.
 - `src/shared/agent-types.ts`: `agentTypeEmblem`, Generalist's emblem for a
-  chat or a talk. `src/shared/keep-awake.ts`: the cup ([[keep-awake]]).
+  chat, a talk or an explainer. `src/shared/keep-awake.ts`: the cup
+  ([[keep-awake]]).
 - Where the main process gives each agent its emblem: `barRoles` in
   `src/main/projects/roles.ts`, for the bar, and `AgentService.view` and
   `pairView` in `src/main/sessions/agents.ts`, for the agents pane
@@ -87,9 +88,10 @@ the tile.
 the app icon's purple, outlined in `--border` as the buttons are, so it
 stands apart at 3:1 from the row behind it in both modes, selected or not.
 Every row of the agents pane starts with one, so the names line up: a team's
-agents have their role's, an agent from the agent bar its role's, and a chat
-or a talk Generalist's bubble. Its tooltip is the role's title, or
-"Generalist" for a chat or a talk (`agentTypeEmblem`).
+agents have their role's, an agent from the agent bar its role's, and a
+chat, a talk or an explainer Generalist's bubble. Its tooltip is the role's
+title, or "Generalist" for a chat, a talk or an explainer
+(`agentTypeEmblem`).
 
 **The letter of your own roles.** The first character of the role's title as
 you see it, in upper case: "Planner" gives P. An emoji or a letter with its

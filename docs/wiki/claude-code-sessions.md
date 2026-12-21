@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -27,7 +27,8 @@ Code". Each fact ends with the version, the date and the issue, such as
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
   `SessionRunner` that runs `claude`: `start` (`claude --bg`, its command line
   from `startArgs`), `list` (`claude agents --json --all`), `stop`, `remove`
-  (`claude rm`) and `attachCommand` (`claude attach`).
+  (`claude rm`), `logs` (`claude logs`, for an explainer, [[explainers]])
+  and `attachCommand` (`claude attach`).
 - `src/main/sessions/parse.ts`: `parseStartOutput`, `parseNotTrusted` and
   `parseAgentsJson` read what `claude` prints. `parse.test.ts` holds what
   Claude Code 2.1.332 printed in the checks below.
@@ -101,7 +102,9 @@ So the app lists with `--all` ([[sessions]]).
 - `claude stop <id>` stops a session, keeps its conversation, and prints
   `stopped <id>`. `claude rm <id>` removes it and prints `removed <id>`.
   `claude logs <id>` prints its recent terminal output, escape codes included.
-  (2.1.332, 2026-12-11, #1 and #7)
+  (2.1.332, 2026-12-11, #1 and #7) Not checked yet: how much it prints, and
+  how a line redrawn in place looks, which `logsText` turns into one line per
+  carriage return (#305).
 - `claude attach <id>` on a stopped session resumes it, with its conversation.
   It keeps running after the attaching process ends. (2.1.332, 2026-12-11, #7)
 

@@ -41,7 +41,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[agent-bar]]: the bar that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room, and the toggles at its right end.
 - [[icons-and-emblems]]: the emblems of Generalist, the five built-in roles and your own roles, the emblem button and its sizes, each emblem's large and small drawing, and how the main process decides an agent's emblem.
 - [[colours-and-themes]]: the window's colours as variables, the contrast limits and how a selection is marked, their checks, light mode with View > Appearance and the appearance switch, and the terminals' themes.
-- [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, Rename, and scrolling in its own areas.
+- [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block with Explain and Stop, Queued, Done and its order, Rename, and scrolling in its own areas.
 - [[project-activity]]: the mark on a project's tab while it has one or more open agents, a running team's or any from the agent bar, an idle chat too: a turning ring while one works, a smaller, still dot while none does, which agents count as open and as working, its words, and how the main process works it out for every project.
 - [[badges]]: what a team agent's badge and the strip's words say: the session first and the last report second, once approved, with no review step, while the after step holds the merge, the taskmaster's, and a question with the taskmaster.
 - [[terminal-pane]]: the middle of the window: the terminal or a stopped agent's Restart, the strip under a team's terminal with its questions and timeline, the panes' widths, and Shift+Enter.
@@ -53,7 +53,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
 - [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
 - [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
-- [[chats-and-talks]]: chats, talks and agents from the agent bar once they stop, Done and when each stopped, and talks about an issue.
+- [[chats-and-talks]]: chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short.
+- [[explainers]]: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
 - [[chat-names]]: the name a chat shows, the one you give it with Rename and the one it gives itself with the chat-name command, which wins, and how each is kept and forgotten.
 - [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, and the answer line and the sent-back line.
 - [[models-and-effort]]: where an agent's model and effort come from, the taskmaster's choice among them, the Model and Effort fields, the model line, and a restart on another model or effort.
@@ -81,7 +82,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[question-librarian]]: a question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
 - [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
 - [[fixes-and-conflicts]]: how the app brings an agent back when a pull request cannot merge, when a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, with the trial merge, the docs redo and its hold.
-- [[stuck]]: when a running team counts as stuck, the other reasons a running team needs you, and Restart of a stopped or gone session.
+- [[stuck]]: when a running team counts as stuck, the other reasons a running team needs you, Explain on any running team, and Restart of a stopped or gone session.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
 - [[merge-gates]]: the gates a pull request must pass before the app merges it, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
 - [[merging]]: the Merge button, auto-merge, what a merge records, and what follows it: clean-up, the watch on the default branch and the issue list fetched again.

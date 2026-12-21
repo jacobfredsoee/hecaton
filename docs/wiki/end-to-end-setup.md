@@ -95,6 +95,14 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
   the wait, a second project's Settings click can land on the first project.
   With `fullSuite` `addProject` does not wait, so the spec waits for the tab
   itself, as `e2e/roles-settings.spec.ts` does.
+- A project's id is its base folder's name, made a slug (`uniqueId` in
+  `src/main/projects/store.ts`), and every session name has it
+  ([[session-names]]). So a spec that adds `setup()`'s `work` gets the
+  project `work` and sessions such as `hecaton-work-3-worker`, while one
+  that adds `base.path`, as `e2e/talk.spec.ts` does, gets
+  `hecaton-pair-<random>` and sessions such as
+  `hecaton-hecaton-pair-<random>-3-talk`. A spec that checks a session's
+  name must use the id of the folder it added (#305).
 
 ## Known debt
 

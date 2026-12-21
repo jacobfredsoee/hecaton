@@ -9,8 +9,8 @@ updated: 2026-12-21
 The agents pane, on the left of the window ([[window]]), lists the selected
 project's agents, from top to bottom:
 
-1. The chats, talks and agents started from the agent bar with a role
-   (#123, #201), while they run ([[chats-and-talks]]).
+1. The chats, talks, explainers and agents started from the agent bar
+   with a role (#123, #201, #305), while they run ([[chats-and-talks]]).
 2. One block per team, under its issue (#146).
 3. **Queued**: the teams waiting their turn or their blockers ([[queue]]).
 4. **Done**, collapsed: the stopped agents and the done teams (#102, #150).
@@ -28,7 +28,8 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
 
 - `src/renderer/src/agents/AgentsPane.tsx`: `AgentsPane`; `AgentRow`, a
   row with its actions, `NameField` (Rename) and `ModelChanger`; `ModelLine`;
-  `PairGroup`, a team's block; `QueuedPairs` and `QueuedPair`; `DoneGroup`;
+  `PairGroup`, a team's block with Explain; `QueuedPairs` and `QueuedPair`;
+  `DoneGroup`;
   `MainFailures`, which only draws the failing default branches the main
   process sends; `TrustActions`.
 - `src/renderer/src/agents/DoneArea.tsx`: `DoneArea`, the open Done that
@@ -79,16 +80,16 @@ the role. When the name and the badge do not fit on one line, as at the
 pane's smallest width (180 px), the badge goes under the name, at the right
 (`.agent` wraps), so a name is never cut in the middle of a word.
 
-**The second line (#103, #174).** A chat's or a talk's starts with its type
-and a middle dot, "Generalist · Opus 5.5, xhigh effort", or is the type
-alone, "Generalist", while nothing is known of its model. It is one muted
-line, cut with "..." at its end, with all of it in its tooltip, and named
-"Type and model of Chat 1". An agent of a role, from the bar or in a team,
-has no type there, since its name says its role: its line is the model
-alone, wraps, and is named "Model of Worker". The main process sends each
-agent's `agentType` (`general` for every chat and talk, null for the
-others), and the pure `agentLine` builds the line from the type's name in
-`AGENT_TYPES` and the model line ([[models-and-effort]]).
+**The second line (#103, #174).** A chat's, a talk's or an explainer's starts
+with its type and a middle dot, "Generalist · Opus 5.5, xhigh effort", or is the
+type alone, "Generalist", while nothing is known of its model. It is one muted
+line, cut with "..." at its end, with all of it in its tooltip, and named "Type
+and model of Chat 1". An agent of a role, from the bar or in a team, has no type
+there, since its name says its role: its line is the model alone, wraps, and is
+named "Model of Worker". The main process sends each agent's `agentType`
+(`general` for every chat, talk and explainer, null for the others), and the
+pure `agentLine` builds the line from the type's name in `AGENT_TYPES` and the
+model line ([[models-and-effort]]).
 
 **A team's block (#146).** Drawn like a row of the issue list: its heading
 has the issue's number, muted, and its title at an issue title's size on one
@@ -96,7 +97,10 @@ line that ends in "..." when long, so **Stop** stays in view. Its agents are
 under it, and the quiet line under an issue row (`--border-quiet`) is under
 the whole block. A queued or done team's heading is drawn the same way. It
 says "stuck" for a stuck team ([[stuck]]), and "Merged" in place of **Stop**
-once it merged, until it is cleaned up. **Stop** asks first; for a team that
+once it merged, until it is cleaned up. A starting or running team has
+**Explain** before **Stop** (#305), which starts or opens its explainer
+([[explainers]]); the main process sends it as `PairAgentsView.canExplain`.
+**Stop** asks first; for a team that
 clarifies its issue (#206), it speaks of its planner, not of a branch or a
 pull request ([[teams]]).
 
@@ -117,24 +121,23 @@ queue queued has an "auto" mark after its place or its "waits for", from
 `QueuedPairView.autoQueued` ([[auto-queue]], #430).
 
 **Done (#102, #150, #170).** A collapsed group at the bottom with the
-stopped chats, talks and role agents and the done teams, counted together:
-"Done (3)". It is one list, the newest first. A team finished at its
-record's `endedAt`, the time it merged; a chat, talk or role agent when the
-app saw its session stop, or, with no stop time, at its start
+stopped chats, talks, explainers and role agents and the done teams, counted
+together: "Done (3)". It is one list, the newest first. A team finished at
+its record's `endedAt`, the time it merged; a chat, talk, explainer or role
+agent when the app saw its session stop, or, with no stop time, at its start
 ([[chats-and-talks]]). Ties go by session name, so the order holds between
 polls. The pure `doneOrder` decides in the main process, and the view sends
 the order as `done`. Each stopped agent there has **Restart**.
 
-**A selected agent.** It has **Model and effort**, which restarts it on
-another model or effort ([[models-and-effort]]). A chat, talk or role agent
-has **Stop**, or **Remove** once stopped. A team's agent that is stopped or
-gone has **Restart** while its team runs ([[stuck]]); the main process decides it
-and sends it as `AgentView.canRestart`, and the window draws the button when
-it is true. A chat also has
-**Rename**, and so does a double click on its name: the name turns into a
-text field with the name selected. Enter saves, and so does clicking away
-after a change. Escape, or clicking away with no change, cancels. What a
-name may be is on [[chat-names]].
+**A selected agent.** It has **Model and effort**, which restarts it on another
+model or effort ([[models-and-effort]]). A chat, talk, explainer or role agent
+has **Stop**, or **Remove** once stopped. A team's agent that is stopped or gone
+has **Restart** while its team runs ([[stuck]]); the main process decides it and
+sends it as `AgentView.canRestart`, and the window draws the button when it is
+true. A chat also has **Rename**, and so does a double click on its name: the
+name turns into a text field with the name selected. Enter saves, and so does
+clicking away after a change. Escape, or clicking away with no change, cancels.
+What a name may be is on [[chat-names]].
 
 **The messages at the top.** Missing tools, a failed start, and a default
 branch whose failed run holds teams back: once per failed run, "<repo>:

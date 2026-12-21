@@ -58,15 +58,15 @@ in its title, such as "#12 Mirror figure: Worker asks".
 | Its clean-up after the merge failed ([[reconciler]]) | the worker | "needs you" |
 | A queued team could not start when its turn came (#100), or a team waiting for its blockers left the queue because one has no team working on it any more (#117) ([[queue]]) | no agent | "could not start from the queue", with the reason |
 
-Two more are not about one team. One of your chats, talks or role agents on
-a permission prompt is an item on it, "<Project>: Chat 1 is waiting on a
-permission prompt". A stuck team whose first closed gate is Main healthy is
-one item for the project per repo and run, on no agent, however many teams
-it holds back: "<Project>: <repo> cannot merge", with the teams it holds.
-That gate is closed while the latest run on the default branch failed,
-still runs, or could not be read ([[merge-gates]]). A team counts as stuck
-on it after five minutes with nobody acting, or after 30,
-`STUCK_IN_PROGRESS_MS`, while the run still runs ([[stuck]]).
+Two more are not about one team. One of your chats, talks, explainers or role
+agents on a permission prompt is an item on it, "<Project>: Chat 1 is waiting on
+a permission prompt". A stuck team whose first closed gate is Main healthy is
+one item for the project per repo and run, on no agent, however many teams it
+holds back: "<Project>: <repo> cannot merge", with the teams it holds. That gate
+is closed while the latest run on the default branch failed, still runs, or
+could not be read ([[merge-gates]]). A team counts as stuck on it after five
+minutes with nobody acting, or after 30, `STUCK_IN_PROGRESS_MS`, while the run
+still runs ([[stuck]]).
 
 - **Ready to merge** is a team that is approved, or has no review step
   (#198), with every gate the project has on open, and auto-merge off, not
