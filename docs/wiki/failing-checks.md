@@ -1,6 +1,6 @@
 ---
 title: Failing checks
-summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, how to run it on `main` when your brief makes other folders read-only, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
+summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
 updated: 2026-12-21
 ---
 
@@ -43,7 +43,9 @@ change code or bisect.
   of #501's checks at a load average of 34 to 45. Look at the load average
   (`uptime`), and run the failed specs again on their own, with
   `--repeat-each 3`, before you trust a failure, and above all before you
-  bisect, since a bisect under load blamed an unrelated commit (#493).
+  bisect. #500's text says load made a bisect blame 58283ba. Load did not:
+  every step of that bisect failed at `git remote add origin` because of
+  `GIT_DIR` ([[testing]], #508).
 - **A failure that comes only with load can still be a real bug** that load
   brings out: #500's scrollbar test failed only on a busy Mac, and the app
   was wrong ([[hidden-terminals]]). When the failure shows a symptom the app
@@ -65,6 +67,12 @@ change code or bisect.
   from `main` and stays. Only the files you changed get `main`'s side, so if
   `main` has moved on since your branch, the rest are still your branch's.
   If your branch changed `package.json`, run `npm ci` after each restore.
+- **To run `git bisect run` over a fix that is not merged yet**, as #508's
+  check did, run it in your own checkout over local empty commits placed
+  after the fix (`git commit --allow-empty`), so every commit it checks out
+  holds the fix. "Passes on `main`" cannot be checked before the merge.
+  Never push those commits: take them off first, such as with
+  `git reset --keep <the fix's commit>`.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
   end-to-end test fail. A change to `e2e/`, `test/helpers/`, `test/fakes/` or

@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
 summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -168,4 +168,7 @@ the same number.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-21 (#512): `npm run build` in a step of `git bisect run` still
+  runs `scripts/version.mjs` with `GIT_DIR` set, since only the tests drop
+  it ([[testing]]). The script only reads, and it reads the same repository,
+  so it does no harm.

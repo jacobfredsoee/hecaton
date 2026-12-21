@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, and where the tests are.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, what keeps a test run started by git off the repository it was started in, and where the tests are.
 updated: 2026-12-21
 ---
 
@@ -49,7 +49,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   setup.
 - `test/global-setup.ts`: the global setup of both runs, Vitest's and
   Playwright's, which removes the run's temporary folders and fails a run
-  that left one ([[test-folders]]).
+  that left one ([[test-folders]]), and drops the git repository variables
+  ([[glossary]]) for good (Gotchas).
 - `e2e/`: the Playwright tests ([[end-to-end-tests]]). The helpers that only
   they share are in `e2e/` too, most of them in `e2e/pair-setup.ts`, the rest
   in `launch.ts`, `fix-setup.ts` and `colours.ts` ([[end-to-end-helpers]]).
@@ -94,6 +95,15 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   a test that forgot a rule fails loudly. With no rule the fake `claude`
   also keeps background sessions, as Claude Code does, and can play a team's
   agents from a script ([[fake-agents]]).
+- **The code under test runs commands with the run's environment.** `run`
+  in `src/main/platform/exec.ts` takes `commandEnvironment` from
+  `src/main/platform/environment.ts`, which is `process.env` until
+  `startResolvingEnvironment` has run, and only the app's startup in
+  `src/main/index.ts` runs it. So in a unit or integration test, a variable
+  in the run's environment reaches every command of the code under test,
+  such as `SlotManager`'s `git fetch` in `src/main/checkouts/slots.test.ts`.
+  A fix in `test/helpers/` alone does not reach those calls: a variable that
+  must not reach them is dropped in the global setup (#508).
 - **A test file that runs many git commands**, such as
   `test/version.test.ts`, opts into the `git` tag with a
   `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
@@ -112,6 +122,20 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Decisions
 
+- 2026-12-21 (#508): the tests drop the six git repository variables the
+  issue named, both where they run git (`git()`, `launchApp`) and in the
+  global setup. The call sites keep a test that changes `process.env` itself
+  safe. The setup covers the code under test, which runs git with
+  `process.env`, while `src/main/` stays as it is. The teardown does not put
+  them back as it does `TMPDIR`: the run is over then, and it would only
+  bring the hazard back. Ruled out: the 16 that
+  `git rev-parse --local-env-vars` lists, since a probe of `git bisect run`
+  with git 2.50.1 showed it exports only `GIT_DIR`, `GIT_PREFIX`,
+  `GIT_EDITOR` and `GIT_EXEC_PATH`, and none of the other ten says where the
+  repository is; the call sites alone, which left the 29 tests of
+  `slots.test.ts` fetching in the outer repository; and saving and restoring
+  the variables in each new test, three more copies of the `TMPDIR`
+  save-and-restore in `test/global-setup.ts`.
 - 2026-12-18 (#407): `test/fakes/` is split by the program it fakes, with
   `fake-program.cjs` keeping the rules and `main`, and `readJson(file,
   fallback)` in `fake-state.cjs` is only for "the file, or a default". A read
@@ -125,6 +149,21 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Gotchas
 
+- **A test run started by git gets `GIT_DIR`.** `git bisect run`,
+  `git rebase --exec` and hooks export it to what they run, and a git call
+  that gets it acts on that repository wherever it runs. Before #508, the
+  `git init` in `createRepo` then set up the checkout's own repository again
+  and wrote `core.bare = true` into the config every checkout of it shares.
+  Now the git repository variables, `GIT_REPO_VARIABLES` in
+  `test/helpers/git.ts`, never reach git from the tests: `git()` and
+  `launchApp` in `e2e/launch.ts` take their environment through
+  `withoutGitRepo`, and the global setup of both runs deletes them from
+  `process.env` for the code under test. A new place in the tests that runs
+  git or launches the app takes its environment through `withoutGitRepo`
+  too. A test that sets one of them deletes it when it ends, as
+  `test/helpers/git.test.ts` does, since the run had none. If a checkout
+  says `fatal: this operation must be run in a work tree`, its config has
+  `core.bare = true`, and `git config core.bare false` puts it right.
 - **A test that fails in your checks may not be yours.** `main` can be red,
   and a Mac under load or one that slept fails tests your change does not
   touch. See [[failing-checks]] before you change code or bisect.
@@ -148,8 +187,17 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   them ([[event-log]], the order of the lines). A test that needs an
   agent line after the app's answer sets the clock past now first, such as
   `clock = Date.now() + 1000` (#211, #220).
+
 ## Known debt
 
+- 2026-12-21 (#512): `for (const name of GIT_REPO_VARIABLES) delete
+  process.env[name]` is written twice, in `globalSetup` in
+  `test/global-setup.ts` and at the end of the #508 test in
+  `e2e/app.spec.ts`. A third copy would make it one helper in
+  `test/helpers/git.ts`.
+- 2026-12-21 (#512): `test/helpers/git.test.ts` sets only `GIT_DIR`, the one
+  of the six that `git bisect run` exports. The other five are dropped
+  because they are in `GIT_REPO_VARIABLES`, but no test sets them.
 - 2026-12-18 (#479): `claude-attach.json` is still read with `existsSync` and
   `JSON.parse` in `test/fakes/fake-claude.cjs`, a seventh "or a default" read
   that #407 did not count. `const { print } = readJson(attachFile, {})` would

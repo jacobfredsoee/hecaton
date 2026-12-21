@@ -1,6 +1,6 @@
 ---
 title: Test folders
-summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, and how a test makes and removes its own.
+summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
 updated: 2026-12-21
 ---
 
@@ -10,6 +10,9 @@ Every temporary folder a test makes is removed, whether the test passed or
 failed, and a run that leaves one behind fails. Both runs, `npm run test`
 and `npm run e2e`, share one global setup that:
 
+- drops the git repository variables ([[glossary]]) from the run's
+  environment for good, which a run started by git, such as
+  `git bisect run`, has ([[testing]]);
 - removes every test folder ([[glossary]]) in the temp folder that last
   changed more than a day ago, which is what killed runs and the runs from
   before #333 left;
@@ -24,16 +27,18 @@ of Electron data a launch, nor the unit tests' folders in
 ## Where the code is
 
 - `test/global-setup.ts`: the global setup of both runs.
-  - `globalSetup`, the default export: the sweep, the run folder and
-    `TMPDIR`, and the teardown it returns.
+  - `globalSetup`, the default export: the dropped git repository
+    variables, the sweep, the run folder and `TMPDIR`, and the teardown it
+    returns.
   - `staleFolders`: the rule of the sweep, a pure function.
     `STALE_AFTER_MS` is the day, `TEST_FOLDER_PREFIX` is `hecaton-`.
   - `testFolders` lists the entries named as test folders, and
     `removeStaleFolders` removes the stale ones.
   - `leftBehind`: the leftovers counted by prefix, for the teardown's message.
 - `test/global-setup.test.ts`: the rule, the sweep with folders aged by
-  `utimesSync`, the run's own `TMPDIR` set and restored, and the teardown
-  that fails and still removes the run folder.
+  `utimesSync`, the run's own `TMPDIR` set and restored, the teardown
+  that fails and still removes the run folder, and the git repository
+  variables dropped and not put back.
 - `vitest.config.mts` and `playwright.config.ts`: each names the setup as
   its `globalSetup`.
 - `test/helpers/git.ts`: `tempFolder(prefix)`, the way a test makes a
@@ -43,7 +48,8 @@ of Electron data a launch, nor the unit tests' folders in
 
 ## How it works
 
-**A run starts.** `globalSetup` removes the stale test folders in the temp
+**A run starts.** `globalSetup` drops the git repository variables
+([[testing]]), then removes the stale test folders in the temp
 folder: those whose last change (`mtime`) is more than a day old. A newer one
 may be another run's, such as another team's on the same Mac, so it is left
 alone. No run lasts a day. Then it makes `hecaton-run-XXXXXX` in the temp
@@ -136,9 +142,11 @@ compare. That is how #333 found the two `AgentService` tests below.
   with Vitest 5.1.2 and Playwright 1.66: both pass a change to `process.env`
   in the global setup on to their workers, Playwright also to the launched
   app, and both exit with code 1 when the teardown throws (Vitest prints
-  "error during close"). After an upgrade of either, check both again with a
-  throwaway test that leaks a `hecaton-leak-` folder: the run should fail and
-  name `hecaton-leak-* (1)`.
+  "error during close"). A deleted variable is passed on too, as #508
+  checked on 2026-12-21 with Vitest 5.1.2, and for Playwright with
+  `e2e/scrollbar.spec.ts`, each run under `GIT_DIR`. After an upgrade of
+  either, check both again with a throwaway test that leaks a
+  `hecaton-leak-` folder: the run should fail and name `hecaton-leak-* (1)`.
 - **A folder outside the run folder escapes the check.** A test that makes a
   folder under a path of its own, not under `tmpdir()`, or with a prefix
   that does not start with `hecaton-`, is neither swept nor counted.
