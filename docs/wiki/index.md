@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Hecaton
@@ -41,7 +41,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[agent-bar]]: the bar that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room, and the toggles at its right end.
 - [[icons-and-emblems]]: the emblems of Generalist, the five built-in roles and your own roles, the emblem button and its sizes, each emblem's large and small drawing, and how the main process decides an agent's emblem.
 - [[colours-and-themes]]: the window's colours as variables, the contrast limits and how a selection is marked, their checks, light mode with View > Appearance and the appearance switch, and the terminals' themes.
-- [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, Rename, scrolling in its own areas, and the ring on a project's tab while something runs.
+- [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, Rename, and scrolling in its own areas.
+- [[project-activity]]: the ring on a project's tab while a team runs in it or any session from the agent bar is open, an idle chat too: when it turns and when it stands still, its words, and how the main process works it out for every project.
 - [[badges]]: what a team agent's badge and the strip's words say: the session first and the last report second, once approved, with no review step, while the after step holds the merge, the taskmaster's, and a question with the taskmaster.
 - [[terminal-pane]]: the middle of the window: the terminal or a stopped agent's Restart, the strip under a team's terminal with its questions and timeline, the panes' widths, a hidden terminal kept in the page and shown again, and Shift+Enter.
 - [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, and what is selected in the middle of each project.
@@ -115,7 +116,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[end-to-end-terminal-helpers]]: how an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, and types `window.hecaton` with `HecatonApi`.
 - [[end-to-end-settings-helpers]]: the helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
 - [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
-- [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+- [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 - [[first-team]]: how an end-to-end spec reads the selected project's id, its first team's record and the paths of the team's event log, pairs file and folder from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
 - [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.

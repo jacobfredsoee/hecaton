@@ -1,7 +1,7 @@
 ---
 title: Moving the design into the wiki
 summary: How a part of `docs/design.md` was moved into the wiki, how the last part left the file, how a list of what is not built becomes issues, how a page the map gives a later part is written, where a row of the map goes when its topic has another page, how a page too long is split, and where a dated decision waits for a page not written yet.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -54,7 +54,8 @@ the map gave [[issue-list]], on [[projects-and-repos]], which held
 `ProjectBox.tsx`. A row whose topic is the map's page stays there, also when
 it shows somewhere else: #275 kept "What runs where" (#82), the ring on a
 project's tab, on [[agents-pane]], since it is worked out from the agents
-views, and [[window]] links it.
+views. #495 split it off to [[project-activity]] when [[agents-pane]] had
+passed 200 lines, and [[project-tabs]] links it.
 
 **A page split off another.** When a page the map names would pass 200 lines,
 the part splits it by topic, as #221's rules say, and the dated decisions

@@ -1,7 +1,7 @@
 ---
 title: The project tabs
 summary: The strip at the top of the window: the project tabs as folder tabs, `+`, the usage bars and Settings held at its right end, and how the row of tabs scrolls sideways as VS Code's editor tabs do, with a mouse wheel, a thin thumb and the selected tab kept in view.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -19,7 +19,7 @@ keyboard is on [[projects-and-repos]].
 
 - `src/renderer/src/projects/ProjectTabs.tsx`: `ProjectTabs`, with the tabs,
   `+`, the usage bars, **Settings** and the row's thumb, and `ActivityIcon`,
-  the ring on a tab where something runs ([[agents-pane]]). Dragging a tab
+  the ring on a tab where something runs ([[project-activity]]). Dragging a tab
   is `tabDrag.ts` ([[projects-and-repos]]).
 - `src/renderer/src/projects/tabScroll.ts`: the pure decisions of the
   scroll, built like `tabDrag.ts`. `revealScroll`, where the row scrolls to
@@ -57,9 +57,10 @@ keyboard is on [[projects-and-repos]].
   `--tab-separator`, stands between two tabs that are not selected. It is
   hidden next to the selected tab and next to one under the pointer, which
   gets a faint, rounded background (`--bg-tab-hover`).
-- A tab holds its project's name, the ring when something runs in it (#82,
-  [[agents-pane]]), the count of what needs you ([[notifications]]), and ×
-  at its right end, which gets a small round background under the pointer.
+- A tab holds its project's name, the ring while a team runs in it or a
+  session is open (#82, #495, [[project-activity]]), the count of what
+  needs you ([[notifications]]), and × at its right end, which gets a small
+  round background under the pointer.
   It is as wide as these need, so a name is never cut off. Its tooltip is
   the project's base folder.
 - A tab can be dragged, or moved from the keyboard, into another place,

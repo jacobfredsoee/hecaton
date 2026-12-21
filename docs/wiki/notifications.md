@@ -1,7 +1,7 @@
 ---
 title: Notifications
 summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -130,7 +130,7 @@ selects its project.
 
 **When it is worked out.** In the main process, every five seconds and
 whenever sessions or reports change (`updateBadges`, which works out what
-runs in each project too, [[agents-pane]]). `listNeeds` is pure: every
+runs in each project too, [[project-activity]]). `listNeeds` is pure: every
 project's agents view in, the items out.
 
 ## Decisions
