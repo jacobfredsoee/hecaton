@@ -1,6 +1,6 @@
 ---
 title: The terminal pane
-summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, and Shift+Enter.
+summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, Shift+Enter, and a click on a link in a terminal.
 updated: 2026-12-21
 ---
 
@@ -15,9 +15,12 @@ pane ([[agents-pane]]), so one action has one name.
 Under a team agent's terminal, a strip says where its team stands. The
 side panes can be made wider or narrower by dragging their inner edge (#75),
 and the terminal takes what is left. In every terminal, Shift+Enter starts a
-new line (#147). How a session's terminal is started is on [[sessions]],
-how it keeps its output across a reload on [[restart-and-reload]], and how a
-hidden terminal is kept in the page and shown again on [[hidden-terminals]].
+new line (#147), and a click on a link a program prints opens it in the
+system browser (#513). How a session's terminal is started is on
+[[sessions]], how it keeps its output across a reload on
+[[restart-and-reload]], how a hidden terminal is kept in the page and shown
+again on [[hidden-terminals]], and how a link in it opens on
+[[terminal-links]].
 
 ## Where the code is
 
@@ -25,9 +28,10 @@ hidden terminal is kept in the page and shown again on [[hidden-terminals]].
   `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
   `TerminalView.tsx`: `TerminalView`, which fits a terminal to its pane.
   `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance` and
-  `holdTerminalFits`, and `whenRendererRuns` and `syncScrollbar` for a
-  terminal shown again ([[hidden-terminals]]). `keys.ts`: `terminalKeyAction`
-  and `NEW_LINE`.
+  `holdTerminalFits`, `whenRendererRuns` and `syncScrollbar` for a
+  terminal shown again ([[hidden-terminals]]), and `openLink` for a click
+  on a link ([[terminal-links]]). `keys.ts`: `terminalKeyAction` and
+  `NEW_LINE`.
 - `src/renderer/src/agents/PairStrip.tsx`: `PairStrip`, with `StuckLine`,
   `OpenQuestion`, `QuestionList` and `MergeGates`.
 - `src/main/pairs/describe.ts`: `describePair`, the strip's phase, round,
@@ -137,6 +141,12 @@ and the issues 220 px, and the terminal keeps at least 320 px. The defaults,
 **A terminal shown again (#188, #500).** A hidden terminal stays in the
 page, and is fitted only once it is on screen again and xterm's renderer
 runs, then its scrollbar is synced: see [[hidden-terminals]].
+
+**A click on a link (#513).** A link a program prints as an OSC 8 link
+([[glossary]]), such as the pull request link Claude Code prints, opens in
+the system browser on a plain click, through the main process, as the
+window's other links do. Only `http` and `https` links open, and no dialog
+asks first: see [[terminal-links]].
 
 **Shift+Enter starts a new line (#147).** In every terminal of the app,
 Shift+Enter starts a new line in Claude Code's prompt, as in a shell such as
