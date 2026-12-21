@@ -1,7 +1,7 @@
 ---
 title: Fixes and conflicts
 summary: How the app brings an agent back when a pull request cannot merge, failed checks or a conflict with the default branch, when such a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, worked out by a trial merge, with the docs redo and the hold it brings.
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -50,7 +50,7 @@ taskmaster and a question librarian take no turns: they work in the base
 folder ([[agent-session-state]]). Failed checks found during a review wait
 for its verdict. With nobody at review (#198), a fix is due as soon as
 nobody works ([[teams]]). The head is the pull request as the merge gates
-last read it, which a run reads before its hand-offs ([[reconciler]]).
+last read it, which a run reads before its hand-offs ([[team-run]]).
 
 **Failed checks** are due when every check that counts on the head has
 finished and one failed or was cancelled (`checksFailedOnHead`). They stay

@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Hecaton
@@ -59,7 +59,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[agent-start]]: how `TeamAgentStarts` gives a team's agent its brief and its session, which starts in the base folder whatever its step, how `launch` starts it on the model and effort of `startsOn` and saves it with its start time, and the one place to change each.
 - [[team-brief-values]]: where a team agent's brief values are built from the team's record, by its step and for a planner, and its report and request command lines from its report identity with `commandLines`.
 - [[team-agent-starts]]: which method of `PairService` and of `TeamAgentStarts` starts a team's agent when, with which first prompt and who saves it: Start, Clarify, the steps of the path, a question librarian, Restart and a change of model; that a step's start reads the team's record again first; how a failed start is tried again after a minute; and which rules read when an agent was started.
-- [[reconciler]]: the run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, and the clean-up after a merge.
+- [[reconciler]]: the run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, where your requests are carried out, with `acceptStart` for every start it accepts, and the clean-up after a merge.
+- [[team-run]]: a running team's part of each reconciler run: how `advance` builds its `TeamState` and works out `decideTeam`, its twelve parts in order, and why a run does not see the lines it writes.
 - [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.
 - [[auto-queue]]: the per-project switch that queues every open issue a team can take, also new ones: its five rules, when it looks, how it asks `PairService` like you do, whose issues it takes, how an issue is taken out and brought back, the labels it leaves alone, and the "auto" mark.
 - [[teams]]: which roles make up a team, from role facts and never a name, what each fact decides, a team with no reviewer, and a team of one planner that clarifies its issue.

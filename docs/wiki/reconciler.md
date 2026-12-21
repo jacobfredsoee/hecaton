@@ -1,7 +1,7 @@
 ---
 title: The reconciler
-summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, how a team's run reads its log, and the clean-up after a merge.
-updated: 2026-12-20
+summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, where your requests are carried out, and the clean-up after a merge.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -38,9 +38,12 @@ when its planner asks.
 
 - `src/main/pairs/service.ts`, on `PairService`: `reconcile`, one run for
   a project; `runOnce`, the run in order; `handleRequests` and `carryOut`,
-  your requests through `decide`; `advance`, a running team's run;
+  your requests through `decide`; `acceptStart`, the one place a start
+  `decide` accepted is carried out and answered, and `notListed`, its answer
+  when the project or the issue is gone; `advance`, a running team's run
+  ([[team-run]]);
   `advanceClarify` ([[teams]]); `advanceQueue` ([[queue]]); `cleanUp`, step
-  7; `endTeam`, where a team ends ([[status-command]]); `PULL_REQUEST_RECHECK_MS`.
+  7; `endTeam`, where a team ends ([[status-command]]).
 - `src/main/pairs/service.ts`, on `PairService`: `agentsSource`, a team's facts
   for the agents pane and its status file, reads the rules the reconciler
   reads through the same private helpers: `approver()`, `beforeStepOn()`
@@ -74,9 +77,9 @@ overlap: each waits for the one before (`reconcile`).
 **A run, in order** (`runOnce`): your requests (auto-merge switches,
 Restart and a change of model first, then Start, Clarify, Stop and Remove
 through `decide`, then Merge); then each team: a running team's run
-(`advance`), a team that clarifies (`advanceClarify`), and a merged team,
-whose requests are refused and which is cleaned up from the run after its
-merge on; then the queue ([[queue]]); then the watch on the default branch
+(`advance`, [[team-run]]), a team that clarifies (`advanceClarify`), and a
+merged team, whose requests are refused and which is cleaned up from the run
+after its merge on; then the queue ([[queue]]); then the watch on the default branch
 ([[merging]]) and the status files ([[status-command]]).
 
 **Requests sent together.** A run takes every request waiting when it
@@ -85,6 +88,16 @@ requests sent at the same moment, as auto queue sends its own, land in one
 run, in order. A start `decide` accepts in a run counts as worked on for a
 later **Start when unblocked** in the same run, so a blocker queued first
 lets the issue it blocks wait for it ([[blocked-by]]).
+
+**An accepted start.** `carryOut` carries out what `decide` returned, in
+order. A start it accepted, to start now (`start-pair`), to queue
+(`queue-pair`) or to wait for its blockers (`wait-pair`), goes through
+`acceptStart`, which is given only the call that differs, `startPair` or
+`queuePair`. It looks the issue up, brings back an issue you took out of
+auto queue when the start is yours ([[auto-queue]]), and answers with the
+start, or with "`<issue>` is not in the issue list." (`notListed`) when the
+project or the issue is gone. Clarify (`start-clarify`) gives the same
+answer but does not go through `acceptStart`, since it brings nothing back.
 
 **The seven steps for each team.**
 
@@ -129,43 +142,6 @@ start the count over (#212). One pure `nextRounds` walks the log for
 `decideTeam` and `describePair` alike, so the hand-offs and the strip agree.
 A team with no review step has no rounds.
 
-**How steps 2 to 4 run.** `advance` builds the team's `TeamState`: its log,
-the sessions of its agents, the pull request and its head as the gates last
-read them, the gate switches, the wiki folder and more. `decideTeam` says
-what to do, and the executor does it. `decideTeam` is worked out again after
-each read that adds to what it knows. A team's run, in order:
-
-1. The taskmaster's requests (#208), before GitHub is asked anything, so the
-   request command's wait is short. `decideTeam` runs again only when a
-   start changed the team's record: a skip, a bring-back or an answer does
-   not run it again in that run.
-2. The pull request, when a start waits for GitHub to confirm it: asked at
-   most every 15 seconds per team (`PULL_REQUEST_RECHECK_MS`). A failed look
-   keeps the last answer, so its alert does not come and go.
-3. The gates (step 5), before any hand-off, so a hand-off to fix the head
-   reads the pull request as GitHub shows it after the team's latest report.
-4. The trial merge of the head, when a conflict's hand-off waits for it
-   (#218, [[checkout-slots]]).
-5. The step starts: build, review, after ([[team-agent-starts]]).
-6. The team's status file (#210), so an agent a line wakes reads the state
-   that woke it.
-7. A planning round at the round limit.
-8. The hand-offs ([[hand-offs]]).
-9. A question librarian that has answered or failed is stopped (#220,
-   [[question-librarian]]).
-10. A silent taskmaster (#212, [[led-teams]]), when nothing else about the
-    team needs you.
-11. Stuck (#88), and whether a question's standing changed
-    ([[question-wait]]).
-12. Auto-merge (step 6).
-
-**A run does not see its own lines.** `PairEventFollower` reads each team's
-log asynchronously and starts a run when it has read new lines. A line the
-app writes during a run, such as a `request-done`, is not in that run's
-`TeamState`; the next run sees it. So reading the team's state again in the
-same run does not help. A skip of the after step reaches the gates at once
-because the merge hold is one of their inputs (#219, [[merge-gates]]).
-
 **The clean-up after a merge (step 7).** The pure `decideCleanup` returns
 the steps still to do, from what is true now: stop the sessions still
 running (stopped, not removed, so their conversations are kept), release
@@ -192,17 +168,21 @@ The numbered decisions behind it are 6, 7, 8 and 19 ([[decisions]]).
   `PairService`'s own options. Ruled out: returning a null source from
   `index.ts` while `services.pairs` is unset (the status writer's type does not
   allow it, and the case cannot happen); `agentsSourceOf` throws instead.
+- 2026-12-21 (#494): the three accepted starts, `start-pair`, `queue-pair`
+  and `wait-pair`, go through one private `acceptStart`, so what a Start by
+  hand does, such as bringing an issue back to auto queue, is written once
+  and not three times. Its callback takes `(project, issue)`, so each caller
+  gets the project once it is known to be there. It sits next to
+  `carryOut`, where the branches are. `notListed` moved to module level, so
+  `acceptStart` and Clarify share one wording. Ruled out: a flag on
+  `acceptStart` for `start-clarify`, which shares the look-up and the answer
+  but not the bring-back.
 
 ## Gotchas
 
-- `advance` does nothing for a team with no branch or slot, so a team that
-  clarifies goes through `advanceClarify` instead ([[teams]]).
 - A merged team keeps its place under "Teams at once" until the run after
   its merge has cleaned it up, so the next team never takes a checkout that
   is still being released ([[queue]]).
-- A run answers a skip and does not run `decideTeam` again, so a stale
-  session list can start a step the skip left out in the same run (Known
-  debt on [[team-agent-starts]]).
 
 ## Known debt
 
@@ -214,3 +194,9 @@ The numbered decisions behind it are 6, 7, 8 and 19 ([[decisions]]).
 - 2026-12-18 (#465): `(this.options.now ?? Date.now)()` is written out in
   `advanceClarify`, `stopPair` and several other places in
   `src/main/pairs/service.ts`. Each is one expression, left as it is.
+- 2026-12-21 (#496): `PairService.acceptStart` in `src/main/pairs/service.ts`
+  takes six parameters, four of them `carryOut`'s context. Fine for a
+  private helper, left as it is.
+- 2026-12-21 (#496): the `project` parameter of the callback each branch of
+  `carryOut` passes to `acceptStart` shadows `carryOut`'s own `project` on
+  purpose, as the form known to be there. A reader may stop at it once.
