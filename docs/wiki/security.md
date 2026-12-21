@@ -48,6 +48,8 @@ could run code as you. The app keeps it shut:
   and password out of a remote URL.
 - `src/renderer/src/issues/markdown.tsx`: `Markdown`, the renderer for an
   issue's description, with `parseMarkdown` and `isWebLink`.
+- `src/renderer/src/terminals/registry.ts`: `openLink`, which opens a link
+  a program prints in a terminal ([[terminal-links]]).
 - `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads a
   chat's own name.
 - `src/cli/guard.ts` and `src/cli/guard-decision.ts`: the edit guard
@@ -80,7 +82,13 @@ hot reload needs.
 **Navigation and links.** Every web contents has navigation prevented, new
 windows denied and webviews refused. The URL of a navigation or a new window
 goes to the system browser if it is `http:` or `https:`, and is dropped
-otherwise.
+otherwise. Every link in the window takes that path: an
+`<a target="_blank">`, such as the issue view's **Open on GitHub**, and a
+link a program prints in a terminal, which `openLink` opens with
+`window.open` (#513, [[terminal-links]]). For a terminal's link the window
+side relies on xterm's own filter, which makes no link of any scheme but
+`http` and `https` while `allowNonHttpProtocols` is unset, and
+`isOpenableExternally` checks again behind it.
 
 **The one shell command line.** At startup the app runs your login shell
 once, with `-l -i -c` and a command built only from the app's own executable
@@ -148,9 +156,9 @@ guarded. How it works is on [[edit-guard]].
 ## Known debt
 
 - 2026-12-15 (#307): the rule that only `http` and `https` links are links
-  is written twice, once on each side of the sandbox: `isWebLink` at
-  `src/renderer/src/issues/markdown.tsx:20`, which decides what the window
-  draws as a link, and `isOpenableExternally` at `src/main/security.ts:70`,
+  is written twice, once on each side of the sandbox: `isWebLink` in
+  `src/renderer/src/issues/markdown.tsx`, which decides what the window
+  draws as a link, and `isOpenableExternally` in `src/main/security.ts`,
   which decides what the main process opens. The main process checks again
   whatever the window sends, so a change to one must go to both. Two copies
   are fine by the rule of three (decision 38, see [[decisions]]). They could
