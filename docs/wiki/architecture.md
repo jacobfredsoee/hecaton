@@ -96,7 +96,7 @@ typed contract.
   count in another way keep their own: those that pick a verb by the count
   (`DivergedBranchError`, `startsAfter`, `whenUnblockedRefusal` in
   `decide.ts`, `shippedSkillProblem` in `skills.ts`, `PairStrip` and
-  `WhenUnblockedNote`), `ActiveLabelFilter`'s `no issues` for zero, and the
+  `StartConfirm` in `IssueParts.tsx`), `ActiveLabelFilter`'s `no issues` for zero, and the
   checks gate's `The one check` or `All N checks` in `gates.ts`.
 - `src/shared/pairs.ts`: beside the pair types, `joinAnd(names)` and
   `joinOr(words)`, the two ways to say a list of words in a message: `a, b and
