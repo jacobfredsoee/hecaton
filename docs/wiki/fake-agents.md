@@ -23,7 +23,7 @@ with no script step, does it with `firstTeam` ([[first-team]]).
   writes their records. The fake `claude` itself is
   `test/fakes/fake-claude.cjs`.
 - `e2e/fix-setup.ts`, the helpers for a team, or a chat, the fake plays (the
-  rest of the file is on [[end-to-end-helpers]]):
+  rest of the file is on [[fake-gh-helpers]] and [[first-team]]):
   - `Step`: one script step, for one of the five roles of a team or for a
     chat, the role `chat`, which can name itself with `chatName` (#339).
   - `script(scenario, steps)`: writes the script, `claude-script.json`, from
@@ -60,8 +60,7 @@ idle, as Claude Code does ([[claude-code-sessions]]). So its badge says
 and `e2e/chat-name.spec.ts` check. A line typed into it makes it busy and
 runs the steps for that line. A talk and a team's agent start with a
 prompt, so they start busy and run their `start` steps. A spec stops a chat
-as you do: **Stop** on its row in the pane's top list, then **Stop** in the
-dialog named "Stop Chat 1" ([[chats-and-talks]]). The fake's `stop` takes
+as you do, with `stopAgent` ([[end-to-end-helpers]]). The fake's `stop` takes
 the session's status away, so the app lists it stopped and the chat moves
 to Done, "Done (1)".
 
@@ -163,12 +162,6 @@ the call:
 
 ## Known debt
 
-- 2026-12-21 (#499): the two clicks that stop a chat or a talk from the
-  pane, **Stop** and **Stop** in its dialog, are written out in
-  `e2e/agents.spec.ts` (its local `stop`), `activity.spec.ts`,
-  `pairs.spec.ts`, `rename.spec.ts` (twice) and `talk.spec.ts`, with no
-  helper in `e2e/pair-setup.ts`. That is past the rule of three, and no
-  `tech-debt` issue asks for it yet.
 - 2026-12-18 (#479): the header of `test/fakes/fake-agents.cjs` keeps the
   old file's wrap: a short line, "the app's answer, which the app gives",
   in the paragraph on `requests`.

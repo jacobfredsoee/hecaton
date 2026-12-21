@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentsPane, issueView, issuesPane, setup, terminalText } from './pair-setup'
+import {
+  addProject,
+  agentsPane,
+  issueView,
+  issuesPane,
+  setup,
+  stopAgent,
+  terminalText
+} from './pair-setup'
 
 // #123: Talk about it, on the issue view, starts an agent that discusses the
 // issue with you, and opens that one again after.
@@ -78,12 +86,7 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     // The same actions as a chat: Model and effort, Stop, then Restart and Remove from Done.
     const top = pane.getByRole('list', { name: 'Agents', exact: true })
     await expect(top.getByRole('button', { name: 'Model and effort', exact: true })).toBeVisible()
-    await top.getByRole('button', { name: 'Stop', exact: true }).click()
-    const confirmStop = pane.getByRole('dialog', { name: 'Stop Talk #3' })
-    await expect(confirmStop).toContainText(
-      'Stop Talk #3? Its conversation is kept, and you can restart it from Done.'
-    )
-    await confirmStop.getByRole('button', { name: 'Stop' }).click()
+    await stopAgent(page, 'Talk #3')
     const done = pane.locator('details.agents-done')
     await expect(done.locator('summary')).toHaveText('Done (1)')
     await app.close()

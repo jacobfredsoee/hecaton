@@ -321,6 +321,24 @@ export async function newChat(page: Page): Promise<void> {
   await agentBar(page).getByRole('button', { name: 'Generalist' }).click()
 }
 
+/**
+ * Stops an agent from the agents pane, as you do: Stop on its row in the top
+ * list, then Stop in the dialog that names it, after checking its words, the
+ * same for every agent from the agent bar (#501).
+ */
+export async function stopAgent(page: Page, label: string): Promise<void> {
+  const pane = agentsPane(page)
+  await pane
+    .getByRole('list', { name: 'Agents', exact: true })
+    .getByRole('button', { name: 'Stop', exact: true })
+    .click()
+  const dialog = pane.getByRole('dialog', { name: `Stop ${label}` })
+  await expect(dialog).toContainText(
+    `Stop ${label}? Its conversation is kept, and you can restart it from Done.`
+  )
+  await dialog.getByRole('button', { name: 'Stop' }).click()
+}
+
 export function item(page: Page, group: string, title: string) {
   return issuesPane(page)
     .getByRole('region', { name: group })

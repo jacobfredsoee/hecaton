@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -16,8 +16,9 @@ in review and green checks, are on [[pair-service-tests]]. How a test reads
 a shipped skill with `shippedSkill`, or one step of a brief with `stepOf`,
 is on [[skill-and-brief-tests]]. The kinds of tests, the fake
 programs and the pre-PR checks are in [[testing]], and the helpers only the
-end-to-end specs share, in `e2e/`, such as `pullRequest` and `ghIssue`, the
-builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
+end-to-end specs share, in `e2e/`, are on [[end-to-end-helpers]], and the
+builders of what the fake `gh` prints, such as `pullRequest` and `ghIssue`,
+on [[fake-gh-helpers]].
 
 ## Where the code is
 
@@ -71,7 +72,7 @@ builders of what the fake `gh` prints, are on [[end-to-end-helpers]].
 - A test builder lives in the test file that uses it, such as `issue()` and
   `pairOf()` in `issue-list.test.ts`. A builder only the end-to-end specs use,
   of what the fake `gh` prints, is in `e2e/fix-setup.ts`
-  ([[end-to-end-helpers]]). What several files share goes in
+  ([[fake-gh-helpers]]). What several files share goes in
   `test/helpers/`, such as `rowPair()`, which `issue-list.test.ts` and
   `label-filter.test.ts` both use. Each file there opens with a one-line
   comment that says what it holds, and finds the folders it needs from its

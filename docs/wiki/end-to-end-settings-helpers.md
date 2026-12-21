@@ -1,7 +1,7 @@
 ---
 title: End-to-end settings helpers
 summary: The helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -58,7 +58,7 @@ the [[end-to-end-helpers]]. What the dialog holds is on [[project-settings]].
   switches a role off. A test that asserts on the switch before it saves
   writes the steps inline; one that does not yet is under Known debt.
   `addProject` switches roles off with `switchRolesOff`
-  ([[end-to-end-helpers]]).
+  ([[end-to-end-setup]]).
 
 ## Decisions
 
