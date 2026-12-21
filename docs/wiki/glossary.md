@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -23,6 +23,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[skill-and-brief-tests]]. |
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
 | Chat | A session with no role that you start from the agent bar (Generalist). It names itself from what it is about, unless you rename it (#115, #144). See [[chats-and-talks]], and for its name [[chat-names]]. |
+| Open session | A chat, talk or role agent from the agent bar whose session runs: one in the agents pane's top list, whatever its badge, idle, at a permission prompt, starting or working. One under Done, whose session stopped, is not open. A project's tab shows the ring while it has one (#495). See [[project-activity]]. |
 | Talk | A chat about one issue, started with **Talk about it** on the issue view (#123). See [[chats-and-talks]]. |
 | Project tabs | The tabs across the top of the window, one per project, with `+`, the usage bars and **Settings** at the right end of the bar that holds them (`.tab-bar`). The row of tabs scrolls sideways when they do not fit (#485). See [[project-tabs]]. |
 | Agent bar | The bar under the project tabs: Generalist and every role the project has on, each started with one click, and the toggles for the whole app (#113, #201). See [[agent-bar]]. |

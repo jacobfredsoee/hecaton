@@ -1,7 +1,7 @@
 ---
 title: The agents pane
-summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, how the pane scrolls in its own areas, and the ring on a project's tab while something runs in it.
-updated: 2026-12-20
+summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The ring on a project's tab is on project-activity.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -19,7 +19,8 @@ Each row is one agent: its small emblem, its name, its badge ([[badges]])
 and a second line with its model. Selecting a row shows the agent's terminal
 in the middle ([[terminal-pane]]). The pane's header is its title only:
 chats start from the agent bar (#139, [[agent-bar]]). A project's tab shows
-a ring while something runs in it (#82). The pane widths are on
+a ring while a team runs in it or a session is open in the top list: that
+is on [[project-activity]] (#82, #495). The pane widths are on
 [[terminal-pane]], and the mark on an agent that needs you on
 [[notifications]].
 
@@ -56,20 +57,14 @@ a ring while something runs in it (#82). The pane widths are on
 - `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
   `.agent-badge`, `.agent-model`, `.agent-model-typed`, `.pair-group`,
   `.pair-heading`, `.pair-title` and `.queued-pairs`.
-- `src/main/projects/activity.ts`: `projectActivity`, `activityLabel` and
-  `ActivityService`, with the types in `src/shared/activity.ts`. The ring is
-  `ActivityIcon` in `src/renderer/src/projects/ProjectTabs.tsx`, from
-  `useActivity.ts`, with `.activity-icon` in `styles.css`.
-- IPC: `agents.list` and the event `agents.changed`; `activity.list` and
-  `activity.changed`; `agents.stop`,
+- IPC: `agents.list` and the event `agents.changed`; `agents.stop`,
   `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
   `pairs.stop`, `pairs.restartAgent` and `pairs.remove`.
 - Tests: `agents.test.ts`, `done.test.ts` and `main-failures.test.ts` in
   `src/main/sessions/`,
-  `src/shared/agents.test.ts`, `keepPlace.test.ts` and
-  `src/main/projects/activity.test.ts`; end to end, `agents.spec.ts`,
-  `agents-scroll.spec.ts`, `pairs.spec.ts`, `rename.spec.ts`,
-  `taskmaster.spec.ts`, `stuck.spec.ts` and `activity.spec.ts`.
+  `src/shared/agents.test.ts` and `keepPlace.test.ts`; end to end,
+  `agents.spec.ts`, `agents-scroll.spec.ts`, `pairs.spec.ts`,
+  `rename.spec.ts`, `taskmaster.spec.ts` and `stuck.spec.ts`.
 
 ## How it works
 
@@ -174,29 +169,6 @@ anchoring is off for Done (`overflow-anchor: none`), since it keeps rows
 still within Done but not when Done itself moves: the pure `keptScrollTop`
 works out the scroll from where the rows in view were just before the
 change.
-
-**What runs, on a project's tab (#82).** A project's tab ([[project-tabs]]) shows
-a small ring while something runs in it, so you see which projects have work
-under way without opening each.
-
-- A project runs while it has a team that is starting or running (not
-  merged, done, stopped or failed), or a chat, talk or role agent from the
-  bar that is working.
-- The ring turns slowly while at least one of the project's agents is
-  working, and stands still while all of them wait: for checks, for a
-  review, for you. With "reduce motion" on in the system settings it never
-  turns.
-- Its text alternative and tooltip say what runs: "2 teams running, 1 agent
-  working", "1 team running, all agents waiting", "1 agent working".
-- The count of what needs you ([[notifications]]) stays next to it and is
-  the more noticeable of the two: a filled red pill with a number against a
-  small grey ring with none, so they differ in shape, not only in colour.
-- The main process works it out for every project, not only the selected
-  one, from the same agents views as what needs you, whenever those change
-  and every five seconds. The pure `projectActivity` decides: a project's
-  agents view in, the tab's state (none, waiting or working) and words out.
-  `ActivityService` sends it only when it changes, and the window only draws
-  it.
 
 ## Decisions
 
