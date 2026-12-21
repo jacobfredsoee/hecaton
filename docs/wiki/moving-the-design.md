@@ -52,7 +52,7 @@ map names one page and another already holds the row's topic and its code,
 the row goes there and the map row says so. #275 put the project box, which
 the map gave [[issue-list]], on [[projects-and-repos]], which held
 `ProjectBox.tsx`. A row whose topic is the map's page stays there, also when
-it shows somewhere else: #275 kept "What runs where" (#82), the ring on a
+it shows somewhere else: #275 kept "What runs where" (#82), the mark on a
 project's tab, on [[agents-pane]], since it is worked out from the agents
 views. #495 split it off to [[project-activity]] when [[agents-pane]] had
 passed 200 lines, and [[project-tabs]] links it.

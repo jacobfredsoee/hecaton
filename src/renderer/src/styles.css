@@ -659,6 +659,12 @@ body,
   animation: activity-turn 0.9s linear infinite;
 }
 
+@keyframes activity-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .emblem-button[aria-busy='true'] .emblem-art::after {
     animation: none;
@@ -1811,9 +1817,9 @@ body,
 }
 
 /*
- * Something runs in the project (#82): a small, muted ring with no number, so
- * the count of what needs you, a filled red pill with a number, stays the more
- * noticeable of the two. It turns slowly while an agent works.
+ * The project has open agents (#502): a small, muted, still terminal prompt
+ * with no number, so the count of what needs you, a filled red pill with a
+ * number, stays the more noticeable of the two.
  */
 .activity-icon {
   display: inline-block;
@@ -1832,26 +1838,7 @@ body,
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
-}
-
-.activity-icon .activity-track {
-  opacity: 0.35;
-}
-
-.activity-icon[data-state='working'] svg {
-  animation: activity-turn 2.4s linear infinite;
-}
-
-@keyframes activity-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity-icon[data-state='working'] svg {
-    animation: none;
-  }
+  stroke-linejoin: round;
 }
 
 .needs-mark,

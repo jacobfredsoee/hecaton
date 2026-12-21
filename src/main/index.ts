@@ -491,7 +491,7 @@ void app.whenReady().then(async () => {
     }
   })
   services.needs = needs
-  // What runs in every project, for the tabs that are not selected too (#82).
+  // The open agents in every project, for the tabs that are not selected too (#82, #502).
   const activity = new ActivityService({
     collect: () =>
       (registry.projects?.state().projects ?? []).map((project) => agentService.view(project.id)),

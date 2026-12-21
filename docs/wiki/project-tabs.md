@@ -19,8 +19,8 @@ keyboard is on [[projects-and-repos]].
 
 - `src/renderer/src/projects/ProjectTabs.tsx`: `ProjectTabs`, with the tabs,
   `+`, the usage bars, **Settings** and the row's thumb, and `ActivityIcon`,
-  the ring on a tab where something runs ([[project-activity]]). Dragging a tab
-  is `tabDrag.ts` ([[projects-and-repos]]).
+  the small, still icon on a tab with open agents ([[project-activity]]).
+  Dragging a tab is `tabDrag.ts` ([[projects-and-repos]]).
 - `src/renderer/src/projects/tabScroll.ts`: the pure decisions of the
   scroll, built like `tabDrag.ts`. `revealScroll`, where the row scrolls to
   show a whole tab; `scrollThumb`, where the thumb is drawn and how wide;
@@ -57,8 +57,8 @@ keyboard is on [[projects-and-repos]].
   `--tab-separator`, stands between two tabs that are not selected. It is
   hidden next to the selected tab and next to one under the pointer, which
   gets a faint, rounded background (`--bg-tab-hover`).
-- A tab holds its project's name, the ring while a team runs in it or a
-  session is open (#82, #495, [[project-activity]]), the count of what
+- A tab holds its project's name, the icon while it has one or more open
+  agents (#82, #495, #502, [[project-activity]]), the count of what
   needs you ([[notifications]]), and × at its right end, which gets a small
   round background under the pointer.
   It is as wide as these need, so a name is never cut off. Its tooltip is

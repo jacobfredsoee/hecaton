@@ -1,54 +1,40 @@
-// What runs in each project, for its tab (docs/wiki/agents-pane.md, #82, #495).
-// Worked out for every project, not only the selected one, from the same agents
-// views the window gets, so a tab that is not selected shows it too.
+// The open agents in each project, for its tab (docs/wiki/project-activity.md,
+// #82, #495, #502). Worked out for every project, not only the selected one,
+// from the same agents views the window gets, so a tab that is not selected
+// shows it too.
 
 import type { AgentsView } from '../../shared/agents'
 import type { ActivityView, ProjectActivity } from '../../shared/activity'
-import { isActive } from '../../shared/pairs'
+import { isActive, type AgentState } from '../../shared/pairs'
+
+/** A team agent in one of these states has no session that runs (#502). */
+const NOT_OPEN: ReadonlySet<AgentState['kind']> = new Set([
+  'stopped',
+  'vanished',
+  'not-started',
+  'failed'
+])
 
 /**
- * A project runs while it has a pair that is starting or running, or any open
- * session from the agent bar: a chat, talk or role agent in the top list,
- * whatever its badge, idle ones too (#495). One under Done, whose session
- * stopped, does not count. It is "working" while any of its agents is at
- * work, and "waiting" while every one of them waits, an idle chat for you.
+ * A project's open agents, those whose session runs, whatever they are doing
+ * (#502): every agent in the top list, a chat, talk or role agent from the
+ * agent bar, idle ones too (#495), and every agent of a starting or running
+ * team that is not stopped, gone, not started or failed. One under Done,
+ * whose session stopped, does not count.
  */
 export function projectActivity(view: AgentsView): ProjectActivity {
-  const running = view.pairs.filter(isActive)
-  const pairAgents = running.reduce(
-    (count, pair) =>
-      count + pair.description.agents.filter((agent) => agent.state.kind === 'working').length,
-    0
-  )
-  const yours = view.agents.filter((agent) => agent.badge === 'working').length
-  const pairs = running.length
-  const sessions = view.agents.length
-  const working = pairAgents + yours
-  return {
-    projectId: view.projectId,
-    state: working > 0 ? 'working' : pairs > 0 || sessions > 0 ? 'waiting' : 'none',
-    pairs,
-    sessions,
-    working,
-    label: activityLabel({ pairs, sessions, working })
-  }
+  const teamAgents = view.pairs
+    .filter(isActive)
+    .flatMap((pair) => pair.description.agents)
+    .filter((agent) => !NOT_OPEN.has(agent.state.kind)).length
+  const open = view.agents.length + teamAgents
+  return { projectId: view.projectId, open, label: activityLabel(open) }
 }
 
-/**
- * What the icon says: "1 team running, 2 sessions open, 1 agent working".
- * "all agents waiting" only when a team runs. Empty when nothing runs.
- */
-export function activityLabel({
-  pairs,
-  sessions,
-  working
-}: Pick<ProjectActivity, 'pairs' | 'sessions' | 'working'>): string {
-  const parts: string[] = []
-  if (pairs > 0) parts.push(`${pairs} ${pairs === 1 ? 'team' : 'teams'} running`)
-  if (sessions > 0) parts.push(`${sessions} ${sessions === 1 ? 'session' : 'sessions'} open`)
-  if (working > 0) parts.push(`${working} ${working === 1 ? 'agent' : 'agents'} working`)
-  else if (pairs > 0) parts.push('all agents waiting')
-  return parts.join(', ')
+/** What the icon says: "1 agent open", "3 agents open". Empty when none is open. */
+export function activityLabel(open: number): string {
+  if (open === 0) return ''
+  return `${open} ${open === 1 ? 'agent' : 'agents'} open`
 }
 
 export interface ActivityServiceOptions {

@@ -1,33 +1,19 @@
-// What runs in each project, for its tab: docs/wiki/agents-pane.md (#82, #495).
+// The open agents in each project, for its tab: docs/wiki/project-activity.md (#82, #495, #502).
 
-/**
- * none: nothing runs. waiting: something runs, but every agent waits (for
- * checks, for a review, for you, as an idle chat does). working: at least one
- * agent is at work.
- */
-export type ActivityState = 'none' | 'waiting' | 'working'
-
-/** One project's activity, as its tab shows it. */
+/** One project's open agents, as its tab shows them. */
 export interface ProjectActivity {
   projectId: string
-  state: ActivityState
-  /** Pairs that are starting or running: not merged, done, stopped or failed. */
-  pairs: number
   /**
-   * Open sessions from the agent bar: chats, talks and role agents whose
-   * session runs, whatever their badge (#495). Not the ones under Done.
+   * Agents whose session runs, whatever they are doing (#502): every agent in
+   * the agents pane's top list, and every agent of a starting or running team
+   * that is not stopped, gone, not started or failed. Not the ones under Done.
    */
-  sessions: number
-  /** Agents at work now: in those pairs, and your chats and agents from the agent bar. */
-  working: number
-  /**
-   * What the icon says, for example "1 team running, 2 sessions open, 1 agent
-   * working". Empty when nothing runs.
-   */
+  open: number
+  /** What the icon says: "1 agent open", "3 agents open". Empty when none is open. */
   label: string
 }
 
-/** Every project's activity. */
+/** Every project's open agents. */
 export interface ActivityView {
   projects: ProjectActivity[]
 }
