@@ -1,6 +1,6 @@
 ---
 title: Measuring the window in tests
-summary: Why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and `within` and no DOM types.
+summary: Why an end-to-end test must not depend on the window's size, how a test measures the window with `boxOf` and `within` and no DOM types, and how it checks that something moves and stands still with reduce motion.
 updated: 2026-12-21
 ---
 
@@ -39,6 +39,17 @@ frames, `e2e/scrollbar.spec.ts` declares a `FrameWindow` with
 `boundingBox()` and needs no DOM types, and take a length such as a gap from
 the layout instead of a style: the row test in `e2e/clarify.spec.ts` reads
 the row's gap as the space between the issue's number and its title.
+
+**Motion.** To check that an element moves, read its animation's name with
+`toHaveCSS('animation-name', ...)` on the element the CSS animates, and
+`none` when it stands still. To check that it stands still with "reduce
+motion" on, switch it with `page.emulateMedia({ reducedMotion: 'reduce' })`,
+check again, and switch back with `'no-preference'` or `null` before the
+test goes on. `moves` in `e2e/activity.spec.ts` does this for the tab's
+ring ([[project-activity]]). A transition is checked the same way with
+`transition-duration`, `0s` with reduce motion, as `e2e/tab-order.spec.ts`
+does for a dragged tab and `e2e/appearance-switch.spec.ts` for the
+switch's knob.
 
 ## Decisions
 

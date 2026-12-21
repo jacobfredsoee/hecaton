@@ -90,7 +90,7 @@ agent that reported `failed` holds the team as `failed` only until its
 session stops. Where its questions stand still goes by the log
 ([[questions]]). The app relies on this when it stops a question
 librarian that failed ([[question-librarian]]). Which states count as a
-session that runs, for the icon on a project's tab, is on
+session that runs, for the mark on a project's tab, is on
 [[project-activity]].
 
 **Who reads it with no grace, on purpose:**

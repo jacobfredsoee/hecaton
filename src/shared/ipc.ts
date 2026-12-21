@@ -202,8 +202,8 @@ export interface Requests {
   /** Everything that needs you, across all projects (docs/wiki/notifications.md). */
   'needs.list': { arg: undefined; result: NeedsView }
   /**
-   * The open agents in every project, for the project tabs
-   * (docs/wiki/project-activity.md, #502).
+   * The open and working agents in every project, for the project tabs
+   * (docs/wiki/project-activity.md, #510).
    */
   'activity.list': { arg: undefined; result: ActivityView }
   /** The subscription's usage limits, for the top bar (docs/wiki/usage-bar.md). */
@@ -328,7 +328,7 @@ export interface Events {
   'pairs.changed': PairsView
   /** What needs you, whenever it changes. */
   'needs.changed': NeedsView
-  /** The open agents in every project, whenever they change. */
+  /** The open and working agents in every project, whenever they change. */
   'activity.changed': ActivityView
   /** The usage limits, whenever they change. */
   'usage.changed': UsageView
