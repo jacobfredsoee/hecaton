@@ -94,8 +94,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   a spec passed there does not reach the second start. It resolves with the
   exit code once the second start has handed its arguments to the open app
   and quit, and stops one still running after 20 seconds, such as one that
-  took the lock, and rejects. Playwright does not know of it, so a spec checks what it did in `launched.page`, as
-  `e2e/open-folder.spec.ts` does ([[hecaton-command]]).
+  took the lock, and rejects. Playwright does not know of it, so a spec
+  checks what it did in `launched.page`, as `e2e/open-folder.spec.ts` does
+  ([[hecaton-command]]).
 - **A spec that plays a team or a chat** writes the fake `claude`'s script
   with `script`. A spec that plays a team reads back what happened with
   `requests` and `typedByRole` ([[fake-agents]]). A chat runs no request,
