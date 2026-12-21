@@ -74,6 +74,11 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     await this.claude(['rm', checkId(id)], { timeoutMs: 30_000 })
   }
 
+  async logs(id: string): Promise<string> {
+    const { stdout } = await this.claude(['logs', checkId(id)], { timeoutMs: 30_000 })
+    return stdout
+  }
+
   attachCommand(id: string): AttachCommand {
     return { command: 'claude', args: ['attach', checkId(id)], env: sessionEnv() }
   }

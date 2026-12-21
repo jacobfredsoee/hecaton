@@ -94,10 +94,12 @@ with the reason:
 - No step yet (until #222): "Your own roles cannot have a step yet. Remove
   the "step" line. The role then starts from the agent bar."
 - `approval-counts: false`, so their approval never counts ([[approval]]).
-- Not the name of a built-in role or of another of yours, and not `chat` or
-  `talk` (`RESERVED_NAMES`): `chat` would give the same session names as
-  chats, and `talk`, as a pair's role, the same as talks, such as
-  `hecaton-memini-12-talk` (#123, #140, [[session-names]]).
+- Not the name of a built-in role or of another of yours, and not `chat`,
+  `talk` or `explain` (`RESERVED_NAMES`): `chat` would give the same session
+  names as chats, `talk`, as a pair's role, the same as talks, such as
+  `hecaton-memini-12-talk`, and `explain` the same as a team's explainer,
+  such as `hecaton-memini-12-explain` (#123, #140, #305,
+  [[session-names]]).
 
 Then they start from the agent bar, while a project has them on, and from
 nowhere else ([[roles]]).

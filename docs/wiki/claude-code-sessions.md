@@ -27,7 +27,8 @@ Code". Each fact ends with the version, the date and the issue, such as
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
   `SessionRunner` that runs `claude`: `start` (`claude --bg`, its command line
   from `startArgs`), `list` (`claude agents --json --all`), `stop`, `remove`
-  (`claude rm`) and `attachCommand` (`claude attach`).
+  (`claude rm`), `logs` (`claude logs`, for an explainer, [[explainers]])
+  and `attachCommand` (`claude attach`).
 - `src/main/sessions/parse.ts`: `parseStartOutput`, `parseNotTrusted` and
   `parseAgentsJson` read what `claude` prints. `parse.test.ts` holds what
   Claude Code 2.1.332 printed in the checks below.
@@ -101,7 +102,9 @@ So the app lists with `--all` ([[sessions]]).
 - `claude stop <id>` stops a session, keeps its conversation, and prints
   `stopped <id>`. `claude rm <id>` removes it and prints `removed <id>`.
   `claude logs <id>` prints its recent terminal output, escape codes included.
-  (2.1.332, 2026-12-11, #1 and #7)
+  (2.1.332, 2026-12-11, #1 and #7) Not checked yet: how much it prints, and
+  how a line redrawn in place looks, which `logsText` turns into one line per
+  carriage return (#305).
 - What a session did, each tool call and its result, is in its transcript,
   `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
   session's `cwd` with each `/` and `.` as `-`, and `<sessionId>` the UUID

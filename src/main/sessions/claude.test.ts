@@ -278,6 +278,16 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     ])
   })
 
+  it("prints a session's recent terminal output with claude logs, escape codes included (#305)", async () => {
+    const { runner, scenario, cwd } = setup()
+    const id = await runner.start({ name: 'hecaton-app-3-worker', cwd, kickoff: 'Hello.' })
+    expect(await runner.logs(id)).toBe('\x1b[1mhecaton-app-3-worker\x1b[0m recent output\r\n')
+    expect(scenario.calls().filter((call) => call.args[0] === 'logs')).toMatchObject([
+      { args: ['logs', id] }
+    ])
+    await expect(runner.logs('--all')).rejects.toThrow('Not a session id')
+  })
+
   it('reports a folder Claude Code does not trust yet, with the folder', async () => {
     const { runner, scenario, cwd } = setup()
     scenario.untrust(cwd)

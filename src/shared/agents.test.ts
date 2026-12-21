@@ -113,5 +113,7 @@ describe('trustStartLabel', () => {
     expect(trustStartLabel({ talk: 'o/app#12', role: null })).toBe('Start talk')
     // An agent of a role from the agent bar (#201), by the role's title.
     expect(trustStartLabel({ talk: null, role: { title: 'Reviewer' } })).toBe('Start Reviewer')
+    // A team's explainer (#305).
+    expect(trustStartLabel({ talk: null, role: null, explain: 'pair-1' })).toBe('Start explainer')
   })
 })

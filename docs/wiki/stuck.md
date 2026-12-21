@@ -1,6 +1,6 @@
 ---
 title: Stuck, and Restart
-summary: When a running team counts as stuck, the other reasons a running team needs you, and how Restart brings back an agent whose session stopped or is gone.
+summary: When a running team counts as stuck, the other reasons a running team needs you, Explain, which has a running team explained, and how Restart brings back an agent whose session stopped or is gone.
 updated: 2026-12-21
 ---
 
@@ -15,6 +15,10 @@ and its reason. A team that waits on something under way, such as CI, gets
 
 This page also holds what else makes a running team need you, and Restart,
 which brings back an agent whose session stopped or is gone.
+
+To learn why a running team does not move, stuck or not, **Explain** on
+its heading starts an explainer (#305): a chat that reads the team, tells
+you where it stands and what holds it up, and only reads ([[explainers]]).
 
 ## Where the code is
 
@@ -152,6 +156,11 @@ session missing from the list counts as gone after 45 seconds on
 
 ## Decisions
 
+- 2026-12-21 (#305): **Explain** is on every running team, not only on a
+  stuck one, as Jacob asked: a team counts as stuck only once its pull
+  request is open, and a team can stall before that (#299). Ruled out: the
+  old design's "Explain why this is stuck" on stuck teams only, and an
+  explanation the app starts by itself when a team turns stuck.
 - 2026-12-17 (#381): "a stuck gate only while the team runs" is applied
   once, where the view is built (`runningMerge` in `pairView`), and the five
   readers (the strip, two places in the agents pane, the team status file

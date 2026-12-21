@@ -112,6 +112,7 @@ cover the flow and the cases a unit test cannot show:
 | `worker-only.spec.ts` | The reviewer switched off: one agent, merged through the button (#198) |
 | `fixes.spec.ts` | Failed checks after an approval, and a conflict in a wiki page that goes to the librarian |
 | `stuck.spec.ts` | A stuck team, and a failing default branch that holds an approved team |
+| `explain.spec.ts` | **Explain** on a running team: a double click starts one explainer with the fixed first prompt and the Read rule for the team's folder, on your default model, with the worker's output written; it is listed with the chats as a Generalist, and the next click opens it and starts no other (#305, [[explainers]]) |
 | `early-output.spec.ts` | A terminal that prints before the window listens (#97) |
 | `reload.spec.ts` | A reload while a chat's answer is on its way: each line shows once (#118), and the new terminal does not answer the old one's queries (#127) |
 | `shift-enter.spec.ts` | Shift+Enter sends a new line, not a carriage return, and Enter still sends one (#147) |

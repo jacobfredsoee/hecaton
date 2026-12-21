@@ -35,6 +35,7 @@ export function pairView(change: Partial<PairAgentsView> = {}): PairAgentsView {
     merge: null,
     autoMerge: false,
     approver: 'team',
+    canExplain: true,
     ...change
   }
 }

@@ -1668,6 +1668,11 @@ body,
   flex-shrink: 0;
 }
 
+/* Explain and Stop sit together at the right end (#305). */
+.pair-heading button + button {
+  margin-left: 0;
+}
+
 .pair-group .agent {
   padding-left: 18px;
 }

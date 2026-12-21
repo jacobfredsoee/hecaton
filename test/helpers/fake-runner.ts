@@ -13,6 +13,8 @@ export class FakeSessionRunner implements SessionRunner {
   sessions: SessionInfo[] = []
   readonly untrusted = new Set<string>()
   readonly started: StartOptions[] = []
+  /** What `logs` prints for a session, by id; a session with none prints an empty string. */
+  readonly output = new Map<string, string>()
   private next = 1
 
   async start(options: StartOptions): Promise<string> {
@@ -44,6 +46,13 @@ export class FakeSessionRunner implements SessionRunner {
 
   async remove(id: string): Promise<void> {
     this.sessions = this.sessions.filter((session) => session.id !== id)
+  }
+
+  async logs(id: string): Promise<string> {
+    if (!this.sessions.some((session) => session.id === id)) {
+      throw new Error(`No background session ${id}`)
+    }
+    return this.output.get(id) ?? ''
   }
 
   attachCommand(id: string): AttachCommand {

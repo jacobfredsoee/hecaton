@@ -3,8 +3,10 @@
 // when no rule matches: Claude Code's background sessions, the trust prompt and
 // the status line. The scripted agents it plays are in `fake-agents.cjs`.
 //
-// Background sessions: `--bg`, `agents --json [--all]`, `stop <id>` and
-// `rm <id>`, kept in <dir>/claude-sessions.json. Folders listed in
+// Background sessions: `--bg`, `agents --json [--all]`, `stop <id>`,
+// `rm <id>` and `logs <id>`, kept in <dir>/claude-sessions.json. `logs <id>`
+// prints `<name> recent output`, with the name in bold, an escape code as the
+// real one prints them. Folders listed in
 // <dir>/claude-untrusted.json are refused as Claude Code refuses a folder you
 // have not trusted.
 //
@@ -198,6 +200,13 @@ function fakeSessions(dir, args) {
     const all = args.includes('--all')
     const shown = store.sessions.filter((session) => all || session.status !== undefined)
     fs.writeSync(1, JSON.stringify(shown))
+    process.exit(0)
+  }
+
+  if (args[0] === 'logs' && args.length === 2) {
+    const session = store.sessions.find((candidate) => candidate.id === args[1])
+    if (!session) fail(`No background session ${args[1]}`)
+    fs.writeSync(1, `\x1b[1m${session.name}\x1b[0m recent output\r\n`)
     process.exit(0)
   }
 

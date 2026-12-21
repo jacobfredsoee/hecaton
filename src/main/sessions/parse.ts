@@ -69,3 +69,19 @@ function time(value: unknown): number | null {
   }
   return null
 }
+
+// Terminal escape codes: CSI, OSC, a character set, and any other ESC pair.
+const ALL_ESCAPES =
+  // eslint-disable-next-line no-control-regex -- terminal escape codes
+  /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[()][0-9A-Za-z]|\x1b[0-~]/g
+// eslint-disable-next-line no-control-regex -- control characters other than a tab and a new line
+const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f]/g
+
+/**
+ * The text of `claude logs <id>` output, a session's recent terminal output
+ * (docs/wiki/claude-code-sessions.md), with its escape codes taken out (#305).
+ * A carriage return starts a new line, and other control characters go.
+ */
+export function logsText(output: string): string {
+  return output.replace(ALL_ESCAPES, '').replace(/\r\n?/g, '\n').replace(CONTROLS, '')
+}

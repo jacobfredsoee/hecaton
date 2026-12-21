@@ -27,6 +27,11 @@ export interface AppPaths {
   /** The messages folder of one team (#209), in its folder: answers from one agent to another. */
   messagesDir(projectId: string, pairId: string): string
   /**
+   * The output folder of one team (#305), in its folder: each agent's recent
+   * terminal output, which the app writes for the team's explainer.
+   */
+  outputDir(projectId: string, pairId: string): string
+  /**
    * The status file of one team (#210), in its folder: what the window shows
    * for the team, which the status command prints.
    */
@@ -83,6 +88,8 @@ export function appPaths(root: string): AppPaths {
       join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id')),
     messagesDir: (projectId, pairId) =>
       join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'messages'),
+    outputDir: (projectId, pairId) =>
+      join(root, 'teams', safeId(projectId, 'project id'), safeId(pairId, 'pair id'), 'output'),
     teamStatusFile: (projectId, pairId) =>
       join(
         root,

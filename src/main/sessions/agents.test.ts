@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AgentsView } from '../../shared/agents'
 import { agentEvent } from '../../../test/helpers/events'
@@ -25,6 +25,7 @@ import {
   type PairAgentsSource
 } from './agents'
 import { sessionEnv } from './runner'
+import { explainPrompt } from './explainers'
 import { talkPrompt } from './talks'
 import { TerminalManager } from './terminals'
 
@@ -2534,6 +2535,374 @@ describe('AgentService: talks about an issue (#123)', () => {
         )
       )
       expect(runner.started).toEqual([])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+})
+
+describe('AgentService: Explain on a running team (#305)', () => {
+  const KEY = 'o/web#3'
+
+  function explainSetup({
+    repos = 1,
+    teams = [] as PairAgentsSource[]
+  }: { repos?: number; teams?: PairAgentsSource[] } = {}) {
+    const folder = tempFolder('hecaton-explain-')
+    const agentsDir = join(folder.path, 'agents')
+    const teamDir = (projectId: string, pairId: string) =>
+      join(folder.path, 'teams', projectId, pairId)
+    const list = { teams }
+    const options = (store: RoleAgentStore): Partial<AgentServiceOptions> => ({
+      project: (id) =>
+        id === 'app'
+          ? {
+              id: 'app',
+              baseFolder: '/code/app',
+              repos: [
+                { owner: 'o', name: 'web', path: '/code/app/web' },
+                { owner: 'o', name: 'lib', path: '/code/app/lib' }
+              ].slice(0, repos)
+            }
+          : null,
+      roleAgents: {
+        store,
+        roles: () => ({ roles: [] }),
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`)
+      },
+      pairAgents: () => list.teams,
+      explain: {
+        teamDir,
+        statusFile: (projectId, pairId) => join(teamDir(projectId, pairId), 'status.json'),
+        outputDir: (projectId, pairId) => join(teamDir(projectId, pairId), 'output')
+      }
+    })
+    const store = new RoleAgentStore(agentsDir)
+    const { runner, pty, terminals, service } = setup(options(store))
+    const make = (store: RoleAgentStore) => setup({ runner, terminals, ...options(store) }).service
+    const team = teamDir('app', 'pair-1')
+    const files = { status: join(team, 'status.json'), output: join(team, 'output') }
+    /** What the app wrote as an agent's output, or null when it wrote nothing. */
+    const output = (agentId: string): string | null => {
+      const file = join(files.output, `${agentId}.txt`)
+      return existsSync(file) ? readFileSync(file, 'utf8') : null
+    }
+    return { runner, pty, folder, agentsDir, store, service, make, list, team, files, output }
+  }
+
+  /** A running team on o/web#3 with a worker and a reviewer, each on a session the runner lists. */
+  function runningTeam(change: Partial<PairAgentsSource> = {}): PairAgentsSource {
+    return pairSource({
+      issueKey: KEY,
+      repo: 'o/web',
+      agents: [
+        pairAgent({ sessionId: 'bbbbbbb1' }),
+        pairAgent({ id: 'reviewer-1', role: 'reviewer', step: 'review', sessionId: 'bbbbbbb2' }),
+        // Not started yet: it has no output.
+        pairAgent({ id: 'librarian-1', role: 'librarian', step: 'after', sessionId: null })
+      ],
+      ...change
+    })
+  }
+
+  function teamSessions(runner: FakeSessionRunner): void {
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker', status: 'idle' })
+    runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer', status: 'idle' })
+    runner.output.set('bbbbbbb1', '\x1b[1m> \x1b[0mOpened PR #12.\r\n')
+    runner.output.set('bbbbbbb2', '\x1b]0;claude\x07Waiting for checks.\n')
+  }
+
+  it('starts an explainer that reads the team, on your default model, and opens the same one on the next click', async () => {
+    const { runner, service, store, folder, team, files, output } = explainSetup({
+      teams: [runningTeam()]
+    })
+    try {
+      teamSessions(runner)
+      await service.selectProject('app')
+      await service.refresh()
+      expect(service.view('app').pairs[0]?.canExplain).toBe(true)
+
+      const first = await service.explain('app', 'pair-1')
+      expect(first.sessionId).not.toBeNull()
+      expect(runner.started).toEqual([
+        {
+          name: 'hecaton-app-3-explain',
+          cwd: '/code/app',
+          kickoff: explainPrompt(KEY, files),
+          // It reads the team's folder with no permission prompt.
+          allowedTools: [`Read(/${team}/**)`]
+        }
+      ])
+      // Each started agent's recent output, escape codes taken out, written before it started.
+      expect(output('worker-1')).toBe('> Opened PR #12.\n')
+      expect(output('reviewer-1')).toBe('Waiting for checks.\n')
+      expect(output('librarian-1')).toBeNull()
+
+      // Listed with the chats, as a Generalist on your default model.
+      expect(service.view('app').agents).toMatchObject([
+        {
+          sessionId: first.sessionId,
+          label: 'Explain #3',
+          agentType: 'general',
+          emblem: { id: 'generalist', letter: null, title: 'Generalist' },
+          canRename: false,
+          canChangeModel: true,
+          asked: { model: null, effort: null },
+          badge: 'working'
+        }
+      ])
+      expect(store.explainers('app')).toMatchObject([
+        {
+          sessionId: first.sessionId,
+          name: 'hecaton-app-3-explain',
+          pairId: 'pair-1',
+          issueKey: KEY
+        }
+      ])
+
+      // The next click opens the same session and starts nothing, with the output written again.
+      runner.output.set('bbbbbbb1', 'Pushed abc1234.\n')
+      expect(await service.explain('app', 'pair-1')).toEqual({
+        sessionId: first.sessionId,
+        trustTerminalId: null
+      })
+      expect(runner.started).toHaveLength(1)
+      expect(output('worker-1')).toBe('Pushed abc1234.\n')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts one explainer for two clicks at once', async () => {
+    const { runner, service, folder } = explainSetup({ teams: [runningTeam()] })
+    try {
+      teamSessions(runner)
+      const [one, two] = await Promise.all([
+        service.explain('app', 'pair-1'),
+        service.explain('app', 'pair-1')
+      ])
+      expect(one.sessionId).toBe(two.sessionId)
+      expect(runner.started).toHaveLength(1)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('names the repo when the project has several, and gives each team its own', async () => {
+    const { runner, service, folder } = explainSetup({
+      repos: 2,
+      teams: [
+        runningTeam({ agents: [] }),
+        runningTeam({ pairId: 'pair-2', issueKey: 'o/lib#7', repo: 'o/lib', issueNumber: 7 })
+      ]
+    })
+    try {
+      teamSessions(runner)
+      await service.explain('app', 'pair-1')
+      await service.explain('app', 'pair-2')
+      expect(runner.started.map((start) => start.name)).toEqual([
+        'hecaton-app-web-3-explain',
+        'hecaton-app-lib-7-explain'
+      ])
+      expect(service.view('app').agents.map((agent) => agent.label)).toEqual([
+        'Explain lib#7',
+        'Explain web#3'
+      ])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('offers Explain on a starting or running team only, and refuses any other', async () => {
+    const { service, list, folder } = explainSetup()
+    try {
+      const statuses = ['starting', 'running', 'merged', 'done'] as const
+      list.teams = statuses.map((status, n) =>
+        runningTeam({
+          pairId: `pair-${n + 1}`,
+          issueNumber: n + 1,
+          status,
+          // Starting: no agent has a session yet.
+          ...(status === 'starting' ? { agents: [] } : {})
+        })
+      )
+      const outputOf = (pairId: string) => join(folder.path, 'teams', 'app', pairId, 'output')
+      expect(service.view('app').pairs.map((pair) => [pair.status, pair.canExplain])).toEqual([
+        ['starting', true],
+        ['running', true],
+        ['merged', false],
+        ['done', false]
+      ])
+      await expect(service.explain('app', 'pair-3')).rejects.toThrow(
+        'Only a running team can be explained.'
+      )
+      await expect(service.explain('app', 'pair-4')).rejects.toThrow(
+        'Only a running team can be explained.'
+      )
+      // A stopped team is no longer listed with the agents.
+      await expect(service.explain('app', 'pair-9')).rejects.toThrow('No team pair-9')
+      await expect(service.explain('web', 'pair-1')).rejects.toThrow('No project web')
+      // Nothing is written for a team it refuses.
+      expect(existsSync(outputOf('pair-3'))).toBe(false)
+      expect(existsSync(outputOf('pair-4'))).toBe(false)
+
+      // A starting team with no agent started yet: its output folder is there, empty.
+      await service.explain('app', 'pair-1')
+      expect(readdirSync(outputOf('pair-1'))).toEqual([])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('stops, restarts, changes model and removes like a talk, and the team can then have a new one', async () => {
+    const { runner, service, store, folder, team, files } = explainSetup({
+      teams: [runningTeam()]
+    })
+    try {
+      teamSessions(runner)
+      await service.selectProject('app')
+      const id = (await service.explain('app', 'pair-1')).sessionId ?? ''
+
+      await service.stopSession('app', id)
+      expect(service.view('app').agents).toEqual([])
+      expect(service.view('app').stoppedAgents).toMatchObject([
+        { sessionId: id, label: 'Explain #3', stopped: true }
+      ])
+      // A stopped explainer is still the team's.
+      expect((await service.explain('app', 'pair-1')).sessionId).toBe(id)
+      await service.resumeSession('app', id)
+      expect(service.view('app').agents).toMatchObject([{ sessionId: id, label: 'Explain #3' }])
+
+      // A model change gives it a new session on the same conversation, with its Read rule again.
+      runner.update(id, { status: 'idle' })
+      await service.changeModel('app', id, { model: 'sonnet', effort: null })
+      const second = runner.sessions.find((session) => session.name.endsWith('-explain'))?.id ?? ''
+      expect(second).not.toBe(id)
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-3-explain',
+        cwd: '/code/app',
+        resume: `${id}-uuid`,
+        allowedTools: [`Read(/${team}/**)`],
+        model: 'sonnet'
+      })
+      expect(service.view('app').agents).toMatchObject([
+        { sessionId: second, label: 'Explain #3', asked: { model: 'sonnet', effort: null } }
+      ])
+      expect((await service.explain('app', 'pair-1')).sessionId).toBe(second)
+
+      await service.removeSession('app', second)
+      expect(store.explainers('app')).toEqual([])
+      const third = await service.explain('app', 'pair-1')
+      expect(third.sessionId).not.toBe(second)
+      expect(runner.started.at(-1)?.kickoff).toBe(explainPrompt(KEY, files))
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('lists the explainer again after the app restarts, and opens it from there', async () => {
+    const { runner, service, agentsDir, folder, make } = explainSetup({ teams: [runningTeam()] })
+    try {
+      teamSessions(runner)
+      const { sessionId } = await service.explain('app', 'pair-1')
+      service.stop()
+
+      const store = new RoleAgentStore(agentsDir)
+      await store.load('app')
+      const again = make(store)
+      await again.refresh()
+      expect(again.view('app').agents).toMatchObject([{ sessionId, label: 'Explain #3' }])
+      expect((await again.explain('app', 'pair-1')).sessionId).toBe(sessionId)
+      expect(runner.started).toHaveLength(1)
+      again.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts a new explainer when its session was removed outside the app, and never opens a chat its record names', async () => {
+    const { runner, service, store, folder } = explainSetup({ teams: [runningTeam()] })
+    try {
+      teamSessions(runner)
+      const { sessionId: first } = await service.explain('app', 'pair-1')
+      await runner.remove(first ?? '')
+      const { sessionId: second } = await service.explain('app', 'pair-1')
+      expect(second).not.toBe(first)
+      expect(store.explainers('app').map((record) => record.sessionId)).toEqual([second])
+
+      runner.add({ id: 'eeeeeee2', name: 'hecaton-app-chat-1', status: 'idle' })
+      await store.addExplainer('app', {
+        sessionId: 'eeeeeee2',
+        name: 'hecaton-app-chat-1',
+        pairId: 'pair-1',
+        issueKey: KEY,
+        startedAt: 1,
+        model: null,
+        effort: null
+      })
+      await service.refresh()
+      expect(service.view('app').agents.map((agent) => agent.label)).toContain('Chat 1')
+      const { sessionId: third } = await service.explain('app', 'pair-1')
+      expect(third).not.toBe('eeeeeee2')
+      expect(runner.started).toHaveLength(3)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("says in an agent's output file why its output could not be read", async () => {
+    const { runner, service, folder, output } = explainSetup({ teams: [runningTeam()] })
+    try {
+      // The worker's session is gone: claude logs fails for it.
+      runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer', status: 'idle' })
+      await service.explain('app', 'pair-1')
+      expect(output('worker-1')).toBe(
+        'The app could not read the output of worker-1: No background session bbbbbbb1\n'
+      )
+      expect(output('reviewer-1')).toBe('')
+      expect(runner.started).toHaveLength(1)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('asks to trust the folder as for a chat, and starts the explainer when that ends', async () => {
+    const { runner, pty, service, folder, files } = explainSetup({ teams: [runningTeam()] })
+    try {
+      teamSessions(runner)
+      runner.untrusted.add('/code/app')
+      await service.selectProject('app')
+      const result = await service.explain('app', 'pair-1')
+      expect(result.sessionId).toBeNull()
+      expect(service.view('app').trust).toEqual({
+        folder: '/code/app',
+        terminalId: result.trustTerminalId,
+        talk: null,
+        role: null,
+        explain: 'pair-1'
+      })
+
+      // Explain again before trusting: the prompt stays.
+      await service.explain('app', 'pair-1')
+      expect(service.view('app').error).toBe(
+        'Claude Code does not trust /code/app yet. Choose Yes in the terminal, then press Start explainer.'
+      )
+
+      runner.untrusted.delete('/code/app')
+      pty.started[0]?.exit({ exitCode: 0, signal: null })
+      await vi.waitFor(() =>
+        expect(service.view('app').agents).toMatchObject([{ label: 'Explain #3' }])
+      )
+      expect(runner.started.map((start) => start.kickoff)).toEqual([explainPrompt(KEY, files)])
+      expect(service.view('app').trust).toBeNull()
       service.stop()
     } finally {
       folder.cleanup()

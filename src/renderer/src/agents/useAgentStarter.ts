@@ -13,8 +13,8 @@ export interface StartChoice {
 
 /**
  * Starting an agent, shared by the agent bar (#113, #201), the trust row in
- * the agents pane and Talk about it in the issue view (#123), so all start an
- * agent the same way: the same checks, the new agent selected, the
+ * the agents pane, Talk about it in the issue view (#123) and Explain on a
+ * team (#305), so all start an agent the same way: the same checks, the new agent selected, the
  * untrusted-folder case, and a failure said in the agents pane.
  */
 export interface AgentStarter {
@@ -47,6 +47,11 @@ export interface AgentStarter {
    * has; the main process decides which. False when it does not start, as for a chat.
    */
   startTalk(issueKey: string): boolean
+  /**
+   * Explain (#305): starts an explainer for the team, or opens the one it
+   * has; the main process decides which. False when it does not start, as for a chat.
+   */
+  startExplainer(pairId: string): boolean
 }
 
 type RequestChoice = { model?: string; effort?: Effort }
@@ -81,7 +86,7 @@ export function useAgentStarter(
   const start = (
     choice: StartChoice,
     begin: (projectId: string, args: RequestChoice) => Promise<Started>,
-    what: { key: AgentChoiceKey } | { talk: string }
+    what: { key: AgentChoiceKey } | { talk: string } | { explain: string }
   ): boolean => {
     if (!projectId) return false
     const problem = modelProblem(choice.model)
@@ -145,6 +150,15 @@ export function useAgentStarter(
       { talk: issueKey }
     )
 
+  // So does an explainer (#305).
+  const startExplainer = (pairId: string): boolean =>
+    start(
+      DEFAULT_CHOICE,
+      async (id) =>
+        selectionOf(await window.hecaton.request('agents.explain', { projectId: id, pairId })),
+      { explain: pairId }
+    )
+
   return {
     starting,
     startingKey,
@@ -154,6 +168,7 @@ export function useAgentStarter(
     startTrustedChat: () => startChat(lastChat.current),
     startRole,
     startTrustedRole: (role) => startRole(role, lastRoles.current.get(role) ?? DEFAULT_CHOICE),
-    startTalk
+    startTalk,
+    startExplainer
   }
 }

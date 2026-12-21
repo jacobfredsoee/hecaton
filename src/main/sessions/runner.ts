@@ -81,6 +81,11 @@ export interface SessionRunner {
   stop(id: string): Promise<void>
   /** Removes a stopped session from the list. Its conversation is kept. */
   remove(id: string): Promise<void>
+  /**
+   * A session's recent terminal output, as `claude logs` prints it, escape
+   * codes included (docs/wiki/claude-code-sessions.md). For an explainer (#305).
+   */
+  logs(id: string): Promise<string>
   attachCommand(id: string): AttachCommand
 }
 

@@ -5,7 +5,7 @@
 // window can rebuild everything after a reload.
 
 import { access, rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
 import {
   capitalized,
@@ -19,11 +19,13 @@ import { isEffort, type Effort } from '../../shared/effort'
 import { roleEmblem, type AgentEmblem } from '../../shared/emblems'
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { MODEL_NAME, modelLine, type ModelAndEffort } from '../../shared/models'
+import { isActive } from '../../shared/pairs'
 import { roleSetting } from '../../shared/projects'
 import { errorMessage } from '../../shared/errors'
+import { folderReadRule } from '../events/command'
 import type { TeamEvent } from '../events/log'
 import { newToken } from '../events/tokens'
-import { ensurePrivateDir, fileExists } from '../platform/files'
+import { ensurePrivateDir, fileExists, writePrivateFile } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
 import { repoPart } from '../pairs/naming'
 import { STEPS, type Step } from '../roles/format'
@@ -38,7 +40,17 @@ import { chatBrief } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
+import {
+  explainAction,
+  type ExplainAction,
+  explainLabel,
+  explainPrompt,
+  explainSessionName,
+  isExplainSessionName,
+  outputFileName
+} from './explainers'
 import { mainFailures } from './main-failures'
+import { logsText } from './parse'
 import { SessionPoller } from './poller'
 import { isTalkSessionName, talkLabel, talkPrompt, talkSessionName } from './talks'
 import {
@@ -189,6 +201,19 @@ export interface ChatNamingOptions {
   newKey?(): string
 }
 
+/**
+ * Where a team's files are, for its explainer (#305), from Explain on a
+ * running team's heading. Without them, no team can be explained.
+ */
+export interface ExplainOptions {
+  /** The team's folder (#208), which its explainer may read with no permission prompt. */
+  teamDir(projectId: string, pairId: string): string
+  /** The team's status file (#210), in its folder. */
+  statusFile(projectId: string, pairId: string): string
+  /** The team's output folder, in its folder: each agent's recent terminal output. */
+  outputDir(projectId: string, pairId: string): string
+}
+
 /** A pair as the agents pane needs it, from the pair records and its event log. */
 export interface PairAgentsSource {
   pairId: string
@@ -268,6 +293,8 @@ export interface AgentServiceOptions {
   runningEffort?(conversationId: string): string | null
   /** Whether a file is there: a repo's wiki index (#214). Tests fake it. */
   fileExists?(path: string): Promise<boolean>
+  /** Where a team's files are, for Explain (#305). Needs `roleAgents`, whose store keeps explainers. */
+  explain?: ExplainOptions
   /** Restarts a pair's agent on another model or effort, in the pair's own run (#39, #103). */
   restartPairAgentOnModel?(
     projectId: string,
@@ -313,6 +340,8 @@ export class AgentService {
   private trust: OpenTrust | null = null
   /** Talks being started, by project and issue, so two clicks start one (#123). */
   private readonly talkStarts = new Map<string, Promise<ChatStart>>()
+  /** Explainers being started or opened, by project and team, so two clicks start one (#305). */
+  private readonly explainStarts = new Map<string, Promise<ChatStart>>()
   private readonly problems = new Map<string, string[]>()
   /**
    * The message shown in each project's agents pane. One from a failed listing
@@ -513,6 +542,15 @@ export class AgentService {
         agentType: 'general' as const,
         emblem: agentTypeEmblem('general'),
         talkAbout: record.issueKey
+      })),
+      ...this.explainerSessions(projectId).map(({ record, session }) => ({
+        session,
+        label: explainLabel(record.issueKey, severalRepos),
+        asked: { model: record.model, effort: record.effort },
+        canRename: false,
+        // An explainer is a chat about a team, so a Generalist too (#305).
+        agentType: 'general' as const,
+        emblem: agentTypeEmblem('general')
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
     const agents: AgentView[] = []
@@ -860,6 +898,137 @@ export class AgentService {
   }
 
   /**
+   * Explain (#305): starts an explainer for a running team, a chat that reads
+   * the team and explains where it stands, or opens the one the team has.
+   * One per team: while its session is listed, stopped or not, this returns
+   * that session and starts nothing (`explainAction`). Either way the app
+   * first writes each agent's recent terminal output to the team's output
+   * folder, which the explainer reads. It runs on your Claude Code default
+   * model and effort, in the project's base folder, may read the team's
+   * folder with no permission prompt, and a folder not trusted yet is asked
+   * about as for a chat. A team that is not running is refused. Its record
+   * in `agents/<project>.json` is what makes it an explainer
+   * (docs/wiki/chats-and-talks.md).
+   */
+  async explain(
+    projectId: string,
+    pairId: string,
+    { promptForTrust = true }: { promptForTrust?: boolean } = {}
+  ): Promise<ChatStart> {
+    this.requireProject(projectId)
+    const id = `${projectId} ${pairId}`
+    // A second click while the first one starts gets the same explainer.
+    const running = this.explainStarts.get(id)
+    if (running) return running
+    const work = this.startExplainer(projectId, pairId, promptForTrust)
+    this.explainStarts.set(id, work)
+    try {
+      return await work
+    } finally {
+      this.explainStarts.delete(id)
+    }
+  }
+
+  private async startExplainer(
+    projectId: string,
+    pairId: string,
+    promptForTrust: boolean
+  ): Promise<ChatStart> {
+    const project = this.requireProject(projectId)
+    const team = this.pairs(projectId).find((pair) => pair.pairId === pairId) ?? null
+    const parsed = team ? parseIssueKey(team.issueKey) : null
+    if (!team || !parsed) throw new UnknownAgentError(`No team ${pairId} in project ${projectId}`)
+    const store = this.options.roleAgents?.store
+    const files = this.options.explain
+    if (!store || !files) throw new Error('Explaining a team is not available.')
+    await store.load(projectId)
+    const known = store.explainers(projectId).find((explainer) => explainer.pairId === pairId)
+    let action: ExplainAction
+    try {
+      // A fresh look: the last poll may not have the explainer's session yet.
+      const sessions = known ? await this.options.runner.list() : this.sessions
+      action = explainAction(projectId, { running: isActive(team) }, known ?? null, sessions)
+      if (action.kind !== 'refuse') await this.writeOutput(projectId, team, files)
+    } catch (error) {
+      this.fail(projectId, `The explainer could not start: ${errorMessage(error)}`)
+      throw error
+    }
+    // Not a running team: there is none to explain.
+    if (action.kind === 'refuse') throw new UnknownAgentError(action.reason)
+    if (action.kind === 'open') {
+      // Opened: an earlier failure no longer stands, as after a start.
+      if (this.errors.delete(projectId)) this.emit(projectId)
+      return { sessionId: action.sessionId, trustTerminalId: null }
+    }
+    // Removed outside the app, or not an explainer: the record alone is forgotten.
+    if (action.forget) await store.forgetExplainer(projectId, pairId)
+    const issue = issueKey(parsed.owner, parsed.repo, parsed.number)
+    const part = repoPart(
+      projectId,
+      parsed.repo,
+      (project.repos ?? []).map((repo) => repo.name)
+    )
+    const name = explainSessionName(projectId, part, parsed.number)
+    return this.startInBaseFolder(
+      projectId,
+      {
+        what: 'explainer',
+        view: { talk: null, role: null, explain: pairId },
+        askAgain: 'Choose Explain on the team',
+        retry: () => this.explain(projectId, pairId, { promptForTrust: false })
+      },
+      promptForTrust,
+      async () => {
+        const sessionId = await this.options.runner.start({
+          name,
+          cwd: project.baseFolder,
+          kickoff: explainPrompt(issue, {
+            status: files.statusFile(projectId, pairId),
+            output: files.outputDir(projectId, pairId)
+          }),
+          // Its status, timeline and the agents' output, with no permission prompt.
+          allowedTools: [folderReadRule(files.teamDir(projectId, pairId))]
+        })
+        await store.addExplainer(projectId, {
+          sessionId,
+          name,
+          pairId,
+          issueKey: issue,
+          startedAt: this.now(),
+          model: null,
+          effort: null
+        })
+        return sessionId
+      }
+    )
+  }
+
+  /**
+   * Writes the recent terminal output of each of the team's agents that was
+   * started, escape codes taken out, to `<agent-id>.txt` in the team's output
+   * folder (#305), each file whole. One whose output cannot be read says why,
+   * so the explainer knows.
+   */
+  private async writeOutput(
+    projectId: string,
+    team: PairAgentsSource,
+    files: ExplainOptions
+  ): Promise<void> {
+    const dir = files.outputDir(projectId, team.pairId)
+    // There even before an agent has started, so the explainer finds it.
+    await ensurePrivateDir(dir)
+    await Promise.all(
+      team.agents.map(async ({ id, sessionId }) => {
+        if (!sessionId) return
+        const text = await this.options.runner.logs(sessionId).then(logsText, (error: unknown) => {
+          return `The app could not read the output of ${id}: ${errorMessage(error)}\n`
+        })
+        await writePrivateFile(join(dir, outputFileName(id)), text)
+      })
+    )
+  }
+
+  /**
    * Starts a chat, a talk or an agent of a role from the agent bar in the
    * project's base folder, with the untrusted-folder case of
    * docs/wiki/sessions.md: an interactive `claude` asks to trust it, and the
@@ -1004,6 +1173,7 @@ export class AgentService {
       this.chats(projectId).some((session) => session.id === sessionId) ||
       this.roleAgentSessions(projectId).some(({ session }) => session.id === sessionId) ||
       this.talkSessions(projectId).some(({ session }) => session.id === sessionId) ||
+      this.explainerSessions(projectId).some(({ session }) => session.id === sessionId) ||
       this.pairAgentOf(projectId, sessionId) !== null
     if (!known) throw new UnknownAgentError(`No agent ${sessionId} in project ${projectId}`)
     return this.serially(async () => {
@@ -1087,11 +1257,16 @@ export class AgentService {
     const talk = this.talkSessions(projectId).some(
       (candidate) => candidate.session.id === session.id
     )
+    const explainer = this.explainerSessions(projectId).find(
+      (candidate) => candidate.session.id === session.id
+    )?.record
     // A brief is not part of the conversation, so it is given again: a role
     // agent's, and a chat's, which lets it go on naming itself (#144). A chat
     // started before that has no key and gets none.
     const chatKey =
-      !record && !talk ? (library?.store.chatKey(projectId, session.id) ?? null) : null
+      !record && !talk && !explainer
+        ? (library?.store.chatKey(projectId, session.id) ?? null)
+        : null
     let brief: Pick<StartOptions, 'briefFile' | 'skillsDir' | 'allowedTools'> | null = null
     if (record && library) {
       const briefFile = library.briefFile(projectId, session.name)
@@ -1101,6 +1276,11 @@ export class AgentService {
       brief = roleStartOptions({ briefFile, skillsDir: library.skillsDir })
     } else if (chatKey) {
       brief = await this.writeChatBrief(projectId, session.name, chatKey)
+    } else if (explainer && this.options.explain) {
+      // Its Read rule again (#305): --resume keeps the conversation, not the rules.
+      brief = {
+        allowedTools: [folderReadRule(this.options.explain.teamDir(projectId, explainer.pairId))]
+      }
     }
     if (session.status !== null) await this.options.runner.stop(session.id)
     const restarted = await this.options.runner.start({
@@ -1118,6 +1298,9 @@ export class AgentService {
     } else if (talk) {
       // Still the issue's talk, on the same conversation (#123).
       await library?.store.replaceTalk(projectId, session.id, restarted, choice)
+    } else if (explainer) {
+      // Still the team's explainer, on the same conversation (#305).
+      await library?.store.replaceExplainer(projectId, session.id, restarted, choice)
     } else {
       // A chat keeps the name you gave it (#115), and the one it gave itself (#144).
       await library?.store.replaceChat(projectId, session.id, restarted, choice)
@@ -1344,6 +1527,8 @@ export class AgentService {
       merge: runningMerge(pair),
       autoMerge: pair.autoMerge,
       approver: pair.approver,
+      // Explain is on every running team (#305), and on no merged, done or stopped one.
+      canExplain: isActive(pair),
       agents: inPathOrder(pair.agents).flatMap((agent) => {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
@@ -1434,12 +1619,27 @@ export class AgentService {
     })
   }
 
-  /** The sessions of the project's chats, role agents and talks: the ones you start yourself. */
+  /**
+   * The listed sessions of explainers (#305), by the record. A session the
+   * record names is an explainer only if its name is an explainer's.
+   */
+  private explainerSessions(projectId: string, sessions = this.sessions) {
+    return (this.options.roleAgents?.store.explainers(projectId) ?? []).flatMap((record) => {
+      const session = sessions.find((candidate) => candidate.id === record.sessionId)
+      return session && isExplainSessionName(projectId, session.name) ? [{ record, session }] : []
+    })
+  }
+
+  /**
+   * The sessions of the project's chats, role agents, talks and explainers:
+   * the ones you start yourself.
+   */
   private ownSessions(projectId: string, sessions = this.sessions): SessionInfo[] {
     return [
       ...this.chats(projectId, sessions),
       ...this.roleAgentSessions(projectId, sessions).map((agent) => agent.session),
-      ...this.talkSessions(projectId, sessions).map((talk) => talk.session)
+      ...this.talkSessions(projectId, sessions).map((talk) => talk.session),
+      ...this.explainerSessions(projectId, sessions).map((explainer) => explainer.session)
     ]
   }
 

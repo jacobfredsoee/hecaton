@@ -132,6 +132,7 @@ export function AgentsPane({
               selection={selection}
               onSelect={onSelect}
               needsYou={needsYou}
+              starter={starter}
             />
           ))}
         {view && view.queued.length > 0 ? (
@@ -147,7 +148,8 @@ export function AgentsPane({
 
 /**
  * What to do about a folder Claude Code does not trust yet: the chat, the
- * talk (#123) or the role's agent from the agent bar (#201) waits for it.
+ * talk (#123), the team's explainer (#305) or the role's agent from the agent
+ * bar (#201) waits for it.
  */
 function TrustActions({
   trust,
@@ -156,7 +158,7 @@ function TrustActions({
   trust: NonNullable<AgentsView['trust']>
   starter: AgentStarter
 }): JSX.Element {
-  const { talk, role } = trust
+  const { talk, role, explain } = trust
   const action = trustStartLabel(trust)
   return (
     <div className="agent-actions">
@@ -170,9 +172,11 @@ function TrustActions({
         onClick={() =>
           talk
             ? starter.startTalk(talk)
-            : role
-              ? starter.startTrustedRole(role.name)
-              : starter.startTrustedChat()
+            : explain
+              ? starter.startExplainer(explain)
+              : role
+                ? starter.startTrustedRole(role.name)
+                : starter.startTrustedChat()
         }
       >
         {action}
@@ -256,7 +260,9 @@ function MainFailures({ failures }: { failures: MainFailureView[] }): JSX.Elemen
 }
 
 /**
- * A pair's agents, under its issue, with Stop for the whole pair. A team that
+ * A pair's agents, under its issue, with Stop for the whole pair, and Explain
+ * on a running one (#305), which starts or opens its explainer; the main
+ * process decides which, and on which teams it is offered. A team that
  * clarifies its issue (#206) is drawn the same, with its one planner.
  */
 function PairGroup({
@@ -264,13 +270,16 @@ function PairGroup({
   projectId,
   selection,
   onSelect,
-  needsYou
+  needsYou,
+  starter
 }: {
   pair: PairAgentsView
   projectId: string
   selection: AgentSelection | null
   onSelect(selection: AgentSelection): void
   needsYou: ReadonlySet<string>
+  /** Starts or opens the team's explainer (#305). Left out under Done, where no team runs. */
+  starter?: AgentStarter
 }): JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -299,6 +308,16 @@ function PairGroup({
         </span>
         {pair.status === 'starting' ? <span>starting</span> : null}
         {pair.merge?.stuck ? <span className="pair-stuck">stuck</span> : null}
+        {pair.canExplain && starter ? (
+          <button
+            type="button"
+            title="Start a session that reads this team and explains where it stands"
+            disabled={starter.starting}
+            onClick={() => starter.startExplainer(pair.pairId)}
+          >
+            Explain
+          </button>
+        ) : null}
         {pair.status === 'merged' || pair.status === 'done' ? (
           <span className="pair-merged">{pair.status === 'done' ? 'Done' : 'Merged'}</span>
         ) : (

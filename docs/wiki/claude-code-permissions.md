@@ -157,10 +157,15 @@ and the tool runs. So a hook that cannot start (exit 127) or throws (exit 1)
 blocks nothing.
 
 So a team's agent starts with the report command's rule and the Read rule for
-its messages folder, a chat with the chat-name rule, and the prompt always
+its messages folder, a chat with the chat-name rule, an explainer with the
+Read rule for its team's folder (#305, [[explainers]]), and the prompt always
 comes before `--allowed-tools` ([[sessions]]). A guarded team agent also has
 the edit guard's hook, whose refusal never stops it on a prompt
 ([[edit-guard]]).
+
+Not checked yet: whether a Read rule for a folder also lets a session list
+the folder with no prompt, not only read a file it is given by name. An
+explainer has to find the output files in its team's folder itself (#305).
 
 ## Decisions
 

@@ -1,7 +1,7 @@
 ---
 title: Briefs
 summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -18,10 +18,10 @@ as usual.
 A role file's brief ([[role-files]]) has placeholders, written `{{name}}`,
 which the app fills in with values for each session ([[brief-values]]).
 After the brief's own text the app adds up to three paragraphs: Sign-off,
-Wiki and Skills. A chat and a talk have no role and get no brief of this
-kind. The built-in roles' steps are on their pages, [[taskmaster]],
-[[planner]], [[worker]], [[reviewer]] and [[librarian]], and the Sign-off
-paragraph on [[sign-off]].
+Wiki and Skills. A chat, a talk and an explainer have no role and get no
+brief of this kind. The built-in roles' steps are on their pages,
+[[taskmaster]], [[planner]], [[worker]], [[reviewer]] and [[librarian]], and
+the Sign-off paragraph on [[sign-off]].
 
 ## Where the code is
 

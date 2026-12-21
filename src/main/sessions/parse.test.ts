@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+import { logsText, parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
 
 // What Claude Code 2.1.332 printed in the hand check (see docs/wiki/claude-code-sessions.md).
 const FIRST_START = `Starting background service…
@@ -112,5 +112,24 @@ describe('parseAgentsJson', () => {
   it('refuses output that is not a JSON array', () => {
     expect(() => parseAgentsJson('{"sessions":[]}')).toThrow('did not print a JSON array')
     expect(() => parseAgentsJson('not json')).toThrow()
+  })
+})
+
+describe('logsText (#305)', () => {
+  it('takes the escape codes out of what claude logs prints, and keeps the text', () => {
+    const output =
+      '\x1b[?2004h\x1b[1m> \x1b[0mRun the checks\r\n' +
+      '\x1b]0;claude\x07\x1b[38;2;215;119;87m⏺\x1b[39m All passed.\r\n' +
+      '\x1b(B\x1b=\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\ done\n'
+    expect(logsText(output)).toBe('> Run the checks\n⏺ All passed.\nlink done\n')
+  })
+
+  it('starts a new line at a carriage return, and drops other control characters', () => {
+    expect(logsText('one\rtwo\x07\x00\tthree\n')).toBe('one\ntwo\tthree\n')
+  })
+
+  it('keeps plain text as it is', () => {
+    expect(logsText('Nothing to strip.\n')).toBe('Nothing to strip.\n')
+    expect(logsText('')).toBe('')
   })
 })
