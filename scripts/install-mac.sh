@@ -13,9 +13,13 @@
 # (unless --no-open is given).
 # Its sessions keep running in the meantime.
 #
+# It also installs the hecaton command in ~/.local/bin, with
+# scripts/install-command.sh: `hecaton .` opens Hecaton on the current folder.
+#
 # To try the script without touching the real app, set:
 #   HECATON_INSTALL_DIR   where Hecaton.app goes (default: /Applications)
 #   HECATON_BUILD_DIR     where the build copy lives
+#   HECATON_BIN_DIR       where the hecaton command goes (default: ~/.local/bin)
 
 set -euo pipefail
 
@@ -25,6 +29,12 @@ say() { printf '%s\n' "$*"; }
 fail() {
   printf 'install-mac: %s\n' "$*" >&2
   exit 1
+}
+
+# The hecaton command, for the app at $app. A hecaton this script did not
+# install is left alone, and the install goes on without it.
+install_command() {
+  "$repo_root/scripts/install-command.sh" "$app" || true
 }
 
 usage() {
@@ -77,6 +87,7 @@ say "Latest main: $(git -C "$src" log -1 --format='%h %s')"
 if [ "$force" = false ] && [ -d "$app" ] && [ -f "$stamp" ] &&
   [ "$(cat "$stamp")" = "$commit $app" ]; then
   say "Already installed. Nothing to do (use --force to build it again)."
+  install_command
   exit 0
 fi
 
@@ -128,6 +139,7 @@ rm -rf "$previous"
 printf '%s' "$commit $app" >"$stamp"
 
 say "Installed $app ($(git -C "$src" log -1 --format='%h'))."
+install_command
 if [ "$was_running" = true ] && [ "$reopen" = true ]; then
   open "$app"
   say "Opened Hecaton again."
