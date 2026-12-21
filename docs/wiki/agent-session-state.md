@@ -1,7 +1,7 @@
 ---
 title: An agent's session state
 summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -89,7 +89,9 @@ waits for it. Its badge and the phase no longer go by its latest report: an
 agent that reported `failed` holds the team as `failed` only until its
 session stops. Where its questions stand still goes by the log
 ([[questions]]). The app relies on this when it stops a question
-librarian that failed ([[question-librarian]]).
+librarian that failed ([[question-librarian]]). Which states count as a
+session that runs, for the icon on a project's tab, is on
+[[project-activity]].
 
 **Who reads it with no grace, on purpose:**
 

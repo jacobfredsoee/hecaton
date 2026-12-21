@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and how to put screenshots of the window on a pull request.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -137,7 +137,11 @@ Appearance gives light and dark. Commit them under `pr-screenshots/<issue>/`,
 link them in the pull request body by that commit's SHA, as
 `https://github.com/<owner>/<repo>/blob/<sha>/pr-screenshots/<issue>/<name>.png?raw=true`,
 and remove them in the next commit, so they never reach `main`. The
-throwaway spec is not committed.
+throwaway spec is not committed. To show a team agent's count of what needs
+you, set its session idle first, as with
+`scenario.updateSession(..., { status: 'idle', state: 'done' })`: a busy
+session counts as working, whatever it reported, so its `needs-you` report
+shows nothing (#88, [[badges]], #502).
 
 ## Decisions
 
