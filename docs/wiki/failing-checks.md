@@ -1,0 +1,114 @@
+---
+title: Failing checks
+summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, how to run it on `main` when your brief makes other folders read-only, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
+updated: 2026-12-21
+---
+
+## What it does
+
+There is no CI on GitHub (#158), so the pre-PR checks ([[glossary]]) on
+your own Mac are the only gate ([[testing]]). A test that fails there is not
+always yours: `main` can be red, and a Mac under load or one that slept fails
+tests your change does not touch. This page says how to tell, before you
+change code or bisect.
+
+## Where the code is
+
+- `e2e/launch.ts`: `launchApp`, whose wait for the window,
+  `app.firstWindow()`, is where a launch under load times out
+  ([[end-to-end-tests]]).
+- `playwright.config.ts`: the 30-second limit of a test, and the three
+  workers.
+- `test/global-setup.ts`: the teardown that fails a run that left temporary
+  folders behind ([[test-folders]]).
+
+## How it works
+
+- **Check a failing test against `main` before you treat it as yours.** With
+  no CI, a test that breaks on `main` stays red until someone runs the checks,
+  and then it fails the pre-PR checks of every pull request. First look under
+  Known debt below and in the open issues for the test's file name: a known
+  red test is there. If it is not, run it alone on `origin/main`, in a
+  scratch worktree of its own:
+  `npm ci && npm run build && npx playwright test e2e/<file>.spec.ts`.
+  An end-to-end test can pass on `main` on one screen and fail on another
+  ([[measuring-the-window]]), so say which display the run
+  used, such as an external 1920 x 1080 monitor, and do not take a pass on
+  your screen as proof that `main` is green.
+- **A Mac under load fails tests that pass on `main` when it is quiet.** In
+  a full `npm run e2e` it shows as timeouts in
+  `electronApplication.firstWindow` while specs your change does not touch
+  launch the app, often with the teardown's "The tests left temporary
+  folders behind" error at the end ([[test-folders]]), as in the first run
+  of #501's checks at a load average of 34 to 45. Look at the load average
+  (`uptime`), and run the failed specs again on their own, with
+  `--repeat-each 3`, before you trust a failure, and above all before you
+  bisect, since a bisect under load blamed an unrelated commit (#493).
+- **A failure that comes only with load can still be a real bug** that load
+  brings out: #500's scrollbar test failed only on a busy Mac, and the app
+  was wrong ([[hidden-terminals]]). When the failure shows a symptom the app
+  could have, find the order of events it needs and force that order in a
+  scratch copy of the test: CPU throttling and a load average of 26 did not
+  bring #500 out, and the forced order did every time.
+- **When your brief makes every other folder read-only**, as a worker's does
+  (`resources/roles/worker.md`), you cannot make that worktree, so the look
+  comes first. If it finds nothing, check in your own checkout. Commit your
+  work, then take `main`'s side of the files you changed:
+  `git restore --source=origin/main --staged --worktree -- <changed paths>`.
+  Run `npm run build` and the spec alone, then bring yours back:
+  `git restore --source=HEAD --staged --worktree -- <changed paths>`.
+  `git diff --name-only origin/main...HEAD` lists the changed paths, and a
+  folder works too. This pair handles files your branch changed, added or
+  deleted, and leaves `git status` clean. `git checkout <ref> -- <paths>`
+  does not: a path the ref does not have, such as a file your branch added,
+  makes it fail and take nothing, and a file your branch deleted comes back
+  from `main` and stays. Only the files you changed get `main`'s side, so if
+  `main` has moved on since your branch, the rest are still your branch's.
+  If your branch changed `package.json`, run `npm ci` after each restore.
+- A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
+  the build, and no end-to-end test imports one, so it cannot make an
+  end-to-end test fail. A change to `e2e/`, `test/helpers/`, `test/fakes/` or
+  `test/global-setup.ts` can: the specs import `test/helpers/fakes.ts` and
+  `test/helpers/git.ts`, run the programs in `test/fakes/bin/`, and run under
+  the global setup.
+
+## Decisions
+
+Nothing yet.
+
+## Gotchas
+
+- **A Mac that sleeps stalls the checks.** In a background session the Mac
+  can go to sleep while the checks run, and wake only for short dark-wake
+  windows. The run then fails with timeouts only, in different tests each
+  time and in specs the change did not touch: a test that takes seconds
+  reports 10 minutes or more, such as about 1,000 seconds against a
+  30-second limit. `pmset -g log` shows "Sleep" and "DarkWake" lines across
+  the run. It cost three runs on #213 and three on #276. `caffeinate -i`,
+  which is what keep awake runs ([[keep-awake]]), does not stop it. On #213,
+  `caffeinate -s -i <the checks>` on AC power kept the Mac awake and the run
+  passed, but `-s` holds only on AC power. On #276 the Mac was on battery
+  with its lid closed, and then it sleeps whatever an agent runs, so running
+  the checks again does not help until it is on power or its lid is open.
+  Before you chase a timeout in a spec you did not change, look at the log.
+- **A passing `npm run test` prints
+  `fatal: Not a valid object name <sha>^{commit}`.** It is git's own error
+  output from `src/main/checkouts/trial-merge.test.ts`, "fetches the head
+  first, so a commit pushed since the last fetch is found", which checks that
+  the commit is not there before the fetch. The `git` helper in
+  `test/helpers/git.ts` runs git with `execFileSync`, which passes git's
+  stderr through. The test passes: read the run's summary, not that line.
+
+## Known debt
+
+- 2026-12-18 (#471): under load, a full `npm run e2e` run times out
+  launching the app in specs the change does not touch, which pass when run
+  again (How it works): `round-limit`, `scrollbar` and `settings` in #471's
+  checks, not caused by #399, nine specs in the first run of #501's, and
+  several during #500's work, at a load average of 74. If it happens on a
+  quiet Mac, look at the launch in `e2e/launch.ts` first.
+- 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
+  does not answer comes to you after the wait, saying so", failed once under
+  load during #268's checks, and passed when run again: the Team status alert
+  did not show within 5 seconds, in 1 run of 3 alone. That was before #342
+  reworked the spec. If it fails again, look at it here first.

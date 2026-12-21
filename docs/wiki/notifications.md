@@ -129,9 +129,9 @@ taskmaster's terminal instead: you talk to it. An item on no agent only
 selects its project.
 
 **When it is worked out.** In the main process, every five seconds and
-whenever sessions or reports change (`updateBadges`, which works out what
-runs in each project too, [[project-activity]]). `listNeeds` is pure: every
-project's agents view in, the items out.
+whenever sessions or reports change (`updateBadges`, which works out the
+open agents in each project too, [[project-activity]]). `listNeeds` is
+pure: every project's agents view in, the items out.
 
 ## Decisions
 

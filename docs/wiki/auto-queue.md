@@ -182,7 +182,7 @@ an issue you queued.
 - An issue with no author, such as one from a deleted account, or a bot's
   `app/...` login, is never queued: `canPush` says no without asking GitHub.
 - In the end-to-end tests, `ghIssue` gives an issue no author unless a spec
-  passes one, so auto queue never takes it ([[end-to-end-helpers]]).
+  passes one, so auto queue never takes it ([[fake-gh-helpers]]).
 
 ## Known debt
 

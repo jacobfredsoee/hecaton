@@ -144,7 +144,8 @@ switch of projects, and after the window shrank while the chat was hidden.
   decorations. So `whenRendererRuns` calls back in a microtask, after the
   draw.
 - A test that fails only on a busy Mac can be an app bug that load brings
-  out, as #500's was ([[testing]]): the order of two observers is not fixed.
+  out, as #500's was ([[failing-checks]]): the order of two observers is not
+  fixed.
 - The chats in `scrollbar.spec.ts` run the fake `claude`, whose `attach`
   prints plain lines and never switches screens, so they have a scrollbar
   that a real session's terminal does not ([[end-to-end-tests]]).

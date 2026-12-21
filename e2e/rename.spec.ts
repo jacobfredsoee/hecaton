@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
 import { launchApp, type LaunchedApp } from './launch'
-import { addProject, agentsPane, newChat } from './pair-setup'
+import { addProject, agentsPane, newChat, stopAgent } from './pair-setup'
 import { tempFolder } from '../test/helpers/git'
 
 // #115: a name of your own for a chat, kept by the app next to the session.
@@ -139,11 +139,7 @@ test('keeps the name across a model change, a restart from Done and of the app, 
     await expect(chat).toContainText('idle')
 
     // Stopped, and restarted from Done.
-    await pane.getByRole('button', { name: 'Stop', exact: true }).click()
-    await pane
-      .getByRole('dialog', { name: 'Stop Mirror figure' })
-      .getByRole('button', { name: 'Stop' })
-      .click()
+    await stopAgent(page, 'Mirror figure')
     await expect(
       page.getByText('Mirror figure is stopped. Its conversation is kept.')
     ).toBeVisible()
@@ -171,11 +167,7 @@ test('keeps the name across a model change, a restart from Done and of the app, 
 
     // Removed: the name is forgotten with it.
     await kept.click()
-    await pane.getByRole('button', { name: 'Stop', exact: true }).click()
-    await pane
-      .getByRole('dialog', { name: 'Stop Mirror figure' })
-      .getByRole('button', { name: 'Stop' })
-      .click()
+    await stopAgent(page, 'Mirror figure')
     await pane.locator('details.agents-done summary').click()
     await pane
       .getByRole('list', { name: 'Done' })

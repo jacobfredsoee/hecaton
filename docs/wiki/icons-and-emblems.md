@@ -1,7 +1,7 @@
 ---
 title: Icons and emblems
 summary: The emblems drawn in the app icon's style for Generalist, the five built-in roles and your own roles, the emblem button of the agent bar and its sizes, the large and small drawing of each emblem, and how the main process decides which emblem an agent has.
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -45,8 +45,9 @@ glance what runs. The keep-awake cup is drawn from the same parts.
   or the keep-awake toggle; `EmblemImage.tsx` draws an emblem as inline SVG,
   and `SmallEmblem.tsx` the small one on its tile.
 - `src/renderer/src/styles.css`: the `--emblem-*` colours, `--bar-icon-size`,
-  `.emblem-button`, `.emblem-art`, `.emblem-name`, `.agent-emblem` and
-  `.emblem-letter`.
+  `.emblem-button`, with its busy ring under `[aria-busy='true']` and the
+  `@keyframes activity-turn` beside it, `.emblem-art`, `.emblem-name`,
+  `.agent-emblem` and `.emblem-letter`.
 - `src/renderer/src/theme/palette.ts`: the emblems' contrast rules,
   `EMBLEM_TILE`, `EMBLEM_ON_TILE`, `EMBLEM_NAME`, `EMBLEM_INK_ON`,
   `EMBLEM_LETTER` and `SMALL_EMBLEM_RULES` ([[colours-and-themes]]).
@@ -146,6 +147,10 @@ window's mode ([[colours-and-themes]]).
   the same for every built-in role, and your own roles are not in teams.
 - Changing `--bar-icon-size` moves every pane, which start under the agent
   bar ([[window]]).
+- The busy ring turns with `@keyframes activity-turn`, named for the ring
+  that turned on a project's tab (#82). That ring is gone (#502,
+  [[project-activity]]), and the busy ring is now the keyframes' only user,
+  so they sit next to it in `styles.css`.
 
 ## Known debt
 

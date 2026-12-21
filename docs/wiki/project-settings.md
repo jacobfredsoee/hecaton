@@ -1,7 +1,7 @@
 ---
 title: Project settings
 summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, auto queue and the labels it leaves alone, and the wiki folder.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -270,7 +270,7 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   reviewer. Now they name their team: `src/main/pairs/service.test.ts`
   starts from `WORKER_AND_REVIEWER`, other unit tests save explicit `false`
   switches, and `addProject` switches the other three off unless given
-  `{ fullSuite: true }` ([[end-to-end-helpers]]).
+  `{ fullSuite: true }` ([[end-to-end-setup]]).
 
 ## Known debt
 

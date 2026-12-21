@@ -1,6 +1,6 @@
 ---
 title: The agents pane
-summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The ring on a project's tab is on project-activity.
+summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The icon on a project's tab for its open agents is on project-activity.
 updated: 2026-12-21
 ---
 
@@ -19,8 +19,8 @@ Each row is one agent: its small emblem, its name, its badge ([[badges]])
 and a second line with its model. Selecting a row shows the agent's terminal
 in the middle ([[terminal-pane]]). The pane's header is its title only:
 chats start from the agent bar (#139, [[agent-bar]]). A project's tab shows
-a ring while a team runs in it or a session is open in the top list: that
-is on [[project-activity]] (#82, #495). The pane widths are on
+an icon while it has open agents, a running team's or any in the top list:
+that is on [[project-activity]] (#82, #495, #502). The pane widths are on
 [[terminal-pane]], and the mark on an agent that needs you on
 [[notifications]].
 

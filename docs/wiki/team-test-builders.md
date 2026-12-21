@@ -1,7 +1,7 @@
 ---
 title: Team test builders
 summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, a line of a team's log, the facts and pull request head of team.test.ts, and the service, team source and team agent of agents.test.ts, with their defaults.
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -123,7 +123,7 @@ and when a copy becomes an issue are on [[test-helpers]].
     reported sha by a prefix of at least 7 characters, so the full form
     passes too, as the `#219` describe's copy used.
   - `SHA1` to `SHA4` stay in their `describe` blocks (#350, see
-    [[end-to-end-helpers]]); `HEAD` has the value of `SHA1` only so that
+    [[fake-gh-helpers]]); `HEAD` has the value of `SHA1` only so that
     `head()` and `signedOff()` have a default.
 
 ## Decisions
