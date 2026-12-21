@@ -11,6 +11,7 @@
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
+import { counted } from '../../shared/words'
 
 export interface PairBriefContext {
   issue: { key: string; number: number; title: string; url: string }
@@ -427,7 +428,7 @@ export type PlanningReason = { kind: 'round-limit'; pr: number; rounds: number }
 export function planningKickoff(reason: PlanningReason, issueKey: string): string {
   switch (reason.kind) {
     case 'round-limit':
-      return `Changes were requested ${times(reason.rounds)} on pull request #${reason.pr} for issue ${issueKey}. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.`
+      return `Changes were requested ${counted(reason.rounds, 'time')} on pull request #${reason.pr} for issue ${issueKey}. Read the issue and the pull request, find what the worker and the reviewer disagree about, and settle it with the human. Your brief has the steps.`
   }
 }
 
@@ -438,13 +439,8 @@ export function planningKickoff(reason: PlanningReason, issueKey: string): strin
 export function planningLine(reason: PlanningReason): string {
   switch (reason.kind) {
     case 'round-limit':
-      return `Changes were requested ${reason.rounds} more ${reason.rounds === 1 ? 'time' : 'times'} on PR #${reason.pr}. Read the issue and the pull request again, and settle it with the human.`
+      return `Changes were requested ${counted(reason.rounds, 'more time', 'more times')} on PR #${reason.pr}. Read the issue and the pull request again, and settle it with the human.`
   }
-}
-
-/** A count of times in words: `1 time`, `3 times`. */
-function times(count: number): string {
-  return `${count} ${count === 1 ? 'time' : 'times'}`
 }
 
 /**

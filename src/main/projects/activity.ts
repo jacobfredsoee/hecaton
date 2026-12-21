@@ -6,6 +6,7 @@
 import type { AgentsView } from '../../shared/agents'
 import type { ActivityView, ProjectActivity } from '../../shared/activity'
 import { isActive, type AgentState } from '../../shared/pairs'
+import { counted } from '../../shared/words'
 
 /** A team agent in one of these states has no session that runs (#502). */
 const NOT_OPEN: ReadonlySet<AgentState['kind']> = new Set([
@@ -34,7 +35,7 @@ export function projectActivity(view: AgentsView): ProjectActivity {
 /** What the icon says: "1 agent open", "3 agents open". Empty when none is open. */
 export function activityLabel(open: number): string {
   if (open === 0) return ''
-  return `${open} ${open === 1 ? 'agent' : 'agents'} open`
+  return `${counted(open, 'agent')} open`
 }
 
 export interface ActivityServiceOptions {

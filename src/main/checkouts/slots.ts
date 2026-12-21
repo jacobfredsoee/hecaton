@@ -6,6 +6,7 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Repo } from '../../shared/projects'
+import { counted } from '../../shared/words'
 import { CommandError, firstLine, run } from '../platform/exec'
 import { fileExists, jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { issueBranch } from './branch'
@@ -51,9 +52,8 @@ export class DivergedBranchError extends Error {
     readonly ahead: number,
     readonly behind: number
   ) {
-    const commits = (n: number): string => `${n} ${n === 1 ? 'commit' : 'commits'}`
     super(
-      `The branch ${branch} has diverged: ${commits(ahead)} here ${ahead === 1 ? 'is' : 'are'} not on origin, and ${commits(behind)} on origin ${behind === 1 ? 'is' : 'are'} not here. The app will not pick one side. Bring them together, then start again.`
+      `The branch ${branch} has diverged: ${counted(ahead, 'commit')} here ${ahead === 1 ? 'is' : 'are'} not on origin, and ${counted(behind, 'commit')} on origin ${behind === 1 ? 'is' : 'are'} not here. The app will not pick one side. Bring them together, then start again.`
     )
     this.name = 'DivergedBranchError'
   }
