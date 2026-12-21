@@ -1,6 +1,6 @@
 ---
 title: End-to-end helpers
-summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `newChat` and `stopAgent`, which start a chat and stop an agent from the agents pane, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the helpers for a project's setup, the fake `gh`, the fake agents, the first team and the terminal are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
+summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `launchApp`'s `args` and `startAgain`, which start the app with a folder and a second time, `newChat` and `stopAgent`, which start a chat and stop an agent from the agents pane, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the helpers for a project's setup, the fake `gh`, the fake agents, the first team and the terminal are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
 updated: 2026-12-21
 ---
 
@@ -15,9 +15,12 @@ helpers, which the unit tests use too, are in `test/helpers/`
 ## Where the code is
 
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through
-  ([[end-to-end-tests]]), and `PROJECT_ROOT`. Next to them,
-  `recordNotifications`, which keeps the system notifications and the Dock
-  badge off your screen: see [[recording-notifications]].
+  ([[end-to-end-tests]]), with `args` after the app's own (#303), and
+  `PROJECT_ROOT`. `startAgain`, which starts the app a second time on the
+  same data folder, and `appEnvironment`, the environment both start it
+  with. Next to them, `recordNotifications`, which keeps the system
+  notifications and the Dock badge off your screen: see
+  [[recording-notifications]].
 - `e2e/pair-setup.ts`: `setup`, a project for pair tests with the one
   `cleanup()` it returns, and `addProject`, which adds a folder through Add
   project with the worker and the reviewer on: both are on
@@ -82,6 +85,15 @@ helpers, which the unit tests use too, are in `test/helpers/`
   what follows the stop itself, such as "Done (1)". A team is stopped from
   its block, with another dialog, "Stop the team on #N", which
   `pairs.spec.ts` and `unblocked.spec.ts` click themselves.
+- **A spec that starts the app with a folder, or a second time,** as
+  `hecaton <folder>` does (#303), passes the folder in `launchApp`'s `args`
+  and calls `startAgain(launched, args)`. That spawns the same Electron
+  binary on `launched`'s data folder, with the same `appEnvironment` and its
+  output ignored. It resolves with the exit code once the second start has
+  handed its arguments to the open app and quit, and stops one still running
+  after 20 seconds, such as one that took the lock, and rejects. Playwright
+  does not know of it, so a spec checks what it did in `launched.page`, as
+  `e2e/open-folder.spec.ts` does ([[hecaton-command]]).
 - **A spec that plays a team or a chat** writes the fake `claude`'s script
   with `script`. A spec that plays a team reads back what happened with
   `requests` and `typedByRole` ([[fake-agents]]). A chat runs no request,
@@ -139,7 +151,13 @@ helpers, which the unit tests use too, are in `test/helpers/`
 
 ## Gotchas
 
-Nothing yet.
+- `process.argv` in an end-to-end launch is the Electron binary,
+  Playwright's `--inspect=0 --remote-debugging-port=0`, `PROJECT_ROOT`,
+  `--user-data-dir=...`, then `launchApp`'s `args`. The app reads the first
+  argument after `PROJECT_ROOT` that does not start with `-` as a folder to
+  open (`openRequestFrom`, [[hecaton-command]]), so an entry of `args` that
+  is not a switch opens a folder. A fixed slice of `argv` would read
+  `PROJECT_ROOT` as that folder.
 
 ## Known debt
 

@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
 summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -14,6 +14,10 @@ settings ([[project-settings]]). On top of its issue list, the project box
 shows its base folder, **Rescan** and its repos (#111, #126). The tabs can
 be dragged into any order, as in Chrome, or moved from the keyboard, and the
 order is kept across restarts (#183).
+
+From a terminal, `hecaton <folder>` selects the project that holds the
+folder, or adds the folder as + does when no project holds it (#303): see
+[[hecaton-command]].
 
 ## Where the code is
 
@@ -28,6 +32,8 @@ order is kept across restarts (#183).
   ([[data-on-disk]]).
 - `src/shared/projects.ts`: `Repo`, `UnusableRepo`, `ProjectView` and
   `ProjectsState`.
+- `src/main/projects/open-folder.ts`: which project a folder from the
+  command line opens, `chooseOpen`, and opening it ([[hecaton-command]]).
 - `src/main/index.ts`: rescans every project at start.
 - `src/renderer/src/projects/ProjectTabs.tsx`: draws the tabs and handles the
   pointer, Escape and the keys. `tabDrag.ts` holds the pure parts:
