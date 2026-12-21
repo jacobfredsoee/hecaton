@@ -1,7 +1,7 @@
 ---
 title: Forge
 summary: The `Forge` interface, the app's one way to GitHub: each method with what it answers, the `gh` call behind it and who calls it, how a failed call becomes a `ForgeError`, an issue's author and `canPush`, and `FakeForge`.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -103,7 +103,7 @@ in `calls`, can hold every call on a `gate`, and throws a repo's error from
   `IssueListService` takes the whole interface.
 - A new field read from `gh issue list` goes in `issuesSchema` and
   `mapIssue`, and in `GhIssue` in `e2e/fix-setup.ts`, the shape of an issue
-  the fake `gh` lists ([[end-to-end-helpers]]).
+  the fake `gh` lists ([[fake-gh-helpers]]).
 - The fake `gh` answers a `gh api` call only from a rule whose `args` are
   the call's arguments exactly, or whose `argsPrefix` they start with
   ([[testing]]). A spec that lists issues with authors needs a rule for

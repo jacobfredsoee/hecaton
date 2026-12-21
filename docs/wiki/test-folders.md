@@ -1,7 +1,7 @@
 ---
 title: Test folders
 summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, and how a test makes and removes its own.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -97,7 +97,7 @@ scenario it made itself once its app has closed. A test that restarts the
 app on the same data makes its own data folder and removes it: see "A
 launch" on [[end-to-end-tests]]. The base folder and the scenario that
 `setup()` of `e2e/pair-setup.ts` makes are removed by the one `cleanup()` it
-returns ([[end-to-end-helpers]]).
+returns ([[end-to-end-setup]]).
 
 **Finding the test that leaked.** The teardown names prefixes, not tests. To
 map a leftover to its test, give each test its own prefix for a moment, or

@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and how to put screenshots of the window on a pull request.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -21,7 +21,8 @@ flow, from adding a project to a cleaned-up merge.
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through, and
   which removes what it made once the app closes.
 - `e2e/pair-setup.ts`, `e2e/fix-setup.ts` and `e2e/colours.ts`: the helpers
-  the specs share, such as `setup` ([[end-to-end-helpers]]), and `script`
+  the specs share ([[end-to-end-helpers]]), such as `setup`
+  ([[end-to-end-setup]]), and `script`
   and `requests` for a team the fake `claude` plays ([[fake-agents]]). A
   spec imports a helper from there instead of writing its own copy.
 - `test/fakes/fake-program.cjs`: the fake programs, with the scenario folder
@@ -170,7 +171,7 @@ throwaway spec is not committed.
   every Mac: see [[measuring-the-window]].
 - Most specs depend on a new project's role switches: `addProject` leaves
   the worker and the reviewer on and switches the other built-in roles off
-  ([[end-to-end-helpers]]). A change to a role's default, or to what
+  ([[end-to-end-setup]]). A change to a role's default, or to what
   `addProject` switches, reaches every spec that adds a project
   ([[project-settings]]).
 - The fake `claude`'s `attach` prints plain lines on the normal screen. It
