@@ -15,6 +15,7 @@ import {
   openSettings,
   saveSettings,
   setup,
+  stopAgent,
   teamBlock,
   terminalText,
   within
@@ -345,11 +346,7 @@ test("starts each agent's row with its small emblem, and keeps the row in the pa
     expect(await inside(stop, pane)).toBe(true)
 
     // Stopped, the chat is under Done with its emblem and Restart, still inside the pane.
-    await stop.click()
-    await pane
-      .getByRole('dialog', { name: 'Stop Chat 1' })
-      .getByRole('button', { name: 'Stop' })
-      .click()
+    await stopAgent(page, 'Chat 1')
     await pane.locator('details.agents-done summary').click()
     const done = pane.getByRole('list', { name: 'Done' })
     const stopped = done.getByRole('button', { name: /^Chat 1/ })

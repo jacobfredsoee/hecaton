@@ -15,6 +15,7 @@ import {
   item,
   newChat,
   setup,
+  stopAgent,
   teamBlock
 } from './pair-setup'
 
@@ -151,11 +152,7 @@ test('shows an idle chat on its project tab, standing still, until it is stopped
     // Stopped, the chat moves to Done, and the ring goes.
     await workTab.click()
     await expect(workTab).toHaveAttribute('aria-selected', 'true')
-    await top.getByRole('button', { name: 'Stop', exact: true }).click()
-    await pane
-      .getByRole('dialog', { name: 'Stop Chat 1' })
-      .getByRole('button', { name: 'Stop' })
-      .click()
+    await stopAgent(page, 'Chat 1')
     await expect(top.getByRole('button', { name: /^Chat 1/ })).toHaveCount(0)
     await expect(pane.locator('details.agents-done summary')).toHaveText('Done (1)')
     await expect(workTab.getByRole('img')).toHaveCount(0, SLOW)

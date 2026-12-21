@@ -4,7 +4,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
+import { addProject, agentsPane, newChat, stopAgent, terminalText, typeLine } from './pair-setup'
 
 /**
  * The pane's header is its title only (#139): the agent bar starts chats, so
@@ -46,12 +46,7 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     const done = pane.locator('details.agents-done')
     const stoppedList = pane.getByRole('list', { name: 'Done' })
     const stop = async (): Promise<void> => {
-      await top.getByRole('button', { name: 'Stop', exact: true }).click()
-      const confirmStop = pane.getByRole('dialog', { name: 'Stop Chat 1' })
-      await expect(confirmStop).toContainText(
-        'Stop Chat 1? Its conversation is kept, and you can restart it from Done.'
-      )
-      await confirmStop.getByRole('button', { name: 'Stop' }).click()
+      await stopAgent(page, 'Chat 1')
       // Stopped: it leaves the top list for Done.
       await expect(top.getByRole('button', { name: /^Chat 1/ })).toHaveCount(0)
       await expect(done.locator('summary')).toHaveText('Done (1)')
