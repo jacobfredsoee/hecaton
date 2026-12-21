@@ -44,11 +44,15 @@ function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {
   }
 }
 
-function view(pairs: PairAgentsView[], agents: AgentView[] = []): AgentsView {
+function view(
+  pairs: PairAgentsView[],
+  agents: AgentView[] = [],
+  stoppedAgents: AgentView[] = []
+): AgentsView {
   return {
     projectId: 'app',
     agents,
-    stoppedAgents: [],
+    stoppedAgents,
     pairs,
     mainFailures: [],
     done: [],
@@ -68,6 +72,7 @@ describe('projectActivity', () => {
       projectId: 'app',
       state: 'none',
       pairs: 0,
+      sessions: 0,
       working: 0,
       label: ''
     })
@@ -78,6 +83,7 @@ describe('projectActivity', () => {
       projectId: 'app',
       state: 'working',
       pairs: 1,
+      sessions: 0,
       working: 1,
       label: '1 team running, 1 agent working'
     })
@@ -89,6 +95,7 @@ describe('projectActivity', () => {
       projectId: 'app',
       state: 'waiting',
       pairs: 1,
+      sessions: 0,
       working: 0,
       label: '1 team running, all agents waiting'
     })
@@ -118,14 +125,53 @@ describe('projectActivity', () => {
       projectId: 'app',
       state: 'working',
       pairs: 0,
+      sessions: 1,
       working: 1,
-      label: '1 agent working'
+      label: '1 session open, 1 agent working'
     })
   })
 
-  it('does not count a chat that is idle, stopped or on a permission prompt', () => {
-    const chats = [chat('idle', 'c1'), chat('stopped', 'c2'), chat('permission prompt', 'c3')]
-    expect(projectActivity(view([], chats))).toMatchObject({ state: 'none', label: '' })
+  it('stands still while an idle chat waits for you, the only session open (#495)', () => {
+    expect(projectActivity(view([], [chat('idle')]))).toEqual({
+      projectId: 'app',
+      state: 'waiting',
+      pairs: 0,
+      sessions: 1,
+      working: 0,
+      label: '1 session open'
+    })
+  })
+
+  it('counts a chat on a permission prompt, and one still starting, as open (#495)', () => {
+    const chats = [chat('permission prompt', 'c1'), chat('starting', 'c2')]
+    expect(projectActivity(view([], chats))).toMatchObject({
+      state: 'waiting',
+      sessions: 2,
+      working: 0,
+      label: '2 sessions open'
+    })
+  })
+
+  it('does not count a stopped chat, which is under Done', () => {
+    expect(projectActivity(view([], [], [chat('stopped')]))).toMatchObject({
+      state: 'none',
+      sessions: 0,
+      label: ''
+    })
+  })
+
+  it('says the open sessions between the teams and the working agents (#495)', () => {
+    expect(projectActivity(view([], [chat('idle', 'c1'), chat('working', 'c2')]))).toMatchObject({
+      state: 'working',
+      label: '2 sessions open, 1 agent working'
+    })
+    const everyoneWaits = pair([waiting, { kind: 'approved', waitingFor: ['checks'] }])
+    expect(
+      projectActivity(view([everyoneWaits], [chat('idle', 'c1'), chat('idle', 'c2')]))
+    ).toMatchObject({
+      state: 'waiting',
+      label: '1 team running, 2 sessions open, all agents waiting'
+    })
   })
 
   it('shows nothing for a finished, stopped or failed pair, even with a busy session', () => {
@@ -140,18 +186,36 @@ describe('projectActivity', () => {
     expect(projectActivity(view(pairs, [chat('working'), chat('idle', 'c2')]))).toMatchObject({
       state: 'working',
       pairs: 2,
+      sessions: 2,
       working: 4,
-      label: '2 teams running, 4 agents working'
+      label: '2 teams running, 2 sessions open, 4 agents working'
     })
   })
 })
 
 describe('activityLabel', () => {
   it('says what runs, in the singular or the plural', () => {
-    expect(activityLabel(0, 0)).toBe('')
-    expect(activityLabel(1, 0)).toBe('1 team running, all agents waiting')
-    expect(activityLabel(2, 1)).toBe('2 teams running, 1 agent working')
-    expect(activityLabel(0, 2)).toBe('2 agents working')
+    expect(activityLabel({ pairs: 0, sessions: 0, working: 0 })).toBe('')
+    expect(activityLabel({ pairs: 1, sessions: 0, working: 0 })).toBe(
+      '1 team running, all agents waiting'
+    )
+    expect(activityLabel({ pairs: 2, sessions: 0, working: 1 })).toBe(
+      '2 teams running, 1 agent working'
+    )
+    expect(activityLabel({ pairs: 0, sessions: 0, working: 2 })).toBe('2 agents working')
+  })
+
+  it('counts the open sessions, and says all agents wait only when a team runs (#495)', () => {
+    expect(activityLabel({ pairs: 0, sessions: 1, working: 0 })).toBe('1 session open')
+    expect(activityLabel({ pairs: 0, sessions: 2, working: 1 })).toBe(
+      '2 sessions open, 1 agent working'
+    )
+    expect(activityLabel({ pairs: 1, sessions: 2, working: 0 })).toBe(
+      '1 team running, 2 sessions open, all agents waiting'
+    )
+    expect(activityLabel({ pairs: 1, sessions: 0, working: 1 })).toBe(
+      '1 team running, 1 agent working'
+    )
   })
 })
 
