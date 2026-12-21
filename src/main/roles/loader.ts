@@ -31,10 +31,11 @@ export interface LoadedRoles {
 /**
  * Names your own roles may not take, besides the built-in ones. `chat` would
  * give the same session names as chat sessions (`hecaton-<project>-chat-<n>`),
- * and `talk`, as a pair's role, the same as talks
- * (`hecaton-<project>-<number>-talk`, #123, #140).
+ * `talk`, as a pair's role, the same as talks
+ * (`hecaton-<project>-<number>-talk`, #123, #140), and `explain` the same as
+ * explainers (`hecaton-<project>-<number>-explain`, #305).
  */
-export const RESERVED_NAMES: readonly string[] = ['chat', 'talk']
+export const RESERVED_NAMES: readonly string[] = ['chat', 'talk', 'explain']
 
 /**
  * The rules for your own roles (decisions 21 and 43): they are in no issue's

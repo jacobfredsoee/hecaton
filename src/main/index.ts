@@ -358,6 +358,12 @@ void app.whenReady().then(async () => {
       commandLine: (file) => chatNameCommandLine(reportRuntime, file),
       allowRule: chatNameAllowRule(reportRuntime)
     },
+    // A team's explainer reads its folder: its status file and its agents' output (#305).
+    explain: {
+      teamDir: (projectId, pairId) => paths.teamDir(projectId, pairId),
+      statusFile: (projectId, pairId) => paths.teamStatusFile(projectId, pairId),
+      outputDir: (projectId, pairId) => paths.outputDir(projectId, pairId)
+    },
     project: findProject,
     projectIds: () => registry.projects?.state().projects.map((project) => project.id) ?? [],
     runningModel: (conversationId) => usage.runningModel(conversationId),

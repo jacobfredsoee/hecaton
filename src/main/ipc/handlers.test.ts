@@ -821,6 +821,16 @@ describe('agent requests', () => {
     ).toMatchObject({ ok: false, error: { code: 'not-found' } })
   })
 
+  it('refuses Explain for a team the project does not have, and starts nothing (#305)', async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    expect(await request('agents.explain', { projectId: 'app', pairId: 'pair-1' })).toMatchObject({
+      ok: false,
+      error: { code: 'not-found', message: 'No team pair-1 in project app' }
+    })
+    expect(runner.started).toEqual([])
+  })
+
   it('refuses a session that is not one of the project chats', async () => {
     const { request, runner } = setup()
     await request('projects.add')
@@ -882,6 +892,16 @@ describe('agent requests', () => {
       'a talk with more than the key',
       'agents.talk',
       { projectId: 'app', issueKey: 'o/app#1', title: 'First' }
+    ],
+    [
+      'an explainer of a team that is not a pair id',
+      'agents.explain',
+      { projectId: 'app', pairId: '../x' }
+    ],
+    [
+      'an explainer with more than the team',
+      'agents.explain',
+      { projectId: 'app', pairId: 'pair-1', issueKey: 'o/app#1' }
     ]
   ])('rejects %s', async (_label, name, arg) => {
     expect(await setup().request(name, arg)).toMatchObject({

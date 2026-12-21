@@ -12,14 +12,19 @@ export interface ChatStart {
 }
 
 /**
- * What waits for a folder to be trusted: a chat, a talk (#123) or an agent of
- * a role from the agent bar (#201), as the start that met the prompt says it.
+ * What waits for a folder to be trusted: a chat, a talk (#123), a team's
+ * explainer (#305) or an agent of a role from the agent bar (#201), as the
+ * start that met the prompt says it.
  */
 export interface TrustWaiting {
-  /** What it is called in a message that it could not start: "chat", "talk", "Worker agent". */
+  /** What it is called in a message that it could not start: "chat", "talk", "explainer", "Worker agent". */
   what: string
-  /** What the trust view says waits: the issue key of a talk, the role of an agent from the bar, or neither for a chat. */
-  view: { talk: string | null; role: { name: string; title: string } | null }
+  /**
+   * What the trust view says waits: the issue key of a talk, the role of an
+   * agent from the bar, or neither for a chat; and for an explainer the team,
+   * left out for anything else.
+   */
+  view: { talk: string | null; role: { name: string; title: string } | null; explain?: string }
   /** Where to start it again, to be asked once more: "Choose Generalist in the agent bar". */
   askAgain: string
   /** Starts it again, once, without asking to trust the folder again. */

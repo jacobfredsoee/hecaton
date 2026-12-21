@@ -136,14 +136,16 @@ export function agentLine(
 /**
  * The button that starts what waits for a folder to be trusted, and the name
  * the main process gives it in its messages: "Start chat", "Start talk" for a
- * talk about an issue (#123), or "Start Worker" for an agent of a role from
- * the agent bar (#201).
+ * talk about an issue (#123), "Start explainer" for a team's explainer
+ * (#305), or "Start Worker" for an agent of a role from the agent bar (#201).
  */
 export function trustStartLabel(waiting: {
   talk: string | null
   role: { title: string } | null
+  explain?: string
 }): string {
   if (waiting.talk) return 'Start talk'
+  if (waiting.explain) return 'Start explainer'
   if (waiting.role) return `Start ${waiting.role.title}`
   return 'Start chat'
 }
@@ -180,6 +182,12 @@ export interface PairAgentsView {
    * strip shows why there is no auto-merge in place of its switch.
    */
   approver: Approver
+  /**
+   * Whether its heading offers Explain (#305): a team that is starting or
+   * running, never one that is merged, done or stopped. The main process
+   * decides it.
+   */
+  canExplain: boolean
 }
 
 /**
@@ -254,13 +262,15 @@ export interface AgentsView {
    * An interactive `claude` asking to trust a folder, before a chat can start
    * there. `talk` is the issue key when what waits is a talk about it (#123),
    * and `role` the role when it is an agent started from the agent bar
-   * (#201); both are null for a chat.
+   * (#201); both are null for a chat. `explain` is the team when what waits
+   * is its explainer (#305), and left out otherwise.
    */
   trust: {
     folder: string
     terminalId: string
     talk: string | null
     role: { name: string; title: string } | null
+    explain?: string
   } | null
   /** What is missing for sessions to work. Null until checked. */
   problems: string[] | null

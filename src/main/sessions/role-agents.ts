@@ -1,9 +1,10 @@
 // The agents started from the agent bar with a role (#34, #201): which session is
 // which role, and the model and effort each runs on (#39, #103), for chats
 // too, with the name you gave a chat (#115) and the name it gave itself
-// (#144), and the talks about issues (#123), and when the app saw each of
-// them stop (#150). The app only lists, stops, removes or resumes a role
-// agent's or a talk's session when this record names it. One file per
+// (#144), the talks about issues (#123) and the explainers of teams (#305),
+// and when the app saw each of them stop (#150). The app only lists, stops,
+// removes or resumes a role agent's, a talk's or an explainer's session when
+// this record names it. One file per
 // project, agents/<project>.json, written atomically; an unreadable one is
 // set aside.
 
@@ -66,8 +67,23 @@ const talkSchema = z.object({
   effort: z.enum(EFFORT_LEVELS).nullable().default(null)
 })
 
+/** An explainer of a team (#305): one per team. */
+const explainerSchema = z.object({
+  sessionId: z.string(),
+  /** `hecaton-<project>-<number>-explain`, with `<repo>-` before the number in a project with several repos. */
+  name: z.string(),
+  /** The team it explains. */
+  pairId: z.string(),
+  /** The team's issue, `owner/repo#number`. */
+  issueKey: z.string(),
+  startedAt: z.number(),
+  /** Null for your default: an explainer starts on it, and Model changes it. */
+  model: z.string().nullable().default(null),
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+})
+
 /**
- * When the app saw a chat's, a talk's or a role agent's session stop (#150).
+ * When the app saw a chat's, a talk's, an explainer's or a role agent's session stop (#150).
  * Claude Code's listing has no stop time.
  */
 const stopSchema = z.object({
@@ -81,17 +97,20 @@ const fileSchema = z.object({
   agents: z.array(recordSchema),
   chats: z.array(chatSchema).default([]),
   talks: z.array(talkSchema).default([]),
+  explainers: z.array(explainerSchema).default([]),
   stopped: z.array(stopSchema).default([])
 })
 
 export type RoleAgentRecord = z.infer<typeof recordSchema>
 type ChatRecord = z.infer<typeof chatSchema>
 export type TalkRecord = z.infer<typeof talkSchema>
+export type ExplainerRecord = z.infer<typeof explainerSchema>
 
 export class RoleAgentStore {
   private readonly loaded = new Map<string, RoleAgentRecord[]>()
   private readonly chats = new Map<string, ChatRecord[]>()
   private readonly talkRecords = new Map<string, TalkRecord[]>()
+  private readonly explainerRecords = new Map<string, ExplainerRecord[]>()
   private readonly stops = new Map<string, ReadonlyMap<string, number>>()
   /** Reads under way, so two loads of a project read it once. */
   private readonly reading = new Map<string, Promise<RoleAgentRecord[]>>()
@@ -126,6 +145,7 @@ export class RoleAgentStore {
     this.loaded.set(projectId, agents)
     this.chats.set(projectId, file?.chats ?? [])
     this.talkRecords.set(projectId, file?.talks ?? [])
+    this.explainerRecords.set(projectId, file?.explainers ?? [])
     this.stops.set(
       projectId,
       new Map((file?.stopped ?? []).map((stop) => [stop.sessionId, stop.at]))
@@ -186,6 +206,11 @@ export class RoleAgentStore {
       projectId,
       this.talks(projectId).filter((talk) => talk.sessionId !== sessionId)
     )
+    // So is a removed explainer, so its team can have a new one (#305).
+    this.explainerRecords.set(
+      projectId,
+      this.explainers(projectId).filter((explainer) => explainer.sessionId !== sessionId)
+    )
     // And when it stopped (#150).
     this.dropStop(projectId, sessionId)
     await this.save(projectId, agents)
@@ -231,6 +256,54 @@ export class RoleAgentStore {
       projectId,
       this.talks(projectId).map((talk) =>
         talk.sessionId === oldSessionId ? { ...talk, sessionId, model, effort } : talk
+      )
+    )
+    this.dropStop(projectId, oldSessionId)
+    await this.save(projectId, agents)
+  }
+
+  /** A loaded project's explainers (#305). Empty until it is loaded. */
+  explainers(projectId: string): ExplainerRecord[] {
+    return this.explainerRecords.get(projectId) ?? []
+  }
+
+  /** Keeps a new explainer, in place of any the team had. */
+  async addExplainer(projectId: string, explainer: ExplainerRecord): Promise<void> {
+    const agents = await this.load(projectId)
+    this.explainerRecords.set(projectId, [
+      ...this.explainers(projectId).filter((other) => other.pairId !== explainer.pairId),
+      explainer
+    ])
+    await this.save(projectId, agents)
+  }
+
+  /**
+   * Forgets the team's explainer record only, for an explainer whose session
+   * is gone or is not an explainer's. Any other record is left alone.
+   */
+  async forgetExplainer(projectId: string, pairId: string): Promise<void> {
+    const agents = await this.load(projectId)
+    this.explainerRecords.set(
+      projectId,
+      this.explainers(projectId).filter((explainer) => explainer.pairId !== pairId)
+    )
+    await this.save(projectId, agents)
+  }
+
+  /** An explainer restarted on another model or effort: a new session on the same conversation. */
+  async replaceExplainer(
+    projectId: string,
+    oldSessionId: string,
+    sessionId: string,
+    { model, effort }: ModelAndEffort
+  ): Promise<void> {
+    const agents = await this.load(projectId)
+    this.explainerRecords.set(
+      projectId,
+      this.explainers(projectId).map((explainer) =>
+        explainer.sessionId === oldSessionId
+          ? { ...explainer, sessionId, model, effort }
+          : explainer
       )
     )
     this.dropStop(projectId, oldSessionId)
@@ -411,8 +484,9 @@ export class RoleAgentStore {
     const agents = this.list(projectId)
     const chats = this.chatRecords(projectId)
     const talks = this.talks(projectId)
+    const explainers = this.explainers(projectId)
     const stopped = [...this.stopTimes(projectId)].map(([sessionId, at]) => ({ sessionId, at }))
-    await this.writer(projectId)({ version: 1, agents, chats, talks, stopped })
+    await this.writer(projectId)({ version: 1, agents, chats, talks, explainers, stopped })
   }
 
   private writer(projectId: string): (value: unknown) => Promise<void> {

@@ -350,3 +350,70 @@ describe('RoleAgentStore: the name a chat gives itself (#144)', () => {
     expect(removed.chatWithKey(KEY)).toBeNull()
   })
 })
+
+describe('RoleAgentStore: the explainers of teams (#305)', () => {
+  const explainer = {
+    sessionId: 'e1',
+    name: 'hecaton-app-3-explain',
+    pairId: 'pair-1',
+    issueKey: 'o/app#3',
+    startedAt: 1,
+    model: null,
+    effort: null
+  }
+
+  it('keeps one per team across a new store, as after a restart', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.addExplainer('app', explainer)
+    await store.addExplainer('app', { ...explainer, sessionId: 'e2', pairId: 'pair-2' })
+    // A new one for the same team takes the old one's place.
+    await store.addExplainer('app', { ...explainer, sessionId: 'e3' })
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.explainers('app').map((record) => [record.pairId, record.sessionId])).toEqual([
+      ['pair-2', 'e2'],
+      ['pair-1', 'e3']
+    ])
+  })
+
+  it('forgets one on Remove or when its session is gone, and leaves every other record alone', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.add('app', record)
+    await store.addTalk('app', { ...explainer, sessionId: 't1', name: 'hecaton-app-3-talk' })
+    await store.addExplainer('app', explainer)
+    await store.addExplainer('app', { ...explainer, sessionId: 'e2', pairId: 'pair-2' })
+    await store.remove('app', 'e1')
+    expect(store.explainers('app').map((one) => one.sessionId)).toEqual(['e2'])
+    await store.forgetExplainer('app', 'pair-2')
+    expect(store.explainers('app')).toEqual([])
+    const again = new RoleAgentStore(agents)
+    expect(await again.load('app')).toEqual([record])
+    expect(again.talks('app').map((talk) => talk.sessionId)).toEqual(['t1'])
+    expect(again.explainers('app')).toEqual([])
+  })
+
+  it('follows one restarted on another model, and forgets the old session’s stop time', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.addExplainer('app', explainer)
+    await store.setStopTimes('app', new Map([['e1', 5]]))
+    await store.replaceExplainer('app', 'e1', 'e2', { model: 'opus', effort: 'high' })
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.explainers('app')).toEqual([
+      { ...explainer, sessionId: 'e2', model: 'opus', effort: 'high' }
+    ])
+    expect(again.stopTimes('app').size).toBe(0)
+  })
+
+  it('reads a file from before explainers with none', async () => {
+    const agents = join(dir.path, 'agents')
+    mkdirSync(agents)
+    writeFileSync(join(agents, 'app.json'), JSON.stringify({ version: 1, agents: [record] }))
+    const store = new RoleAgentStore(agents)
+    expect(await store.load('app')).toEqual([record])
+    expect(store.explainers('app')).toEqual([])
+  })
+})

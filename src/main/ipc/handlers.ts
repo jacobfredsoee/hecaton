@@ -378,6 +378,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({ projectId: projectArg.shape.id, issueKey: issueKeyArg }),
       handle: ({ projectId, issueKey }) => withAgent(() => agents.talk(projectId, issueKey))
     },
+    'agents.explain': {
+      // Only the team: the main process decides whether it runs, and whether to start or open.
+      arg: pairArg,
+      handle: ({ projectId, pairId }) => withAgent(() => agents.explain(projectId, pairId))
+    },
     'agents.newRole': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,

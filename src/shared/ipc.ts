@@ -167,6 +167,17 @@ export interface Requests {
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
   /**
+   * Explain (#305): starts an explainer for a running team, a chat that reads
+   * the team and explains where it stands, or returns the one the team
+   * already has. The main process decides which, and refuses a team that is
+   * not running. When Claude Code does not trust the folder,
+   * `trustTerminalId` is a terminal asking to trust it.
+   */
+  'agents.explain': {
+    arg: { projectId: string; pairId: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
+  }
+  /**
    * Starts an agent of a role the project has on, from the agent bar (#201):
    * built-in or yours, with no issue, on the model and effort chosen under
    * its icon, if any (#39, #103). A role that is off or not in the library is

@@ -69,6 +69,7 @@ describe('loadRoles', () => {
     [{ name: 'worker' }, '"worker" is the name of a built-in role. Choose another name.'],
     [{ name: 'chat' }, '"chat" is reserved. Choose another name.'],
     [{ name: 'talk' }, '"talk" is reserved. Choose another name.'],
+    [{ name: 'explain' }, '"explain" is reserved. Choose another name.'],
     [{ 'read-only-from-bar': 'yes' }, '"read-only-from-bar" must be true or false, not "yes".']
   ])('lists your role with %j as invalid, with the reason', async (facts, reason) => {
     writeFileSync(join(builtIn, 'worker.md'), worker)
