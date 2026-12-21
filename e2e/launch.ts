@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFakeScenario, FAKE_LOGIN_SHELL, type FakeScenario } from '../test/helpers/fakes'
+import { withoutGitRepo } from '../test/helpers/git'
 
 // The project folder, as `npm run dev` launches it, so Electron reads
 // package.json (name, version, and `main`, which points at the built app in out/).
@@ -70,7 +71,9 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       // tests (#157).
       colorScheme: null,
       env: {
-        ...(process.env as Record<string, string>),
+        // A run started by git, such as `git bisect run`, has GIT_DIR, and the
+        // app's git calls would act on that repository (#508).
+        ...(withoutGitRepo(process.env) as Record<string, string>),
         ...options.env,
         ...scenario.env,
         SHELL: FAKE_LOGIN_SHELL,

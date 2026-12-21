@@ -1,11 +1,13 @@
 // The global setup of both test runs, `npm run test` and `npm run e2e` (#333).
 // It removes the temporary folders that runs which were cut short left behind,
 // gives this run a temp folder of its own, and fails the run when a test
-// leaves a folder in it.
+// leaves a folder in it. It also drops the variables that tell git where the
+// repository is, which a run started by git has (#508).
 
 import { lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { GIT_REPO_VARIABLES } from './helpers/git'
 
 /** Every temporary folder a test makes has a name that starts with this. */
 export const TEST_FOLDER_PREFIX = 'hecaton-'
@@ -81,8 +83,14 @@ export function leftBehind(names: string[]): string {
  * of the run gets as `TMPDIR`, so what the run makes is told apart from what
  * other runs on the same Mac make. Returns the teardown, which removes the
  * run's folder and throws when a test left a folder in it.
+ *
+ * A run started by `git bisect run`, `git rebase --exec` or a hook has
+ * GIT_DIR, and every git call of the code under test, such as a worktree
+ * `SlotManager` adds, would act on that repository. The run drops it and the
+ * other variables that say where the repository is, for good (#508).
  */
 export default function globalSetup(): () => void {
+  for (const name of GIT_REPO_VARIABLES) delete process.env[name]
   const temp = tmpdir()
   const before = process.env['TMPDIR']
   removeStaleFolders(temp, Date.now())
