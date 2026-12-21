@@ -8,11 +8,11 @@ updated: 2026-12-21
 
 A program in a terminal can print a link as an OSC 8 link ([[glossary]]).
 Claude Code prints every link that way, such as the pull request link a
-worker prints ([[claude-code-terminal]]). xterm draws it underlined, and a
-plain click on it opens it in the system browser, with no question first,
-as the window's other links open, such as the strip's "PR #N" and the issue
-view's **Open on GitHub** (#513). Only `http` and `https` links open. Before
-#513 a click on one opened nothing.
+worker prints ([[claude-code-terminal]]). xterm draws it with a dashed
+underline, and a plain click on it opens it in the system browser, with no
+question first, as the window's other links open, such as the strip's
+"PR #N" and the issue view's **Open on GitHub** (#513). Only `http` and
+`https` links open. Before #513 a click on one opened nothing.
 
 ## Where the code is
 
@@ -37,10 +37,13 @@ view's **Open on GitHub** (#513). Only `http` and `https` links open. Before
   window opens in the app.
 - **Only `http` and `https`, in two layers.** xterm's OSC 8 link provider
   makes no link of any other scheme while the link handler's
-  `allowNonHttpProtocols` is unset, and the app leaves it unset: a `file:`
-  link is drawn as text, and a click on it opens nothing. The main process
-  checks again whatever URL it gets. The window has no check of its own, so
-  there is no third copy of the rule ([[security]]).
+  `allowNonHttpProtocols` is unset, and the app leaves it unset. A `file:`
+  link is still drawn with xterm's dashed underline, as every OSC 8 link is:
+  xterm's parser gives each OSC 8 cell that underline whatever its scheme,
+  and only the link provider checks the scheme. So it looks like a link, but
+  it is none: it gets no pointer, and a click on it opens nothing. The main
+  process checks again whatever URL it gets. The window has no check of its
+  own, so there is no third copy of the rule ([[security]]).
 - **Mouse reports do not swallow the click.** `claude attach` turns mouse
   reports on ([[claude-code-terminal]]), but xterm's link layer listens on
   its screen element, which sits inside the one that sends mouse reports, so
