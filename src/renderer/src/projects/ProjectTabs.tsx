@@ -26,28 +26,22 @@ interface ProjectTabsProps {
   onOpenSettings(): void
   /** How many things need you, by project id. */
   needs: ReadonlyMap<string, number>
-  /** What runs in each project, by project id (#82). */
+  /** The open agents in each project, by project id (#82, #502). */
   activity: ReadonlyMap<string, ProjectActivity>
 }
 
 /**
- * A small ring on the tab of a project where something runs (#82). It turns
- * slowly while an agent works and stands still while all of them wait. It has
- * no number, so it is told apart from the count of what needs you by its
- * shape, not only its colour.
+ * A small, still terminal prompt, `>_`, on the tab of a project with one or
+ * more open agents (#502): each runs in a session. Its open strokes and no
+ * number tell it apart from the count of what needs you, a filled red pill,
+ * by its shape, not only its colour, and it looks like neither a spinner nor
+ * a progress mark.
  */
 function ActivityIcon({ activity }: { activity: ProjectActivity }): JSX.Element {
   return (
-    <span
-      className="activity-icon"
-      role="img"
-      aria-label={activity.label}
-      title={activity.label}
-      data-state={activity.state}
-    >
+    <span className="activity-icon" role="img" aria-label={activity.label} title={activity.label}>
       <svg viewBox="0 0 12 12" aria-hidden="true">
-        <circle className="activity-track" cx="6" cy="6" r="4.5" />
-        <path className="activity-arc" d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" />
+        <path d="M2 3l3 3-3 3M6.5 9.5H10" />
       </svg>
     </span>
   )
@@ -342,7 +336,7 @@ export function ProjectTabs({
                 onKeyDown={(event) => void onKeyDown(event, project, index, all.length)}
               >
                 {project.name}
-                {running && running.state !== 'none' ? <ActivityIcon activity={running} /> : null}
+                {running && running.open > 0 ? <ActivityIcon activity={running} /> : null}
                 {needs.get(project.id) ? (
                   <span className="needs-count" aria-label={`${needs.get(project.id)} need you`}>
                     {needs.get(project.id)}

@@ -20,7 +20,7 @@ export const SELECTED_MINIMUM = 1.3
 /**
  * The backgrounds that text and lines are drawn on. The strip behind the
  * project tabs, and a tab under the pointer on it, are among them (#182): the
- * tabs' names, the activity ring, the usage bar, Settings and the focus ring
+ * tabs' names, the activity icon, the usage bar, Settings and the focus ring
  * are drawn there.
  */
 export const SURFACES = [
