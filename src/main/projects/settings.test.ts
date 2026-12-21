@@ -10,6 +10,7 @@ const DEFAULTS: ProjectSettings = {
   autoMerge: false,
   mergeMethod: 'squash',
   firstPairUsesMainCheckout: false,
+  keepInCheckout: true,
   hiddenLabels: [],
   maxRounds: 3,
   roleModels: {},

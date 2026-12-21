@@ -32,6 +32,8 @@ export const settingsSchema = z.object({
   autoMerge: z.boolean().default(false),
   mergeMethod: z.enum(['squash', 'merge', 'rebase']).default('squash'),
   firstPairUsesMainCheckout: z.boolean().default(false),
+  // A project saved before #300 keeps its agents in their checkout too.
+  keepInCheckout: z.boolean().default(true),
   reviewAccount: z.string().optional(),
   reviewTokenFile: z.string().optional(),
   hiddenLabels: z.array(z.string()).default([]),

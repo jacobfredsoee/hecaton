@@ -1,7 +1,7 @@
 ---
 title: Sessions
-summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules and skills a session starts with, and the environment it starts in.
-updated: 2026-12-18
+summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -57,14 +57,14 @@ which start does what on [[team-agent-starts]].
 argument array, never through a shell:
 
 ```
-claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> --model <model> --effort <level> --resume <sessionId> --settings <status line> "<first prompt>" --allowed-tools <rules>
+claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> --model <model> --effort <level> --resume <sessionId> --settings <status line, edit guard> "<first prompt>" --allowed-tools <rules>
 ```
 
 After the name, each part is there only when it is given: the brief for
 every session but a talk; the skills folder for a session with a role
 (below); the model and effort when chosen and `--resume` on another model
-([[models-and-effort]]); the status line command
-([[claude-code-status-line]]); the first prompt, which a chat has none of;
+([[models-and-effort]]); the settings, below; the first prompt, which a
+chat has none of;
 and the allow rules, last, since `--allowed-tools` takes a list and would
 swallow a prompt after it ([[claude-code-permissions]]). `startArgs`
 refuses a name that does not start with `hecaton-`, a first prompt that
@@ -124,6 +124,14 @@ keeps one `OpenTrust`, the trust terminal with its `waiting`, while the prompt
 is open, and `terminalExited` calls `waiting.retry()`. No code branches on
 the kind of start, so a new start that can meet the prompt adds no branch
 here.
+
+**Settings.** `--settings` takes one JSON, given on the command line only,
+so your own settings files are not touched. It holds the status line command
+([[claude-code-status-line]]), which every session gets, and for a team's
+agent, while its project keeps agents in their checkout, the edit guard
+(`editGuard`, #300): a `PreToolUse` hook on `Edit|Write|NotebookEdit` that
+refuses an edit outside the team's checkout ([[edit-guard]]). With neither,
+there is no `--settings`.
 
 **Allow rules.** A session runs these with no permission prompt (decision
 17), at every start: the first, after its session was removed, and on

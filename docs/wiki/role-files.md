@@ -1,7 +1,7 @@
 ---
 title: Role files
 summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, and the example the app puts in your roles folder.
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -51,7 +51,7 @@ You are the reviewer for {{issue}} ...
 | `name` | Lower-case letters and digits, with single dashes between | The role's id. Unique. |
 | `title`, `description` | Text | Shown in the app. |
 | `step` | `lead`, `before`, `build`, `review` or `after` | The step of an issue's path the role works at (decision 26, see [[decisions]]), with `lead` for the role that leads the team. Left out: the role is in no issue's path, and starts from the agent bar. |
-| `edits-files` | `true` or `false` | Whether the role may change files. Its brief says so; the app does not enforce it. |
+| `edits-files` | `true` or `false` | Whether the role may change files. Its brief says so; the app does not enforce it. The edit guard keeps every team agent's edits in its checkout, whatever this fact says ([[edit-guard]]). |
 | `read-only-from-bar` | `true` or `false` | Whether the role is read-only when started from the agent bar, whatever `edits-files` says (#214). On an issue, `edits-files` holds. Left out: `false`. |
 | `approval-counts` | `true` or `false` | Whether the Approved gate reads this role's verdict ([[approval]]). |
 | `skills` | A list of Claude Code skill names | The skills the role uses ([[skills]]). A project can add more, not change or remove these. Left out: none. |

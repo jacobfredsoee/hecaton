@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
 summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and the trial merge.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -55,6 +55,14 @@ takes it from the project's settings ([[project-settings]]).
 - A repo has at most `pairsAtOnce` slots of both kinds together. A free slot
   of the right kind is used before a new one is made. Worktree slots are made
   when a team first needs one and are never removed.
+
+**The slot on the team's record.** Start acquires the slot and saves it on
+the team's record (`slot`: its `id`, `kind` and `path`) before it prepares
+the branch, and so before the team's first agent starts. Every later start of
+the team's agents, a step, a restart or a planner, reads the checkout from
+the record: the brief's `{{checkout}}` and the edit guard's are both
+`record.slot.path` ([[brief-values]], [[edit-guard]]). A team that clarifies
+has none ([[team-records]]).
 
 **Preparing a slot for an issue**
 

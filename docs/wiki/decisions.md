@@ -1,7 +1,7 @@
 ---
 title: Decisions
 summary: The 43 numbered decisions of the design and why, cited by number in code and issues.
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 The numbered decisions of Hecaton's design, each with its reason. Code
@@ -38,7 +38,7 @@ How this page is kept:
 | 14 | After three rounds of requested changes the pair stops and asks you. Refined by decision 33. | A worker and reviewer that disagree must not loop forever. |
 | 15 | This computer only. The app opens no network port. | The window contains live terminals running as you. |
 | 16 | Electron with TypeScript throughout. | A real app with no port, the most proven embedded-terminal stack, one language, and Playwright can drive the real app in tests. |
-| 17 | Sessions the app starts use your normal permission mode (currently `auto`). No mode is bypassed. Only the app's own commands, and the reading of a team's message files, are allowed to run with no prompt (`--allowed-tools`). | Same trust level as the sessions you start by hand. An agent must not stop on a prompt to run the app's commands or to read an answer. |
+| 17 | Sessions the app starts use your normal permission mode (currently `auto`). No mode is bypassed. Only the app's own commands, and the reading of a team's message files, are allowed to run with no prompt (`--allowed-tools`). Since 2026-12-21 (#300) a team's agents also start with the edit guard, while the project keeps agents in their checkout: it refuses their edits outside the team's checkout with the reason, never with a prompt, and allows nothing itself ([[edit-guard]]). | Same trust level as the sessions you start by hand. An agent must not stop on a prompt to run the app's commands or to read an answer. A team's agents start in the base folder, next to your own working copies, and only their brief kept them out. |
 | 18 | The app stores only what it needs per project. Project rules stay in each repo's `CLAUDE.md` and in Claude's memory. Refined by decision 36. | One place for rules such as "check both simulators when reviewing". |
 | 19 | Hand-offs are delivered by the app as a fixed line typed into the waiting session. | Deterministic, testable, and cannot be lost. The line carries no text written by the other agent. See the note below. |
 | 20 | Every agent has a role, and a role is one file: a few facts and a brief. In the beta an issue's path is fixed: worker, reviewer, merge. Since the roles round the path is decision 26. | Each agent starts with the instructions for its job, and adding a role means adding a file. A configurable path can come later without a rewrite. |

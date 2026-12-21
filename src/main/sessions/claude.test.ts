@@ -56,6 +56,53 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     expect(fake.sessions()[0]?.status).toBe('busy')
   })
 
+  it("gives a guarded session the guard as a PreToolUse hook on the edit tools, in the status line's settings (#300)", () => {
+    const guard = "node /x/guard.cjs --log '/data dir/p.jsonl' --agent worker-1 --checkout /code/c"
+    const args = startArgs(
+      {
+        name: 'hecaton-app-3-worker',
+        cwd: '/code',
+        kickoff: 'Start.',
+        editGuard: guard,
+        allowedTools: ['Bash(node /x/report.cjs *)']
+      },
+      'node /x/statusline.cjs'
+    )
+    const at = args.indexOf('--settings')
+    expect(JSON.parse(args[at + 1] ?? '')).toEqual({
+      statusLine: { type: 'command', command: 'node /x/statusline.cjs' },
+      hooks: {
+        PreToolUse: [
+          { matcher: 'Edit|Write|NotebookEdit', hooks: [{ type: 'command', command: guard }] }
+        ]
+      }
+    })
+    expect(args.filter((arg) => arg === '--settings')).toHaveLength(1)
+    expect(at).toBeLessThan(args.indexOf('Start.'))
+    expect(args.slice(-2)).toEqual(['--allowed-tools', 'Bash(node /x/report.cjs *)'])
+    // With no status line, the settings hold the hook alone.
+    const alone = startArgs({ name: 'hecaton-app-3-worker', cwd: '/code', editGuard: guard })
+    expect(JSON.parse(alone[alone.indexOf('--settings') + 1] ?? '')).toEqual({
+      hooks: {
+        PreToolUse: [
+          { matcher: 'Edit|Write|NotebookEdit', hooks: [{ type: 'command', command: guard }] }
+        ]
+      }
+    })
+  })
+
+  it('leaves the settings as they were for a session with no guard (#300)', () => {
+    const args = startArgs({ name: 'hecaton-app-chat-1', cwd: '/code' }, 'node /x/statusline.cjs')
+    expect(args).toEqual([
+      '--bg',
+      '--name',
+      'hecaton-app-chat-1',
+      '--settings',
+      '{"statusLine":{"type":"command","command":"node /x/statusline.cjs"}}'
+    ])
+    expect(startArgs({ name: 'hecaton-app-chat-1', cwd: '/code' })).not.toContain('--settings')
+  })
+
   it('passes the model as --model, and leaves it out for the default (#39)', async () => {
     const { runner, scenario, cwd } = setup()
     await runner.start({ name: 'hecaton-app-chat-1', cwd, model: 'opus' })

@@ -104,6 +104,14 @@ export interface ProjectSettings {
   mergeMethod: MergeMethod
   firstPairUsesMainCheckout: boolean
   /**
+   * Whether a team's agents may edit files only inside the team's checkout
+   * (#300): their Edit, Write and NotebookEdit outside it, the temp folder and
+   * `~/.claude` are refused by the guard. Shell commands are not checked. On
+   * by default, also for a project saved before it existed. It counts from an
+   * agent's next start.
+   */
+  keepInCheckout: boolean
+  /**
    * The GitHub login whose review counts (docs/wiki/approval.md). Set together
    * with the token file.
    */

@@ -8,6 +8,7 @@ import type { ModelAndEffort } from '../../shared/models'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import {
   folderReadRule,
+  guardCommandLine,
   reportAllowRule,
   reportCommandLine,
   requestAllowRule,
@@ -303,7 +304,7 @@ export class TeamAgentStarts {
     const sessionId = await this.startSession(
       projectId,
       project,
-      record.id,
+      record,
       { ...agent, ...choice },
       roleFile,
       { resume }
@@ -346,18 +347,20 @@ export class TeamAgentStarts {
 
   /**
    * Starts the session of a team's agent (#250), named for it, in the
-   * project's base folder, with its brief, its model and effort, and the
-   * tools it runs with no prompt. `start` is the first prompt of a new
+   * project's base folder, with its brief, its model and effort, the tools it
+   * runs with no prompt, and, while the project keeps agents in their
+   * checkout, the guard (#300). `start` is the first prompt of a new
    * conversation, or the conversation to resume. Returns the new session's id.
    */
   private startSession(
     projectId: string,
     project: StartProject,
-    pairId: string,
+    record: Pick<PairRecord, 'id' | 'slot'>,
     agent: AgentRecord,
     roleFile: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
     start: { kickoff: string } | { resume: string }
   ): Promise<string> {
+    const pairId = record.id
     return this.options.runner.start({
       name: agent.sessionName,
       cwd: project.baseFolder,
@@ -368,6 +371,16 @@ export class TeamAgentStarts {
         model: agent.model,
         effort: agent.effort
       }),
+      ...(project.settings.keepInCheckout
+        ? {
+            editGuard: guardCommandLine(this.options.reportRuntime, {
+              log: this.options.paths.eventLog(projectId, pairId),
+              agent: agent.id,
+              // A team with no checkout, such as one that clarifies its issue (#206).
+              checkout: record.slot?.path ?? null
+            })
+          }
+        : {}),
       allowedTools: this.allowedTools(roleFile, agent, projectId, pairId)
     })
   }
@@ -413,7 +426,7 @@ export class TeamAgentStarts {
     const sessionId = await this.startSession(
       projectId,
       project,
-      record.id,
+      record,
       { ...agent, ...runsOn },
       roleFile,
       { kickoff }
