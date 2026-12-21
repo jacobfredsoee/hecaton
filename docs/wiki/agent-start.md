@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
-summary: How TeamAgentStarts writes a team agent's brief, starts its session and keeps it on the agent with its start time, and the one place to change each.
-updated: 2026-12-19
+summary: How TeamAgentStarts writes a team agent's brief, starts its session, with the edit guard while the project keeps agents in their checkout, and keeps it on the agent with its start time, and the one place to change each.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -10,8 +10,9 @@ Each agent of a team runs in a Claude Code session that the app starts. The
 agent is first made in the team's record ([[new-team-agent]]). Then the
 role's brief, filled in for this team, is written to the agent's brief file.
 The session is started with that file, the skills folder, the agent's model
-and effort, and the tools it runs with no prompt, and the new session is kept
-on the agent in the team's record.
+and effort, the tools it runs with no prompt and, while the project keeps
+agents in their checkout, the edit guard, and the new session is kept on the
+agent in the team's record.
 
 Each of these three parts is one method of `TeamAgentStarts`, a module of
 its own (#250, #408): `PairService` decides when an agent starts, and
@@ -49,9 +50,10 @@ started and saved with `launch`, as any team agent's
     starts a new conversation for an agent whose brief is written, on the
     model and effort of `startsOn` (#432), saves it with them and its start
     time, and returns the new session's id.
-  - `startSession(projectId, project, pairId, agent, roleFile, start)`
-    calls `runner.start` and returns the new session's id. `start` is
-    `{ kickoff }` for a new conversation or `{ resume }` for an old one.
+  - `startSession(projectId, project, record, agent, roleFile, start)`
+    calls `runner.start` and returns the new session's id. `record` is the
+    team's `id` and `slot` (#300). `start` is `{ kickoff }` for a new
+    conversation or `{ resume }` for an old one.
   - `saveSession(store, record, agentId, session)` puts the session id,
     the start time and, when they changed, the model and effort on the agent.
   - What they read: `teamValues` (the team's own values), `wikiIndexes`,
@@ -70,7 +72,10 @@ started and saved with `launch`, as any team agent's
   ([[data-on-disk]]).
 - `src/main/sessions/claude.ts`: turns the start options into flags:
   `--append-system-prompt-file` for the brief, `--plugin-dir` for the skills,
-  `--allowed-tools`, `--model`, `--effort`, `--resume`.
+  `--allowed-tools`, `--model`, `--effort`, `--resume`, and `--settings` for
+  the edit guard (`editGuard`).
+- `src/main/events/command.ts`: `guardCommandLine`, the edit guard's
+  command line ([[edit-guard]]).
 - Tests: `src/main/pairs/service.test.ts`, such as `PairService: the review`
   and `PairService: the after step (#217)`.
 
@@ -95,7 +100,10 @@ file, the skills folder, the agent's model and effort, and these tools with
 no prompt: the report command, reading the team's messages folder (#209),
 the request command for a role at the lead step (#208) and for a question
 librarian (#220), and the status command for a role whose brief uses
-`{{status}}` (#210).
+`{{status}}` (#210). While `project.settings.keepInCheckout` is on, it also
+gives the edit guard (#300), with the team's event log, the agent's id and
+the team's checkout, `record.slot?.path`, which a team that clarifies does
+not have ([[edit-guard]]). The setting is read here, at each start.
 
 **The save.** `saveSession` reads the record again
 (`store.get(record.id) ?? record`) and changes only that agent, so nothing
@@ -173,14 +181,18 @@ starts. `restartAgentOnModel` in `PairService` calls it.
   that call.
 - Every agent of a team starts in the project's base folder, whatever its
   step: `startSession` passes `project.baseFolder`. A worker's checkout
-  reaches it only through its brief, which says where to work.
+  reaches it through its brief, which says where to work, and, while the
+  project keeps agents in their checkout, through the edit guard, which
+  refuses its edits outside the checkout ([[edit-guard]]). Its shell
+  commands are not guarded.
 
 ## Known debt
 
 - 2026-12-15 (#284): `writeAgentBrief` takes eight positional parameters,
   with `pairId` and `agentId` as two adjacent strings the compiler cannot tell
   apart. It takes the whole `project` only for `project.settings`, and
-  `startSession` takes it only for `project.baseFolder`.
+  `startSession` takes it only for `project.baseFolder` and, since #300,
+  `project.settings`.
 - 2026-12-15 (#284): `restartAgentOnModel` in `PairService` works out the
   brief file's path to check that it exists, and `startSession` works out the
   same path again.

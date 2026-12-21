@@ -169,10 +169,15 @@ compare. That is how #333 found the two `AgentService` tests below.
   done pairs in one list, the one that finished last first (#170)". #333
   added no "settled" method to the store that only tests would use.
 - **The sweep removes any `hecaton-*` folder in the temp folder older than a
-  day.** The app makes none there today: its one use of `tmpdir()` in
-  `src/` is the `cwd` of a `gh` call in `src/main/forge/gh.ts`. Code of the
-  app that keeps a `hecaton-*` folder in the temp folder would lose it to a
-  test run.
+  day.** The app makes none there today: its uses of `tmpdir()` in `src/`
+  are the `cwd` of a `gh` call in `src/main/forge/gh.ts` and a folder the
+  edit guard allows in `src/cli/guard.ts`. Code of the app that keeps a
+  `hecaton-*` folder in the temp folder would lose it to a test run.
+- **A test's project is in the temp folder.** Every test folder, a test's
+  project among them, is in the run folder, which is `TMPDIR`. So code that
+  allows "the temp folder" allows the test's project too: a test of the edit
+  guard gives the guard a `TMPDIR` of its own, as
+  `e2e/keep-in-checkout.spec.ts` does ([[edit-guard]]).
 - The launched app gets the run's `TMPDIR`, but Chromium keeps its
   single-instance socket where it did, outside the run folder, so the length
   limit of a socket's path is no risk.

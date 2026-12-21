@@ -1,7 +1,7 @@
 ---
 title: Security
-summary: What keeps the window and the commands safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, and no tokens on disk.
-updated: 2026-12-16
+summary: What keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, no tokens on disk, and the edit guard that keeps a team's agents in their checkout.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -24,6 +24,9 @@ could run code as you. The app keeps it shut:
 - **No tokens** in the app's data or its logs.
 - **A chat's own name is data.** An agent writes it, and the app only shows
   it.
+- **A team's agents edit only in their checkout** (#300), while the
+  project's setting **Keep agents in their checkout** is on, as it is by
+  default: the edit guard ([[edit-guard]]).
 
 ## Where the code is
 
@@ -47,6 +50,8 @@ could run code as you. The app keeps it shut:
   issue's description, with `parseMarkdown` and `isWebLink`.
 - `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads a
   chat's own name.
+- `src/cli/guard.ts` and `src/cli/guard-decision.ts`: the edit guard
+  ([[edit-guard]]).
 
 ## How it works
 
@@ -109,9 +114,31 @@ trimmed, at most 60 characters, by the rules for a name from **Rename**
 ([[chat-names]]). It shows the name as text, and it never reaches a
 shell or `claude`.
 
+**Your working copies (#300).** A team's agents start in the base folder,
+next to your own working copies of the repos (decision 2), and their brief
+tells them where to work. While the project keeps agents in their checkout,
+the edit guard also refuses their Edit, Write and NotebookEdit outside the
+team's checkout, the temp folders and `~/.claude`, with a reason they read
+and never with a prompt, and the team's timeline shows each refusal. It
+guards against a slip, not against an agent that means to get out: shell
+commands, reads, and chats, talks and agents from the agent bar are not
+guarded. How it works is on [[edit-guard]].
+
 ## Decisions
 
 - No network port (decision 15). See [[decisions]].
+- 2026-12-21 (#300): a team's agents are kept in their checkout by the edit
+  guard, a project setting, **Keep agents in their checkout**, on by
+  default, also for a project saved before it. It refuses their Edit, Write
+  and NotebookEdit outside the team's checkout, the temp folders and
+  `~/.claude`, with the reason, never with a prompt, so the team does not
+  stop to wait for you. Until then only a sentence in the worker's brief
+  kept a worker that slipped out of your working copies. Decision 17 holds:
+  no permission mode is bypassed, and an allowed edit still goes through
+  yours. Ruled out: guarding shell commands with Claude Code's sandbox, a
+  new idea that needs a hand check of its own, since npm, git and gh write
+  caches and config in the home folder; guarding reads; and guarding chats,
+  talks and agents from the agent bar.
 
 ## Gotchas
 
