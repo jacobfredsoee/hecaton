@@ -1,6 +1,6 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type Dialog, type ElectronApplication, type Page } from '@playwright/test'
 import { launchApp } from './launch'
-import { openFakeTerminal, typeLine, writeToTerminal } from './pair-setup'
+import { openFakeTerminal, shownTerminal, typeLine, writeToTerminal } from './pair-setup'
 
 let app: ElectronApplication
 let page: Page
@@ -91,4 +91,58 @@ test('shows that a program ended and closes its tab', async () => {
   await expect(page.locator('[data-terminal-id]')).toHaveCount(1)
   await expect(terminal(0)).toBeVisible()
   await expect(terminal(0).locator('.xterm-rows')).toContainText('B:size=')
+})
+
+/** What `claude attach` turns on: mouse reports, also for every move, as SGR (#327). */
+const MOUSE_REPORTS_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h'
+
+/** A link as Claude Code prints it: the URL as its text, wrapped in OSC 8 with an id (#513). */
+function oscLink(url: string, id: string): string {
+  return `\x1b]8;id=${id};${url}\x07${url}\x1b]8;;\x07`
+}
+
+test('opens a link a program prints in the system browser, with mouse reports on', async () => {
+  const pullRequest = 'https://github.com/octo/repo/pull/1'
+  const file = 'file:///etc/hosts'
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    ;(globalThis as { opened?: string[] }).opened = opened
+    shell.openExternal = (async (url: string) => {
+      opened.push(url)
+    }) as typeof shell.openExternal
+  })
+  const dialogs: string[] = []
+  const recordDialog = (dialog: Dialog): void => {
+    dialogs.push(dialog.message())
+    void dialog.dismiss()
+  }
+  page.on('dialog', recordDialog)
+
+  await openFakeTerminal(page, 'C')
+  const view = shownTerminal(page)
+  await expect(view.locator('.xterm-rows')).toContainText('C:size=')
+  // The fake program prints what it reads after `C:got=`, so this turns its
+  // mouse reports on and prints both links, as Claude Code would.
+  await writeToTerminal(
+    view,
+    `${MOUSE_REPORTS_ON}${oscLink(file, 'f')} ${oscLink(pullRequest, 'p')}\r`
+  )
+  // The terminal also echoes the line as it was typed, so the printed one is the
+  // row that starts with `C:got=`.
+  const printed = view.locator('.xterm-rows > div', { hasText: 'C:got=' })
+  await expect(printed).toContainText(pullRequest)
+
+  // xterm's screen lies over the rows it draws and takes every click, so each
+  // click goes to the screen where the text is drawn, as yours would.
+  // A link that is not http or https is no link: a click on it opens nothing.
+  await printed.getByText(file, { exact: true }).click({ force: true })
+  await printed.getByText(pullRequest, { exact: true }).click({ force: true })
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual([pullRequest])
+  expect(dialogs).toEqual([])
+  // The click reached the program too, as a mouse report: the terminal echoes
+  // what the program is sent, and a press of the left button is `ESC [<0;`.
+  await expect(view.locator('.xterm-rows')).toContainText('^[[<0;')
+  page.off('dialog', recordDialog)
 })
