@@ -78,6 +78,8 @@ describe('ProjectStore', () => {
       autoMerge: false,
       mergeMethod: 'squash',
       firstPairUsesMainCheckout: false,
+      // A team's agents edit only inside the team's checkout (#300).
+      keepInCheckout: true,
       hiddenLabels: [],
       maxRounds: 3,
       roleModels: {},
@@ -277,6 +279,7 @@ describe('ProjectStore', () => {
     const { settings } = projects.project('old')
     expect(settings).toEqual({
       ...stored,
+      keepInCheckout: true,
       leadChoosesModels: false,
       rolesOn: {},
       roleSkills: {},
@@ -329,6 +332,7 @@ describe('ProjectStore', () => {
     expect(log).not.toHaveBeenCalled()
     expect(projects.project('old').settings).toEqual({
       ...stored,
+      keepInCheckout: true,
       leadChoosesModels: false,
       roleSkills: {},
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
@@ -357,6 +361,21 @@ describe('ProjectStore', () => {
     expect(log).not.toHaveBeenCalled()
     expect(projects.project('old').settings.leadChoosesModels).toBe(false)
     expect(projects.project('old').settings.roleModels).toEqual({ worker: 'opus' })
+    expect(readFileSync(file, 'utf8')).toBe(text)
+  })
+
+  it('loads a project saved before the guard with its agents kept in their checkout, without changing its file (#300)', async () => {
+    const text = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }]
+    })
+    writeFileSync(file, text)
+    const { projects, log } = store()
+    await projects.load()
+    expect(log).not.toHaveBeenCalled()
+    expect(projects.project('old').settings.keepInCheckout).toBe(true)
+    expect(projects.project('old').settings.maxRounds).toBe(4)
     expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
@@ -651,6 +670,7 @@ describe('ProjectStore', () => {
       autoMerge: false,
       mergeMethod: 'squash',
       firstPairUsesMainCheckout: false,
+      keepInCheckout: false,
       hiddenLabels: ['needs:jacob'],
       maxRounds: 3,
       roleModels: {},

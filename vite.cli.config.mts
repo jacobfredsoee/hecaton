@@ -7,7 +7,8 @@ import { defineConfig } from 'vite'
 // status command (src/cli/team-status.ts, out/cli/status.cjs, #210), the
 // status line command (src/cli/statusline.ts, out/cli/statusline.cjs) and
 // the command a chat names itself with (src/cli/chat-name.ts,
-// out/cli/chat-name.cjs, #144).
+// out/cli/chat-name.cjs, #144) and the guard that keeps a team's agents in
+// their checkout (src/cli/guard.ts, out/cli/guard.cjs, #300).
 // They run under plain node in development and under the Electron binary in
 // Node mode in a packaged app.
 export default defineConfig({
@@ -23,7 +24,8 @@ export default defineConfig({
         request: 'src/cli/request.ts',
         status: 'src/cli/team-status.ts',
         statusline: 'src/cli/statusline.ts',
-        'chat-name': 'src/cli/chat-name.ts'
+        'chat-name': 'src/cli/chat-name.ts',
+        guard: 'src/cli/guard.ts'
       },
       output: { format: 'cjs', entryFileNames: '[name].cjs' }
     }

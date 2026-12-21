@@ -917,6 +917,7 @@ describe('settings requests', () => {
     autoMerge: true,
     mergeMethod: 'rebase' as const,
     firstPairUsesMainCheckout: true,
+    keepInCheckout: false,
     hiddenLabels: ['needs:jacob', 'later'],
     maxRounds: 5,
     roleModels: { reviewer: 'opus' },
@@ -951,6 +952,16 @@ describe('settings requests', () => {
     expect(
       await request('projects.updateSettings', { id: 'app', settings: without })
     ).toMatchObject({ ok: true, value: { saved: true, settings: { leadChoosesModels: false } } })
+  })
+
+  it("saves settings sent without the guard's switch with agents kept in their checkout (#300)", async () => {
+    const { request } = setup()
+    await request('projects.add')
+    const without: Partial<typeof settings> = { ...settings }
+    delete without.keepInCheckout
+    expect(
+      await request('projects.updateSettings', { id: 'app', settings: without })
+    ).toMatchObject({ ok: true, value: { saved: true, settings: { keepInCheckout: true } } })
   })
 
   it('saves settings sent without auto queue with it off and the default labels left alone (#430)', async () => {

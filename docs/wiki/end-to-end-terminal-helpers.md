@@ -1,6 +1,6 @@
 ---
 title: End-to-end terminal helpers
-summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, and types `window.hecaton` with `HecatonApi`.
+summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
 updated: 2026-12-21
 ---
 
@@ -59,6 +59,16 @@ is in one place (#363).
   opens a terminal on `test/fakes/fake-tty.cjs A` with it, and a spec reads
   `A:size=` and `A:got=` from that terminal. `terminal`, `appearance`,
   `layout` and `scrollbar` open theirs this way.
+- **Making the fake tty print what a real program would.** It prints back
+  whatever line it reads, escape sequences too, so a spec writes them as one
+  line with `writeToTerminal`, as the link test of `terminal.spec.ts` writes
+  the switches that turn mouse reports on and two OSC 8 links
+  ([[terminal-links]]). The pty also echoes the line as it is typed, with
+  control characters drawn as `^[`, so the line shows twice: the printed one
+  is the row with `A:got=`, such as
+  `view.locator('.xterm-rows > div', { hasText: 'A:got=' })`. The echo also
+  shows what the program was sent, such as a mouse report for a click,
+  `^[[<0;`.
 - **Typing `window.hecaton` in a spec.** The e2e files are checked with
   `tsconfig.node.json`, whose `lib` is `ES2023` alone
   ([[measuring-the-window]]). It includes `src/preload/index.d.ts`, which
@@ -118,9 +128,19 @@ is in one place (#363).
   `writeToTerminal`. A spec whose terminal is `shownTerminal(page)` itself,
   as `view` in the chat tests of `scrollbar.spec.ts` is with two chats
   open, types into that terminal whatever else is open.
+- **A click on text in a terminal needs `{ force: true }`.** xterm's
+  `.xterm-screen` lies over the rows it draws and takes every click, so
+  Playwright's hit-target check never passes on a row's span, and a plain
+  `click()` waits until it times out. A forced click lands where the text is
+  drawn, on the screen element, as a person's click would, and that is where
+  xterm's link layer listens. The link test of `terminal.spec.ts` clicks so
+  (#513).
 
 ## Known debt
 
+- 2026-12-21 (#516): the link test of `e2e/terminal.spec.ts` removes its
+  dialog listener only when it passes. It is the spec's last test, so a
+  failure leaves nothing behind that matters.
 - 2026-12-17 (#425): `writeToTerminal` in `e2e/pair-setup.ts` ignores the
   `IpcResult` that `request` returns. A write the app refuses (`ok: false`,
   such as for an unknown id) passes, and the test fails later on an output

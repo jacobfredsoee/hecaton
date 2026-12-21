@@ -91,6 +91,26 @@ describe('describePair', () => {
     ])
   })
 
+  it("shows an edit the guard refused under its agent, and leaves the agent's badge as it was (#300)", () => {
+    const description = describePair({
+      now: NOW,
+      agents: agents({ 'reviewer-1': { session: null }, 'worker-1': { session: busy } }),
+      events: [
+        app('started'),
+        report('worker-1', 'implementing'),
+        app('edit-blocked', { agent: 'worker-1', path: '/code/app/src/main.ts' })
+      ],
+      maxRounds: 3
+    })
+    expect(description.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'Team started'],
+      ['worker-1', 'started working'],
+      ['worker-1', 'Blocked an edit outside the checkout: /code/app/src/main.ts']
+    ])
+    expect(description.phase).toBe('implementing')
+    expect(description.agents.map((agent) => agent.label)).toEqual(['working', 'not started'])
+  })
+
   it('follows a pull request through review, changes and approval', () => {
     const events = [
       report('worker-1', 'implementing'),

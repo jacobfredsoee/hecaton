@@ -21,6 +21,9 @@ type Run = (command: string, args: readonly string[], options?: RunOptions) => P
 
 const SESSION_ID = /^[0-9a-f]{8}$/
 
+/** The tools that edit files, which the guard runs before (#300): a hook's matcher. */
+export const EDIT_TOOLS = 'Edit|Write|NotebookEdit'
+
 export interface ClaudeRunnerOptions {
   /** The status line command every session gets, through --settings (#28). */
   statusLine?: string
@@ -93,7 +96,17 @@ export class ClaudeBackgroundRunner implements SessionRunner {
  * Throws a SessionStartError for an option that is not what it says.
  */
 export function startArgs(
-  { name, kickoff, briefFile, skillsDir, allowedTools, model, effort, resume }: StartOptions,
+  {
+    name,
+    kickoff,
+    briefFile,
+    skillsDir,
+    allowedTools,
+    editGuard,
+    model,
+    effort,
+    resume
+  }: StartOptions,
   statusLine?: string
 ): string[] {
   if (!name.startsWith(SESSION_PREFIX)) {
@@ -125,10 +138,20 @@ export function startArgs(
   if (effort) args.push('--effort', effort)
   if (resume) args.push('--resume', resume)
   // Given on the command line only: your own settings files are not touched.
-  if (statusLine) {
-    const settings = { statusLine: { type: 'command', command: statusLine } }
-    args.push('--settings', JSON.stringify(settings))
+  // The guard is a PreToolUse hook (#300): Claude Code runs it before each
+  // edit, and its refusal is never a permission prompt (see
+  // docs/wiki/claude-code-permissions.md).
+  const settings = {
+    ...(statusLine ? { statusLine: { type: 'command', command: statusLine } } : {}),
+    ...(editGuard
+      ? {
+          hooks: {
+            PreToolUse: [{ matcher: EDIT_TOOLS, hooks: [{ type: 'command', command: editGuard }] }]
+          }
+        }
+      : {})
   }
+  if (Object.keys(settings).length > 0) args.push('--settings', JSON.stringify(settings))
   if (kickoff) args.push(kickoff)
   // --allowed-tools takes a list and would swallow a prompt after it, so it
   // comes last (see docs/wiki/claude-code-permissions.md).

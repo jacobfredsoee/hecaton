@@ -46,6 +46,13 @@ export interface StartOptions {
    * docs/wiki/claude-code-permissions.md).
    */
   allowedTools?: string[]
+  /**
+   * The guard's command line (#300): Claude Code runs it before each Edit,
+   * Write and NotebookEdit, as a PreToolUse hook in the settings the session
+   * starts with, and an edit outside the team's checkout is refused. Given to
+   * a team's agent when its project keeps agents in their checkout.
+   */
+  editGuard?: string
   /** The model, as --model: an alias or a full name. Left out for your Claude Code default (#39). */
   model?: string
   /** The effort, as --effort. Left out for your Claude Code default (#103). */

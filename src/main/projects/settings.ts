@@ -174,6 +174,7 @@ export function checkSettings(
       autoMerge: input.autoMerge,
       mergeMethod: input.mergeMethod,
       firstPairUsesMainCheckout: input.firstPairUsesMainCheckout,
+      keepInCheckout: input.keepInCheckout,
       ...(account && tokenFile ? { reviewAccount: account, reviewTokenFile: tokenFile } : {}),
       hiddenLabels: labels,
       maxRounds: input.maxRounds,

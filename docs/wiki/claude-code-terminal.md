@@ -1,6 +1,6 @@
 ---
 title: Claude Code in a terminal
-summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.
+summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, its OSC 8 links and a click on one, Shift+Enter, `/theme` and the colour queries.
 updated: 2026-12-21
 ---
 
@@ -13,7 +13,8 @@ running `claude attach <id>` for a background session, or the interactive
 by hand about Claude Code in those terminals. The terminals' light theme,
 and what to do about Claude Code's own colours in light mode, are on
 [[colours-and-themes]]. How the terminal pane works, and what the app does
-about Shift+Enter, is on [[terminal-pane]].
+about Shift+Enter, is on [[terminal-pane]], and how a click on a link opens
+on [[terminal-links]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -23,7 +24,7 @@ are listed there.
 - `src/renderer/src/terminals/`: the terminals in the window. `keys.ts` says
   what a key sends where it differs from xterm: `terminalKeyAction`, and
   `NEW_LINE`, ESC and a carriage return, for Shift+Enter. `registry.ts` keeps
-  the terminals and applies it.
+  the terminals and applies it, and opens a link with `openLink`.
 - `src/renderer/src/theme/terminal.ts`: the terminals' colours,
   `DARK_TERMINAL_THEME` and `LIGHT_TERMINAL_THEME`. Their background and text
   are the window's own.
@@ -61,6 +62,24 @@ stopped and removed:
 
 So the terminal pane's scrollbar only matters for output outside the alternate
 screen ([[hidden-terminals]]).
+
+**Links in `claude attach`**, with a `hecaton-probe-links` session attached in
+a pseudo-terminal of 160 x 40 with `TERM=xterm-256color`, with and without
+`TERM_PROGRAM=iTerm.app`, and a `hecaton-probe-513` session attached in a
+development terminal of the app run from the source folder with its own
+`--user-data-dir` and `shell.openExternal` stubbed. Each was then stopped and
+removed.
+
+- Claude Code prints every link in a reply as an OSC 8 link ([[glossary]]),
+  a Markdown link and a bare URL alike: `ESC ]8;id=…;<url> BEL`, then the
+  link's text, then `ESC ]8;; BEL`. The URLs in the echoed prompt are not
+  links. (2.1.352, 2026-12-21, #513)
+- A click on such a link in the app's terminal opens it once
+  ([[terminal-links]]), and also reaches Claude Code as a mouse report, since
+  mouse reports are on. Claude Code does nothing with it: a link to a
+  throwaway server on 127.0.0.1 got no request in the 10 seconds after the
+  click, so Claude Code did not open it a second time, by `open` or any other
+  way, and its screen did not change. (2.1.352, 2026-12-21, #513)
 
 **Typing into a background session**
 

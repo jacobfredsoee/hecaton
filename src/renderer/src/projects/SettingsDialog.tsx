@@ -27,6 +27,8 @@ interface Form {
   autoMerge: boolean
   mergeMethod: MergeMethod
   firstPairUsesMainCheckout: boolean
+  /** Whether a team's agents may edit only inside its checkout (#300). */
+  keepInCheckout: boolean
   reviewAccount: string
   reviewTokenFile: string
   hiddenLabels: string
@@ -78,6 +80,10 @@ const GATES: readonly { key: keyof GateSwitches; label: string; off: string }[] 
 const WIKI_FOLDER_HELP =
   'Where each repo keeps its wiki. The librarian writes here, and every agent reads it.'
 
+/** Under Keep agents in their checkout (#300). */
+const KEEP_IN_CHECKOUT_HELP =
+  "A team's agents may edit files only inside the team's checkout. Shell commands are not checked."
+
 /** Under Auto queue (#430). */
 const AUTO_QUEUE_HELP =
   'Queues every open issue a team can take, also new ones, each time the issue list is fetched. Off leaves the queue as it is.'
@@ -96,6 +102,7 @@ function toForm(settings: ProjectSettings): Form {
     autoMerge: settings.autoMerge,
     mergeMethod: settings.mergeMethod,
     firstPairUsesMainCheckout: settings.firstPairUsesMainCheckout,
+    keepInCheckout: settings.keepInCheckout,
     reviewAccount: settings.reviewAccount ?? '',
     reviewTokenFile: settings.reviewTokenFile ?? '',
     hiddenLabels: settings.hiddenLabels.join(', '),
@@ -134,6 +141,7 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     autoMerge: form.autoMerge,
     mergeMethod: form.mergeMethod,
     firstPairUsesMainCheckout: form.firstPairUsesMainCheckout,
+    keepInCheckout: form.keepInCheckout,
     reviewAccount: form.reviewAccount.trim() || undefined,
     reviewTokenFile: form.reviewTokenFile.trim() || undefined,
     hiddenLabels: commaList(form.hiddenLabels),
@@ -327,6 +335,23 @@ export function SettingsDialog({
                 checked={form.firstPairUsesMainCheckout}
                 onChange={(event) => update('firstPairUsesMainCheckout', event.target.checked)}
               />
+            )}
+            {field(
+              'keepInCheckout',
+              'Keep agents in their checkout',
+              <>
+                <input
+                  id="setting-keepInCheckout"
+                  type="checkbox"
+                  role="switch"
+                  checked={form.keepInCheckout}
+                  aria-describedby="setting-keepInCheckout-note"
+                  onChange={(event) => update('keepInCheckout', event.target.checked)}
+                />
+                <p className="settings-field-note" id="setting-keepInCheckout-note">
+                  {KEEP_IN_CHECKOUT_HELP}
+                </p>
+              </>
             )}
             {field(
               'reviewAccount',

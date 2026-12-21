@@ -139,8 +139,8 @@ typed contract.
   effect, since they follow the selected project only. `useOneAtATime.ts`
   beside it is the guard against a double click ([[window]]).
 - `src/cli/`: the programs agents and sessions run: the report, request,
-  status and chat-name commands, and the status line command. See
-  [[agent-commands]].
+  status and chat-name commands, the edit guard ([[edit-guard]]), and the
+  status line command. See [[agent-commands]].
 - `eslint.config.mjs`: only `src/main/platform/` may import `child_process`,
   `node:child_process` or `node-pty`. `test/lint-rules.test.ts` checks the
   rule.

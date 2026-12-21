@@ -105,6 +105,12 @@ So the app lists with `--all` ([[sessions]]).
   (2.1.332, 2026-12-11, #1 and #7) Not checked yet: how much it prints, and
   how a line redrawn in place looks, which `logsText` turns into one line per
   carriage return (#305).
+- What a session did, each tool call and its result, is in its transcript,
+  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
+  session's `cwd` with each `/` and `.` as `-`, and `<sessionId>` the UUID
+  `claude agents --json --all` lists. A hand check reads it to see what a
+  tool was answered, which `claude logs` does not show whole. (2.1.352,
+  2026-12-21, #300)
 - `claude attach <id>` on a stopped session resumes it, with its conversation.
   It keeps running after the attaching process ends. (2.1.332, 2026-12-11, #7)
 
