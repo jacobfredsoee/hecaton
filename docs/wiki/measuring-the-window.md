@@ -1,7 +1,7 @@
 ---
 title: Measuring the window in tests
-summary: Why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and no DOM types.
-updated: 2026-12-20
+summary: Why an end-to-end test must not depend on the window's size, and how a test measures the window with `boxOf` and `within` and no DOM types.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -15,8 +15,9 @@ true on any screen.
 ## Where the code is
 
 - `e2e/pair-setup.ts`: the measuring helpers the specs share: `boxOf`,
-  `textEdges`, `textOverflow` and `fieldShape`. A spec imports them instead
-  of writing its own copy (#314).
+  `textEdges`, `textOverflow`, `fieldShape` and `within`, and the `Box` type
+  that `boxOf` returns and `within` takes. A spec imports them instead of
+  writing its own copy (#314, #493).
 - `e2e/colours.ts`: the window's colours as tests read them, with a local
   `StyleWindow` for `getComputedStyle`.
 - `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
@@ -58,6 +59,15 @@ the row's gap as the space between the issue's number and its title.
   `boxOf`, `width` in `layout.spec.ts`, `box` in `agents-scroll.spec.ts`,
   `span` in `clarify.spec.ts` and the check in `fieldShape`), which changed
   together; and keeping them as thin wrappers over `boxOf`.
+
+- 2026-12-21 (#493): one `within(box, room)` in `e2e/pair-setup.ts` says
+  whether a box lies wholly inside another from left to right, give or take
+  half a pixel. It takes two boxes and has no option or mode. `inside` in
+  `e2e/pairs.spec.ts` keeps its `false` for no box and calls it otherwise;
+  `inView` in `e2e/agent-bar.spec.ts` narrows the room to the window's right
+  end (`{ ...room, width: right - room.x }`) and calls it. Ruled out: a
+  parameter of `within` for the window's edge; and the three copies it
+  replaced, one of which allowed no half pixel.
 
 ## Gotchas
 
@@ -109,10 +119,14 @@ the row's gap as the space between the issue's number and its title.
 - 2026-12-15 (#316): `interface Box` in `e2e/scrollbar.spec.ts`, which
   `scrollbar()` returns, repeats the shape of what `boxOf` returns. Two
   copies are fine.
-- 2026-12-20 (#485): `within` in `e2e/project-tabs.spec.ts` is the third
-  check that one box lies inside another from left to right, after `inside`
-  in `e2e/pairs.spec.ts` and `inView` in `e2e/agent-bar.spec.ts`. Filed as
-  #493 (`tech-debt`).
+- 2026-12-21 (#493): `e2e/pairs.spec.ts` reads two boxes itself and checks
+  only that Stop's right edge is inside the pane, with no half pixel.
+  `inside(stop, pane)` would say it. One-sided and older, so let go.
+- 2026-12-21 (#493): in the import list of `e2e/agent-bar.spec.ts`, `within`
+  sits between `textEdges` and `textOverflow`, out of alphabetical order.
+- 2026-12-21 (#493): `Box` is exported from `e2e/pair-setup.ts`, and
+  `e2e/scrollbar.spec.ts` still declares its own `interface Box` of the same
+  shape (see #316 above). Two copies are fine.
 - 2026-12-20 (#485): two copies each, which are fine, between
   `e2e/project-tabs.spec.ts` and `e2e/agent-bar.spec.ts`: setting the window
   to its minimum size, reading `innerWidth` (`windowWidth` in the first,
