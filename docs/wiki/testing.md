@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, where the tests are, and how to tell a red main, or a Mac that slept, from your own failure.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -135,7 +135,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   An end-to-end test can pass on `main` on one screen and fail on another
   ([[measuring-the-window]]), so say which display the run
   used, such as an external 1920 x 1080 monitor, and do not take a pass on
-  your screen as proof that `main` is green.
+  your screen as proof that `main` is green. A Mac under load fails tests that
+  pass on `main` when it is quiet: look at the load average (`uptime`) and
+  run the test again with `--repeat-each 3` before you trust a failure, and
+  above all before you bisect, since a bisect under load blamed an unrelated
+  commit (#493). `e2e/scrollbar.spec.ts:86` is one that fails this way
+  (#500).
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your

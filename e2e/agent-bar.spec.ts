@@ -23,6 +23,7 @@ import {
   saveSettings,
   terminalText,
   textEdges,
+  within,
   textOverflow,
   typeLine
 } from './pair-setup'
@@ -681,7 +682,7 @@ test('fits six icons at the smallest width, and scrolls more sideways with the t
         room.x + room.width,
         await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth)
       )
-      return box.x >= room.x && box.x + box.width <= right
+      return within(box, { ...room, width: right - room.x })
     }
     const overflow = () => icons.evaluate((element) => element.scrollWidth - element.clientWidth)
 

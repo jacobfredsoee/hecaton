@@ -208,16 +208,25 @@ export async function textEdges(locator: Locator): Promise<{ left: number; right
   })
 }
 
+/** A box drawn in the window. */
+export type Box = { x: number; y: number; width: number; height: number }
+
 /**
  * Where an element is drawn in the window, as Playwright's box, or throws
  * when it is not on screen.
  */
-export async function boxOf(
-  locator: Locator
-): Promise<{ x: number; y: number; width: number; height: number }> {
+export async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox()
   if (!box) throw new Error('Not on screen')
   return box
+}
+
+/**
+ * Whether a box lies wholly inside another from left to right, give or take
+ * half a pixel for sub-pixel layout.
+ */
+export function within(box: Box, room: Box): boolean {
+  return box.x >= room.x - 0.5 && box.x + box.width <= room.x + room.width + 0.5
 }
 
 /**

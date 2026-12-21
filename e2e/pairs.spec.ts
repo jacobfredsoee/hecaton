@@ -16,7 +16,8 @@ import {
   saveSettings,
   setup,
   teamBlock,
-  terminalText
+  terminalText,
+  within
 } from './pair-setup'
 
 /** The pairs waiting their turn, in the agents pane (#100). */
@@ -274,12 +275,7 @@ function lineCount(locator: Locator): Promise<number> {
 /** Whether a box lies inside another, left to right. */
 async function inside(inner: Locator, outer: Locator): Promise<boolean> {
   const [box, room] = await Promise.all([inner.boundingBox(), outer.boundingBox()])
-  return (
-    box !== null &&
-    room !== null &&
-    box.x >= room.x - 0.5 &&
-    box.x + box.width <= room.x + room.width + 0.5
-  )
+  return box !== null && room !== null && within(box, room)
 }
 
 test("starts each agent's row with its small emblem, and keeps the row in the pane at its smallest width (#200)", async () => {

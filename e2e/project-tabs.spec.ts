@@ -10,7 +10,7 @@ import type { HecatonApi } from '../src/shared/ipc'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { chooseInMenu, computedColour, variable } from './colours'
 import { launchApp } from './launch'
-import { addProject, agentBar, boxOf, textEdges } from './pair-setup'
+import { addProject, agentBar, boxOf, textEdges, within } from './pair-setup'
 
 const NAMES = ['memini', 'finansberegner', 'website'] as const
 
@@ -219,13 +219,6 @@ test('shows a background under the pointer, hides the lines next to it, and give
     base.cleanup()
   }
 })
-
-type Box = Awaited<ReturnType<typeof boxOf>>
-
-/** Whether a box lies wholly inside another from left to right, give or take half a pixel. */
-function within(box: Box, room: Box): boolean {
-  return box.x >= room.x - 0.5 && box.x + box.width <= room.x + room.width + 0.5
-}
 
 /** The window's width, as the page lays it out. */
 function windowWidth(page: Page): Promise<number> {
