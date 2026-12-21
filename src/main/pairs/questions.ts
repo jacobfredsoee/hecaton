@@ -57,8 +57,11 @@ export interface QuestionsInput {
   waitMs?: number
 }
 
-/** A question, with what decideTeam needs besides what is shown. */
-export interface QuestionEntry extends TeamQuestion {
+/**
+ * A question, with what decideTeam needs besides what is shown. Whether it
+ * holds the team is describePair's to say (#507).
+ */
+export interface QuestionEntry extends Omit<TeamQuestion, 'holds'> {
   /** The report that asked it, as `<agent> needs-you <time>`: the source of the lead's line. */
   source: string
   /** When the lead sent it to planning: the time of the app's answer to that request. Else null. */

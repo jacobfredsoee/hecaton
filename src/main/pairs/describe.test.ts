@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEvent, appEvent, askedLibrarian } from '../../../test/helpers/events'
+import { agentEvent, appEvent, askedLibrarian, ledApproval } from '../../../test/helpers/events'
 import type { Gate, GateName } from '../../shared/pairs'
 import { requestSource } from '../../shared/events'
 import type { RejectReason, TeamEvent } from '../events/log'
@@ -1276,6 +1276,106 @@ describe('describePair: a team led by a taskmaster (#211)', () => {
     const after = describeLed([lead(), ...notYet()], events)
     expect(after.questions.filter((asked) => asked.open)).toEqual([])
     expect(labelOf(after, 'taskmaster-1')).toBe('idle')
+  })
+
+  // #507: you may settle the lead's own question elsewhere, such as in another
+  // agent's terminal, and leave it no request to close it with.
+  describe('its own question past the before step (#507)', () => {
+    const OWN = 'Please type into reviewer-1 to review the new head.'
+    const own = () => report('taskmaster-1', 'needs-you', { question: OWN })
+    /** The lead asked its own question once the team was approved. */
+    const asked = () => [...ledApproval(at()), own()]
+    const checks = (open: boolean): Gate =>
+      open
+        ? { name: 'checks', label: 'Checks', open, reason: 'Open.' }
+        : { name: 'checks', label: 'Checks', open, reason: 'Running.', waitingFor: ['checks'] }
+    const describeMerge = (events: TeamEvent[], change: Partial<DescribeMerge> = {}) =>
+      describePair({
+        now: NOW,
+        agents: [lead(), ...agents()],
+        events,
+        maxRounds: 3,
+        merge: {
+          gates: [
+            { name: 'approved', label: 'Approved', open: true, reason: 'Open.' },
+            checks(true)
+          ],
+          autoMerge: true,
+          held: false,
+          merging: false,
+          merged: false,
+          ...change
+        }
+      })
+
+    it('holds nothing: the team reads as approved, the lead still needs you with its question', () => {
+      clock = 0
+      const events = asked()
+      const merging = describeMerge(events)
+      expect(merging.phase).toBe('merging')
+      expect(merging.label).toBe('merging')
+      expect(labelOf(merging, 'worker-1')).toBe('merging')
+      expect(labelOf(merging, 'reviewer-1')).toBe('merging')
+      expect(merging.agents[0]?.state).toEqual({ kind: 'needs-you', question: OWN })
+      expect(merging.questions).toEqual([withYou('taskmaster-1', OWN)])
+      expect(merging.questions[0]?.holds).toBe(false)
+
+      expect(labelOf(describeMerge(events, { autoMerge: false }), 'worker-1')).toBe(
+        'ready to merge'
+      )
+      const running = describeMerge(events, {
+        gates: [{ name: 'approved', label: 'Approved', open: true, reason: 'Open.' }, checks(false)]
+      })
+      expect(running.phase).toBe('approved')
+      expect(labelOf(running, 'reviewer-1')).toBe('approved, waiting for checks')
+      expect(labelOf(running, 'taskmaster-1')).toBe('needs you')
+
+      // A request of its own still closes it.
+      events.push(report('taskmaster-1', 'request', { request: 'skip-step', step: 'after' }))
+      const closed = describeMerge(events)
+      expect(closed.questions.filter((question) => question.open)).toEqual([])
+      expect(labelOf(closed, 'taskmaster-1')).toBe('idle')
+    })
+
+    it('holds the team as today until the before step is settled, then stops holding it', () => {
+      clock = 0
+      const deciding = describeLed([lead(), ...notYet()], [app('started'), own()])
+      expect(deciding.phase).toBe('needs you')
+      expect(deciding.questions[0]).toMatchObject({ open: true, holds: true })
+
+      // Asked while the planner it brought in plans: it holds until the planner has planned.
+      const events = [
+        app('started'),
+        report('taskmaster-1', 'request', { request: 'start-step', step: 'before' }),
+        done('before', 'started'),
+        report('planner-1', 'planning'),
+        own()
+      ]
+      const planning = describeLed([lead(), ...notYet(), planner], events)
+      expect(planning.phase).toBe('needs you')
+      expect(planning.questions[0]).toMatchObject({ open: true, holds: true })
+      events.push(report('planner-1', 'planned'))
+      const settled = describeLed([lead(), ...notYet(), { ...planner, session: idle }], events)
+      expect(settled.phase).toBe('implementing')
+      expect(labelOf(settled, 'taskmaster-1')).toBe('needs you')
+      expect(settled.questions[0]).toMatchObject({ open: true, state: 'with-you', holds: false })
+    })
+
+    it('still holds the team for a question it passed on to you', () => {
+      clock = 0
+      const events = [
+        ...ledApproval(at()),
+        report('worker-1', 'needs-you', { question: 'Squash or not?' }),
+        report('taskmaster-1', 'needs-you', { question: 'Only the owner knows.' })
+      ]
+      const d = describeMerge(events)
+      expect(d.phase).toBe('needs you')
+      expect(labelOf(d, 'worker-1')).toBe('needs you')
+      expect(labelOf(d, 'taskmaster-1')).toBe('passed to you')
+      expect(d.questions).toMatchObject([
+        { agent: 'worker-1', open: true, state: 'passed-on', holds: true }
+      ])
+    })
   })
 
   it('shows a failed or gone lead, and holds the team for it only until the before step is settled', () => {

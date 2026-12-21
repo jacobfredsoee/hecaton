@@ -19,7 +19,8 @@
 // agent that asked, also while a librarian the lead asked works on it (#220),
 // and needs you only once it comes to you; the lead that passes it on says
 // "passed to you". Every question is listed with where it stands, and an open
-// one holds auto-merge back wherever it is.
+// one holds auto-merge back wherever it is, but the lead's own once the before
+// step is settled (#507): it needs you on the lead's badge, and holds nothing.
 
 import {
   joinAnd,
@@ -276,9 +277,27 @@ export function describePair({
 
   // A led team past its before step never waits for its lead (#211, decision
   // 25): a lead that failed or whose session is gone shows on its badge, and
-  // the team goes on to its merge.
-  const holding = described.filter((agent) => !leads.has(agent.id) || before !== 'settled')
-  const needsYou = described.some((agent) => agent.standing?.kind === 'needs-you')
+  // the team goes on to its merge. So does a lead that asked you its own
+  // question (#507): you may have settled it elsewhere, with no request of the
+  // lead left to close it. A question it passed on is its asker's, and holds.
+  const holds = (agentId: string): boolean => !leads.has(agentId) || before !== 'settled'
+  const holding = described.filter((agent) => holds(agent.id))
+  const needsYou = holding.some((agent) => agent.standing?.kind === 'needs-you')
+  const questions = asked.questions
+    .map(({ agent, role, time, text, open, state, label, lead, note, lookedUp }): TeamQuestion => ({
+      agent,
+      role,
+      time,
+      text,
+      open,
+      holds: open && holds(agent),
+      state,
+      label,
+      lead,
+      note,
+      ...(lookedUp ? { lookedUp } : {})
+    }))
+    .reverse()
 
   // At the round limit, a planning round runs, or begins, with a role at
   // before on (#207); otherwise the team is at the limit and needs you. A
@@ -307,9 +326,12 @@ export function describePair({
 
   // Approved, or with no review step past its pull request: the badges say
   // where the pair stands, not that each agent waits for the other (#89,
-  // #198). A new push or a change request ends an approval. An open question
-  // holds auto-merge back, wherever it is (#213).
-  const held = merge && { ...merge, held: merge.held || openQuestions.size > 0 }
+  // #198). A new push or a change request ends an approval. A question that
+  // holds the team holds auto-merge back too, wherever it is (#213, #507).
+  const held = merge && {
+    ...merge,
+    held: merge.held || questions.some((question) => question.holds)
+  }
   const stage =
     phase === 'approved'
       ? mergeStage(held, 'approved')
@@ -341,22 +363,7 @@ export function describePair({
     phase,
     label: stage ? stateLabel(stage) : phase,
     agents: described.map(({ id, role, state, label }) => ({ id, role, state, label })),
-    questions: asked.questions
-      .map(
-        ({ agent, role, time, text, open, state, label, lead, note, lookedUp }): TeamQuestion => ({
-          agent,
-          role,
-          time,
-          text,
-          open,
-          state,
-          label,
-          lead,
-          note,
-          ...(lookedUp ? { lookedUp } : {})
-        })
-      )
-      .reverse(),
+    questions,
     pullRequest,
     // A team with no review step has no rounds (#198).
     round: review
