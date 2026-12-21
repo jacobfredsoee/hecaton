@@ -2,10 +2,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pairDescription, pairView, teamQuestion } from '../../../test/helpers/agents'
+import { agentEvent, ledApproval } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
 import type { PairAgentsView } from '../../shared/agents'
 import type { MergeView, PairStatus, TeamQuestion } from '../../shared/pairs'
-import { parseTeamStatus } from '../../shared/team-status'
+import { formatTeamStatus, parseTeamStatus } from '../../shared/team-status'
+import { describePair, type DescribeAgent } from './describe'
 import {
   STATUS_REWRITE_MS,
   statusWriteDue,
@@ -186,6 +188,42 @@ describe('teamStatus (#210)', () => {
       stuck: { label: 'Checks', reason: 'A check failed.', since: 1000 },
       hold: { label: 'After step', reason: 'Waiting for the librarian.' }
     })
+  })
+
+  it("says a led team past its before step is approved with only its lead's own question open, and lists it as with you (#507)", () => {
+    const idle = { status: 'idle', waitingFor: null }
+    const team: DescribeAgent[] = [
+      { id: 'taskmaster-1', role: 'taskmaster', step: 'lead', startedAt: 0, session: idle },
+      { id: 'worker-1', role: 'worker', step: 'build', startedAt: 0, session: idle },
+      { id: 'reviewer-1', role: 'reviewer', step: 'review', startedAt: 0, session: idle }
+    ]
+    const open: MergeView = {
+      ...MERGE,
+      gates: (MERGE.gates ?? []).map((gate) => ({ ...gate, open: true, reason: 'Open.' }))
+    }
+    const description = describePair({
+      now: Date.UTC(2026, 11, 21, 13, 37),
+      agents: team,
+      events: [
+        ...ledApproval('2026-12-21T13:26:29.000Z'),
+        agentEvent('2026-12-21T13:30:04.000Z', 'taskmaster-1', 'needs-you', {
+          question: 'Please type into reviewer-1.'
+        })
+      ],
+      maxRounds: 3,
+      merge: { gates: open.gates, autoMerge: true, held: false, merging: false, merged: false }
+    })
+    const status = teamStatus({
+      view: view({ description, merge: open }),
+      steps: { ...STEPS, 'taskmaster-1': 'lead' }
+    })
+    expect(status.team.standing).toBe('merging')
+    expect(status.questions).toEqual([
+      { agent: 'taskmaster-1', text: 'Please type into reviewer-1.', state: 'with you' }
+    ])
+    const text = formatTeamStatus({ ...status, writtenAt: 0 }, { now: 0, all: false })
+    expect(text.split('\n')[1]).toBe('Team pair-1: running. Merging, round 1 of 3.')
+    expect(text).toContain('taskmaster-1 asks (with you): Please type into reviewer-1.')
   })
 
   it('says a done team is done, as the strip does, and an agent of a role that is gone has no step', () => {

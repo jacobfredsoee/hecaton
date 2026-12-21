@@ -262,8 +262,14 @@ export interface TeamQuestion {
   /** When it asked: the time of its `needs-you` report, which names the question. */
   time: string
   text: string
-  /** Until the agent that asked reports again. An open question holds auto-merge back. */
+  /** Until the agent that asked reports again. */
   open: boolean
+  /**
+   * Whether it holds the team back: its phase, and auto-merge. Every open
+   * question does, but the lead's own not once the before step is settled
+   * (#507), as a failed lead does not (#211): it is still with you.
+   */
+  holds: boolean
   state: QuestionState
   /** Where it stands as the Questions list says it: `with the taskmaster`, `passed to you`. */
   label: string

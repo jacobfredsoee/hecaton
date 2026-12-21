@@ -3543,6 +3543,22 @@ describe('PairService: requests (#208)', () => {
     expect(typed).toEqual([])
   })
 
+  it('merges by auto-merge past the before step with only its own question open (#507)', async () => {
+    settings.autoMerge = true
+    await led()
+    await ask('skip-step', 'before')
+    await service.reconcile('p')
+    openPullRequest((await record())?.branch ?? '')
+    greenChecks()
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
+    await report('taskmaster-1', 'needs-you', { question: 'Please type into reviewer-1.' })
+    await service.reconcile('p')
+    expect(forge.merged).toEqual([{ pr: 'o/app#12', method: 'squash', headSha: 'aaa1111' }])
+    expect((await record())?.status).toBe('merged')
+  })
+
   it('writes each refusal with its reason, once', async () => {
     await led()
     settings.rolesOn = { ...WORKER_AND_REVIEWER }

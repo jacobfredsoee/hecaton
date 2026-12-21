@@ -46,3 +46,26 @@ export function askedLibrarian(
     })
   ]
 }
+
+/**
+ * A led team's log as far as its approval (#507): `taskmaster-1` skipped the before step,
+ * `worker-1` opened PR #12 and was handed the verdict, and `reviewer-1` approved it on
+ * `aaa1111`. Every line carries `time`, so a line a test adds after them keeps its place.
+ */
+export function ledApproval(time: string): TeamEvent[] {
+  const skip = agentEvent(time, 'taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+  return [
+    skip,
+    appEvent(time, 'request-done', {
+      request: requestSource(skip.line),
+      step: 'before',
+      outcome: 'skipped',
+      text: 'skipped the before step.'
+    }),
+    agentEvent(time, 'worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+    agentEvent(time, 'worker-1', 'waiting'),
+    agentEvent(time, 'reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' }),
+    agentEvent(time, 'reviewer-1', 'waiting'),
+    appEvent(time, 'handoff-delivered', { source: 'reviewer-1 verdict x', to: 'worker-1' })
+  ]
+}

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { pairDescription, teamQuestion } from '../../../test/helpers/agents'
+import { agentEvent, ledApproval } from '../../../test/helpers/events'
 import type { Gate, PairDescription } from '../../shared/pairs'
 import { decideAutoMerge, type AutoMergeState } from './automerge'
+import { describePair, type DescribeAgent } from './describe'
 
 const open = (name: Gate['name'], label: string): Gate => ({
   name,
@@ -58,6 +60,7 @@ describe('decideAutoMerge', () => {
           time: '2026-12-15T10:00:00.000Z',
           text: 'Squash or not?',
           open,
+          holds: open,
           state: open ? 'with-lead' : 'closed',
           label: open ? 'with the taskmaster' : 'closed'
         })
@@ -68,6 +71,39 @@ describe('decideAutoMerge', () => {
       reason: 'An agent has an open question.'
     })
     expect(decideAutoMerge(state({ description: asked(false) }))).toEqual({ merge: true })
+  })
+
+  it("merges a led team past its before step whose only open question is its lead's own, but not one it passed on (#507)", () => {
+    const idle = { status: 'idle', waitingFor: null }
+    const team: DescribeAgent[] = [
+      { id: 'taskmaster-1', role: 'taskmaster', step: 'lead', startedAt: 0, session: idle },
+      { id: 'worker-1', role: 'worker', step: 'build', startedAt: 0, session: idle },
+      { id: 'reviewer-1', role: 'reviewer', step: 'review', startedAt: 0, session: idle }
+    ]
+    const ask = (agent: string, question: string) =>
+      agentEvent('2026-12-21T13:30:04.000Z', agent, 'needs-you', { question })
+    // As the reconciler describes it: with auto-merge on and every gate open.
+    const described = (...asked: ReturnType<typeof ask>[]): PairDescription =>
+      describePair({
+        now: Date.UTC(2026, 11, 21, 13, 37),
+        agents: team,
+        events: [...ledApproval('2026-12-21T13:26:29.000Z'), ...asked],
+        maxRounds: 3,
+        merge: { gates, autoMerge: true, held: false, merging: false, merged: false }
+      })
+
+    const own = described(ask('taskmaster-1', 'Please type into reviewer-1.'))
+    expect(own.label).toBe('merging')
+    expect(decideAutoMerge(state({ description: own }))).toEqual({ merge: true })
+
+    const passedOn = described(
+      ask('worker-1', 'Squash or not?'),
+      ask('taskmaster-1', 'Only the owner knows.')
+    )
+    expect(decideAutoMerge(state({ description: passedOn }))).toEqual({
+      merge: false,
+      reason: 'An agent needs you.'
+    })
   })
 
   it('does not merge while the merge waits for the after step (#217)', () => {

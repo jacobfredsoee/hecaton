@@ -1,7 +1,7 @@
 ---
 title: Badges
 summary: What a team agent's badge and the strip's words next to the issue number say, and why: the session first and the last report second, the words once approved, in a team with no review step, while the after step holds the merge, the taskmaster's own badge, and an agent whose question went to the taskmaster.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -36,9 +36,10 @@ merge instead of that each agent waits for the other (#89, #198).
 - The window: the `.agent-badge` in `AgentsPane.tsx`, and the words next to
   the issue number in `PairStrip.tsx`.
 - Tests: `src/main/pairs/describe.test.ts`, with a block for each of #89,
-  #198, #217, #211, #213 and #220, and `gates.test.ts` and `hold.test.ts`;
-  end to end, `approved.spec.ts`, `worker-only.spec.ts`, `strip.spec.ts`,
-  `taskmaster.spec.ts`, `questions.spec.ts` and `recover.spec.ts`.
+  #198, #217, #211 (with #507 inside it), #213 and #220, and
+  `gates.test.ts` and `hold.test.ts`; end to end, `approved.spec.ts`,
+  `worker-only.spec.ts`, `strip.spec.ts`, `taskmaster.spec.ts`,
+  `questions.spec.ts` and `recover.spec.ts`.
 
 ## How it works
 
@@ -88,8 +89,9 @@ say where the team stands on its way to a merge:
   Auto-merge is off for a team whose approval is your click on Merge (#197,
   [[approval]]), so it says "merging" only once you clicked. A team with
   auto-merge on that something holds back, an attention the reconciler
-  raised or an open question ([[questions]]), is not merged by itself, so
-  it says "ready to merge".
+  raised or a question that holds it ([[question-holds]]), is not merged by
+  itself, so it says "ready to merge". The taskmaster's own question past
+  the before step holds nothing, so it does not keep the team from "merging".
 - "Ready to merge" waits for your click on Merge, so it needs you
   ([[notifications]]).
 - Only a badge that would say "waiting" or "idle" changes (`QUIET`). An
@@ -134,8 +136,9 @@ any agent's. It never says "waiting for": it waits for nobody, so its own
 `waiting` shows as "idle", and the words of an approved team, of the after
 step and of a planning round leave it out. A request of its closes a
 question or a failure it reported before. Once the before step is settled,
-a failed or gone taskmaster shows on its own badge, and still needs you,
-but the strip and auto-merge go on as if it were idle ([[led-teams]]).
+a failed or gone taskmaster, or one whose own question is with you (#507),
+shows on its own badge, and still needs you, but the team's words and
+auto-merge go on as if it were idle ([[led-teams]], [[question-holds]]).
 `describePair` decides with the same `nextBeforeStep` as `decideTeam`.
 
 **A question in a led team (#213).** An agent whose question went to the

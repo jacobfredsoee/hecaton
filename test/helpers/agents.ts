@@ -47,6 +47,7 @@ export function teamQuestion(change: Partial<TeamQuestion> = {}): TeamQuestion {
     time: '2026-12-15T10:05:00Z',
     text: 'Include archived rows?',
     open: true,
+    holds: true,
     state: 'with-lead',
     label: 'with the taskmaster',
     lead: 'taskmaster',

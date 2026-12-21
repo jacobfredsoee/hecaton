@@ -411,6 +411,7 @@ describe('listNeeds', () => {
               time: '2026-12-14T10:00:00.000Z',
               text: 'Which colour?',
               open: true,
+              holds: true,
               state: 'with-you',
               label: 'with you',
               lead: null,
