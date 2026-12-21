@@ -331,6 +331,8 @@ export interface Events {
   'terminal.exit': { id: string; exitCode: number; signal: number | null }
   /** The projects, after any change. */
   'projects.changed': ProjectsState
+  /** Why `hecaton <folder>` opened nothing (#303), for the project tabs to show. */
+  'projects.openFailed': { message: string }
   /** A project's issue list, whenever it changes. */
   'issues.changed': IssueListView
   /** A project's agents, whenever they change. */

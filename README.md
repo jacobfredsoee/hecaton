@@ -53,6 +53,10 @@ number going up by one on every merge to `main` since the base was set.
   Its sessions keep running in the meantime.
 - `--force` builds and installs even if that commit is already installed, and
   `--no-open` leaves Hecaton closed afterwards.
+- It also installs the `hecaton` command in `~/.local/bin`. `hecaton .` in a
+  terminal opens Hecaton on the project that folder belongs to, as `code .`
+  opens VS Code, and adds the folder as a project when it is not one yet. It
+  replaces only a `hecaton` it installed itself.
 
 **By hand.**
 
@@ -79,6 +83,9 @@ number going up by one on every merge to `main` since the base was set.
    malicious software. Choose **Done**, then open **System Settings → Privacy &
    Security**, find "Hecaton was blocked" near the bottom, choose **Open
    Anyway**, and confirm. After that it opens like any other app.
+
+To get the `hecaton` command after an install by hand, run
+`scripts/install-command.sh /Applications/Hecaton.app`.
 
 Hecaton finds `claude`, `gh` and `git` through your login shell, so it works
 from the Dock too. Only one Hecaton runs at a time: opening it again brings its

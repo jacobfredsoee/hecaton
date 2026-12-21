@@ -2,6 +2,7 @@
 // here, so none of them runs your real login shell.
 
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,6 +42,29 @@ export interface LaunchOptions {
    * checks here what happened before it loads (#97).
    */
   beforeWindow?: (app: ElectronApplication) => Promise<void>
+  /** More arguments after the app's own, such as a folder to open, as `hecaton <folder>` gives (#303). */
+  args?: string[]
+}
+
+/**
+ * The environment the app runs in: the fakes first on the PATH and the fake
+ * login shell, never your real ones.
+ */
+function appEnvironment(
+  scenario: FakeScenario,
+  env: Record<string, string> = {}
+): Record<string, string> {
+  return {
+    // A run started by git, such as `git bisect run`, has GIT_DIR, and the
+    // app's git calls would act on that repository (#508).
+    ...(withoutGitRepo(process.env) as Record<string, string>),
+    ...env,
+    ...scenario.env,
+    SHELL: FAKE_LOGIN_SHELL,
+    // The window is never shown, so it does not take the keyboard from you,
+    // and keys you press cannot reach the app under test (#66).
+    HECATON_E2E: '1'
+  }
 }
 
 /**
@@ -65,22 +89,12 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   let app: ElectronApplication
   try {
     app = await electron.launch({
-      args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`],
+      args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`, ...(options.args ?? [])],
       // Playwright would make the window light whatever the app says. The app
       // decides, through View > Appearance and `nativeTheme`, as it does outside
       // tests (#157).
       colorScheme: null,
-      env: {
-        // A run started by git, such as `git bisect run`, has GIT_DIR, and the
-        // app's git calls would act on that repository (#508).
-        ...(withoutGitRepo(process.env) as Record<string, string>),
-        ...options.env,
-        ...scenario.env,
-        SHELL: FAKE_LOGIN_SHELL,
-        // The window is never shown, so it does not take the keyboard from you,
-        // and keys you press cannot reach the app under test (#66).
-        HECATON_E2E: '1'
-      }
+      env: appEnvironment(scenario, options.env)
     })
   } catch (error) {
     removeOwn()
@@ -95,6 +109,42 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   }
   const page = await app.firstWindow()
   return { app, page, userDataDir, scenario }
+}
+
+/**
+ * Starts the app a second time on the same data folder while `launched` is
+ * open, as `hecaton <folder>` does with Hecaton open (#303): the second start
+ * hands its arguments to the open app and quits. Resolves with its exit code
+ * once it has quit. One still running after 20 seconds, such as one that took
+ * the lock, is stopped, and the promise rejects.
+ */
+export async function startAgain(
+  launched: LaunchedApp,
+  args: string[] = []
+): Promise<number | null> {
+  const electronBinary = await launched.app.evaluate(() => process.execPath)
+  const second = spawn(
+    electronBinary,
+    [PROJECT_ROOT, `--user-data-dir=${launched.userDataDir}`, ...args],
+    {
+      env: appEnvironment(launched.scenario),
+      stdio: 'ignore'
+    }
+  )
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      second.kill()
+      reject(new Error('The second start did not quit within 20 seconds.'))
+    }, 20_000)
+    second.on('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    second.on('exit', (code) => {
+      clearTimeout(timer)
+      resolve(code)
+    })
+  })
 }
 
 /** What `recordNotifications` has recorded so far, in order. */

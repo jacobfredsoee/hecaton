@@ -19,6 +19,7 @@ import {
   dropIndex,
   type TabSpan
 } from './tabDrag'
+import { onOpenFailed } from './openFailures'
 import { useTabScroll } from './useTabScroll'
 
 interface ProjectTabsProps {
@@ -166,6 +167,9 @@ export function ProjectTabs({
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [dragging])
+
+  // A folder from the command line that opened nothing shows where a failed + does (#303).
+  useEffect(() => onOpenFailed(setError), [])
 
   const add = async (): Promise<void> => {
     const result = await window.hecaton.request('projects.add')

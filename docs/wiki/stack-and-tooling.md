@@ -1,6 +1,6 @@
 ---
 title: Stack and tooling
-summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
+summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
 updated: 2026-12-21
 ---
 
@@ -29,7 +29,11 @@ so you can tell which build you are running.
 - `vite.cli.config.mts`: the build of the agent commands ([[agent-commands]]).
 - `vitest.config.mts`, `playwright.config.ts`: the tests ([[testing]]).
 - `electron-builder.yml`: the macOS app. `build/icon.png`: its icon.
-- `scripts/install-mac.sh`: builds the latest `main` and installs it.
+- `scripts/install-mac.sh`: builds the latest `main` and installs it, then
+  the `hecaton` command with `scripts/install-command.sh`
+  ([[hecaton-command]]).
+- `src/main/index.ts`: the single-instance lock, `requestSingleInstanceLock`,
+  and `second-instance`.
 - `scripts/version.mjs`: works out the version. `scripts/version.d.mts`: its
   types. `test/version.test.ts`: its tests, against temporary repositories.
 - `src/main/env.d.ts`: declares `__APP_VERSION__`.
@@ -74,13 +78,26 @@ own files (#399):
 - `node-pty`, whose `spawn-helper` must be a real executable. Its prebuilt
   binaries work in Electron as they are, so nothing is rebuilt.
 
-Only one Hecaton runs at a time: starting it again brings the window that is
-open to the front. The README says how to install it. `scripts/install-mac.sh`
+**One Hecaton at a time.** `app.requestSingleInstanceLock` in
+`src/main/index.ts` takes a lock per data folder, so a run from source, on
+`Hecaton Dev/` or its own `--user-data-dir`, never takes the installed app's
+([[data-on-disk]]). A second start on the same data folder sends what it was
+given as the lock's `additionalData`, the folder of `hecaton <folder>` and
+the folder it ran in, or nothing, and quits. It returns at
+`if (!primary) return` in `app.whenReady` before it makes a store, a service
+or a window, so it touches no project. The open app gets the data in
+`second-instance`, brings its window to the front with `bringForward`, and
+opens the folder ([[hecaton-command]]).
+
+**Installing.** The README says how to install the app. `scripts/install-mac.sh`
 does it in one step: it builds a detached `origin/main` in a full clone of
 its own, in `~/Library/Caches/hecaton-build`, and swaps the app into
 `/Applications`, closing Hecaton for the swap if it is open and opening it
 again afterwards. Its sessions keep running. It does nothing when that commit
-is already installed.
+is already installed. After an install, and when it was installed already, it
+installs the `hecaton` command in `~/.local/bin` ([[hecaton-command]]);
+`HECATON_BIN_DIR` moves it for a try, as `HECATON_INSTALL_DIR` and
+`HECATON_BUILD_DIR` move the app and the build copy.
 
 **The version (#142)** is the base in `package.json` with a count added to
 its last number. The base is `1.1.0` since #336, so `main` builds as
