@@ -1,7 +1,7 @@
 ---
 title: The round limit and planning rounds
 summary: How the rounds of requested changes are counted, what happens at the round limit, how the planner is brought in for a planning round and what the team does while it runs and after, and how a planning round the taskmaster began differs.
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -186,4 +186,7 @@ issue back to planning ([[led-teams]]).
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-21 (#506): `planningLine` in `src/main/roles/builtin.ts` calls
+  `counted(reason.rounds, 'more time', 'more times')`, with the plural that
+  `counted` makes by default; `counted(reason.rounds, 'more time')` says the
+  same.

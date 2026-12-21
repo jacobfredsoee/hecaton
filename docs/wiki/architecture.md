@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -79,8 +79,25 @@ typed contract.
   `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
   name or a label with its first letter capitalised where it starts a line
   you read (#325); and `noteText`, the line under a question for a note, "Role:
-  text" or the text alone when the note has no role (#396). A new helper of
-  that kind goes here too.
+  text" or the text alone when the note has no role (#396). A new helper
+  about an agent's own text, as `chatName` and `noteText` are, goes here; one
+  for how the app words anything else goes in `src/shared/words.ts`.
+- `src/shared/words.ts`: the helpers for how the app words things, which the
+  main process, the window and the status command share (#498). Its one
+  helper is `counted(count, singular, plural = singular + 's')`, a count and
+  its noun, singular for one and plural otherwise: `1 team`, `2 teams`,
+  `0 teams`, and `3 children` when the plural is given. Every text that says
+  a count and its noun calls it: `activityLabel` ([[project-activity]]),
+  `DivergedBranchError` ([[checkout-slots]]), `planningKickoff` and
+  `planningLine` ([[round-limit]]), `projectBoxToggleTitle` and
+  `projectBoxNote` ([[projects-and-repos]]), and `ago` in
+  `src/shared/team-status.ts` ([[status-command]]), through which the status
+  command bundles it into `status.cjs`. Texts that choose their words by a
+  count in another way keep their own: those that pick a verb by the count
+  (`DivergedBranchError`, `startsAfter`, `whenUnblockedRefusal` in
+  `decide.ts`, `shippedSkillProblem` in `skills.ts`, `PairStrip` and
+  `WhenUnblockedNote`), `ActiveLabelFilter`'s `no issues` for zero, and the
+  checks gate's `The one check` or `All N checks` in `gates.ts`.
 - `src/shared/pairs.ts`: beside the pair types, `joinAnd(names)` and
   `joinOr(words)`, the two ways to say a list of words in a message: `a, b and
   c` and `a, b or c`, and the one word alone or nothing for a list of one or
@@ -257,6 +274,16 @@ typed contract.
   two small functions are two copies, within the rule of three (see Known
   debt); and giving the `' and '` joins of role names in `team.ts` and
   `gates.ts` to `joinAnd`, since that would change what the app says.
+- 2026-12-21 (#498): a count and its noun are said by one helper, `counted`
+  in a new `src/shared/words.ts`. Five places in the main process, the window
+  and the status command each wrote `${n} ${n === 1 ? 'x' : 'xs'}`, two of
+  them through a local `commits` and `times`, so a change to how a count is
+  said, such as a thousands separator, had to be made at each. Every text
+  stayed the same. It lives in a module of wording helpers that both sides
+  import, as the issue suggests, and not in `src/shared/agents.ts`. Ruled
+  out: one helper with modes for the texts that pick a verb by the count, say
+  `no issues` for zero or say `The one check`, a god function; and moving
+  `joinAnd` and `joinOr` into `words.ts` in the same change, not needed.
 
 ## Gotchas
 
@@ -277,6 +304,9 @@ typed contract.
 - TypeScript cannot follow `ViewRequest` inside the generic, so
   `useMainView` types the answer as `IpcResult<unknown>` and casts its value
   once, the same kind of cast as in `src/preload/index.ts`.
+- `counted` puts the count first, so a word between the count and the noun is
+  part of the noun: `planningLine` says `2 more times` with
+  `counted(rounds, 'more time', 'more times')`.
 
 ## Known debt
 
@@ -294,6 +324,9 @@ typed contract.
   other imports in some files and among them in others, in the modules of
   `src/main/` that call `errorMessage`. Lint passes; it is only a matter of
   order.
+- 2026-12-21 (#506): in `src/main/roles/builtin.ts`, the import of
+  `../../shared/words` comes after `../platform/files`, where `slots.ts` puts
+  the shared import before the platform ones: the same matter of order.
 - 2026-12-17 (#453): in `createHandlers` in `src/main/ipc/handlers.ts`,
   `sessionArg` and the seven requests `issues.get`, `issues.setLabel`,
   `agents.newChat`, `agents.talk`, `agents.newRole`, `pairs.start` and
@@ -309,5 +342,9 @@ typed contract.
   Taste only.
 - 2026-12-18 (#468): `joinAnd` and `joinOr` in `src/shared/pairs.ts` differ only
   in the conjunction. Two copies are fine; a third, such as "a, b, nor c", goes
-  to one function that takes the word. They also live in a module about pairs;
-  a text module could hold them if more word helpers turn up. Taste only.
+  to one function that takes the word. Taste only.
+- 2026-12-21 (#506): the wording helpers the main process and the window
+  share live in three modules: `counted` in `src/shared/words.ts`,
+  `firstCharacters` and `capitalized` in `src/shared/agents.ts`, and `joinAnd`
+  and `joinOr` in `src/shared/pairs.ts`. Moving them into `words.ts` was left
+  out of #498, as the issue allows.
