@@ -172,6 +172,10 @@ helpers, which the unit tests use too, are in `test/helpers/`
   dialog "Stop the team on #N", is written out in `e2e/pairs.spec.ts` and
   `e2e/unblocked.spec.ts`. Two copies, fine; a third makes it a `tech-debt`
   issue.
+- 2026-12-21 (#516): the stub of `shell.openExternal` that records each URL
+  it gets in `globalThis.opened` is written out in `e2e/issue-view.spec.ts`
+  and `e2e/terminal.spec.ts`. Two copies, fine; a third should become a
+  helper in `e2e/`.
 - 2026-12-17 (#373): three inline
   `getByRole('region', { name: 'Agent bar' })` remain, at
   `e2e/projects.spec.ts`, and twice in `e2e/keep-awake.spec.ts`, although

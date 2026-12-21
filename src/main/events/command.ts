@@ -3,7 +3,8 @@
 // the status command line a team's brief may use (#210), the status line
 // command every session gets (#28) and the command a chat names itself with
 // (#144), with the tool rules that let a session run them, and read its
-// team's messages (#209), with no permission prompt.
+// team's messages (#209), with no permission prompt. And the guard that keeps
+// a team's agents in their checkout (#300).
 
 import { dirname, join } from 'node:path'
 
@@ -146,6 +147,27 @@ export function teamStatusCommandLine(runtime: ReportRuntime, file: string): str
  */
 export function teamStatusAllowRule(runtime: ReportRuntime): string {
   return allowRule(siblingProgram(runtime, 'status.cjs'))
+}
+
+/**
+ * The guard's command line (#300): the guard script next to the report
+ * script, run the same way, with the team's event log, the agent and the
+ * team's checkout, which a team with none leaves out. Claude Code runs it,
+ * through a shell, before each Edit, Write and NotebookEdit of the agent, so
+ * it needs no allow rule.
+ */
+export function guardCommandLine(
+  runtime: ReportRuntime,
+  guard: { log: string; agent: string; checkout: string | null }
+): string {
+  return [
+    siblingProgram(runtime, 'guard.cjs'),
+    '--log',
+    quote(guard.log),
+    '--agent',
+    quote(guard.agent),
+    ...(guard.checkout === null ? [] : ['--checkout', quote(guard.checkout)])
+  ].join(' ')
 }
 
 /** Quotes a value for a POSIX shell: single quotes, with any single quote escaped. */

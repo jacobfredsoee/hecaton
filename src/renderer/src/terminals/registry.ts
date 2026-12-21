@@ -11,7 +11,9 @@
 // xterm takes the light or dark terminal theme as the window is light or dark,
 // and every open one switches at once when that changes (#157). A terminal
 // shown again gets its scrollbar brought up to date (#188, syncScrollbar),
-// once xterm's renderer runs again (#500, whenRendererRuns).
+// once xterm's renderer runs again (#500, whenRendererRuns). A click on a link
+// a program prints opens it in the system browser, as the window's other links
+// do (#513, openLink).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
@@ -69,7 +71,8 @@ export function createTerminalInstance(id: string): TerminalInstance {
     cursorBlink: true,
     fontFamily: 'Menlo, "SF Mono", ui-monospace, monospace',
     fontSize: 13,
-    theme: terminalTheme(lightScheme.matches)
+    theme: terminalTheme(lightScheme.matches),
+    linkHandler: { activate: (_event, uri) => openLink(uri) }
   })
   const fit = new FitAddon()
   terminal.loadAddon(fit)
@@ -134,6 +137,19 @@ export function createTerminalInstance(id: string): TerminalInstance {
     writer.replay(result.value)
   })
   return instance
+}
+
+/**
+ * Opens a link a program printed, such as a pull request Claude Code prints as
+ * an OSC 8 link, the way the window's other links go (#513): the main process
+ * gets it as a new window, opens it in the system browser if it is http or
+ * https, and denies the window. A click opens it without asking.
+ *
+ * xterm's own default asks with `confirm()`, then opens an empty window to set
+ * the link on, which the main process refuses as `about:blank`.
+ */
+function openLink(uri: string): void {
+  window.open(uri, '_blank', 'noopener')
 }
 
 export function getTerminalInstance(id: string): TerminalInstance | undefined {

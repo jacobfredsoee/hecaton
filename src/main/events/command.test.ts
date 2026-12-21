@@ -3,6 +3,7 @@ import {
   chatNameAllowRule,
   chatNameCommandLine,
   folderReadRule,
+  guardCommandLine,
   quote,
   reportCommandLine,
   requestAllowRule,
@@ -160,6 +161,42 @@ describe('teamStatusCommandLine and teamStatusAllowRule (#210)', () => {
       'Bash(ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/status.cjs *)'
     )
     expect(teamStatusAllowRule(node)).not.toContain('statusline')
+  })
+})
+
+describe('guardCommandLine (#300)', () => {
+  const node = { kind: 'node', script: '/code/hecaton/out/cli/report.cjs' } as const
+  const packaged = {
+    kind: 'electron',
+    executable: '/Applications/Hecaton.app/Contents/MacOS/Hecaton',
+    script: '/Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/report.cjs'
+  } as const
+
+  it("runs the guard script next to the report script, the same way, with the team's log, the agent and its checkout", () => {
+    expect(
+      guardCommandLine(node, {
+        log: identity.log,
+        agent: 'worker-1',
+        checkout: '/code/app/.claude/worktrees/hecaton-1'
+      })
+    ).toBe(
+      `node /code/hecaton/out/cli/guard.cjs --log '${identity.log}' --agent worker-1 --checkout /code/app/.claude/worktrees/hecaton-1`
+    )
+    expect(
+      guardCommandLine(packaged, {
+        log: '/data/p.jsonl',
+        agent: 'worker-1',
+        checkout: '/my code/c'
+      })
+    ).toBe(
+      "ELECTRON_RUN_AS_NODE=1 /Applications/Hecaton.app/Contents/MacOS/Hecaton /Applications/Hecaton.app/Contents/Resources/app.asar.unpacked/out/cli/guard.cjs --log /data/p.jsonl --agent worker-1 --checkout '/my code/c'"
+    )
+  })
+
+  it('leaves the checkout out for a team with none', () => {
+    expect(
+      guardCommandLine(node, { log: '/data/p.jsonl', agent: 'planner-1', checkout: null })
+    ).toBe('node /code/hecaton/out/cli/guard.cjs --log /data/p.jsonl --agent planner-1')
   })
 })
 

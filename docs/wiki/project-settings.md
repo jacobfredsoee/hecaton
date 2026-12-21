@@ -1,6 +1,6 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, auto queue and the labels it leaves alone, and the wiki folder.
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
 updated: 2026-12-21
 ---
 
@@ -17,6 +17,7 @@ reconciler's next run ([[merge-gates]]).
 | `autoMerge` | Auto-merge by default | `false` |
 | `mergeMethod` | Merge method: `squash`, `merge` or `rebase` | `squash` |
 | `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
+| `keepInCheckout`: whether a team's agents start with the edit guard, which refuses their edits outside the team's checkout (#300, [[edit-guard]]). Counts from an agent's next start | Keep agents in their checkout | `true`, also for a project saved before #300 |
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
 | `autoQueue`: whether the app queues every open issue a team can take, also new ones (#430, [[auto-queue]]). Also the switch at the top of the issue list | Auto queue | `false`. A project saved before #430 has it off |
@@ -53,7 +54,8 @@ reconciler's next run ([[merge-gates]]).
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
 - `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings, the
-  rows and `newTeamApprovers` ([[approval]]).
+  rows and `newTeamApprovers` ([[approval]]). `settingsArg`, the schema of
+  the settings the window sends, gives `keepInCheckout` its default too.
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
   `store.test.ts` for the one-time save, and
@@ -162,6 +164,15 @@ auto-merge never merges such a team. The dialog asks `whoApproves` with
 Approved switch as it is in the dialog. So with the reviewer switched off,
 the note shows once that is saved, the next time the dialog opens.
 
+**Keep agents in their checkout (#300).** Under Let the first team use the
+main checkout, a switch, a checkbox with the role `switch`, with "A team's
+agents may edit files only inside the team's checkout. Shell commands are
+not checked." under it (`KEEP_IN_CHECKOUT_HELP`). On, every start of a
+team's agent gives its session the edit guard; off, agents start as they did
+before #300. The setting is read at each start, so a change counts from an
+agent's next start and a running session keeps what it started with. What
+the guard allows and refuses is on [[edit-guard]].
+
 **Auto queue (#430).** Under Hidden labels, a switch, **Auto queue**, a
 checkbox with the role `switch`, with "Queues every open issue a team can
 take, also new ones, each time the issue list is fetched. Off leaves the
@@ -246,6 +257,13 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 - 2026-12-20 (#430): the hidden labels' check became `checkLabels`, which
   checks the labels auto queue leaves alone too, with the list's name in
   its message, rather than a second copy of that loop.
+
+- 2026-12-21 (#300): `keepInCheckout` is on by default also for a project
+  saved before it, as Jacob asked: `settingsSchema` and `settingsArg` default
+  it to `true`, and the file is not written for it. So, against the rule of
+  #77, a new default changes what an existing project does: the guard is
+  there to protect your working copies in every project. Ruled out: off for
+  older projects, as `autoQueue` (#430) and `leadChoosesModels` (#432) are.
 
 - 2026-12-18 (#404): the five copies of the error line in `SettingsDialog`
   became one `errorLine`, an inner function of the component so that it reads

@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -10,7 +10,8 @@ Each team has one event log, `events/<project-id>/<pair-id>.jsonl` in the
 app's data folder ([[data-on-disk]]): one JSON line per event, appended and
 never rewritten. The team's agents write to it with the agent commands, a
 report with the report command ([[report-command]]) and a request with the
-request command ([[request-command]]), and the app writes its own events. So
+request command ([[request-command]]), and the app writes its own events,
+one of them through the edit guard ([[edit-guard]]). So
 an idle session is no riddle: its last report says whether it waits for
 another agent or asks you (decision 8, see [[decisions]]).
 
@@ -34,6 +35,8 @@ team ends.
 - `src/main/pairs/events.ts`: `PairEventFollower`, which follows the log of
   every team in view.
 - `src/main/pairs/service.ts`, on `PairService`: every `appendAppEvent`.
+  `src/cli/guard.ts`: `blocked`, which writes `edit-blocked`, the one app
+  line the main process does not write.
 - `src/main/pairs/describe.ts`: `agentText` and `appText`, a line's words on
   the team's timeline, and `describePair`, which counts the rejected lines.
   `src/renderer/src/agents/PairStrip.tsx` draws both.
@@ -92,6 +95,7 @@ it, and the app only what **Read and checked** below says.
 | `restarted` | Restart starts an agent's session again ([[stuck]]) | `agent`, `sessionId` | An agent was restarted |
 | `model-changed` | An agent is restarted on another model or effort (#103, [[models-and-effort]]) | `agent`, `sessionId`, `model`, `effort` | model-changed (see Gotchas) |
 | `agent-stopped` | The app stopped a question librarian once it answered or failed (#220, [[question-librarian]]) | `agent`, and `source`, the line that made it done | Stopped librarian-q1 |
+| `edit-blocked` | The edit guard refused an edit of a team's agent outside its checkout (#300, [[edit-guard]]). Written by the guard, which Claude Code runs in the agent's session, not by the main process | `agent`, `path`, the edited file with `..` and links resolved | Blocked an edit outside the checkout: `<path>`, under the agent, the one app line shown under an agent. No badge, question or gate reads it |
 
 A `planning-started` is stamped with the time before the planner is started
 or typed, and appended after, so every report of the round comes after it.

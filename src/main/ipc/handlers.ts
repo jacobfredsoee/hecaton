@@ -89,6 +89,8 @@ const settingsArg = z.strictObject({
   autoMerge: z.boolean(),
   mergeMethod: z.enum(['squash', 'merge', 'rebase']),
   firstPairUsesMainCheckout: z.boolean(),
+  // Settings sent without it keep agents in their checkout (#300).
+  keepInCheckout: z.boolean().default(true),
   reviewAccount: z.string().max(200).optional(),
   reviewTokenFile: z.string().max(4096).optional(),
   hiddenLabels: z.array(z.string().max(200)).max(200),

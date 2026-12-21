@@ -42,7 +42,11 @@ export const APP_EVENT_TYPES = [
   'request-refused',
   // A librarian the lead asked a question (#220), stopped by the app after
   // its answer or its failure: once, so a librarian you restart runs on.
-  'agent-stopped'
+  'agent-stopped',
+  // An edit of a team's agent outside its checkout, which the guard refused
+  // (#300). The guard writes it, from the agent's session, with `agent` and
+  // the resolved `path`.
+  'edit-blocked'
 ] as const
 
 /**

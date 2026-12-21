@@ -20,6 +20,7 @@ import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/proj
 import { SlotManager } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
+import { guardCommandLine } from '../events/command'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
@@ -118,6 +119,7 @@ beforeEach(async () => {
     autoMerge: false,
     mergeMethod: 'squash',
     firstPairUsesMainCheckout: false,
+    keepInCheckout: true,
     hiddenLabels: [],
     maxRounds: 3,
     roleModels: {},
@@ -2748,6 +2750,15 @@ describe('PairService: models (#39) and efforts (#103)', () => {
       // Given again: --resume does not keep the app's skills (#202).
       skillsDir: SKILLS,
       allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      // Guarded on its new start too (#300).
+      editGuard: guardCommandLine(
+        { kind: 'node', script: SCRIPT },
+        {
+          log: paths.eventLog('p', 'pair-1'),
+          agent: 'worker-1',
+          checkout: (await service.records('p'))[0]?.slot?.path ?? null
+        }
+      ),
       model: 'sonnet'
     })
     // The old session is gone from the list; the record names the new one and its model.
@@ -4662,5 +4673,51 @@ describe("PairService: the taskmaster's choice of a model and effort (#432)", ()
     expect(off).toContain(
       "This project's settings choose the model and effort of every agent of your team."
     )
+  })
+})
+
+describe("PairService: keeping a team's agents in their checkout (#300)", () => {
+  /** The guard's command line for an agent of pair-1, as the app writes it. */
+  const guard = (agent: string, checkout: string | null): string =>
+    guardCommandLine(
+      { kind: 'node', script: SCRIPT },
+      { log: paths.eventLog('p', 'pair-1'), agent, checkout }
+    )
+
+  it("starts every agent of a team with the guard for the team's checkout", async () => {
+    await inReview()
+    const checkout = (await service.records('p'))[0]?.slot?.path ?? null
+    expect(checkout).toBe(join(repo.path, '.claude', 'worktrees', 'hecaton-1'))
+    expect(runner.started.map((options) => [options.name, options.editGuard])).toEqual([
+      ['hecaton-p-3-worker', guard('worker-1', checkout)],
+      ['hecaton-p-3-reviewer', guard('reviewer-1', checkout)]
+    ])
+  })
+
+  it('starts them exactly as before with the setting off', async () => {
+    settings.keepInCheckout = false
+    await inReview()
+    expect(runner.started).toHaveLength(2)
+    for (const options of runner.started) expect(Object.hasOwn(options, 'editGuard')).toBe(false)
+  })
+
+  it('guards a planner clarifying its issue, whose team has no checkout (#206)', async () => {
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
+    await service.clarify('p', 'o/app#3')
+    expect(runner.started[0]?.editGuard).toBe(guard('planner-1', null))
+  })
+
+  it('guards an agent started again after its session was removed, by the setting as it is then', async () => {
+    const { reviewer } = await inReview()
+    const checkout = (await service.records('p'))[0]?.slot?.path ?? null
+    await runner.remove(reviewer)
+    expect(await service.restart('p', 'pair-1', 'reviewer-1')).toMatchObject({ how: 'started' })
+    expect(runner.started.at(-1)?.editGuard).toBe(guard('reviewer-1', checkout))
+
+    // A change counts from the next start.
+    settings.keepInCheckout = false
+    await runner.remove((await service.records('p'))[0]?.agents[1]?.sessionId ?? '')
+    expect(await service.restart('p', 'pair-1', 'reviewer-1')).toMatchObject({ how: 'started' })
+    expect(Object.hasOwn(runner.started.at(-1) ?? {}, 'editGuard')).toBe(false)
   })
 })
