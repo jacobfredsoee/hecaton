@@ -659,6 +659,7 @@ body,
   animation: activity-turn 0.9s linear infinite;
 }
 
+/* Turns this busy ring, and the ring on a project's tab while an agent works (#510). */
 @keyframes activity-turn {
   to {
     transform: rotate(360deg);
@@ -1817,9 +1818,10 @@ body,
 }
 
 /*
- * The project has open agents (#502): a small, muted, still terminal prompt
- * with no number, so the count of what needs you, a filled red pill with a
- * number, stays the more noticeable of the two.
+ * The project has open agents (#510): a small, muted ring that turns slowly
+ * while one of them works (#82), and a smaller, still dot while none does.
+ * Neither has a number, so the count of what needs you, a filled red pill
+ * with a number, stays the more noticeable.
  */
 .activity-icon {
   display: inline-block;
@@ -1838,7 +1840,26 @@ body,
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
-  stroke-linejoin: round;
+}
+
+.activity-icon .activity-track {
+  opacity: 0.35;
+}
+
+/* About 6 px across, against the ring's 9 px: smaller than the ring, and than the pill. */
+.activity-icon .activity-dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.activity-icon[data-state='working'] svg {
+  animation: activity-turn 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-icon[data-state='working'] svg {
+    animation: none;
+  }
 }
 
 .needs-mark,

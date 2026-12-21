@@ -26,22 +26,36 @@ interface ProjectTabsProps {
   onOpenSettings(): void
   /** How many things need you, by project id. */
   needs: ReadonlyMap<string, number>
-  /** The open agents in each project, by project id (#82, #502). */
+  /** The open and working agents in each project, by project id (#82, #502, #510). */
   activity: ReadonlyMap<string, ProjectActivity>
 }
 
 /**
- * A small, still terminal prompt, `>_`, on the tab of a project with one or
- * more open agents (#502): each runs in a session. Its open strokes and no
- * number tell it apart from the count of what needs you, a filled red pill,
- * by its shape, not only its colour, and it looks like neither a spinner nor
- * a progress mark.
+ * The mark on the tab of a project with one or more open agents (#510): a
+ * small ring that turns slowly while one of them works (#82), and a smaller,
+ * still dot while none does. Both are muted and have no number, so the count
+ * of what needs you, a filled red pill with a number, stays the more
+ * noticeable.
  */
 function ActivityIcon({ activity }: { activity: ProjectActivity }): JSX.Element {
+  const working = activity.working > 0
   return (
-    <span className="activity-icon" role="img" aria-label={activity.label} title={activity.label}>
+    <span
+      className="activity-icon"
+      role="img"
+      aria-label={activity.label}
+      title={activity.label}
+      data-state={working ? 'working' : 'idle'}
+    >
       <svg viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M2 3l3 3-3 3M6.5 9.5H10" />
+        {working ? (
+          <>
+            <circle className="activity-track" cx="6" cy="6" r="4.5" />
+            <path className="activity-arc" d="M6 1.5a4.5 4.5 0 0 1 4.5 4.5" />
+          </>
+        ) : (
+          <circle className="activity-dot" cx="6" cy="6" r="3" />
+        )}
       </svg>
     </span>
   )
