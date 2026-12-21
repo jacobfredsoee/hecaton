@@ -139,8 +139,13 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   pass on `main` when it is quiet: look at the load average (`uptime`) and
   run the test again with `--repeat-each 3` before you trust a failure, and
   above all before you bisect, since a bisect under load blamed an unrelated
-  commit (#493). `e2e/scrollbar.spec.ts:86` is one that fails this way
-  (#500).
+  commit (#493). A failure that comes only with load can still be a real
+  bug that load brings out: #500's scrollbar test failed only on a busy Mac,
+  and the app was wrong ([[hidden-terminals]]). When the failure shows a
+  symptom the app could have, find the order of events it needs and force
+  that order in a scratch copy of the test: CPU throttling and a load
+  average of 26 did not bring #500 out, and the forced order did every
+  time.
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your
@@ -220,5 +225,7 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   Its brief always runs them, which costs only time.
 - 2026-12-18 (#471): in one full `npm run e2e` run under load, the specs
   `round-limit`, `scrollbar` and `settings` timed out launching the app, and
-  passed when run again. Flaky launches, not caused by #399. If it happens
-  again, look at the launch in `e2e/launch.ts` first.
+  passed when run again. Flaky launches, not caused by #399. During #500,
+  with the load average at 74, several specs timed out the same way, in
+  `electronApplication.firstWindow` after 30 s. If it happens again, look at
+  the launch in `e2e/launch.ts` first.

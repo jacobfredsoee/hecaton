@@ -30,7 +30,9 @@ true on any screen.
 `tsconfig.node.json`, whose `lib` is `ES2023` alone, so code that runs in the
 window through `evaluate`, such as `getComputedStyle`, does not typecheck as
 it is. A file that needs it declares a local `StyleWindow` with only what it
-reads and casts `globalThis` to it, as `e2e/colours.ts` does.
+reads and casts `globalThis` to it, as `e2e/colours.ts` does. To wait for
+frames, `e2e/scrollbar.spec.ts` declares a `FrameWindow` with
+`requestAnimationFrame` the same way, for its `frames`.
 
 **Boxes, not styles.** To measure where elements sit, read their boxes with
 `boxOf` from `e2e/pair-setup.ts` (see Decisions), which calls Playwright's
@@ -133,3 +135,8 @@ the row's gap as the space between the issue's number and its title.
   inline in the second), and the overflow `scrollWidth - clientWidth`. A
   third copy of any of them is filed as `tech-debt`, by the rule of three
   ([[worker]]).
+- 2026-12-21 (#505): two copies, which are fine, resize the window by an
+  amount from its size: `shrinkWindow` in `e2e/scrollbar.spec.ts`, 200 px
+  smaller each way, and the first test of `e2e/terminal.spec.ts`, inline,
+  larger. The two that set the window to its minimum size (#485 above) work
+  out another size and stay apart from them.

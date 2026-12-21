@@ -1,7 +1,7 @@
 ---
 title: The issue view
 summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -109,7 +109,7 @@ pane, as for the agent bar.
 **Back to a terminal.** Selecting an agent, a development terminal, or a
 notification for an agent shows its terminal again. Terminals keep running
 and keep their output while an issue is shown: they stay in the page,
-hidden ([[terminal-pane]]).
+hidden ([[hidden-terminals]]).
 
 **Per project (#189).** The selected issue is kept per project while the
 app runs, not across restarts, and so is what is selected in the middle
