@@ -10,7 +10,8 @@
 // which sends a new line instead of a carriage return (#147, keys.ts). Each
 // xterm takes the light or dark terminal theme as the window is light or dark,
 // and every open one switches at once when that changes (#157). A terminal
-// shown again gets its scrollbar brought up to date (#188, syncScrollbar).
+// shown again gets its scrollbar brought up to date (#188, syncScrollbar),
+// once xterm's renderer runs again (#500, whenRendererRuns).
 
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
@@ -148,7 +149,8 @@ interface XtermViewport {
 /**
  * Brings a terminal's scrollbar up to date on the next frame: its height from
  * the screen, its length from the buffer, and its thumb on the line the view
- * shows. The view does not move. Call it when the terminal is on screen again.
+ * shows. The view does not move. Call it when the terminal is on screen again,
+ * once xterm's renderer runs (`whenRendererRuns`).
  *
  * A workaround for xterm 6.0.0 (#188). xterm pauses the renderer of a terminal
  * that is off screen, and a resize it gets meanwhile reaches the renderer only
@@ -167,6 +169,43 @@ export function syncScrollbar(terminal: Terminal): void {
   // own to keep, as it does after a scroll it made itself.
   viewport._latestYDisp = undefined
   viewport.queueSync()
+}
+
+/** The part of xterm 6.0.0's renderer (its `RenderService`) that `whenRendererRuns` uses. */
+interface XtermRenderService {
+  _isPaused?: boolean
+}
+
+/**
+ * Calls `callback` once xterm's renderer runs: at once if it does, or else
+ * when xterm first draws the terminal after it has seen it on screen again.
+ * Returns a function that cancels the call if it has not been made yet.
+ *
+ * xterm pauses the renderer of a terminal that is off screen, and resumes it
+ * once an intersection observer of its own sees the terminal. On a busy Mac
+ * that can be a frame or more after the app's view saw it (#500). A resize
+ * before then reaches the renderer late, so xterm's scrollbar meanwhile works
+ * from the old height: it can scroll the view, and keeps that height (#188).
+ * xterm has no public way to tell whether its renderer is paused, so this
+ * reaches into it, and calls at once if that changes.
+ */
+export function whenRendererRuns(terminal: Terminal, callback: () => void): () => void {
+  const core = (terminal as unknown as { _core?: { _renderService?: XtermRenderService } })._core
+  if (core?._renderService?._isPaused !== true) {
+    callback()
+    return () => {}
+  }
+  const drawn = terminal.onRender(() => {
+    drawn.dispose()
+    // Once xterm has finished drawing this frame. xterm takes a frame asked
+    // for in the middle of drawing for a redraw, and does not tell its
+    // listeners, such as its links, that the view changed.
+    queueMicrotask(callback)
+  })
+  // A paused renderer draws on resuming only what changed meanwhile: this
+  // makes it draw the terminal whatever happened.
+  terminal.refresh(0, terminal.rows - 1)
+  return () => drawn.dispose()
 }
 
 export function disposeTerminalInstance(id: string): void {

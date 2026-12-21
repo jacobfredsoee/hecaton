@@ -1,7 +1,7 @@
 ---
 title: End-to-end terminal helpers
 summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, and types `window.hecaton` with `HecatonApi`.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -40,7 +40,7 @@ is in one place (#363).
 ## How it works
 
 - **The shown terminal.** Every terminal stays in the page while it is
-  hidden ([[terminal-pane]]), so `[data-terminal-id]` alone finds them all.
+  hidden ([[hidden-terminals]]), so `[data-terminal-id]` alone finds them all.
   `:visible` leaves out the hidden ones: `shownTerminal` is the one in the
   middle of the window, and has a count of 0 while an issue is shown in its
   place ([[issue-view]]). A spec asserts on its text with
@@ -72,7 +72,10 @@ is in one place (#363).
 - **What stays in specs.** A locator that picks a terminal by position means
   that terminal, not the shown one, and stays: `terminal(index)` in
   `terminal.spec.ts`, `.first()` in `layout` and `scrollbar`, and
-  `appearance`'s `view`. `shift-enter.spec.ts` types by hand, since
+  `appearance`'s `view`. `scrollbar.spec.ts` keeps its own `showChat`, which
+  clicks a chat's row in the agents pane and returns `shownTerminal(page)`,
+  and `showChatLate`, which does it while xterm cannot see the chat
+  ([[hidden-terminals]]). `shift-enter.spec.ts` types by hand, since
   Shift+Enter between two typed parts is not a line. `project-selection`'s
   `say` calls `typeLine` and `terminalText`, and also waits for the fake
   chat's `heard:` answer.
@@ -113,7 +116,7 @@ is in one place (#363).
   `terminal(0)`, is the shown one only because it is the one open. With
   several open, show the one you type into first, or write to it with
   `writeToTerminal`. A spec whose terminal is `shownTerminal(page)` itself,
-  as `view` in the first test of `scrollbar.spec.ts` is with two chats
+  as `view` in the chat tests of `scrollbar.spec.ts` is with two chats
   open, types into that terminal whatever else is open.
 
 ## Known debt

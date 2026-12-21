@@ -1,7 +1,7 @@
 ---
 title: The terminal pane
-summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, a hidden terminal kept in the page and shown again, and Shift+Enter.
-updated: 2026-12-17
+summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, and Shift+Enter.
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -15,17 +15,19 @@ pane ([[agents-pane]]), so one action has one name.
 Under a team agent's terminal, a strip says where its team stands. The
 side panes can be made wider or narrower by dragging their inner edge (#75),
 and the terminal takes what is left. In every terminal, Shift+Enter starts a
-new line (#147). How a session's terminal is started is on [[sessions]], and
-how it keeps its output across a reload on [[restart-and-reload]].
+new line (#147). How a session's terminal is started is on [[sessions]],
+how it keeps its output across a reload on [[restart-and-reload]], and how a
+hidden terminal is kept in the page and shown again on [[hidden-terminals]].
 
 ## Where the code is
 
 - `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`, and
   `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
-  `TerminalView.tsx`: `TerminalView`, which fits a terminal once it is on
-  screen. `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance`,
-  `syncScrollbar` and `holdTerminalFits`. `keys.ts`: `terminalKeyAction` and
-  `NEW_LINE`.
+  `TerminalView.tsx`: `TerminalView`, which fits a terminal to its pane.
+  `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance` and
+  `holdTerminalFits`, and `whenRendererRuns` and `syncScrollbar` for a
+  terminal shown again ([[hidden-terminals]]). `keys.ts`: `terminalKeyAction`
+  and `NEW_LINE`.
 - `src/renderer/src/agents/PairStrip.tsx`: `PairStrip`, with `StuckLine`,
   `OpenQuestion`, `QuestionList` and `MergeGates`.
 - `src/main/pairs/describe.ts`: `describePair`, the strip's phase, round,
@@ -41,8 +43,9 @@ how it keeps its output across a reload on [[restart-and-reload]].
 - Tests: `keys.test.ts`, `src/shared/layout.test.ts`,
   `src/main/layout/store.test.ts`, `PairStrip.test.tsx` and
   `describe.test.ts`; end to end, `terminal.spec.ts`, `strip.spec.ts`,
-  `layout.spec.ts`, `scrollbar.spec.ts`, `shift-enter.spec.ts` and
-  `questions.spec.ts` ([[end-to-end-terminal-helpers]]).
+  `layout.spec.ts`, `shift-enter.spec.ts` and `questions.spec.ts`
+  ([[end-to-end-terminal-helpers]]), and `scrollbar.spec.ts` for a terminal
+  shown again ([[hidden-terminals]]).
 
 ## How it works
 
@@ -131,24 +134,9 @@ and the issues 220 px, and the terminal keeps at least 320 px. The defaults,
   ends, or the key is released, so the program in it gets one resize per
   drag.
 
-**A terminal shown again (#188).** A hidden terminal stays in the page:
-`TerminalPane` draws a `TerminalView`, with its id as `data-terminal-id`,
-for every terminal it has, and all but the shown one are `hidden`. It keeps
-its output, and its scrollbar works again when it is shown.
-
-- A hidden terminal is not fitted. It fits its pane once xterm sees it on
-  screen again, not before: xterm draws nothing while a terminal is off
-  screen, and takes a size it gets meanwhile only later.
-- Then its scrollbar is brought up to date, the thumb on the lines the view
-  shows. The view stays where it was, or still follows its output.
-- This also covers a new xterm sized while hidden, as the window makes for a
-  project's terminals when the project is selected again: switching projects
-  lets the other project's xterms go, and coming back gives each a new one,
-  filled from the main process's replay ([[restart-and-reload]]).
-- The scrollbar matters only outside the alternate screen, such as in a
-  development terminal. `claude attach` draws on the alternate screen, with
-  no scrollback, and takes the mouse wheel ([[claude-code-terminal]]), so a
-  session's terminal has no scrollbar.
+**A terminal shown again (#188, #500).** A hidden terminal stays in the
+page, and is fitted only once it is on screen again and xterm's renderer
+runs, then its scrollbar is synced: see [[hidden-terminals]].
 
 **Shift+Enter starts a new line (#147).** In every terminal of the app,
 Shift+Enter starts a new line in Claude Code's prompt, as in a shell such as
@@ -180,15 +168,6 @@ zsh.
 
 ## Gotchas
 
-- xterm 6.0.0 does not update its scrollbar after a hidden terminal is
-  resized: the thumb kept the old height and sat at the top, and dragging it
-  did not scroll. It has no public way to do it, so `syncScrollbar` reaches
-  into xterm's private viewport, and does nothing if that changes. Then
-  `e2e/scrollbar.spec.ts` would fail. `package.json` asks for `^6.0.0`, so
-  only the lock file keeps a newer 6.x out.
-- The chat in `scrollbar.spec.ts` runs the fake `claude`, whose `attach`
-  prints plain lines and never switches screens, so it has a scrollbar that
-  a real session's terminal does not ([[end-to-end-tests]]).
 - The side panes' minimums win over the terminal's: `shownPaneWidths` never
   shows a side pane below its minimum, even if the terminal then gets less
   than 320 px. The window's minimum width of 900 px keeps that from

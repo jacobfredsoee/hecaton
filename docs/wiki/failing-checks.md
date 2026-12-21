@@ -43,9 +43,13 @@ change code or bisect.
   of #501's checks at a load average of 34 to 45. Look at the load average
   (`uptime`), and run the failed specs again on their own, with
   `--repeat-each 3`, before you trust a failure, and above all before you
-  bisect, since a bisect under load blamed an unrelated commit (#493). "a
-  chat shown again after a switch of projects scrolls with its scrollbar" in
-  `e2e/scrollbar.spec.ts` is one that fails this way (#500).
+  bisect, since a bisect under load blamed an unrelated commit (#493).
+- **A failure that comes only with load can still be a real bug** that load
+  brings out: #500's scrollbar test failed only on a busy Mac, and the app
+  was wrong ([[hidden-terminals]]). When the failure shows a symptom the app
+  could have, find the order of events it needs and force that order in a
+  scratch copy of the test: CPU throttling and a load average of 26 did not
+  bring #500 out, and the forced order did every time.
 - **When your brief makes every other folder read-only**, as a worker's does
   (`resources/roles/worker.md`), you cannot make that worktree, so the look
   comes first. If it finds nothing, check in your own checkout. Commit your
@@ -100,8 +104,9 @@ Nothing yet.
 - 2026-12-18 (#471): under load, a full `npm run e2e` run times out
   launching the app in specs the change does not touch, which pass when run
   again (How it works): `round-limit`, `scrollbar` and `settings` in #471's
-  checks, not caused by #399, and nine specs in the first run of #501's. If
-  it happens on a quiet Mac, look at the launch in `e2e/launch.ts` first.
+  checks, not caused by #399, nine specs in the first run of #501's, and
+  several during #500's work, at a load average of 74. If it happens on a
+  quiet Mac, look at the launch in `e2e/launch.ts` first.
 - 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
   does not answer comes to you after the wait, saying so", failed once under
   load during #268's checks, and passed when run again: the Team status alert

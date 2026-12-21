@@ -1,7 +1,7 @@
 ---
 title: Claude Code in a terminal
 summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, Shift+Enter, `/theme` and the colour queries.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -60,7 +60,7 @@ stopped and removed:
   2026-12-16, #327)
 
 So the terminal pane's scrollbar only matters for output outside the alternate
-screen ([[terminal-pane]]).
+screen ([[hidden-terminals]]).
 
 **Typing into a background session**
 

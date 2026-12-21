@@ -4,7 +4,8 @@ import {
   getTerminalInstance,
   onTerminalFitsReleased,
   syncScrollbar,
-  terminalFitsHeld
+  terminalFitsHeld,
+  whenRendererRuns
 } from './registry'
 
 interface TerminalViewProps {
@@ -27,10 +28,11 @@ export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
     }
     // Whether the terminal is on screen as xterm sees it. xterm pauses its
     // renderer while the terminal is off screen, and learns that it is back
-    // from an intersection observer, as this view does. A fit before that
-    // reaches the renderer late: meanwhile xterm's scrollbar works from the
-    // old height and can scroll the view (#188). So the view fits only once
-    // its terminal is on screen.
+    // from an intersection observer of its own, which on a busy Mac can be a
+    // frame or more after this view's (#500). A fit before that reaches the
+    // renderer late: meanwhile xterm's scrollbar works from the old height and
+    // can scroll the view (#188). So the view fits only once xterm's renderer
+    // runs again.
     let onScreen = false
     // Follow the pane's size. A hidden view has no size and is left alone,
     // and while a side pane is dragged the fit waits for the drag to end.
@@ -40,19 +42,25 @@ export function TerminalView({ id, visible }: TerminalViewProps): JSX.Element {
     }
     const resizes = new ResizeObserver(fit)
     resizes.observe(container)
-    // Observers' entries come in one task, so xterm's renderer runs again by
-    // the next frame, when the scrollbar syncs.
+    // On screen again, the terminal fits and its scrollbar syncs, once xterm's
+    // renderer runs.
+    let stopWaiting = (): void => {}
     const sightings = new IntersectionObserver((entries) => {
-      onScreen = entries.at(-1)?.isIntersecting ?? false
-      if (!onScreen) return
-      fit()
-      syncScrollbar(instance.terminal)
+      stopWaiting()
+      onScreen = false
+      if (!(entries.at(-1)?.isIntersecting ?? false)) return
+      stopWaiting = whenRendererRuns(instance.terminal, () => {
+        onScreen = true
+        fit()
+        syncScrollbar(instance.terminal)
+      })
     })
     sightings.observe(container)
     const stopFollowingHolds = onTerminalFitsReleased(fit)
     return () => {
       resizes.disconnect()
       sightings.disconnect()
+      stopWaiting()
       stopFollowingHolds()
       instance.element.remove()
     }
