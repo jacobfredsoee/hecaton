@@ -1,7 +1,7 @@
 ---
 title: Auto queue
 summary: The per-project switch that queues every open issue a team can take, also new ones: its five rules, when it looks, how it asks `PairService` like you do, whose issues it takes, how an issue is taken out and brought back, the labels it leaves alone, and what you see.
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -27,10 +27,10 @@ settings, with the labels it leaves alone ([[project-settings]]).
   `CAN_PUSH_RECHECK_MS`).
 - `src/main/pairs/service.ts`, on `PairService`: `autoQueue`, a start request
   marked `auto`; `leaveAlone`, a removal that does not take the issue out;
-  `takenOut` and `forgetTakenOut`. In `runOnce`, Remove and a start by hand
-  call `setTakenOut`, and so does `stopPair`. `startPair` and `queuePair`
-  mark the team `autoQueued`, and `startPair` writes `auto-queued` before
-  `started`.
+  `takenOut` and `forgetTakenOut`. In `carryOut`, Remove calls
+  `setTakenOut`, and so does `acceptStart` for a start by hand; so does
+  `stopPair`. `startPair` and `queuePair` mark the team `autoQueued`, and
+  `startPair` writes `auto-queued` before `started`.
 - `src/main/pairs/record.ts`: `autoQueued` on the record, and `takenOut` in
   the file, with `PairStore.takenOut` and `setTakenOut`.
 - `src/main/forge/forge.ts` and `gh.ts`: `Forge.canPush` and the issue's
@@ -186,12 +186,7 @@ an issue you queued.
 
 ## Known debt
 
-- 2026-12-20 (#491): `PairService.runOnce` in `src/main/pairs/service.ts`
-  holds three copies of the same three steps, for `start-pair`,
-  `queue-pair` and `wait-pair`: look up the issue, take it off the
-  taken-out list when the start is yours, and answer, or answer not listed.
-  Filed as #494 (`tech-debt`).
-- 2026-12-20 (#491): Remove in `PairService.runOnce` deletes the record and
+- 2026-12-20 (#491): Remove in `PairService.carryOut` deletes the record and
   then, after a file write, adds the key to `takenOut`. A look that reads
   the groups inside that write sees the issue as Ready and not taken out,
   and queues it again. Adding the key before the removal would close the

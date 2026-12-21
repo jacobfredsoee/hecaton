@@ -1,7 +1,7 @@
 ---
 title: Requests
 summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, how each request is answered once, and what reads the app's answers.
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -50,7 +50,7 @@ lines and what it prints are on [[request-command]].
 
 **Answered first in a team's run.** `advance` answers a team's requests
 before GitHub is asked anything, so the command's wait is short
-([[reconciler]]). `answerRequests` does nothing when the log holds no
+([[team-run]]). `answerRequests` does nothing when the log holds no
 `request` line. Else `decideRequests` takes the requests with no
 `request-done` or `request-refused` yet, oldest first, and says for each:
 refuse it with a reason, start the step's agent, bring back the one it has,
@@ -189,7 +189,7 @@ The numbered decisions behind requests are 25, 26 and 34 ([[decisions]]).
   checked it before.
 - The answer of a run is not in that run's state: a skip does not run
   `decideTeam` again, so a stale session list can start a step the skip
-  left out in the same run ([[reconciler]], [[team-agent-starts]]).
+  left out in the same run ([[team-run]], [[team-agent-starts]]).
 
 ## Known debt
 

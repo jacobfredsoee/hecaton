@@ -1,7 +1,7 @@
 ---
 title: Merge gates
 summary: The gates a pull request must pass before the app merges it, how and how often their inputs are read, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -180,7 +180,7 @@ What holds in either case:
   at once and Merge is not left disabled for up to 20 seconds. Ruled out:
   reading the team's state again after a skip in `answerRequests`, which
   would not see the app's own `request-done` line in the same run
-  ([[reconciler]], "A run does not see its own lines").
+  ([[team-run]], "A run does not see its own lines").
 
 ## Gotchas
 
