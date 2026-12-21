@@ -52,7 +52,10 @@ removed is on [[test-folders]].
 `launchApp` sets `SHELL` to the fake login shell: your real shell config
 would put folders such as `/opt/homebrew/bin` ahead of the fakes and let a
 test reach the real `gh` or `claude`. The fakes always come first on the
-`PATH`, even for a test that asked for none. It sets `colorScheme: null`,
+`PATH`, even for a test that asked for none. It passes on the run's
+environment without the git repository variables (`withoutGitRepo`), so
+the app's own git calls act on the folders they are given, also in a run
+started by git ([[testing]], #508). It sets `colorScheme: null`,
 since Playwright would make every page light on its own: the app decides, as
 it does outside tests.
 

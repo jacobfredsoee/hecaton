@@ -44,7 +44,10 @@ on [[fake-gh-helpers]].
   - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,
     for temporary git repositories. `tempFolder(prefix)` is also how any
     test makes a temporary folder, with a `hecaton-` prefix, and removes it
-    with its `cleanup()` ([[test-folders]]).
+    with its `cleanup()` ([[test-folders]]). `GIT_REPO_VARIABLES` and
+    `withoutGitRepo(env)`, an environment without them, keep `git` and
+    `launchApp` off the repository a run started by git was started in
+    ([[testing]]); `git.test.ts` checks it.
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it ([[skill-and-brief-tests]]).
   - `issues.ts`: `rowPair(fields)`, the row's view of a pair

@@ -11,7 +11,7 @@ import globalSetup, {
   STALE_AFTER_MS,
   staleFolders
 } from './global-setup'
-import { tempFolder } from './helpers/git'
+import { GIT_REPO_VARIABLES, tempFolder } from './helpers/git'
 
 const NOW = Date.UTC(2026, 11, 16, 12, 0)
 const HOUR = 60 * 60 * 1000
@@ -127,6 +127,16 @@ describe('a run', () => {
     )
     expect(existsSync(run)).toBe(false)
     expect(tmpdir()).toBe(base.path)
+  })
+
+  it('drops the variables that tell git where the repository is, for good (#508)', () => {
+    for (const name of GIT_REPO_VARIABLES) process.env[name] = join(base.path, 'outer', '.git')
+    process.env['TMPDIR'] = base.path
+
+    const teardown = globalSetup()
+    expect(GIT_REPO_VARIABLES.filter((name) => name in process.env)).toEqual([])
+    teardown()
+    expect(GIT_REPO_VARIABLES.filter((name) => name in process.env)).toEqual([])
   })
 })
 

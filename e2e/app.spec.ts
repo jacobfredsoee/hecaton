@@ -1,9 +1,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FAKE_LOGIN_SHELL } from '../test/helpers/fakes'
-import { launchApp, PROJECT_ROOT } from './launch'
+import { GIT_REPO_VARIABLES } from '../test/helpers/git'
+import { launchApp, PROJECT_ROOT, type LaunchedApp } from './launch'
 
 // The version is worked out from git when the app is built (#142), by the same
 // script: 1.0.<n> on main, with -dev for a build off main or a shallow checkout,
@@ -180,4 +182,24 @@ test('reads its command environment from the fake login shell, never your own', 
     (globalThis as unknown as LooseWindow).hecaton.request('app.getEnvironment')
   )
   expect(status).toEqual({ ok: true, value: { source: 'login-shell', shell: FAKE_LOGIN_SHELL } })
+})
+
+test('gets none of the variables that tell git where a repository is, in a run started by git (#508)', async () => {
+  // `git bisect run`, `git rebase --exec` and hooks export GIT_DIR to what
+  // they run. Each names a folder that is not there, so an app that got them
+  // would find no repository, and never this one.
+  for (const name of GIT_REPO_VARIABLES) process.env[name] = join(tmpdir(), 'hecaton-no-repo')
+  let launched: LaunchedApp | undefined
+  try {
+    launched = await launchApp()
+    const passed = await launched.app.evaluate(
+      (_electron, names) => names.filter((name) => process.env[name] !== undefined),
+      [...GIT_REPO_VARIABLES]
+    )
+    expect(passed).toEqual([])
+  } finally {
+    // As the run had them: its global setup drops them.
+    for (const name of GIT_REPO_VARIABLES) delete process.env[name]
+    await launched?.app.close()
+  }
 })

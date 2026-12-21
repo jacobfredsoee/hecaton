@@ -5,13 +5,38 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/** Runs git in a folder, with no user or system config. */
+/**
+ * The variables that tell git where the repository is. `git bisect run`,
+ * `git rebase --exec` and hooks export GIT_DIR to what they run, and a git call
+ * that gets it acts on that repository wherever it runs: a test's `git init`
+ * then made the checkout that started the run a bare repository (#508).
+ */
+export const GIT_REPO_VARIABLES = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES'
+] as const
+
+/** `env` without the variables that tell git where the repository is, as in a terminal. */
+export function withoutGitRepo(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const rest = { ...env }
+  for (const name of GIT_REPO_VARIABLES) delete rest[name]
+  return rest
+}
+
+/**
+ * Runs git in a folder, with no user or system config, on the repository the
+ * folder is in, also in a test run started by git (#508).
+ */
 export function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...withoutGitRepo(process.env),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_AUTHOR_NAME: 'Test',
