@@ -73,9 +73,11 @@ const attentionSchema = z.object({
     'session-stopped',
     'start-failed',
     'cleanup-failed',
-    'lead-silent'
+    'lead-silent',
+    'did-not-continue'
   ]),
-  message: z.string()
+  message: z.string(),
+  agent: z.string().optional()
 })
 
 const recordSchema = z.object({

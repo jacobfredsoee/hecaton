@@ -161,6 +161,18 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           body: pair.attention.message
         })
       }
+      // An agent that stopped before it reported, and did not go on after the
+      // app told it to continue (#518): its terminal is the one to open.
+      if (pair.attention?.kind === 'did-not-continue') {
+        const agent = pair.attention.agent ?? ''
+        add({
+          key: `${projectId} ${pair.pairId} did-not-continue ${agent}`,
+          kind: 'did-not-continue',
+          sessionId: sessionOf(agent) ?? firstSession,
+          title: `${heading}: needs you`,
+          body: pair.attention.message
+        })
+      }
       if (pair.attention?.kind === 'checks-limit') {
         add({
           key: `${projectId} ${pair.pairId} checks-limit`,

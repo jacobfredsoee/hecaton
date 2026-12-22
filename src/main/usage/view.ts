@@ -85,3 +85,18 @@ export function newestSnapshot(snapshots: UsageSnapshot[]): UsageSnapshot | null
       .sort((a, b) => b.capturedAt - a.capturedAt)[0] ?? null
   )
 }
+
+/**
+ * While a window of the subscription is used up, when it resets, in
+ * milliseconds: the later reset of the windows at 100% or more whose reset
+ * is still ahead (#518). Null when none is, with no figures, or with that
+ * window missing from the snapshot. A team's line that tells an agent to
+ * continue waits for it.
+ */
+export function usedUpUntil(snapshot: UsageSnapshot | null, now: number): number | null {
+  const resets = [snapshot?.fiveHour, snapshot?.sevenDay]
+    .filter((window): window is RateWindow => !!window && window.usedPercentage >= 100)
+    .map((window) => window.resetsAt * 1000)
+    .filter((resetsAt) => resetsAt > now)
+  return resets.length > 0 ? Math.max(...resets) : null
+}

@@ -346,7 +346,8 @@ void app.whenReady().then(async () => {
   services.issues = issues
 
   // An end-to-end test shortens how long a pair waits before it counts as
-  // stuck (#88), and with it the waits for a silent lead (#212, #213).
+  // stuck (#88), and with it the waits for a silent lead (#212, #213) and
+  // for an agent that owes a report (#518).
   const stuckAfterMs =
     launchedByTest() && Number(process.env['HECATON_E2E_STUCK_MS']) > 0
       ? Number(process.env['HECATON_E2E_STUCK_MS'])
@@ -464,6 +465,8 @@ void app.whenReady().then(async () => {
     sessions: () => agentService.knownSessions(),
     typer: agentService,
     ...(stuckAfterMs !== undefined ? { stuckAfterMs } : {}),
+    // The line that tells an agent to continue waits while the usage is used up (#518).
+    usedUpUntil: () => usage.usedUpUntil(),
     onGates: (projectId) => agentService.notify(projectId),
     writeStatus: (projectId) => statusWriter.write(projectId),
     resume: (projectId, sessionId) => agentService.resumeSession(projectId, sessionId),

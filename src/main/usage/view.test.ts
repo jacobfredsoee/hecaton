@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { newestSnapshot, usageView, type UsageSnapshot } from './view'
+import { newestSnapshot, usageView, usedUpUntil, type UsageSnapshot } from './view'
 
 // Times read in Copenhagen, whatever the machine's own zone.
 beforeAll(() => {
@@ -101,5 +101,33 @@ describe('newestSnapshot', () => {
     expect(newestSnapshot([older, empty, newer])).toBe(newer)
     expect(newestSnapshot([empty])).toBeNull()
     expect(newestSnapshot([])).toBeNull()
+  })
+})
+
+describe('usedUpUntil (#518)', () => {
+  const FIVE_RESETS = local('2026-12-12T18:00:00Z')
+  const WEEK_RESETS = local('2026-12-14T11:00:00Z')
+
+  it('is null while no window is used up, and with no figures', () => {
+    expect(usedUpUntil(snapshot(), NOW)).toBeNull()
+    expect(usedUpUntil(null, NOW)).toBeNull()
+    expect(usedUpUntil(snapshot({ fiveHour: null, sevenDay: null }), NOW)).toBeNull()
+  })
+
+  it('is the reset of a window at 100% or more, with its reset still ahead', () => {
+    const session = snapshot({ fiveHour: { usedPercentage: 100, resetsAt: seconds(FIVE_RESETS) } })
+    expect(usedUpUntil(session, NOW)).toBe(FIVE_RESETS)
+    const week = snapshot({ sevenDay: { usedPercentage: 103, resetsAt: seconds(WEEK_RESETS) } })
+    expect(usedUpUntil(week, NOW)).toBe(WEEK_RESETS)
+    // Past its reset, it is used up no more.
+    expect(usedUpUntil(session, FIVE_RESETS)).toBeNull()
+  })
+
+  it('is the later reset when both windows are used up', () => {
+    const both = snapshot({
+      fiveHour: { usedPercentage: 100, resetsAt: seconds(FIVE_RESETS) },
+      sevenDay: { usedPercentage: 100, resetsAt: seconds(WEEK_RESETS) }
+    })
+    expect(usedUpUntil(both, NOW)).toBe(WEEK_RESETS)
   })
 })

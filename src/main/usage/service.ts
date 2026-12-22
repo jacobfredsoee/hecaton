@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { UsageView } from '../../shared/usage'
 import { ensurePrivateDir } from '../platform/files'
 import { watchFolder } from '../platform/watch'
-import { newestSnapshot, usageView, type UsageSnapshot } from './view'
+import { newestSnapshot, usageView, usedUpUntil, type UsageSnapshot } from './view'
 
 /** Snapshots older than this are deleted: a week's window has reset by then. */
 const KEEP_MS = 8 * 24 * 60 * 60_000
@@ -24,6 +24,8 @@ export interface UsageServiceOptions {
 
 export class UsageService {
   private current: UsageView = usageView(null, 0)
+  /** The newest snapshot with figures, as last read. */
+  private newest: UsageSnapshot | null = null
   /** The model each session is running, by its session id (a UUID), from its newest snapshot. */
   private models = new Map<string, RunningModel>()
   /** The effort each session is running at, by its session id, from its newest snapshot (#103). */
@@ -34,6 +36,14 @@ export class UsageService {
 
   view(): UsageView {
     return this.current
+  }
+
+  /**
+   * While a window of the subscription is used up, when it resets, in
+   * milliseconds; else null (#518).
+   */
+  usedUpUntil(): number | null {
+    return usedUpUntil(this.newest, (this.options.now ?? Date.now)())
   }
 
   /** The model a session is really running, by its session id, or null before its first answer. */
@@ -92,7 +102,8 @@ export class UsageService {
     this.models = models
     this.efforts = efforts
     if (modelsChanged) this.options.onModels?.()
-    const next = usageView(newestSnapshot(snapshots), now)
+    this.newest = newestSnapshot(snapshots)
+    const next = usageView(this.newest, now)
     if (JSON.stringify(next) === JSON.stringify(this.current)) return
     this.current = next
     this.options.onChange(next)
