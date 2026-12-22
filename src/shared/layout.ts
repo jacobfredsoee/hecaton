@@ -48,6 +48,13 @@ export const TERMINAL_MIN_WIDTH = 320
  */
 export const DEFAULT_STRIP_HEIGHT = 240
 
+/** The layout before the main process has said what it keeps (#524): each part at its default. */
+export const DEFAULT_LAYOUT: Readonly<Layout> = {
+  paneWidths: DEFAULT_PANE_WIDTHS,
+  stripHeight: DEFAULT_STRIP_HEIGHT,
+  projectBoxOpen: DEFAULT_PROJECT_BOX_OPEN
+}
+
 /** No strip is ever capped lower than this: room for its facts row. */
 export const MIN_STRIP_HEIGHT = 80
 

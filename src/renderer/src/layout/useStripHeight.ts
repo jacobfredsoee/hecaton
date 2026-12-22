@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { DEFAULT_STRIP_HEIGHT } from '../../../shared/layout'
+import { useEffect, useState, type RefObject } from 'react'
+import type { IpcResult } from '../../../shared/ipc'
+import { useKeptLayout } from './useKeptLayout'
 
 /** The height of the strip under a team agent's terminal (#522): what is chosen, and the room for it. */
 export interface StripLayout {
@@ -16,27 +17,20 @@ export interface StripLayout {
   save(height: number): void
 }
 
+/** Has the main process keep the chosen height. */
+function keepStripHeight(height: number): Promise<IpcResult<number>> {
+  return window.hecaton.request('layout.setStripHeight', { height })
+}
+
 /**
  * The chosen height comes from the main process, which keeps it across
  * restarts, as it keeps the pane widths. The window measures the height the
  * terminal and the strip share, `body`.
  */
 export function useStripHeight(body: RefObject<HTMLElement | null>): StripLayout {
-  const [chosen, setChosen] = useState(DEFAULT_STRIP_HEIGHT)
+  const { value: chosen, show, save } = useKeptLayout('stripHeight', keepStripHeight)
   const [total, setTotal] = useState(() => window.innerHeight)
   const [resizing, setResizing] = useState(false)
-  // A change made before the stored height arrives wins over it.
-  const changed = useRef(false)
-
-  useEffect(() => {
-    let current = true
-    void window.hecaton.request('layout.get').then((result) => {
-      if (current && result.ok && !changed.current) setChosen(result.value.stripHeight)
-    })
-    return () => {
-      current = false
-    }
-  }, [])
 
   useEffect(() => {
     const element = body.current
@@ -49,21 +43,6 @@ export function useStripHeight(body: RefObject<HTMLElement | null>): StripLayout
     observer.observe(element)
     return () => observer.disconnect()
   }, [body])
-
-  const show = useCallback((height: number) => {
-    changed.current = true
-    setChosen(height)
-  }, [])
-
-  const save = useCallback(
-    (height: number) => {
-      show(height)
-      void window.hecaton.request('layout.setStripHeight', { height }).then((result) => {
-        if (!result.ok) console.error(`Keeping the strip height failed: ${result.error.message}`)
-      })
-    },
-    [show]
-  )
 
   return { chosen, total, resizing, setResizing, show, save }
 }
