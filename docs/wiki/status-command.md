@@ -1,7 +1,7 @@
 ---
 title: The status command
 summary: The status command, with which an agent of a team reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it, what it holds and when it is written.
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -16,7 +16,7 @@ only reads, so it works whether or not the app is running.
 
 The file is built from the view the window gets for the team, so the two
 never disagree. The command shares its opening and its build with the other
-agent commands ([[agent-commands]]).
+agent commands ([[agent-commands]], [[building-agent-commands]]).
 
 ## Where the code is
 

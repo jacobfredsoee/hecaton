@@ -7,11 +7,11 @@
 // to the session's permission mode. When it cannot tell, it refuses: exit 2
 // blocks the edit and shows the message to the agent.
 
-import { closeSync, constants, openSync, readFileSync, realpathSync, writeSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AppEventLine } from '../shared/events'
-import { parseOrExit } from './command'
+import { appendLine, parseOrExit } from './command'
 import { GUARD_USAGE, parseGuardArgs } from './guard-args'
 import { editOf, guardDecision, type RealPath } from './guard-decision'
 
@@ -65,8 +65,7 @@ function main(argv: string[]): number {
 
 /**
  * Writes the refused edit to the team's event log, as the app's line under
- * its agent, for the timeline. One write in append mode, as the report
- * command's. The edit is refused whether or not this works.
+ * its agent, for the timeline. The edit is refused whether or not this works.
  */
 function blocked(log: string, agent: string, path: string): void {
   const line: AppEventLine = {
@@ -76,15 +75,7 @@ function blocked(log: string, agent: string, path: string): void {
     by: 'app',
     type: 'edit-blocked'
   }
-  let fd: number | undefined
-  try {
-    fd = openSync(log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT, 0o600)
-    writeSync(fd, `${JSON.stringify(line)}\n`)
-  } catch (error) {
-    process.stderr.write(`hecaton-guard: could not write to ${log}: ${String(error)}\n`)
-  } finally {
-    if (fd !== undefined) closeSync(fd)
-  }
+  appendLine(log, `${JSON.stringify(line)}\n`, 'hecaton-guard')
 }
 
 process.exitCode = main(process.argv.slice(2))

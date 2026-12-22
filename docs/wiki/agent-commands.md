@@ -1,7 +1,7 @@
 ---
 title: Agent commands
-summary: The commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, the opening and the flag reader they share in src/cli/command.ts, how the app writes their command lines and allow rules, and how they are built, shipped and tested.
-updated: 2026-12-21
+summary: The commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, and the opening, the flag reader and the append to the team's log they share in src/cli/command.ts.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -14,9 +14,10 @@ These are the agent commands ([[glossary]]):
 - the request command, `hecaton-request` (#208): asks the app to start a
   step or skip one (the before step, or the after step once the pull
   request is approved and signed off, #219), to give another agent its
-  answer (#209), or to ask a librarian a question (`ask-librarian`, #220,
-  [[asking-a-librarian]]), then waits for the app's answer. An answer and a
-  question come on standard input, checked by one function,
+  answer (#209), to ask a librarian a question (`ask-librarian`, #220,
+  [[asking-a-librarian]]), or to choose the model and effort of the agent at
+  a step (`choose`, #432, [[lead-choice]]), then waits for the app's answer.
+  An answer and a question come on standard input, checked by one function,
   `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
   stands, from the team's status file ([[status-command]]);
@@ -27,8 +28,10 @@ These are the agent commands ([[glossary]]):
 
 What each one does, its flags and what it writes are on [[report-command]],
 [[request-command]], [[status-command]], [[chat-names]] and [[edit-guard]],
-and the log on [[event-log]]. The rules by which the app accepts or refuses a request are
-on [[requests]], [[answers]] and [[asking-a-librarian]].
+and the log on [[event-log]]. The rules by which the app accepts or refuses a
+request are on [[requests]], [[answers]] and [[asking-a-librarian]]. How the
+commands are built, shipped, given to a session with an allow rule, and
+tested as built is on [[building-agent-commands]].
 
 The status line command, `statusline.cjs`, is built with
 them but is not an agent command: Claude Code runs it, see
@@ -54,43 +57,36 @@ or is given twice gets the same message from all five commands. The status
 command takes `--all`, a flag with no value, out of the arguments first, and
 reads the rest.
 
-After the opening each does its own work: one append (report, request), a
+Three of them add a line to the team's event log, and all three do it with
+one function, `appendLine` (#515): the report command its report, the
+request command its request, and the guard, for a refusal, its
+`edit-blocked` line. Each decides what a failed write means.
+
+After the opening each does its own work: its line (report, request), a
 write and a rename (chat-name), a read (status), the request command's wait
 for its answer, and the guard's decision, its answer on standard output and,
-for a refusal, one append.
+for a refusal, its line.
 
 ## Where the code is
 
-- `src/cli/command.ts`: the opening. `parseOrExit(argv, { name, usage, parse })`
-  does steps 1 and 2; `folderExists(file, { name, flag, what })` does step 3.
-  `readFlags(argv, flags)` reads the flags of all five commands and returns
-  `{ values, positionals }` or `{ error }`; `splitFlag` is its private helper.
-  Its unit test is `src/cli/command.test.ts`.
+- `src/cli/command.ts`: what the commands share. `parseOrExit(argv, { name,
+  usage, parse })` does steps 1 and 2; `folderExists(file, { name, flag,
+  what })` does step 3. `readFlags(argv, flags)` reads the flags of all five
+  commands and returns `{ values, positionals }` or `{ error }`; `splitFlag`
+  is its private helper. `appendLine(log, line, name)` appends a line to the
+  team's log for the report, the request and the guard. Its unit test is
+  `src/cli/command.test.ts`, against a temporary folder.
 - `src/cli/report.ts`, `request.ts`, `team-status.ts`, `chat-name.ts` and
   `guard.ts`: each command's `main`. `team-status.ts` is built to
   `status.cjs`. `src/cli/guard-decision.ts`: the guard's decision.
 - `src/cli/*-args.ts`: each command's usage text and its parser, which returns
-  the arguments or `{ error }`. `src/cli/request-answer.ts`: the request
-  command's wait.
+  the arguments or `{ error }`. Their tests, the `*-args.test.ts` files next
+  to them, read a parser's result with `parsed` and `parseError` from
+  `test/helpers/cli.ts` ([[test-helpers]]). `src/cli/request-answer.ts`: the
+  request command's wait.
 - `src/cli/statusline.ts`: the status line command.
-- `vite.cli.config.mts`: the build, one entry per command, into `out/cli/`.
-  `npm run build` runs it after `electron-vite build`.
-- `electron-builder.yml`: `asarUnpack` keeps `out/cli/**` as real files in the
-  packaged app.
-- `src/main/index.ts`: where the app finds `report.cjs`, and how it runs it in
-  development and when packaged (`ReportRuntime`).
-- `src/main/events/command.ts`: the command lines and allow rules the app puts
-  in the briefs. `siblingProgram(runtime, script)` is the program that runs a
-  script next to `report.cjs`, and `allowRule(program)` is the allow rule for
-  a program: a new command's program and rule are written with these two. Its
-  unit test is `src/main/events/command.test.ts`.
-- `test/report-cli.test.ts`, `test/request-cli.test.ts`,
-  `test/team-status-cli.test.ts` and `test/guard-cli.test.ts`: build the
-  commands, with `buildCommands` in
-  `test/helpers/cli.ts`, and run them. The `*-args.test.ts` files in
-  `src/cli/` read a parser's result with `parsed` and `parseError` from the
-  same file ([[test-helpers]]).
-  `e2e/chat-name.spec.ts`: the fake `claude` runs the real chat-name command.
+- The build, the command lines and allow rules the app writes, and the tests
+  that run the built commands: [[building-agent-commands]].
 
 ## How it works
 
@@ -111,37 +107,17 @@ for a refusal, one append.
 - A parser that needs more than `argv` is wrapped. The request command passes
   `(args) => parseRequestArgs(args, readStandardInput)`, so it reads standard
   input only after the `--help` check.
-- **The build.** Vite builds each command to an entry file,
-  `out/cli/<name>.cjs`, as CommonJS for Node 22, with every dependency bundled
-  in. Code that two or more commands import goes to a shared chunk in
-  `out/cli/assets/`, which the entry files `require`:
-
-  | Chunk | Holds | Loaded by |
-  | --- | --- | --- |
-  | `command-<hash>.js` | `src/cli/command.ts`, the opening (#258) | all five agent commands, and the `report-args` chunk |
-  | `report-args-<hash>.js` | `src/cli/report-args.ts` (#208) | the report and request commands |
-  | `events-<hash>.js` | `src/shared/events.ts`, out of the `report-args` chunk since the guard imports `NAME` from it (#300) | the guard and the request command, and the `report-args` chunk, so the report command too |
-  | `pairs-<hash>.js` | `src/shared/pairs.ts`, for `joinOr` | the request and status commands |
-  | `agents-<hash>.js` | `src/shared/agents.ts`, the text helpers ([[architecture]], #325) | the status and chat-name commands |
-
-  A command is its entry file and its chunks, and they ship and run together.
-  The status line command loads no chunk.
-- **The command lines the app gives.** Each is a program and its flags. The
-  program runs a script in `out/cli/` the way `ReportRuntime` says:
-  `node <script>` in development,
-  `ELECTRON_RUN_AS_NODE=1 <app binary> <script>` when packaged. The report
-  command's program is `reportProgram`, since `report.cjs` is
-  `runtime.script` itself. Every other script, the status line command's too,
-  is found next to it with `siblingProgram(runtime, '<name>.cjs')`. A
-  command's allow rule is `allowRule` of the same program,
-  `Bash(<program> *)`, so it covers the command whatever flags follow. Which
-  session gets which rule is on [[claude-code-permissions]].
-- **The tests of the built commands** call `buildCommands()` from
-  `test/helpers/cli.ts` in `beforeAll`: it calls Vite's `build` with
-  `vite.cli.config.mts` and a temporary `outDir`, and returns that folder.
-  They then run the scripts there. So they test the source as it is, with no `npm run build`
-  first. `e2e/chat-name.spec.ts` runs the app, which runs `out/cli/`, so it
-  needs `npm run build` first.
+- **A line to the team's log.** `appendLine(log, line, name)` opens `log`
+  with `O_WRONLY | O_APPEND | O_CREAT`, so a new log is created readable by
+  you only (`0o600`), reads its size with `fstatSync` on the open file,
+  writes `line` with one `writeSync`, so lines written at the same moment
+  land whole, and closes it. It returns the size before the line, or `null`
+  once it has printed `<name>: could not write to <log>: <error>` on
+  standard error. It has no flag or mode: the report command exits 1 on
+  `null`; the request command exits 1, and otherwise reads the app's answer
+  from the size it got back ([[request-command]]); the guard ignores it and
+  refuses the edit either way ([[edit-guard]]). It never makes the log's
+  folder: a missing folder is a failed write.
 
 ## Decisions
 
@@ -153,6 +129,16 @@ for a refusal, one append.
   cannot miss a command. The output, its streams and the exit codes stayed
   byte for byte what they were. Ruled out: a copy of the opening in each
   command's `main`, four copies that had to change together.
+- 2026-12-15 (#258): `name` and `flag` are passed as the whole text that is
+  printed, such as `hecaton-report` and `--log`, and each call writes them
+  out, so a search for a command's name finds every message it prints. Each
+  command writes its name twice, once for each function, and that is on
+  purpose. Ruled out: `<name>` and `<flag>` pieces joined in the functions,
+  and a `NAME` constant in each command, which the rest of each file does not
+  use and which already means something else in `src/shared/events.ts`.
+- 2026-12-15 (#258): the status line command does not share the opening. It
+  has no usage, always exits 0 and has no shape to check, so a status line
+  never disturbs a session.
 - 2026-12-17 (#386): the four commands read their flags with one function,
   `readFlags`, which moved from `src/cli/report-args.ts` to
   `src/cli/command.ts`, the file they all share. The status and chat-name
@@ -164,83 +150,56 @@ for a refusal, one append.
   value" where `--all` used to be read as the file. Ruled out: an option on
   `readFlags` for flags with no value, which every other command would carry
   for one flag.
-- 2026-12-15 (#258): `name` and `flag` are passed as the whole text that is
-  printed, such as `hecaton-report` and `--log`, and each call writes them
-  out, so a search for a command's name finds every message it prints. Each
-  command writes its name twice, once for each function, and that is on
-  purpose. Ruled out: `<name>` and `<flag>` pieces joined in the functions,
-  and a `NAME` constant in each command, which the rest of each file does not
-  use and which already means something else in `src/shared/events.ts`.
-- 2026-12-15 (#258): the status line command does not share the opening. It
-  has no usage, always exits 0 and has no shape to check, so a status line
-  never disturbs a session.
-- 2026-12-15 (#262): the program that runs a script next to the report script,
-  and the allow rule for a program, are each one private function in
-  `src/main/events/command.ts`, `siblingProgram` and `allowRule`, with one job
-  and no flags. Every command line and allow rule there uses them, so a change
-  to Claude Code's Bash rule, or a move of the scripts out of the report
-  script's folder, is made once. The exported functions kept their names and
-  output. `reportProgram` stays its own: the report script is `runtime.script`,
-  not a script next to it. Ruled out: a private `<name>Program` function per
-  script, where two copies of the script's name, one in its command line and
-  one in its rule, leave less to read than a third function.
+- 2026-12-22 (#515): the report command, the request command and the guard
+  append their line to the team's log with one function, `appendLine` in
+  `src/cli/command.ts`, the file they all import, which returns the log's
+  size before the line or `null`. Each had its own copy of the open, the
+  one write, the mode and the message, which had to change together. Each
+  caller decides what a failed write means, so the function has no flag or
+  mode. The size is read with `fstatSync` on the open file; the request
+  command used to read it with `statSync` on the path after the open, the
+  same file, so its `from` means what it did, and it needs no second open.
+  Ruled out: folding in `appendPrivateFile` in `src/main/platform/files.ts`,
+  the main process's append, which is async, makes the folder and goes
+  through `platform/`, and `readFrom` in `src/cli/request.ts`, a read: they
+  are not the same logic.
 
 ## Gotchas
 
-- **A command is more than its `.cjs` file.** `out/cli/report.cjs` alone does
-  not run: it loads `./assets/command-*.js` and `./assets/report-args-*.js`,
-  which loads `./assets/events-*.js`.
-  Ship, copy or unpack `out/cli/` whole. The header comment of
-  `vite.cli.config.mts` still says one file with no dependencies: see Known
-  debt.
-- **An import can add a chunk.** Vite splits the chunks itself: a file that
-  one command imports is inlined in its entry file, and once a second command
-  imports it, it moves to a new chunk that both load. So a command that starts
-  to import a file from `src/shared/` can add a chunk, as the status command
-  did with `agents-<hash>.js` (#325) and the guard with `events-<hash>.js`
-  (#300), and a command that loads a chunk also
-  runs what that file does when it loads. To see whether a change adds one,
-  compare a build of `main` with a build of the change, not two builds of the
-  change.
-- A new command in `src/cli/` is built only once it has an entry under
-  `rollupOptions.input` in `vite.cli.config.mts`. A session gets it only
-  through a command line in `src/main/events/command.ts`, with an allow rule
-  so it runs with no permission prompt: `siblingProgram` and `allowRule` write
-  both. The guard has a command line and no rule: Claude Code runs a hook
-  with no prompt.
-- A command's command line and its allow rule each write the script's name,
-  such as `'request.cjs'`. Rename a script in both, or the rule no longer
-  matches the command and the session stops on a permission prompt.
 - What a command prints is what an agent reads to correct itself, so a change
   to a message changes what every agent sees. The tests of the built commands
-  pin the text down.
+  pin the text down ([[building-agent-commands]]).
+- A failed write to the log means something different to each command, so
+  `appendLine` only says so and returns `null`. A new command that appends a
+  line decides for itself what `null` means; the guard, for one, must still
+  refuse the edit.
 
 ## Known debt
 
-- 2026-12-21 (#514): the guard's `blocked` in `src/cli/guard.ts` opens the
-  log, appends one line with mode 0600 and closes it, as `src/cli/report.ts`
-  and `src/cli/request.ts` do: a third copy, filed as #515 (`tech-debt`, the
-  rule of three).
-
+- 2026-12-22 (#526): the header comment of `src/cli/command.ts` calls the
+  file the opening every command shares, and lists the usage, a mistake of
+  shape and the folder. It names neither reading flags, `readFlags` (noted
+  first in #451), nor the append to the log, `appendLine`.
+- 2026-12-22 (#526): `0o600` in `appendLine` and `PRIVATE_FILE_MODE` in
+  `src/main/platform/files.ts` give the same mode in two places. The agent
+  commands do not import from `platform/`, and #515 kept them apart.
+- 2026-12-22 (#526): the test of `appendLine` for a log it cannot write, in
+  `src/cli/command.test.ts`, makes the log read-only with `chmod 0o400`,
+  which does not refuse the write when the tests run as root. It holds on
+  the macOS runs this project uses.
+- 2026-12-22 (#526): `main` in `src/cli/chat-name.ts` and in
+  `src/cli/statusline.ts` each write a private file whole to a temporary
+  file and rename it over the old one. Two copies, which differ in what a
+  failure means, so two is fine; a third is a `tech-debt` issue.
 - 2026-12-17 (#451): `parseTeamStatusArgs` reads all flags before it checks
   the positional words, so `x --foo` says "Unknown flag --foo." where it used
   to say `Unexpected argument "x"`. Both are right, and the chat-name command
   already worked this way.
-- 2026-12-17 (#451): the header comment of `src/cli/command.ts` lists the
-  usage, a mistake of shape and the folder, and does not name reading flags.
-- 2026-12-17 (#441): the opening comment of `vite.cli.config.mts` says each
-  command is "one CommonJS file that needs no node_modules", and then that
-  shared chunks are loaded by the files. It is no longer wrong, but the two
-  halves sit oddly together.
-- 2026-12-16 (#345): the status command loads `src/shared/agents.ts`, through
-  the `agents-<hash>.js` chunk, only for `capitalized`, so it also creates
-  that file's `Intl.Segmenter` (`graphemes`) when it loads, which it never
-  uses. The cost is negligible.
 - 2026-12-16 (#332): `parseRequestArgs` in `src/cli/request-args.ts` looks
   up the hint for a request given with more than one word in the plain
   object `ON_STANDARD_INPUT`, so a word such as `toString` adds the
   function's source to the error message. `Object.hasOwn` or a `Map` would
   fix it.
-- 2026-12-15 (#291): `src/cli/command.test.ts:75`, the test "is true and
-  prints nothing when the folder is there, whether or not the file is", only
-  checks a folder whose file is not there.
+- 2026-12-15 (#291): the test of `folderExists` in `src/cli/command.test.ts`
+  "is true and prints nothing when the folder is there, whether or not the
+  file is" only checks a folder whose file is not there.

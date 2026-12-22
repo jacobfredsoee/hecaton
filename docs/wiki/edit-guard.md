@@ -1,7 +1,7 @@
 ---
 title: The edit guard
 summary: How a team's agents are kept in their checkout: the hook Claude Code runs before each Edit, Write and NotebookEdit, what it allows and refuses, what the agent and the timeline see, how it fails, and what it does not guard.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -39,7 +39,7 @@ write with a shell command ([[security]]).
 - `src/cli/guard.ts`: `hecaton-guard`, built to `out/cli/guard.cjs`, the
   fifth agent command ([[agent-commands]]). `main` reads the tool call on
   standard input, decides and answers; `blocked` appends the `edit-blocked`
-  line.
+  line with `appendLine` from `src/cli/command.ts`.
 - `src/cli/guard-decision.ts`: the decision, pure, with links resolved by
   the function it is given (`RealPath`). `editOf`, the edited file from the
   hook's JSON; `resolvedPath`; `guardDecision`; and `refusal`, the agent's
@@ -74,7 +74,7 @@ entry with the matcher `Edit|Write|NotebookEdit` and one hook of `type`
 `command`, the guard's command line:
 `<program> --log <team's event log> --agent <agent id> --checkout <team's checkout>`,
 where the program runs `guard.cjs` as every script next to `report.cjs` is
-run ([[agent-commands]]). Claude Code runs it
+run ([[building-agent-commands]]). Claude Code runs it
 through a shell, not the agent, so it needs no allow rule and no token. With
 the setting off there is no hook, and the settings hold the status line
 alone, as before #300.
@@ -116,10 +116,10 @@ carries on.
 
 **The timeline.** The guard appends one app line to the team's log, with
 `agent`, the resolved `path`, `time`, `"by": "app"` and `type`
-`edit-blocked`, in one write in append mode with mode 0600, as the report
-command writes ([[event-log]]). `describePair` shows it under its agent:
-"Worker Blocked an edit outside the checkout: <path>". No badge, question
-or gate reads it.
+`edit-blocked`, with `appendLine`, as the report and request commands
+append theirs ([[agent-commands]], [[event-log]]). `describePair` shows it
+under its agent: "Worker Blocked an edit outside the checkout: <path>". No
+badge, question or gate reads it.
 
 **When it cannot tell, it refuses.** Input that is not JSON, or a tool call
 with no path or no absolute `cwd`, exits 2 with the message on standard
