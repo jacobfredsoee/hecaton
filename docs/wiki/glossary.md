@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -9,15 +9,16 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 
 | Term | Meaning |
 | --- | --- |
-| Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). |
+| Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). Each sees only its own project roles. |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
 | Data file | A JSON file in the data folder that a store of the app keeps for itself, such as `projects.json`: read through its schema with `readJsonOrSetAside` and written whole with `jsonFileWriter`. Which files they are is on [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
-| Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own. |
-| Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. See [[roles]]. |
+| Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own, and a project can have project roles. |
+| Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. A project's project roles are not in it. See [[roles]]. |
+| Project role | A role file in a repo of a project, at `.hecaton/roles/<name>.md`: a variant of the built-in role at its step, with facts and no brief, running on that role's brief with skills of its own after that role's (#533). Only its project sees it. It is on by default, starts from the agent bar, and joins no issue's path until #222. Not one of your own roles, which live in your roles folder. See [[role-files]] and [[roles]]. |
 | Roles round | The design talk with Jacob on 2026-12-14 (#193) that decided the five built-in roles and the path: decisions 25 to 43. See [[path]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). Tests read one with `shippedSkill(name)`: see [[skill-and-brief-tests]]. |

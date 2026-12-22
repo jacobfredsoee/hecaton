@@ -1,7 +1,7 @@
 ---
 title: Asking a librarian
 summary: How the taskmaster's `ask-librarian` request starts a read-only question librarian, `<role>-q<n>`, at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -71,13 +71,13 @@ line holds the `text` as read:
 {"time":"...","agent":"taskmaster-1","role":"taskmaster","type":"request","request":"ask-librarian","text":"Why does `listRows` keep archived rows?\n","token":"..."}
 ```
 
-**The ask.** `decideOne` checks the token and that the team is running,
-then that the asker leads the team ([[requests]]), and hands an
-`ask-librarian` to `decideAsk`. It checks the text with
+**The ask.** `decideOne` checks the token and that the team is running, then
+that the asker leads the team ([[requests]]), and hands an `ask-librarian`
+to `decideAsk`. It checks the text with
 `answerTextProblem(text, 'question')`, the role with
 `RequestState.questionRole`, which the service fills from `questionRole`,
-and with `atWork` whether an agent of that role is at work. The first that
-fails refuses:
+never a project role (#533, [[teams]]), and with `atWork` whether an agent
+of that role is at work. The first that fails refuses:
 
 | The question is refused when | Reason |
 | --- | --- |

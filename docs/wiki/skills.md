@@ -1,7 +1,7 @@
 ---
 title: Skills
 summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -43,7 +43,7 @@ colon and the skill's folder, which is also its name inside a session, so
 the Skills paragraph names it as the role does. `readShippedSkills` counts
 each folder with a `SKILL.md`, and not `.claude-plugin`. A role file that
 names a `hecaton:` skill the app does not ship is listed as invalid with the
-reason, built-in or yours, so a typo is caught:
+reason, built-in, yours or a project role, so a typo is caught:
 
 ```
 worker.md: "hecaton:skil-check" is not a skill that ships with the app. The app's skills are: hecaton:implementing, hecaton:interviewing, hecaton:leading-an-issue, hecaton:reviewing, hecaton:skill-check, hecaton:wiki, hecaton:writing-issues.
@@ -160,6 +160,10 @@ What the app needs of a role is in its brief.
   shipped skills, as it is in a role file ([[project-settings]]).
 - A skill is read as it is: a `{{name}}` in it would reach the session
   unfilled. The tests of each skill check that it has none.
+- A skill in a repo's `.claude/skills/` reaches a session only when the
+  session starts in that repo, not in a base folder above it
+  ([[claude-code-plugins]]). A project role's own skills are such skills
+  ([[role-files]], #538).
 
 ## Known debt
 

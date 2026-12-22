@@ -1,7 +1,7 @@
 ---
 title: Claude Code plugins
-summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`.
-updated: 2026-12-16
+summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`, and about a repo's own skills in a session started in a base folder above it.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -9,8 +9,10 @@ updated: 2026-12-16
 The app ships the skills of its built-in roles and loads them into its own
 sessions only (decision 40, see [[decisions]]). They reach a session as one
 Claude Code plugin, loaded from a folder with `--plugin-dir`. This page holds
-the hand check that chose that way and showed it works. Which sessions get the
-folder is on [[sessions]], and how a role names a skill on [[skills]].
+the hand check that chose that way and showed it works, and the check that a
+repo's own skills do not reach a session started in a base folder above the
+repo (#533). Which sessions get the folder is on [[sessions]], and how a
+role names a skill on [[skills]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -87,6 +89,30 @@ was offered, and which it called, was read from its transcript.
 
 So the app passes the folder on every start of a session with a role, a
 restart on another model or effort included ([[sessions]]).
+
+**A repo's skills from a base folder** (#533). Checked by hand against
+Claude Code 2.1.352 on macOS on 2026-12-22, with four throwaway
+`hecaton-probe-533-*` background sessions, started with `--bg` and the
+session markers removed, stopped and removed afterwards, and their
+transcripts read. The base folder held two git repos, `app` and `shop`,
+each with `.claude/skills/probe-<repo>-skill/SKILL.md`, and as a control
+the base folder had `.claude/skills/probe-base-skill/`.
+
+- **Not from the base folder.** Started in the base folder with no tools, a
+  probe was offered `probe-base-skill` and neither repo's skill: neither
+  name occurs anywhere in its transcript.
+- **Not after a read in the repo.** After it read `app/README.md` with the
+  Read tool, the repo's skill was still not offered, and asked to load it,
+  the Skill tool answered `Unknown skill: probe-app-skill`.
+- **Not trusted inside the repo.** `claude --bg` started inside `app/`, a
+  git repo below a trusted folder, was refused as not trusted
+  ([[claude-code-sessions]]).
+
+So a skill in a repo's `.claude/skills/` reaches a session only when the
+session starts in that repo. Every session with a role starts in the
+project's base folder ([[agent-start]]), so where the base folder holds
+several repos, a project role's own skills do not reach its session, while
+its brief names them ([[role-files]]). Getting them there is #538.
 
 ## Decisions
 

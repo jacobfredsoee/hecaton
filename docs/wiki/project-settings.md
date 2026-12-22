@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
-updated: 2026-12-21
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -54,22 +54,28 @@ reconciler's next run ([[merge-gates]]).
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
 - `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings, the
-  rows and `newTeamApprovers` ([[approval]]). `settingsArg`, the schema of
+  rows, the invalid files of your roles folder (`invalidRoles`) and of the
+  project's repos (`invalidProjectRoles`), and `newTeamApprovers`
+  ([[approval]]). `settingsArg`, the schema of
   the settings the window sends, gives `keepInCheckout` its default too.
-- `src/renderer/src/projects/SettingsDialog.tsx`: the dialog.
+- `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with
+  `InvalidRoles`, the list of files that are not roles, used twice.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
   `store.test.ts` for the one-time save, and
   `e2e/settings.spec.ts`,
   `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
-  `e2e/more-skills.spec.ts`.
+  `e2e/more-skills.spec.ts`, `e2e/project-roles.spec.ts`.
 
 ## How it works
 
-**Roles (#195).** A row per role in the [[roles]] library: the roles of an
-issue's path first, in the order their steps run, from the taskmaster at
-lead (#211) to the librarian at after, then the roles with no step,
-built-in before yours, each by title. A row has the role's title, its
-description, "Built-in" or "Yours", a switch, Model for and Effort for the
+**Roles (#195).** A row per role the project has: every role in the
+[[roles]] library and the project's own project roles (#533). The roles at
+a step come first, in the order their steps run, from the taskmaster at
+lead (#211) to the librarian at after, a project role after the built-in
+role at its step; then the roles with no step, built-in before yours, each
+by title. A row has the role's title, its description, where it comes
+from, "Built-in", "Yours" or "From godot: .hecaton/roles/game-dev.md"
+(`RoleRow.from`), a switch, Model for and Effort for the
 role, the role's own skills and More skills. Left at Default, a role runs on
 the model and effort its role file names, or on your Claude Code default,
 unless the taskmaster chose for it.
@@ -83,16 +89,19 @@ unless the taskmaster chose for it.
   choice counts, is on [[lead-choice]].
 - **The switch** is a checkbox with the role `switch`, so a screen reader
   says "Reviewer, on". Switching a role off keeps whatever is saved for it.
-- **The role at `build` is locked on** (decision 28), with "Always on. Every
-  issue needs a worker." next to it. It is the only locked role, and
+- **The built-in role at `build` is locked on** (decision 28), with "Always
+  on. Every issue needs a worker." next to it. It is the only locked role,
+  a project role at build can be switched off, and
   `checkSettings` refuses a request that switches it off, with the role and
   the reason.
 - **The reviewer can be switched off** (#198). An issue started then has the
   worker alone. A running team keeps the reviewer it started with, and a
   queued issue gets the team of the moment it starts.
-- **On by default: every built-in role (#326).** A new project has all five
-  on, so Start begins with the taskmaster (decision 27) and Clarify is
-  offered on its issues. Your own roles are off until you switch them on. A
+- **On by default: every built-in role (#326) and every project role
+  (#533).** A new project has all five built-in roles on, so Start begins
+  with the taskmaster (decision 27) and Clarify is offered on its issues. A
+  project role is on once it is in a repo of the project. Your own roles are
+  off until you switch them on. A
   role with nothing saved has its default (`roleOnByDefault`), so a role that
   joins the library later shows up in every project with its default, and no
   saved settings change. A switch saved for a role whose file is gone is
@@ -101,14 +110,15 @@ unless the taskmaster chose for it.
   of `projects.json` since #326, `saveRoleSwitchesOnce` writes, in each
   project, the switch of every built-in role it has nothing saved for, at
   the old default (`withSwitchesBefore326`): on at `build` and `review`, off
-  at lead, before and after. Your own roles are left alone. The file then
+  at lead, before and after. Your own roles and project roles are left
+  alone. The file then
   holds `roleSwitchesSaved: true`, so this runs once ([[data-on-disk]]). A
   library with no built-in role, as when the role files cannot be read,
   saves nothing, and the next load tries again.
-- **One rule.** `projectRoles` works out the rows from the library and
-  `rolesOn`, and `roleIsOn` answers for one role, so the settings, an issue's
-  team (`teamRoles`, #198) and the agent bar (`barRoles`, #201) never
-  disagree. The rule reads the roles' facts, never their names.
+- **One rule.** `projectRoles` works out the rows from the roles the project
+  has and `rolesOn`, and `roleIsOn` answers for one role, so the settings,
+  an issue's team (`teamRoles`, #198) and the agent bar (`barRoles`, #201)
+  never disagree. The rule reads the roles' facts, never their names.
 
 **The limits of Teams at once and Maximum review rounds (#389).** Teams at
 once is 1 to `PAIRS_AT_ONCE_MAX` (8) and Maximum review rounds 1 to
@@ -134,9 +144,11 @@ own skills. The row says "Skills of the role: grill-me, tdd", or "none".
   `hecaton:` name here is not checked against the skills the app ships.
 - More skills for a role that is off, or whose file is gone, are kept.
 
-Under the rows, each file in your roles folder that is not a valid role is
-listed with its reason, and **Open roles folder** shows the folder. The
-dialog reads the rows when it opens.
+Under the rows, two lists of files that are not valid roles, each file with
+its reason: "These files in your roles folder are not roles:", and "These
+files in the project's repos are not roles:", whose reasons name the repo
+([[role-files]]). **Open roles folder** shows your roles folder. The dialog
+reads the rows when it opens.
 
 **Merge gates (#197, decision 29).** Above Roles, a switch per gate, each a
 checkbox with the role `switch`, saved with **Save** like the other settings.
@@ -265,6 +277,13 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   there to protect your working copies in every project. Ruled out: off for
   older projects, as `autoQueue` (#430) and `leadChoosesModels` (#432) are.
 
+- 2026-12-22 (#533): a project role is on by default: it is on once it is
+  in a repo of the project, as the issue asked. The default reads where a
+  role comes from, so only your own roles are off, and the lock stays on the
+  built-in role at build alone. Its invalid files have a list of their own,
+  since "in your roles folder" would be wrong for them. Ruled out: off by
+  default, as your own roles are.
+
 - 2026-12-18 (#404): the five copies of the error line in `SettingsDialog`
   became one `errorLine`, an inner function of the component so that it reads
   `errors` from state like `field()`. The warning stays in `field()`, since
@@ -292,6 +311,9 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Known debt
 
+- 2026-12-22 (#537): the dialog reads the roles when it opens, so a change
+  to a role file while it is open, in your roles folder or a repo, shows on
+  the next open.
 - 2026-12-17 (#377): the writes into the saved role settings
   (`src/main/projects/settings.ts`) still assign by the role's name into
   plain objects. That is safe for `constructor`, since `ROLE_NAME` decides

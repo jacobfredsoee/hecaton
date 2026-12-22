@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Hecaton
@@ -32,15 +32,15 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[running-commands]]: how `run` fails with a `CommandError`, its five kinds, the one wording of a command that is missing or could not start, and `firstLine` for the first line of a command's output in a message.
 - [[data-on-disk]]: the app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
 - [[event-log]]: a team's event log, its lines, every event type an agent reports or the app writes with its words on the timeline, how the app reads and checks a line and which it rejects, and the order of the lines.
-- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
+- [[project-settings]]: every setting of a project with its default, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
 - [[projects-and-repos]]: how a base folder becomes a project, which of its folders are repos and why others cannot be used, the project box with the base folder, Rescan and the repos, and how the project tabs are ordered and moved.
 - [[hecaton-command]]: the `hecaton` terminal command, with which `hecaton .` opens the app on the current folder's project: how the install script installs it and replaces only its own, how the folder reaches the app whether it is open or not, and how `chooseOpen` selects the nearest project, adds the folder at git's top folder or says it does not exist.
 - [[restart-and-reload]]: what the app keeps when it restarts, how a terminal still shows its output after a reload of the window, and which of the window's subscriptions get the events held while its page loads.
 - [[keep-awake]]: how the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar with its name and tooltip, and how it is kept across a restart.
 - [[window]]: the window's layout from top to bottom with its drawing and the page of each part, the agent bar's height and what it leaves the middle in the shortest window, why a bar must set `min-width: 0` in the window's grid, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" of the window, and `useOneAtATime`, the one guard against a double click.
 - [[project-tabs]]: the strip at the top of the window: the project tabs as folder tabs, `+`, the usage bars and Settings held at its right end, and how the row of tabs scrolls sideways as VS Code's editor tabs do, with a mouse wheel, a thin thumb and the selected tab kept in view.
-- [[agent-bar]]: the bar that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room, and the toggles at its right end.
-- [[icons-and-emblems]]: the emblems of Generalist, the five built-in roles and your own roles, the emblem button and its sizes, each emblem's large and small drawing, and how the main process decides an agent's emblem.
+- [[agent-bar]]: the bar that starts agents with one click: Generalist and every role the project has on, its project roles too, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room, and the toggles at its right end.
+- [[icons-and-emblems]]: the emblems of Generalist, the five built-in roles, and your own roles and project roles, the emblem button and its sizes, each emblem's large and small drawing, and how the main process decides an agent's emblem.
 - [[colours-and-themes]]: the window's colours as variables, the contrast limits and how a selection is marked, their checks, light mode with View > Appearance and the appearance switch, and the terminals' themes.
 - [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block with Explain and Stop, Queued, Done and its order, Rename, and scrolling in its own areas.
 - [[project-activity]]: the mark on a project's tab while it has one or more open agents, a running team's or any from the agent bar, an idle chat too: a turning ring while one works, a smaller, still dot while none does, which agents count as open and as working, its words, and how the main process works it out for every project.
@@ -51,7 +51,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[hidden-terminals]]: how a hidden terminal stays in the page, how xterm pauses its renderer, how a terminal shown again fits its pane and syncs its scrollbar once that renderer runs, with `whenRendererRuns` and `syncScrollbar`, and how a test makes xterm resume late.
 - [[terminal-links]]: how a click on a link a program prints in a terminal, such as the pull request link Claude Code prints as an OSC 8 link, opens it in the system browser with `openLink`, through the window-open handler every link takes, only `http` and `https`, with no dialog, and why xterm's own default opened nothing.
 - [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, and what is selected in the middle of each project.
-- [[watching-a-folder]]: the one helper that reads a folder again after a change and on a poll, the two safeguards it always has, and the three services that use it.
+- [[watching-a-folder]]: the one helper that reads a folder again after a change and on a poll, the two safeguards it always has, and the four services that use it.
 - [[usage-bar]]: the bars of the subscription's session and weekly limits, from the status line's snapshots, what they show when figures are missing, old or reset, and when a window counts as used up.
 - [[notifications]]: what needs you across all projects, every item with its agent and title, a led team's questions, one notification per item, the counts and marks, and what a click opens.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
@@ -98,8 +98,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[label-filter]]: how the Filter control narrows the issue list by label, which groups it never touches, where it is kept, and how it differs from the labels a project hides.
 - [[label-colours]]: the colour of each label's pill: fixed colours for labels with a meaning, a palette picked by a hash for the rest, and the text on the fill.
 - [[blocked-by]]: how a "Blocked by" line names an issue's blockers, when a blocker counts as open, and how Start when unblocked queues an issue behind them.
-- [[roles]]: the role library: where roles are loaded from, when they reload, how code finds a role, which roles each project has on, and a role started from the agent bar with no issue.
-- [[role-files]]: the format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, and the example in your roles folder.
+- [[roles]]: the role library and each project's project roles: where roles are loaded from, when they reload, how code finds a role, which roles each project has and has on, and a role started from the agent bar with no issue.
+- [[role-files]]: the format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos, each a variant of the built-in role at its step, and the example in your roles folder.
 - [[briefs]]: what a brief holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
 - [[brief-values]]: the values filled into a brief: each built-in role's, the sentences that stand in for a condition, the messages folder, the request and status commands, and your own roles' three.
 - [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, skills of your own, and what each shipped skill holds.
@@ -141,4 +141,4 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
 - [[claude-code-status-line]]: what was checked by hand about the status line command, its JSON and the rate limits.
 - [[claude-code-permissions]]: what was checked by hand about permission prompts: `--allowed-tools`, hand-offs typed by the app, a request on standard input, Read rules, a `PreToolUse` hook that refuses an edit, and how Claude Code reads a hook's exit.
-- [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`.
+- [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`, and that a repo's own skills do not reach a session started in a base folder above it.

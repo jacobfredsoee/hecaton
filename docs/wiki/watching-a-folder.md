@@ -1,17 +1,18 @@
 ---
 title: Watching a folder
 summary: How the app reads a folder again after a change and on a poll, the one helper for it in the platform module, the two safeguards it always has, and who uses it.
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 ## What it does
 
-Three services read a folder of files that someone else writes: the names
-chats give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]])
-and your own role files ([[roles]]). Each reads the folder again a moment
-after a change, so a new file shows at once, and again on a poll, because the
-file system does not always give notice. One helper, `watchFolder`, does
-both for all three, so they cannot drift apart again (#375).
+Four services read a folder of files that someone else writes: the names
+chats give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]]),
+your own role files and the project role files in each repo of a project
+([[roles]]). Each reads the folder again a moment after a change, so a new
+file shows at once, and again on a poll, because the file system does not
+always give notice. One helper, `watchFolder`, does both for all four, so
+they cannot drift apart again (#375).
 
 ## Where the code is
 
@@ -21,8 +22,9 @@ both for all three, so they cannot drift apart again (#375).
   not re-export it, as it holds only what `src/main/index.ts` takes
   ([[architecture]]).
 - Its callers: `ChatNameWatcher` in `src/main/sessions/chat-names.ts`,
-  `UsageService` in `src/main/usage/service.ts` and `RoleLibrary` in
-  `src/main/roles/loader.ts`.
+  `UsageService` in `src/main/usage/service.ts`, `RoleLibrary` in
+  `src/main/roles/loader.ts`, and `ProjectRoleLibrary` in
+  `src/main/roles/project-roles.ts`, once per repo (#533).
 - Tests: `src/main/platform/watch.test.ts`. The services' own tests, such as
   `chat-names.test.ts`, `service.test.ts` and `loader.test.ts`, run through
   the helper unchanged.
@@ -42,8 +44,9 @@ both for all three, so they cannot drift apart again (#375).
   main process, and the role library did not survive a `watch()` that threw.
 - **The caller says how long and how often, and what to read.** The timings
   are `100 ms` and `10 s` for chat names, `200 ms` and `15 s` for usage, and
-  `100 ms` and `5 s` for roles. The poll is an option of all three services,
-  and the role library's delay is one too, so tests can shorten them.
+  `100 ms` and `5 s` for your roles and for project roles. The poll is an
+  option of all four services, and the delay of both role libraries is one
+  too, so tests can shorten them.
 - **Stopping ends all three:** the poll, a change that is waiting, and the
   watcher. `ChatNameWatcher.stop()` sets its `stopped` flag first, so a read
   that is already running ends quietly.

@@ -1,18 +1,19 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 ## What it does
 
 The agent bar (#113) runs across the window under the project tabs
 ([[window]]). At its left is **Generalist**, then every role the project has
-on, built-in or yours (#201, decision 42, see [[decisions]]). Each is an
-icon, its emblem with its name in it ([[icons-and-emblems]]), with a
-**Model** and an **Effort** field under it. One click on an icon starts a
-fresh agent of that type or role in the selected project, on what is chosen
-under it. Choosing starts nothing: it is kept per project and icon (below).
+on, built-in, yours or a project role (#201, #533, decision 42, see
+[[decisions]]). Each is an icon, its emblem with its name in it
+([[icons-and-emblems]]), with a **Model** and an **Effort** field under it.
+One click on an icon starts a fresh agent of that type or role in the
+selected project, on what is chosen under it. Choosing starts nothing: it is
+kept per project and icon (below).
 
 The bar's right end holds the toggles for the whole app, always in view:
 **Keep awake** ([[keep-awake]]), and under it the appearance switch, Light,
@@ -56,17 +57,18 @@ Claude Code default.
 
 **A role in the bar (#201)** is every role the project has on, in the order
 of the settings' Roles part ([[project-settings]]): a project added before
-#326 has Worker and Reviewer, a new one all five built-in roles. Its icon is
-its large emblem, the shared one with its letter for a role of yours, with
-the role's title as its name. Its tooltip is the title, the description,
-then "Starts with no issue, on the model and effort chosen below." It is
-the one way to start a role by hand. One click starts an agent of the role
-with no issue, which is listed above the teams and selected, so its
-terminal shows: what it is, how it is named and its brief are on [[roles]]
-and [[briefs]]. The librarian starts read-only, to answer questions
-([[librarian]]). Switching a role on or off, or adding or removing its file,
-changes the bar within a few seconds; an agent that runs stays listed when
-its role leaves the bar.
+#326 has Worker and Reviewer, a new one all five built-in roles, and a
+project role follows the built-in role at its step. Its icon is its large
+emblem, the shared one with its letter for a role of yours or a project
+role, with the role's title as its name. Its tooltip is the title, the
+description, then "Starts with no issue, on the model and effort chosen
+below." It is the one way to start a role by hand. One click starts an agent
+of the role with no issue, which is listed above the teams and selected, so
+its terminal shows: what it is, how it is named and its brief are on
+[[roles]] and [[briefs]]. The librarian starts read-only, to answer
+questions ([[librarian]]). Switching a role on or off, or adding or removing
+its file, changes the bar within a few seconds; an agent that runs stays
+listed when its role leaves the bar.
 
 **The Model and Effort fields (#165)** have no labels. Empty, they say
 "Default model" and "Default effort" in muted text, and a chosen value shows

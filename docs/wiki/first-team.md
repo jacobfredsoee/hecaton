@@ -1,7 +1,7 @@
 ---
 title: First team
 summary: How an end-to-end spec reads the selected project's id, its first team's record and the paths of the team's event log, pairs file and folder from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -153,5 +153,9 @@ paths. A spec that needs more does it on top of them:
 - 2026-12-17 (#414): `firstTeam(userDataDir).projectId` in
   `e2e/chat-name.spec.ts` and `e2e/rename.spec.ts` reads a little oddly in
   tests about chats, with no team. Its doc comment says why it works. Taste.
+- 2026-12-22 (#537): `e2e/agent-bar.spec.ts` keeps its own `storedIds` and
+  `projectId` to read the project's id from `projects.json`, where
+  `firstTeam(userDataDir).projectId` does that, as `e2e/project-roles.spec.ts`
+  does. Its copy waits until the file has the project.
 - 2026-12-17 (#414): `e2e/status.spec.ts` keeps `team` and a snapshot
   `record` side by side, where the other specs destructure. Taste.
