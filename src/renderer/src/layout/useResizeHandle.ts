@@ -34,6 +34,8 @@ interface Change<T> {
   /** What was shown when it started. */
   start: T
   value: T
+  /** Whether it showed a value, which then stands in for what was chosen until it ends. */
+  showed: boolean
   /** Lets the terminals fit again. */
   release(): void
 }
@@ -69,6 +71,7 @@ export function useResizeHandle<T>(
     chosen: resizable.chosen,
     start: resizable.shown,
     value: resizable.shown,
+    showed: false,
     release: holdTerminalFits()
   })
 
@@ -77,8 +80,9 @@ export function useResizeHandle<T>(
     const moved = resizable.differ(change.value, change.start)
     // The final value is on screen before the terminals fit to it.
     if (moved) flushSync(() => resizable.show(change.value))
-    // Moved and back to where it started: what was chosen stays as it was.
-    else if (change.value !== change.start) flushSync(() => resizable.show(change.chosen))
+    // Back to where it started, or never moved: what was chosen stays as it was,
+    // also when the value is a number that a key gave as it was (#522).
+    else if (change.showed) flushSync(() => resizable.show(change.chosen))
     change.release()
     if (moved) resizable.save(change.value)
   }
@@ -117,6 +121,7 @@ export function useResizeHandle<T>(
       const value = resizable.move(current.start, position(event) - current.from)
       if (!resizable.differ(value, current.value)) return
       current.value = value
+      current.showed = true
       resizable.show(value)
     },
     onPointerUp: endDrag,
@@ -128,6 +133,7 @@ export function useResizeHandle<T>(
       event.preventDefault()
       keys.current ??= begin()
       keys.current.value = value
+      keys.current.showed = true
       resizable.show(value)
     },
     onKeyUp: endKeys,

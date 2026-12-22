@@ -266,6 +266,48 @@ test('the strip scrolls inside its height, and dragging its handle up resizes th
   }
 })
 
+test('a key that leaves the strip where it was keeps the chosen height, which comes back when there is room', async () => {
+  const { work, scenario, cleanup } = setup()
+  try {
+    const { app, page, userDataDir } = await launchApp({ scenario })
+    try {
+      await addProject(app, page, work)
+      await teamWithLongQuestion(page, userDataDir)
+      const handle = stripHandle(page)
+      await expect(handle).toHaveAttribute('aria-valuenow', '240')
+      const resize = (width: number, windowHeight: number): Promise<void> =>
+        app.evaluate(
+          ({ BrowserWindow }, size) =>
+            BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height),
+          { width, height: windowHeight }
+        )
+
+      // In the shortest window the strip gives up height: it is shown at its largest there.
+      await resize(1400, 600)
+      await expect
+        .poll(async () => Number(await handle.getAttribute('aria-valuenow')))
+        .toBeLessThan(240)
+      const short = await handle.getAttribute('aria-valuenow')
+      await expect(handle).toHaveAttribute('aria-valuemax', short ?? '')
+
+      // End gives it the height it already has: nothing is chosen.
+      await handle.focus()
+      await page.keyboard.press('End')
+      await expect(handle).toHaveAttribute('aria-valuenow', short ?? '')
+
+      // With room again, the chosen height comes back, and the kept one never changed.
+      await resize(1400, 900)
+      await expect(handle).toHaveAttribute('aria-valuenow', '240')
+      expect(await height(stripFrame(page))).toBe(240)
+      expect(storedLayout(userDataDir).stripHeight ?? 240).toBe(240)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    cleanup()
+  }
+})
+
 test("the strip's handle moves with the keyboard, and the height survives a restart", async () => {
   const { work, scenario, cleanup } = setup()
   // The restart reuses the data folder, so it is the test's own (#333).
