@@ -1,8 +1,8 @@
-import { existsSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../test/helpers/git'
-import { folderExists, parseOrExit, readFlags } from './command'
+import { appendLine, folderExists, parseOrExit, readFlags } from './command'
 
 const USAGE = 'Usage: hecaton-try <word>'
 
@@ -92,6 +92,43 @@ describe('folderExists', () => {
     writeFileSync(file, '')
     expect(folderExists(join(file, 'pair-1.jsonl'), said)).toBe(false)
     expect(stderr).toContain(`the log's folder does not exist: ${file}`)
+  })
+})
+
+describe('appendLine', () => {
+  let base: { path: string; cleanup(): void }
+
+  beforeEach(() => {
+    base = tempFolder('hecaton-command-')
+  })
+
+  afterEach(() => {
+    base.cleanup()
+  })
+
+  it('makes a new log readable by you only, writes the line and returns 0', () => {
+    const log = join(base.path, 'pair-1.jsonl')
+    expect(appendLine(log, 'first\n', 'hecaton-try')).toBe(0)
+    expect(readFileSync(log, 'utf8')).toBe('first\n')
+    expect(statSync(log).mode & 0o777).toBe(0o600)
+    expect(stderr).toBe('')
+  })
+
+  it('appends to a log that is there and returns its size before the line', () => {
+    const log = join(base.path, 'pair-1.jsonl')
+    writeFileSync(log, 'first\n')
+    expect(appendLine(log, 'second\n', 'hecaton-try')).toBe('first\n'.length)
+    expect(readFileSync(log, 'utf8')).toBe('first\nsecond\n')
+  })
+
+  it('returns null and says so with the command name when the log cannot be written', () => {
+    const log = join(base.path, 'pair-1.jsonl')
+    writeFileSync(log, 'first\n')
+    chmodSync(log, 0o400)
+    expect(appendLine(log, 'second\n', 'hecaton-try')).toBeNull()
+    expect(stderr.startsWith(`hecaton-try: could not write to ${log}: `)).toBe(true)
+    expect(stderr).toContain('EACCES')
+    expect(readFileSync(log, 'utf8')).toBe('first\n')
   })
 })
 

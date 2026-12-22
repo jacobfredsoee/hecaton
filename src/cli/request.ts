@@ -8,17 +8,9 @@
 // mistake of shape it says what to fix, exits non-zero and writes nothing. It
 // never creates folders.
 
-import {
-  closeSync,
-  constants,
-  openSync,
-  readFileSync,
-  readSync,
-  statSync,
-  writeSync
-} from 'node:fs'
+import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
 import { requestSource } from '../shared/events'
-import { folderExists, parseOrExit } from './command'
+import { appendLine, folderExists, parseOrExit } from './command'
 import { parseRequestArgs, REQUEST_USAGE } from './request-args'
 import { REQUEST_POLL_MS, REQUEST_WAIT_MS, waitForAnswer } from './request-answer'
 
@@ -38,20 +30,8 @@ async function main(argv: string[]): Promise<number> {
   const line = `${JSON.stringify({ time, ...rest, token })}\n`
   // The answer comes after the request, so the log is read from where it
   // ended before the request was written.
-  let from = 0
-  let fd: number | undefined
-  try {
-    // One write in append mode, so lines written at the same moment land
-    // whole. The file is created readable by you only.
-    fd = openSync(parsed.log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT, 0o600)
-    from = statSync(parsed.log).size
-    writeSync(fd, line)
-  } catch (error) {
-    process.stderr.write(`hecaton-request: could not write to ${parsed.log}: ${String(error)}\n`)
-    return 1
-  } finally {
-    if (fd !== undefined) closeSync(fd)
-  }
+  const from = appendLine(parsed.log, line, 'hecaton-request')
+  if (from === null) return 1
 
   const answer = await waitForAnswer(
     () => readFrom(parsed.log, from),
