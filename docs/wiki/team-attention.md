@@ -92,7 +92,8 @@ Nothing yet.
   end while another attention shows, and would be stale once that one goes.
 - A new kind is added in four places: `PairAttention`, the record schema in
   `record.ts`, `NeedKind` in `src/shared/notifications.ts`, and its item in
-  `listNeeds`.
+  `listNeeds`, one call to `attentionNeed` when its item says "needs you"
+  ([[notifications]]).
 
 ## Known debt
 

@@ -20,8 +20,9 @@ are not looking at still tells you. Most items come from where a team stands
 ## Where the code is
 
 - `src/main/notifications/needs.ts`: `listNeeds`, every item from every
-  project's agents view; `workSession`, the agent an item about a whole team
-  opens; `newNeeds`, the items not open before.
+  project's agents view, with `attentionNeed` in it, the one place a team's
+  attention becomes an item; `workSession`, the agent an item about a whole
+  team opens; `newNeeds`, the items not open before.
 - `src/main/notifications/service.ts`: `NeedsService`, which notifies the new
   items and sets the Dock badge, through the `Notifier` interface.
   `src/main/platform/notifier.ts`: `electronNotifier`, the real one.
@@ -110,7 +111,12 @@ notification until it is resolved. If the same thing happens again later,
 that is a new item, and so is a second question from the same agent. A
 question's item is keyed by when it was asked, not by its text, so one that
 comes to you later is notified once ([[questions]]). A stuck team's key
-holds its gate, so stuck again on another gate is a new item.
+holds its gate, so stuck again on another gate is a new item. A team's
+attention is keyed by its project, its team and its kind. One built by
+`attentionNeed` (below) is keyed by the agent it names too, whatever its
+kind (`PairAttention.agent`): the same attention about another agent is a
+new item. So a `did-not-continue` item is keyed by its agent, while a
+`session-busy` item, which builds its own, is keyed by the team alone.
 
 **The counts.** The Dock badge is the number of open items; it is set only
 when that changes. Each project's tab shows its own count, named
@@ -129,12 +135,22 @@ as the project's tab scrolled into view ([[project-tabs]]).
 An item about a team as a whole, such as a stuck team, a round limit or a
 team ready to merge, opens its agent at build, the worker, also when a
 taskmaster or a planner is listed above it (#211): `workSession` finds it by
-its step, and falls back to the team's first agent. A silent taskmaster's item (#212) opens the
-taskmaster's terminal instead: you talk to it. A `did-not-continue` item
-(#518) opens the terminal of the agent it names (`PairAttention.agent`), and
-is keyed by that agent too. A `session-busy` item (#517) opens the agent it
-names as well, but is keyed by the team alone. An item on no agent only
-selects its project.
+its step, and falls back to the team's first agent. A silent taskmaster's
+item (#212) opens the taskmaster's terminal instead: you talk to it. A
+`did-not-continue` item (#518) and a `session-busy` item (#517) open the
+terminal of the agent they name. An item on no agent only selects its
+project.
+
+**A team's attention** whose item says "needs you" is built in one place,
+`attentionNeed` in `listNeeds` (#528): the title "<heading>: needs you", the
+attention's message as the body, the key above, and the terminal its caller
+gives, else the work session. A caller passes only the `NeedKind` and that
+terminal: `review-token-missing`, `start-failed` and `cleanup-failed` on a
+merged team give none, so they open the worker; `lead-silent` gives the
+taskmaster's session; `did-not-continue` gives the session of the agent it
+names. `round-limit`, `session-stopped`, `session-busy` and `checks-limit`
+have titles of their own, so each builds its item itself. A new attention
+kind with the words "needs you" is one more call.
 
 **When it is worked out.** In the main process, every five seconds and
 whenever sessions or reports change (`updateBadges`, which works out the
@@ -148,6 +164,15 @@ pure: every project's agents view in, the items out.
   the taskmaster, or a planner brought in at the round limit. Team agents in
   the window's view carry their `step` for this. Ruled out: the first agent
   listed, which would have opened the taskmaster's terminal.
+- 2026-12-22 (#528): a team's attention becomes a "needs you" item in one
+  function, `attentionNeed`, local to `listNeeds`, since its words, its key
+  and the fallback to the work session were written out in four places and
+  change together. It takes the attention itself, because TypeScript's
+  narrowing of `pair.attention` does not reach into a closure, and it takes
+  the agent for the key from the attention, with no flag. Ruled out: a
+  non-null assertion on `pair.attention`; and building the `round-limit`,
+  `session-stopped` and `checks-limit` items with it, since their titles
+  differ and change for other reasons.
 
 ## Gotchas
 
@@ -162,8 +187,17 @@ pure: every project's agents view in, the items out.
 
 ## Known debt
 
-- 2026-12-22 (#527): `listNeeds` in `src/main/notifications/needs.ts` turns
-  a team's attention into an item the same way in three places,
-  `review-token-missing` and `start-failed`, `lead-silent`, and
-  `did-not-continue`, which #518 added, with `cleanup-failed` as a fourth.
-  Filed as #528.
+- 2026-12-22 (#530): the key in `attentionNeed`, in
+  `src/main/notifications/needs.ts`, is one template literal with a ternary
+  and a nested template in it. A local `about` for the agent's part would
+  read more easily.
+- 2026-12-22 (#530): in `listNeeds`, attention items are pushed to `items`
+  with `items.push(attentionNeed(...))`, while every other team item goes
+  through `add`. If `attentionNeed` returned `Omit<NeedItem, 'projectId'>`,
+  every team item could use `add`. Taste.
+- 2026-12-22 (#530): `start-failed` has no test of its own in
+  `src/main/notifications/needs.test.ts`; it shares its branch with
+  `review-token-missing`.
+- 2026-12-22 (#530): `needs.test.ts` does not test the fallback to the work
+  session for a `lead-silent` team with no taskmaster session, or for a
+  `did-not-continue` whose agent has no session.

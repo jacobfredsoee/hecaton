@@ -2,7 +2,8 @@
 // it is new. Pure: built from the agents views the window also gets.
 
 import { capitalized, noteText, type AgentsView, type PairAgentsView } from '../../shared/agents'
-import type { NeedItem } from '../../shared/notifications'
+import type { NeedItem, NeedKind } from '../../shared/notifications'
+import type { PairAttention } from '../../shared/pairs'
 import { mainFailures } from '../sessions/main-failures'
 
 export interface ProjectNeedsSource {
@@ -42,23 +43,31 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       // A done pair needs nothing more. A merged one only needs you if its clean-up failed.
       if (pair.status === 'done') continue
       const heading = `#${pair.issueNumber} ${pair.title}`
-      if (pair.status === 'merged') {
-        if (pair.attention?.kind === 'cleanup-failed') {
-          items.push({
-            key: `${projectId} ${pair.pairId} cleanup-failed`,
-            projectId,
-            kind: 'failed',
-            sessionId: workSession(pair),
-            title: `${heading}: needs you`,
-            body: pair.attention.message
-          })
-        }
-        continue
-      }
       const sessionOf = (agentId: string): string | null =>
         pair.agents.find((agent) => agent.agentId === agentId)?.sessionId ?? null
       const add = (item: Omit<NeedItem, 'projectId'>): void => {
         items.push({ ...item, projectId })
+      }
+      // The team's attention as one item of what needs you, the same for every
+      // kind: only the kind and the terminal to open differ. An attention about
+      // one agent (#518) keeps it in the key, so another agent is a new occurrence.
+      const attentionNeed = (
+        attention: PairAttention,
+        kind: NeedKind,
+        sessionId: string | null
+      ): NeedItem => ({
+        key: `${projectId} ${pair.pairId} ${attention.kind}${attention.agent === undefined ? '' : ` ${attention.agent}`}`,
+        projectId,
+        kind,
+        sessionId: sessionId ?? workSession(pair),
+        title: `${heading}: needs you`,
+        body: attention.message
+      })
+      if (pair.status === 'merged') {
+        if (pair.attention?.kind === 'cleanup-failed') {
+          items.push(attentionNeed(pair.attention, 'failed', null))
+        }
+        continue
       }
       for (const agent of pair.description.agents) {
         const key = `${projectId} ${pair.pairId} ${agent.id}`
@@ -154,36 +163,26 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         pair.attention?.kind === 'review-token-missing' ||
         pair.attention?.kind === 'start-failed'
       ) {
-        add({
-          key: `${projectId} ${pair.pairId} ${pair.attention.kind}`,
-          kind: pair.attention.kind === 'review-token-missing' ? 'review-token-missing' : 'failed',
-          sessionId: firstSession,
-          title: `${heading}: needs you`,
-          body: pair.attention.message
-        })
+        items.push(
+          attentionNeed(
+            pair.attention,
+            pair.attention.kind === 'review-token-missing' ? 'review-token-missing' : 'failed',
+            null
+          )
+        )
       }
       // A lead that has not decided whether its issue is planned first
       // (#212): you talk to it, so its terminal is the one to open.
       if (pair.attention?.kind === 'lead-silent') {
-        add({
-          key: `${projectId} ${pair.pairId} lead-silent`,
-          kind: 'lead-silent',
-          sessionId: pair.agents.find((agent) => agent.step === 'lead')?.sessionId ?? firstSession,
-          title: `${heading}: needs you`,
-          body: pair.attention.message
-        })
+        const lead = pair.agents.find((agent) => agent.step === 'lead')?.sessionId ?? null
+        items.push(attentionNeed(pair.attention, 'lead-silent', lead))
       }
       // An agent that stopped before it reported, and did not go on after the
       // app told it to continue (#518): its terminal is the one to open.
       if (pair.attention?.kind === 'did-not-continue') {
-        const agent = pair.attention.agent ?? ''
-        add({
-          key: `${projectId} ${pair.pairId} did-not-continue ${agent}`,
-          kind: 'did-not-continue',
-          sessionId: sessionOf(agent) ?? firstSession,
-          title: `${heading}: needs you`,
-          body: pair.attention.message
-        })
+        const agent = pair.attention.agent
+        const sessionId = agent === undefined ? null : sessionOf(agent)
+        items.push(attentionNeed(pair.attention, 'did-not-continue', sessionId))
       }
       if (pair.attention?.kind === 'checks-limit') {
         add({
