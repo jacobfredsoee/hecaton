@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -87,7 +87,7 @@ it, and the app only what **Read and checked** below says.
 | `reviewer-started` | An agent at review starts on the reported pull request (#198) | `agent`, `pr` | Reviewer started |
 | `after-step-started` | An agent at after starts on the approved, signed-off pull request (#217, [[path]]) | `agent`, `pr`; when the taskmaster did not decide (#219), `undecided`, its role, and `role`, the started agent's | After step started, or "The taskmaster did not decide. The librarian runs." |
 | `request-done`, `request-refused` | The app answers a request (#208) | See [[request-command]]. A `request-done` holds an `outcome`, which every reader goes by ([[requests]]); a choice's, `chose`, also the `model` and `effort` chosen (#432) | `Done: ...` or `Refused: ...` |
-| `handoff-delivered` | A hand-off is typed ([[hand-offs]]), a fix too (#88) | `source`, what it hands off; `to`; `text`, the line; for a conflict `conflict`, `docs`, `code` or `both`, and `why` when the files could not be worked out (#218); for an answer its file as `message` (#209) | Answer delivered to worker-1; Question delivered to taskmaster-1, when `source` is a `needs-you` (#213); After step put to taskmaster-1, when it is `app after-step <pr>` (#219); else Hand-off delivered |
+| `handoff-delivered` | A hand-off is typed ([[hand-offs]]), a fix too (#88) | `source`, what it hands off; `to`; `text`, the line; for a conflict `conflict`, `docs`, `code` or `both`, and `why` when the files could not be worked out (#218); for an answer its file as `message` (#209) | Answer delivered to worker-1; Question delivered to taskmaster-1, when `source` is a `needs-you` (#213); After step put to taskmaster-1, when it is `app after-step <pr>` (#219); Told reviewer-1 to continue, when it is `app continue <agent> <time>` (#518, [[interrupted-agents]]); else Hand-off delivered |
 | `planning-started` | A planning round begins at the round limit (#207, [[round-limit]]) | `reason` (`round-limit`), `source`, the report that began it, `pr`, `rounds`, and `agent`, the planner | Planning round started |
 | `merged` | The app merged ([[merging]]) | `pr`, `sha`, `method`, and `via`: `button` or `auto` | Merged |
 | `cleaned` | The clean-up after a merge ([[merging]]) | `branch`, and `branchDeleted` | Cleaned up |
@@ -212,3 +212,6 @@ token-bound report gives decision 13 ([[decisions]]).
   `PairEventFollower` in `src/main/pairs/events.ts` adds what it reads to the
   events it already holds, so each is counted twice. Only a log cut by hand
   gets shorter.
+- 2026-12-22 (#527): the timeline says "Told reviewer-1 to continue" and
+  "After step put to taskmaster-1" with the agent's id, from `to`
+  (`appText` in `src/main/pairs/describe.ts`). The role would read better.

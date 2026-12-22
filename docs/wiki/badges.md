@@ -1,7 +1,7 @@
 ---
 title: Badges
-summary: What a team agent's badge and the strip's words next to the issue number say, and why: the session first and the last report second, the words once approved, in a team with no review step, while the after step holds the merge, the taskmaster's own badge, and an agent whose question went to the taskmaster.
-updated: 2026-12-21
+summary: What a team agent's badge and the strip's words next to the issue number say, and why: the session first and the last report second, "interrupted" for an agent whose turn broke off, the words once approved, in a team with no review step, while the after step holds the merge, the taskmaster's own badge, and an agent whose question went to the taskmaster.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -27,6 +27,9 @@ merge instead of that each agent waits for the other (#89, #198).
   badge's words; `QUIET`, the badges that give way to them.
 - `src/main/pairs/gates.ts`: `computeGates`, which gives each closed gate
   what it waits for (`waitingFor`) ([[merge-gates]]).
+- `src/main/pairs/interrupted.ts`: `WORKING`, the reports of work, and
+  `owesReports`, the steps whose agents can be "interrupted" (#518,
+  [[interrupted-agents]]).
 - `src/main/pairs/hold.ts`: `mergeHold`, the role the after step waits for.
   `src/main/pairs/lead.ts`: `nextBeforeStep`. `src/main/pairs/questions.ts`:
   `teamQuestions` ([[questions]]).
@@ -36,7 +39,7 @@ merge instead of that each agent waits for the other (#89, #198).
 - The window: the `.agent-badge` in `AgentsPane.tsx`, and the words next to
   the issue number in `PairStrip.tsx`.
 - Tests: `src/main/pairs/describe.test.ts`, with a block for each of #89,
-  #198, #217, #211 (with #507 inside it), #213 and #220, and
+  #198, #217, #211 (with #507 inside it), #213, #220 and #518, and
   `gates.test.ts` and `hold.test.ts`; end to end, `approved.spec.ts`,
   `worker-only.spec.ts`, `strip.spec.ts`, `taskmaster.spec.ts`,
   `questions.spec.ts` and `recover.spec.ts`.
@@ -52,8 +55,12 @@ merge instead of that each agent waits for the other (#89, #198).
   the session finishes its turn.
 - At rest, the last report decides: "needs you" (or where the question
   stands, below), "failed", "waiting for" after `waiting` or a hand-off,
-  "working" after a report of work, and "idle" after `signed-off` or
-  `nothing-to-file`.
+  "idle" after `signed-off` or `nothing-to-file`, and after a report of work
+  (`WORKING`) "interrupted" for an agent at build, review or after (#518):
+  its turn ended before it reported again, such as when Claude Code lost its
+  connection, and the app tells it to continue ([[interrupted-agents]]). An
+  agent at another step keeps "working": the planner, at rest after
+  `planning`, waits for your answers on purpose.
 - After the app has delivered a hand-off to an agent, it no longer says it
   is "waiting for" the other until it reports again: an approved worker
   that read the verdict and stopped is at rest.
@@ -123,12 +130,13 @@ wait for the librarian by its role, after any closed gate: "approved,
 waiting for librarian", "approved, waiting for checks and librarian", or
 "waiting for librarian" in a team with no review step. Never "ready to
 merge" or "merging" while it holds ([[merge-gates]]). Before it starts, the
-librarian has no session, so it is not listed. Working on the wiki it says
-"working"; at rest after `nothing-to-file` it takes the team's words, as
-any agent at rest; after its push it says "waiting for reviewer", with the
-team "in review" again and the round unchanged. In a led team they wait for
-the taskmaster by its role until the librarian is started (#219), "approved,
-waiting for taskmaster"; after a skip, the gates alone decide.
+librarian has no session, so it is not listed. Busy on the wiki it says
+"working", and at rest after `filing` "interrupted"; at rest after
+`nothing-to-file` it takes the team's words, as any agent at rest; after its
+push it says "waiting for reviewer", with the team "in review" again and the
+round unchanged. In a led team they wait for the taskmaster by its role
+until the librarian is started (#219), "approved, waiting for taskmaster";
+after a skip, the gates alone decide.
 
 **The taskmaster's badge (#211).** It says "working" while it decides and
 "idle" at rest, and "needs you", "failed", "stopped" or "session gone" as
@@ -161,6 +169,11 @@ until they are closed, then "idle". Where each question stands comes from
 - 2026-12-12 (#89): once approved, the badges and the strip say where the
   team stands on its way to a merge. Ruled out: "waiting for" each other,
   which said nothing about what the merge waits for.
+- 2026-12-22 (#518): an agent at build, review or after that is idle after a
+  report of work says "interrupted", not "working": on memini #474 a
+  reviewer whose API calls failed said "working" for over four hours. Why
+  the word, and why the planner keeps "working", is on
+  [[interrupted-agents]].
 
 ## Gotchas
 

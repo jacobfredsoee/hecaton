@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Hecaton
@@ -44,13 +44,13 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[colours-and-themes]]: the window's colours as variables, the contrast limits and how a selection is marked, their checks, light mode with View > Appearance and the appearance switch, and the terminals' themes.
 - [[agents-pane]]: the left pane: each agent's row with its emblem, badge and second line, the order of a team's agents, a team's block with Explain and Stop, Queued, Done and its order, Rename, and scrolling in its own areas.
 - [[project-activity]]: the mark on a project's tab while it has one or more open agents, a running team's or any from the agent bar, an idle chat too: a turning ring while one works, a smaller, still dot while none does, which agents count as open and as working, its words, and how the main process works it out for every project.
-- [[badges]]: what a team agent's badge and the strip's words say: the session first and the last report second, once approved, with no review step, while the after step holds the merge, the taskmaster's, and a question with the taskmaster.
+- [[badges]]: what a team agent's badge and the strip's words say: the session first and the last report second, "interrupted", once approved, with no review step, while the after step holds the merge, the taskmaster's, and a question with the taskmaster.
 - [[terminal-pane]]: the middle of the window: the terminal or a stopped agent's Restart, the strip under a team's terminal with its questions and timeline, the panes' widths, Shift+Enter, and a click on a link in a terminal.
 - [[hidden-terminals]]: how a hidden terminal stays in the page, how xterm pauses its renderer, how a terminal shown again fits its pane and syncs its scrollbar once that renderer runs, with `whenRendererRuns` and `syncScrollbar`, and how a test makes xterm resume late.
 - [[terminal-links]]: how a click on a link a program prints in a terminal, such as the pull request link Claude Code prints as an OSC 8 link, opens it in the system browser with `openLink`, through the window-open handler every link takes, only `http` and `https`, with no dialog, and why xterm's own default opened nothing.
 - [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, and what is selected in the middle of each project.
 - [[watching-a-folder]]: the one helper that reads a folder again after a change and on a poll, the two safeguards it always has, and the three services that use it.
-- [[usage-bar]]: the bars of the subscription's session and weekly limits, from the status line's snapshots, and what they show when figures are missing, old or reset.
+- [[usage-bar]]: the bars of the subscription's session and weekly limits, from the status line's snapshots, what they show when figures are missing, old or reset, and when a window counts as used up.
 - [[notifications]]: what needs you across all projects, every item with its agent and title, a led team's questions, one notification per item, the counts and marks, and what a click opens.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
 - [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
@@ -69,7 +69,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[queue]]: how a project runs at most "Teams at once" teams and queues the rest, when a queued team starts or leaves, how a team waiting for its blockers moves on or leaves, and which issues a team works on.
 - [[auto-queue]]: the per-project switch that queues every open issue a team can take, also new ones: its five rules, when it looks, how it asks `PairService` like you do, whose issues it takes, how an issue is taken out and brought back, the labels it leaves alone, and the "auto" mark.
 - [[teams]]: which roles make up a team, from role facts and never a name, what each fact decides, a team with no reviewer, and a team of one planner that clarifies its issue.
-- [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, how a verdict finds the agent that pushed, and how each is delivered once.
+- [[hand-offs]]: step 3 of the reconciler: which hand-off is due when, who gets it with which fixed line, which ask their agent to act, how a verdict finds the agent that pushed, and how each is delivered once.
+- [[interrupted-agents]]: an agent whose turn ended before it reported: when it owes a report, its "interrupted" badge, the continue line the app types into it once after the wait, how a used-up usage window holds the line, and `did-not-continue` when it stops again.
 - [[path]]: the five roles and the steps an issue goes through, which always run and which the taskmaster decides, the path with and without a taskmaster, and the after step, in which the librarian files what the issue taught before the merge.
 - [[led-teams]]: how a team led by a taskmaster runs: the before decision and the build step, the line that wakes it when an agent fails, a silent taskmaster, and its decision about the after step.
 - [[taskmaster]]: the built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, among it the model and effort of its agents where the project lets it, and the dated decisions about the role itself.
@@ -82,7 +83,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[question-wait]]: how a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, and which line the wait starts on.
 - [[asking-a-librarian]]: how the taskmaster's `ask-librarian` request starts a read-only question librarian at no step of the path, the rules that refuse the ask and the librarian's answer, the brief it gets, and how its one answer comes back.
 - [[question-librarian]]: a question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
-- [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
+- [[agent-session-state]]: the states a team agent's session can be in, when an unlisted one counts as gone (`pastGrace`), what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits, and the wait before an agent is told to continue, count only while it is idle.
 - [[fixes-and-conflicts]]: how the app brings an agent back when a pull request cannot merge, when a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, with the trial merge, the docs redo and its hold.
 - [[stuck]]: when a running team counts as stuck, the other reasons a running team needs you, Explain on any running team, and Restart of a stopped or gone session.
 - [[approval]]: how an approval is given, with a review account or through the event log, who approves a team's pull request, and what changes when your click on Merge is the approval.
@@ -126,7 +127,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[end-to-end-terminal-helpers]]: how an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
 - [[end-to-end-settings-helpers]]: the helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
 - [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
-- [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+- [[fake-agents]]: how the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 - [[fake-gh-helpers]]: how an end-to-end spec shows pull request #12 on the fake `gh` with `pullRequest` and `shownRules`, takes it to a merge with `mergeableRules` and reads the merges with `merges`, lists an issue with `ghIssue` and `ghLabels`, and the `github` rules for issue #3, `SHA1`, `SHA2` and `wikiConflict`, all in `e2e/fix-setup.ts`.
 - [[first-team]]: how an end-to-end spec reads the selected project's id, its first team's record and the paths of the team's event log, pairs file and folder from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, how a test measures the window with `boxOf` and `within` and no DOM types, and how it checks that something moves and stands still with reduce motion.
