@@ -43,8 +43,9 @@ folder, or adds the folder as + does when no project holds it (#303): see
   folder, **Rescan**, the repos and the folders that cannot be used, with
   its words from `projectBoxText.ts`: `projectBoxToggleName`,
   `projectBoxToggleTitle` and `projectBoxNote`.
-  `src/renderer/src/layout/useProjectBoxOpen.ts` keeps it open or collapsed
-  through `LayoutStore.setProjectBoxOpen` in `src/main/layout/store.ts`.
+  `src/renderer/src/layout/useProjectBoxOpen.ts` keeps it open or collapsed,
+  a call of `useKeptLayout` ([[pane-sizes]]), through
+  `LayoutStore.setProjectBoxOpen` in `src/main/layout/store.ts`.
 - IPC: `projects.add`, `projects.remove`, `projects.select`, `projects.move`,
   `projects.rescan`, `layout.setProjectBoxOpen`, and the event
   `projects.changed`.

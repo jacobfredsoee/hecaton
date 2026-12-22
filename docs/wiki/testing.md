@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, what keeps a test run started by git off the repository it was started in, and where the tests are.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, what keeps a test run started by git off the repository it was started in, and where the tests are.
 updated: 2026-12-22
 ---
 
@@ -47,8 +47,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests, which a
   spec opens with `openFakeTerminal` ([[end-to-end-terminal-helpers]]).
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
-- `vitest.config.mts`: which files are tests, the `git` tag, and the global
-  setup.
+- `vitest.config.mts`: which files are tests, the `node` environment, the
+  `git` tag, and the global setup.
 - `test/global-setup.ts`: the global setup of both runs, Vitest's and
   Playwright's, which removes the run's temporary folders and fails a run
   that left one ([[test-folders]]), and drops the git repository variables
@@ -84,6 +84,14 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `--composite false`, so it passes a window test that imports from
   `test/helpers/`, which `tsc -p tsconfig.web.json` and an editor refuse: see
   [[test-helpers]].
+- **The window's tests have no DOM.** Vitest runs every test in the `node`
+  environment (`vitest.config.mts`), so a test of a component in
+  `src/renderer/src/` renders it to a string with `renderToStaticMarkup`
+  from `react-dom/server`, as `ConfirmInline.test.tsx` does, and presses
+  nothing. A hook has no unit test of its own, such as `useOneAtATime`
+  ([[window]]) or `useKeptLayout` ([[pane-sizes]]): the end-to-end tests
+  that use it cover it. Giving the window a DOM and a setup for rendering
+  hooks is work of its own.
 - **The fake programs** read a scenario folder, which `createFakeScenario`
   makes and names in `HECATON_FAKE_DIR`. A list of rules per program, in
   `<program>.json`, says what it prints for which arguments, and every call

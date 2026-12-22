@@ -1,6 +1,6 @@
 ---
 title: Pane sizes
-summary: The sizes you choose in the window with a handle, the side panes' widths and the height of the strip under a team agent's terminal, their limits, how a drag or a key moves them through `useResizeHandle`, and how `layout.json` keeps them.
+summary: The sizes you choose in the window with a handle, the side panes' widths and the height of the strip under a team agent's terminal, their limits, how a drag or a key moves them through `useResizeHandle`, how `layout.json` keeps them, and `useKeptLayout`, the one hook that reads and keeps each part of that layout.
 updated: 2026-12-22
 ---
 
@@ -25,17 +25,22 @@ are one layout for the whole app, kept by the main process in
   `maxStripHeight`, `moveStripHeight`, `keyStripHeight`, `clampStripHeight`,
   `DEFAULT_STRIP_HEIGHT`, `MIN_STRIP_HEIGHT`, `MAX_STRIP_HEIGHT` and
   `TERMINAL_MIN_HEIGHT`. Both: `PANE_KEY_STEP` and `PANE_KEY_STEP_LARGE`.
-- `src/renderer/src/layout/`: `useResizeHandle.ts`, the drag and the keys of
-  every handle, along an axis; `PaneHandle.tsx` and `usePaneWidths.ts` for
-  the side panes; `StripFrame.tsx`, the strip's frame (`#team-status`) with
-  its handle and its scrolling area, and `useStripHeight.ts`, which measures
+  The whole layout: `Layout`, and `DEFAULT_LAYOUT`, each part at its default.
+- `src/renderer/src/layout/`: `useKeptLayout.ts`, which reads and keeps each
+  part of the layout the main process keeps (How it works);
+  `useResizeHandle.ts`, the drag and the keys of every handle, along an
+  axis; `PaneHandle.tsx` and `usePaneWidths.ts` for the side panes;
+  `StripFrame.tsx`, the strip's frame (`#team-status`) with its handle and
+  its scrolling area, and `useStripHeight.ts`, which measures
   `.terminal-body`, the height the terminal and the strip share
-  (`TerminalPane.tsx`).
+  (`TerminalPane.tsx`); and `useProjectBoxOpen.ts`, whether the project box
+  is open ([[projects-and-repos]]).
 - `src/renderer/src/styles.css`: `.pane-handle`, `.strip-frame`,
   `.strip-scroll` and `.strip-handle`.
 - `src/main/layout/store.ts`: `LayoutStore`, over `layout.json`.
 - IPC: `layout.get`, `layout.setPaneWidths` and `layout.setStripHeight`,
-  whose height is a whole number from 80 to 4000.
+  whose height is a whole number from 80 to 4000, and
+  `layout.setProjectBoxOpen`.
 - Tests: `src/shared/layout.test.ts`, `src/main/layout/store.test.ts` and
   `src/main/ipc/handlers.test.ts`; end to end, `layout.spec.ts`, which reads
   the rows of a team agent's terminal from the fake `claude attach`
@@ -97,6 +102,26 @@ each handle gives it its own move, key, show and save.
   where it started shows the chosen value again if it showed another
   (`showed`), so a shown value never stands in for the chosen one.
 
+**The kept layout (#524).** The window reads and writes each part of the
+layout the main process keeps, the widths, the strip's height and whether
+the project box is open, through one hook, `useKeptLayout(field, keep)`.
+`field` is the part's name in `Layout`, and `keep` the one request that
+differs per part, such as `layout.setStripHeight`.
+
+- It starts at the part's default, `DEFAULT_LAYOUT[field]`, asks
+  `layout.get` once and takes its field from the answer, unless a change
+  was made before the answer arrived: that change wins.
+- It returns `{ value, show, save }`. `show` shows a value at once without
+  keeping it, for a change in progress. `save` shows it and has the main
+  process keep it through `keep`, and logs a failed write to the console,
+  naming the field by its key, such as `Keeping paneWidths failed: ...`.
+- `usePaneWidths` and `useStripHeight` add only what is theirs, measuring
+  their room and `resizing`. `useProjectBoxOpen` is a call of it that
+  returns `[open, save]`.
+- A new part of the layout is a field in `Layout`, its default in
+  `DEFAULT_LAYOUT`, a `layout.set*` request and one `useKeptLayout` call,
+  with its `keep` defined at module level (Gotchas).
+
 ## Decisions
 
 - 2026-12-12 (#75): the pane widths are one layout for the whole app, kept
@@ -120,6 +145,16 @@ each handle gives it its own move, key, show and save.
   value. Ruled out: a second copy for the strip, and telling a change that
   ended where it started by comparing references, which held for the
   widths' objects but never for the strip's number.
+- 2026-12-22 (#524): the three copies of reading and keeping a part of the
+  layout are one hook, `useKeptLayout`, which takes the field's name and the
+  one request that differs, so a fix, such as reading `layout.get` once,
+  reaches every part. It logs a failed write itself, naming the field, in
+  place of three hand-worded messages, and `useProjectBoxOpen` kept
+  `[open, setOpen]`, so `ProjectBox` and the end-to-end tests did not
+  change. Ruled out: a flag or mode per caller; moving `LayoutStore` onto
+  `DEFAULT_LAYOUT`, as its zod `catch`es and private fields hold the three
+  defaults but no `Layout`, so they are no copy; and a unit test of the
+  hook, as the window's tests have no DOM ([[testing]]).
 
 ## Gotchas
 
@@ -138,24 +173,34 @@ each handle gives it its own move, key, show and save.
 - To make a strip taller than its height in an end-to-end test, narrow it:
   the report command caps a question at 300 characters ([[report-command]]),
   so `layout.spec.ts` first widens the issue list with End.
+- `useKeptLayout`'s `keep` must stay the same between renders, or `save`
+  changes on every render: each caller defines it at module level, such as
+  `keepPaneWidths` in `usePaneWidths.ts`, never as an inline arrow.
 
 ## Known debt
 
 - 2026-12-22 (#525): `usePaneWidths` and `useStripHeight` each measure
   their room with a `ResizeObserver`, one the width and one the height. Two
-  copies. Reading a part of the layout from `layout.get` and keeping it is
-  in three hooks, with `useProjectBoxOpen`, filed as #524.
+  copies.
+- 2026-12-22 (#531): each part of the kept layout still sends its own
+  `layout.get` at start, three requests for one file. Reading it once for
+  every part is now one change, in `useKeptLayout`.
+- 2026-12-22 (#531): only `useKeptLayout`'s doc comment says that `keep`
+  must stay the same between renders (Gotchas). Nothing checks it.
 - 2026-12-22 (#525): a key starts from the shown height, so Up on a quiet
   strip (content 120 px, chosen 240) keeps 136 px: it lowers the cap,
   though the strip looks the same.
 - 2026-12-22 (#525): `useStripHeight` starts `total` at
   `window.innerHeight` until its first measure, in an effect, so the first
   frame can cap the strip against a middle taller than the real one.
-- 2026-12-22 (#525): `useResizeHandle` has no unit test of its own, as the
-  window has no setup for rendering hooks. The end-to-end tests of both
-  kinds of handle in `layout.spec.ts` cover it.
-- 2026-12-22 (#525): the opening comments of `src/shared/layout.ts`,
+- 2026-12-22 (#525, #531): `useResizeHandle` and `useKeptLayout` have no
+  unit test of their own, as the window's tests have no DOM to render a hook
+  in ([[testing]]). The end-to-end tests of both kinds of handle in
+  `layout.spec.ts`, and of the project box in `projects.spec.ts`, cover
+  them.
+- 2026-12-22 (#525, #531): the opening comments of `src/shared/layout.ts`,
   `src/main/layout/store.ts` and `src/renderer/src/layout/useResizeHandle.ts`
   cite `docs/wiki/terminal-pane.md` for the sizes, which #522 split off to
-  this page. [[terminal-pane]] links here, so the next change to one of
-  those files repoints its comment.
+  this page. [[terminal-pane]] links here. The next change to one of those
+  files was to repoint its comment, but #531 changed `src/shared/layout.ts`
+  and left it.
