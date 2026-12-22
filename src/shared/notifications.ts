@@ -11,6 +11,7 @@ export type NeedKind =
   | 'failed'
   | 'session-gone'
   | 'session-stopped'
+  | 'session-busy'
   | 'review-token-missing'
   | 'lead-silent'
 

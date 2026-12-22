@@ -75,6 +75,22 @@ describe('PairStore', () => {
     expect(reloaded.nextId()).toBe('pair-4')
   })
 
+  it('keeps a hand-off waiting on a busy session across a reload, with its agent (#517)', async () => {
+    const path = join(dir.path, 'pairs', 'app.json')
+    const store = new PairStore(path)
+    await store.load()
+    const attention = {
+      kind: 'session-busy' as const,
+      message: 'A hand-off to the reviewer has waited 10 minutes.',
+      agent: 'reviewer-1'
+    }
+    await store.put({ ...queued(store.nextId(), 2, 100), status: 'running', attention })
+
+    const reloaded = new PairStore(path)
+    await reloaded.load()
+    expect(reloaded.all()[0]?.attention).toEqual(attention)
+  })
+
   it('reads records written before the queue as never queued', async () => {
     const path = join(dir.path, 'pairs', 'old.json')
     const old: Partial<PairRecord> = { ...queued('pair-1', 2, 1), status: 'done' }

@@ -125,3 +125,52 @@ test('shows a gone session and a stopped one, and Restart brings each back', asy
     appData.cleanup()
   }
 })
+
+test('needs you when a hand-off waits on a session still busy after it said it was waiting, and types nothing into it (#517)', async () => {
+  const { work, scenario, cleanup } = setup()
+  try {
+    // The ten minutes are shortened, as the stuck wait is.
+    const { app, page, userDataDir } = await launchApp({
+      scenario,
+      env: { HECATON_E2E_STUCK_MS: '1500' }
+    })
+    await addProject(app, page, work)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+    const pair = teamBlock(page, 3)
+    const worker = pair.getByRole('button', { name: /^Worker/ })
+    await expect(worker).toBeVisible()
+
+    const { record, report } = firstTeam(userDataDir)
+    const shown = pullRequest(record().branch, HEAD)
+    scenario.setRules('gh', [...shownRules(shown), ...scenario.rules('gh')])
+    // The worker says it waits, but its session stays busy, as with a
+    // background task it left running: the fake never ends its turn.
+    report('worker-1', 'pr-opened', '--pr', '12', '--sha', HEAD)
+    report('worker-1', 'waiting')
+    await expect(pair.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
+    report('reviewer-1', 'verdict', '--verdict', 'request-changes', '--sha', HEAD)
+
+    await worker.click()
+    const message =
+      'A hand-off to the worker has waited 10 minutes. Its session still counts as busy after it said it was waiting, so it may have left a background task running. Look in its terminal.'
+    await expect(teamStrip(page)).toContainText(message, SLOW)
+    const tab = page.getByRole('tab', { selected: true })
+    await expect(tab.getByLabel('1 need you')).toHaveText('1')
+    // Nothing is typed into a busy session.
+    expect(scenario.typed()).toEqual([])
+
+    // Its session idle at last: the hand-off is delivered, and it needs you no more.
+    const workerSession = record().agents.find(
+      (candidate: Agent) => candidate.id === 'worker-1'
+    ).sessionId
+    scenario.updateSession(workerSession, { status: 'idle', state: 'done' })
+    await expect
+      .poll(() => scenario.typed().map((typed) => typed.line), SLOW)
+      .toEqual([VERDICT_LINE])
+    await expect(teamStrip(page)).not.toContainText(message, SLOW)
+    await expect(tab.getByLabel('1 need you')).toHaveCount(0)
+    await app.close()
+  } finally {
+    cleanup()
+  }
+})

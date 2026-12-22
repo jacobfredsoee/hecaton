@@ -468,6 +468,28 @@ describe('listNeeds', () => {
     expect(listNeeds(project(view([gone]))).map((item) => item.kind)).toEqual(['session-gone'])
   })
 
+  it("lists a hand-off waiting on a session that stays busy, on that agent's terminal (#517)", () => {
+    const message =
+      'A hand-off to the reviewer has waited 10 minutes. Its session still counts as busy after it said it was waiting, so it may have left a background task running. Look in its terminal.'
+    const busy = pair(
+      { 'worker-1': { kind: 'waiting', for: ['reviewer'] }, 'reviewer-1': { kind: 'working' } },
+      { attention: { kind: 'session-busy', message, agent: 'reviewer-1' } },
+      'in review'
+    )
+    expect(listNeeds(project(view([busy])))).toEqual([
+      {
+        key: 'app pair-1 session-busy',
+        projectId: 'app',
+        kind: 'session-busy',
+        sessionId: 'r1',
+        title: '#3 Mirror figure: a hand-off is waiting',
+        body: message
+      }
+    ])
+    // Gone once the hand-off is delivered or the reviewer reports again.
+    expect(listNeeds(project(view([pair({ 'reviewer-1': { kind: 'working' } })])))).toEqual([])
+  })
+
   it('lists a queued pair that could not start when its turn came, and not one still waiting (#100)', () => {
     const queued: AgentsView['queued'] = [
       {

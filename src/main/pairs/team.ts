@@ -204,6 +204,12 @@ export interface TeamDecision {
   /** Hand-offs to type now. Each target session is idle as far as is known. */
   deliver: Handoff[]
   /**
+   * The agents a hand-off waits for while their session is listed as busy
+   * (#517): nothing is typed, and the executor times how long each waits
+   * (`decideBusyHandoff`).
+   */
+  busy: string[]
+  /**
    * Whether a start waits for GitHub to confirm the pull request: look it up
    * (again, when the last answer did not confirm it) and decide again.
    */
@@ -625,6 +631,7 @@ export function decideTeam(state: TeamState): TeamDecision {
 
   // Hand-offs: one per target per run, in order, each only once, and only into an idle session.
   const deliver: Handoff[] = []
+  const busy: string[] = []
   const handled = new Set<string>()
   const stopped: TeamAgentFacts[] = []
   const gone: TeamAgentFacts[] = []
@@ -641,6 +648,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     }
     if (session.status === null) stopped.push(target)
     else if (session.status === 'idle') deliver.push({ ...handoff, sessionId: target.sessionId })
+    else if (session.status === 'busy') busy.push(target.id)
   }
 
   // Starting the agents at review, once a pull request is reported (#198).
@@ -731,6 +739,7 @@ export function decideTeam(state: TeamState): TeamDecision {
     start,
     after,
     deliver,
+    busy,
     lookUpPullRequest,
     lookUpConflict,
     attention,

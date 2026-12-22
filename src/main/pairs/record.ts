@@ -71,11 +71,13 @@ const attentionSchema = z.object({
     'round-limit',
     'checks-limit',
     'session-stopped',
+    'session-busy',
     'start-failed',
     'cleanup-failed',
     'lead-silent'
   ]),
-  message: z.string()
+  message: z.string(),
+  agent: z.string().optional()
 })
 
 const recordSchema = z.object({
