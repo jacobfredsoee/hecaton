@@ -1,7 +1,7 @@
 ---
 title: A team's run
-summary: A running team's part of each reconciler run: how `advance` builds its `TeamState` and works out `decideTeam`, its twelve parts in order, and why a run does not see the lines it writes.
-updated: 2026-12-21
+summary: A running team's part of each reconciler run: how `advance` builds its `TeamState` and works out `decideTeam`, its twelve parts in order, where it picks the team's attention, and why a run does not see the lines it writes.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -52,8 +52,10 @@ to what it knows. A team's run, in order:
 8. The hand-offs ([[hand-offs]]).
 9. A question librarian that has answered or failed is stopped (#220,
    [[question-librarian]]).
-10. A silent taskmaster (#212, [[led-teams]]), when nothing else about the
-    team needs you.
+10. A silent taskmaster (#212, [[led-teams]]), then a hand-off that waits on
+    a busy session (#517, [[busy-hand-offs]]), each shown only when nothing
+    else about the team needs you. The one attention the run picked is
+    stored on the team's record ([[team-attention]]).
 11. Stuck (#88, [[stuck]]), and whether a question's standing changed
     ([[question-wait]]).
 12. Auto-merge (step 6, [[merging]]).

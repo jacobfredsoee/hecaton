@@ -184,6 +184,12 @@ If it fails, it says what to fix. Fix it and run it again.
   and act on what is there.
 - Change the wiki and the docs only, never code. Never push to
   `{{defaultBranch}}`. Never merge. The app merges.
+- Before you report anything that ends your turn, such as `waiting` or
+  `nothing-to-file`, stop every background task you started: dev servers,
+  emulators, watchers. Never wait for the pull request yourself,
+  `gh event listen` included: the app hands you what comes next. The app
+  types to you only when your session is idle, and a background task that
+  runs keeps it busy.
 - If you cannot go on, say why and stop:
 
   ```sh

@@ -133,6 +133,11 @@ Do the same again.
 - Change no files, and never commit or push. You change the issue only, and
   file the issues the human approved.
 - Never start work on the issue, and never merge. Stop after `planned`.
+- Before you end your turn, with `planned` or with a question, stop every
+  background task you started: dev servers, emulators, watchers. Never wait
+  for the pull request yourself, `gh event listen` included: the app hands you
+  what comes next. The app types to you only when your session is idle, and a
+  background task that runs keeps it busy.
 - If you cannot go on, say why and stop:
 
   ```sh

@@ -1,6 +1,6 @@
 ---
 title: An agent's session state
-summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits, and the wait before an agent is told to continue, count only while it is idle.
+summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, what `busy` does and does not mean, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits, and the wait before an agent is told to continue, count only while it is idle.
 updated: 2026-12-22
 ---
 
@@ -21,6 +21,14 @@ for before the session list has loaded once. The other decisions take a
 `sessionsKnown` flag instead, and `decideTeam` hands `teamQuestions` its
 sessions as `unknown` until the list has loaded.
 Until the list has loaded, no session counts as stopped or gone.
+
+**Busy is not always at work.** A session is also listed `busy` while a
+background task it started runs after its turn ([[claude-code-sessions]]).
+The app reads `busy` as at work everywhere: the badge says "working", no
+hand-off is typed, the team is never stuck, and no continue line comes. Only
+a hand-off that waits on a session busy on every run, after its agent said
+it rests, needs you after ten minutes; a session found not busy ends that
+wait (#517, [[busy-hand-offs]]).
 
 The session list includes stopped sessions, so an unlisted session was
 removed, has died, or was started a moment ago and is not listed yet. It counts
@@ -48,6 +56,8 @@ Claude Code was seen to do is on [[claude-code-sessions]].
 - `src/main/pairs/interrupted.ts`: `decideContinue`, whether an agent that
   owes a report has sat idle long enough to be told to continue (#518,
   [[interrupted-agents]]).
+- `src/main/pairs/busy.ts`: `decideBusyHandoff`, whether a hand-off has
+  waited long enough on a busy session (#517, [[busy-hand-offs]]).
 - `src/main/pairs/questions.ts`: `teamQuestions` and `leadGone`, whether
   the lead can take a question (#213, [[question-wait]]) or decide about the
   after step (#219).
@@ -55,8 +65,9 @@ Claude Code was seen to do is on [[claude-code-sessions]].
   due after step (#219, [[led-teams]]).
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
   `TeamAgentFacts` of a team, with `idleSince` for a session listed idle,
-  which `noteIdle` keeps (#518). `describe` builds the `DescribeAgent`s from
-  them. `updateStuck` has an at-work check of its own. Clarify and clean-up get a
+  which `noteIdle` keeps (#518). `busyHandoff` keeps `busySince`, since
+  when a hand-off has waited on a busy session (#517). `describe` builds the
+  `DescribeAgent`s from them. `updateStuck` has an at-work check of its own. Clarify and clean-up get a
   `SessionFact` per session (`running`, `stopped`, `gone`, `unknown`), from
   `src/main/pairs/cleanup.ts`.
 - `src/main/sessions/agents.ts`: `pairView` builds the `DescribeAgent`s of the
@@ -190,6 +201,12 @@ session that runs, for the mark on a project's tab, is on
   librarian works, and after five minutes the team needs you with "has not
   decided". Its brief offers the ask only in step 8, so this happens only
   when it improvises.
+- 2026-12-22 (#529): `PairService` (`src/main/pairs/service.ts`) keeps
+  three in-memory timers of what each run finds in the session list:
+  `activeAt` for the stuck check, `idleSince` for the continue line (#518)
+  and `busySince` for a hand-off on a busy session (#517). Each has its own
+  condition and would change for its own reason, so they are not copies
+  under the rule of three, but their number is worth watching.
 - 2026-12-15 (#288): nit: `pastGrace` is true at exactly the grace, where
   "past" reads like `>`. The doc comment ("missing for the whole grace") and
   the test make it clear.

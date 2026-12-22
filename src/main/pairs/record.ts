@@ -71,6 +71,7 @@ const attentionSchema = z.object({
     'round-limit',
     'checks-limit',
     'session-stopped',
+    'session-busy',
     'start-failed',
     'cleanup-failed',
     'lead-silent',

@@ -1,6 +1,6 @@
 ---
 title: Hand-offs
-summary: Step 3 of the reconciler: which hand-off is due when, who gets it and with which fixed line, which ask their agent to act, how a verdict finds the agent that pushed, and how `decideTeam` delivers each one once.
+summary: Step 3 of the reconciler: which hand-off is due when, who gets it and with which fixed line, which ask their agent to act, how a verdict finds the agent that pushed, how `decideTeam` delivers each one once, and what happens when one waits on a stopped, gone or busy session.
 updated: 2026-12-22
 ---
 
@@ -14,23 +14,28 @@ wake it. `decideTeam` decides which are due, from the team's log, its
 sessions and the pull request's head as the merge gates last read it, in
 step 3 of each run ([[reconciler]]). Each is typed
 once, only into an idle session, and recorded. How a line is typed is on
-[[typing-into-sessions]].
+[[typing-into-sessions]]. One that waits on a session that stays busy, such
+as an agent that left a background task running, needs you after ten
+minutes ([[busy-hand-offs]]).
 
 ## Where the code is
 
-- `src/main/pairs/team.ts`: `decideTeam`, its `Handoff`s and `deliver`;
-  `pushedBy`, who a verdict goes to; `conflictHandoff`; `atRest`;
+- `src/main/pairs/team.ts`: `decideTeam`, its `Handoff`s, `deliver` and
+  `busy`; `pushedBy`, who a verdict goes to; `conflictHandoff`; `atRest`;
   `CHECK_FIX_LIMIT`.
 - `src/main/roles/builtin.ts`: the lines, `handoffLine`, `plannedLine`,
   `failedLine`, `questionLine`, `afterStepLine`, `fixLine`, `sentBackLine`,
   `answerLine` and `continueLine`.
 - `src/main/pairs/interrupted.ts`: `decideContinue`, the continue line, and
   `owedReport`, which hand-offs ask their agent to act (#518).
+- `src/main/pairs/busy.ts`: `decideBusyHandoff`, a hand-off that waits on a
+  busy session (#517).
 - `src/main/pairs/after.ts`: `afterStepSource`. `src/main/pairs/requests.ts`:
   `broughtBack`. `src/main/pairs/messages.ts`: `savedAnswer`.
 - `src/main/pairs/service.ts`, on `PairService`: `advance`, which types each
-  delivery with `typeWhenIdle` and writes `handoff-delivered`, and `typed`,
-  the hand-offs typed in this run of the app.
+  delivery with `typeWhenIdle` and writes `handoff-delivered`; `typed`,
+  the hand-offs typed in this run of the app; and `busyHandoff`, which times
+  a hand-off that waits on a busy session.
 - Tests: `src/main/pairs/team.test.ts`, `src/main/roles/builtin.test.ts`,
   and `e2e/review.spec.ts`, `e2e/recover.spec.ts` and
   `e2e/taskmaster.spec.ts` ([[end-to-end-tests]]).
@@ -108,6 +113,11 @@ on [[fixes-and-conflicts]].
   gone one "... is gone, so it cannot be delivered.". Both need you. The
   after step's line is not handed off to a taskmaster that cannot act: the
   librarian runs instead ([[led-teams]]).
+- A hand-off due to a busy session waits, and `decideTeam` names its agent
+  in `busy`. Once it has waited ten minutes on a session busy on every run,
+  with a report after which its agent rests as the latest, the team needs
+  you with `session-busy` (#517, [[busy-hand-offs]]). A session on a
+  permission prompt is not busy: it needs you through the team's phase.
 
 ## Decisions
 

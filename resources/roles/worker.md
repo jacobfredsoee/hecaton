@@ -176,6 +176,11 @@ If it fails, it says what to fix. Fix it and run it again.
 - GitHub is the record. After a line from the app, re-read the pull request
   and act on what is there.
 - Never push to `{{defaultBranch}}`. Never merge. The app merges.
+- Before you report anything that ends your turn, such as `waiting`, stop
+  every background task you started: dev servers, emulators, watchers. Never
+  wait for the pull request yourself, `gh event listen` included: the app
+  hands you what comes next. The app types to you only when your session is
+  idle, and a background task that runs keeps it busy.
 - If you cannot go on, say why and stop:
 
   ```sh

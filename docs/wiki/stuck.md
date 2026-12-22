@@ -1,6 +1,6 @@
 ---
 title: Stuck, and Restart
-summary: When a running team counts as stuck, the other reasons a running team needs you, Explain, which has a running team explained, and how Restart brings back an agent whose session stopped or is gone.
+summary: When a running team counts as stuck, why a team with a busy agent never is, Explain, which has a running team explained, and how Restart brings back an agent whose session stopped or is gone.
 updated: 2026-12-22
 ---
 
@@ -13,8 +13,9 @@ nobody acting on it (#88). Then it needs you, and the strip names the gate
 and its reason. A team that waits on something under way, such as CI, gets
 30 minutes instead.
 
-This page also holds what else makes a running team need you, and Restart,
-which brings back an agent whose session stopped or is gone.
+This page also holds Restart, which brings back an agent whose session
+stopped or is gone. What else makes a running team need you is its
+attention, on [[team-attention]].
 
 To learn why a running team does not move, stuck or not, **Explain** on
 its heading starts an explainer (#305): a chat that reads the team, tells
@@ -33,8 +34,8 @@ you where it stands and what holds it up, and only reads ([[explainers]]).
 - `src/main/sessions/agents.ts`: `runningMerge`, called from `pairView`,
   which keeps `stuck` on a team's merge view only while the team runs
   (#381).
-- `src/shared/pairs.ts`: `PairStuck`, `MergeView.stuck` and
-  `PairAttention`. `src/shared/ipc.ts`: `pairs.restartAgent`.
+- `src/shared/pairs.ts`: `PairStuck` and `MergeView.stuck`.
+  `src/shared/ipc.ts`: `pairs.restartAgent`.
 - The readers of `merge.stuck`, none of which checks the team's status:
   `src/main/notifications/needs.ts`: `listNeeds`, the stuck item;
   `src/main/pairs/team-status.ts`: `teamStatus`;
@@ -74,6 +75,9 @@ keeps per team in memory. All of these hold:
 
 An agent whose turn broke off before it reported is told to continue before
 that, which starts the five minutes again (#518, [[interrupted-agents]]).
+An agent whose session stays busy, such as one that left a background task
+running, counts as at work, so its team is never stuck. A hand-off that
+waits on it needs you after ten minutes instead (#517, [[busy-hand-offs]]).
 
 **Only while the team runs.** `PairService` keeps the stuck gate on the
 merge view as long as it holds, and `pairView` is the one place that drops
@@ -105,35 +109,18 @@ agents pane says "stuck", and it needs you: "Nobody is acting on it.
 **The wait in tests.** `PairService` takes `stuckAfterMs` in place of the
 five minutes, and uses it for a silent taskmaster (#212, [[led-teams]]), a
 question's wait (#213, [[question-wait]]) and the wait before an agent that
-owes a report is told to continue (#518, [[interrupted-agents]]) too. Only the end-to-end tests
-set it, through `HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once
-and gives to the window's agents view too (`questionWaitMs`), so the strip
+owes a report is told to continue (#518, [[interrupted-agents]]) too, and in
+place of the ten minutes a hand-off may wait on a busy session (#517,
+[[busy-hand-offs]]). Only the end-to-end tests set it, through
+`HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once and gives to
+the window's agents view too (`questionWaitMs`), so the strip
 and the reconciler say the same ([[end-to-end-tests]]). The taskmaster's
 five minutes at the after step (#219) are not shortened by it.
 
-**What else makes a running team need you.** It keeps its place under
-"Teams at once" ([[queue]]) and shows why under the terminal, as its
-`PairAttention`:
-
-- the review token file is missing (`review-token-missing`, [[approval]]);
-- the reported pull request is not the open one from the team's branch
-  (`pull-request-mismatch`);
-- the round limit (`round-limit`, [[round-limit]]) or the checks limit
-  (`checks-limit`, [[fixes-and-conflicts]]);
-- a hand-off waits for a stopped or gone session, or a planning round for a
-  stopped or gone planner (`session-stopped`, [[hand-offs]]);
-- the build step, the review step, the after step or a planning round could
-  not be started (`start-failed`, [[team-agent-starts]]);
-- its taskmaster stays silent at its decision (`lead-silent`, #212,
-  [[led-teams]]);
-- an agent stopped before it reported, and did not go on after the app told
-  it to continue (`did-not-continue`, #518, [[interrupted-agents]]);
-- or it is stuck, which is kept on the merge view, not as an attention.
-
-A question that comes to you, a failed agent, a permission prompt and a
-gone session need you through the team's phase instead ([[questions]],
-[[agent-session-state]]). A merged team whose clean-up fails needs you too
-(`cleanup-failed`, [[reconciler]]).
+**What else makes a running team need you** is its attention, such as a
+missing review token, the round limit or a hand-off that waits on a stopped
+or busy session: every kind, and which one shows when several hold, are on
+[[team-attention]]. Stuck is kept on the merge view, not as an attention.
 
 **Restart.** A stopped or gone session of a team's agent is shown as such,
 with a Restart action. The main process decides when it is offered, as

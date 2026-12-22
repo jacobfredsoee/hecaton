@@ -85,8 +85,10 @@ does, and most specs in which something needs you do not yet
   a taskmaster may sit idle without deciding before it needs you (#212),
   a taskmaster may sit idle after a question's line, or a question
   librarian after its start, before the question comes to you (#213, #220),
-  and an agent may sit idle owing a report before it is told to continue
-  (#518, [[interrupted-agents]]).
+  an agent may sit idle owing a report before it is told to continue
+  (#518, [[interrupted-agents]]), and a hand-off may wait on a busy session
+  before it needs you, in place of `BUSY_HANDOFF_MS` (#517,
+  [[busy-hand-offs]]).
   It becomes `PairService`'s `stuckAfterMs`, in place of `STUCK_AFTER_MS`
   and `SILENT_AFTER_MS`, and the window's `questionWaitMs`, so the strip
   says what the reconciler does ([[question-wait]]). It does not shorten the

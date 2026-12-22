@@ -138,6 +138,18 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
           body: pair.attention.message
         })
       }
+      // A hand-off waiting on a session that stays busy after its agent said
+      // it rests (#517): its terminal is the one to look in.
+      if (pair.attention?.kind === 'session-busy') {
+        const { agent } = pair.attention
+        add({
+          key: `${projectId} ${pair.pairId} session-busy`,
+          kind: 'session-busy',
+          sessionId: (agent !== undefined ? sessionOf(agent) : null) ?? firstSession,
+          title: `${heading}: a hand-off is waiting`,
+          body: pair.attention.message
+        })
+      }
       if (
         pair.attention?.kind === 'review-token-missing' ||
         pair.attention?.kind === 'start-failed'

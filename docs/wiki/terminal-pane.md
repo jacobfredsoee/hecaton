@@ -55,7 +55,7 @@ an issue is shown. It is at most its chosen height ([[pane-sizes]]) and
 scrolls as one. From the top:
 
 1. Whether the team is stuck, and on which gate ([[stuck]]), and what else
-   it needs you for.
+   it needs you for, its attention ([[team-attention]]).
 2. Its open questions (below).
 3. The issue number with the team's words ([[badges]]), the pull request,
    the round, "round 1 of 3", left out for a team with no review step,

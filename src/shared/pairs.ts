@@ -61,6 +61,8 @@ export interface PairAgentView {
  * agent that leads the issue sits idle and has not decided whether it is
  * planned first (#212). `did-not-continue`: an agent stopped before it
  * reported, and did not go on after the app told it to continue (#518).
+ * `session-busy`: a hand-off has waited on a session that stays busy after
+ * its agent said it rests (#517).
  */
 export interface PairAttention {
   kind:
@@ -69,12 +71,16 @@ export interface PairAttention {
     | 'round-limit'
     | 'checks-limit'
     | 'session-stopped'
+    | 'session-busy'
     | 'start-failed'
     | 'cleanup-failed'
     | 'lead-silent'
     | 'did-not-continue'
   message: string
-  /** The agent it is about, whose terminal to open, for `did-not-continue` (#518). */
+  /**
+   * The agent it is about, whose terminal to open, for `did-not-continue`
+   * (#518) and `session-busy` (#517).
+   */
   agent?: string
 }
 

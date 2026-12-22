@@ -378,6 +378,36 @@ describe('decideTeam: hand-offs', () => {
     expect(young).toMatchObject({ deliver: [], attention: null })
   })
 
+  it('names the agents a hand-off waits for while their session is busy, and types nothing (#517)', () => {
+    clock = 0
+    const events = [
+      opened(),
+      report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' })
+    ]
+    const waits = decideTeam(state({ events, agents: [worker({ session: busy }), started()] }))
+    expect(waits).toMatchObject({ deliver: [], busy: ['worker-1'], attention: null })
+    // Idle, the hand-off is delivered; on a permission prompt, stopped or not
+    // listed, it does not wait on a busy session.
+    const idleWorker = decideTeam(state({ events, agents: [worker({ session: idle }), started()] }))
+    expect(idleWorker.deliver.map((handoff) => handoff.to)).toEqual(['worker-1'])
+    expect(idleWorker.busy).toEqual([])
+    for (const session of [{ status: 'waiting' }, { status: null }, 'unlisted' as const]) {
+      expect(decideTeam(state({ events, agents: [worker({ session }), started()] })).busy).toEqual(
+        []
+      )
+    }
+    // Once delivered, nothing waits.
+    const delivered = app('handoff-delivered', {
+      source: `reviewer-1 verdict ${events[1]?.line.time}`,
+      to: 'worker-1'
+    })
+    expect(
+      decideTeam(state({ events: [...events, delivered], agents: [worker(), started()] })).busy
+    ).toEqual([])
+    // Nor before the session list has loaded.
+    expect(decideTeam(state({ events, sessionsKnown: false })).busy).toEqual([])
+  })
+
   it('decides nothing about sessions until the session list has loaded', () => {
     clock = 0
     const events = [
@@ -672,6 +702,7 @@ describe('decideTeam: a team with no role at review (#198)', () => {
         start: null,
         after: null,
         deliver: [],
+        busy: [],
         lookUpPullRequest: false,
         lookUpConflict: false,
         attention: null,
