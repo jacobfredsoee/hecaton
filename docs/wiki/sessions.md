@@ -144,12 +144,11 @@ another model. Each command's rule is `Bash(<program> *)`
 
 | Session | Allow rules |
 | --- | --- |
-| Every agent of a team | The report command, and `Read(//<its team's messages folder>/**)` (#209, `folderReadRule`) |
+| Every agent of a team | The report command, `Read(//<its team's messages folder>/**)` (#209, `folderReadRule`), and the chat-name command (#532) |
 | A team's agent at the lead step (#208), and a question librarian (#220) | The request command too |
 | A team's agent whose role's brief uses `{{status}}` (#210) | The status command too |
-| A chat (#144) | The chat-name command |
-| An explainer (#305) | `Read(//<its team's folder>/**)`, which covers the team's status file, the agents' output files and the messages ([[explainers]]) |
-| An agent from the bar, a talk | None |
+| A chat (#144), an agent from the bar, a talk (#532) | The chat-name command |
+| An explainer (#305) | `Read(//<its team's folder>/**)`, which covers the team's status file, the agents' output files and the messages ([[explainers]]), and the chat-name command (#532) |
 
 The Read rule is there because the messages folder is in the app's data
 folder, outside the base folder, where reading stops on a prompt in

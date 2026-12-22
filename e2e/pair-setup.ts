@@ -314,6 +314,15 @@ export async function optionColours(field: Locator): Promise<string[]> {
 }
 
 /**
+ * A brief up to the naming part the app adds at its end (#532), for a spec
+ * that reads how the rest of it ends, such as with its skills.
+ */
+export function beforeNaming(brief: string): string {
+  const at = brief.indexOf('\n\n## Your name\n')
+  return at < 0 ? brief : brief.slice(0, at)
+}
+
+/**
  * Starts a chat with one click on the agent bar's Generalist icon, on the model
  * and effort chosen under it: the way to start a chat (#113, #139).
  */

@@ -11,6 +11,7 @@ import { roleFile } from '../../../test/helpers/roles'
 import type { RoleFile } from './format'
 import { chooseSkills } from './model'
 import { skillsParagraph, wikiParagraph } from './render'
+import { namingPart } from '../sessions/chat-names'
 
 // Made-up roles: which brief is used follows the step, never the name (#201).
 const BUILDER = roleFile(
@@ -295,5 +296,31 @@ describe('barBrief: which brief an agent started from the bar gets (#201)', () =
     expect(barBrief(SCOUT, PROJECT, own(SCOUT, 'may-not-change'))).toBe(
       `You scout for App in /code/app. The repos are o/web at /code/app/web; o/api at /code/app/api.\n\n${skillsParagraph(['hecaton:skill-check'])}`
     )
+  })
+})
+
+describe('barBrief: the naming part (#532)', () => {
+  const NAMING = "node /app/out/cli/chat-name.cjs --file '/data/chat-names/k.json'"
+
+  it('ends the brief the app builds with the naming part, the one command it runs', () => {
+    const brief = barBrief(BUILDER, PROJECT, { ...own(BUILDER, 'may-change'), naming: NAMING })
+    expect(brief).toContain(
+      'Run no report command, and wait for no line from the app: the one command of the app you run is the one under "Your name", which names you.'
+    )
+    const at = brief.indexOf('\n\n## Your name\n')
+    expect(at).toBeGreaterThan(brief.indexOf('\n\n## Skills\n'))
+    expect(brief.slice(at)).toContain(`${NAMING} "<name>"`)
+  })
+
+  it("ends a role of yours with it, after its own brief, with no change to the role's file", () => {
+    const brief = barBrief(SCOUT, PROJECT, { ...own(SCOUT, 'may-not-change'), naming: NAMING })
+    expect(brief.startsWith('You scout for App in /code/app.')).toBe(true)
+    expect(brief.endsWith(`\n\n${namingPart(NAMING)}`)).toBe(true)
+  })
+
+  it('has no naming part, and says nothing of one, where the agent does not name itself', () => {
+    const brief = barBrief(BUILDER, PROJECT, own(BUILDER, 'may-change'))
+    expect(brief).not.toContain('## Your name')
+    expect(brief).toContain('Run no report command, and wait for no line from the app. The person')
   })
 })

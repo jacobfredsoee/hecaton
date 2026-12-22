@@ -53,6 +53,8 @@ export interface PairAgentView {
    * holds the question. Left out for every other agent.
    */
   question?: string
+  /** The name it gave itself (#532). Left out until it has one. */
+  ownName?: string
 }
 
 /**

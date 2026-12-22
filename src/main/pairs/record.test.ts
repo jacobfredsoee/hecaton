@@ -9,6 +9,7 @@ import {
   newTeamRecord,
   PairStore,
   toPairView,
+  withOwnNames,
   type PairRecord
 } from './record'
 
@@ -266,6 +267,65 @@ describe('newTeamAgent (#254)', () => {
     expect(agent).toMatchObject({ sessionId: null, startedAt: null })
     expect(agent.token).toMatch(/^[0-9a-f]{32}$/)
     expect(make().token).not.toBe(agent.token)
+  })
+
+  it('has a fresh key for the file it names itself in, apart from its token, and no name yet (#532)', () => {
+    const make = () =>
+      newTeamAgent({
+        projectId: 'memini',
+        repoName: 'memini',
+        repos: ['memini'],
+        issueNumber: 12,
+        role
+      })
+    const agent = make()
+    expect(agent.nameKey).toMatch(/^[0-9a-f]{32}$/)
+    expect(agent.nameKey).not.toBe(agent.token)
+    expect(make().nameKey).not.toBe(agent.nameKey)
+    expect(agent).not.toHaveProperty('ownName')
+  })
+})
+
+describe('withOwnNames (#532)', () => {
+  const KEY = '0123456789abcdef0123456789abcdef'
+  const team = (agents: PairRecord['agents']): PairRecord => ({
+    ...queued('pair-1', 1, 1),
+    status: 'running',
+    agents
+  })
+  const worker = {
+    ...newTeamAgent({
+      projectId: 'app',
+      repoName: 'app',
+      repos: ['app'],
+      issueNumber: 1,
+      role: { role: 'worker', model: null, effort: null }
+    }),
+    nameKey: KEY
+  }
+
+  it('keeps the name an agent gave itself by the rules for a chat: one line, trimmed, at most 60 characters', () => {
+    const named = withOwnNames(
+      team([worker]),
+      new Map([[KEY, `  Retry\nbackoff ${'x'.repeat(60)}`]])
+    )
+    expect(named?.agents[0]?.ownName).toBe(`Retry backoff ${'x'.repeat(46)}`)
+  })
+
+  it('is null when no name changed: the same one, an empty one, another key, or an agent with no key', () => {
+    const named = { ...worker, ownName: 'Retry backoff tests' }
+    expect(withOwnNames(team([named]), new Map([[KEY, 'Retry backoff tests']]))).toBeNull()
+    expect(withOwnNames(team([named]), new Map([[KEY, '   ']]))).toBeNull()
+    expect(withOwnNames(team([worker]), new Map([['f'.repeat(32), 'Other']]))).toBeNull()
+    // An agent of a team started before has no key.
+    const before = { ...worker, nameKey: undefined }
+    expect(withOwnNames(team([before]), new Map([[KEY, 'Other']]))).toBeNull()
+  })
+
+  it('shows the name in the view of the team, and leaves it out until there is one', () => {
+    const named = withOwnNames(team([worker]), new Map([[KEY, 'Retry backoff tests']]))
+    expect(toPairView(named ?? team([])).agents[0]?.ownName).toBe('Retry backoff tests')
+    expect(toPairView(team([worker])).agents[0]).not.toHaveProperty('ownName')
   })
 })
 

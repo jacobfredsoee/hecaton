@@ -10,10 +10,12 @@
 // text is typed into it, the first step not yet run that matches runs: each
 // report is run with the real report command from the session's brief, the
 // way an agent would, and the session then finishes its turn (idle). A chat,
-// a session named `...-chat-<n>`, has the role `chat`; with `chatName` it
-// names itself with the real chat-name command from its brief (#144). A
-// librarian started for a question (#220), named `...-<role>-q<n>`, has its
-// role. Steps that ran are kept in <dir>/claude-script-done.json.
+// a session named `...-chat-<n>`, has the role `chat`. With `chatName` a
+// session of any role names itself with the real chat-name command from its
+// brief (#144, #532). A librarian started for a question (#220), named
+// `...-<role>-q<n>`, and an agent from the agent bar (#201), named
+// `...-<role>-<n>`, have their role. Steps that ran are kept in
+// <dir>/claude-script-done.json.
 //
 // Each of a step's `requests` (#208) runs after its reports, with the real
 // request command: the one next to the report command in the brief, with the
@@ -43,7 +45,7 @@ function runScript(dir, sessionId, trigger) {
   const role = /-chat-\d+$/.test(session.name)
     ? 'chat'
     : session.name
-        .replace(/-q\d+$/, '')
+        .replace(/-q?\d+$/, '')
         .split('-')
         .pop()
   const index = steps.findIndex(
@@ -57,7 +59,7 @@ function runScript(dir, sessionId, trigger) {
   writeAtomic(doneFile, JSON.stringify(done))
   const step = steps[index]
   if (step.chatName !== undefined) {
-    // As a chat names itself: the command from its brief, the name last (#144).
+    // As an agent names itself: the command from its brief, the name last (#144, #532).
     const command = commandFromBrief(
       session.brief,
       /^\s*node .*chat-name\.cjs --file \S+/,

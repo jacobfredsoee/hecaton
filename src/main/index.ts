@@ -364,7 +364,8 @@ void app.whenReady().then(async () => {
       briefFile: (projectId, name) => paths.agentBriefFile(projectId, name),
       skillsDir
     },
-    // A new chat names itself with a command of its own (#144).
+    // A new chat, agent from the bar, talk or explainer names itself with a
+    // command of its own (#144, #532).
     chatNaming: {
       file: (key) => paths.chatNameFile(key),
       commandLine: (file) => chatNameCommandLine(reportRuntime, file),
@@ -564,10 +565,15 @@ void app.whenReady().then(async () => {
   await Promise.all(
     store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
   )
-  // The names chats give themselves (#144), read once the chats are known.
+  // The names every session gives itself (#144, #532), read once the chats
+  // are known: an agent of a team keeps its own in the team's record, every
+  // other session in agents/<project>.json.
   const chatNames = new ChatNameWatcher({
     dir: paths.chatNamesDir,
-    onNames: (names) => agentService.chatNamesRead(names)
+    onNames: async (names) => {
+      await agentService.namesRead(names)
+      await pairService.namesRead(names)
+    }
   })
   void chatNames
     .start()

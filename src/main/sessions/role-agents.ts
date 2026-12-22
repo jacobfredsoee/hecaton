@@ -1,8 +1,9 @@
 // The agents started from the agent bar with a role (#34, #201): which session is
 // which role, and the model and effort each runs on (#39, #103), for chats
-// too, with the name you gave a chat (#115) and the name it gave itself
-// (#144), the talks about issues (#123) and the explainers of teams (#305),
-// and when the app saw each of them stop (#150). The app only lists, stops,
+// too, with the name you gave a chat (#115), the talks about issues (#123) and
+// the explainers of teams (#305), the name each of them gave itself and the
+// key of its name file (#144, #532), and when the app saw each of them stop
+// (#150). The app only lists, stops,
 // removes or resumes a role agent's, a talk's or an explainer's session when
 // this record names it. One file per
 // project, agents/<project>.json, written atomically; an unreadable one is
@@ -17,6 +18,17 @@ import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import { safeId } from '../platform/paths'
 import { CHAT_KEY } from './chat-names'
 
+/**
+ * How a session other than a chat names itself (#532): the key of its name
+ * file, `chat-names/<key>.json`, left out for one started before, which has
+ * no brief to name itself with; and the name it gave itself, left out until
+ * it has one.
+ */
+const naming = {
+  key: z.string().regex(CHAT_KEY).optional(),
+  ownName: z.string().optional()
+}
+
 const recordSchema = z.object({
   sessionId: z.string(),
   /** `hecaton-<project>-<role>-<n>`. */
@@ -29,7 +41,8 @@ const recordSchema = z.object({
   /** The model it runs on; null for your default (#39). */
   model: z.string().nullable().default(null),
   /** The effort it runs at; null for your default (#103). */
-  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
+  ...naming
 })
 
 /**
@@ -64,7 +77,8 @@ const talkSchema = z.object({
   startedAt: z.number(),
   /** Null for your default: a talk starts on it, and Model changes it. */
   model: z.string().nullable().default(null),
-  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
+  ...naming
 })
 
 /** An explainer of a team (#305): one per team. */
@@ -79,7 +93,8 @@ const explainerSchema = z.object({
   startedAt: z.number(),
   /** Null for your default: an explainer starts on it, and Model changes it. */
   model: z.string().nullable().default(null),
-  effort: z.enum(EFFORT_LEVELS).nullable().default(null)
+  effort: z.enum(EFFORT_LEVELS).nullable().default(null),
+  ...naming
 })
 
 /**
@@ -341,11 +356,12 @@ export class RoleAgentStore {
   }
 
   /**
-   * The key of the file a chat names itself in (#144), or null for a chat
-   * started before, which has none. Null until the project is loaded.
+   * The key of the file a chat, a role agent, a talk or an explainer names
+   * itself in (#144, #532), or null for one started before, which has none.
+   * Null until the project is loaded.
    */
-  chatKey(projectId: string, sessionId: string): string | null {
-    return this.chat(projectId, sessionId)?.key ?? null
+  nameKey(projectId: string, sessionId: string): string | null {
+    return this.named(projectId).find((record) => record.sessionId === sessionId)?.key ?? null
   }
 
   /** Keeps the key of the file a new chat names itself in (#144). */
@@ -354,32 +370,46 @@ export class RoleAgentStore {
     await this.updateChat(projectId, sessionId, { key })
   }
 
-  /** The loaded chat whose name file has this key, if any. */
-  chatWithKey(key: string): { projectId: string; sessionId: string } | null {
-    for (const [projectId, chats] of this.chats) {
-      const chat = chats.find((candidate) => candidate.key === key)
-      if (chat) return { projectId, sessionId: chat.sessionId }
+  /**
+   * The loaded chat, role agent, talk or explainer whose name file has this
+   * key (#144, #532), if any.
+   */
+  withKey(key: string): { projectId: string; sessionId: string } | null {
+    for (const projectId of this.loaded.keys()) {
+      const record = this.named(projectId).find((candidate) => candidate.key === key)
+      if (record) return { projectId, sessionId: record.sessionId }
     }
     return null
   }
 
-  /** The name a chat gave itself (#144), or null while it has none. Null until the project is loaded. */
-  chatOwnName(projectId: string, sessionId: string): string | null {
-    return this.chat(projectId, sessionId)?.ownName ?? null
+  /**
+   * The name a chat, a role agent, a talk or an explainer gave itself (#144,
+   * #532), or null while it has none. Null until the project is loaded.
+   */
+  ownName(projectId: string, sessionId: string): string | null {
+    return this.named(projectId).find((record) => record.sessionId === sessionId)?.ownName ?? null
   }
 
   /**
-   * Keeps the name a chat gave itself (#144), by the rules for a name you
-   * give it: one line, trimmed, at most 60 characters. An empty one is
-   * ignored and the name it had stays. It is kept apart from the name you
-   * gave the chat, which it never changes. Returns the name kept.
+   * Keeps the name a chat, a role agent, a talk or an explainer gave itself
+   * (#144, #532), on its record, by the rules for a name you give a chat: one
+   * line, trimmed, at most 60 characters. An empty one is ignored and the
+   * name it had stays. It is kept apart from the name you gave a chat, which
+   * it never changes. Returns the name kept.
    */
-  async setChatOwnName(projectId: string, sessionId: string, name: string): Promise<string | null> {
+  async setOwnName(projectId: string, sessionId: string, name: string): Promise<string | null> {
     const kept = chatName(name)
-    if (kept === null || kept === this.chatOwnName(projectId, sessionId)) {
-      return this.chatOwnName(projectId, sessionId)
-    }
-    await this.updateChat(projectId, sessionId, { ownName: kept })
+    const before = this.ownName(projectId, sessionId)
+    if (kept === null || kept === before) return before
+    const agents = await this.load(projectId)
+    const named = <Kept extends { sessionId: string }>(records: Kept[]): Kept[] =>
+      records.map((record) =>
+        record.sessionId === sessionId ? { ...record, ownName: kept } : record
+      )
+    this.chats.set(projectId, named(this.chatRecords(projectId)))
+    this.talkRecords.set(projectId, named(this.talks(projectId)))
+    this.explainerRecords.set(projectId, named(this.explainers(projectId)))
+    await this.save(projectId, named(agents))
     return kept
   }
 
@@ -439,6 +469,21 @@ export class RoleAgentStore {
 
   private chatRecords(projectId: string): ChatRecord[] {
     return this.chats.get(projectId) ?? []
+  }
+
+  /**
+   * Every record of a loaded project that can name itself (#532): its chats,
+   * role agents, talks and explainers, each with its key and own name.
+   */
+  private named(
+    projectId: string
+  ): { sessionId: string; key?: string | null; ownName?: string | null }[] {
+    return [
+      ...this.chatRecords(projectId),
+      ...this.list(projectId),
+      ...this.talks(projectId),
+      ...this.explainers(projectId)
+    ]
   }
 
   private chat(projectId: string, sessionId: string): ChatRecord | undefined {

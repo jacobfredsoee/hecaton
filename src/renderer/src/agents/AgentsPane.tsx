@@ -684,29 +684,17 @@ function NameField({
 }
 
 /**
- * The second line of an agent's row: a chat's or a talk's type, then the model
- * and effort it runs, "Generalist · Opus 5.5, high effort", and a change
- * waiting for it to be idle (#39, #103, #174). A line with a type is one line,
- * cut at the end with "..." so the type stays in view, with all of it in its
- * tooltip. A line with no type, of a role agent or a pair agent, wraps as
- * before.
+ * The second line of an agent's row: what it is, then the model and effort it
+ * runs, "Generalist · Opus 5.5, high effort" or "Reviewer 2 · Opus 5.5, high
+ * effort", and a change waiting for it to be idle (#39, #103, #174, #532).
+ * Every row has one, also before the agent names itself. It is one line, cut
+ * at the end with "..." so what it is stays in view, with all of it in its
+ * tooltip.
  */
-function ModelLine({ agent }: { agent: AgentView }): JSX.Element | null {
+function ModelLine({ agent }: { agent: AgentView }): JSX.Element {
   const line = agentLine(agent)
-  if (!line) return null
-  if (!agent.agentType) {
-    return (
-      <p className="agent-model" aria-label={`Model of ${agent.label}`}>
-        {line}
-      </p>
-    )
-  }
   return (
-    <p
-      className="agent-model agent-model-typed"
-      aria-label={`Type and model of ${agent.label}`}
-      title={line}
-    >
+    <p className="agent-model" aria-label={`Type and model of ${agent.label}`} title={line}>
       {line}
     </p>
   )

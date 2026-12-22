@@ -22,7 +22,8 @@ are not looking at still tells you. Most items come from where a team stands
 - `src/main/notifications/needs.ts`: `listNeeds`, every item from every
   project's agents view, with `attentionNeed` in it, the one place a team's
   attention becomes an item; `workSession`, the agent an item about a whole
-  team opens; `newNeeds`, the items not open before.
+  team opens; `teamAgentName`, a team agent by its role and the name it
+  gave itself; `newNeeds`, the items not open before.
 - `src/main/notifications/service.ts`: `NeedsService`, which notifies the new
   items and sets the Dock badge, through the `Notifier` interface.
   `src/main/platform/notifier.ts`: `electronNotifier`, the real one.
@@ -41,7 +42,13 @@ are not looking at still tells you. Most items come from where a team stands
 ## How it works
 
 **What needs you.** An item about a team has the issue's number and title
-in its title, such as "#12 Mirror figure: Worker asks".
+in its title, such as "#12 Mirror figure: Worker asks". An agent that has
+named itself has its name after its role in the items about that agent,
+"Worker (Mirror test plan) asks", "... is waiting on a permission prompt"
+and "... failed" (`teamAgentName`, #532, [[chat-names]]): the sentence needs
+the role. "The worker session is gone" keeps the role alone. An item about
+a chat, a talk, an explainer or an agent from the bar uses the name it
+shows.
 
 | Item | On | Title after the issue |
 | --- | --- | --- |

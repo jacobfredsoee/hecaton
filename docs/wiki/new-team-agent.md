@@ -1,15 +1,15 @@
 ---
 title: Making a team's agent
-summary: How a new agent is made in a team's record with `newTeamAgent`, its id, session name and report token, and the four places that call it.
-updated: 2026-12-17
+summary: How a new agent is made in a team's record with `newTeamAgent`, its id, session name, report token and naming key, and the four places that call it.
+updated: 2026-12-22
 ---
 
 ## What it does
 
 Each agent of a team is made in the team's record before its session starts:
-its id, role, model, effort, session name and report token. The record is
-saved with the new agent, and then the agent gets its brief and its session
-([[agent-start]]).
+its id, role, model, effort, session name, report token and naming key.
+The record is saved with the new agent, and then the agent gets its brief
+and its session ([[agent-start]]).
 
 Making the agent is one function, `newTeamAgent` (#254). A new field on a
 team agent, or a change to how its id, session name or token is made, is one
@@ -37,8 +37,9 @@ the project's repos, and returns:
 - the session name `hecaton-<project>-<number>-<role>`, with the repo part
   after `<project>` when the project has several repos (#140,
   [[session-names]]);
-- no session id, no start time, and a fresh report token of 32 hex
-  characters.
+- no session id, no start time, a fresh report token of 32 hex
+  characters, and a fresh key of 32 hex characters for its name file,
+  `nameKey`, both made by `newToken` (#532, [[chat-names]]).
 
 Four places call it, and each keeps what is its own:
 

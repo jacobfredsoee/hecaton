@@ -3,10 +3,12 @@
 // agent in the team's record. `PairService` keeps when to start, and this
 // module keeps how (#408).
 
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ModelAndEffort } from '../../shared/models'
 import type { ProjectSettings, Repo } from '../../shared/projects'
 import {
+  chatNameAllowRule,
+  chatNameCommandLine,
   folderReadRule,
   guardCommandLine,
   reportAllowRule,
@@ -17,7 +19,7 @@ import {
   teamStatusCommandLine,
   type ReportRuntime
 } from '../events/command'
-import { fileExists } from '../platform/files'
+import { ensurePrivateDir, fileExists } from '../platform/files'
 import type { AppPaths } from '../platform/paths'
 import { questionBrief } from '../roles/bar-brief'
 import {
@@ -35,13 +37,17 @@ import { renderBrief } from '../roles/render'
 import { chooseSignOff, type SignOff } from '../roles/sign-off'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
+import { namingPart } from '../sessions/chat-names'
 import type { SessionRunner } from '../sessions/runner'
 import { startsOn, teamApprovers } from './assignment'
 import type { PairRecord, PairStore } from './record'
 import type { ReviewIdentity, TeamState } from './team'
 
 export interface TeamAgentStartsOptions {
-  paths: Pick<AppPaths, 'briefFile' | 'eventLog' | 'messagesDir' | 'teamStatusFile'>
+  paths: Pick<
+    AppPaths,
+    'briefFile' | 'eventLog' | 'messagesDir' | 'teamStatusFile' | 'chatNameFile'
+  >
   runner: Pick<SessionRunner, 'start'>
   reportRuntime: ReportRuntime
   /** The skills that ship with the app, loaded into every session with a brief. */
@@ -176,7 +182,7 @@ export class TeamAgentStarts {
       projectId,
       project,
       record.id,
-      agent.id,
+      agent,
       roleFile,
       values,
       // The wikis (#214).
@@ -216,7 +222,7 @@ export class TeamAgentStarts {
       projectId,
       project,
       record.id,
-      agent.id,
+      agent,
       roleFile,
       plannerValues({
         issue: {
@@ -255,8 +261,10 @@ export class TeamAgentStarts {
     if (file === undefined) throw new Error(`${agent.id} was not started for a question.`)
     const { report, request } = this.commandLines(projectId, record.id, agent)
     const repos = project.repos.map((repo) => `${repo.owner}/${repo.name} at ${repo.path}`)
-    await writeBrief(
-      this.options.paths.briefFile(projectId, record.id, agent.id),
+    await this.writeNamedBrief(
+      projectId,
+      record.id,
+      agent,
       questionBrief(
         roleFile,
         {
@@ -321,20 +329,22 @@ export class TeamAgentStarts {
    * Writes the brief of a team's agent where its session reads it (#250):
    * its role's brief with these values and the team's own (#210), the skills
    * the role uses in this project as they are now (#196), the wikis (#214)
-   * and the sign-off it asks for (#215).
+   * and the sign-off it asks for (#215), then its naming part (#532).
    */
   private async writeAgentBrief(
     projectId: string,
     project: StartProject,
     pairId: string,
-    agentId: string,
+    agent: Pick<AgentRecord, 'id' | 'nameKey'>,
     roleFile: LoadedRole,
     values: Record<string, string>,
     wiki: readonly WikiIndex[],
     signOff: SignOff | null = null
   ): Promise<void> {
-    await writeBrief(
-      this.options.paths.briefFile(projectId, pairId, agentId),
+    await this.writeNamedBrief(
+      projectId,
+      pairId,
+      agent,
       renderBrief(
         roleFile,
         { ...this.teamValues(projectId, pairId), ...values },
@@ -343,6 +353,28 @@ export class TeamAgentStarts {
         signOff
       )
     )
+  }
+
+  /**
+   * Writes a team agent's brief with the part that has it name its own part
+   * of the work after it (#532), with the command for its own name file,
+   * whose folder it makes, since the command never does. An agent of a team
+   * started before has no key, and its brief no naming part.
+   */
+  private async writeNamedBrief(
+    projectId: string,
+    pairId: string,
+    agent: Pick<AgentRecord, 'id' | 'nameKey'>,
+    brief: string
+  ): Promise<void> {
+    let named = brief
+    if (agent.nameKey !== undefined) {
+      const file = this.options.paths.chatNameFile(agent.nameKey)
+      await ensurePrivateDir(dirname(file))
+      const command = chatNameCommandLine(this.options.reportRuntime, file)
+      named = `${brief}\n\n${namingPart(command, { team: true })}`
+    }
+    await writeBrief(this.options.paths.briefFile(projectId, pairId, agent.id), named)
   }
 
   /**
@@ -439,12 +471,13 @@ export class TeamAgentStarts {
    * The tools a team's agent runs with no permission prompt: the report
    * command, reading its team's message files (#209), for a role at the
    * lead step and a librarian started for a question (#220) the request
-   * command too (#208), and for a role whose brief has the status command,
-   * that one (#210).
+   * command too (#208), for a role whose brief has the status command,
+   * that one (#210), and for an agent that names itself, the chat-name
+   * command (#532), so naming never stops on a permission prompt.
    */
   private allowedTools(
     role: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
-    agent: Pick<AgentRecord, 'question'>,
+    agent: Pick<AgentRecord, 'question' | 'nameKey'>,
     projectId: string,
     pairId: string
   ): string[] {
@@ -454,7 +487,8 @@ export class TeamAgentStarts {
       reportAllowRule(runtime),
       folderReadRule(this.options.paths.messagesDir(projectId, pairId)),
       ...(requests ? [requestAllowRule(runtime)] : []),
-      ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : [])
+      ...(role?.placeholders.includes('status') ? [teamStatusAllowRule(runtime)] : []),
+      ...(agent.nameKey !== undefined ? [chatNameAllowRule(runtime)] : [])
     ]
   }
 

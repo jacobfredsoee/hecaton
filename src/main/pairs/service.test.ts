@@ -5,6 +5,7 @@
 import {
   appendFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -20,11 +21,12 @@ import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/proj
 import { SlotManager } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
-import { guardCommandLine } from '../events/command'
+import { chatNameCommandLine, guardCommandLine } from '../events/command'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
+import { namingPart } from '../sessions/chat-names'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairStore } from './record'
@@ -61,6 +63,8 @@ let forge: FakeForge
 let paths: AppPaths
 /** The rule that lets a team's agent read its team's message files with no prompt (#209). */
 const reads = (): string => `Read(/${paths.messagesDir('p', 'pair-1')}/**)`
+/** The rule that lets a team's agent name itself with no prompt (#532). */
+const names = (): string => 'Bash(node /code/hecaton/out/cli/chat-name.cjs *)'
 let clock: number
 /** What was typed into which session, and what the fake typer answers. */
 let typed: { sessionId: string; line: string }[]
@@ -229,7 +233,7 @@ describe('PairService.start', () => {
       name: 'hecaton-p-3-worker',
       cwd: repo.path,
       kickoff: 'Start on issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       // With the skills that ship with the app (#202).
       skillsDir: SKILLS
     })
@@ -703,6 +707,53 @@ describe('PairService: auto queue (#430)', () => {
   })
 })
 
+describe('PairService: every agent of a team names itself (#532)', () => {
+  it('ends each brief with its naming part, for its own part of the work, with its own name file', async () => {
+    await service.start('p', 'o/app#3')
+    const [worker] = (await service.records('p'))[0]?.agents ?? []
+    const file = paths.chatNameFile(worker?.nameKey ?? '')
+    const brief = readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')
+    const command = chatNameCommandLine({ kind: 'node', script: SCRIPT }, file)
+    expect(brief.endsWith(`\n\n${namingPart(command, { team: true })}\n`)).toBe(true)
+    // The command never makes folders, so the app does.
+    expect(existsSync(paths.chatNamesDir)).toBe(true)
+  })
+
+  it('keeps a name an agent gave itself on its agent in the record, and in the view', async () => {
+    await service.start('p', 'o/app#3')
+    const [worker, reviewer] = (await service.records('p'))[0]?.agents ?? []
+    expect(worker?.nameKey).not.toBe(reviewer?.nameKey)
+    const before = changes.length
+    await service.namesRead(new Map([[worker?.nameKey ?? '', '  Retry\nbackoff tests ']]))
+    expect((await service.records('p'))[0]?.agents.map((agent) => agent.ownName)).toEqual([
+      'Retry backoff tests',
+      undefined
+    ])
+    expect(service.view('p').pairs[0]?.agents[0]?.ownName).toBe('Retry backoff tests')
+    expect(changes.length).toBeGreaterThan(before)
+
+    // Read again unchanged, empty, or for a key no agent has: nothing is written or sent.
+    const after = changes.length
+    await service.namesRead(
+      new Map([
+        [worker?.nameKey ?? '', 'Retry backoff tests'],
+        [reviewer?.nameKey ?? '', '   '],
+        ['f'.repeat(32), 'Nobody']
+      ])
+    )
+    expect(changes.length).toBe(after)
+  })
+
+  it("deletes its agents' name files when you stop the team", async () => {
+    await service.start('p', 'o/app#3')
+    const [worker] = (await service.records('p'))[0]?.agents ?? []
+    const file = paths.chatNameFile(worker?.nameKey ?? '')
+    writeFileSync(file, '{"name":"Retry backoff tests"}\n')
+    expect(await service.stop('p', 'pair-1')).toEqual({ stopped: true })
+    expect(existsSync(file)).toBe(false)
+  })
+})
+
 describe('PairService.stop', () => {
   it('stops the sessions, frees the slot, leaves the branch and writes the stopped event', async () => {
     await service.start('p', 'o/app#3')
@@ -892,7 +943,7 @@ describe('PairService: the review', () => {
     expect(runner.started[1]).toMatchObject({
       name: 'hecaton-p-3-reviewer',
       kickoff: 'Review pull request #12 for issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       skillsDir: SKILLS
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'reviewer-1'), 'utf8')
@@ -1448,6 +1499,24 @@ describe('PairService: after a merge', () => {
     expect((await events('pair-1')).filter((event) => event.line.type === 'cleaned')).toHaveLength(
       1
     )
+  })
+
+  it("deletes its agents' name files in the clean-up, and keeps the names they gave themselves (#532)", async () => {
+    await mergedPair()
+    const agents = (await service.records('p'))[0]?.agents ?? []
+    const files = agents.map((agent) => paths.chatNameFile(agent.nameKey ?? ''))
+    mkdirSync(paths.chatNamesDir, { recursive: true })
+    for (const file of files) writeFileSync(file, '{"name":"Retry backoff tests"}\n')
+    const keyOf = (index: number): string => agents[index]?.nameKey ?? ''
+    await service.namesRead(new Map([[keyOf(0), 'Retry backoff tests']]))
+    await service.reconcile('p')
+
+    expect((await service.records('p'))[0]).toMatchObject({ status: 'done' })
+    expect(files.map((file) => existsSync(file))).toEqual([false, false])
+    expect((await service.records('p'))[0]?.agents.map((agent) => agent.ownName)).toEqual([
+      'Retry backoff tests',
+      undefined
+    ])
   })
 
   it('resumes a clean-up that was cut off halfway', async () => {
@@ -2070,7 +2139,7 @@ describe('PairService.restart', () => {
       name: 'hecaton-p-3-reviewer',
       kickoff:
         'You were started again. Re-read issue o/app#3 and pull request #12, and continue from what is there. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()]
     })
     const record = (await service.records('p'))[0]
     expect(record?.agents[1]).toMatchObject({
@@ -2117,10 +2186,12 @@ describe("PairService: a project's more skills for a role (#196)", () => {
     const text = brief(agent)
     const at = text.indexOf('\n\n## Skills\n')
     if (at === -1) return []
-    const paragraph = text.slice(at + 2).trimEnd()
-    const names = /skills: (.*)\.\n/.exec(paragraph)?.[1] ?? ''
-    const skills = [...names.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '')
-    // The paragraph is the standard one, and it ends the brief.
+    // Only the naming part comes after it (#532).
+    const end = text.indexOf('\n\n## Your name\n', at)
+    const paragraph = text.slice(at + 2, end === -1 ? undefined : end).trimEnd()
+    const listed = /skills: (.*)\.\n/.exec(paragraph)?.[1] ?? ''
+    const skills = [...listed.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '')
+    // The paragraph is the standard one.
     expect(paragraph).toBe(skillsParagraph(skills))
     return skills
   }
@@ -2401,7 +2472,7 @@ describe('PairService: the after step (#217)', () => {
       cwd: repo.path,
       kickoff:
         'File what issue o/app#3 taught. Pull request #12 is approved and signed off. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       skillsDir: SKILLS
     })
     const text = brief('librarian-1')
@@ -2850,7 +2921,7 @@ describe('PairService: models (#39) and efforts (#103)', () => {
       briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),
       // Given again: --resume does not keep the app's skills (#202).
       skillsDir: SKILLS,
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       // Guarded on its new start too (#300).
       editGuard: guardCommandLine(
         { kind: 'node', script: SCRIPT },
@@ -3061,7 +3132,7 @@ describe('PairService.clarify (#206)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       skillsDir: SKILLS
     })
     const brief = readFileSync(started?.briefFile ?? '', 'utf8')
@@ -3258,7 +3329,7 @@ describe('PairService.clarify (#206)', () => {
       cwd: repo.path,
       kickoff:
         'You were started again. Re-read issue o/app#3 and its comments, and go on clarifying it with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()]
     })
     const record = (await service.records('p'))[0]
     expect(record?.agents[0]).toMatchObject({ startedAt: clock })
@@ -3326,7 +3397,7 @@ describe('PairService: a planning round at the round limit (#207)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: KICKOFF,
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()],
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()],
       skillsDir: SKILLS
     })
     // Its brief for the issue (#205), which reads the repo's own folder.
@@ -3546,7 +3617,7 @@ describe('PairService: requests (#208)', () => {
       name: 'hecaton-p-3-planner',
       cwd: repo.path,
       kickoff: 'Clarify issue o/app#3 with the human. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()]
     })
     expect(readFileSync(paths.briefFile('p', 'pair-1', 'planner-1'), 'utf8')).toContain(
       '# You are the planner'
@@ -3756,7 +3827,7 @@ describe('PairService: requests (#208)', () => {
 
   it('gives a role at lead the request command, allowed with no permission prompt, and no other role', async () => {
     await led()
-    expect(runner.started[0]?.allowedTools).toEqual([`Bash(node ${SCRIPT} *)`, reads()])
+    expect(runner.started[0]?.allowedTools).toEqual([`Bash(node ${SCRIPT} *)`, reads(), names()])
     await runner.remove('aaaa0001')
     expect(await service.restart('p', 'pair-1', 'taskmaster-1')).toEqual({
       restarted: true,
@@ -4005,7 +4076,7 @@ describe('PairService: requests (#208)', () => {
           name: 'hecaton-p-3-librarian-q1',
           cwd: repo.path,
           kickoff: `Answer the question in ${FILE} in your messages folder. Your brief says how.`,
-          allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), `Bash(node ${REQUEST} *)`]
+          allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), `Bash(node ${REQUEST} *)`, names()]
         })
       )
       const brief = readFileSync(paths.briefFile('p', 'pair-1', 'librarian-q1'), 'utf8')
@@ -4295,7 +4366,8 @@ describe("PairService: each team's status file (#210)", () => {
     expect(runner.started[0]?.allowedTools).toEqual([
       `Bash(node ${SCRIPT} *)`,
       reads(),
-      `Bash(node ${STATUS} *)`
+      `Bash(node ${STATUS} *)`,
+      names()
     ])
 
     // The reviewer's brief does not use it: no rule for it.
@@ -4304,7 +4376,7 @@ describe("PairService: each team's status file (#210)", () => {
     await service.reconcile('p')
     expect(runner.started[1]).toMatchObject({
       name: 'hecaton-p-3-reviewer',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()]
     })
   })
 })
@@ -4350,12 +4422,13 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
       name: 'hecaton-p-3-taskmaster',
       cwd: repo.path,
       kickoff: LEAD,
-      // Its report, request and status commands, with no permission prompt.
+      // Its report, request, status and naming commands, with no permission prompt.
       allowedTools: [
         `Bash(node ${SCRIPT} *)`,
         reads(),
         `Bash(node ${REQUEST} *)`,
-        `Bash(node ${STATUS} *)`
+        `Bash(node ${STATUS} *)`,
+        names()
       ],
       skillsDir: SKILLS
     })
@@ -4386,7 +4459,7 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     expect(runner.started[1]).toMatchObject({
       cwd: repo.path,
       kickoff: 'Start on issue o/app#3. Your brief has the steps.',
-      allowedTools: [`Bash(node ${SCRIPT} *)`, reads()]
+      allowedTools: [`Bash(node ${SCRIPT} *)`, reads(), names()]
     })
     const brief = readFileSync(runner.started[1]?.briefFile ?? '', 'utf8')
     expect(brief).toContain('# You are the worker')

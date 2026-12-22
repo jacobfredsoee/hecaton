@@ -25,6 +25,7 @@
 import { whoApproves, type Approver } from '../../shared/approval'
 import type { ModelAndEffort } from '../../shared/models'
 import { whenToRestart, type ModelRestart, type PairAgentsSource } from '../sessions/agents'
+import { rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { REQUEST_STEPS, type AppEventType, type RequestStep } from '../../shared/events'
 import { pullRequestUrl, type BlockerView } from '../../shared/issues'
@@ -104,6 +105,7 @@ import {
   newTeamRecord,
   PairStore,
   toPairView,
+  withOwnNames,
   type PairRecord
 } from './record'
 import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
@@ -303,6 +305,7 @@ type Pending =
       choice: ModelAndEffort
       done(result: ModelRestart): void
     }
+  | { kind: 'names'; names: ReadonlyMap<string, string>; done(): void }
 
 export class PairService {
   private readonly stores = new Map<string, PairStore>()
@@ -515,6 +518,25 @@ export class PairService {
     return new Promise((done) => this.enqueue(projectId, { kind: 'merge', pairId, done }))
   }
 
+  /**
+   * The names the agents of teams gave themselves (#532), by the key of each
+   * agent's name file, as last read. A name that is new is kept on its agent
+   * in the team's record, in a run of the reconciler, so no other change to
+   * the record is lost. Only a project whose loaded records have a new name
+   * is run, since the names are read again every few seconds.
+   */
+  async namesRead(names: ReadonlyMap<string, string>): Promise<void> {
+    const projects = [...this.stores]
+      .filter(([, store]) => store.all().some((record) => withOwnNames(record, names) !== null))
+      .map(([projectId]) => projectId)
+    await Promise.all(
+      projects.map(
+        (projectId) =>
+          new Promise<void>((done) => this.enqueue(projectId, { kind: 'names', names, done }))
+      )
+    )
+  }
+
   /** Stops a pair. Its branch, checkout files and pull request are left as they are. */
   stop(projectId: string, pairId: string): Promise<{ stopped: boolean; reason?: string }> {
     return new Promise((done) => this.enqueue(projectId, { kind: 'stop', pairId, done }))
@@ -547,6 +569,18 @@ export class PairService {
         .filter((record) => record.status === 'merged')
         .map((record) => record.id)
     )
+    for (const request of pending) {
+      if (request.kind !== 'names') continue
+      let named = false
+      for (const record of store.all()) {
+        const latest = withOwnNames(record, request.names)
+        if (!latest) continue
+        await store.put(latest)
+        named = true
+      }
+      if (named) this.options.onChange(projectId)
+      request.done()
+    }
     for (const request of pending) {
       if (request.kind !== 'auto-merge') continue
       const record = store.get(request.pairId)
@@ -605,7 +639,8 @@ export class PairService {
         request.kind !== 'merge' &&
         request.kind !== 'auto-merge' &&
         request.kind !== 'restart' &&
-        request.kind !== 'model'
+        request.kind !== 'model' &&
+        request.kind !== 'names'
     )
     if (others.length > 0) await this.handleRequests(projectId, project, store, others)
     for (const request of merges) {
@@ -2687,7 +2722,8 @@ export class PairService {
 
   /**
    * Ends a team: saves the latest of its record with `ending`, writes its last
-   * status file before its log is let go (#210), then tells the window. The
+   * status file before its log is let go (#210), deletes its agents' name
+   * files (#532), whose names the record keeps, then tells the window. The
    * one order of the three places that end a team.
    */
   private async endTeam(
@@ -2699,6 +2735,10 @@ export class PairService {
     const latest = store.get(record.id) ?? record
     await store.put({ ...latest, ...ending })
     await this.options.writeStatus?.(projectId)
+    for (const { nameKey } of latest.agents) {
+      if (nameKey === undefined) continue
+      await rm(this.options.paths.chatNameFile(nameKey), { force: true }).catch(() => {})
+    }
     this.options.onChange(projectId)
   }
 

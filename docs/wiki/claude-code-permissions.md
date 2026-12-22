@@ -26,9 +26,11 @@ are listed there.
 - `src/main/pairs/agent-start.ts`: `TeamAgentStarts.allowedTools`, the rules a team's agent starts
   with: the report command and its messages folder always, the request command
   at the lead step and for a question librarian (#220), the status command
-  when its brief has it.
-- `src/main/sessions/agents.ts`: `writeChatBrief` gives a chat the chat-name
-  rule. `typeWhenIdle` types a hand-off, only into an idle session, with the
+  when its brief has it, and the chat-name command when it has a naming key
+  (#532).
+- `src/main/sessions/agents.ts`: the private `naming` gives a chat, an agent
+  from the bar, a talk and an explainer the chat-name rule (#144, #532).
+  `typeWhenIdle` types a hand-off, only into an idle session, with the
   times in `TYPING`.
 - `src/main/sessions/claude.ts`: `startArgs` puts `--allowed-tools` last,
   after the prompt. It passes no permission mode. A team's agent's

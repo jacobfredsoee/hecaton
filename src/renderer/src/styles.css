@@ -2125,18 +2125,15 @@ body,
 }
 
 /* Models (#39) */
+/*
+ * Every agent's line starts with what it is (#174, #532): one line, cut at
+ * its end, so what it is stays in view.
+ */
 .agent-model {
   margin: -2px 8px 4px;
+  overflow: hidden;
   font-size: 11px;
   color: var(--text-muted);
-}
-
-/*
- * A chat's or a talk's line starts with its type (#174): one line, cut at its
- * end, so the type stays in view. A role or pair agent's line wraps.
- */
-.agent-model-typed {
-  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }

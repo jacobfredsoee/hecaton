@@ -1,13 +1,13 @@
 ---
 title: Watching a folder
 summary: How the app reads a folder again after a change and on a poll, the one helper for it in the platform module, the two safeguards it always has, and who uses it.
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 ## What it does
 
 Three services read a folder of files that someone else writes: the names
-chats give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]])
+sessions give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]])
 and your own role files ([[roles]]). Each reads the folder again a moment
 after a change, so a new file shows at once, and again on a poll, because the
 file system does not always give notice. One helper, `watchFolder`, does

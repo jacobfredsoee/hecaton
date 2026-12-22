@@ -1,7 +1,7 @@
 ---
 title: Roles
 summary: The role library: where roles are loaded from, when they reload, how code finds a role, which roles each project has on, and a role started from the agent bar with no issue.
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -92,8 +92,10 @@ as whether two reviewers must both approve, is still to come in #222.
   project's for the role, else the role file's, else your Claude Code
   default ([[models-and-effort]]).
 - It is named `hecaton-<project>-<role>-<n>` ([[session-names]]), recorded
-  in `agents/<project>.json` ([[chats-and-talks]]), and listed as the
-  role's title, with a number from the second one on: "Worker", "Worker 2".
+  in `agents/<project>.json` ([[chats-and-talks]]), and listed by the name
+  it gives itself, and until then as the role's title, with a number from
+  the second one on: "Worker", "Worker 2". The title and number stay on the
+  line under its name ([[chat-names]]).
   The agents pane lists it above the teams ([[agents-pane]]).
 
 ## Decisions
