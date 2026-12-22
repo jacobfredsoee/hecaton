@@ -2,7 +2,13 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { DEFAULT_PANE_WIDTHS, MIN_PANE_WIDTHS } from '../../shared/layout'
+import {
+  DEFAULT_PANE_WIDTHS,
+  DEFAULT_STRIP_HEIGHT,
+  MAX_STRIP_HEIGHT,
+  MIN_PANE_WIDTHS,
+  MIN_STRIP_HEIGHT
+} from '../../shared/layout'
 import { LayoutStore } from './store'
 
 let dir: { path: string; cleanup(): void }
@@ -22,7 +28,11 @@ function stored(file: string): unknown {
 describe('LayoutStore', () => {
   it('starts with the default widths and the project box collapsed when there is no file', async () => {
     const store = new LayoutStore(tempFile())
-    expect(await store.load()).toEqual({ paneWidths: DEFAULT_PANE_WIDTHS, projectBoxOpen: false })
+    expect(await store.load()).toEqual({
+      paneWidths: DEFAULT_PANE_WIDTHS,
+      stripHeight: DEFAULT_STRIP_HEIGHT,
+      projectBoxOpen: false
+    })
   })
 
   it('keeps widths across a restart', async () => {
@@ -57,7 +67,11 @@ describe('LayoutStore', () => {
     writeFileSync(file, '{ not json')
     const reports: string[] = []
     const store = new LayoutStore(file, (message) => reports.push(message))
-    expect(await store.load()).toEqual({ paneWidths: DEFAULT_PANE_WIDTHS, projectBoxOpen: false })
+    expect(await store.load()).toEqual({
+      paneWidths: DEFAULT_PANE_WIDTHS,
+      stripHeight: DEFAULT_STRIP_HEIGHT,
+      projectBoxOpen: false
+    })
     expect(reports).toHaveLength(1)
     const folder = join(file, '..')
     expect(readdirSync(folder).some((name) => name.startsWith('layout.json.broken-'))).toBe(true)
@@ -73,10 +87,12 @@ describe('LayoutStore: the project box (#126)', () => {
     expect(stored(file)).toEqual({
       version: 1,
       paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
       projectBoxOpen: true
     })
     expect(await new LayoutStore(file).load()).toEqual({
       paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
       projectBoxOpen: true
     })
   })
@@ -90,6 +106,7 @@ describe('LayoutStore: the project box (#126)', () => {
     await store.setProjectBoxOpen(false)
     expect(await new LayoutStore(file).load()).toEqual({
       paneWidths: { agents: 260, issues: 360 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
       projectBoxOpen: false
     })
   })
@@ -100,6 +117,7 @@ describe('LayoutStore: the project box (#126)', () => {
     const reports: string[] = []
     expect(await new LayoutStore(file, (message) => reports.push(message)).load()).toEqual({
       paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
       projectBoxOpen: false
     })
     expect(reports).toEqual([])
@@ -123,9 +141,100 @@ describe('LayoutStore: the project box (#126)', () => {
     const reports: string[] = []
     expect(await new LayoutStore(file, (message) => reports.push(message)).load()).toEqual({
       paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
       projectBoxOpen: false
     })
     expect(reports).toEqual([])
     expect(readdirSync(join(file, '..'))).toEqual(['layout.json'])
+  })
+})
+
+describe("LayoutStore: the strip under a team agent's terminal (#522)", () => {
+  it('keeps the chosen height across a restart, next to the widths and the box', async () => {
+    const file = tempFile()
+    const store = new LayoutStore(file)
+    await store.setPaneWidths({ agents: 300, issues: 480 })
+    await store.setProjectBoxOpen(true)
+    expect(await store.setStripHeight(360)).toBe(360)
+    expect(stored(file)).toEqual({
+      version: 1,
+      paneWidths: { agents: 300, issues: 480 },
+      stripHeight: 360,
+      projectBoxOpen: true
+    })
+    expect(await new LayoutStore(file).load()).toEqual({
+      paneWidths: { agents: 300, issues: 480 },
+      stripHeight: 360,
+      projectBoxOpen: true
+    })
+  })
+
+  it('keeps the height as it is when the widths or the box change', async () => {
+    const file = tempFile()
+    const store = new LayoutStore(file)
+    await store.setStripHeight(120)
+    await store.setPaneWidths({ agents: 260, issues: 360 })
+    await store.setProjectBoxOpen(true)
+    expect((await new LayoutStore(file).load()).stripHeight).toBe(120)
+  })
+
+  it('keeps a height within the limits', async () => {
+    const store = new LayoutStore(tempFile())
+    expect(await store.setStripHeight(3)).toBe(MIN_STRIP_HEIGHT)
+    expect(await store.setStripHeight(99_999)).toBe(MAX_STRIP_HEIGHT)
+    expect(await store.setStripHeight(200.6)).toBe(201)
+  })
+
+  it('reads a file without the height, from before #522, as the default with its widths', async () => {
+    const file = tempFile()
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        paneWidths: { agents: 300, issues: 480 },
+        projectBoxOpen: true
+      })
+    )
+    const reports: string[] = []
+    expect(await new LayoutStore(file, (message) => reports.push(message)).load()).toEqual({
+      paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
+      projectBoxOpen: true
+    })
+    expect(reports).toEqual([])
+  })
+
+  it.each([
+    ['a string', '300'],
+    ['null', null],
+    ['an object', { height: 300 }]
+  ])('reads a height that is %s as the default, and keeps the rest', async (_name, value) => {
+    const file = tempFile()
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        paneWidths: { agents: 300, issues: 480 },
+        stripHeight: value,
+        projectBoxOpen: true
+      })
+    )
+    const reports: string[] = []
+    expect(await new LayoutStore(file, (message) => reports.push(message)).load()).toEqual({
+      paneWidths: { agents: 300, issues: 480 },
+      stripHeight: DEFAULT_STRIP_HEIGHT,
+      projectBoxOpen: true
+    })
+    expect(reports).toEqual([])
+    expect(readdirSync(join(file, '..'))).toEqual(['layout.json'])
+  })
+
+  it('keeps a stored height within the limits', async () => {
+    const file = tempFile()
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, paneWidths: { agents: 300, issues: 480 }, stripHeight: 12 })
+    )
+    expect((await new LayoutStore(file).load()).stripHeight).toBe(MIN_STRIP_HEIGHT)
   })
 })

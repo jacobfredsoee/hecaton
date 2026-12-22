@@ -1,16 +1,27 @@
-// Resizing the side panes (#75): the handles, the terminal refit, and the
-// widths kept across a restart.
+// Resizing the side panes (#75) and the strip under a team agent's terminal
+// (#522): the handles, the terminal refit, and the sizes kept across a restart.
 
 import { expect, test, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempFolder } from '../test/helpers/git'
+import { firstTeam, REPORT } from './fix-setup'
 import { launchApp } from './launch'
-import { boxOf, openFakeTerminal } from './pair-setup'
+import {
+  addProject,
+  boxOf,
+  item,
+  openFakeTerminal,
+  setup,
+  teamBlock,
+  teamStrip,
+  terminalText
+} from './pair-setup'
 
-/** Every size the fake program has reported, in order. */
+/** Every size the fake program in the terminal shown has reported, in order. */
 async function reportedSizes(page: Page, label: string): Promise<[number, number][]> {
-  const text = (await page.locator('[data-terminal-id] .xterm-rows').first().textContent()) ?? ''
+  const text = (await terminalText(page).textContent()) ?? ''
   return [...text.matchAll(new RegExp(`${label}:size=(\\d+)x(\\d+)`, 'g'))].map((match) => [
     Number(match[1]),
     Number(match[2])
@@ -44,12 +55,16 @@ async function settledSizes(
   return sizes
 }
 
-function storedWidths(userDataDir: string): unknown {
+function storedLayout(userDataDir: string): { paneWidths?: unknown; stripHeight?: unknown } {
   try {
-    return JSON.parse(readFileSync(join(userDataDir, 'layout.json'), 'utf8')).paneWidths
+    return JSON.parse(readFileSync(join(userDataDir, 'layout.json'), 'utf8'))
   } catch {
-    return null
+    return {}
   }
+}
+
+function storedWidths(userDataDir: string): unknown {
+  return storedLayout(userDataDir).paneWidths ?? null
 }
 
 test('dragging the issue list handle widens it, narrows the terminal, and resizes the program once', async () => {
@@ -144,6 +159,158 @@ test('the handles move with the keyboard, and the widths survive a restart', asy
     await expect.poll(() => storedWidths(userDataDir)).toEqual({ agents: 240, issues: 352 })
   } finally {
     await second.app.close()
+    data.cleanup()
+  }
+})
+
+/** A question as long as a report may give, 300 characters. */
+const LONG_QUESTION =
+  `Include archived rows? ${'Archived rows are kept for a year. '.repeat(8)}`.slice(0, 300)
+
+/**
+ * A team on #3 with its worker's terminal shown, and a question that needs you
+ * as long as a report may give. The issue list is as wide as it goes, so the
+ * terminal and the strip are at their narrowest and the strip has more content
+ * than it has room for. Returns the worker's session name, which its fake
+ * prints its size with.
+ */
+async function teamWithLongQuestion(page: Page, userDataDir: string): Promise<string> {
+  await page.getByRole('separator', { name: 'Resize the issue list' }).focus()
+  await page.keyboard.press('End')
+  await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+  await teamBlock(page, 3)
+    .getByRole('button', { name: /^Worker/ })
+    .click()
+  const { record, report } = firstTeam(userDataDir)
+  report('worker-1', 'needs-you', '--question', LONG_QUESTION)
+  await expect(teamStrip(page).getByRole('alert')).toContainText('Worker asks: Include archived')
+  return record().agents.find((agent: { id: string }) => agent.id === 'worker-1').sessionName
+}
+
+/** The strip's frame, which holds its handle and scrolls its content (#522). */
+const stripFrame = (page: Page) => page.locator('#team-status')
+const stripHandle = (page: Page) => page.getByRole('separator', { name: 'Resize the team status' })
+const height = async (locator: ReturnType<Page['locator']>): Promise<number> =>
+  Math.round((await boxOf(locator)).height)
+
+test('the strip scrolls inside its height, and dragging its handle up resizes the program once', async () => {
+  const { work, scenario, cleanup } = setup()
+  // The worker's terminal prints its size whenever it changes.
+  scenario.attachReportsSize()
+  try {
+    const { app, page, userDataDir } = await launchApp({ scenario })
+    try {
+      await addProject(app, page, work)
+      const name = await teamWithLongQuestion(page, userDataDir)
+      const terminal = page.locator('[data-terminal-id]:visible')
+      const frame = stripFrame(page)
+      const handle = stripHandle(page)
+
+      // The strip is at its default height, with more content than that: it scrolls.
+      await expect(handle).toHaveAttribute('aria-valuenow', '240')
+      await expect(handle).toHaveAttribute('aria-orientation', 'horizontal')
+      expect(await height(frame)).toBe(240)
+      const scroll = frame.locator('.strip-scroll')
+      const overflow = (): Promise<number> =>
+        scroll.evaluate((element) => element.scrollHeight - element.clientHeight)
+      expect(await overflow()).toBeGreaterThan(0)
+
+      // Count from once the terminal has fitted the room the strip leaves it.
+      const before = await settledSizes(page, name, (sizes) => {
+        const [cols, rows] = sizes.at(-1) ?? [80, 24]
+        return cols !== 80 || rows !== 24
+      })
+      const [colsBefore, rowsBefore] = before.at(-1) ?? [80, 24]
+      const terminalBefore = await height(terminal)
+
+      // More content: the strip keeps its height and scrolls further, and so does the terminal.
+      const overflowBefore = await overflow()
+      // A report with a wrong token is ignored, and the strip says so on a line of its own.
+      execFileSync(process.execPath, [
+        REPORT,
+        'implementing',
+        ...['--log', firstTeam(userDataDir).log(), '--agent', 'worker-1', '--role', 'worker'],
+        ...['--token', 'wrongtoken0000000000']
+      ])
+      await expect(teamStrip(page)).toContainText('1 report was rejected')
+      await expect.poll(overflow).toBeGreaterThan(overflowBefore)
+      expect(await height(frame)).toBe(240)
+      expect(await height(terminal)).toBe(terminalBefore)
+
+      const box = await boxOf(handle)
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, y - 100, { steps: 10 })
+      await page.mouse.up()
+
+      await expect.poll(() => height(frame)).toBe(340)
+      expect(await height(terminal)).toBe(terminalBefore - 100)
+      await expect(handle).toHaveAttribute('aria-valuenow', '340')
+
+      // The program sees the shorter terminal, in one resize for the whole drag.
+      const after = await settledSizes(
+        page,
+        name,
+        (sizes) => (sizes.at(-1)?.[1] ?? rowsBefore) < rowsBefore
+      )
+      expect(after).toHaveLength(before.length + 1)
+      expect(after.at(-1)?.[0]).toBe(colsBefore)
+      await expect.poll(() => storedLayout(userDataDir).stripHeight).toBe(340)
+    } finally {
+      await app.close()
+    }
+  } finally {
+    cleanup()
+  }
+})
+
+test("the strip's handle moves with the keyboard, and the height survives a restart", async () => {
+  const { work, scenario, cleanup } = setup()
+  // The restart reuses the data folder, so it is the test's own (#333).
+  const data = tempFolder('hecaton-e2e-')
+  try {
+    const first = await launchApp({ scenario, userDataDir: data.path })
+    try {
+      await addProject(first.app, first.page, work)
+      await teamWithLongQuestion(first.page, first.userDataDir)
+      const handle = stripHandle(first.page)
+      await expect(handle).toHaveAttribute('aria-valuenow', '240')
+
+      // Home gives the strip its smallest height; Up makes it taller, its handle being on top.
+      await handle.focus()
+      await first.page.keyboard.press('Home')
+      await expect(handle).toHaveAttribute('aria-valuenow', '80')
+      await first.page.keyboard.press('ArrowUp')
+      await first.page.keyboard.press('ArrowUp')
+      await first.page.keyboard.press('Shift+ArrowUp')
+      await first.page.keyboard.press('ArrowDown')
+      await expect(handle).toHaveAttribute('aria-valuenow', String(80 + 16 + 16 + 64 - 16))
+      expect(await height(stripFrame(first.page))).toBe(160)
+      await expect.poll(() => storedLayout(first.userDataDir).stripHeight).toBe(160)
+    } finally {
+      await first.app.close()
+    }
+
+    const second = await launchApp({ scenario, userDataDir: data.path })
+    try {
+      await teamBlock(second.page, 3)
+        .getByRole('button', { name: /^Worker/ })
+        .click()
+      const handle = stripHandle(second.page)
+      await expect(handle).toHaveAttribute('aria-valuenow', '160')
+      expect(await height(stripFrame(second.page))).toBe(160)
+
+      // Double-clicking the handle sets the strip back to its default height.
+      await handle.dblclick()
+      await expect(handle).toHaveAttribute('aria-valuenow', '240')
+      await expect.poll(() => storedLayout(data.path).stripHeight).toBe(240)
+    } finally {
+      await second.app.close()
+    }
+  } finally {
+    cleanup()
     data.cleanup()
   }
 })

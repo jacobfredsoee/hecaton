@@ -265,12 +265,15 @@ export interface Requests {
     result: { changed: boolean; reason?: string }
   }
   /**
-   * The chosen widths of the agents pane and the issue list (#75), and whether
-   * the project box is open (#126). One layout for the whole app.
+   * The chosen widths of the agents pane and the issue list (#75), the chosen
+   * height of the strip under a team agent's terminal (#522), and whether the
+   * project box is open (#126). One layout for the whole app.
    */
   'layout.get': { arg: undefined; result: Layout }
   /** Keeps new chosen widths for the side panes. Returns what was kept. */
   'layout.setPaneWidths': { arg: PaneWidths; result: PaneWidths }
+  /** Keeps a new chosen height for the strip under a team agent's terminal. Returns what was kept. */
+  'layout.setStripHeight': { arg: { height: number }; result: number }
   /** Keeps whether the project box shows its repos (#126). Returns what was kept. */
   'layout.setProjectBoxOpen': { arg: { open: boolean }; result: boolean }
   /** Whether the Mac is kept awake, and whether it can be (#114). One toggle for the whole app. */
