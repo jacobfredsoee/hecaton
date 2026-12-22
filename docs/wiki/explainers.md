@@ -99,11 +99,13 @@ always there. A failure to list the sessions or to write a file says "The
 explainer could not start: `<reason>`" in the agents pane.
 
 **The start.** In the project's base folder, on your Claude Code default
-model and effort (no `--model`, no `--effort`), with no brief and no skills,
-named `hecaton-<project>[-<repo>]-<number>-explain` ([[session-names]]), and
-with one allow rule: `Read(//<team folder>/**)` (`folderReadRule`). It covers
-the status file, the output files and the messages, which are all in the
-app's data folder, outside the base folder ([[sessions]]). The first prompt
+model and effort (no `--model`, no `--effort`), with no skills and a brief
+that is only its naming part (#532, [[chat-name-command]]), named
+`hecaton-<project>[-<repo>]-<number>-explain` ([[session-names]]), and with
+two allow rules: the chat-name command's, and `Read(//<team folder>/**)`
+(`folderReadRule`). The Read rule covers the status file, the output files
+and the messages, which are all in the app's data folder, outside the base
+folder ([[sessions]]). The first prompt
 is fixed app text with only the issue's key and the two paths filled in,
 never a title or a description, as one item of the argument array.
 `explainPrompt` refuses anything that is not an issue key, and a path that
@@ -120,19 +122,21 @@ trusted yet is asked about as for a talk: the trust box's button reads
 "Choose Explain on the team, to be asked again" ([[sessions]]).
 
 **Its record** is kept as `explainers` in `agents/<project-id>.json`, one per
-team: session, name, team, issue key, start, model and effort
-([[data-on-disk]]). `addExplainer` replaces any record the team had.
+team: session, name, team, issue key, start, model and effort, and the key
+of its name file and the name it gave itself ([[data-on-disk]]).
+`addExplainer` replaces any record the team had.
 
-**Listed with the chats.** It is "Explain #12", or "Explain app#12" when
-the project has several repos (`explainLabel`), a Generalist with no
-**Rename**, with the actions of a talk: **Model and effort**, **Stop**,
-**Remove**, and **Restart** under Done ([[chats-and-talks]]). It survives a
-restart of the app. A change of model or effort passes the Read rule again,
-since `--resume` keeps the conversation and not the allow rules, and its
-record follows the new session (`replaceExplainer`, [[models-and-effort]]).
-While it runs it is an open agent of the project ([[project-activity]]),
-and a permission prompt of it is a notification, as a chat's is
-([[notifications]]).
+**Listed with the chats.** It shows the name it gives itself, and until
+then "Explain #12", or "Explain app#12" when the project has several repos
+(`explainLabel`), which stays on its second line. It has Generalist's
+emblem and no **Rename**, and the actions of a talk: **Model and effort**,
+**Stop**, **Remove**, and **Restart** under Done ([[chats-and-talks]]). It
+survives a restart of the app. A change of model or effort passes its brief
+and both allow rules again, since `--resume` keeps the conversation and not
+the brief or the allow rules, and its record follows the new session
+(`replaceExplainer`, [[models-and-effort]]). While it runs it is an open
+agent of the project ([[project-activity]]), and a permission prompt of it
+is a notification, as a chat's is ([[notifications]]).
 
 ## Decisions
 

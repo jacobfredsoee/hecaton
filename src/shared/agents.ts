@@ -1,6 +1,5 @@
 // Agents as the main process and the window both see them.
 
-import { AGENT_TYPES, type AgentTypeId } from './agent-types'
 import type { AgentEmblem } from './emblems'
 import { pendingLine, type ModelAndEffort } from './models'
 
@@ -62,7 +61,8 @@ export interface AgentView {
   name: string
   /**
    * What the app shows, for example `Chat 2`. For a chat: the name you gave
-   * it (#115), else the name it gave itself (#144), else `Chat N`.
+   * it (#115), else the name it gave itself (#144), else `Chat N`. For every
+   * other agent: the name it gave itself (#532), else `what`.
    */
   label: string
   /** Whether you can give it a name of your own: chats only, for now (#115). */
@@ -79,12 +79,13 @@ export interface AgentView {
    */
   step?: string | null
   /**
-   * The agent bar's type it is (#174), shown in front of its model line: a
-   * chat or a talk (#123) is `general`, every one, including chats started
-   * before the agent bar. Null for an agent of a role, started from the bar
-   * (#201) or in a pair, whose name already says its role.
+   * What it is, shown in front of its model line (#174, #532), also before
+   * it names itself: "Generalist" for every chat, including chats started
+   * before the agent bar, else the name the app gives it, such as "Reviewer
+   * 2" for an agent from the bar, "Worker" for an agent of a team, "Talk
+   * #12" for a talk (#123) and "Explain #12" for an explainer (#305).
    */
-  agentType: AgentTypeId | null
+  what: string
   /**
    * Its small emblem, in front of its name in the agents pane (#200): its
    * role's, the one your own roles share with the first letter of the role's
@@ -117,20 +118,18 @@ export interface AgentView {
 }
 
 /**
- * The second line of an agent's row in the agents pane (#174): its type's
- * name, then its model line (#39, #103), "Generalist · Opus 5.5, xhigh
- * effort", or the type alone, "Generalist", when nothing is known of its model.
- * An agent with no type, from the agent bar or of a pair, has its model line
- * alone. A change waiting for it to be idle follows: "Generalist · Opus 5.5.
- * Restarts on sonnet when idle". Null when there is nothing to say.
+ * The second line of an agent's row in the agents pane (#174, #532): what it
+ * is, then its model line (#39, #103), "Generalist · Opus 5.5, xhigh effort"
+ * or "Reviewer 2 · Opus 5.5, xhigh effort", or what it is alone, "Worker",
+ * when nothing is known of its model. A change waiting for it to be idle
+ * follows: "Generalist · Opus 5.5. Restarts on sonnet when idle".
  */
 export function agentLine(
-  agent: Pick<AgentView, 'agentType' | 'modelLine' | 'asked' | 'pendingChange'>
-): string | null {
-  const type = AGENT_TYPES.find((candidate) => candidate.id === agent.agentType)?.name ?? null
-  const typeAndModel = [type, agent.modelLine].filter(Boolean).join(' · ')
+  agent: Pick<AgentView, 'what' | 'modelLine' | 'asked' | 'pendingChange'>
+): string {
+  const whatAndModel = [agent.what, agent.modelLine].filter(Boolean).join(' · ')
   const pending = agent.pendingChange ? pendingLine(agent.asked, agent.pendingChange) : null
-  return [typeAndModel, pending].filter(Boolean).join('. ') || null
+  return [whatAndModel, pending].filter(Boolean).join('. ')
 }
 
 /**

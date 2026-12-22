@@ -15,6 +15,7 @@ import {
   agentBar,
   agentsPane,
   barColumn,
+  beforeNaming,
   columnNames,
   item,
   openSettings,
@@ -110,7 +111,8 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
     expect(brief).toContain('# You are the Planner')
     expect(brief).toContain('You were started from the agent bar, with no issue.')
     expect(brief).toContain('You may not change files.')
-    expect(brief.trimEnd()).toMatch(
+    // Its skills end it, before the naming part the app adds (#532).
+    expect(beforeNaming(brief)).toMatch(
       /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:interviewing`, `hecaton:writing-issues`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
     )
     const [start] = scenario.starts().filter((args) => flagValue(args, '--name') === name)

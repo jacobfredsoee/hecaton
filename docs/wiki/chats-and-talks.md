@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
-summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short. The names of chats are on chat-names, and explainers in full on explainers.
-updated: 2026-12-21
+summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -15,9 +15,11 @@ outside a team. Each is recorded in `agents/<project-id>.json`
 ([[data-on-disk]]), listed in the agents pane while it runs and under
 **Done** once it stops, and can be restarted from there.
 
-A chat is called "Chat N" until it names itself or you give it a name
-([[chat-names]]). What every session shares, its start and its name among
-them, is on [[sessions]] and [[session-names]].
+A chat is called "Chat N" until it names itself or you give it a name.
+The others name themselves too, and show "Worker 2", "Talk #12" or
+"Explain #12" until they do ([[chat-names]]). What every session shares,
+its start and its name among them, is on [[sessions]] and
+[[session-names]].
 
 ## Where the code is
 
@@ -27,7 +29,10 @@ them, is on [[sessions]] and [[session-names]].
   `restartOnModel`.
 - `src/main/sessions/done.ts`: `stopTimes`, `sameStopTimes` and `doneOrder`.
 - `src/main/sessions/role-agents.ts`: `RoleAgentStore`, with each record's
-  talk, explainer and stop time.
+  talk, explainer and stop time: `addTalk`, which replaces any talk on the
+  same issue, `forgetTalk`, for one whose session was removed outside the
+  app, `replaceTalk`, on a change of model, and the same three for an
+  explainer ([[explainers]]); `remove`, on **Remove**.
 - `src/main/sessions/talks.ts`: `talkPrompt` and `talkLabel`, with the
   talk's session name ([[session-names]]).
 - `src/main/sessions/explainers.ts`: an explainer's prompt, label, session
@@ -92,17 +97,19 @@ pane. The button, and **Open talk** once the issue has a talk, are on
 
   The agent reads the issue itself with `gh`. `talkPrompt` refuses anything
   that is not an issue key.
-- It runs on your Claude Code default model and effort, with no brief.
-  **Model and effort** changes it afterwards, as for any chat, and its
-  record follows it to the new session ([[models-and-effort]]).
+- It runs on your Claude Code default model and effort, with a brief that
+  is only its naming part (#532, [[chat-name-command]]). **Model and effort**
+  changes it afterwards, as for any chat, and its record follows it to the
+  new session ([[models-and-effort]]).
 - One talk per issue. The main process decides: while the record names a
   session that is listed, stopped or not, the button opens that one and
   starts nothing. A talk removed with **Remove** is
   forgotten, and so is one whose session was removed outside the app; the
   next click starts a new one. Two clicks at once start one talk.
-- It is listed with the chats as "Talk #12", or "Talk app#12" when the
-  project has several repos (`talkLabel`), with the same actions as a chat
-  but **Rename**: **Model and effort**, **Stop**, **Remove**, and
+- It is listed with the chats by the name it gives itself, and until then
+  as "Talk #12", or "Talk app#12" when the project has several repos
+  (`talkLabel`), which stays on its second line, with the same actions as
+  a chat but **Rename**: **Model and effort**, **Stop**, **Remove**, and
   **Restart** under Done. It survives a restart of the app and a change of
   model, like a chat.
 - A folder not trusted yet is asked about as for a chat; the button in the
@@ -128,7 +135,8 @@ How it starts, its prompt and the output files are on [[explainers]].
   would have replaced each other. The cost is second copies of the talk's
   code, listed under Known debt on [[explainers]].
 
-The decisions about the names of chats are on [[chat-names]].
+The decisions about the names of chats and the other sessions are on
+[[chat-names]].
 
 ## Gotchas
 

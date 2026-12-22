@@ -1,7 +1,7 @@
 ---
 title: Security
 summary: What keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, no tokens on disk, and the edit guard that keeps a team's agents in their checkout.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -22,8 +22,8 @@ could run code as you. The app keeps it shut:
 - **Text from GitHub is drawn as text**, never as HTML. An issue's
   description is Markdown, drawn by the app's own renderer.
 - **No tokens** in the app's data or its logs.
-- **A chat's own name is data.** An agent writes it, and the app only shows
-  it.
+- **A session's own name is data.** An agent writes it, and the app only
+  shows it.
 - **A team's agents edit only in their checkout** (#300), while the
   project's setting **Keep agents in their checkout** is on, as it is by
   default: the edit guard ([[edit-guard]]).
@@ -50,8 +50,8 @@ could run code as you. The app keeps it shut:
   issue's description, with `parseMarkdown` and `isWebLink`.
 - `src/renderer/src/terminals/registry.ts`: `openLink`, which opens a link
   a program prints in a terminal ([[terminal-links]]).
-- `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads a
-  chat's own name.
+- `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads the
+  name a session gave itself.
 - `src/cli/guard.ts` and `src/cli/guard-decision.ts`: the edit guard
   ([[edit-guard]]).
 
@@ -116,8 +116,9 @@ shell fails, only the error's message is kept: its output may hold the whole
 environment. An agent's report token is kept, in its team's record: it
 guards against mistakes and is not a secret ([[data-on-disk]]).
 
-**A chat's own name (#144)** is text from an agent, which the chat-name
-command writes to the chat's name file. The app reads it as data: one line,
+**The name a session gives itself (#144, #532)**, a chat's or any other
+agent's, is text from an agent, which the chat-name command writes to the
+session's name file. The app reads it as data: one line,
 trimmed, at most 60 characters, by the rules for a name from **Rename**
 ([[chat-names]]). It shows the name as text, and it never reaches a
 shell or `claude`.

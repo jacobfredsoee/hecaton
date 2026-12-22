@@ -1,7 +1,7 @@
 ---
 title: Team records
 summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -12,8 +12,9 @@ made of, and where it stands. The records of a project are one file,
 the teams and the queue survive a restart.
 
 A record holds the issue, the repo, the assignment, the slot, the branch, the
-list of agents (role, model, effort, session, report token, and for a
-question librarian the file that holds its question, #220), the auto-merge
+list of agents (role, model, effort, session, report token, the key of
+its name file and the name it gave itself, #532, and for a question
+librarian the file that holds its question, #220), the auto-merge
 switch, the status, an error and what needs you, and when it was created and
 ended.
 
@@ -166,6 +167,14 @@ ended.
   reads. The type still requires them on a record the app builds.
 - The code and the file say "pair" for any team, a team that clarifies too;
   the window says "team" (see [[glossary]]).
+- A team's record is written only inside its project's run in
+  `PairService` ([[reconciler]]). A run loads the records, and saves its own
+  copy of each it changes, so a write from outside the run, between the two,
+  is lost. That is why the names a team's agents give themselves come in as
+  a `'names'` request (#532, [[chat-names]]).
+- An agent's `nameKey` and `ownName` are optional, not nullable with a
+  default: an agent from before #532 has neither, gets no naming part, and
+  keeps its role as its name.
 - The first agent of a record, or of a team's view, is not the agent that
   does the work: in a led team it is the taskmaster, and in the pane a
   planner can come before the worker. Code that means the worker finds the

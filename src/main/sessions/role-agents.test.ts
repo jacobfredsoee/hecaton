@@ -154,8 +154,8 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     const store = new RoleAgentStore(agents)
     await store.load('app')
     expect(store.chatName('app', 'c1')).toBe('Mine')
-    expect(store.chatKey('app', 'c1')).toBeNull()
-    expect(store.chatOwnName('app', 'c1')).toBeNull()
+    expect(store.nameKey('app', 'c1')).toBeNull()
+    expect(store.ownName('app', 'c1')).toBeNull()
   })
 
   it('reads a file from before chat names and efforts, with the model of each chat', async () => {
@@ -285,47 +285,45 @@ describe('RoleAgentStore: the name a chat gives itself (#144)', () => {
     const store = new RoleAgentStore(agents)
     await store.load('app')
     await store.setChatKey('app', 'c1', KEY)
-    expect(store.chatOwnName('app', 'c1')).toBeNull()
+    expect(store.ownName('app', 'c1')).toBeNull()
 
-    expect(await store.setChatOwnName('app', 'c1', '  Queue\nrelease test  ')).toBe(
+    expect(await store.setOwnName('app', 'c1', '  Queue\nrelease test  ')).toBe(
       'Queue release test'
     )
     const again = new RoleAgentStore(agents)
     await again.load('app')
-    expect(again.chatOwnName('app', 'c1')).toBe('Queue release test')
-    expect(again.chatKey('app', 'c1')).toBe(KEY)
+    expect(again.ownName('app', 'c1')).toBe('Queue release test')
+    expect(again.nameKey('app', 'c1')).toBe(KEY)
 
-    expect(await store.setChatOwnName('app', 'c1', `${'b'.repeat(59)}cd`)).toBe(
-      `${'b'.repeat(59)}c`
-    )
+    expect(await store.setOwnName('app', 'c1', `${'b'.repeat(59)}cd`)).toBe(`${'b'.repeat(59)}c`)
     // An empty name is ignored: the one it had stays.
-    expect(await store.setChatOwnName('app', 'c1', ' \n ')).toBe(`${'b'.repeat(59)}c`)
-    expect(store.chatOwnName('app', 'c1')).toBe(`${'b'.repeat(59)}c`)
+    expect(await store.setOwnName('app', 'c1', ' \n ')).toBe(`${'b'.repeat(59)}c`)
+    expect(store.ownName('app', 'c1')).toBe(`${'b'.repeat(59)}c`)
   })
 
   it('keeps it apart from the name you give: neither changes the other', async () => {
     const store = new RoleAgentStore(join(dir.path, 'agents'))
     await store.setChatKey('app', 'c1', KEY)
     await store.setChatName('app', 'c1', 'Mine')
-    await store.setChatOwnName('app', 'c1', 'Its own')
+    await store.setOwnName('app', 'c1', 'Its own')
     expect(store.chatName('app', 'c1')).toBe('Mine')
-    expect(store.chatOwnName('app', 'c1')).toBe('Its own')
+    expect(store.ownName('app', 'c1')).toBe('Its own')
     // Saved empty, yours is gone and its own is still there.
     await store.setChatName('app', 'c1', '')
     expect(store.chatName('app', 'c1')).toBeNull()
-    expect(store.chatOwnName('app', 'c1')).toBe('Its own')
+    expect(store.ownName('app', 'c1')).toBe('Its own')
   })
 
   it('finds a chat by the key of its name file, in any loaded project', async () => {
     const store = new RoleAgentStore(join(dir.path, 'agents'))
     await store.setChatKey('app', 'c1', KEY)
     await store.setChatKey('web', 'w1', 'fedcba9876543210fedcba9876543210')
-    expect(store.chatWithKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c1' })
-    expect(store.chatWithKey('fedcba9876543210fedcba9876543210')).toEqual({
+    expect(store.withKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c1' })
+    expect(store.withKey('fedcba9876543210fedcba9876543210')).toEqual({
       projectId: 'web',
       sessionId: 'w1'
     })
-    expect(store.chatWithKey('00000000000000000000000000000000')).toBeNull()
+    expect(store.withKey('00000000000000000000000000000000')).toBeNull()
     await expect(store.setChatKey('app', 'c2', '../x')).rejects.toThrow('Not a chat key')
   })
 
@@ -333,21 +331,106 @@ describe('RoleAgentStore: the name a chat gives itself (#144)', () => {
     const agents = join(dir.path, 'agents')
     const store = new RoleAgentStore(agents)
     await store.setChatKey('app', 'c1', KEY)
-    await store.setChatOwnName('app', 'c1', 'Queue release test')
+    await store.setOwnName('app', 'c1', 'Queue release test')
     await store.replaceChat('app', 'c1', 'c2', { model: 'sonnet', effort: null })
     const again = new RoleAgentStore(agents)
     await again.load('app')
-    expect(again.chatOwnName('app', 'c2')).toBe('Queue release test')
-    expect(again.chatKey('app', 'c2')).toBe(KEY)
-    expect(again.chatWithKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c2' })
-    expect(again.chatOwnName('app', 'c1')).toBeNull()
+    expect(again.ownName('app', 'c2')).toBe('Queue release test')
+    expect(again.nameKey('app', 'c2')).toBe(KEY)
+    expect(again.withKey(KEY)).toEqual({ projectId: 'app', sessionId: 'c2' })
+    expect(again.ownName('app', 'c1')).toBeNull()
 
     await again.remove('app', 'c2')
     const removed = new RoleAgentStore(agents)
     await removed.load('app')
-    expect(removed.chatOwnName('app', 'c2')).toBeNull()
-    expect(removed.chatKey('app', 'c2')).toBeNull()
-    expect(removed.chatWithKey(KEY)).toBeNull()
+    expect(removed.ownName('app', 'c2')).toBeNull()
+    expect(removed.nameKey('app', 'c2')).toBeNull()
+    expect(removed.withKey(KEY)).toBeNull()
+  })
+})
+
+describe('RoleAgentStore: the name every other agent gives itself (#532)', () => {
+  const KEYS = [
+    '0123456789abcdef0123456789abcdef',
+    'fedcba9876543210fedcba9876543210',
+    'aaaaaaaabbbbbbbbccccccccdddddddd'
+  ]
+  const talk = {
+    sessionId: 't1',
+    name: 'hecaton-app-12-talk',
+    issueKey: 'o/app#12',
+    startedAt: 1,
+    model: null,
+    effort: null
+  }
+  const explainer = {
+    sessionId: 'e1',
+    name: 'hecaton-app-3-explain',
+    pairId: 'pair-1',
+    issueKey: 'o/app#3',
+    startedAt: 1,
+    model: null,
+    effort: null
+  }
+
+  it('keeps the key and own name of an agent from the bar, a talk and an explainer with each record', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.add('app', { ...record, key: KEYS[0] })
+    await store.addTalk('app', { ...talk, key: KEYS[1] })
+    await store.addExplainer('app', { ...explainer, key: KEYS[2] })
+    expect(store.withKey(KEYS[1] ?? '')).toEqual({ projectId: 'app', sessionId: 't1' })
+
+    expect(await store.setOwnName('app', 'a1', '  Plan the\nqueue  ')).toBe('Plan the queue')
+    expect(await store.setOwnName('app', 't1', 'Retry design')).toBe('Retry design')
+    expect(await store.setOwnName('app', 'e1', 'Where it stands')).toBe('Where it stands')
+    // An empty one is ignored.
+    expect(await store.setOwnName('app', 't1', '   ')).toBe('Retry design')
+
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(again.list('app')).toEqual([{ ...record, key: KEYS[0], ownName: 'Plan the queue' }])
+    expect(again.talks('app')).toEqual([{ ...talk, key: KEYS[1], ownName: 'Retry design' }])
+    expect(again.explainers('app')).toEqual([
+      { ...explainer, key: KEYS[2], ownName: 'Where it stands' }
+    ])
+    expect(again.nameKey('app', 'e1')).toBe(KEYS[2])
+    expect(again.ownName('app', 'a1')).toBe('Plan the queue')
+  })
+
+  it('carries both across a model change, and forgets both on remove', async () => {
+    const agents = join(dir.path, 'agents')
+    const store = new RoleAgentStore(agents)
+    await store.add('app', { ...record, key: KEYS[0], ownName: 'Plan the queue' })
+    await store.addTalk('app', { ...talk, key: KEYS[1], ownName: 'Retry design' })
+    await store.addExplainer('app', { ...explainer, key: KEYS[2], ownName: 'Where it stands' })
+    await store.replace('app', 'a1', 'a2', { model: 'opus', effort: null })
+    await store.replaceTalk('app', 't1', 't2', { model: 'opus', effort: null })
+    await store.replaceExplainer('app', 'e1', 'e2', { model: 'opus', effort: null })
+    expect(['a2', 't2', 'e2'].map((id) => store.ownName('app', id))).toEqual([
+      'Plan the queue',
+      'Retry design',
+      'Where it stands'
+    ])
+    expect(store.withKey(KEYS[1] ?? '')).toEqual({ projectId: 'app', sessionId: 't2' })
+
+    for (const id of ['a2', 't2', 'e2']) await store.remove('app', id)
+    const again = new RoleAgentStore(agents)
+    await again.load('app')
+    expect(KEYS.map((key) => again.withKey(key))).toEqual([null, null, null])
+  })
+
+  it('reads records from before agents named themselves: no key and no name of their own', async () => {
+    const agents = join(dir.path, 'agents')
+    mkdirSync(agents)
+    writeFileSync(
+      join(agents, 'app.json'),
+      JSON.stringify({ version: 1, agents: [record], talks: [talk], explainers: [explainer] })
+    )
+    const store = new RoleAgentStore(agents)
+    await store.load('app')
+    expect(['a1', 't1', 'e1'].map((id) => store.nameKey('app', id))).toEqual([null, null, null])
+    expect(['a1', 't1', 'e1'].map((id) => store.ownName('app', id))).toEqual([null, null, null])
   })
 })
 

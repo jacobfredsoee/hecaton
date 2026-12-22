@@ -1,6 +1,6 @@
 ---
 title: Briefs
-summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, and the Wiki and Skills paragraphs the app adds.
+summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, the Wiki and Skills paragraphs the app adds, and the naming part that ends it.
 updated: 2026-12-23
 ---
 
@@ -18,8 +18,10 @@ as usual.
 A role file's brief ([[role-files]]) has placeholders, written `{{name}}`,
 which the app fills in with values for each session ([[brief-values]]).
 After the brief's own text the app adds up to three paragraphs: Sign-off,
-Wiki and Skills. A chat, a talk and an explainer have no role and get no
-brief of this kind. The built-in roles' steps are on their pages,
+Wiki and Skills, and then the naming part, `## Your name`, with which the
+agent names itself (#532, [[chat-name-command]]). A chat, a talk and an explainer
+have no role and get no brief of this kind: their brief is only how they
+name themselves. The built-in roles' steps are on their pages,
 [[taskmaster]], [[planner]], [[worker]], [[reviewer]] and [[librarian]], and
 the Sign-off paragraph on [[sign-off]].
 
@@ -29,17 +31,20 @@ the Sign-off paragraph on [[sign-off]].
   paragraphs, which `signOffParagraph`, `wikiParagraph` and
   `skillsParagraph` write; `MissingValuesError`.
 - `src/main/roles/bar-brief.ts`: `barBrief`, `builtBarBrief`, `barFiles`
-  and `questionBrief`.
+  and `questionBrief`, and the private `withNaming`, which adds the naming
+  part. `src/main/sessions/chat-names.ts`: `namingPart`, that part.
 - `src/main/roles/model.ts`: `chooseSkills`. `src/main/roles/wiki.ts`:
   `wikiIndexPaths` and `findWikiIndexes`. `src/main/roles/sign-off.ts`:
   `chooseSignOff`. `src/main/roles/builtin.ts`: `writeBrief`.
 - `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`: the private
-  `writeAgentBrief` and `wikiIndexes`, for a team's agent ([[agent-start]]).
+  `writeAgentBrief`, `writeNamedBrief` and `wikiIndexes`, for a team's agent
+  ([[agent-start]]).
   `src/main/sessions/agents.ts`: `newRoleAgent`, for the agent bar.
 - `resources/roles/`: the built-in briefs, below each role's facts.
 - Tests: `src/main/roles/render.test.ts`, `bar-brief.test.ts`,
   `wiki.test.ts`, `model.test.ts`, and `builtin.test.ts` with the snapshots
-  of the built-in briefs in `__snapshots__/builtin.test.ts.snap`.
+  of the built-in briefs in `__snapshots__/builtin.test.ts.snap`;
+  `src/main/sessions/chat-names.test.ts` for the naming part.
 
 ## How it works
 
@@ -64,7 +69,10 @@ column 0, one after another, and every other line of a step, code blocks
 included, is indented three spaces. After the brief's own text `renderBrief`
 adds `## Sign-off`, `## Wiki` and `## Skills`, in that order, each only when
 it applies: a block of more than one line cannot come in through a
-placeholder.
+placeholder. Last, outside `renderBrief`, the app adds `## Your name`
+(`namingPart`) to every brief: `writeNamedBrief` for every agent of a team,
+and `withNaming` for an agent from the bar. A brief written for an agent
+from before #532, which has no key for its name file, gets none.
 
 **The agent bar's brief** (#201, `barBrief`). An agent started from the
 agent bar ([[roles]]) has no issue, so it does not get its role's brief on
@@ -74,9 +82,11 @@ an issue:
   (`builtBarBrief`), filled in like any other: its title and description;
   that there is no issue and no path, so no pull request to open or review,
   nothing to report and no hand-off, and that you talk to it directly; the
-  project's name, base folder and repos; and `## Changing files`. Nothing of
-  its role file's brief is used, so a role file keeps one brief, the one for
-  an issue.
+  project's name, base folder and repos; and `## Changing files`. It says
+  "Run no report command, and wait for no line from the app: the one
+  command of the app you run is the one under "Your name", which names
+  you." (`startedFromBar`). Nothing of its role file's brief is used, so a
+  role file keeps one brief, the one for an issue.
 - A role with no step, which is every role of yours, starts on its own brief
   with the project's three values. One with `read-only-from-bar` gets
   `## Changing files` after it.
@@ -85,9 +95,11 @@ an issue:
   with `read-only-from-bar` (#214), "You are here to answer questions. Change
   no files, and do not commit or push." The brief states it; the app does
   not enforce it.
-- The Wiki and Skills paragraphs follow, with no Sign-off. A question
-  librarian's brief (#220) is built the same way, read-only, for its question
-  ([[asking-a-librarian]]).
+- The Wiki and Skills paragraphs follow, with no Sign-off, then the naming
+  part. A question librarian's brief (#220) is built the same way,
+  read-only, for its question ([[asking-a-librarian]]), by `questionBrief`,
+  which adds no naming part: `writeNamedBrief` adds it, as for every agent
+  of a team.
 
 **The Wiki paragraph** (#214, decision 36). When it writes a brief, the app
 looks for `index.md` in the wiki folder ([[project-settings]]) of each repo
@@ -139,6 +151,10 @@ differs by team is a value is on [[brief-values]].
 - A test reads one step of a brief with `stepOf`, which relies on the
   layout above: a step numbered at column 0 and its other lines indented
   three spaces ([[skill-and-brief-tests]]).
+- Skills no longer ends a brief: the naming part does. The end-to-end specs
+  that check how a brief ends, `agent-bar.spec.ts`, `more-skills.spec.ts`,
+  `planner.spec.ts` and `skills.spec.ts`, read it up to the naming part with
+  `beforeNaming` in `e2e/pair-setup.ts` (#532).
 
 ## Known debt
 

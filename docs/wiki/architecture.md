@@ -76,8 +76,9 @@ typed contract.
   `id: projectArg.shape.id`. A change to a team's id changes `pairArg` only.
 - `src/shared/agents.ts`: the small text helpers all three share:
   `firstCharacters`, the first characters of a text as you see them;
-  `chatName`, a chat's name as the app keeps it; and `capitalized`, a role
-  name or a label with its first letter capitalised where it starts a line
+  `chatName`, a name a chat is given or a session gives itself, as the app
+  keeps it; and `capitalized`, a role name or a label with its first letter
+  capitalised where it starts a line
   you read (#325); and `noteText`, the line under a question for a note, "Role:
   text" or the text alone when the note has no role (#396). A new helper
   about an agent's own text, as `chatName` and `noteText` are, goes here; one

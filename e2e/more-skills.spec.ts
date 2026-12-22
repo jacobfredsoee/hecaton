@@ -10,6 +10,7 @@ import { firstTeam, pullRequest, shownRules } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
+  beforeNaming,
   builtInSkills,
   item,
   openSettings,
@@ -20,7 +21,10 @@ import {
 
 const SLOW = { timeout: 20_000 }
 
-/** How a brief ends for a role with these skills: the skills paragraph, or no paragraph at all. */
+/**
+ * How a brief ends for a role with these skills, before the naming part the
+ * app adds (#532): the skills paragraph, or no paragraph at all.
+ */
 function expectSkills(brief: string, skills: string[]): void {
   if (skills.length === 0) {
     expect(brief).not.toContain('## Skills')
@@ -32,7 +36,7 @@ function expectSkills(brief: string, skills: string[]): void {
     `This role uses these Claude Code skills: ${skills.map((skill) => `\`${skill}\``).join(', ')}.`,
     'Load each of them with the Skill tool before you start, and follow them where they apply.'
   ].join('\n')
-  expect(brief.endsWith(`\n\n${paragraph}\n`)).toBe(true)
+  expect(beforeNaming(brief).endsWith(`\n\n${paragraph}`)).toBe(true)
 }
 
 test("ends the worker's brief with the project's more skills, and gives the reviewer none of them", async () => {

@@ -24,7 +24,7 @@ export interface Step {
    * standard input, as an answer is passed (#209).
    */
   requests?: (string[] | { args: string[]; stdin: string })[]
-  /** The name a chat gives itself with the chat-name command from its brief (#144). */
+  /** The name a session gives itself with the chat-name command from its brief (#144, #532). */
   chatName?: string
 }
 

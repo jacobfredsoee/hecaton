@@ -101,7 +101,8 @@ does, and most specs in which something needs you do not yet
 
 **The fake `claude` plays the agents** of a team from a script the spec
 writes with `script`, with the real report and request commands from each
-session's brief, and a chat with the chat-name command from its own. A spec
+session's brief, and any session that names itself, a chat or an agent
+from the bar among them, with the chat-name command from its own. A spec
 that plays a team reads back what each request printed with `requests`,
 and what the app typed into which role with `typedByRole`. How
 the fake reads the script, and the record it keeps of each request, are on
@@ -116,11 +117,12 @@ cover the flow and the cases a unit test cannot show:
 | `worker-only.spec.ts` | The reviewer switched off: one agent, merged through the button (#198) |
 | `fixes.spec.ts` | Failed checks after an approval, and a conflict in a wiki page that goes to the librarian |
 | `stuck.spec.ts` | A stuck team, and a failing default branch that holds an approved team |
-| `explain.spec.ts` | **Explain** on a running team: a double click starts one explainer with the fixed first prompt and the Read rule for the team's folder, on your default model, with the worker's output written; it is listed with the chats as a Generalist, and the next click opens it and starts no other (#305, [[explainers]]) |
+| `explain.spec.ts` | **Explain** on a running team: a double click starts one explainer with the fixed first prompt and the Read rule for the team's folder, on your default model, with the worker's output written; it is listed with the chats, "Explain #3" on its second line, and the next click opens it and starts no other (#305, [[explainers]]) |
 | `early-output.spec.ts` | A terminal that prints before the window listens (#97) |
 | `reload.spec.ts` | A reload while a chat's answer is on its way: each line shows once (#118), and the new terminal does not answer the old one's queries (#127) |
 | `shift-enter.spec.ts` | Shift+Enter sends a new line, not a carriage return, and Enter still sends one (#147) |
 | `chat-name.spec.ts` | A new chat names itself after your first request, and a name from **Rename** wins (#144) |
+| `agent-name.spec.ts` | Every agent names itself (#532, [[chat-names]]). An agent from the bar starts with the naming part and its allow rule, names itself after your first request with its role on the line under its name, keeps the name across a stop and a restart from Done and a restart of the app, and **Remove** forgets it and deletes its name file. A team's worker names its own part of the work, shown under the team's heading with "Worker" on the line under it and in the terminal title, what needs you calls it "Worker (Mirror test plan)", and **Stop** deletes the team's name files |
 | `status.spec.ts` | The built status command on a team's status file, in review and after the approval (#210) |
 | `keep-in-checkout.spec.ts` | The edit guard (#300): **Keep agents in their checkout** on by default with its text, a team's worker started with the `PreToolUse` hook for its checkout, whose command, run by the spec through `/bin/sh` with a Write to your working copy, refuses it and puts "Blocked an edit outside the checkout" on the timeline under the worker; with the setting off, the worker starts with no hook ([[edit-guard]]) |
 | `keep-awake.spec.ts` | Keep awake on and off against the fake `caffeinate`, which, like the real one with `-w`, ends when the app does, and kept across a restart (#114) |

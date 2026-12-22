@@ -1,7 +1,7 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -160,10 +160,12 @@ restarts it instead:
   same conversation, with `--resume <sessionId>` and the new `--model` and
   `--effort`, and removes the old session, so the agent is listed once. A
   restart passes the effort again, since a start without `--effort` runs at
-  your default, and so are an agent's brief, a chat's brief (#144), a
-  role's skills folder and the allow rules, an explainer's Read rule among
-  them (#305), which a copy started with `--resume` does not keep
-  ([[sessions]]). A talk has no brief.
+  your default, and so are an agent's brief, the brief of a chat (#144), a
+  talk and an explainer (#532), with the same key for its name file, a
+  role's skills folder and the allow rules, an explainer's Read rule and the
+  chat-name command's among them (#305, #532), which a copy started with
+  `--resume` does not keep ([[sessions]]). The record follows the new
+  session with the name the agent gave itself ([[chat-names]]).
 - It does so only when the session is `idle` or stopped, by a fresh session
   list right before (`whenToRestart`: now, pending or gone). While it is
   `busy` or `waiting` the change shows as pending on the agent, naming what

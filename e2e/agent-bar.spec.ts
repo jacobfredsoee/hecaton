@@ -12,6 +12,7 @@ import {
   agentBar,
   agentsPane,
   barColumn,
+  beforeNaming,
   boxOf,
   columnNames,
   effortArrow,
@@ -23,9 +24,9 @@ import {
   saveSettings,
   terminalText,
   textEdges,
-  within,
   textOverflow,
-  typeLine
+  typeLine,
+  within
 } from './pair-setup'
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
@@ -519,10 +520,12 @@ test('shows Worker and Reviewer after Generalist in a project with those two on,
       'data-selected',
       'false'
     )
-    // Its model line, as a pair's agent has; by then a second start would have run.
-    await expect(pane.getByLabel('Model of Worker 2')).toHaveText('Opus 5.5, high effort', {
-      timeout: 20_000
-    })
+    // Its second line, what it is and its model, as a pair's agent has (#532);
+    // by then a second start would have run.
+    await expect(pane.getByLabel('Type and model of Worker 2')).toHaveText(
+      'Worker 2 · Opus 5.5, high effort',
+      { timeout: 20_000 }
+    )
     expect(scenario.starts()).toHaveLength(2)
     expect(option(scenario.starts()[1], '--name')).toEqual(['--name', `hecaton-${id}-worker-2`])
     expect(option(scenario.starts()[1], '--model')).toEqual(['--model', 'opus'])
@@ -595,14 +598,15 @@ test('shows a role of yours while it is switched on, with its letter, and starts
       `triage desk\nDoes the triage work\n${ROLE_STARTS_ON}`
     )
 
-    // One click: it starts on its own brief, filled in.
+    // One click: it starts on its own brief, filled in, then the naming part
+    // the app adds to every agent's (#532).
     await icon.click()
     const pane = agentsPane(page)
     const row = pane.getByRole('button', { name: /^triage desk/ })
     await expect(row).toHaveAttribute('data-selected', 'true')
     await expect(row.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'yours')
     expect(option(scenario.starts()[0], '--name')).toEqual(['--name', `hecaton-${id}-triage-1`])
-    expect(scenario.briefs()[`hecaton-${id}-triage-1`]?.trimEnd()).toBe(
+    expect(beforeNaming(scenario.briefs()[`hecaton-${id}-triage-1`] ?? '')).toBe(
       `You do the triage work for ${basename(base.path)} in ${base.path}. The repos: none.`
     )
 

@@ -34,7 +34,7 @@ function chat(badge: AgentBadge, sessionId = 'c1'): AgentView {
     badge,
     terminalId: null,
     stopped: badge === 'stopped',
-    agentType: 'general',
+    what: 'Generalist',
     emblem: { id: 'generalist', letter: null, title: 'Generalist' },
     modelLine: null,
     asked: { model: null, effort: null },

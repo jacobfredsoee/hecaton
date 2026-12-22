@@ -65,7 +65,9 @@ description, then "Starts with no issue, on the model and effort chosen
 below." It is the one way to start a role by hand. One click starts an agent
 of the role with no issue, which is listed above the teams and selected, so
 its terminal shows: what it is, how it is named and its brief are on
-[[roles]] and [[briefs]]. The librarian starts read-only, to answer
+[[roles]] and [[briefs]]. It names itself from your first request, as a chat
+does, with its role on the line under its name, though only a chat can be
+renamed ([[chat-names]]). The librarian starts read-only, to answer
 questions ([[librarian]]). Switching a role on or off, or adding or removing
 its file, changes the bar within a few seconds; an agent that runs stays
 listed when its role leaves the bar.

@@ -15,6 +15,17 @@ export interface ProjectNeedsSource {
 const PERMISSION_BODY = 'Open its terminal to answer it.'
 
 /**
+ * An agent of a team as what needs you names it (#532): its role, which the
+ * sentence needs, with the name it gave itself after it once it has one, as
+ * "Worker (Retry backoff tests)".
+ */
+function teamAgentName(pair: PairAgentsView, agentId: string, role: string): string {
+  const agent = pair.agents.find((candidate) => candidate.agentId === agentId)
+  const what = capitalized(role)
+  return agent && agent.label !== agent.what ? `${what} (${agent.label})` : what
+}
+
+/**
  * The session to open for a pair as a whole: the agent that does the work,
  * the one at the build step, also when the taskmaster that leads the issue or
  * a planner is listed above it (#211); else its first agent.
@@ -72,6 +83,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
       for (const agent of pair.description.agents) {
         const key = `${projectId} ${pair.pairId} ${agent.id}`
         const sessionId = sessionOf(agent.id)
+        const who = teamAgentName(pair, agent.id, agent.role)
         const { state } = agent
         if (state.kind === 'needs-you') {
           // A question with the role that leads the issue needs you only once
@@ -89,8 +101,8 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             kind: 'needs-you',
             sessionId,
             title: passedOn
-              ? `${heading}: ${capitalized(agent.role)} asks, passed on by the ${passedOn}`
-              : `${heading}: ${capitalized(agent.role)} asks`,
+              ? `${heading}: ${who} asks, passed on by the ${passedOn}`
+              : `${heading}: ${who} asks`,
             body: note ? `${state.question}\n${noteText(note)}` : state.question
           })
         } else if (state.kind === 'permission-prompt') {
@@ -98,7 +110,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             key: `${key} permission-prompt`,
             kind: 'permission-prompt',
             sessionId,
-            title: `${heading}: ${capitalized(agent.role)} is waiting on a permission prompt`,
+            title: `${heading}: ${who} is waiting on a permission prompt`,
             body: PERMISSION_BODY
           })
         } else if (state.kind === 'failed') {
@@ -106,7 +118,7 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
             key: `${key} failed`,
             kind: 'failed',
             sessionId,
-            title: `${heading}: ${capitalized(agent.role)} failed`,
+            title: `${heading}: ${who} failed`,
             body: state.reason
           })
         } else if (state.kind === 'vanished') {

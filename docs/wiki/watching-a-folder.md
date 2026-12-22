@@ -7,7 +7,7 @@ updated: 2026-12-23
 ## What it does
 
 Four services read a folder of files that someone else writes: the names
-chats give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]]),
+sessions give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]]),
 your own role files and the project role files in each repo of a project
 ([[roles]]). Each reads the folder again a moment after a change, so a new
 file shows at once, and again on a poll, because the file system does not
