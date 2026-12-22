@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chatNumber, roleAgentNumber } from '../sessions/agents'
 import { isTalkSessionName, talkSessionName } from '../sessions/talks'
-import { pairSessionName, repoPart } from './naming'
+import { escapeRegExp, pairSessionName, repoPart } from './naming'
 
 describe('repoPart (#140)', () => {
   it('is none when the project has one repo', () => {
@@ -171,5 +171,20 @@ describe('session names of one project (#140)', () => {
         }
       }
     }
+  })
+})
+
+describe('escapeRegExp (#519)', () => {
+  it('escapes every character a pattern treats as special', () => {
+    for (const char of '.*+?^${}()|[]\\') {
+      expect(new RegExp(`^${escapeRegExp(char)}$`).test(char)).toBe(true)
+    }
+    expect(escapeRegExp('a.p')).toBe('a\\.p')
+  })
+
+  it('makes a project id such as a.p match only itself', () => {
+    const pattern = new RegExp(`^${escapeRegExp('a.p')}$`)
+    expect(pattern.test('a.p')).toBe(true)
+    expect(pattern.test('axp')).toBe(false)
   })
 })
