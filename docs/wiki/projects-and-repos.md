@@ -43,8 +43,9 @@ folder, or adds the folder as + does when no project holds it (#303): see
   folder, **Rescan**, the repos and the folders that cannot be used, with
   its words from `projectBoxText.ts`: `projectBoxToggleName`,
   `projectBoxToggleTitle` and `projectBoxNote`.
-  `src/renderer/src/layout/useProjectBoxOpen.ts` keeps it open or collapsed
-  through `LayoutStore.setProjectBoxOpen` in `src/main/layout/store.ts`.
+  `src/renderer/src/layout/useProjectBoxOpen.ts` keeps it open or collapsed,
+  a call of `useKeptLayout` ([[kept-layout]]), through
+  `LayoutStore.setProjectBoxOpen` in `src/main/layout/store.ts`.
 - IPC: `projects.add`, `projects.remove`, `projects.select`, `projects.move`,
   `projects.rescan`, `layout.setProjectBoxOpen`, and the event
   `projects.changed`.
@@ -99,7 +100,7 @@ branch, then the folders that cannot be used, with why.
   `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
 - Open or collapsed is one choice for the whole app, not one per project,
   like the pane widths ([[pane-sizes]]): the main process keeps it in
-  `layout.json` ([[data-on-disk]]), and with nothing saved the box is
+  `layout.json` ([[kept-layout]]), and with nothing saved the box is
   collapsed.
 - It stays in place while the list scrolls under it. In a narrow pane a
   long path is cut at the start, so the project's own folder stays in

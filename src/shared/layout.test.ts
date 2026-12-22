@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_LAYOUT,
   DEFAULT_PANE_WIDTHS,
+  DEFAULT_PROJECT_BOX_OPEN,
   DEFAULT_STRIP_HEIGHT,
   MAX_PANE_WIDTH,
   MAX_STRIP_HEIGHT,
@@ -25,6 +27,16 @@ import {
 
 const terminal = (shown: { agents: number; issues: number }, total: number) =>
   total - shown.agents - shown.issues
+
+describe('DEFAULT_LAYOUT', () => {
+  it('holds each part of the layout at its own default (#524)', () => {
+    expect(DEFAULT_LAYOUT).toEqual({
+      paneWidths: DEFAULT_PANE_WIDTHS,
+      stripHeight: DEFAULT_STRIP_HEIGHT,
+      projectBoxOpen: DEFAULT_PROJECT_BOX_OPEN
+    })
+  })
+})
 
 describe('shownPaneWidths', () => {
   it('shows the chosen widths when the terminal keeps its minimum', () => {

@@ -1,6 +1,6 @@
 ---
 title: Pane sizes
-summary: The sizes you choose in the window with a handle, the side panes' widths and the height of the strip under a team agent's terminal, their limits, how a drag or a key moves them through `useResizeHandle`, and how `layout.json` keeps them.
+summary: The sizes you choose in the window with a handle, the side panes' widths and the height of the strip under a team agent's terminal, their limits, how a drag or a key moves them through `useResizeHandle`, and that the main process keeps them in `layout.json`.
 updated: 2026-12-22
 ---
 
@@ -13,8 +13,8 @@ team agent's terminal (#522). The terminal takes what is left
 ([[terminal-pane]]). Each has limits, so nothing disappears; each gives up
 room in a window too small for it and gets it back when there is room. They
 are one layout for the whole app, kept by the main process in
-`layout.json` ([[data-on-disk]]), next to whether the project box is open
-([[projects-and-repos]]).
+`layout.json`, next to whether the project box is open: see
+[[kept-layout]].
 
 ## Where the code is
 
@@ -30,14 +30,12 @@ are one layout for the whole app, kept by the main process in
   the side panes; `StripFrame.tsx`, the strip's frame (`#team-status`) with
   its handle and its scrolling area, and `useStripHeight.ts`, which measures
   `.terminal-body`, the height the terminal and the strip share
-  (`TerminalPane.tsx`).
+  (`TerminalPane.tsx`). `usePaneWidths` and `useStripHeight` read and keep
+  their size through `useKeptLayout` ([[kept-layout]]).
 - `src/renderer/src/styles.css`: `.pane-handle`, `.strip-frame`,
   `.strip-scroll` and `.strip-handle`.
-- `src/main/layout/store.ts`: `LayoutStore`, over `layout.json`.
-- IPC: `layout.get`, `layout.setPaneWidths` and `layout.setStripHeight`,
-  whose height is a whole number from 80 to 4000.
-- Tests: `src/shared/layout.test.ts`, `src/main/layout/store.test.ts` and
-  `src/main/ipc/handlers.test.ts`; end to end, `layout.spec.ts`, which reads
+- `LayoutStore` and the `layout.*` requests: [[kept-layout]].
+- Tests: `src/shared/layout.test.ts`; end to end, `layout.spec.ts`, which reads
   the rows of a team agent's terminal from the fake `claude attach`
   ([[end-to-end-terminal-helpers]]).
 
@@ -86,9 +84,6 @@ each handle gives it its own move, key, show and save.
   The other pane keeps its width.
 - The arrow keys move a handle 16 px at a time, 64 px with Shift; Up makes
   the strip taller. Home and End give the smallest and the largest size.
-- The widths and the strip's height are one layout for the whole app, not
-  one per project, kept by the main process in `layout.json`, not in the
-  window's storage.
 - The terminal refits when a size changes, as it does when the window is
   resized, but not on every pointer move: `holdTerminalFits` holds it until
   the drag ends, or the key is released, so the program in it gets one
@@ -99,9 +94,8 @@ each handle gives it its own move, key, show and save.
 
 ## Decisions
 
-- 2026-12-12 (#75): the pane widths are one layout for the whole app, kept
-  by the main process, and a drag refits the terminal once, when it ends.
-  Ruled out: a layout per project, the window's own storage, and a refit
+- 2026-12-12 (#75): a drag refits the terminal once, when it ends, and the
+  widths are kept by the main process ([[kept-layout]]). Ruled out: a refit
   on every pointer move, which would flood the session with resizes.
 - 2026-12-22 (#522): the strip, which #75 left out on purpose, gets a handle
   on its top edge, and what it chooses is the strip's largest height, so a
@@ -143,8 +137,7 @@ each handle gives it its own move, key, show and save.
 
 - 2026-12-22 (#525): `usePaneWidths` and `useStripHeight` each measure
   their room with a `ResizeObserver`, one the width and one the height. Two
-  copies. Reading a part of the layout from `layout.get` and keeping it is
-  in three hooks, with `useProjectBoxOpen`, filed as #524.
+  copies.
 - 2026-12-22 (#525): a key starts from the shown height, so Up on a quiet
   strip (content 120 px, chosen 240) keeps 136 px: it lowers the cap,
   though the strip looks the same.
@@ -152,10 +145,11 @@ each handle gives it its own move, key, show and save.
   `window.innerHeight` until its first measure, in an effect, so the first
   frame can cap the strip against a middle taller than the real one.
 - 2026-12-22 (#525): `useResizeHandle` has no unit test of its own, as the
-  window has no setup for rendering hooks. The end-to-end tests of both
-  kinds of handle in `layout.spec.ts` cover it.
-- 2026-12-22 (#525): the opening comments of `src/shared/layout.ts`,
+  window's tests have no DOM to render a hook in ([[testing]]). The
+  end-to-end tests of both kinds of handle in `layout.spec.ts` cover it.
+- 2026-12-22 (#525, #531): the opening comments of `src/shared/layout.ts`,
   `src/main/layout/store.ts` and `src/renderer/src/layout/useResizeHandle.ts`
   cite `docs/wiki/terminal-pane.md` for the sizes, which #522 split off to
-  this page. [[terminal-pane]] links here, so the next change to one of
-  those files repoints its comment.
+  this page. [[terminal-pane]] links here. The next change to one of those
+  files was to repoint its comment, but #531 changed `src/shared/layout.ts`
+  and left it.
