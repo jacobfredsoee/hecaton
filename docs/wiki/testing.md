@@ -89,7 +89,7 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `src/renderer/src/` renders it to a string with `renderToStaticMarkup`
   from `react-dom/server`, as `ConfirmInline.test.tsx` does, and presses
   nothing. A hook has no unit test of its own, such as `useOneAtATime`
-  ([[window]]) or `useKeptLayout` ([[pane-sizes]]): the end-to-end tests
+  ([[window]]) or `useKeptLayout` ([[kept-layout]]): the end-to-end tests
   that use it cover it. Giving the window a DOM and a setup for rendering
   hooks is work of its own.
 - **The fake programs** read a scenario folder, which `createFakeScenario`
