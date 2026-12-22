@@ -8,7 +8,7 @@ import {
   type AgentChoiceKey
 } from '../../../shared/agent-types'
 import type { Effort } from '../../../shared/effort'
-import { EMBLEMS, type AgentEmblem } from '../../../shared/emblems'
+import { emblemAt, type AgentEmblem } from '../../../shared/emblems'
 import type { ProjectView } from '../../../shared/projects'
 import { AppearanceSwitch } from '../appearance/AppearanceSwitch'
 import { KeepAwakeToggle } from '../keep-awake/KeepAwakeToggle'
@@ -129,7 +129,7 @@ function AgentColumn({
     // Named by its icon, so each column's Model and Effort are told apart (#201).
     <div className="agent-type" role="group" aria-label={column.name}>
       <EmblemButton
-        emblem={EMBLEMS[column.emblem.id].large}
+        emblem={emblemAt(column.emblem, 'large')}
         letter={column.emblem.letter}
         name={column.name}
         title={column.title}

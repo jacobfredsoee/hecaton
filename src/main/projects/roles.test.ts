@@ -170,6 +170,7 @@ describe('projectRoles', () => {
         description: 'Looks something up',
         source: 'yours',
         from: null,
+        iconFallback: null,
         on: true,
         locked: null,
         model: 'opus',
@@ -227,6 +228,7 @@ describe('a project role (#533)', () => {
         description: 'The game-dev',
         source: 'project',
         from: 'From godot: .hecaton/roles/game-dev.md',
+        iconFallback: null,
         on: true,
         locked: null,
         model: null,
@@ -256,6 +258,37 @@ describe('a project role (#533)', () => {
       'The Game dev is switched off in this project.'
     )
     expect(barStartRefusal(gameDev, 'game-dev', {})).toBeNull()
+  })
+
+  const drawing = {
+    viewBox: '0 0 48 48',
+    charge: [{ d: 'M4 4h40v40h-40z', fill: 'gold' as const }]
+  }
+
+  it('is in the agent bar with its own drawing, when it has one it can read (#534)', () => {
+    expect(barRoles([{ ...gameDev, icon: { ok: true, drawing } }], {})).toEqual([
+      {
+        name: 'game-dev',
+        title: 'Game dev',
+        description: 'The game-dev',
+        emblem: { id: 'yours', letter: null, title: 'Game dev', drawing }
+      }
+    ])
+  })
+
+  it('says on its row why it shows its letter, and nothing when it has its drawing (#534)', () => {
+    const reason = 'game-dev.svg is not 48 by 48, so the role shows its letter.'
+    const fallback = { ...gameDev, icon: { ok: false as const, reason } }
+    expect(barRoles([fallback], {})[0]?.emblem).toEqual({
+      id: 'yours',
+      letter: 'G',
+      title: 'Game dev'
+    })
+    expect(projectRoles([fallback], {})[0]?.iconFallback).toBe(reason)
+    expect(projectRoles([{ ...gameDev, icon: { ok: true, drawing } }], {})[0]?.iconFallback).toBe(
+      null
+    )
+    expect(projectRoles([worker], {})[0]?.iconFallback).toBe(null)
   })
 
   it('is left alone by the one-time save of the switches before #326', () => {

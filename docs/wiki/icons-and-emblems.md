@@ -1,6 +1,6 @@
 ---
 title: Icons and emblems
-summary: The emblems drawn in the app icon's style for Generalist, the five built-in roles, and your own roles and project roles, the emblem button of the agent bar and its sizes, the large and small drawing of each emblem, and how the main process decides which emblem an agent has.
+summary: The emblems drawn in the app icon's style for Generalist, the five built-in roles, your own roles and project roles, and a project role's own drawing, the emblem button of the agent bar and its sizes, the large and small drawing of each emblem, and how the main process decides which emblem an agent has.
 updated: 2026-12-23
 ---
 
@@ -20,20 +20,25 @@ their picture:
 | Worker | A hammer, its handle cream and its head gold |
 | Reviewer | A magnifying glass, a cream ring on a gold handle |
 | Librarian | An open book |
-| Your own roles and project roles | One shared emblem: a plain cream shield with a gold rim, and on it the first letter of the role's title in the tile's purple. A project role has it until it gets an icon of its own (#534) |
+| A project role with a drawing | Its own picture, from the drawing next to its role file, in cream, gold and purple (#534, [[role-drawings]]) |
+| Your own roles, and a project role with no drawing | One shared emblem: a plain cream shield with a gold rim, and on it the first letter of the role's title in the tile's purple |
 
 Each emblem has two drawings (#200): a large one for the agent bar and a
 small one in front of each agent's name in the agents pane, so you see at a
-glance what runs. The keep-awake cup is drawn from the same parts.
+glance what runs. A project role's own drawing is one for both sizes. The
+keep-awake cup is drawn from the same parts.
 
 ## Where the code is
 
 - `src/shared/emblems.ts`: `EMBLEMS`, both drawings of every emblem side by
   side (`EmblemSizes`), with `Emblem`, `EmblemShape`, `EmblemPaint`,
-  `EmblemLetter`, `EMBLEM_VIEW_BOX`, `EMBLEM_LINE_WIDTH` and
-  `EMBLEM_SMALL_LINE_WIDTH`; `roleEmblem`, `titleLetter` and `AgentEmblem`,
-  what the main process sends. `titleLetter` uses `firstCharacters` from
+  `EmblemLetter`, `EMBLEM_VIEW_BOX`, `EMBLEM_LINE_WIDTH`,
+  `EMBLEM_SMALL_LINE_WIDTH` and `EMBLEM_COLOURS`; `roleEmblem`,
+  `titleLetter` and `AgentEmblem`, what the main process sends; `emblemAt`,
+  what the window draws at a size. `titleLetter` uses `firstCharacters` from
   `src/shared/agents.ts`.
+- `src/main/roles/drawing.ts`: the reader of a project role's drawing, and
+  `ownDrawing`, a loaded role's drawing if it has one ([[role-drawings]]).
 - `src/shared/agent-types.ts`: `agentTypeEmblem`, Generalist's emblem for a
   chat, a talk or an explainer. `src/shared/keep-awake.ts`: the cup
   ([[keep-awake]]).
@@ -44,7 +49,9 @@ glance what runs. The keep-awake cup is drawn from the same parts.
 - The window: `EmblemButton` in `src/renderer/src/agents/EmblemButton.tsx`,
   the one component that draws an emblem button, an agent type's, a role's
   or the keep-awake toggle; `EmblemImage.tsx` draws an emblem as inline SVG,
-  and `SmallEmblem.tsx` the small one on its tile.
+  each shape one `<path>`, and `SmallEmblem.tsx` the small one on its tile.
+  `AgentColumn` in `AgentBar.tsx` and `SmallEmblem` pick the drawing with
+  `emblemAt`.
 - `src/renderer/src/styles.css`: the `--emblem-*` colours, `--bar-icon-size`,
   `.emblem-button`, with its busy ring under `[aria-busy='true']` and the
   `@keyframes activity-turn` beside it, `.emblem-art`, `.emblem-name`,
@@ -54,7 +61,8 @@ glance what runs. The keep-awake cup is drawn from the same parts.
   `EMBLEM_LETTER` and `SMALL_EMBLEM_RULES` ([[colours-and-themes]]).
 - Tests: `src/shared/emblems.test.ts`, `src/renderer/src/theme/palette.test.ts`,
   `src/main/projects/roles.test.ts`, and `e2e/agent-bar.spec.ts`,
-  `e2e/pairs.spec.ts` and `e2e/librarian.spec.ts`.
+  `e2e/pairs.spec.ts`, `e2e/librarian.spec.ts` and
+  `e2e/project-roles.spec.ts`.
 
 ## How it works
 
@@ -75,7 +83,10 @@ and what a screen reader says match.
 - The emblems are inline SVG drawn from data, never loaded from the network.
   A letter is written as text by React, never as markup.
 
-**The drawings.** Both sizes are drawn in a 48 by 48 view box. A large
+**The drawings.** Each emblem is a list of shapes, each a path with a fill,
+a line or both, in one of the emblem's paints (`EmblemShape`). Only a
+project role's drawing uses its two other fields, `fillRule: 'evenodd'` and
+`transform`. Both sizes are drawn in a 48 by 48 view box. A large
 drawing's thin line is 1.6 wide; a small one's is 3.6, a little over a
 pixel at 16 px. A bold line, such as Generalist's plus, is twice the thin
 one in both. A picture made for 68 px does not read at 16, so some small
@@ -100,12 +111,16 @@ letter whose upper case is two letters, such as ß, stays as it is
 (`titleLetter`).
 
 **The main process decides** which emblem each agent has, and the letter:
-the pure `roleEmblem` takes a role's name, its title and whether it is built
-in, and gives the emblem, the letter if any, and the tooltip, the title. A
-built-in role is matched to its picture by its name. A role with no picture
-of its own, built in, yours or a project role, gets the shared emblem. The
-window draws what it is sent; only Generalist's emblem it takes from
-`AGENT_TYPES`, which it shares with the main process.
+the pure `roleEmblem` takes a role's name, its title, whether it is built
+in, and a project role's drawing (`ownDrawing`), and gives an `AgentEmblem`:
+the emblem's id, the letter if any, the tooltip, the title, and the drawing
+if any. A built-in role is matched to its picture by its name. A project
+role with a drawing gets it, with the id `yours` and no letter
+([[role-drawings]]). Any other role, built in with no picture, yours or a
+project role with no drawing, gets the shared emblem with its letter. The
+window draws what it is sent, through `emblemAt(emblem, size)`: the drawing
+at both sizes, else the emblem's drawing at that size. Only Generalist's
+emblem it takes from `AGENT_TYPES`, which it shares with the main process.
 
 **The colours** are variables in `styles.css`, the same in both modes:
 `--emblem-tile-top` and `--emblem-tile-bottom` for the tile, `--emblem-cream`,
@@ -115,10 +130,22 @@ reach 3:1 on the tile (WCAG 1.4.11), and the button's name, in cream, 4.5:1,
 as all text does (`EMBLEM_NAME`). The purple is the tile's own colour,
 so it is drawn on the emblem's cream or gold, at 3:1 there, and the letter
 reaches 4.5:1 on the shield. Only the border and the hover rim follow the
-window's mode ([[colours-and-themes]]).
+window's mode ([[colours-and-themes]]). The main process has the cream,
+gold and purple too, as `EMBLEM_COLOURS`, to turn a project role's drawing
+into them ([[role-drawings]]); `palette.test.ts` holds them equal to the
+stylesheet's.
 
 ## Decisions
 
+- 2026-12-23 (#534): every shape of a project role's drawing becomes path
+  data, so `EmblemShape` stays one path with its paints, with two optional
+  fields only a drawing uses, `fillRule` and `transform`, and `EmblemImage`
+  stays one loop over `<path>`. Ruled out: a kind of shape per SVG element,
+  which the window would draw element by element.
+- 2026-12-23 (#534): `AgentEmblem.drawing` is optional, and a project role's
+  drawing keeps the id `yours`, the fallback, with no letter. The window
+  picks what to draw with `emblemAt`. A team's agent whose role is not
+  loaded still counts as built in (`pairView`).
 - 2026-12-14 (#200): a built-in role is matched to its picture by its name.
   The rule that code never reads a role's name is for the controller's
   decisions, and a picture is not one. Your own roles share one emblem with
@@ -149,6 +176,9 @@ window's mode ([[colours-and-themes]]).
   with a capital first letter (`pairView`), not from the title. The two are
   the same for every built-in role, and your own roles and project roles are
   not in teams, until #222.
+- `EMBLEM_COLOURS` in `src/shared/emblems.ts` copies the stylesheet's
+  `--emblem-cream`, `--emblem-gold` and `--emblem-ink`, so a change to one
+  must go to both. `palette.test.ts` fails until it does.
 - Changing `--bar-icon-size` moves every pane, which start under the agent
   bar ([[window]]).
 - The busy ring turns with `@keyframes activity-turn`, named for the ring
@@ -160,4 +190,8 @@ window's mode ([[colours-and-themes]]).
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-23 (#539): `roleEmblem` is called the same way twice, in
+  `barRoles` (`src/main/projects/roles.ts`) and `AgentService.view`
+  (`src/main/sessions/agents.ts`), each working out `builtIn` and `drawing`
+  from a loaded role. `pairView` differs in what a role that is not loaded
+  counts as, so a shared helper would need a flag. They stay apart.

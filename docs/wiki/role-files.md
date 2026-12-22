@@ -1,6 +1,6 @@
 ---
 title: Role files
-summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos, and the example the app puts in your roles folder.
+summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos with the drawing next to each, and the example the app puts in your roles folder.
 updated: 2026-12-23
 ---
 
@@ -27,7 +27,8 @@ what the brief holds on [[briefs]].
   `RESERVED_NAMES`, the rules for your own roles.
 - `src/main/roles/project-roles.ts`: `projectRuleBroken`, the rules of a
   project role that need the library, and `variantRole`, which makes it a
-  variant of the built-in role at its step.
+  variant of the built-in role at its step. `src/main/roles/drawing.ts`:
+  the drawing next to its file ([[role-drawings]]).
 - `src/main/roles/example.ts`: `EXAMPLE`, `ensureExample` and
   `EARLIER_EXAMPLES`. `src/main/index.ts`: `openRolesFolder`.
 - `resources/roles/`: the built-in role files. `roles/` in the app's data
@@ -149,6 +150,11 @@ skills: [game-dev]
   repos; or names a `hecaton:` skill the app does not ship ([[skills]]).
   `parseProjectRoleFile` checks the facts, and `projectRuleBroken` the brief
   and the names, which need the library.
+- **Its icon** (#534) is the drawing next to the file, named as the file is:
+  `game-dev.md` has `game-dev.svg`, a 48 by 48 SVG of simple shapes. With
+  none, or one the app cannot use, the role shows its letter, with the
+  reason on its row, and stays valid. What the app keeps of a drawing is on
+  [[role-drawings]].
 
 Where they are read from, which project sees them and their switch are on
 [[roles]]. They start from the agent bar, and join no issue's path until

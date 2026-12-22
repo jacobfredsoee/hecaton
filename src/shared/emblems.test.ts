@@ -5,6 +5,7 @@ import {
   EMBLEM_VIEW_BOX,
   EMBLEMS,
   ROLE_EMBLEM_IDS,
+  emblemAt,
   roleEmblem,
   titleLetter,
   type Emblem,
@@ -164,6 +165,44 @@ describe('roleEmblem (#200)', () => {
   it('keeps an emoji at the start of a title whole', () => {
     expect(roleEmblem({ name: 'lab', title: '👩🏽‍🔬 Lab', builtIn: false }).letter).toBe('👩🏽‍🔬')
     expect(roleEmblem({ name: 'dk', title: '🇩🇰 Dansk', builtIn: false }).letter).toBe('🇩🇰')
+  })
+
+  /** A project role's own drawing, as the main process keeps it (#534). */
+  const drawing: Emblem = {
+    viewBox: '0 0 48 48',
+    charge: [{ d: 'M24 4l20 40H4z', fill: 'gold', line: { paint: 'cream', width: 2 } }]
+  }
+
+  it('gives a project role with a drawing its drawing, with no letter (#534)', () => {
+    expect(roleEmblem({ name: 'game-dev', title: 'Game dev', builtIn: false, drawing })).toEqual({
+      id: 'yours',
+      letter: null,
+      title: 'Game dev',
+      drawing
+    })
+    // With none, the shared emblem and its letter.
+    expect(roleEmblem({ name: 'game-dev', title: 'Game dev', builtIn: false })).toEqual({
+      id: 'yours',
+      letter: 'G',
+      title: 'Game dev'
+    })
+  })
+
+  it("keeps a built-in role's own picture, whatever drawing it is given", () => {
+    expect(roleEmblem({ name: 'worker', title: 'Worker', builtIn: true, drawing })).toEqual({
+      id: 'worker',
+      letter: null,
+      title: 'Worker'
+    })
+  })
+
+  it('draws a drawing at both sizes, and every other emblem at the size asked', () => {
+    const own = roleEmblem({ name: 'game-dev', title: 'Game dev', builtIn: false, drawing })
+    expect(emblemAt(own, 'large')).toBe(drawing)
+    expect(emblemAt(own, 'small')).toBe(drawing)
+    const worker = roleEmblem({ name: 'worker', title: 'Worker', builtIn: true })
+    expect(emblemAt(worker, 'large')).toBe(EMBLEMS.worker.large)
+    expect(emblemAt(worker, 'small')).toBe(EMBLEMS.worker.small)
   })
 
   it('falls back on the name for a title with nothing in it', () => {

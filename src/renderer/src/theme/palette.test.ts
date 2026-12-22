@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import appIcon from '../../../../build/icon.svg?raw'
-import { EMBLEMS, type Emblem } from '../../../shared/emblems'
+import { EMBLEM_COLOURS, EMBLEMS, type Emblem } from '../../../shared/emblems'
 import { KEEP_AWAKE_CUP_PAINT, KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
 import styles from '../styles.css?raw'
 import { contrastRatio, parseHexColor, relativeLuminance } from './contrast'
@@ -195,6 +195,12 @@ describe("the agent types' emblems (#131)", () => {
       .map(([, value]) => value.toLowerCase())
     expect(emblemColours.length).toBeGreaterThanOrEqual(5)
     for (const value of emblemColours) expect(appIcon.toLowerCase()).toContain(`"${value}"`)
+  })
+
+  it("give the main process the stylesheet's cream, gold and purple, which a project role's drawing is turned into (#534)", () => {
+    for (const [paint, value] of Object.entries(EMBLEM_COLOURS)) {
+      expect(variables.get(`--emblem-${paint}`)?.toLowerCase(), paint).toBe(value)
+    }
   })
 
   it('have a colour in the stylesheet for every part the window draws', () => {

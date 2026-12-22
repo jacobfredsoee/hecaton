@@ -188,6 +188,12 @@ export interface RoleRow {
    * godot: .hecaton/roles/game-dev.md". Null for a built-in role and yours.
    */
   from: string | null
+  /**
+   * Why a project role shows the letter shield and not its own icon (#534),
+   * said on its row, such as "game-dev.svg is not 48 by 48, so the role shows
+   * its letter." Null when it has its icon, and for a built-in role and yours.
+   */
+  iconFallback: string | null
   /** Whether the role is on in this project: what is saved, else its default. */
   on: boolean
   /** Why its switch cannot be changed, said next to it. Null when it can. */
