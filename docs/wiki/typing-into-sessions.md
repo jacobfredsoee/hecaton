@@ -1,6 +1,6 @@
 ---
 title: Typing into a session
-summary: When the app types into a session, how a hand-off line is typed only into an idle session, and the two fixed lines that point an agent at an answer or bring it back to its issue.
+summary: When the app types into a session, how a hand-off line is typed only into an idle session, why one can wait on a busy session, and the two fixed lines that point an agent at an answer or bring it back to its issue.
 updated: 2026-12-22
 ---
 
@@ -15,7 +15,11 @@ prompt ([[claude-code-permissions]]).
 
 Which hand-off is due when, and the alert when one waits on a stopped
 session, is decided by `decideTeam`: see [[hand-offs]], [[requests]] and
-[[answers]].
+[[answers]]. A session stays `busy` while a background task it started
+still runs, also after its agent's turn has ended, so a hand-off can wait
+on it for ever. The briefs tell an agent to stop its background tasks
+before it ends its turn, and after ten minutes such a hand-off needs you
+(#517, [[busy-hand-offs]]).
 The line that brings a planner back at the round limit is typed the
 same way, and so is the continue line, which tells an agent whose turn
 broke off before it reported to go on (#518, [[interrupted-agents]]). This

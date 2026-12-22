@@ -79,8 +79,8 @@ most of them in a trusted folder that is not a git repository.
   waits. `startedAt` is milliseconds since the epoch, and `sessionId` is a UUID
   that starts with the id. Interactive sessions are listed too, with no `id`
   and no `state`. (2.1.332, 2026-12-11, #1 and #7)
-- The values seen: working is `status: "busy"`; done with its turn is
-  `status: "idle"`, `state: "done"`; stopped on a permission prompt is
+- The values seen: working is `status: "busy"`, but see the next point;
+  done with its turn is `status: "idle"`, `state: "done"`; stopped on a permission prompt is
   `status: "waiting"`, `state: "blocked"`,
   `waitingFor: "permission prompt"`. (2.1.332, 2026-12-11, #1) A dialog open is
   `waitingFor: "dialog open"`, see [[claude-code-models-and-effort]].
@@ -88,7 +88,9 @@ most of them in a trusted folder that is not a git repository.
   `status: "busy"`, `state: "done"`, and `idle` within seconds of the task
   ending. One seen with tasks left after its turn was `busy`, `state:
   "working"`, so `state` does not tell it either. (2.1.352, 2026-12-21, #517)
-  The app reads it as at work ([[interrupted-agents]]).
+  So neither `status` nor `state` tells a turn under way from a background
+  task left running. The app reads both as at work, and a hand-off that
+  waits on such a session needs you after ten minutes ([[busy-hand-offs]]).
 - A stopped session is not in `claude agents --json`. With `--all` it is
   listed with no `status` and `state: "done"`. (2.1.332, 2026-12-11, #7) One
   stopped after a `/rename` was listed with `state: "stopped"`. (2.1.332,

@@ -1,7 +1,7 @@
 ---
 title: Sign-off
 summary: What the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section and why, its exact format, what each of the two roles does with it, and what the app reads of it.
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -162,7 +162,14 @@ step start ([[path]]).
 
 ## Gotchas
 
-Nothing yet.
+- A brief without a Sign-off section must not contain `## Sign-off`,
+  `hecaton:signoff`, `signed-off` or "librarian": "leaves both briefs
+  without a Sign-off section with the librarian off" in
+  `src/main/roles/builtin.test.ts` checks the worker's and the reviewer's,
+  and the reviewer's never says `signed-off`, since it reports no sign-off of
+  its own. So a rule of the worker or the reviewer that lists reports, such
+  as the one about background tasks (#517, [[busy-hand-offs]]), does not
+  name `signed-off`.
 
 ## Known debt
 

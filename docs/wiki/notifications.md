@@ -51,6 +51,7 @@ in its title, such as "#12 Mirror figure: Worker asks".
 | At the round limit ([[round-limit]]) | the worker | "round limit reached" |
 | At the checks limit ([[fixes-and-conflicts]]) | the worker | "checks keep failing" |
 | A hand-off or a planning round waits for a stopped session ([[hand-offs]]) | the stopped agent | "a hand-off is waiting" |
+| A hand-off has waited ten minutes on a session that stays busy after its agent said it rests, `session-busy` (#517, [[busy-hand-offs]]) | that agent | "a hand-off is waiting", with "A hand-off to the reviewer has waited 10 minutes. Its session still counts as busy after it said it was waiting, so it may have left a background task running. Look in its terminal." |
 | The review token file is missing ([[approval]]), or a step could not start: the build step, the review, the after step or a planning round, tried again each minute ([[team-agent-starts]]) | the worker | "needs you" |
 | The taskmaster stays silent at its decision for five minutes, `lead-silent` (#212, [[led-teams]]) | the taskmaster | "needs you" |
 | An agent stopped before it reported, and did not go on after the app told it to continue, `did-not-continue` (#518, [[interrupted-agents]]) | that agent | "needs you", with "The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal." |
@@ -131,7 +132,9 @@ taskmaster or a planner is listed above it (#211): `workSession` finds it by
 its step, and falls back to the team's first agent. A silent taskmaster's item (#212) opens the
 taskmaster's terminal instead: you talk to it. A `did-not-continue` item
 (#518) opens the terminal of the agent it names (`PairAttention.agent`), and
-is keyed by that agent too. An item on no agent only selects its project.
+is keyed by that agent too. A `session-busy` item (#517) opens the agent it
+names as well, but is keyed by the team alone. An item on no agent only
+selects its project.
 
 **When it is worked out.** In the main process, every five seconds and
 whenever sessions or reports change (`updateBadges`, which works out the
