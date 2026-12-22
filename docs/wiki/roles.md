@@ -74,21 +74,22 @@ projects at launch and on every change of the project store, so a project
 added, removed or rescanned has its repos followed.
 
 - It reads `.hecaton/roles/` in each repo of each project, in the repo's own
-  folder, never a team's checkout ([[projects-and-repos]]). Each repo's
+  folder, never a team's checkout ([[projects-and-repos]]): each `.md` file,
+  with the drawing next to it (#534, [[role-drawings]]). Each repo's
   folder has its own `watchFolder`: read 100 ms after a change and every 5
   seconds, as your roles folder ([[watching-a-folder]]). A repo no project
   has any more is let go.
-- A read that finds other files, or a change to a project's repos, calls
-  the same `onChange` as the library, so the agent bar follows within a few
-  seconds.
+- A read that finds other files or drawings, or a change to a project's
+  repos, calls the same `onChange` as the library, so the agent bar follows
+  within a few seconds.
 - `rolesOf(projectId)` gives the library's roles, then the project's own,
   with the invalid files of both. It checks the project's files against the
   library as it is at the call (`projectRolesFrom`), so a role of yours
   added with a project role's name makes that project role invalid.
 - A valid file becomes a role with the source `project`, its `file`, such
-  as `.hecaton/roles/game-dev.md`, and its `repo`, the repo's folder name,
-  carrying the brief and facts of the built-in role at its step
-  ([[role-files]]).
+  as `.hecaton/roles/game-dev.md`, its `repo`, the repo's folder name, and
+  its `icon`, the drawing kept or why it shows its letter, carrying the
+  brief and facts of the built-in role at its step ([[role-files]]).
 - The app's skills, for the check of a `hecaton:` skill, are read once, at
   the first read: they ship with the app.
 

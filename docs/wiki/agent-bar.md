@@ -59,8 +59,9 @@ Claude Code default.
 of the settings' Roles part ([[project-settings]]): a project added before
 #326 has Worker and Reviewer, a new one all five built-in roles, and a
 project role follows the built-in role at its step. Its icon is its large
-emblem, the shared one with its letter for a role of yours or a project
-role, with the role's title as its name. Its tooltip is the title, the
+emblem: a project role's own drawing ([[role-drawings]]), else the shared
+one with its letter for a role of yours or a project role, with the role's
+title as its name. Its tooltip is the title, the
 description, then "Starts with no issue, on the model and effort chosen
 below." It is the one way to start a role by hand. One click starts an agent
 of the role with no issue, which is listed above the teams and selected, so
