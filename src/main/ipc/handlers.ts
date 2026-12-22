@@ -5,7 +5,12 @@ import { AGENT_TYPE_IDS } from '../../shared/agent-types'
 import { APPEARANCES } from '../../shared/appearance'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
-import { MAX_PANE_WIDTH, MIN_PANE_WIDTHS } from '../../shared/layout'
+import {
+  MAX_PANE_WIDTH,
+  MAX_STRIP_HEIGHT,
+  MIN_PANE_WIDTHS,
+  MIN_STRIP_HEIGHT
+} from '../../shared/layout'
 import type { LayoutStore } from '../layout/store'
 import type { AppearanceStore } from '../appearance/store'
 import type { KeepAwakeService } from '../keep-awake/service'
@@ -454,6 +459,12 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     'layout.setPaneWidths': {
       arg: paneWidthsArg,
       handle: (widths) => layout.setPaneWidths(widths)
+    },
+    'layout.setStripHeight': {
+      arg: z.strictObject({
+        height: z.number().int().min(MIN_STRIP_HEIGHT).max(MAX_STRIP_HEIGHT)
+      }),
+      handle: ({ height }) => layout.setStripHeight(height)
     },
     'layout.setProjectBoxOpen': {
       arg: z.strictObject({ open: z.boolean() }),

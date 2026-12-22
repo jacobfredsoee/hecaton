@@ -1,7 +1,7 @@
 ---
 title: The request command
 summary: How the taskmaster, or a question librarian, runs the request command, `hecaton-request`, its forms, what it checks before it writes, the request line, the app's two answer lines, what it prints and how long it waits.
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -19,13 +19,15 @@ This page is the command. The rules by which the app accepts or refuses a
 request, and what it does with one, are on [[requests]]. The `answer` form
 is on [[answers]], the `ask-librarian` form on [[asking-a-librarian]], and
 the `choose` form on [[lead-choice]].
-Its opening, build and allow rule are shared with the other agent commands
-([[agent-commands]]).
+Its opening is shared with the other agent commands ([[agent-commands]]),
+and so are its build and the way its allow rule is written
+([[building-agent-commands]]).
 
 ## Where the code is
 
-- `src/cli/request.ts`: `main`, the append and the wait, with
-  `readStandardInput` and `readFrom`.
+- `src/cli/request.ts`: `main`, which appends the request line with
+  `appendLine` from `src/cli/command.ts` ([[agent-commands]]) and then
+  waits, with `readStandardInput` and `readFrom`.
 - `src/cli/request-args.ts`: `REQUEST_USAGE` and `parseRequestArgs`, with
   `readFlags` from `src/cli/command.ts` ([[agent-commands]]) and
   `checkIdentity` from `src/cli/report-args.ts` ([[report-command]]), and
@@ -87,8 +89,10 @@ log it is written to, and the app chooses the checkout as for any start
 refuses it unless the project lets the taskmaster choose. Then the log's
 folder must exist, as for a report.
 
-**What it writes.** One line, stamped now, with one append, as the report
-command writes a report. An answer holds `to` and `text` in place of `step`,
+**What it writes.** One line, stamped now, appended with `appendLine` as
+the report command appends a report ([[agent-commands]]). A write that fails
+is printed as `hecaton-request: could not write to <log>: <error>`, and it
+exits 1. An answer holds `to` and `text` in place of `step`,
 a question `text`, and a choice its `step` with the `model`, the `effort` or
 both:
 
@@ -110,8 +114,9 @@ request as `<agent> request <time>` (`requestSource`):
   [[answers]], [[asking-a-librarian]] or [[lead-choice]].
 
 **What it prints.** Once its line is written, it reads the log from where
-the log ended before it, every 250 ms for up to 15 seconds, for the app's
-answer (`waitForAnswer`), skipping a line that is not whole JSON yet. It
+the log ended before it, the size `appendLine` returned, every 250 ms for up
+to 15 seconds, for the app's answer (`waitForAnswer`), skipping a line that
+is not whole JSON yet. It
 prints `Done: <text>` and exits 0, or `Refused: <reason>` and exits 1
 (`requestAnswerText`). With no answer by then, such as while the app is
 closed, it prints "No answer from the app in 15 seconds. Your request is in

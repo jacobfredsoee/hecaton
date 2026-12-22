@@ -1,8 +1,10 @@
 // The window's layout (docs/wiki/terminal-pane.md): the widths of the side
-// panes (#75), and whether the project box on top of the issue list is open
-// (#126, docs/wiki/projects-and-repos.md). The agents pane on the left and the
-// issue list on the right have a chosen width each; the terminal takes what is
-// left. Pure: the window measures, these functions decide.
+// panes (#75), the height of the strip under a team agent's terminal (#522),
+// and whether the project box on top of the issue list is open (#126,
+// docs/wiki/projects-and-repos.md). The agents pane on the left and the issue
+// list on the right have a chosen width each; the terminal takes what is left.
+// The strip has a chosen largest height; the terminal takes what is left above
+// it. Pure: the window measures, these functions decide.
 
 /** A side pane whose width can be chosen. */
 export type SidePane = 'agents' | 'issues'
@@ -16,6 +18,8 @@ export interface PaneWidths {
 /** The layout the main process keeps in layout.json. One for the whole app, not one per project. */
 export interface Layout {
   paneWidths: PaneWidths
+  /** The strip's largest height under a team agent's terminal (#522). */
+  stripHeight: number
   /** Whether the project box shows its repos (#126). Collapsed, it shows only the folder and Rescan. */
   projectBoxOpen: boolean
 }
@@ -36,6 +40,22 @@ export const MAX_PANE_WIDTH = 4000
  * of 900, the default widths always fit next to it.
  */
 export const TERMINAL_MIN_WIDTH = 320
+
+/**
+ * The strip's chosen height to start with. In a window of the default height,
+ * 900, it fits over the terminal's minimum. In the shortest window, 600, the
+ * strip gives up height down to its minimum.
+ */
+export const DEFAULT_STRIP_HEIGHT = 240
+
+/** No strip is ever capped lower than this: room for its facts row. */
+export const MIN_STRIP_HEIGHT = 80
+
+/** An upper bound for a chosen height, so a stored value stays sane. The window limits it further. */
+export const MAX_STRIP_HEIGHT = 4000
+
+/** The terminal keeps at least this much height over the strip. */
+export const TERMINAL_MIN_HEIGHT = 200
 
 /** How far an arrow key moves a handle, and with Shift held. */
 export const PANE_KEY_STEP = 16
@@ -124,6 +144,75 @@ export function keyPaneWidths(
       return movePaneWidth(shown, pane, MIN_PANE_WIDTHS[pane], total)
     case 'End':
       return movePaneWidth(shown, pane, MAX_PANE_WIDTH, total)
+    default:
+      return null
+  }
+}
+
+/** A chosen strip height made whole and kept within the strip's limits. */
+export function clampStripHeight(height: number): number {
+  if (!Number.isFinite(height)) return DEFAULT_STRIP_HEIGHT
+  return clamp(Math.round(height), MIN_STRIP_HEIGHT, MAX_STRIP_HEIGHT)
+}
+
+/**
+ * The tallest the strip can be in a middle `total` high, the height the
+ * terminal and the strip share, leaving the terminal its minimum. Never below
+ * the strip's own minimum, even if the terminal then gets less than its own.
+ */
+export function maxStripHeight(total: number): number {
+  return clamp(Math.floor(total - TERMINAL_MIN_HEIGHT), MIN_STRIP_HEIGHT, MAX_STRIP_HEIGHT)
+}
+
+/**
+ * The strip's largest height now: the chosen height, lower while the middle is
+ * too short for it, so that the chosen height comes back as soon as there is
+ * room again. Never below the strip's minimum.
+ */
+export function largestStripHeight(chosen: number, total: number): number {
+  return Math.min(clampStripHeight(chosen), maxStripHeight(total))
+}
+
+/**
+ * The height the strip is shown at (#522), for its chosen height, the height
+ * of the middle and the height of its content. The chosen height is the
+ * strip's largest: a strip whose content is shorter is as short as its
+ * content, and one with more scrolls inside it. When the middle is too short
+ * for the chosen height, the strip gives up height down to its minimum.
+ */
+export function shownStripHeight(chosen: number, total: number, content: number): number {
+  return Math.max(0, Math.min(Math.ceil(content), largestStripHeight(chosen, total)))
+}
+
+/**
+ * The chosen height after moving the strip's handle so that the strip would be
+ * `wanted` high: within the strip's limits, leaving the terminal its minimum.
+ */
+export function moveStripHeight(wanted: number, total: number): number {
+  return clamp(Math.round(wanted), MIN_STRIP_HEIGHT, maxStripHeight(total))
+}
+
+/**
+ * The chosen height after a key pressed on the strip's handle, from the height
+ * it is shown at, or null for a key the handle does not use. The handle is on
+ * the strip's top edge, so Up makes it taller. Home and End give the strip its
+ * smallest and its largest height.
+ */
+export function keyStripHeight(
+  shown: number,
+  key: { key: string; shiftKey: boolean },
+  total: number
+): number | null {
+  const step = key.shiftKey ? PANE_KEY_STEP_LARGE : PANE_KEY_STEP
+  switch (key.key) {
+    case 'ArrowUp':
+      return moveStripHeight(shown + step, total)
+    case 'ArrowDown':
+      return moveStripHeight(shown - step, total)
+    case 'Home':
+      return MIN_STRIP_HEIGHT
+    case 'End':
+      return maxStripHeight(total)
     default:
       return null
   }

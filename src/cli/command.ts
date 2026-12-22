@@ -4,7 +4,7 @@
 // between the commands is passed in as data. Messages say what to fix,
 // because an agent reads them.
 
-import { statSync } from 'node:fs'
+import { closeSync, constants, fstatSync, openSync, statSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /** A command's name as an agent types it, such as `hecaton-report`, and how to use it. */
@@ -57,6 +57,29 @@ export function folderExists(
     return false
   }
   return true
+}
+
+/**
+ * Appends `line` to the team's event log `log`, as every agent command writes
+ * to it: in append mode and in one write, so lines written at the same moment
+ * land whole, to a file created readable by you only. Returns the log's size
+ * before the line, or null after printing
+ * `<name>: could not write to <log>: <error>`. The caller decides what a
+ * failed write means.
+ */
+export function appendLine(log: string, line: string, name: string): number | null {
+  let fd: number | undefined
+  try {
+    fd = openSync(log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT, 0o600)
+    const size = fstatSync(fd).size
+    writeSync(fd, line)
+    return size
+  } catch (error) {
+    process.stderr.write(`${name}: could not write to ${log}: ${String(error)}\n`)
+    return null
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
 }
 
 /**

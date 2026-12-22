@@ -5,7 +5,7 @@
 // functions, so the prompt, the name and the rule for a click are unit tested.
 
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
-import { pairSessionName } from '../pairs/naming'
+import { escapeRegExp, pairSessionName } from '../pairs/naming'
 
 /**
  * The word an explainer's session name ends in. A role named so would give a
@@ -30,7 +30,7 @@ export function explainSessionName(
 /** Whether a session name is an explainer's of this project. */
 export function isExplainSessionName(projectId: string, name: string): boolean {
   return new RegExp(
-    `^hecaton-${escape(projectId)}-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?\\d+-${EXPLAIN_WORD}$`
+    `^hecaton-${escapeRegExp(projectId)}-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?\\d+-${EXPLAIN_WORD}$`
   ).test(name)
 }
 
@@ -110,8 +110,4 @@ export function outputFileName(agentId: string): string {
     throw new Error(`Not an agent id: ${JSON.stringify(agentId)}`)
   }
   return `${agentId}.txt`
-}
-
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

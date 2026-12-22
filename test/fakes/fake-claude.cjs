@@ -16,7 +16,9 @@
 // session turns busy, as a real one does when it gets a prompt. With
 // <dir>/claude-attach.json as { "print": "<text>" }, it prints the text after
 // its first line, such as a query the terminal answers. The answer reaches it
-// with the next line typed, as the start of that line. Plain `claude` in an
+// with the next line typed, as the start of that line. With { "size": true }
+// there, it prints `<name>:size=<cols>x<rows>` at start and whenever its
+// terminal is resized, as `fake-tty.cjs` does. Plain `claude` in an
 // untrusted folder asks the trust question: Enter means "No, exit", as in the
 // real one, and typing `yes` trusts the folder and goes on running.
 //
@@ -98,8 +100,14 @@ function fakeSessions(dir, args) {
     fs.writeSync(1, `Attached to ${session.name} (${session.id})\n`)
     const attachFile = path.join(dir, 'claude-attach.json')
     if (fs.existsSync(attachFile)) {
-      const { print } = JSON.parse(fs.readFileSync(attachFile, 'utf8'))
+      const { print, size } = JSON.parse(fs.readFileSync(attachFile, 'utf8'))
       if (print) fs.writeSync(1, print)
+      if (size) {
+        const printSize = () =>
+          fs.writeSync(1, `${session.name}:size=${process.stdout.columns}x${process.stdout.rows}\n`)
+        printSize()
+        process.stdout.on('resize', printSize)
+      }
     }
     require('node:readline')
       .createInterface({ input: process.stdin })

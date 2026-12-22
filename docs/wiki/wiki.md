@@ -1,7 +1,7 @@
 ---
 title: The wiki
 summary: Where a repo's knowledge lives and who changes it, what goes in the wiki and what stays in `CLAUDE.md`, other docs and Claude's memory, the shape of a page, the rules that keep it small and true, Known debt, how a wiki starts, several repos, and how this one was moved from `docs/design.md`.
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -133,7 +133,6 @@ so a link to it still lands ([[moving-the-design]]).
 
 ## Known debt
 
-- 2026-12-15 (#290): a few pages still point at code by line number, in
-  entries under their Decisions or Known debt: [[agent-commands]],
-  [[new-team-agent]] and [[security]]. They go as the librarian touches each
-  page.
+- 2026-12-15 (#290): one page still points at code by line number, in an
+  entry under its Known debt: [[new-team-agent]]. It goes when the librarian
+  next touches that page.

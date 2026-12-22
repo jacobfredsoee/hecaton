@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -43,7 +43,7 @@ which start does what on [[team-agent-starts]].
   `src/main/platform/pty.ts`. `src/renderer/src/terminals/TerminalView.tsx`
   draws a terminal with xterm.js.
 - `src/main/pairs/agent-start.ts`: `TeamAgentStarts.allowedTools`, a team agent's allow rules.
-  `src/main/events/command.ts`: the rules themselves ([[agent-commands]]).
+  `src/main/events/command.ts`: the rules themselves ([[building-agent-commands]]).
 - `src/main/roles/skills.ts`: `roleStartOptions`. `src/main/index.ts`:
   `skillsDir`.
 - `src/shared/agents.ts`: `trustStartLabel`.
@@ -140,7 +140,7 @@ there is no `--settings`.
 **Allow rules.** A session runs these with no permission prompt (decision
 17), at every start: the first, after its session was removed, and on
 another model. Each command's rule is `Bash(<program> *)`
-([[agent-commands]]).
+([[building-agent-commands]]).
 
 | Session | Allow rules |
 | --- | --- |

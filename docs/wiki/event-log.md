@@ -51,8 +51,9 @@ fields and `token`, in that order: a report, or a request, whose `type` is
 `request`. An app line holds its details, then `time`, `"by": "app"` and
 `type` (`appendAppEvent`). Each writer stamps the time as it makes the line
 and writes it with one append, so lines written at the same moment stay
-whole. The file is created readable by you only. The app makes its folder
-when it writes; the agent commands never make one ([[agent-commands]]).
+whole: the app with `appendAppEvent`, the agent commands with `appendLine`.
+The file is created readable by you only. The app makes its folder when it
+writes; the agent commands never make one ([[agent-commands]]).
 
 **Reported by agents.** Each type takes the flags `REQUIRED_FIELDS` names and
 no other ([[report-command]]). Who reports which is in the briefs of the

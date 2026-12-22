@@ -1,7 +1,7 @@
 ---
 title: The agents pane
 summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The mark on a project's tab for its open agents is on project-activity.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ in the middle ([[terminal-pane]]). The pane's header is its title only:
 chats start from the agent bar (#139, [[agent-bar]]). A project's tab shows
 a mark while it has open agents, a running team's or any in the top list:
 that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
-[[terminal-pane]], and the mark on an agent that needs you on
+[[pane-sizes]], and the mark on an agent that needs you on
 [[notifications]].
 
 ## Where the code is

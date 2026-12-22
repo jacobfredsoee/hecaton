@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, and a PreToolUse hook that refuses an edit, as the edit guard does.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ are listed there.
 
 - `src/main/events/command.ts`: the allow rules. `reportAllowRule`,
   `requestAllowRule`, `teamStatusAllowRule` and `chatNameAllowRule` are each
-  `Bash(<program> *)`, written once in `allowRule` ([[agent-commands]]);
+  `Bash(<program> *)`, written once in `allowRule` ([[building-agent-commands]]);
   `folderReadRule` is `Read(//<folder>/**)`.
 - `src/main/pairs/agent-start.ts`: `TeamAgentStarts.allowedTools`, the rules a team's agent starts
   with: the report command and its messages folder always, the request command

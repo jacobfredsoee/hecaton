@@ -4,7 +4,7 @@
 // name are unit tested.
 
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
-import { pairSessionName } from '../pairs/naming'
+import { escapeRegExp, pairSessionName } from '../pairs/naming'
 
 /**
  * The word a talk's session name ends in. A role named so would give a pair
@@ -34,7 +34,7 @@ export function talkSessionName(
  */
 export function isTalkSessionName(projectId: string, name: string): boolean {
   return new RegExp(
-    `^hecaton-${escape(projectId)}-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?\\d+-${TALK_WORD}$`
+    `^hecaton-${escapeRegExp(projectId)}-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?\\d+-${TALK_WORD}$`
   ).test(name)
 }
 
@@ -61,8 +61,4 @@ export function talkLabel(key: IssueKey, severalRepos: boolean): string {
   const parsed = parseIssueKey(key)
   if (!parsed) return `Talk ${key}`
   return severalRepos ? `Talk ${parsed.repo}#${parsed.number}` : `Talk #${parsed.number}`
-}
-
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

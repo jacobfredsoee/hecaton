@@ -1,7 +1,7 @@
 ---
 title: A team agent's brief values
 summary: Where the values of a team agent's brief are built from the team's record, the context every brief shares, each step's values and the planner's, and the report and request command lines built from the agent's report identity.
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -34,7 +34,7 @@ Which method starts an agent when is on [[team-agent-starts]].
   - `commandLines(projectId, pairId, agent)` returns `{ report, request }`,
     the agent's two command lines.
 - `src/main/events/command.ts`: `reportCommandLine` and
-  `requestCommandLine`, which `commandLines` calls ([[agent-commands]]).
+  `requestCommandLine`, which `commandLines` calls ([[building-agent-commands]]).
 - `src/main/roles/builtin.ts`: `workerValues`, `plannerValues`,
   `reviewerValues`, `librarianValues` and `leadValues`, the values of each
   step.
