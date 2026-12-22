@@ -7,6 +7,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { RoleSource } from '../../shared/projects'
 import { watchFolder } from '../platform/watch'
+import type { DrawingRead } from './drawing'
 import { parseRoleFile, type RoleFile } from './format'
 import { readShippedSkills, shippedSkillProblem } from './skills'
 
@@ -18,6 +19,11 @@ export interface LoadedRole extends RoleFile {
   file: string
   /** The folder of the repo a project role comes from (#533), such as `godot`. Only a project role has one. */
   repo?: string
+  /**
+   * A project role's own icon (#534): the shapes kept from the drawing next to
+   * its file, or why it shows its letter. Only a project role has one.
+   */
+  icon?: DrawingRead
 }
 
 export interface InvalidRole {

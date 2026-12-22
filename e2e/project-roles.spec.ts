@@ -3,7 +3,8 @@
 // is listed in its own project's settings, on, with where it comes from, and
 // in its agent bar, where it starts on the brief the app builds for its step;
 // no other project sees it. An issue's team still takes the built-in roles
-// (#222). The fake `claude` and `gh` only.
+// (#222). Its icon (#534) is the drawing next to its file, of which the app
+// keeps only simple shapes. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -139,5 +140,87 @@ test("lists a repo's project role in its project only, on, starts it from the ba
   } finally {
     cleanup()
     other.cleanup()
+  }
+})
+
+test("shows a project role's own icon, kept to simple shapes in the emblem's colours, in the bar and on its tile, and the letter with the reason when its drawing is wrongly sized", async () => {
+  const { work, scenario, cleanup } = setup()
+  const roles = join(work, '.hecaton', 'roles')
+  mkdirSync(roles, { recursive: true })
+  writeFileSync(join(roles, 'game-dev.md'), projectRole('Game dev', 'build'))
+  // A gold disc in a cream ring, with what the app drops around it.
+  writeFileSync(
+    join(roles, 'game-dev.svg'),
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 48 48">
+  <style>circle { fill: red }</style>
+  <script>document.title = 'ran'</script>
+  <image href="https://example.com/x.png" width="48" height="48"/>
+  <a href="https://example.com"><rect width="48" height="48" fill="#fff"/></a>
+  <g stroke="#ffffff" stroke-width="3">
+    <circle cx="24" cy="24" r="18" fill="none" onclick="document.title = 'ran'"/>
+    <circle cx="24" cy="24" r="8" fill="#ffd700" stroke="none" style="fill: red"/>
+  </g>
+</svg>
+`
+  )
+  writeFileSync(
+    join(roles, 'tester.md'),
+    projectRole('Tester', 'review').replace('name: game-dev', 'name: tester')
+  )
+  writeFileSync(
+    join(roles, 'tester.svg'),
+    '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#fff"/></svg>'
+  )
+  try {
+    const { app, page } = await launchApp({ scenario })
+    const loads: string[] = []
+    page.on('request', (request) => loads.push(request.url()))
+    await addProject(app, page, work)
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer', 'Tester'])
+
+    // Its own drawing, large in the bar: the two circles, in the emblem's
+    // cream and gold, and nothing else.
+    const art = agentBar(page).getByRole('button', { name: 'Game dev', exact: true }).locator('svg')
+    await expect(art.locator('path')).toHaveCount(2)
+    await expect(art.locator('*')).toHaveCount(2)
+    await expect(art.locator('path').nth(0)).toHaveAttribute(
+      'style',
+      /stroke: var\(--emblem-cream\)/
+    )
+    await expect(art.locator('path').nth(0)).toHaveAttribute('style', /fill: none/)
+    await expect(art.locator('path').nth(1)).toHaveAttribute('style', /fill: var\(--emblem-gold\)/)
+    // The tester's drawing is not 48 by 48: the shared emblem with its letter.
+    const tester = agentBar(page).getByRole('button', { name: 'Tester', exact: true })
+    await expect(tester.locator('svg path')).toHaveCount(EMBLEMS.yours.large.charge.length)
+    await expect(tester.locator('svg text')).toHaveText('T')
+
+    // The row says why the tester shows its letter; the game dev's says nothing of it.
+    const dialog = await openSettings(page)
+    const part = dialog.getByRole('group', { name: 'Roles' })
+    await expect(part.getByRole('group', { name: 'Tester', exact: true })).toContainText(
+      'tester.svg is not 48 by 48, so the role shows its letter.'
+    )
+    await expect(part.getByRole('group', { name: 'Game dev', exact: true })).not.toContainText(
+      'shows its letter'
+    )
+    await expect(
+      part.getByRole('list', { name: "These files in the project's repos are not roles:" })
+    ).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+
+    // Small, on its tile in front of its agent: the same drawing.
+    await agentBar(page).getByRole('button', { name: 'Game dev', exact: true }).click()
+    const agent = agentsPane(page).getByRole('button', { name: /^Game dev/ })
+    await expect(agent.locator('.agent-emblem svg path')).toHaveCount(2)
+    await expect(agent.locator('.agent-emblem svg text')).toHaveCount(0)
+
+    // Nothing in the drawing ran or was loaded.
+    expect(await page.title()).not.toBe('ran')
+    expect(loads.filter((url) => url.includes('example.com'))).toEqual([])
+    await app.close()
+  } finally {
+    cleanup()
   }
 })

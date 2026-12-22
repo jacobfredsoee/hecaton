@@ -6,6 +6,7 @@
 
 import { join } from 'node:path'
 import { watchFolder } from '../platform/watch'
+import { drawingFile, readDrawing, readDrawingFile, type DrawingRead } from './drawing'
 import { parseProjectRoleFile, type ParsedProjectRole, type ProjectRoleFile } from './format'
 import { readRoleFiles, RESERVED_NAMES, type LoadedRole, type LoadedRoles } from './loader'
 import { readShippedSkills, shippedSkillProblem } from './skills'
@@ -27,11 +28,13 @@ export interface RoleProject {
   repos: readonly RoleRepo[]
 }
 
-/** A file in a repo's `.hecaton/roles/`, parsed. */
+/** A file in a repo's `.hecaton/roles/`, parsed, with the drawing next to it. */
 export interface ProjectRoleText {
   /** The file's path in its repo, such as `.hecaton/roles/game-dev.md`. */
   file: string
   parsed: ParsedProjectRole
+  /** Its role's icon (#534), from `game-dev.svg` next to `game-dev.md`, or why it shows its letter. */
+  drawing: DrawingRead
 }
 
 /** The project role files of one repo of a project, by the repo's folder name. */
@@ -105,10 +108,11 @@ export function variantRole(
 /**
  * A project's own roles from its repos' files (#533), checked against the
  * library of built-in roles and yours: each valid file as a variant of the
- * built-in role at its step, in the order of the repos and then of the
- * files, and each other file with the reason. With the app's skills, a role
- * that names a skill as the app's own that the app does not ship is invalid,
- * as in any role file. Pure.
+ * built-in role at its step, with its icon (#534), in the order of the repos
+ * and then of the files, and each other file with the reason. With the app's
+ * skills, a role that names a skill as the app's own that the app does not
+ * ship is invalid, as in any role file. A drawing never makes a role invalid:
+ * without one the role shows its letter. Pure.
  */
 export function projectRolesFrom(
   repos: readonly RepoRoles[],
@@ -118,7 +122,7 @@ export function projectRolesFrom(
   const roles: LoadedRole[] = []
   const invalid: LoadedRoles['invalid'] = []
   for (const { folder, files } of repos) {
-    for (const { file, parsed } of files) {
+    for (const { file, parsed, drawing } of files) {
       if (!parsed.ok) {
         invalid.push({ source: 'project', file, reason: parsed.error })
         continue
@@ -134,7 +138,7 @@ export function projectRolesFrom(
       if (broken !== null || !base) {
         invalid.push({ source: 'project', file, reason: `${whereIs(file, folder)}: ${broken}` })
       } else {
-        roles.push(variantRole(role, base, { folder, file }))
+        roles.push({ ...variantRole(role, base, { folder, file }), icon: drawing })
       }
     }
   }
@@ -224,20 +228,37 @@ export class ProjectRoleLibrary {
     }
   }
 
-  /** Reads a repo's project role files again, and announces a change. */
+  /**
+   * Reads a repo's project role files again, each with the drawing next to
+   * it (#534), and announces a change.
+   */
   async read(path: string): Promise<void> {
     if (this.options.skillsDir !== undefined) {
       this.shipped ??= readShippedSkills(this.options.skillsDir)
       this.shippedNow = await this.shipped
     }
-    const texts = await readRoleFiles(join(path, PROJECT_ROLES_FOLDER))
+    const folder = join(path, PROJECT_ROLES_FOLDER)
+    const texts = await Promise.all(
+      (await readRoleFiles(folder)).map(async ({ file, text }) => {
+        const drawing = drawingFile(file)
+        return {
+          file,
+          text,
+          drawing: readDrawing(await readDrawingFile(join(folder, drawing)), drawing)
+        }
+      })
+    )
     const repo = this.repos.get(path)
     const read = JSON.stringify(texts)
     if (!repo || read === repo.read) return
     repo.read = read
-    repo.files = texts.map(({ file, text }) => {
+    repo.files = texts.map(({ file, text, drawing }) => {
       const where = `${PROJECT_ROLES_FOLDER}/${file}`
-      return { file: where, parsed: parseProjectRoleFile(text, whereIs(where, repo.folder)) }
+      return {
+        file: where,
+        parsed: parseProjectRoleFile(text, whereIs(where, repo.folder)),
+        drawing
+      }
     })
     this.options.onChange?.()
   }

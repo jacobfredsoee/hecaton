@@ -557,6 +557,10 @@ export function SettingsDialog({
                         {role.locked}
                       </p>
                     ) : null}
+                    {/* Why a project role shows its letter and not its own icon (#534). */}
+                    {role.iconFallback !== null ? (
+                      <p className="settings-role-icon">{role.iconFallback}</p>
+                    ) : null}
                     <div className="settings-field">
                       <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
                       <ModelInput

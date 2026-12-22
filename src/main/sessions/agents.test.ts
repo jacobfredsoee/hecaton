@@ -541,6 +541,17 @@ describe('AgentService', () => {
     )
     yours.roles = [{ ...reviewer, source: 'yours', file: 'reviewer.md' }]
     expect(emblems()?.[1]).toEqual({ id: 'yours', letter: 'R', title: 'Reviewer' })
+    // A project role with a drawing in a team, once #222 lets one in, has its drawing (#534).
+    const drawing = { viewBox: '0 0 48 48', charge: [{ d: 'M4 4h9v9z', fill: 'cream' as const }] }
+    yours.roles = [
+      {
+        ...reviewer,
+        source: 'project',
+        file: '.hecaton/roles/reviewer.md',
+        icon: { ok: true, drawing }
+      }
+    ]
+    expect(emblems()?.[1]).toEqual({ id: 'yours', letter: null, title: 'Reviewer', drawing })
     service.stop()
   })
 
@@ -1157,6 +1168,24 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       await expect(service.newRoleAgent('app', 'game-dev')).rejects.toThrow(
         'The Game dev is switched off in this project.'
       )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("gives an agent of a project role with a drawing its role's drawing, on its small tile (#534)", async () => {
+    const drawing = {
+      viewBox: '0 0 48 48',
+      charge: [{ d: 'M4 4h40v40h-40z', fill: 'gold' as const }]
+    }
+    const { folder, service } = barSetup(undefined, [{ ...gameDev(), icon: { ok: true, drawing } }])
+    try {
+      await service.selectProject('app')
+      await service.newRoleAgent('app', 'game-dev')
+      expect(service.view('app').agents.map(({ emblem }) => emblem)).toEqual([
+        { id: 'yours', letter: null, title: 'Game dev', drawing }
+      ])
       service.stop()
     } finally {
       folder.cleanup()

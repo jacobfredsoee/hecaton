@@ -11,7 +11,8 @@ function paint(name: EmblemPaint): string {
  * in the app icon's colours. An agent type's icon, the keep-awake toggle
  * (#141), and the small emblem in front of an agent (#200). The emblem your own
  * roles share writes `letter` where its drawing says, as text: React escapes
- * it, so a role's title never becomes markup.
+ * it, so a role's title never becomes markup. A project role's own drawing
+ * (#534) is drawn the same way, from the shapes the main process kept.
  */
 export function EmblemImage({
   emblem,
@@ -26,6 +27,8 @@ export function EmblemImage({
         <path
           key={index}
           d={shape.d}
+          transform={shape.transform}
+          fillRule={shape.fillRule}
           strokeWidth={shape.line?.width}
           strokeLinecap="round"
           strokeLinejoin="round"

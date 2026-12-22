@@ -13,6 +13,7 @@
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
 import { roleSetting, type RoleRow, type RoleSource } from '../../shared/projects'
+import { ownDrawing, type DrawingRead } from '../roles/drawing'
 import { STEPS, type RoleFacts } from '../roles/format'
 
 /**
@@ -28,6 +29,8 @@ export type LibraryRole = Pick<
   file?: string
   /** The folder of the repo a project role comes from (#533). */
   repo?: string
+  /** A project role's own icon, or why it shows its letter (#534). */
+  icon?: DrawingRead
 }
 
 /** Next to the switch of the role at build, which every project has (decision 28). */
@@ -103,6 +106,7 @@ export function projectRoles(
     description: role.description,
     source: role.source,
     from: projectRoleFrom(role),
+    iconFallback: role.icon?.ok === false ? role.icon.reason : null,
     on: roleIsOn(role, rolesOn),
     locked: roleLock(role),
     model: role.model,
@@ -123,7 +127,7 @@ function projectRoleFrom(role: LibraryRole): string | null {
 /**
  * The roles in a project's agent bar, after Generalist (#201, decision 42):
  * every role that is on, in the order of the settings' Roles part, each with
- * its emblem (#200).
+ * its emblem (#200), a project role's own drawing if it has one (#534).
  */
 export function barRoles(
   roles: readonly LibraryRole[],
@@ -139,7 +143,8 @@ export function barRoles(
       emblem: roleEmblem({
         name: role.name,
         title: role.title,
-        builtIn: role.source === 'built-in'
+        builtIn: role.source === 'built-in',
+        drawing: ownDrawing(role)
       })
     }))
 }

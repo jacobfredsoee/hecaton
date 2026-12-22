@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { EMBLEMS, type AgentEmblem } from '../../../shared/emblems'
+import { emblemAt, type AgentEmblem } from '../../../shared/emblems'
 import { EmblemImage } from './EmblemImage'
 
 /**
@@ -11,7 +11,7 @@ import { EmblemImage } from './EmblemImage'
 export function SmallEmblem({ emblem }: { emblem: AgentEmblem }): JSX.Element {
   return (
     <span className="agent-emblem" data-emblem={emblem.id} title={emblem.title} aria-hidden="true">
-      <EmblemImage emblem={EMBLEMS[emblem.id].small} letter={emblem.letter} />
+      <EmblemImage emblem={emblemAt(emblem, 'small')} letter={emblem.letter} />
     </span>
   )
 }

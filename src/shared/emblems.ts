@@ -13,11 +13,35 @@ import { firstCharacters } from './agents'
  */
 export type EmblemPaint = 'cream' | 'gold' | 'ink' | 'grey'
 
+/**
+ * The app icon's colours, as `styles.css` gives `--emblem-cream`,
+ * `--emblem-gold` and `--emblem-ink` (#534). The main process turns each
+ * colour of a project role's drawing into the nearest of them, and
+ * `theme/palette.test.ts` holds them to the stylesheet.
+ */
+export const EMBLEM_COLOURS: Readonly<Record<'cream' | 'gold' | 'ink', string>> = {
+  cream: '#f3eee3',
+  gold: '#f2b544',
+  ink: '#2d1e49'
+}
+
 /** A shape of a charge: a path filled with a paint, a line along it in a paint, or both. */
 export interface EmblemShape {
   d: string
   fill?: EmblemPaint
   line?: { paint: EmblemPaint; width: number }
+  /**
+   * Fills where the path crosses itself an odd number of times, so a ring
+   * drawn as two circles has a hole. Only a project role's drawing has it
+   * (#534); the app's own emblems draw their holes by direction.
+   */
+  fillRule?: 'evenodd'
+  /**
+   * Moves, turns or scales the shape: SVG transform functions with numbers
+   * only, such as `rotate(45 24 24)`. Only a project role's drawing has it
+   * (#534), and the main process writes it again from the numbers it read.
+   */
+  transform?: string
 }
 
 /**
@@ -279,6 +303,12 @@ export interface AgentEmblem {
   letter: string | null
   /** Its tooltip: the role's title, or a chat's or a talk's type, "Generalist". */
   title: string
+  /**
+   * A project role's own icon (#534): the shapes the main process kept from
+   * the drawing next to its role file, drawn in place of the shared emblem,
+   * large and small. Left out on every other emblem.
+   */
+  drawing?: Emblem
 }
 
 /** Whether a role's name is one of the five that have a picture. */
@@ -302,11 +332,29 @@ export function titleLetter(title: string): string | null {
 /**
  * The emblem of an agent of a role (#200). A built-in role is matched to its
  * picture by its name: a picture is not one of the controller's decisions,
- * which never read a role's name. Your own roles, and a built-in role with no
- * picture of its own, share one emblem with the first letter of the title.
+ * which never read a role's name. A project role with a drawing of its own
+ * has it (#534). Your own roles, a project role with no drawing, and a
+ * built-in role with no picture of its own share one emblem with the first
+ * letter of the title.
  */
-export function roleEmblem(role: { name: string; title: string; builtIn: boolean }): AgentEmblem {
+export function roleEmblem(role: {
+  name: string
+  title: string
+  builtIn: boolean
+  /** A project role's own drawing, as the main process kept it (#534). */
+  drawing?: Emblem
+}): AgentEmblem {
   const title = role.title.trim() || role.name
   if (role.builtIn && isPictured(role.name)) return { id: role.name, letter: null, title }
+  if (role.drawing) return { id: 'yours', letter: null, title, drawing: role.drawing }
   return { id: 'yours', letter: titleLetter(title), title }
+}
+
+/**
+ * What the window draws for an agent's emblem at a size: a project role's own
+ * drawing, which is one for both sizes (#534), else the emblem's drawing at
+ * that size.
+ */
+export function emblemAt(emblem: AgentEmblem, size: keyof EmblemSizes): Emblem {
+  return emblem.drawing ?? EMBLEMS[emblem.id][size]
 }
