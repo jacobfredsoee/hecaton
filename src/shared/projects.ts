@@ -167,8 +167,12 @@ export interface ProjectSettings {
   wikiFolder: string
 }
 
-/** Where a role comes from: shipped with the app, or a file in your roles folder. */
-export type RoleSource = 'built-in' | 'yours'
+/**
+ * Where a role comes from: the app (`built-in`), your roles folder (`yours`),
+ * or a repo of the project, as a variant of the built-in role at its step
+ * (`project`, #533).
+ */
+export type RoleSource = 'built-in' | 'yours' | 'project'
 
 /**
  * A row of the Roles part of a project's settings (#195). The main process
@@ -179,6 +183,11 @@ export interface RoleRow {
   title: string
   description: string
   source: RoleSource
+  /**
+   * Where a project role comes from (#533), as its row says it, such as "From
+   * godot: .hecaton/roles/game-dev.md". Null for a built-in role and yours.
+   */
+  from: string | null
   /** Whether the role is on in this project: what is saved, else its default. */
   on: boolean
   /** Why its switch cannot be changed, said next to it. Null when it can. */
@@ -191,10 +200,16 @@ export interface RoleRow {
   skills: string[]
 }
 
-/** A file in your roles folder that is not a valid role, and why (#195). */
+/**
+ * A role file that is not a valid role, and why: one in your roles folder
+ * (#195), or a project role's in a repo of the project (#533).
+ */
 export interface InvalidRoleFile {
   file: string
-  /** Starts with the file's name, for example `planner.md: The fact "name" is missing.` */
+  /**
+   * Starts with where the file is, for example `planner.md: The fact "name"
+   * is missing.`, or for a project role `.hecaton/roles/game-dev.md in godot: ...`.
+   */
   reason: string
 }
 

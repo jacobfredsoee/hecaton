@@ -972,7 +972,14 @@ describe('settings requests', () => {
     })
     expect(await request('projects.getSettings', { id: 'app' })).toEqual({
       ok: true,
-      value: { settings, warnings: {}, roles: [], invalidRoles: [], newTeamApprovers: 0 }
+      value: {
+        settings,
+        warnings: {},
+        roles: [],
+        invalidRoles: [],
+        invalidProjectRoles: [],
+        newTeamApprovers: 0
+      }
     })
   })
 
@@ -1184,6 +1191,7 @@ describe('settings requests', () => {
               title: 'Worker',
               description: 'Works',
               source: 'built-in',
+              from: null,
               on: true,
               locked: 'Always on. Every issue needs a worker.',
               model: 'opus',
@@ -1195,6 +1203,7 @@ describe('settings requests', () => {
               title: 'Reviewer',
               description: 'Reviews',
               source: 'built-in',
+              from: null,
               on: true,
               locked: null,
               model: null,
@@ -1206,6 +1215,7 @@ describe('settings requests', () => {
               title: 'Researcher',
               description: 'Looks it up',
               source: 'yours',
+              from: null,
               on: false,
               locked: null,
               model: null,
@@ -1214,6 +1224,7 @@ describe('settings requests', () => {
             }
           ],
           invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }],
+          invalidProjectRoles: [],
           newTeamApprovers: 1
         }
       })
@@ -1221,6 +1232,72 @@ describe('settings requests', () => {
       await request('projects.updateSettings', { id: 'app', settings })
       expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
         value: { roles: [{ on: true }, { on: true }, { name: 'researcher', on: true }] }
+      })
+    })
+
+    it("sends the project's own roles, on, with where each comes from, and its files that are not roles (#533)", async () => {
+      const asked: string[] = []
+      const { request } = setup({
+        roleLibrary: (projectId) => {
+          asked.push(projectId)
+          const { roles, invalid } = library()
+          return {
+            roles: [
+              ...roles,
+              {
+                ...facts,
+                name: 'tester',
+                title: 'Tester',
+                description: 'Plays the game',
+                step: 'review' as const,
+                source: 'project' as const,
+                file: '.hecaton/roles/tester.md',
+                repo: 'app',
+                approvalCounts: true
+              }
+            ],
+            invalid,
+            invalidProjectRoles: [
+              {
+                file: '.hecaton/roles/game-dev.md',
+                reason: '.hecaton/roles/game-dev.md in app: The fact "name" is missing.'
+              }
+            ]
+          }
+        }
+      })
+      await request('projects.add')
+      const result = await request('projects.getSettings', { id: 'app' })
+      expect(asked).toEqual(['app'])
+      expect(result).toMatchObject({
+        ok: true,
+        value: {
+          invalidRoles: [{ file: 'planner.md' }],
+          invalidProjectRoles: [
+            {
+              file: '.hecaton/roles/game-dev.md',
+              reason: '.hecaton/roles/game-dev.md in app: The fact "name" is missing.'
+            }
+          ],
+          // Its approval counts as the reviewer's would, but it joins no team yet (#222).
+          newTeamApprovers: 1,
+          roles: [
+            { name: 'worker', on: true, from: null },
+            { name: 'reviewer', on: true, from: null },
+            { name: 'tester', on: true, from: 'From app: .hecaton/roles/tester.md' },
+            { name: 'researcher', on: false, from: null }
+          ]
+        }
+      })
+
+      // It can be switched off, as the settings check reads the project's roles.
+      await request('projects.updateSettings', {
+        id: 'app',
+        settings: { ...settings, rolesOn: { tester: false } }
+      })
+      expect(asked).toEqual(['app', 'app'])
+      expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+        value: { roles: [{ on: true }, { on: true }, { name: 'tester', on: false }, { on: false }] }
       })
     })
 

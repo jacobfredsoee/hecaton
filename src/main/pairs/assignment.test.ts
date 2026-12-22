@@ -6,6 +6,7 @@ import {
   clarifyRole,
   defaultAssignment,
   newTeamApprovers,
+  questionRole,
   roleAssignment,
   startingRoles,
   startsOn,
@@ -508,5 +509,69 @@ describe('startsOn', () => {
     expect(startsOn({ ...agent, ...own }, { roles: [] }, worker, {})).toEqual(own)
     expect(startsOn({ ...agent, ...own, sessionId: 's1' }, chosen, worker, {})).toEqual(own)
     expect(startsOn({ ...agent, ...own, question: '001-x.md' }, chosen, worker, {})).toEqual(own)
+  })
+})
+
+describe('a project role (#533)', () => {
+  // The built-in roles at each step, and a project role at each, made to come
+  // first by name, all on: the project's are never taken until #222.
+  const lead = role('lookout', { step: 'lead' })
+  const before = role('scribe', { step: 'before' })
+  const after = role('keeper', { step: 'after', editsFiles: true, readOnlyFromBar: true })
+  const library = [lead, before, builder, checker, after]
+  const variants = (['before', 'build', 'review', 'after'] as const).map((step) =>
+    role(`a-${step}`, {
+      step,
+      source: 'project',
+      approvalCounts: step === 'review',
+      readOnlyFromBar: step === 'after'
+    })
+  )
+  const withVariants = [...variants, ...library]
+  const allOn = Object.fromEntries(withVariants.map((candidate) => [candidate.name, true]))
+
+  it('is in no team, even while it is on: each step takes the built-in role', () => {
+    expect(names(teamRoles(withVariants, allOn))).toEqual([
+      'lookout',
+      'zebra',
+      'aardvark',
+      'keeper'
+    ])
+    expect(names(teamRoles(withVariants, {}))).toEqual(['lookout', 'zebra', 'aardvark', 'keeper'])
+    expect(
+      defaultAssignment({
+        roles: withVariants,
+        rolesOn: allOn,
+        firstPairUsesMainCheckout: false,
+        mainCheckoutInUse: false
+      }).roles.map((entry) => entry.role)
+    ).toEqual(['lookout', 'zebra', 'aardvark', 'keeper'])
+  })
+
+  it('never clarifies an issue: Clarify takes the built-in role at before', () => {
+    expect(clarifyRole(withVariants, allOn)?.name).toBe('scribe')
+    expect(clarifyAssignment({ roles: withVariants, rolesOn: allOn })?.roles).toEqual([
+      { role: 'scribe', model: null, effort: null }
+    ])
+    // With the built-in role off, there is no Clarify, whatever project role is on.
+    expect(clarifyRole(withVariants, { ...allOn, scribe: false })).toBeNull()
+  })
+
+  it('is never the role at a step, such as for a planning round or a step the lead starts', () => {
+    expect(stepRole(withVariants, allOn, 'before')?.name).toBe('scribe')
+    expect(stepRole(withVariants, allOn, 'build')?.name).toBe('zebra')
+    expect(stepRole(withVariants, allOn, 'review')?.name).toBe('aardvark')
+    expect(stepRole(withVariants, allOn, 'after')?.name).toBe('keeper')
+    expect(stepRole(withVariants, { ...allOn, keeper: false }, 'after')).toBeNull()
+  })
+
+  it('is never asked a question, also when it is read-only from the bar', () => {
+    expect(questionRole(withVariants, allOn)?.name).toBe('keeper')
+    expect(questionRole(withVariants, { ...allOn, keeper: false })).toBeNull()
+  })
+
+  it('gives no approval to a new team, as it joins none', () => {
+    expect(newTeamApprovers(withVariants, allOn)).toBe(1)
+    expect(newTeamApprovers(withVariants, { ...allOn, aardvark: false })).toBe(0)
   })
 })

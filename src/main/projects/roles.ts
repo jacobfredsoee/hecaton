@@ -1,12 +1,14 @@
 // Which roles a project has on (#195, decisions 28 and 41). There is one
-// library of roles for all projects, and each project switches every role in
-// it on or off. Pure, so the settings, an issue's path (#198) and the agent bar
+// library of roles for all projects, and each project has its own project
+// roles too, from its repos (#533). Each project switches every role it has
+// on or off. Pure, so the settings, an issue's path (#198) and the agent bar
 // (#201) read the same rule and can never disagree: the bar shows the roles
 // that are on, in the settings' order, and starts no other.
 //
-// The rule reads the roles' facts, never their names: every built-in role is
-// on by default (#326), your own roles are off, and the role at build is
-// always on. An issue's team follows it (#198).
+// The rule reads the roles' facts, never their names: every built-in role and
+// every project role is on by default (#326, #533), your own roles are off,
+// and the built-in role at build is always on. An issue's team follows it
+// (#198).
 
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
@@ -20,7 +22,13 @@ import { STEPS, type RoleFacts } from '../roles/format'
 export type LibraryRole = Pick<
   RoleFacts,
   'name' | 'title' | 'description' | 'step' | 'model' | 'effort' | 'skills' | 'approvalCounts'
-> & { source: RoleSource }
+> & {
+  source: RoleSource
+  /** A project role's file, its path in its repo (#533). */
+  file?: string
+  /** The folder of the repo a project role comes from (#533). */
+  repo?: string
+}
 
 /** Next to the switch of the role at build, which every project has (decision 28). */
 export const ALWAYS_ON = 'Always on. Every issue needs a worker.'
@@ -40,10 +48,11 @@ export function roleLock(role: SwitchFacts): string | null {
 /**
  * Whether a role is on in a project that has nothing saved for it: every
  * built-in role is (#326), so a new project starts with the full suite, and
- * your own roles are off until you switch them on.
+ * so is a project role, once it is in a repo of the project (#533). Your own
+ * roles are off until you switch them on.
  */
 export function roleOnByDefault(role: SwitchFacts): boolean {
-  return role.source === 'built-in'
+  return role.source !== 'yours'
 }
 
 /**
@@ -80,9 +89,9 @@ export function roleIsOn(role: SwitchFacts, rolesOn: Readonly<Record<string, boo
 }
 
 /**
- * The rows of a project's Roles part: every role in the library, the roles of
- * an issue's path first in the order their steps run, then the roles with no
- * step, built-in before yours, each by title.
+ * The rows of a project's Roles part: every role it has, the roles at a step
+ * first in the order their steps run, built-in before the project's own
+ * (#533), then the roles with no step, built-in before yours, each by title.
  */
 export function projectRoles(
   roles: readonly LibraryRole[],
@@ -93,12 +102,22 @@ export function projectRoles(
     title: role.title,
     description: role.description,
     source: role.source,
+    from: projectRoleFrom(role),
     on: roleIsOn(role, rolesOn),
     locked: roleLock(role),
     model: role.model,
     effort: role.effort,
     skills: [...role.skills]
   }))
+}
+
+/**
+ * Where a project role comes from (#533), as its row says it, such as "From
+ * godot: .hecaton/roles/game-dev.md". Null for any other role.
+ */
+function projectRoleFrom(role: LibraryRole): string | null {
+  if (role.source !== 'project' || role.repo === undefined || role.file === undefined) return null
+  return `From ${role.repo}: ${role.file}`
 }
 
 /**

@@ -44,7 +44,7 @@ function store(
     discover:
       options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
     ...(library
-      ? { barRoles: (settings) => barRoles(library(), settings.rolesOn), roles: library }
+      ? { barRoles: (project) => barRoles(library(), project.settings.rolesOn), roles: library }
       : {}),
     onChange,
     log

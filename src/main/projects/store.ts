@@ -137,10 +137,11 @@ export class ProjectIndexError extends Error {
 export interface ProjectStoreOptions {
   discover?: (baseFolder: string) => Promise<Discovery>
   /**
-   * The roles a project with these settings has in its agent bar (#201): the
-   * pure `barRoles` over the role library. None when left out.
+   * The roles a project has in its agent bar (#201): the pure `barRoles` over
+   * the roles it has, the library's and its own project roles (#533), and its
+   * switches. None when left out.
    */
-  barRoles?: (settings: ProjectSettings) => BarRole[]
+  barRoles?: (project: Pick<Project, 'id' | 'settings'>) => BarRole[]
   /**
    * The roles in the library, for the one-time save of the role switches of
    * the projects added before #326. Without it nothing is saved.
@@ -362,7 +363,7 @@ export class ProjectStore {
 
   /** A project as the window shows it, with the roles in its agent bar and the choices under each (#201). */
   private toView(project: Project): ProjectView {
-    const barRoles = this.options.barRoles?.(project.settings) ?? []
+    const barRoles = this.options.barRoles?.(project) ?? []
     return {
       id: project.id,
       name: project.name,

@@ -62,10 +62,16 @@ export interface HandlerContext {
   /** Puts the example in your roles folder and shows the folder. */
   openRolesFolder?(): Promise<void>
   /**
-   * The library of roles (#195): every loaded role, built-in and yours, and
-   * the files in your roles folder that are not valid roles.
+   * The roles a project has (#195): every loaded role in the library, built-in
+   * and yours, and the project's own project roles (#533); the files in your
+   * roles folder that are not valid roles, and the project role files in the
+   * project's repos that are not (left out: none).
    */
-  roleLibrary?(): { roles: LibraryRole[]; invalid: InvalidRoleFile[] }
+  roleLibrary?(projectId: string): {
+    roles: LibraryRole[]
+    invalid: InvalidRoleFile[]
+    invalidProjectRoles?: InvalidRoleFile[]
+  }
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -248,13 +254,14 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
         requireProject(projects, id)
         const { settings } = projects.project(id)
         const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
-        const library = context.roleLibrary?.() ?? { roles: [], invalid: [] }
+        const library = context.roleLibrary?.(id) ?? { roles: [], invalid: [] }
         return {
           settings,
           warnings: check.warnings,
           // The main process decides which roles are on and which are locked (#195).
           roles: projectRoles(library.roles, settings.rolesOn),
           invalidRoles: library.invalid,
+          invalidProjectRoles: library.invalidProjectRoles ?? [],
           // Who would approve a new team's pull request (#197), with the roles it has on (#198).
           newTeamApprovers: newTeamApprovers(library.roles, settings.rolesOn)
         }
@@ -264,7 +271,7 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({ id: projectArg.shape.id, settings: settingsArg }),
       handle: async ({ id, settings }) => {
         requireProject(projects, id)
-        const library = context.roleLibrary?.() ?? { roles: [], invalid: [] }
+        const library = context.roleLibrary?.(id) ?? { roles: [], invalid: [] }
         const check = checkSettings(
           settings,
           context.checkTokenFile ?? checkTokenFile,
