@@ -1,7 +1,7 @@
 ---
 title: Session names
 summary: The name the app gives each kind of session, the repo part, the numbers, why two kinds never get the same name, how the app knows whose a session is, and the names from before #140.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -15,7 +15,8 @@ renames a session.
 
 ## Where the code is
 
-- `src/main/pairs/naming.ts`: `repoPart`, `pairSessionName` and `agentId`.
+- `src/main/pairs/naming.ts`: `repoPart`, `pairSessionName`, `agentId` and
+  `escapeRegExp`.
 - `src/main/pairs/record.ts`: `newTeamAgent`, which names a team's agent
   ([[new-team-agent]]). `src/main/pairs/service.ts`: `askLibrarian`, which
   adds a question librarian's `-q<n>`.
@@ -75,12 +76,24 @@ sessions, then the project's id, so in the Hecaton project a worker is
   explainer only when its name is a talk's or an explainer's
   (`isTalkSessionName`, `isExplainSessionName`). So a session that merely
   has a matching name is never touched.
+- **Reading a name back.** `chatNumber`, `roleAgentNumber`,
+  `isTalkSessionName` and `isExplainSessionName` each match a name with a
+  regular expression that holds the project's id, and `roleAgentNumber` the
+  role's name too. Each is put into the pattern through `escapeRegExp`, so
+  it matches only itself: the id `a.p` matches `a.p`, never `axp`.
 
 ## Decisions
 
 - 2026-12-12 (#140): the repo part is left out in a project with one repo,
   where it only repeated the project (`hecaton-memini-memini-12-worker`).
   Sessions started before keep their names (see Gotchas).
+- 2026-12-22 (#519): one `escapeRegExp` in `naming.ts`, the file that
+  gives the session names, puts a project id into every pattern that reads a
+  name back, in place of a private copy in each of `agents.ts`, `talks.ts`
+  and `explainers.ts`. So a fix to it reaches chats, agents from the bar, talks
+  and explainers at once. It escapes the same characters the copies did, so
+  no name matches differently. Ruled out: a broader or narrower escape, a
+  change of behaviour the issue did not ask for.
 
 ## Gotchas
 
@@ -94,4 +107,9 @@ sessions, then the project's id, so in the Hecaton project a worker is
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-22 (#523): the doc comment of `escapeRegExp` in
+  `src/main/pairs/naming.ts` is one line of about 100 characters, where the
+  file's other comments wrap near 80, and "Text as a regular expression
+  matches it literally" reads awkwardly. Something like "Escapes `text` so a
+  regular expression matches it literally, such as a project id in a session
+  name's pattern." would be clearer.

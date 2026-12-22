@@ -1,7 +1,7 @@
 ---
 title: Explainers
 summary: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -189,10 +189,6 @@ one, is on [[stuck]].
   and `addExplainer`, `forgetExplainer` and `replaceExplainer` in
   `src/main/sessions/role-agents.ts`. A third kind of chat about something
   would make each of them three.
-- 2026-12-21 (#520): the private `escape` in
-  `src/main/sessions/explainers.ts` is the third copy of the one in
-  `agents.ts` and `talks.ts`. Filed as #519, which puts one `escapeRegExp`
-  in `src/main/pairs/naming.ts` in their place.
 - 2026-12-21 (#520): `outputFileName` throws for an agent id over 64
   characters. `ROLE_NAME` in `src/main/roles/format.ts` puts no limit on the
   length of your own role's name, and one such id fails the whole Explain,
