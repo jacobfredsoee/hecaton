@@ -1386,7 +1386,10 @@ export class PairService {
 
     // A hand-off that waits on a session that stays busy after its agent said
     // it rests needs you (#517), when nothing else does. Nothing is typed.
-    attention ??= this.busyHandoff(projectId, record.id, state, decision.busy, now)
+    // Its wait is timed on every run, also one that needs you for another
+    // reason, so only the attention is chosen here.
+    const busy = this.busyHandoff(projectId, record.id, state, decision.busy, now)
+    attention ??= busy
 
     const current = store.get(record.id)
     if (current && !sameAttention(current.attention, attention)) {
