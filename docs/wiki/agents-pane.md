@@ -15,9 +15,10 @@ project's agents, from top to bottom:
 3. **Queued**: the teams waiting their turn or their blockers ([[queue]]).
 4. **Done**, collapsed: the stopped agents and the done teams (#102, #150).
 
-Each row is one agent: its small emblem, its name, its badge ([[badges]])
-and a second line with its model. Selecting a row shows the agent's terminal
-in the middle ([[terminal-pane]]). The pane's header is its title only:
+Each row is one agent: its small emblem, its name ([[chat-names]]), its
+badge ([[badges]]) and a second line with what it is and its model.
+Selecting a row shows the agent's terminal in the middle
+([[terminal-pane]]). The pane's header is its title only:
 chats start from the agent bar (#139, [[agent-bar]]). A project's tab shows
 a mark while it has open agents, a running team's or any in the top list:
 that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
@@ -36,8 +37,8 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
   keeps its place, with `keptScrollTop` from `keepPlace.ts`.
   `SmallEmblem.tsx` draws the emblem ([[icons-and-emblems]]).
 - `src/main/sessions/agents.ts`: `AgentService.view`, the pane's view;
-  `inPathOrder`; `pairView`, each team agent with its `step`, emblem and
-  `agentType`; `agentGroup` ([[chats-and-talks]]).
+  `inPathOrder`; `pairView`, each team agent with its `step`, emblem,
+  `label` and `what`; `agentGroup` ([[chats-and-talks]]).
 - `src/main/sessions/done.ts`: `doneOrder`, with `stopTimes` for when each
   stopped.
 - `src/main/sessions/main-failures.ts`: `mainFailures`, pure: the teams in,
@@ -56,7 +57,7 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
   `src/main/index.ts`: `agentsSourceOf` hands it to `AgentService` and the
   `TeamStatusWriter`.
 - `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
-  `.agent-badge`, `.agent-model`, `.agent-model-typed`, `.pair-group`,
+  `.agent-badge`, `.agent-model`, `.pair-group`,
   `.pair-heading`, `.pair-title` and `.queued-pairs`.
 - IPC: `agents.list` and the event `agents.changed`; `agents.stop`,
   `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
@@ -65,7 +66,8 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
   `src/main/sessions/`,
   `src/shared/agents.test.ts` and `keepPlace.test.ts`; end to end,
   `agents.spec.ts`, `agents-scroll.spec.ts`, `pairs.spec.ts`,
-  `rename.spec.ts`, `taskmaster.spec.ts` and `stuck.spec.ts`.
+  `rename.spec.ts`, `agent-name.spec.ts`, `talk.spec.ts`, `explain.spec.ts`,
+  `taskmaster.spec.ts` and `stuck.spec.ts`.
 
 ## How it works
 
@@ -75,21 +77,25 @@ the magnifying glass, its taskmaster the banner, its planner the scroll and
 its librarian the open book; an agent from the bar with a role has its
 role's; an agent of your own roles the shield with its letter; a chat or a
 talk Generalist's bubble. So every row starts with an emblem and the names
-line up. The emblem adds no words for a screen reader, since the name says
-the role. When the name and the badge do not fit on one line, as at the
-pane's smallest width (180 px), the badge goes under the name, at the right
+line up. The emblem adds no words for a screen reader, since the second
+line says what the agent is. When the name and the badge do not fit on one
+line, as at the pane's smallest width (180 px), the badge goes under the
+name, at the right
 (`.agent` wraps), so a name is never cut in the middle of a word.
 
-**The second line (#103, #174).** A chat's, a talk's or an explainer's starts
-with its type and a middle dot, "Generalist · Opus 5.5, xhigh effort", or is the
-type alone, "Generalist", while nothing is known of its model. It is one muted
-line, cut with "..." at its end, with all of it in its tooltip, and named "Type
-and model of Chat 1". An agent of a role, from the bar or in a team, has no type
-there, since its name says its role: its line is the model alone, wraps, and is
-named "Model of Worker". The main process sends each agent's `agentType`
-(`general` for every chat, talk and explainer, null for the others), and the
-pure `agentLine` builds the line from the type's name in `AGENT_TYPES` and the
-model line ([[models-and-effort]]).
+**The second line (#103, #174, #532).** Every row's starts with what the
+agent is and a middle dot, then its model: "Generalist · Opus 5.5, xhigh
+effort" for a chat, "Reviewer 2 · ..." for an agent from the bar, "Worker ·
+..." for an agent of a team, "Talk #12 · ..." and "Explain #12 · ...". While
+nothing is known of its model it is what the agent is alone, "Worker". What
+it is, is the name the app gives it, so it stays once the agent has named
+itself ([[chat-names]]), and every row has the same shape. It is one muted
+line, cut with "..." at its end, with all of it in its tooltip, and named
+"Type and model of <label>", such as "Type and model of Chat 1". The main
+process sends each agent's `what`, a string that is never null: Generalist's
+name from `AGENT_TYPES` for every chat, else the name the app gives it. The
+pure `agentLine` builds the line from it and the model line
+([[models-and-effort]]).
 
 **A team's block (#146).** Drawn like a row of the issue list: its heading
 has the issue's number, muted, and its title at an issue title's size on one
@@ -175,6 +181,13 @@ change.
 
 ## Decisions
 
+- 2026-12-22 (#532): `AgentView.agentType` is replaced by `what`, a string
+  that is never null, so every row's second line says what the agent is,
+  now that an agent of a role names itself and its name no longer says its
+  role. A talk's and an explainer's line now names the talk or explainer, not
+  "Generalist"; a chat keeps "Generalist". Ruled out: #174's model-only line
+  for an agent of a role, which wrapped and was named "Model of Worker", and
+  its class `.agent-model-typed`, now part of `.agent-model`.
 - 2026-12-17 (#380): the window draws what the main process works out:
   the failing default branches (`AgentsView.mainFailures`), the running
   teams (the ones `done` does not name) and Restart (`AgentView.canRestart`),
@@ -196,7 +209,8 @@ change.
 - A stopped or failed team is in no group of the pane. A queued team that
   failed to start is under Queued.
 - The top list is sorted by session name, its numbers as numbers, never by
-  the name you gave a chat, so a renamed chat keeps its place. The row
+  the name an agent shows, so a renamed chat, or an agent that names
+  itself, keeps its place. The row
   "Trust this folder" comes first and has no emblem ([[sessions]]).
 
 ## Known debt

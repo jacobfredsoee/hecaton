@@ -1,7 +1,7 @@
 ---
 title: The reconciler
 summary: The run that moves every team from Start to a cleaned-up merge: the states a team goes through, the seven steps, when a run happens and in what order, where your requests are carried out, and the clean-up after a merge.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -70,13 +70,15 @@ when its planner asks.
 session list changes, and for one project when the event follower has read
 new lines of a team's log, when its issue list changes, when its "Teams at
 once" changes, and when you start, clarify, stop, remove, merge or
-restart, or change auto-merge or a model, and when auto queue asks for a
-start or a removal ([[auto-queue]]). Runs of one project never
+restart, or change auto-merge or a model, when auto queue asks for a
+start or a removal ([[auto-queue]]), and when an agent of a team has given
+itself a new name ([[chat-names]]). Runs of one project never
 overlap: each waits for the one before (`reconcile`).
 
-**A run, in order** (`runOnce`): your requests (auto-merge switches,
-Restart and a change of model first, then Start, Clarify, Stop and Remove
-through `decide`, then Merge); then each team: a running team's run
+**A run, in order** (`runOnce`): the names the agents of its teams gave
+themselves (`'names'`, #532, [[chat-names]]); your requests (auto-merge
+switches, Restart and a change of model first, then Start, Clarify, Stop
+and Remove through `decide`, then Merge); then each team: a running team's run
 (`advance`, [[team-run]]), a team that clarifies (`advanceClarify`), and a
 merged team, whose requests are refused and which is cleaned up from the run
 after its merge on; then the queue ([[queue]]); then the watch on the default branch

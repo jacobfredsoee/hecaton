@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
 summary: How TeamAgentStarts writes a team agent's brief, starts its session, with the edit guard while the project keeps agents in their checkout, and keeps it on the agent with its start time, and the one place to change each.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -32,7 +32,8 @@ and starts it. The two paths share `chooseSkills` and `roleStartOptions`.
 
 A question librarian (#220) is in a team, but its brief is the bar brief
 said for its question (`questionBrief` in `src/main/roles/bar-brief.ts`),
-written by `questionLibrarian`, not `writeAgentBrief`. Its session is
+written by `questionLibrarian`, not `writeAgentBrief`, through
+`writeNamedBrief` as every team agent's brief is. Its session is
 started and saved with `launch`, as any team agent's
 ([[asking-a-librarian]]).
 
@@ -44,8 +45,12 @@ started and saved with `launch`, as any team agent's
   satisfies as it is. The four methods other code calls are `fromBrief`,
   `planner`, `questionLibrarian` and `resumeOnModel`
   ([[team-agent-starts]]). The parts of a start are private:
-  - `writeAgentBrief(projectId, project, pairId, agentId, roleFile, values, wiki, signOff?)`
-    renders the role's brief and writes it to the agent's brief file.
+  - `writeAgentBrief(projectId, project, pairId, agent, roleFile, values, wiki, signOff?)`
+    renders the role's brief and writes it with `writeNamedBrief`.
+  - `writeNamedBrief(projectId, pairId, agent, brief)` adds the agent's
+    naming part (#532, [[chat-name-command]]) when it has a `nameKey`, making the
+    `chat-names/` folder first, and writes the brief to the agent's brief
+    file. `agent` is its `id` and `nameKey`.
   - `launch(projectId, project, record, agent, roleFile, store, kickoff)`
     starts a new conversation for an agent whose brief is written, on the
     model and effort of `startsOn` (#432), saves it with them and its start
@@ -93,14 +98,18 @@ started and saved with `launch`, as any team agent's
 - The sign-off (#215), only in a team with a role at the after step:
   `chooseSignOff` gives a role at review its sign-off in the verdict, a role at
   build a sign-off comment, and every other step none.
+- Last, its naming part (#532), from `writeNamedBrief`: the chat-name
+  command for its own name file, and to name its own part of the work, not
+  the issue ([[chat-name-command]]).
 
 **The start.** `startSession` starts the session named
 `agent.sessionName` in the project's base folder, with the agent's brief
 file, the skills folder, the agent's model and effort, and these tools with
 no prompt: the report command, reading the team's messages folder (#209),
 the request command for a role at the lead step (#208) and for a question
-librarian (#220), and the status command for a role whose brief uses
-`{{status}}` (#210). While `project.settings.keepInCheckout` is on, it also
+librarian (#220), the status command for a role whose brief uses
+`{{status}}` (#210), and the chat-name command for an agent with a
+`nameKey` (#532). While `project.settings.keepInCheckout` is on, it also
 gives the edit guard (#300), with the team's event log, the agent's id and
 the team's checkout, `record.slot?.path`, which a team that clarifies does
 not have ([[edit-guard]]). The setting is read here, at each start.

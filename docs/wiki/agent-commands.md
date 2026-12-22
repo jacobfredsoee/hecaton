@@ -21,13 +21,14 @@ These are the agent commands ([[glossary]]):
   `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
   stands, from the team's status file ([[status-command]]);
-- the chat-name command, `hecaton-chat-name` (#144): a chat names itself;
+- the chat-name command, `hecaton-chat-name` (#144, #532): a session names
+  itself, a chat or any other session the app starts;
 - the edit guard, `hecaton-guard` (#300): refuses an edit of a team's agent
   outside its checkout. Claude Code runs it as a hook before each Edit,
   Write and NotebookEdit, not the agent, so it needs no allow rule.
 
 What each one does, its flags and what it writes are on [[report-command]],
-[[request-command]], [[status-command]], [[chat-names]] and [[edit-guard]],
+[[request-command]], [[status-command]], [[chat-name-command]] and [[edit-guard]],
 and the log on [[event-log]]. The rules by which the app accepts or refuses a
 request are on [[requests]], [[answers]] and [[asking-a-librarian]]. How the
 commands are built, shipped, given to a session with an allow rule, and
