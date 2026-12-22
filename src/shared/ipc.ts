@@ -89,13 +89,16 @@ export interface Requests {
       settings: ProjectSettings
       warnings: Partial<Record<SettingsField, string>>
       /**
-       * A row per role in the library (#195): whether it is on in this
-       * project, whether its switch is locked and why, and the model and
-       * effort its role file gives (#39, #103).
+       * A row per role the project has (#195), in the library or a project
+       * role of its own (#533): whether it is on in this project, whether its
+       * switch is locked and why, and the model and effort its role file
+       * gives (#39, #103).
        */
       roles: RoleRow[]
       /** The files in your roles folder that are not valid roles, each with the reason. */
       invalidRoles: InvalidRoleFile[]
+      /** The project role files in the project's repos that are not valid roles (#533), each with the reason. */
+      invalidProjectRoles: InvalidRoleFile[]
       /**
        * How many roles of a new team of this project have an approval that
        * counts (#197). With none and the Approved gate on, your click on Merge

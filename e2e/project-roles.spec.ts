@@ -1,0 +1,143 @@
+// Project roles (#533): a role file in a repo of the project, at
+// .hecaton/roles/<name>.md, is a variant of the built-in role at its step. It
+// is listed in its own project's settings, on, with where it comes from, and
+// in its agent bar, where it starts on the brief the app builds for its step;
+// no other project sees it. An issue's team still takes the built-in roles
+// (#222). The fake `claude` and `gh` only.
+
+import { expect, test } from '@playwright/test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { EMBLEMS } from '../src/shared/emblems'
+import { flagValue } from '../test/helpers/fakes'
+import { tempFolder } from '../test/helpers/git'
+import { firstTeam } from './fix-setup'
+import { launchApp } from './launch'
+import {
+  addProject,
+  agentBar,
+  agentsPane,
+  barColumn,
+  columnNames,
+  item,
+  openSettings,
+  setup,
+  teamBlock
+} from './pair-setup'
+
+const SLOW = { timeout: 20_000 }
+
+/** A project role at `step`, with a skill of its own. */
+function projectRole(title: string, step: string): string {
+  return `---
+name: game-dev
+title: ${title}
+description: Builds gameplay in Godot
+step: ${step}
+skills: [game-dev]
+---
+`
+}
+
+test("lists a repo's project role in its project only, on, starts it from the bar on its step's brief, and keeps the team built-in", async () => {
+  // Two projects, a change to the file and a team.
+  test.setTimeout(120_000)
+  const { work, scenario, cleanup } = setup()
+  const other = tempFolder('hecaton-project-roles-other-')
+  const roles = join(work, '.hecaton', 'roles')
+  mkdirSync(roles, { recursive: true })
+  writeFileSync(join(roles, 'game-dev.md'), projectRole('Game dev', 'build'))
+  // Not a role: a project role has no brief of its own.
+  writeFileSync(
+    join(roles, 'tester.md'),
+    `${projectRole('Tester', 'review').replace('game-dev', 'tester')}Play it.\n`
+  )
+  const repo = basename(work)
+  try {
+    const { app, page, userDataDir } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    // Saved with its role switches: the session names start with it.
+    const id = firstTeam(userDataDir).projectId
+
+    // On once it is in the repo: in the bar after the worker, as in the Roles part.
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer'])
+    const icon = agentBar(page).getByRole('button', { name: 'Game dev', exact: true })
+    // The shared emblem, with the first letter of its title.
+    await expect(icon.locator('svg path')).toHaveCount(EMBLEMS.yours.large.charge.length)
+    await expect(icon.locator('svg text')).toHaveText('G')
+
+    // Its row says where it comes from, with a switch that is on; the file
+    // that is not a role is listed with the reason.
+    const dialog = await openSettings(page)
+    const part = dialog.getByRole('group', { name: 'Roles' })
+    const row = part.getByRole('group', { name: 'Game dev', exact: true })
+    await expect(row).toContainText(`From ${repo}: .hecaton/roles/game-dev.md`)
+    await expect(row).toContainText('Builds gameplay in Godot')
+    await expect(row.getByRole('switch', { name: 'Game dev' })).toBeChecked()
+    await expect(row.getByRole('switch', { name: 'Game dev' })).toBeEnabled()
+    await expect(row).toContainText('hecaton:implementing, game-dev')
+    await expect(
+      part.getByRole('list', { name: "These files in the project's repos are not roles:" })
+    ).toHaveText(
+      `.hecaton/roles/tester.md in ${repo}: A project role has no brief of its own. It runs on the Reviewer's. Put what it knows in a skill.`
+    )
+    await expect(
+      part.getByRole('list', { name: 'These files in your roles folder are not roles:' })
+    ).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Close' }).click()
+
+    // One click, on what is chosen under its icon: the brief the app builds for
+    // a role at build, with the worker's skill and its own.
+    await barColumn(page, 'Game dev').getByLabel('Model').fill('opus')
+    await barColumn(page, 'Game dev').getByLabel('Effort').selectOption('high')
+    await icon.click()
+    const agent = agentsPane(page).getByRole('button', { name: /^Game dev/ })
+    await expect(agent).toHaveAttribute('data-selected', 'true')
+    await expect(agent.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'yours')
+    const start = scenario.starts()[0]
+    expect(flagValue(start, '--name')).toBe(`hecaton-${id}-game-dev-1`)
+    expect(flagValue(start, '--model')).toBe('opus')
+    expect(flagValue(start, '--effort')).toBe('high')
+    const brief = scenario.briefs()[`hecaton-${id}-game-dev-1`] ?? ''
+    expect(brief).toContain('# You are the Game dev')
+    expect(brief).toContain('You were started from the agent bar, with no issue.')
+    expect(brief).toContain('You may change files in the project')
+    expect(brief).toContain('`hecaton:implementing`, `game-dev`')
+
+    // A change to the file reaches the bar within a few seconds.
+    writeFileSync(join(roles, 'game-dev.md'), projectRole('Gameplay dev', 'build'))
+    await expect
+      .poll(() => columnNames(page), { timeout: 15_000 })
+      .toEqual(['Generalist', 'Worker', 'Gameplay dev', 'Reviewer'])
+
+    // An issue's team takes the built-in role at each step, also with it on.
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+    const team = teamBlock(page, 3)
+    await expect(team.getByRole('button', { name: /^Worker/ })).toBeVisible(SLOW)
+    const { record } = firstTeam(userDataDir)
+    expect(record().assignment.roles.map((entry: { role: string }) => entry.role)).toEqual([
+      'worker',
+      'reviewer'
+    ])
+    expect(record().agents.map((member: { role: string }) => member.role)).toEqual([
+      'worker',
+      'reviewer'
+    ])
+
+    // Another project does not see it.
+    await addProject(app, page, other.path)
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
+    const otherSettings = await openSettings(page)
+    await expect(otherSettings.getByRole('switch', { name: 'Gameplay dev' })).toHaveCount(0)
+    await expect(
+      otherSettings.getByRole('list', { name: "These files in the project's repos are not roles:" })
+    ).toHaveCount(0)
+    await otherSettings.getByRole('button', { name: 'Close' }).click()
+    await app.close()
+  } finally {
+    cleanup()
+    other.cleanup()
+  }
+})

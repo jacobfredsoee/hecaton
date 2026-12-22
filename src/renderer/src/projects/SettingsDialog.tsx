@@ -96,6 +96,33 @@ const LEAD_CHOOSES_HELP =
 const AUTO_MERGE_NOT_OFFERED =
   'Not offered: no role in this project gives approvals, so your click on Merge is the approval. Switch the Approved gate off to let pull requests merge by themselves.'
 
+/**
+ * Role files that are not valid roles, under the rows of the Roles part, each
+ * with its reason: those in your roles folder (#195), or the project role
+ * files in the project's repos (#533). Nothing when there are none.
+ */
+function InvalidRoles({
+  id,
+  heading,
+  files
+}: {
+  id: string
+  heading: string
+  files: readonly InvalidRoleFile[]
+}): JSX.Element | null {
+  if (files.length === 0) return null
+  return (
+    <div className="settings-roles-invalid">
+      <p id={id}>{heading}</p>
+      <ul aria-labelledby={id}>
+        {files.map((file) => (
+          <li key={file.reason}>{file.reason}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function toForm(settings: ProjectSettings): Form {
   return {
     pairsAtOnce: String(settings.pairsAtOnce),
@@ -184,6 +211,7 @@ export function SettingsDialog({
   const [failure, setFailure] = useState<string | null>(null)
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
+  const [invalidProjectRoles, setInvalidProjectRoles] = useState<InvalidRoleFile[]>([])
   const [newTeamApprovers, setNewTeamApprovers] = useState(0)
 
   useEffect(() => {
@@ -195,6 +223,7 @@ export function SettingsDialog({
         setWarnings(result.value.warnings)
         setRoles(result.value.roles)
         setInvalidRoles(result.value.invalidRoles)
+        setInvalidProjectRoles(result.value.invalidProjectRoles)
         setNewTeamApprovers(result.value.newTeamApprovers)
       } else {
         setFailure(result.error.message)
@@ -517,7 +546,7 @@ export function SettingsDialog({
                         {role.title}
                       </label>
                       <span className="settings-role-source">
-                        {role.source === 'built-in' ? 'Built-in' : 'Yours'}
+                        {role.from ?? (role.source === 'built-in' ? 'Built-in' : 'Yours')}
                       </span>
                     </div>
                     <p className="settings-role-description" id={`${switchId}-description`}>
@@ -589,18 +618,16 @@ export function SettingsDialog({
               {errorLine('roleModels')}
               {errorLine('roleEfforts')}
               {skillsErrorRole === undefined ? errorLine('roleSkills') : null}
-              {invalidRoles.length > 0 ? (
-                <div className="settings-roles-invalid">
-                  <p id="settings-roles-invalid-title">
-                    These files in your roles folder are not roles:
-                  </p>
-                  <ul aria-labelledby="settings-roles-invalid-title">
-                    {invalidRoles.map((file) => (
-                      <li key={file.file}>{file.reason}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <InvalidRoles
+                id="settings-roles-invalid-title"
+                heading="These files in your roles folder are not roles:"
+                files={invalidRoles}
+              />
+              <InvalidRoles
+                id="settings-project-roles-invalid-title"
+                heading="These files in the project's repos are not roles:"
+                files={invalidProjectRoles}
+              />
               <div className="settings-roles-actions">
                 <button type="button" onClick={() => void openRolesFolder()}>
                   Open roles folder

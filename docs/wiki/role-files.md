@@ -1,7 +1,7 @@
 ---
 title: Role files
-summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, and the example the app puts in your roles folder.
-updated: 2026-12-21
+summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos, and the example the app puts in your roles folder.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -9,6 +9,8 @@ updated: 2026-12-21
 A role is one Markdown file, a role file, with a few facts at the top and a
 brief below them. The built-in roles ship with the app; your own are files
 in your roles folder. Both are loaded into one role library ([[roles]]). A
+project role is a file in a repo of a project, with facts and no brief: a
+variant of the built-in role at its step (#533). A
 file that breaks a rule is never loaded and never dropped in silence: it is
 listed as invalid, with the reason, under the rows of the settings' Roles
 part ([[project-settings]]). What each fact decides is on [[teams]], and
@@ -17,17 +19,23 @@ what the brief holds on [[briefs]].
 ## Where the code is
 
 - `src/main/roles/format.ts`: `parseRoleFile`, a role file's facts and
-  brief, with `STEPS`, `ROLE_NAME` and `SKILL_NAME`.
+  brief, with `STEPS`, `ROLE_NAME` and `SKILL_NAME`; `parseProjectRoleFile`
+  and `PROJECT_ROLE_STEPS`, a project role's. Both read the facts with
+  `readFactBlock`, `namingFacts`, `runningFacts` and `stepFact`.
 - `src/main/roles/loader.ts`: `loadRoles`, which reads the built-in folder,
   then yours, and lists each file that breaks a rule; `betaRuleBroken` and
   `RESERVED_NAMES`, the rules for your own roles.
+- `src/main/roles/project-roles.ts`: `projectRuleBroken`, the rules of a
+  project role that need the library, and `variantRole`, which makes it a
+  variant of the built-in role at its step.
 - `src/main/roles/example.ts`: `EXAMPLE`, `ensureExample` and
   `EARLIER_EXAMPLES`. `src/main/index.ts`: `openRolesFolder`.
 - `resources/roles/`: the built-in role files. `roles/` in the app's data
   folder: your own ([[data-on-disk]]).
 - Tests: `src/main/roles/format.test.ts`, `loader.test.ts`,
-  `example.test.ts`, "the built-in roles" in `builtin.test.ts`, and
-  `e2e/roles-settings.spec.ts`.
+  `project-roles.test.ts`, `example.test.ts`, "the built-in roles" in
+  `builtin.test.ts`, `e2e/roles-settings.spec.ts` and
+  `e2e/project-roles.spec.ts`.
 
 ## How it works
 
@@ -104,6 +112,48 @@ with the reason:
 Then they start from the agent bar, while a project has them on, and from
 nowhere else ([[roles]]).
 
+**Project roles** (#533) are role files in a repo of a project, at
+`.hecaton/roles/<name>.md`. Each is a variant of the built-in role at its
+step: the same job and protocol, with knowledge of its own in skills.
+
+```
+---
+name: game-dev
+title: Game dev
+description: Builds gameplay in Godot, with game design and game feel in mind
+step: build
+skills: [game-dev]
+---
+```
+
+- **Its facts.** `name`, `title`, `description` and `step` are required,
+  and `skills`, `model` and `effort` are optional, with their meaning in any
+  role file. `step` is `before`, `build`, `review` or `after`
+  (`PROJECT_ROLE_STEPS`), never `lead`.
+- **No brief of its own.** Nothing follows the facts. It runs as the
+  built-in role at its step (`variantRole`): that role's brief and
+  placeholders, and its `edits-files`, `approval-counts` and
+  `read-only-from-bar`, so the file gives none of the three. Its own are its
+  name, title, description, model and effort. Its skills are that role's,
+  then its own: a Game dev at build has `hecaton:implementing`, then
+  `game-dev`, on an issue and from the agent bar alike.
+- **Invalid, with the reason**, which names the file and its repo, since two
+  repos can each have a file of one name: `.hecaton/roles/tester.md in godot:
+  A project role has no brief of its own. It runs on the Reviewer's. Put
+  what it knows in a skill.` A file is invalid when it has text after its
+  facts; has no step, or `step: lead`; gives `edits-files`,
+  `approval-counts` or `read-only-from-bar` (`A project role takes
+  "edits-files" from the built-in role at its step. Remove the line.`); has
+  the name of a built-in role, `chat`, `talk` or `explain`, a role in your
+  roles folder, or another project role of the project, in any of its
+  repos; or names a `hecaton:` skill the app does not ship ([[skills]]).
+  `parseProjectRoleFile` checks the facts, and `projectRuleBroken` the brief
+  and the names, which need the library.
+
+Where they are read from, which project sees them and their switch are on
+[[roles]]. They start from the agent bar, and join no issue's path until
+#222 ([[teams]]).
+
 **The example.** **Open roles folder**, under the rows of the settings'
 Roles part, puts `example.md.txt` in your roles folder and shows the
 folder; in a test run it opens nothing on screen. Its name does not end in
@@ -122,6 +172,20 @@ facts, so `ensureExample` replaces one whose hash is in `EARLIER_EXAMPLES`.
   had `belongs-to: project` and `started-by: you`, which is what no step
   means, so nothing changed for it. Ruled out: refusing a file with the old
   facts, which would have set aside every role of yours.
+- 2026-12-22 (#533): a project role has facts and no brief, and runs on the
+  brief of the built-in role at its step, since a role's brief holds the
+  app's protocol (decision 41): what a project role knows goes in skills.
+  Its skills are that role's, then its own, from the agent bar too, where
+  the issue said only "with its skills": a variant is the same job with
+  knowledge of its own, and the settings row, the bar and #222 read one
+  list. Ruled out: a brief of its own, and the step `lead`.
+- 2026-12-22 (#533): one reading of the format. The fact reading of
+  `parseRoleFile` became readers shared with `parseProjectRoleFile`, and
+  each reads the step by its own rule, since a role file allows `lead` and
+  no step, and a project role neither. The brief check, which names the
+  base role, and the name checks stay with the loader in
+  `projectRuleBroken`, as `betaRuleBroken` does for yours. Ruled out: a mode
+  flag on one parser.
 
 ## Gotchas
 
@@ -130,7 +194,20 @@ facts, so `ensureExample` replaces one whose hash is in `EARLIER_EXAMPLES`.
   the file invalid: `Line 9: write each fact as "name: value".`
 - A role of yours whose brief uses a placeholder the agent bar does not
   fill in loads, but cannot start ([[brief-values]]).
+- A project role's own skills, in its repo's `.claude/skills/`, reach its
+  session only when the project's base folder is that repo. Every session
+  with a role starts in the base folder ([[agent-start]]), and Claude Code
+  does not load a repo's skills from a folder above it
+  ([[claude-code-plugins]]). So in a base folder that holds several repos,
+  its brief names skills it does not have. #538 is to fix that, and it
+  matters for #222 too.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-22 (#537): `projectRuleBroken` in
+  `src/main/roles/project-roles.ts` and `betaRuleBroken` in
+  `src/main/roles/loader.ts` each check a built-in role's name and a
+  reserved name, with the same words: two copies.
+- 2026-12-22 (#537): `belongs-to` and `started-by` are read and ignored in a
+  project role file, as in any role file, though a new kind of file could
+  refuse them.

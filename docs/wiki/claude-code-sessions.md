@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -156,6 +156,9 @@ alone: after a `/rename` a chat would no longer match
   chosen by default: Enter takes it and `claude` ends. Choosing "Yes, I trust
   this folder" does not end it: `claude` goes on as an interactive session.
   (2.1.332, 2026-12-11, #5 and #10)
+- A folder inside a trusted folder is trusted too, but a git repo inside it
+  is not: `claude --bg` started inside one is refused with the same line.
+  (2.1.352, 2026-12-22, #533)
 
 So the app does not wait for that `claude` to end: starting again tries once
 more, and closes its terminal once the session runs. If the prompt ends
@@ -210,6 +213,10 @@ on [[claude-code-models-and-effort]].
   after the grace, and `pastGrace` decides it (see [[agent-session-state]]).
 - A start with `--resume` and flags is a copy: a new session with a new `id`.
   See [[claude-code-models-and-effort]].
+- A hand check needs a trusted folder, and accepting the trust prompt writes
+  to `~/.claude.json`. A folder that is not a git repo, inside a checkout of
+  this repo that is trusted, such as one in its git-ignored `test-results/`,
+  is trusted already; a folder under a job's temp folder was not (#533).
 
 ## Known debt
 

@@ -14,7 +14,10 @@ export type { RoleSource }
 
 export interface LoadedRole extends RoleFile {
   source: RoleSource
+  /** The file's name; for a project role (#533), its path in its repo, such as `.hecaton/roles/game-dev.md`. */
   file: string
+  /** The folder of the repo a project role comes from (#533), such as `godot`. Only a project role has one. */
+  repo?: string
 }
 
 export interface InvalidRole {
@@ -112,7 +115,8 @@ export async function loadRoles(
   return { roles, invalid }
 }
 
-async function readRoleFiles(dir: string): Promise<{ file: string; text: string }[]> {
+/** The `.md` files in a folder, by name, with their text. A missing folder has none. */
+export async function readRoleFiles(dir: string): Promise<{ file: string; text: string }[]> {
   let names: string[]
   try {
     names = (await readdir(dir)).filter((name) => name.endsWith('.md')).sort()

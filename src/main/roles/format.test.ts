@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRoleFile, placeholdersOf } from './format'
+import { parseProjectRoleFile, parseRoleFile, placeholdersOf } from './format'
 
 const FACTS = {
   name: 'reviewer',
@@ -265,6 +265,124 @@ describe('parseRoleFile', () => {
         error: `planner.md: ${error}`
       })
     })
+  })
+})
+
+describe('parseProjectRoleFile (#533)', () => {
+  const PROJECT_FACTS = {
+    name: 'game-dev',
+    title: 'Game dev',
+    description: 'Builds gameplay in Godot, with game design and game feel in mind',
+    step: 'build',
+    skills: '[game-dev]'
+  }
+
+  function projectFile(facts: Record<string, string | undefined> = {}, brief = ''): string {
+    const lines = Object.entries({ ...PROJECT_FACTS, ...facts })
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => `${key}: ${value}`)
+    return `---\n${lines.join('\n')}\n---\n${brief}`
+  }
+
+  function projectError(text: string): string {
+    const result = parseProjectRoleFile(text, 'game-dev.md')
+    if (result.ok) throw new Error('expected an error')
+    return result.error
+  }
+
+  it('reads its facts, with nothing after them', () => {
+    expect(parseProjectRoleFile(projectFile(), 'game-dev.md')).toEqual({
+      ok: true,
+      role: {
+        name: 'game-dev',
+        title: 'Game dev',
+        description: 'Builds gameplay in Godot, with game design and game feel in mind',
+        step: 'build',
+        skills: ['game-dev'],
+        model: null,
+        effort: null,
+        brief: ''
+      }
+    })
+  })
+
+  it('reads a model and an effort, and no skills, as any role file does', () => {
+    expect(
+      parseProjectRoleFile(
+        projectFile({ skills: undefined, model: 'sonnet', effort: 'high' }),
+        'game-dev.md'
+      )
+    ).toMatchObject({ ok: true, role: { skills: [], model: 'sonnet', effort: 'high' } })
+  })
+
+  it.each(['before', 'build', 'review', 'after'])('accepts step: %s', (step) => {
+    expect(parseProjectRoleFile(projectFile({ step }), 'game-dev.md')).toMatchObject({
+      ok: true,
+      role: { step }
+    })
+  })
+
+  it('gives the text after its facts to the loader, which refuses it', () => {
+    expect(
+      parseProjectRoleFile(projectFile({}, '\nYou build games.\n'), 'game-dev.md')
+    ).toMatchObject({ ok: true, role: { brief: 'You build games.' } })
+  })
+
+  it.each([
+    [
+      'step: lead',
+      { step: 'lead' },
+      'A project role cannot lead an issue: "step" must be before, build, review or after.'
+    ],
+    [
+      'no step',
+      { step: undefined },
+      'A project role needs a "step": before, build, review or after. It is a variant of the built-in role at that step.'
+    ],
+    [
+      'an empty step',
+      { step: '' },
+      'A project role needs a "step": before, build, review or after. It is a variant of the built-in role at that step.'
+    ],
+    [
+      'a step that is not one',
+      { step: 'biuld' },
+      '"step" must be before, build, review or after, not "biuld".'
+    ],
+    ['two steps', { step: '[build, review]' }, '"step" is one step, not a list.'],
+    [
+      'edits-files',
+      { 'edits-files': 'true' },
+      'A project role takes "edits-files" from the built-in role at its step. Remove the line.'
+    ],
+    [
+      'approval-counts',
+      { 'approval-counts': 'false' },
+      'A project role takes "approval-counts" from the built-in role at its step. Remove the line.'
+    ],
+    [
+      'read-only-from-bar',
+      { 'read-only-from-bar': 'false' },
+      'A project role takes "read-only-from-bar" from the built-in role at its step. Remove the line.'
+    ],
+    ['no name', { name: undefined }, 'The fact "name" is missing.'],
+    ['no title', { title: undefined }, 'The fact "title" is missing.'],
+    ['no description', { description: undefined }, 'The fact "description" is missing.'],
+    [
+      'a name that is not one',
+      { name: 'Game_dev' },
+      '"name" must be lower-case letters, digits and dashes, not "Game_dev".'
+    ],
+    ['a skill that is not one', { skills: '["game dev"]' }, '"game dev" is not a skill name.'],
+    ['an unknown fact', { brief: 'none' }, 'Unknown fact "brief".']
+  ])('refuses a file with %s', (_label, facts, message) => {
+    expect(projectError(projectFile(facts))).toContain(`game-dev.md: ${message}`)
+  })
+
+  it('refuses a file that is not a role file, as any role file', () => {
+    expect(projectError('Just some text.')).toBe(
+      'game-dev.md: A role file starts with a line of three dashes (---), then its facts.'
+    )
   })
 })
 

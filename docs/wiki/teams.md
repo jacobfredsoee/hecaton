@@ -1,7 +1,7 @@
 ---
 title: Teams
 summary: Which roles make up a team, worked out from role facts and never from a name; what each fact decides; that a team keeps the roles it started with; a team with no reviewer; and a team of one planner that clarifies its issue.
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -24,7 +24,8 @@ with you (#206).
 
 - `src/main/pairs/assignment.ts`: `TEAM_STEPS`, `teamRoles`,
   `defaultAssignment`, `startingRoles`, and `clarifyRole` and
-  `clarifyAssignment` (#206). `roleAssignment` builds each role's
+  `clarifyAssignment` (#206). `inPath` keeps project roles out of an
+  issue's path (#533). `roleAssignment` builds each role's
   `{ role, model, effort }` for them (#377, [[models-and-effort]]).
 - `src/main/pairs/service.ts`, on `PairService`: `assignment`, the team of
   an issue from the project's settings as they are now; `agentFacts`, which
@@ -45,12 +46,12 @@ with you (#206).
 
 **Which roles run on an issue (#198).** When an issue starts, `teamRoles`
 works out its team: every loaded role that has a step this team runs and is
-on in the project, the role at lead first (#211), then build, review and
-after (#217), the order of `TEAM_STEPS`. A role with no step, or at
-`before`, is left out. The role at `before` runs alone on an issue from
-Clarify (below), or joins a running team when a request or the round limit
-brings it in (#208, [[requests]]; #207, [[round-limit]]). Each role gets
-the model and effort of [[models-and-effort]].
+on in the project, except a project role (#533). The role at lead comes
+first (#211), then build, review and after (#217), the order of
+`TEAM_STEPS`. A role with no step, or at `before`, is left out. The role at `before` runs alone on an
+issue from Clarify (below), or joins a running team when a request or the
+round limit brings it in (#208, [[requests]]; #207, [[round-limit]]). Each
+role gets the model and effort of [[models-and-effort]].
 
 **A team keeps the roles it started with.** Its record holds role names
 ([[team-records]]), and their facts are read from the role library on every
@@ -105,12 +106,13 @@ librarian after it when that is on. Once its pull request is reported it is
 - Its badges and strip never say "in review", "approved" or "waiting for
   reviewer", and show no round ([[badges]]).
 
-**A team that clarifies its issue (#206).** **Clarify** on an issue's row
-or view ([[issue-list]], [[issue-view]]) starts a team of one: the role at
+**A team that clarifies its issue (#206).** **Clarify** on an issue's row or
+view ([[issue-list]], [[issue-view]]) starts a team of one: the role at
 `before` the project has on, the planner, found by its step by
-`clarifyRole`, never by its name. With none on, it is refused: "No role in
-this project clarifies issues. Switch the Planner on in Settings." The main
-process decides, so two clicks at once start one team.
+`clarifyRole`, never by its name, and never a project role. With none on, it
+is refused: "No role in this project clarifies issues. Switch the Planner on
+in Settings." The main process decides, so two clicks at once start one
+team.
 
 - **Refused**, with the reason shown where a refused Start shows it, when
   the issue is not in the list, a team runs on it ("A team is already
@@ -152,7 +154,14 @@ process decides, so two clicks at once start one team.
 
 ## Decisions
 
-Nothing yet.
+- 2026-12-22 (#533): until #222, a project role joins no issue's path, even
+  while it is on: `teamRoles`, `clarifyRole` and `questionRole`, and so
+  `stepRole`, `defaultAssignment`, `clarifyAssignment` and
+  `newTeamApprovers`, skip it (`inPath`), and take the built-in role at each
+  step. The rule reads the role's source, `project`: a role of yours has no
+  step but can be `read-only-from-bar`, and `questionRole` could already
+  pick one. Ruled out: keeping the rules to built-in roles, which would have
+  changed what your own roles do.
 
 ## Gotchas
 

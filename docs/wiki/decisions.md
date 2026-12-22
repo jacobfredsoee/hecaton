@@ -1,7 +1,7 @@
 ---
 title: Decisions
 summary: The 43 numbered decisions of the design and why, cited by number in code and issues.
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 The numbered decisions of Hecaton's design, each with its reason. Code
@@ -62,9 +62,9 @@ How this page is kept:
 | 38 | Worker and reviewer end an approved issue with a sign-off on the pull request, and the librarian files it. Nits and debt go into the wiki as known debt, not into issues. The one exception is duplication that meets the rule of three: a third copy is filed as an issue labelled `tech-debt` (#236). | The setup gets better with every issue, and the list of open issues stays short. Clearing debt is a job you start. A third copy is the moment to share the logic, and the sharing gets a review of its own instead of riding along in another issue's pull request. |
 | 39 | A conflict in code is the worker's to resolve, a conflict in the docs the librarian's. The app looks at which files conflict before it brings anyone back. | Each role resolves what it wrote. |
 | 40 | A brief is a role's identity and protocol, and names the skills to reach for. Skills hold the craft. The app ships the skills of its built-in roles and loads them into its own sessions only. | The protocol changes with the app; craft can be reused. Your own skills and your other sessions are not touched. |
-| 41 | There is one library of roles for all projects: the built-in roles and your own. A built-in role cannot be edited, but a project can give it more skills. | A copied and edited brief would keep an old protocol when the app changes. More skills give a project its tailoring without that risk. |
+| 41 | There is one library of roles for all projects: the built-in roles and your own. A built-in role cannot be edited, but a project can give it more skills. Since #533 each project also has project roles of its own, from its repos: each a variant of the built-in role at its step, with that role's brief and skills of its own ([[role-files]]). | A copied and edited brief would keep an old protocol when the app changes. More skills give a project its tailoring without that risk. A project role in a repo is made through an issue and reviewed and versioned like the wiki, and only its project sees it. |
 | 42 | Every role a project has on is in the agent bar and starts with one click, with no issue. Its emblem is also shown small next to each of its agents. | You can talk to any role, such as a reviewer about how it would review, and you see at a glance what is running. Completes decision 21. |
-| 43 | Your own roles start from the agent bar only, for now. The path is built on role facts, so they can join it later. | Jacob has no role of his own yet, and two roles at one step raise questions that are easier to answer with a real case. |
+| 43 | Your own roles start from the agent bar only, for now, with no step. The path is built on role facts, so they can join it later. For a project role it is replaced (#533): it has a step, and joins an issue's path with #222; until then it starts from the agent bar only. | Jacob had no role of his own yet, and two roles at one step raise questions that are easier to answer with a real case. The roles he now has in mind are each a variant of a built-in role, and project specific (#222). |
 
 **Note on decision 19.** The interview first settled on worker and reviewer
 messaging each other directly. Writing the design down showed a better fit with

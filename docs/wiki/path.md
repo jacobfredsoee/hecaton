@@ -1,7 +1,7 @@
 ---
 title: The path
 summary: The five roles and the steps an issue goes through, which steps always run and which the taskmaster decides, the path with and without a taskmaster, and the after step, in which the librarian files what the issue taught in the same pull request before the merge: when it starts, its session, its push, the merge's wait, and the rest of the team's life.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -75,7 +75,8 @@ step runs (#219, [[led-teams]]).
 **The steps.** A role file names its step with the fact `step`: `lead`,
 `before`, `build`, `review` or `after` (#194, [[role-files]]). The app reads
 the fact, never a role's name ([[teams]]). A role with no step, which every
-role of yours is for now, starts from the agent bar only ([[roles]]).
+role of yours is for now, starts from the agent bar only ([[roles]]). So
+does a project role until #222, though it has a step (#533).
 
 - **Build** always runs. **Review** runs when the team has a role at it, and
   no request can skip either ([[requests]]). **Before** and **after** are

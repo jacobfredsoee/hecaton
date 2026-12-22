@@ -169,6 +169,7 @@ describe('projectRoles', () => {
         title: 'Researcher',
         description: 'Looks something up',
         source: 'yours',
+        from: null,
         on: true,
         locked: null,
         model: 'opus',
@@ -181,6 +182,84 @@ describe('projectRoles', () => {
   it('never reads a saved switch off the prototype', () => {
     const odd = role({ name: 'constructor', title: 'Constructor' })
     expect(summary([odd], {})).toEqual([{ name: 'constructor', on: false, locked: null }])
+  })
+})
+
+describe('a project role (#533)', () => {
+  const gameDev = role({
+    name: 'game-dev',
+    title: 'Game dev',
+    step: 'build',
+    source: 'project',
+    file: '.hecaton/roles/game-dev.md',
+    repo: 'godot',
+    skills: ['hecaton:implementing', 'game-dev']
+  })
+  const tester = role({
+    name: 'tester',
+    title: 'Tester',
+    step: 'review',
+    source: 'project',
+    file: '.hecaton/roles/tester.md',
+    repo: 'godot'
+  })
+
+  it('is on once it is in a repo of the project, and can be switched off', () => {
+    expect(roleOnByDefault(gameDev)).toBe(true)
+    expect(roleIsOn(gameDev, {})).toBe(true)
+    expect(roleIsOn(gameDev, { 'game-dev': false })).toBe(false)
+  })
+
+  it('is never locked, also at build: only the built-in role at build is', () => {
+    expect(projectRoles([worker, gameDev], {})).toMatchObject([
+      { name: 'worker', locked: ALWAYS_ON },
+      { name: 'game-dev', locked: null }
+    ])
+    expect(lockedRoles([worker, gameDev])).toEqual(new Map([['worker', ALWAYS_ON]]))
+  })
+
+  it('has a row that says where it comes from, after the built-in role at its step', () => {
+    expect(projectRoles([tester, researcher, reviewer, gameDev, worker], {})).toEqual([
+      expect.objectContaining({ name: 'worker', source: 'built-in', from: null }),
+      {
+        name: 'game-dev',
+        title: 'Game dev',
+        description: 'The game-dev',
+        source: 'project',
+        from: 'From godot: .hecaton/roles/game-dev.md',
+        on: true,
+        locked: null,
+        model: null,
+        effort: null,
+        skills: ['hecaton:implementing', 'game-dev']
+      },
+      expect.objectContaining({ name: 'reviewer', from: null }),
+      expect.objectContaining({ name: 'tester', from: 'From godot: .hecaton/roles/tester.md' }),
+      expect.objectContaining({ name: 'researcher', source: 'yours', from: null })
+    ])
+  })
+
+  it('is in the agent bar while it is on, with the letter of its title', () => {
+    expect(barRoles([worker, gameDev], {})).toEqual([
+      expect.objectContaining({ name: 'worker' }),
+      {
+        name: 'game-dev',
+        title: 'Game dev',
+        description: 'The game-dev',
+        emblem: { id: 'yours', letter: 'G', title: 'Game dev' }
+      }
+    ])
+    expect(barRoles([worker, gameDev], { 'game-dev': false }).map((bar) => bar.name)).toEqual([
+      'worker'
+    ])
+    expect(barStartRefusal(gameDev, 'game-dev', { 'game-dev': false })).toBe(
+      'The Game dev is switched off in this project.'
+    )
+    expect(barStartRefusal(gameDev, 'game-dev', {})).toBeNull()
+  })
+
+  it('is left alone by the one-time save of the switches before #326', () => {
+    expect(withSwitchesBefore326([worker, gameDev], {})).toEqual({ worker: true })
   })
 })
 

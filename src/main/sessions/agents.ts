@@ -175,10 +175,11 @@ export interface AgentProject {
 export interface RoleAgentsOptions {
   store: RoleAgentStore
   /**
-   * The library (#201): every valid role, built-in and yours. The bar starts
-   * the ones a project has on.
+   * The roles a project has (#201): every valid role in the library, built-in
+   * and yours, and the project's own project roles (#533). The bar starts the
+   * ones the project has on.
    */
-  roles(): { roles: LoadedRole[] }
+  roles(projectId: string): { roles: LoadedRole[] }
   briefFile(projectId: string, sessionName: string): string
   /**
    * The skills that ship with the app (decision 40): an agent started with
@@ -502,7 +503,7 @@ export class AgentService {
   view(projectId: string): AgentsView {
     const store = this.options.roleAgents?.store
     const severalRepos = (this.options.project(projectId)?.repos?.length ?? 0) > 1
-    const library = this.options.roleAgents?.roles().roles ?? []
+    const library = this.options.roleAgents?.roles(projectId).roles ?? []
     /** Where a role comes from, for its emblem (#200); undefined for one that is not loaded. */
     const sourceOf = (name: string) => library.find((role) => role.name === name)?.source
     /** The name a session gave itself (#532), else the one the app gives it. */
@@ -604,7 +605,7 @@ export class AgentService {
     }
     const trust = trustView(this.trust, projectId)
     const pairs = this.pairs(projectId).map((source) => {
-      const pair = this.teamView(source)
+      const pair = this.teamView(projectId, source)
       if (pair.status === 'done') {
         done.push({
           entry: { kind: 'pair', pairId: pair.pairId },
@@ -649,7 +650,7 @@ export class AgentService {
   ): Promise<ChatStart> {
     const project = this.requireProject(projectId)
     const library = this.options.roleAgents
-    const role = library?.roles().roles.find((candidate) => candidate.name === roleName)
+    const role = library?.roles(projectId).roles.find((candidate) => candidate.name === roleName)
     const refusal = barStartRefusal(role, roleName, project.settings?.rolesOn ?? {})
     if (!library || !role || refusal) {
       throw new RoleRefusedError(refusal ?? `There is no role "${roleName}" in the library.`)
@@ -1634,8 +1635,8 @@ export class AgentService {
    * A team as the agents pane shows it, from its source: also one that has
    * ended and is no longer listed. Its status file holds this (#210).
    */
-  teamView(source: PairAgentsSource): PairAgentsView {
-    const library = this.options.roleAgents?.roles().roles ?? []
+  teamView(projectId: string, source: PairAgentsSource): PairAgentsView {
+    const library = this.options.roleAgents?.roles(projectId).roles ?? []
     // The path's roles are built-in: the taskmaster, planner, worker, reviewer and
     // librarian; yours may join it with #222.
     return this.pairView(

@@ -5,7 +5,9 @@ import { agentEvent } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
 import { roleFile } from '../../../test/helpers/roles'
+import { parseProjectRoleFile } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
+import { variantRole } from '../roles/project-roles'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
@@ -975,7 +977,22 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     ]
   }
 
-  function barSetup(fileExists?: (path: string) => Promise<boolean>) {
+  /** A project role at build, a variant of the shipped worker (#533). */
+  function gameDev(): LoadedRole {
+    const parsed = parseProjectRoleFile(
+      '---\nname: game-dev\ntitle: Game dev\ndescription: Builds gameplay in Godot\nstep: build\nskills: [game-dev]\nmodel: sonnet\n---\n',
+      '.hecaton/roles/game-dev.md in web'
+    )
+    const worker = library().find((role) => role.name === 'worker')
+    if (!parsed.ok || !worker) throw new Error('expected a project role and the worker')
+    return variantRole(parsed.role, worker, { folder: 'web', file: '.hecaton/roles/game-dev.md' })
+  }
+
+  /** The agent service, with project `app` and its project roles, if any (#533). */
+  function barSetup(
+    fileExists?: (path: string) => Promise<boolean>,
+    projectRoles: readonly LoadedRole[] = []
+  ) {
     const folder = tempFolder('hecaton-bar-roles-')
     const store = new RoleAgentStore(join(folder.path, 'agents'))
     const project = {
@@ -992,7 +1009,9 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       project: (id) => (id === 'app' ? project : null),
       roleAgents: {
         store,
-        roles: () => ({ roles: library() }),
+        roles: (projectId) => ({
+          roles: [...library(), ...(projectId === 'app' ? projectRoles : [])]
+        }),
         briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
         skillsDir: SKILLS_DIR
       },
@@ -1090,6 +1109,53 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       await service.newRoleAgent('app', 'triage')
       expect(brief('hecaton-app-triage-1')).toBe(
         'You sort issues for App in /code/app: o/web at /code/app/web.\n'
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("starts a project role of the project on the brief built for its step, with the worker's skills and its own (#533)", async () => {
+    const { runner, folder, service, project, brief } = barSetup(undefined, [gameDev()])
+    try {
+      await service.selectProject('app')
+      // On once it is in a repo of the project.
+      await service.newRoleAgent('app', 'game-dev')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-1',
+        cwd: '/code/app',
+        skillsDir: SKILLS_DIR,
+        // Its role file's model, with nothing chosen under its icon.
+        model: 'sonnet'
+      })
+      expect(runner.started.at(-1)?.kickoff).toBeUndefined()
+      const text = brief('hecaton-app-game-dev-1')
+      expect(text).toContain('# You are the Game dev')
+      expect(text).toContain('Your role is the Game dev: Builds gameplay in Godot')
+      expect(text).toContain('with no issue')
+      // It changes files as the worker does.
+      expect(text).toContain('You may change files in the project')
+      expect(text).not.toContain('{{')
+      expect(text.endsWith(`\n\n${skillsParagraph(['hecaton:implementing', 'game-dev'])}\n`)).toBe(
+        true
+      )
+      // The letter of its title, as your own roles have.
+      expect(service.view('app').agents.map(({ label, emblem }) => ({ label, emblem }))).toEqual([
+        { label: 'Game dev', emblem: { id: 'yours', letter: 'G', title: 'Game dev' } }
+      ])
+
+      // The Model and Effort chosen under its icon.
+      await service.newRoleAgent('app', 'game-dev', { model: 'opus', effort: 'high' })
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-2',
+        model: 'opus',
+        effort: 'high'
+      })
+
+      project.settings.rolesOn['game-dev'] = false
+      await expect(service.newRoleAgent('app', 'game-dev')).rejects.toThrow(
+        'The Game dev is switched off in this project.'
       )
       service.stop()
     } finally {

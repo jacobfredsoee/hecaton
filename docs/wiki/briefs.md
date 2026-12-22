@@ -1,7 +1,7 @@
 ---
 title: Briefs
 summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, the Wiki and Skills paragraphs the app adds, and the naming part that ends it.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -78,15 +78,15 @@ from before #532, which has no key for its name file, gets none.
 agent bar ([[roles]]) has no issue, so it does not get its role's brief on
 an issue:
 
-- A role with a step gets a brief the app builds (`builtBarBrief`), filled in
-  like any other: its title and description; that there is no issue and no
-  path, so no pull request to open or review, nothing to report and no
-  hand-off, and that you talk to it directly; the project's name, base
-  folder and repos; and `## Changing files`. It says "Run no report
-  command, and wait for no line from the app: the one command of the app
-  you run is the one under "Your name", which names you."
-  (`startedFromBar`). Nothing of its role file's brief
-  is used, so a role file keeps one brief, the one for an issue.
+- A role with a step, a project role too (#533), gets a brief the app builds
+  (`builtBarBrief`), filled in like any other: its title and description;
+  that there is no issue and no path, so no pull request to open or review,
+  nothing to report and no hand-off, and that you talk to it directly; the
+  project's name, base folder and repos; and `## Changing files`. It says
+  "Run no report command, and wait for no line from the app: the one
+  command of the app you run is the one under "Your name", which names
+  you." (`startedFromBar`). Nothing of its role file's brief is used, so a
+  role file keeps one brief, the one for an issue.
 - A role with no step, which is every role of yours, starts on its own brief
   with the project's three values. One with `read-only-from-bar` gets
   `## Changing files` after it.

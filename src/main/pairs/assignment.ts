@@ -116,12 +116,24 @@ export function startsOn(
 const TEAM_STEPS: readonly Step[] = ['lead', 'build', 'review', 'after']
 
 /**
+ * Whether a role can take part in an issue's path: every role but a project
+ * role (#533), which joins none, even while it is on, until the role that
+ * leads an issue can pick one for a step (#222). So an issue's team, Clarify,
+ * a question librarian and a planning round take the built-in role at each
+ * step.
+ */
+function inPath(role: Pick<SwitchFacts, 'source'>): boolean {
+  return role.source !== 'project'
+}
+
+/**
  * The roles of a new team (#198), from the roles' facts and the project's
  * role switches, never from a role's name: every role at a step this team
  * runs that the project has on, the role that leads it first (#211), then
  * the role at build, then the roles at review, then the roles at after
  * (#217), each step by name. With the role at review switched off, and no
- * role at lead or after on, the role at build is the whole team.
+ * role at lead or after on, the role at build is the whole team. Never a
+ * project role (#533).
  */
 export function teamRoles<Role extends TeamCandidate>(
   roles: readonly Role[],
@@ -130,15 +142,16 @@ export function teamRoles<Role extends TeamCandidate>(
   const order = (role: Pick<RoleFacts, 'step'>): number =>
     role.step ? TEAM_STEPS.indexOf(role.step) : -1
   return roles
-    .filter((role) => order(role) !== -1 && roleIsOn(role, rolesOn))
+    .filter((role) => inPath(role) && order(role) !== -1 && roleIsOn(role, rolesOn))
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
 }
 
 /**
  * The role a question is asked of (#220): the role the project has on that
  * is read-only when started from the agent bar (`read-only-from-bar`, #214),
- * by its facts and never by its name. With several, the first by name, as
- * `clarifyRole` picks. Null when the project has none on.
+ * by its facts and never by its name, and never a project role (#533). With
+ * several, the first by name, as `clarifyRole` picks. Null when the project
+ * has none on.
  */
 export function questionRole<Role extends TeamCandidate & Pick<RoleFacts, 'readOnlyFromBar'>>(
   roles: readonly Role[],
@@ -146,16 +159,16 @@ export function questionRole<Role extends TeamCandidate & Pick<RoleFacts, 'readO
 ): Role | null {
   return (
     roles
-      .filter((role) => role.readOnlyFromBar && roleIsOn(role, rolesOn))
+      .filter((role) => inPath(role) && role.readOnlyFromBar && roleIsOn(role, rolesOn))
       .sort((a, b) => a.name.localeCompare(b.name))[0] ?? null
   )
 }
 
 /**
  * The role that clarifies an issue (#206): the role at the before step that
- * the project has on, by role facts and never by name. With several, the
- * first by name, as `teamRoles` orders a step's roles. Null when the project
- * has none on, so there is no Clarify.
+ * the project has on, by role facts and never by name, and never a project
+ * role (#533). With several, the first by name, as `teamRoles` orders a
+ * step's roles. Null when the project has none on, so there is no Clarify.
  */
 export function clarifyRole<Role extends TeamCandidate>(
   roles: readonly Role[],
@@ -163,7 +176,7 @@ export function clarifyRole<Role extends TeamCandidate>(
 ): Role | null {
   return (
     roles
-      .filter((role) => role.step === 'before' && roleIsOn(role, rolesOn))
+      .filter((role) => inPath(role) && role.step === 'before' && roleIsOn(role, rolesOn))
       .sort((a, b) => a.name.localeCompare(b.name))[0] ?? null
   )
 }
@@ -171,7 +184,8 @@ export function clarifyRole<Role extends TeamCandidate>(
 /**
  * The role the project has on at a step of an issue's path (#208), by role
  * facts and never by name: at before the role of `clarifyRole`, at the other
- * steps the first that `teamRoles` gives there. Null when it has none on.
+ * steps the first that `teamRoles` gives there, so never a project role
+ * (#533). Null when it has none on.
  */
 export function stepRole<Role extends TeamCandidate>(
   roles: readonly Role[],

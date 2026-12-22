@@ -1,7 +1,7 @@
 ---
 title: Icons and emblems
-summary: The emblems drawn in the app icon's style for Generalist, the five built-in roles and your own roles, the emblem button of the agent bar and its sizes, the large and small drawing of each emblem, and how the main process decides which emblem an agent has.
-updated: 2026-12-21
+summary: The emblems drawn in the app icon's style for Generalist, the five built-in roles, and your own roles and project roles, the emblem button of the agent bar and its sizes, the large and small drawing of each emblem, and how the main process decides which emblem an agent has.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -20,7 +20,7 @@ their picture:
 | Worker | A hammer, its handle cream and its head gold |
 | Reviewer | A magnifying glass, a cream ring on a gold handle |
 | Librarian | An open book |
-| Your own roles | One shared emblem: a plain cream shield with a gold rim, and on it the first letter of the role's title in the tile's purple |
+| Your own roles and project roles | One shared emblem: a plain cream shield with a gold rim, and on it the first letter of the role's title in the tile's purple. A project role has it until it gets an icon of its own (#534) |
 
 Each emblem has two drawings (#200): a large one for the agent bar and a
 small one in front of each agent's name in the agents pane, so you see at a
@@ -93,18 +93,19 @@ chat, a talk or an explainer Generalist's bubble. Its tooltip is the role's
 title, or "Generalist" for a chat, a talk or an explainer
 (`agentTypeEmblem`).
 
-**The letter of your own roles.** The first character of the role's title as
-you see it, in upper case: "Planner" gives P. An emoji or a letter with its
-accent stays whole, a digit is shown as it is, and a letter whose upper case
-is two letters, such as ß, stays as it is (`titleLetter`).
+**The letter of your own roles and project roles.** The first character of
+the role's title as you see it, in upper case: "Planner" gives P. An emoji
+or a letter with its accent stays whole, a digit is shown as it is, and a
+letter whose upper case is two letters, such as ß, stays as it is
+(`titleLetter`).
 
 **The main process decides** which emblem each agent has, and the letter:
 the pure `roleEmblem` takes a role's name, its title and whether it is built
 in, and gives the emblem, the letter if any, and the tooltip, the title. A
 built-in role is matched to its picture by its name. A role with no picture
-of its own, built in or yours, gets the shared emblem. The window draws what
-it is sent; only Generalist's emblem it takes from `AGENT_TYPES`, which it
-shares with the main process.
+of its own, built in, yours or a project role, gets the shared emblem. The
+window draws what it is sent; only Generalist's emblem it takes from
+`AGENT_TYPES`, which it shares with the main process.
 
 **The colours** are variables in `styles.css`, the same in both modes:
 `--emblem-tile-top` and `--emblem-tile-bottom` for the tile, `--emblem-cream`,
@@ -146,7 +147,8 @@ window's mode ([[colours-and-themes]]).
   drawing has, not where its purple is drawn.
 - A team's agent gets its emblem's tooltip and letter from its role's name
   with a capital first letter (`pairView`), not from the title. The two are
-  the same for every built-in role, and your own roles are not in teams.
+  the same for every built-in role, and your own roles and project roles are
+  not in teams, until #222.
 - Changing `--bar-icon-size` moves every pane, which start under the agent
   bar ([[window]]).
 - The busy ring turns with `@keyframes activity-turn`, named for the ring

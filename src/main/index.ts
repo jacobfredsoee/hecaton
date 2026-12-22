@@ -26,7 +26,8 @@ import { AutoQueue } from './pairs/auto-queue'
 import { TeamStatusWriter } from './pairs/team-status'
 import { clarifyRole } from './pairs/assignment'
 import { queueListing } from './pairs/decide'
-import { RoleLibrary } from './roles/loader'
+import { RoleLibrary, type RoleSource } from './roles/loader'
+import { ProjectRoleLibrary } from './roles/project-roles'
 import type { Step } from './roles/format'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
 import { IssueListService, type IssueGroups } from './forge/issue-list'
@@ -169,14 +170,15 @@ void app.whenReady().then(async () => {
   // to the app archive, as real files, like the roles.
   const skillsDir = unpacked(join(app.getAppPath(), 'resources', 'skills'))
 
+  // A role file added or removed changes every project's agent bar (#201).
+  const rolesChanged = (): void => {
+    registry.projects?.notify()
+    const selected = registry.projects?.state().selectedProjectId
+    if (selected) onRolesChanged.agents?.notify(selected)
+  }
   // Roles: the built-in ones ship with the app; yours live in its data folder.
   const roleLibrary = new RoleLibrary({
-    onChange: () => {
-      // A role file added or removed changes every project's agent bar (#201).
-      registry.projects?.notify()
-      const selected = registry.projects?.state().selectedProjectId
-      if (selected) onRolesChanged.agents?.notify(selected)
-    },
+    onChange: rolesChanged,
     // Packaged, the roles are unpacked next to the app archive, as real files.
     builtInDir: unpacked(join(app.getAppPath(), 'resources', 'roles')),
     userDir: paths.rolesDir,
@@ -184,6 +186,16 @@ void app.whenReady().then(async () => {
   })
   await ensurePrivateDir(paths.rolesDir)
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
+  // Each project's own roles, from its repos (#533), read as your roles
+  // folder is. The projects are handed to it once they are loaded.
+  const projectRoleLibrary = new ProjectRoleLibrary({
+    library: () => roleLibrary.roles,
+    skillsDir,
+    onChange: rolesChanged
+  })
+  app.on('will-quit', () => projectRoleLibrary.stop())
+  /** The roles a project has: the library's, then its own project roles (#533). */
+  const rolesOf = (projectId: string) => projectRoleLibrary.rolesOf(projectId)
   const roleAgentStore = new RoleAgentStore(paths.agentsDir)
 
   // The report command agents run: plain node in development, the app's own
@@ -359,8 +371,8 @@ void app.whenReady().then(async () => {
     terminals,
     roleAgents: {
       store: roleAgentStore,
-      // The whole library: the agent bar starts any role a project has on (#201).
-      roles: () => ({ roles: roleLibrary.roles.roles }),
+      // The roles the project has: the agent bar starts any it has on (#201, #533).
+      roles: (projectId) => ({ roles: rolesOf(projectId).roles }),
       briefFile: (projectId, name) => paths.agentBriefFile(projectId, name),
       skillsDir
     },
@@ -431,7 +443,7 @@ void app.whenReady().then(async () => {
           source: () => {
             const source = agentsSourceOf(projectId, pair)
             return {
-              view: agentService.teamView(source),
+              view: agentService.teamView(projectId, source),
               steps: Object.fromEntries(source.agents.map((agent) => [agent.id, agent.step]))
             }
           }
@@ -526,8 +538,8 @@ void app.whenReady().then(async () => {
   /** Each project's "Teams at once", so a raised cap starts queued pairs at once (#100). */
   const caps = new Map<string, number>()
   const store = new ProjectStore(userDataPaths().projectsFile, {
-    // Every role a project has on is in its agent bar (#201).
-    barRoles: (settings) => barRoles(roleLibrary.roles.roles, settings.rolesOn),
+    // Every role a project has on is in its agent bar (#201), its project roles too (#533).
+    barRoles: (project) => barRoles(rolesOf(project.id).roles, project.settings.rolesOn),
     // The projects added before #326 keep the role switches they had.
     roles: () => roleLibrary.roles.roles,
     onChange: (state) => {
@@ -556,11 +568,14 @@ void app.whenReady().then(async () => {
         })
       }
       void agentService.selectProject(state.selectedProjectId)
+      // A project added, removed or rescanned has its repos' roles read (#533).
+      projectRoleLibrary.watch(state.projects)
     },
     log: (message) => console.warn(message)
   })
   registry.projects = store
   await store.load().catch((error: unknown) => console.error('Loading projects failed:', error))
+  projectRoleLibrary.watch(store.state().projects)
   // Every project's role agents, so their permission prompts reach notifications too.
   await Promise.all(
     store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
@@ -616,14 +631,17 @@ void app.whenReady().then(async () => {
       layout,
       keepAwake,
       appearance,
-      roleLibrary: () => {
-        const { roles, invalid } = roleLibrary.roles
+      roleLibrary: (projectId) => {
+        const { roles, invalid } = rolesOf(projectId)
+        const from = (source: RoleSource) =>
+          invalid
+            .filter((role) => role.source === source)
+            .map(({ file, reason }) => ({ file, reason }))
         return {
           roles,
           // A built-in role that fails to load is the app's own bug, not yours to fix.
-          invalid: invalid
-            .filter((role) => role.source === 'yours')
-            .map(({ file, reason }) => ({ file, reason }))
+          invalid: from('yours'),
+          invalidProjectRoles: from('project')
         }
       },
       openRolesFolder: async () => {
