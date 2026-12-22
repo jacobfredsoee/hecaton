@@ -27,7 +27,7 @@ import type { TeamEvent } from '../events/log'
 import { newToken } from '../events/tokens'
 import { ensurePrivateDir, fileExists, writePrivateFile } from '../platform/files'
 import { describePair, UNLISTED_GRACE_MS } from '../pairs/describe'
-import { repoPart } from '../pairs/naming'
+import { escapeRegExp, repoPart } from '../pairs/naming'
 import { STEPS, type Step } from '../roles/format'
 import type { LoadedRole } from '../roles/loader'
 import { barStartRefusal } from '../projects/roles'
@@ -128,7 +128,7 @@ export function whenToRestart(
 
 /** The chat number of a session of this project, or null if it is not one of its chats. */
 export function chatNumber(projectId: string, name: string): number | null {
-  const match = new RegExp(`^hecaton-${escape(projectId)}-chat-(\\d+)$`).exec(name)
+  const match = new RegExp(`^hecaton-${escapeRegExp(projectId)}-chat-(\\d+)$`).exec(name)
   return match ? Number(match[1]) : null
 }
 
@@ -140,7 +140,9 @@ export function chatNumber(projectId: string, name: string): number | null {
  * `hecaton-<project>-chat-<n>`, a reserved name, so neither is one.
  */
 export function roleAgentNumber(projectId: string, role: string, name: string): number | null {
-  const match = new RegExp(`^hecaton-${escape(projectId)}-${escape(role)}-(\\d+)$`).exec(name)
+  const match = new RegExp(
+    `^hecaton-${escapeRegExp(projectId)}-${escapeRegExp(role)}-(\\d+)$`
+  ).exec(name)
   return match ? Number(match[1]) : null
 }
 
@@ -1745,10 +1747,6 @@ function runningMerge(pair: PairAgentsSource): PairAgentsView['merge'] {
 /** A model and effort as an error message names them: "opus, high effort". */
 function describeChoice({ model, effort }: ModelAndEffort): string {
   return `${model ?? 'your default model'}, ${effort ? `${effort} effort` : 'your default effort'}`
-}
-
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function delay(ms: number): Promise<void> {

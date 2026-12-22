@@ -42,6 +42,11 @@ export function agentId(role: string, index: number): string {
   return `${role}-${index}`
 }
 
+/** Text as a regular expression matches it literally, such as a project id in a session name's pattern. */
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function repoSlug(repo: string): string {
   return slugify(repo, 40) || 'repo'
 }
