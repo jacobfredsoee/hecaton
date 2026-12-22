@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { chatBrief, ChatNameWatcher, parseChatNameFile, readChatNames } from './chat-names'
+import {
+  chatBrief,
+  ChatNameWatcher,
+  namingPart,
+  parseChatNameFile,
+  readChatNames
+} from './chat-names'
 
 const KEY_A = '0123456789abcdef0123456789abcdef'
 const KEY_B = 'fedcba9876543210fedcba9876543210'
@@ -24,6 +30,34 @@ describe('chatBrief (#144)', () => {
     expect(brief).toContain('Do not mention the name or the command unless you are asked')
     // App text has no em-dashes.
     expect(brief).not.toContain('—')
+  })
+})
+
+describe('namingPart (#532)', () => {
+  const COMMAND = "node /app/out/cli/chat-name.cjs --file '/data/chat-names/k.json'"
+
+  it("is the chat's brief in substance, said of the work, not of a chat", () => {
+    const part = namingPart(COMMAND)
+    expect(part.startsWith('## Your name\n\n')).toBe(true)
+    expect(part).toContain(`${COMMAND} "<name>"`)
+    expect(part).toContain('As soon as you know what your work here is about')
+    expect(part).toContain('Run it again only when your work moves to a clearly different subject.')
+    expect(part).toContain('Do not mention the name or the command unless you are asked')
+    expect(part).not.toContain('You are a chat')
+    expect(part).not.toContain('issue')
+    expect(part).not.toContain('—')
+  })
+
+  it("tells an agent of a team to name its own part, not the issue its team's heading shows", () => {
+    const part = namingPart(COMMAND, { team: true })
+    expect(part).toContain(`${COMMAND} "<name>"`)
+    expect(part).toContain('As soon as you know what your own part of the work is about')
+    expect(part).toContain(
+      "Name your own part, not the issue: the team's heading shows the issue's title already."
+    )
+    expect(part).toContain('Do not mention the name or the command unless you are asked')
+    expect(part).not.toContain('You are a chat')
+    expect(part).not.toContain('—')
   })
 })
 

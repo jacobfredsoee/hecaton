@@ -65,45 +65,56 @@ describe('noteText (#396)', () => {
   })
 })
 
-describe('agentLine (#174)', () => {
+describe('agentLine (#174, #532)', () => {
   const agent = (
-    agentType: 'general' | null,
+    what: string,
     modelLine: string | null,
     pendingChange: AgentView['pendingChange'] = null
-  ): Pick<AgentView, 'agentType' | 'modelLine' | 'asked' | 'pendingChange'> => ({
-    agentType,
+  ): Pick<AgentView, 'what' | 'modelLine' | 'asked' | 'pendingChange'> => ({
+    what,
     modelLine,
     asked: { model: 'opus', effort: 'xhigh' },
     pendingChange
   })
 
   it("starts a chat's line with its type, then its model line", () => {
-    expect(agentLine(agent('general', 'Opus 5.5, xhigh effort'))).toBe(
+    expect(agentLine(agent('Generalist', 'Opus 5.5, xhigh effort'))).toBe(
       'Generalist · Opus 5.5, xhigh effort'
     )
-    expect(agentLine(agent('general', 'opus, xhigh effort, not confirmed yet'))).toBe(
+    expect(agentLine(agent('Generalist', 'opus, xhigh effort, not confirmed yet'))).toBe(
       'Generalist · opus, xhigh effort, not confirmed yet'
     )
   })
 
-  it('is the type alone when nothing is known of the model', () => {
-    expect(agentLine(agent('general', null))).toBe('Generalist')
+  it("starts every other agent's line with the name the app gives it", () => {
+    // An agent from the bar, of a team, a talk and an explainer.
+    expect(agentLine(agent('Reviewer 2', 'Opus 5.5, xhigh effort'))).toBe(
+      'Reviewer 2 · Opus 5.5, xhigh effort'
+    )
+    expect(agentLine(agent('Worker', 'Opus 5.5, xhigh effort'))).toBe(
+      'Worker · Opus 5.5, xhigh effort'
+    )
+    expect(agentLine(agent('Talk #12', 'Opus 5.5, xhigh effort'))).toBe(
+      'Talk #12 · Opus 5.5, xhigh effort'
+    )
+    expect(agentLine(agent('Explain #12', 'Opus 5.5, xhigh effort'))).toBe(
+      'Explain #12 · Opus 5.5, xhigh effort'
+    )
   })
 
-  it('has no type for an agent of your own roles or of a pair', () => {
-    expect(agentLine(agent(null, 'Opus 5.5, xhigh effort'))).toBe('Opus 5.5, xhigh effort')
-    expect(agentLine(agent(null, null))).toBeNull()
+  it('is what it is alone when nothing is known of the model', () => {
+    expect(agentLine(agent('Generalist', null))).toBe('Generalist')
+    expect(agentLine(agent('Worker', null))).toBe('Worker')
   })
 
   it('ends with a change waiting for the agent to be idle', () => {
     const sonnet = { model: 'sonnet', effort: 'xhigh' } as const
-    expect(agentLine(agent('general', 'Opus 5.5, xhigh effort', sonnet))).toBe(
+    expect(agentLine(agent('Generalist', 'Opus 5.5, xhigh effort', sonnet))).toBe(
       'Generalist · Opus 5.5, xhigh effort. Restarts on sonnet when idle'
     )
-    expect(agentLine(agent('general', null, sonnet))).toBe(
-      'Generalist. Restarts on sonnet when idle'
+    expect(agentLine(agent('Reviewer 2', null, sonnet))).toBe(
+      'Reviewer 2. Restarts on sonnet when idle'
     )
-    expect(agentLine(agent(null, null, sonnet))).toBe('Restarts on sonnet when idle')
   })
 })
 

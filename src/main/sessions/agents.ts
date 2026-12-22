@@ -6,7 +6,7 @@
 
 import { access, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { agentTypeEmblem, type AgentTypeId } from '../../shared/agent-types'
+import { AGENT_TYPES, agentTypeEmblem } from '../../shared/agent-types'
 import {
   capitalized,
   type AgentBadge,
@@ -36,7 +36,7 @@ import { writeBrief } from '../roles/builtin'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
 import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths } from '../roles/wiki'
-import { chatBrief } from './chat-names'
+import { chatBrief, namingPart } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
 import type { TerminalManager } from './terminals'
 import { doneOrder, sameStopTimes, stopTimes, type DoneCandidate } from './done'
@@ -148,6 +148,9 @@ export function roleAgentNumber(projectId: string, role: string, name: string): 
 
 const RESUME_GRACE_MS = 30_000
 
+/** What a chat is, in front of its model line (#174): the agent bar's Generalist. */
+const GENERALIST = AGENT_TYPES[0].name
+
 export interface AgentProject {
   id: string
   baseFolder: string
@@ -186,16 +189,17 @@ export interface RoleAgentsOptions {
 }
 
 /**
- * How a new chat names itself (#144): its brief gives it the chat-name
- * command, which writes the name to the chat's own name file.
+ * How a new chat, agent from the agent bar, talk or explainer names itself
+ * (#144, #532): its brief gives it the chat-name command, which writes the
+ * name to the session's own name file.
  */
 export interface ChatNamingOptions {
-  /** The name file of the chat with this key. */
+  /** The name file of the session with this key. */
   file(key: string): string
-  /** The chat-name command line for a chat's brief, without the name. */
+  /** The chat-name command line for a session's brief, without the name. */
   commandLine(file: string): string
   /**
-   * The tool rule that lets a chat run it with no permission prompt (see
+   * The tool rule that lets a session run it with no permission prompt (see
    * docs/wiki/claude-code-permissions.md).
    */
   allowRule: string
@@ -239,6 +243,8 @@ export interface PairAgentsSource {
     model: string | null
     /** The effort it was started at; null for your default (#103). */
     effort: Effort | null
+    /** The name it gave itself (#532). Left out until it has one. */
+    ownName?: string
   }[]
   createdAt: number
   /** When it ended, as its record says: for a done pair, when it merged. Null or left out when not known. */
@@ -285,8 +291,10 @@ export interface AgentServiceOptions {
   typing?: Partial<TypingTimes>
   roleAgents?: RoleAgentsOptions
   /**
-   * How new chats name themselves (#144). Needs `roleAgents`, whose store
-   * keeps the names. Without it, chats start with no brief.
+   * How new chats, agents from the bar, talks and explainers name
+   * themselves (#144, #532). Needs `roleAgents`, whose store keeps the
+   * names. Without it, none names itself, and chats, talks and explainers
+   * start with no brief.
    */
   chatNaming?: ChatNamingOptions
   /** The model a session is really running, by its full session id, from its status line (#39). */
@@ -497,13 +505,18 @@ export class AgentService {
     const library = this.options.roleAgents?.roles().roles ?? []
     /** Where a role comes from, for its emblem (#200); undefined for one that is not loaded. */
     const sourceOf = (name: string) => library.find((role) => role.name === name)?.source
+    /** The name a session gave itself (#532), else the one the app gives it. */
+    const named = (session: SessionInfo, what: string) => ({
+      label: store?.ownName(projectId, session.id) ?? what,
+      what
+    })
     // Sorted by session, never by the name you gave a chat, so a renamed chat keeps its place.
     const listed: {
       session: SessionInfo
       label: string
+      what: string
       asked: ModelAndEffort
       canRename: boolean
-      agentType: AgentTypeId | null
       emblem: AgentEmblem
       talkAbout?: IssueKey
     }[] = [
@@ -513,21 +526,20 @@ export class AgentService {
         // else the number in its session's name.
         label:
           store?.chatName(projectId, session.id) ??
-          store?.chatOwnName(projectId, session.id) ??
+          store?.ownName(projectId, session.id) ??
           `Chat ${chatNumber(projectId, session.name) ?? 0}`,
+        // Every chat is a Generalist, also one started before the agent bar (#174).
+        what: GENERALIST,
         asked: store?.chatChoice(projectId, session.id) ?? { model: null, effort: null },
         canRename: true,
-        // Every chat is a Generalist, also one started before the agent bar (#174).
-        agentType: 'general' as const,
         emblem: agentTypeEmblem('general')
       })),
       ...this.roleAgentSessions(projectId).map(({ record, session }) => ({
         session,
-        label: record.n > 1 ? `${record.title} ${record.n}` : record.title,
+        // Its role's title and number say what it is (#174, #532).
+        ...named(session, record.n > 1 ? `${record.title} ${record.n}` : record.title),
         asked: { model: record.model, effort: record.effort },
         canRename: false,
-        // Its name is its role already (#174).
-        agentType: null,
         // A role whose file is gone was one of yours: built-in roles do not go (decision 43).
         emblem: roleEmblem({
           name: record.role,
@@ -537,21 +549,20 @@ export class AgentService {
       })),
       ...this.talkSessions(projectId).map(({ record, session }) => ({
         session,
-        label: talkLabel(record.issueKey, severalRepos),
+        // The issue it is about says what it is (#532).
+        ...named(session, talkLabel(record.issueKey, severalRepos)),
         asked: { model: record.model, effort: record.effort },
         canRename: false,
         // A talk is a chat about an issue, so a Generalist too (#174).
-        agentType: 'general' as const,
         emblem: agentTypeEmblem('general'),
         talkAbout: record.issueKey
       })),
       ...this.explainerSessions(projectId).map(({ record, session }) => ({
         session,
-        label: explainLabel(record.issueKey, severalRepos),
+        ...named(session, explainLabel(record.issueKey, severalRepos)),
         asked: { model: record.model, effort: record.effort },
         canRename: false,
         // An explainer is a chat about a team, so a Generalist too (#305).
-        agentType: 'general' as const,
         emblem: agentTypeEmblem('general')
       }))
     ].sort((a, b) => a.session.name.localeCompare(b.session.name, undefined, { numeric: true }))
@@ -559,7 +570,7 @@ export class AgentService {
     const stoppedAgents: AgentView[] = []
     const stops = store?.stopTimes(projectId)
     const done: DoneCandidate[] = []
-    for (const { session, label, asked, canRename, agentType, emblem, talkAbout } of listed) {
+    for (const { session, label, what, asked, canRename, emblem, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
       if (!group) continue
@@ -584,7 +595,7 @@ export class AgentService {
         stopped: stopped && !restarting,
         // Only an agent of a running team is restarted from its row (docs/wiki/stuck.md).
         canRestart: false,
-        agentType,
+        what,
         emblem,
         ...this.modelView(session, asked),
         canChangeModel: true,
@@ -677,6 +688,9 @@ export class AgentService {
           }),
           this.options.fileExists ?? fileExists
         )
+        // It names itself from what it is about, like a chat (#532).
+        const key = this.newKey()
+        const naming = await this.naming(key)
         const brief = barBrief(
           role,
           {
@@ -685,7 +699,12 @@ export class AgentService {
             repos: repos.length > 0 ? repos.join('; ') : 'none'
           },
           // Its own skills, then the project's more skills for it (#196).
-          { files: barFiles(role), skills: chooseSkills(role, project.settings), wiki }
+          {
+            files: barFiles(role),
+            skills: chooseSkills(role, project.settings),
+            wiki,
+            ...(naming ? { naming: naming.command } : {})
+          }
         )
         const briefFile = library.briefFile(projectId, name)
         await writeBrief(briefFile, brief)
@@ -703,7 +722,8 @@ export class AgentService {
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
-          ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort })
+          ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort }),
+          ...(naming ? { allowedTools: naming.allowedTools } : {})
         })
         await library.store.add(projectId, {
           sessionId,
@@ -713,7 +733,8 @@ export class AgentService {
           n,
           startedAt: this.now(),
           model,
-          effort
+          effort,
+          ...(naming ? { key } : {})
         })
         return sessionId
       }
@@ -752,8 +773,8 @@ export class AgentService {
       },
       promptForTrust,
       async () => {
-        const key = (this.options.chatNaming?.newKey ?? newToken)()
-        const brief = await this.writeChatBrief(projectId, name, key)
+        const key = this.newKey()
+        const brief = await this.writeNamingBrief(projectId, name, key, chatBrief)
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
@@ -773,25 +794,45 @@ export class AgentService {
     )
   }
 
+  /** A new key for the file a session names itself in (#144, #532). */
+  private newKey(): string {
+    return (this.options.chatNaming?.newKey ?? newToken)()
+  }
+
   /**
-   * Writes a chat's brief (#144): the command that names the chat, in its own
-   * name file, whose folder it makes, since the command never does. Returns
-   * what to start the chat with, or null when chats do not name themselves.
+   * How a session names itself (#144, #532): the chat-name command line for
+   * its own name file, with this key, whose folder it makes, since the command
+   * never does, and the tools it runs with no permission prompt, so naming
+   * never stops on one (see docs/wiki/claude-code-permissions.md). Null when
+   * sessions do not name themselves, or for one started before, with no key.
    */
-  private async writeChatBrief(
-    projectId: string,
-    sessionName: string,
-    key: string
-  ): Promise<{ briefFile: string; allowedTools: string[] } | null> {
+  private async naming(
+    key: string | null
+  ): Promise<{ command: string; allowedTools: string[] } | null> {
     const naming = this.options.chatNaming
-    const library = this.options.roleAgents
-    if (!naming || !library) return null
+    if (!naming || !this.options.roleAgents || key === null) return null
     const file = naming.file(key)
     await ensurePrivateDir(dirname(file))
+    return { command: naming.commandLine(file), allowedTools: [naming.allowRule] }
+  }
+
+  /**
+   * Writes the brief of a chat, a talk or an explainer (#144, #532), which is
+   * only how it names itself: `brief` builds it from the command line. Returns
+   * what to start the session with, or null when it does not name itself.
+   */
+  private async writeNamingBrief(
+    projectId: string,
+    sessionName: string,
+    key: string | null,
+    brief: (command: string) => string
+  ): Promise<{ briefFile: string; allowedTools: string[] } | null> {
+    const naming = await this.naming(key)
+    const library = this.options.roleAgents
+    if (!naming || !library) return null
     const briefFile = library.briefFile(projectId, sessionName)
-    await writeBrief(briefFile, chatBrief(naming.commandLine(file)))
-    // Naming never stops on a permission prompt (see docs/wiki/claude-code-permissions.md).
-    return { briefFile, allowedTools: [naming.allowRule] }
+    await writeBrief(briefFile, brief(naming.command))
+    return { briefFile, allowedTools: naming.allowedTools }
   }
 
   /**
@@ -881,10 +922,14 @@ export class AgentService {
       },
       promptForTrust,
       async () => {
+        // It names itself from what it is about, like a chat (#532).
+        const key = this.newKey()
+        const brief = await this.writeNamingBrief(projectId, name, key, namingPart)
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
-          kickoff: talkPrompt(issue)
+          kickoff: talkPrompt(issue),
+          ...(brief ?? {})
         })
         await store.addTalk(projectId, {
           sessionId,
@@ -892,7 +937,8 @@ export class AgentService {
           issueKey: issue,
           startedAt: this.now(),
           model: null,
-          effort: null
+          effort: null,
+          ...(brief ? { key } : {})
         })
         return sessionId
       }
@@ -981,6 +1027,9 @@ export class AgentService {
       },
       promptForTrust,
       async () => {
+        // It names itself from what it is about, like a chat (#532).
+        const key = this.newKey()
+        const brief = await this.writeNamingBrief(projectId, name, key, namingPart)
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
@@ -988,8 +1037,12 @@ export class AgentService {
             status: files.statusFile(projectId, pairId),
             output: files.outputDir(projectId, pairId)
           }),
+          ...(brief ?? {}),
           // Its status, timeline and the agents' output, with no permission prompt.
-          allowedTools: [folderReadRule(files.teamDir(projectId, pairId))]
+          allowedTools: [
+            folderReadRule(files.teamDir(projectId, pairId)),
+            ...(brief?.allowedTools ?? [])
+          ]
         })
         await store.addExplainer(projectId, {
           sessionId,
@@ -998,7 +1051,8 @@ export class AgentService {
           issueKey: issue,
           startedAt: this.now(),
           model: null,
-          effort: null
+          effort: null,
+          ...(brief ? { key } : {})
         })
         return sessionId
       }
@@ -1088,10 +1142,10 @@ export class AgentService {
     this.requireChat(projectId, sessionId)
     await this.options.runner.remove(sessionId)
     const store = this.options.roleAgents?.store
-    const key = store?.chatKey(projectId, sessionId) ?? null
+    const key = store?.nameKey(projectId, sessionId) ?? null
     await store?.remove(projectId, sessionId)
-    // The name a chat gave itself is forgotten with it (#144). A file left
-    // behind names no chat, since no record has its key any more.
+    // The name it gave itself is forgotten with it (#144, #532). A file left
+    // behind names nothing, since no record has its key any more.
     if (key && this.options.chatNaming) {
       await rm(this.options.chatNaming.file(key), { force: true }).catch(() => {})
     }
@@ -1099,21 +1153,23 @@ export class AgentService {
   }
 
   /**
-   * The names chats gave themselves (#144), by the key of each chat's name
-   * file, as last read. A chat whose name is new keeps it, and its project's
-   * agents are sent again. An empty name is ignored, and a name you gave a
-   * chat is never changed: it is kept apart, and wins.
+   * The names chats, agents from the bar, talks and explainers gave
+   * themselves (#144, #532), by the key of each one's name file, as last
+   * read. One whose name is new keeps it, and its project's agents are sent
+   * again. An empty name is ignored, and a name you gave a chat is never
+   * changed: it is kept apart, and wins. The agents of a team keep theirs in
+   * the team's record (`PairService.namesRead`).
    */
-  async chatNamesRead(names: ReadonlyMap<string, string>): Promise<void> {
+  async namesRead(names: ReadonlyMap<string, string>): Promise<void> {
     const store = this.options.roleAgents?.store
     if (!store) return
     const changed = new Set<string>()
     for (const [key, name] of names) {
-      const chat = store.chatWithKey(key)
-      if (!chat) continue
-      const before = store.chatOwnName(chat.projectId, chat.sessionId)
-      const kept = await store.setChatOwnName(chat.projectId, chat.sessionId, name)
-      if (kept !== before) changed.add(chat.projectId)
+      const named = store.withKey(key)
+      if (!named) continue
+      const before = store.ownName(named.projectId, named.sessionId)
+      const kept = await store.setOwnName(named.projectId, named.sessionId, name)
+      if (kept !== before) changed.add(named.projectId)
     }
     for (const projectId of changed) this.emit(projectId)
   }
@@ -1262,27 +1318,36 @@ export class AgentService {
     const explainer = this.explainerSessions(projectId).find(
       (candidate) => candidate.session.id === session.id
     )?.record
-    // A brief is not part of the conversation, so it is given again: a role
-    // agent's, and a chat's, which lets it go on naming itself (#144). A chat
-    // started before that has no key and gets none.
-    const chatKey =
-      !record && !talk && !explainer
-        ? (library?.store.chatKey(projectId, session.id) ?? null)
-        : null
+    // A brief is not part of the conversation, so it is given again, with the
+    // same key, which lets it go on naming itself (#144, #532). One started
+    // before that has no key and gets no naming part.
+    const key = library?.store.nameKey(projectId, session.id) ?? null
     let brief: Pick<StartOptions, 'briefFile' | 'skillsDir' | 'allowedTools'> | null = null
     if (record && library) {
       const briefFile = library.briefFile(projectId, session.name)
       await access(briefFile)
+      // Its naming part is in the brief written at its start.
+      const naming = await this.naming(key)
       // With the app's skills again: --resume does not keep them (see
       // docs/wiki/claude-code-plugins.md).
-      brief = roleStartOptions({ briefFile, skillsDir: library.skillsDir })
-    } else if (chatKey) {
-      brief = await this.writeChatBrief(projectId, session.name, chatKey)
+      brief = {
+        ...roleStartOptions({ briefFile, skillsDir: library.skillsDir }),
+        ...(naming ? { allowedTools: naming.allowedTools } : {})
+      }
+    } else if (talk) {
+      brief = await this.writeNamingBrief(projectId, session.name, key, namingPart)
     } else if (explainer && this.options.explain) {
+      const named = await this.writeNamingBrief(projectId, session.name, key, namingPart)
       // Its Read rule again (#305): --resume keeps the conversation, not the rules.
       brief = {
-        allowedTools: [folderReadRule(this.options.explain.teamDir(projectId, explainer.pairId))]
+        ...(named ?? {}),
+        allowedTools: [
+          folderReadRule(this.options.explain.teamDir(projectId, explainer.pairId)),
+          ...(named?.allowedTools ?? [])
+        ]
       }
+    } else if (!explainer) {
+      brief = await this.writeNamingBrief(projectId, session.name, key, chatBrief)
     }
     if (session.status !== null) await this.options.runner.stop(session.id)
     const restarted = await this.options.runner.start({
@@ -1535,7 +1600,8 @@ export class AgentService {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
-        const label = capitalized(agent.role)
+        // Its role says what it is (#174), and the name it gave itself wins (#532).
+        const what = capitalized(agent.role)
         const badge = described?.label ?? 'starting'
         const stopped = session?.status === null
         return [
@@ -1544,12 +1610,11 @@ export class AgentService {
             agentId: agent.id,
             step: agent.step,
             name: session?.name ?? agent.id,
-            label,
+            label: agent.ownName ?? what,
+            what,
             canRename: false,
             badge,
-            // Its name is its role already (#174).
-            agentType: null,
-            emblem: roleEmblem({ name: agent.role, title: label, builtIn: builtIn(agent.role) }),
+            emblem: roleEmblem({ name: agent.role, title: what, builtIn: builtIn(agent.role) }),
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped,
             // What `restartAgent` offers: a stopped or gone session of a running team.

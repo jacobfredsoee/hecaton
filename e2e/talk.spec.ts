@@ -56,8 +56,9 @@ test('starts a talk about the issue with its key, and opens the same talk on the
     await view.getByRole('button', { name: 'Talk about it' }).dblclick()
     const talk = pane.getByRole('button', { name: /^Talk #3/ })
     await expect(talk).toHaveAttribute('data-selected', 'true')
-    // A Generalist, like a chat (#174), on your default model, so its type alone.
-    await expect(pane.getByLabel('Type and model of Talk #3')).toHaveText('Generalist')
+    // Until it names itself (#532), its second line says what it is, on your
+    // default model, so that alone.
+    await expect(pane.getByLabel('Type and model of Talk #3')).toHaveText('Talk #3')
     await expect(issueView(page)).toHaveCount(0)
     await expect(terminalText(page)).toContainText('Attached to hecaton-')
     expect(scenario.starts()).toHaveLength(1)

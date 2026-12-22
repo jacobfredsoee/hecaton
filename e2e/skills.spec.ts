@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { flagValue } from '../test/helpers/fakes'
 import { launchApp } from './launch'
-import { addProject, agentsPane, item, newChat, setup, teamBlock } from './pair-setup'
+import { addProject, agentsPane, beforeNaming, item, newChat, setup, teamBlock } from './pair-setup'
 
 /** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
 const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
@@ -35,9 +35,10 @@ test("starts a pair's agent with the app's skills, a chat without, and gives the
     expect(first?.indexOf('--plugin-dir')).toBeLessThan(
       first?.indexOf('Start on issue fredsoe-io/app#3. Your brief has the steps.') ?? -1
     )
-    // #203: the worker's brief ends by naming its skill, which is in that folder.
+    // #203: the worker's brief ends by naming its skill, which is in that
+    // folder, before the naming part the app adds (#532).
     expect(existsSync(join(SKILLS, 'implementing', 'SKILL.md'))).toBe(true)
-    expect(scenario.briefs()['hecaton-work-3-worker']?.trimEnd()).toMatch(
+    expect(beforeNaming(scenario.briefs()['hecaton-work-3-worker'] ?? '')).toMatch(
       /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:implementing`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
     )
 

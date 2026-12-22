@@ -545,7 +545,10 @@ test('the taskmaster picks the model and effort of the worker left at Default, a
 
     // Its row says what it runs on, and the timeline what was chosen and by whom.
     const team = teamBlock(page, 3)
-    await expect(team.getByLabel('Model of Worker')).toContainText('sonnet, high effort', SLOW)
+    await expect(team.getByLabel('Type and model of Worker')).toContainText(
+      'sonnet, high effort',
+      SLOW
+    )
     await team.getByRole('button', { name: /^Taskmaster/ }).click()
     const timeline = teamStrip(page).getByRole('list', { name: 'Timeline' })
     await expect(timeline).toContainText(

@@ -9,12 +9,14 @@
 // slot and no branch.
 
 import { z } from 'zod'
+import { chatName } from '../../shared/agents'
 import { EFFORT_LEVELS } from '../../shared/effort'
 import type { PairView } from '../../shared/pairs'
 import type { Repo } from '../../shared/projects'
 import { newToken } from '../events/tokens'
 import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import type { Step } from '../roles/format'
+import { CHAT_KEY } from '../sessions/chat-names'
 import { agentId, pairSessionName, repoPart } from './naming'
 
 const agentSchema = z.object({
@@ -36,7 +38,15 @@ const agentSchema = z.object({
    * holds the question, which its first prompt names. It is at no step of the
    * issue's path. Left out for every other agent.
    */
-  question: z.string().optional()
+  question: z.string().optional(),
+  /**
+   * The key of the file the agent names itself in, `chat-names/<key>.json`
+   * (#532). Left out for an agent of a team started before, whose brief
+   * does not name it.
+   */
+  nameKey: z.string().regex(CHAT_KEY).optional(),
+  /** The name the agent gave itself (#532). Left out until it has one. */
+  ownName: z.string().optional()
 })
 
 const assignmentSchema = z.object({
@@ -210,10 +220,10 @@ export function newTeamRecord({
 }
 
 /**
- * A new agent for a team's record (#254): `<role>-1`, with no session and a
- * fresh token, for one role as an assignment gives it. `repos` are the names
- * of the project's repos, `repoName` among them, for the repo part of its
- * session name (#140).
+ * A new agent for a team's record (#254): `<role>-1`, with no session, a
+ * fresh token and a fresh key for the file it names itself in (#532), for one
+ * role as an assignment gives it. `repos` are the names of the project's
+ * repos, `repoName` among them, for the repo part of its session name (#140).
  */
 export function newTeamAgent({
   projectId,
@@ -237,8 +247,30 @@ export function newTeamAgent({
     sessionName: pairSessionName(projectId, part, issueNumber, role.role),
     sessionId: null,
     startedAt: null,
-    token: newToken()
+    token: newToken(),
+    nameKey: newToken()
   }
+}
+
+/**
+ * The record with the names its agents gave themselves (#532), from the names
+ * read from their name files, by key, kept by the rules for a chat's own name:
+ * one line, trimmed, at most 60 characters. An empty one is ignored, and the
+ * name the agent had stays. Null when no agent's name changed.
+ */
+export function withOwnNames(
+  record: PairRecord,
+  names: ReadonlyMap<string, string>
+): PairRecord | null {
+  let changed = false
+  const agents = record.agents.map((agent) => {
+    const read = agent.nameKey === undefined ? undefined : names.get(agent.nameKey)
+    const name = read === undefined ? null : chatName(read)
+    if (name === null || name === agent.ownName) return agent
+    changed = true
+    return { ...agent, ownName: name }
+  })
+  return changed ? { ...record, agents } : null
 }
 
 /**
@@ -270,7 +302,7 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
     autoQueued: pair.autoQueued,
     branch: pair.branch,
     agents: pair.agents.map(
-      ({ id, role, sessionName, sessionId, startedAt, model, effort, question }) => ({
+      ({ id, role, sessionName, sessionId, startedAt, model, effort, question, ownName }) => ({
         id,
         role,
         sessionName,
@@ -278,7 +310,8 @@ export function toPairView(pair: PairRecord, place: number | null = null): PairV
         startedAt,
         model,
         effort,
-        ...(question === undefined ? {} : { question })
+        ...(question === undefined ? {} : { question }),
+        ...(ownName === undefined ? {} : { ownName })
       })
     ),
     createdAt: pair.createdAt

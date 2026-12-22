@@ -24,11 +24,11 @@ function pair(
         agentId: 'worker-1',
         name: 'n',
         label: 'Worker',
+        what: 'Worker',
         canRename: false,
         badge: 'working',
         terminalId: null,
         stopped: false,
-        agentType: null,
         emblem: { id: 'worker', letter: null, title: 'Worker' },
         modelLine: null,
         asked: { model: null, effort: null },
@@ -41,11 +41,11 @@ function pair(
         agentId: 'reviewer-1',
         name: 'n',
         label: 'Reviewer',
+        what: 'Reviewer',
         canRename: false,
         badge: 'idle',
         terminalId: null,
         stopped: false,
-        agentType: null,
         emblem: { id: 'reviewer', letter: null, title: 'Reviewer' },
         modelLine: null,
         asked: { model: null, effort: null },
@@ -105,6 +105,24 @@ describe('listNeeds', () => {
         title: '#3 Mirror figure: Worker asks',
         body: 'Include archived rows?'
       }
+    ])
+  })
+
+  it('names an agent of a team by its role, with the name it gave itself after it (#532)', () => {
+    const base = pair({
+      'worker-1': { kind: 'needs-you', question: 'Include archived rows?' },
+      'reviewer-1': { kind: 'permission-prompt' }
+    })
+    const named = {
+      ...base,
+      agents: base.agents.map((agent) =>
+        agent.agentId === 'worker-1' ? { ...agent, label: 'Retry backoff tests' } : agent
+      )
+    }
+    expect(listNeeds(project(view([named]))).map((item) => item.title)).toEqual([
+      '#3 Mirror figure: Worker (Retry backoff tests) asks',
+      // Until it names itself, its role alone.
+      '#3 Mirror figure: Reviewer is waiting on a permission prompt'
     ])
   })
 
@@ -171,7 +189,9 @@ describe('listNeeds', () => {
           clarify: true,
           status,
           branch: null,
-          agents: [{ ...agent, sessionId: 'p1', agentId: 'planner-1', label: 'Planner' }],
+          agents: [
+            { ...agent, sessionId: 'p1', agentId: 'planner-1', label: 'Planner', what: 'Planner' }
+          ],
           description: {
             ...base.description,
             phase: 'planning',
@@ -607,7 +627,7 @@ describe('listNeeds', () => {
       badge,
       terminalId: null,
       stopped: false,
-      agentType: 'general' as const,
+      what: 'Generalist',
       emblem: { id: 'generalist' as const, letter: null, title: 'Generalist' },
       modelLine: null,
       asked: { model: null, effort: null },

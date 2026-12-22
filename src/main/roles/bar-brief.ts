@@ -12,6 +12,7 @@
 // step, which is every role of yours in this round, is written for exactly
 // this start and gets its own. The rule reads the step, never a role's name.
 
+import { namingPart } from '../sessions/chat-names'
 import { placeholdersOf, type RoleFacts, type RoleFile } from './format'
 import { renderBrief } from './render'
 import type { WikiIndex } from './wiki'
@@ -37,6 +38,12 @@ export interface BarBriefFacts {
   files: BarFiles
   skills: readonly string[]
   wiki?: readonly WikiIndex[]
+  /**
+   * The chat-name command line the agent names itself with (#532), without
+   * the name. Given, the brief ends with its naming part. Left out, as where
+   * sessions do not name themselves, it has none.
+   */
+  naming?: string
 }
 
 /**
@@ -70,9 +77,20 @@ function readOnlyParagraph(): string {
   return ['## Changing files', '', FILES_SENTENCE['read-only']].join('\n')
 }
 
-/** Where an agent of a role with a step was started, as the brief the app builds says it. */
-const STARTED_FROM_BAR =
-  'You were started from the agent bar, with no issue. There is no issue and no path here: no pull request to open or review, nothing to report and no hand-off. Run no report command, and wait for no line from the app. The person who started you talks to you directly, in this terminal. Do what they ask the way your role would, and when what they ask is unclear, ask one question.'
+/**
+ * Where an agent of a role with a step was started, as the brief the app
+ * builds says it. One that names itself (#532) is told that the naming
+ * command is the one command of the app it runs.
+ */
+function startedFromBar(named: boolean): string {
+  return [
+    'You were started from the agent bar, with no issue. There is no issue and no path here: no pull request to open or review, nothing to report and no hand-off.',
+    named
+      ? 'Run no report command, and wait for no line from the app: the one command of the app you run is the one under "Your name", which names you.'
+      : 'Run no report command, and wait for no line from the app.',
+    'The person who started you talks to you directly, in this terminal. Do what they ask the way your role would, and when what they ask is unclear, ask one question.'
+  ].join(' ')
+}
 
 /** Where a librarian started for a question was started (#220). */
 const STARTED_FOR_QUESTION =
@@ -122,7 +140,7 @@ const QUESTION_STEPS = [
  * title cannot start a heading of its own. `started` says where it was
  * started: from the bar, or for a question (#220).
  */
-function builtTemplate(files: BarFiles, started: string = STARTED_FROM_BAR): string {
+function builtTemplate(files: BarFiles, started: string): string {
   return [
     '# You are the {{title}}',
     '',
@@ -144,22 +162,25 @@ function builtTemplate(files: BarFiles, started: string = STARTED_FROM_BAR): str
  * The brief the app builds for a role with a step, started from the bar:
  * its title and description, that there is no issue and no path, the
  * project's name, base folder and repos, what it may do with files, the Wiki
- * paragraph when a wiki was found (#214), and the Skills paragraph for the
- * skills the role uses in this project. Nothing of the role file's own brief
- * is used.
+ * paragraph when a wiki was found (#214), the Skills paragraph for the
+ * skills the role uses in this project, and its naming part (#532). Nothing
+ * of the role file's own brief is used.
  */
 export function builtBarBrief(
   role: Pick<RoleFacts, 'name' | 'title' | 'description'>,
   project: BarBriefProject,
-  { files, skills, wiki = [] }: BarBriefFacts
+  { files, skills, wiki = [], naming }: BarBriefFacts
 ): string {
-  const brief = builtTemplate(files)
+  const brief = builtTemplate(files, startedFromBar(naming !== undefined))
   const placeholders = placeholdersOf(brief)
-  return renderBrief(
-    { name: role.name, brief, placeholders },
-    { ...project, title: role.title, description: role.description },
-    skills,
-    wiki
+  return withNaming(
+    renderBrief(
+      { name: role.name, brief, placeholders },
+      { ...project, title: role.title, description: role.description },
+      skills,
+      wiki
+    ),
+    naming
   )
 }
 
@@ -167,9 +188,9 @@ export function builtBarBrief(
  * The brief of an agent started from the bar: the one the app builds for a
  * role with a step, else the role's own, with `{{project}}`, `{{baseFolder}}`
  * and `{{repos}}` filled in. A role of yours that is read-only from the bar
- * (#214) is told so after its own brief. Either ends with the Wiki paragraph
- * when a wiki was found, then the Skills paragraph for the skills the role
- * uses in this project.
+ * (#214) is told so after its own brief. Either goes on with the Wiki
+ * paragraph when a wiki was found, then the Skills paragraph for the skills
+ * the role uses in this project, and ends with its naming part (#532).
  */
 export function barBrief(role: RoleFile, project: BarBriefProject, facts: BarBriefFacts): string {
   if (role.step !== null) return builtBarBrief(role, project, facts)
@@ -177,7 +198,12 @@ export function barBrief(role: RoleFile, project: BarBriefProject, facts: BarBri
     facts.files === 'read-only'
       ? { ...role, brief: `${role.brief}\n\n${readOnlyParagraph()}` }
       : role
-  return renderBrief(own, { ...project }, facts.skills, facts.wiki ?? [])
+  return withNaming(renderBrief(own, { ...project }, facts.skills, facts.wiki ?? []), facts.naming)
+}
+
+/** A brief with its naming part after it (#532), when it has a naming command. */
+function withNaming(brief: string, naming: string | undefined): string {
+  return naming === undefined ? brief : `${brief}\n\n${namingPart(naming)}`
 }
 
 /**
@@ -209,7 +235,7 @@ export interface QuestionBriefContext {
 export function questionBrief(
   role: RoleFile,
   project: BarBriefProject,
-  facts: Omit<BarBriefFacts, 'files'>,
+  facts: Omit<BarBriefFacts, 'files' | 'naming'>,
   question: QuestionBriefContext
 ): string {
   const brief =

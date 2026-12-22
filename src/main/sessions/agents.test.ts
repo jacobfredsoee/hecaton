@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { AgentsView } from '../../shared/agents'
+import { agentLine, type AgentsView } from '../../shared/agents'
 import { agentEvent } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
 import type { Effort } from '../../shared/effort'
@@ -170,16 +170,16 @@ describe('AgentService', () => {
     ])
     const view = service.view('app')
     expect(
-      view.agents.map(({ label, badge, stopped, agentType }) => ({
+      view.agents.map(({ label, badge, stopped, what }) => ({
         label,
         badge,
         stopped,
-        agentType
+        what
       }))
     ).toEqual([
       // Every chat is a Generalist (#174).
-      { label: 'Chat 1', badge: 'idle', stopped: false, agentType: 'general' },
-      { label: 'Chat 2', badge: 'idle', stopped: false, agentType: 'general' }
+      { label: 'Chat 1', badge: 'idle', stopped: false, what: 'Generalist' },
+      { label: 'Chat 2', badge: 'idle', stopped: false, what: 'Generalist' }
     ])
     expect(view.agents.every((agent) => agent.terminalId !== null)).toBe(true)
     expect(pty.started.map((terminal) => terminal.options)).toMatchObject([
@@ -210,7 +210,7 @@ describe('AgentService', () => {
     expect(service.view('app').agents[0]).toMatchObject({
       label: 'Chat 4',
       badge: 'working',
-      agentType: 'general',
+      what: 'Generalist',
       // Generalist's small emblem in front of its name (#200).
       emblem: { id: 'generalist', letter: null, title: 'Generalist' }
     })
@@ -415,8 +415,8 @@ describe('AgentService', () => {
       // Until the session list has loaded, a missing session is not known to be gone.
       await vi.advanceTimersByTimeAsync(UNLISTED_GRACE_MS + 100)
       expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('working')
-      // Its name is its role, so no type in front of its model line (#174).
-      expect(service.view('app').pairs[0]?.agents[0]?.agentType).toBeNull()
+      // Its role says what it is, in front of its model line (#174, #532).
+      expect(service.view('app').pairs[0]?.agents[0]?.what).toBe('Worker')
       await service.refresh()
       expect(service.view('app').pairs[0]?.agents[0]?.badge).toBe('session gone')
       expect(onChange.mock.lastCall?.[0].pairs[0].agents[0].badge).toBe('session gone')
@@ -882,8 +882,11 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
         'Planner',
         'Planner 2'
       ])
-      // Its name is its role, so no type in front of its model line (#174).
-      expect(service.view('app').agents.map((agent) => agent.agentType)).toEqual([null, null])
+      // Its role's title and number say what it is, in front of its model line (#532).
+      expect(service.view('app').agents.map((agent) => agent.what)).toEqual([
+        'Planner',
+        'Planner 2'
+      ])
       // A role of yours titled Planner has the shared emblem with a P (#200), though
       // the roles round's planner, built in, will have a picture of its own.
       expect(service.view('app').agents.map((agent) => agent.emblem)).toEqual([
@@ -1027,25 +1030,25 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
         { name: 'hecaton-app-reviewer-1', role: 'reviewer', title: 'Reviewer', n: 1 }
       ])
       expect(
-        service.view('app').agents.map(({ label, agentType, emblem }) => ({
+        service.view('app').agents.map(({ label, what, emblem }) => ({
           label,
-          agentType,
+          what,
           emblem
         }))
       ).toEqual([
         {
           label: 'Reviewer',
-          agentType: null,
+          what: 'Reviewer',
           emblem: { id: 'reviewer', letter: null, title: 'Reviewer' }
         },
         {
           label: 'Worker',
-          agentType: null,
+          what: 'Worker',
           emblem: { id: 'worker', letter: null, title: 'Worker' }
         },
         {
           label: 'Worker 2',
-          agentType: null,
+          what: 'Worker 2',
           emblem: { id: 'worker', letter: null, title: 'Worker' }
         }
       ])
@@ -2055,7 +2058,7 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       expect(briefOf('hecaton-app-chat-1')).toContain(
         `node /app/out/cli/chat-name.cjs --file ${join(namesDir, `${KEYS[0]}.json`)} "<name>"`
       )
-      expect(store.chatKey('app', sessionId ?? '')).toBe(KEYS[0])
+      expect(store.nameKey('app', sessionId ?? '')).toBe(KEYS[0])
       expect(store.chatChoice('app', sessionId ?? '')).toEqual({ model: 'sonnet', effort: null })
       // The command never makes folders, so the app does.
       expect(existsSync(namesDir)).toBe(true)
@@ -2074,31 +2077,31 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       const id = sessionId ?? ''
       expect(labels()).toEqual(['Chat 1', 'Chat 2'])
 
-      await service.chatNamesRead(new Map([[KEYS[1] ?? '', '  Queue\nrelease test  ']]))
+      await service.namesRead(new Map([[KEYS[1] ?? '', '  Queue\nrelease test  ']]))
       expect(labels()).toEqual(['Chat 1', 'Queue release test'])
       expect(views.at(-1)?.agents.map((agent) => agent.label)).toEqual([
         'Chat 1',
         'Queue release test'
       ])
-      expect(store.chatOwnName('app', id)).toBe('Queue release test')
+      expect(store.ownName('app', id)).toBe('Queue release test')
       // Read again unchanged: nothing is sent again.
       const sent = views.length
-      await service.chatNamesRead(new Map([[KEYS[1] ?? '', 'Queue release test']]))
+      await service.namesRead(new Map([[KEYS[1] ?? '', 'Queue release test']]))
       expect(views).toHaveLength(sent)
 
       // Yours wins, and the chat never overwrites it.
       await service.renameChat('app', id, 'Mine')
-      await service.chatNamesRead(new Map([[KEYS[1] ?? '', 'Something else']]))
+      await service.namesRead(new Map([[KEYS[1] ?? '', 'Something else']]))
       expect(labels()).toEqual(['Chat 1', 'Mine'])
       expect(store.chatName('app', id)).toBe('Mine')
-      expect(store.chatOwnName('app', id)).toBe('Something else')
+      expect(store.ownName('app', id)).toBe('Something else')
 
       // Yours saved empty: the chat's own name shows again.
       await service.renameChat('app', id, '')
       expect(labels()).toEqual(['Chat 1', 'Something else'])
 
       // An empty name, or a key no chat has, changes nothing.
-      await service.chatNamesRead(
+      await service.namesRead(
         new Map([
           [KEYS[1] ?? '', '   '],
           ['00000000000000000000000000000000', 'Nobody']
@@ -2120,7 +2123,7 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       mkdirSync(namesDir, { recursive: true })
       const nameFile = join(namesDir, `${KEYS[0]}.json`)
       writeFileSync(nameFile, '{"name":"Queue release test"}\n')
-      await service.chatNamesRead(new Map([[KEYS[0] ?? '', 'Queue release test']]))
+      await service.namesRead(new Map([[KEYS[0] ?? '', 'Queue release test']]))
 
       await service.changeModel('app', first ?? '', { model: 'opus', effort: null })
       const second = runner.sessions[0]?.id ?? ''
@@ -2136,7 +2139,7 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       // The same name file: it goes on naming itself there.
       expect(briefOf('hecaton-app-chat-1')).toBe(brief)
       expect(labels()).toEqual(['Queue release test'])
-      await service.chatNamesRead(new Map([[KEYS[0] ?? '', 'Queue the release']]))
+      await service.namesRead(new Map([[KEYS[0] ?? '', 'Queue the release']]))
       expect(labels()).toEqual(['Queue the release'])
 
       // Stopped and restarted from Done: the same session, the same name.
@@ -2149,8 +2152,8 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
 
       await service.stopSession('app', second)
       await service.removeSession('app', second)
-      expect(store.chatOwnName('app', second)).toBeNull()
-      expect(store.chatKey('app', second)).toBeNull()
+      expect(store.ownName('app', second)).toBeNull()
+      expect(store.nameKey('app', second)).toBeNull()
       expect(existsSync(nameFile)).toBe(false)
       service.stop()
     } finally {
@@ -2178,34 +2181,292 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
       folder.cleanup()
     }
   })
+})
 
-  it('gives a talk no brief: it keeps the name the app gives it', async () => {
-    const { runner, service, folder } = ownNameSetup()
-    try {
-      const { service: talks } = setup({
-        runner,
-        project: () => ({
-          id: 'app',
-          baseFolder: '/code/app',
-          repos: [{ owner: 'o', name: 'app', path: '/code/app' }]
+describe('AgentService: every agent names itself (#532)', () => {
+  const ROLES_DIR = join(__dirname, '..', '..', '..', 'resources', 'roles')
+  const KEYS = [
+    '0123456789abcdef0123456789abcdef',
+    'fedcba9876543210fedcba9876543210',
+    'aaaaaaaabbbbbbbbccccccccdddddddd'
+  ]
+  const ALLOW = 'Bash(node /app/out/cli/chat-name.cjs *)'
+
+  function namingSetup({ teams = [] as PairAgentsSource[] } = {}) {
+    const folder = tempFolder('hecaton-every-name-')
+    const namesDir = join(folder.path, 'chat-names')
+    const teamDir = (projectId: string, pairId: string) =>
+      join(folder.path, 'teams', projectId, pairId)
+    const store = new RoleAgentStore(join(folder.path, 'agents'))
+    const keys = [...KEYS]
+    const role = (text: string, file: string, source: 'built-in' | 'yours'): LoadedRole => ({
+      ...roleFile(text, file),
+      source,
+      file
+    })
+    const { runner, service } = setup({
+      project: (id) =>
+        id === 'app'
+          ? {
+              id: 'app',
+              name: 'App',
+              baseFolder: '/code/app',
+              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+              settings: { rolesOn: { triage: true } }
+            }
+          : null,
+      roleAgents: {
+        store,
+        roles: () => ({
+          roles: [
+            role(readFileSync(join(ROLES_DIR, 'reviewer.md'), 'utf8'), 'reviewer.md', 'built-in'),
+            // Made up: a role of yours, with no step, whose file says nothing of names.
+            role(
+              '---\nname: triage\ntitle: Triage\ndescription: Sorts the issues.\nedits-files: false\napproval-counts: false\n---\nYou sort issues for {{project}}.\n',
+              'triage.md',
+              'yours'
+            )
+          ]
         }),
-        roleAgents: {
-          store: new RoleAgentStore(join(folder.path, 'agents')),
-          roles: () => ({ roles: [] }),
-          briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
-          // A talk has no role, so it gets none of the app's skills either (#202).
-          skillsDir: SKILLS_DIR
-        },
-        chatNaming: {
-          file: (key) => join(folder.path, 'chat-names', `${key}.json`),
-          commandLine: (file) => `name-me --file ${file}`,
-          allowRule: 'Bash(name-me *)'
-        }
+        briefFile: (projectId, name) => join(folder.path, 'briefs', projectId, `${name}.md`),
+        skillsDir: SKILLS_DIR
+      },
+      chatNaming: {
+        file: (key) => join(namesDir, `${key}.json`),
+        commandLine: (file) => `node /app/out/cli/chat-name.cjs --file ${file}`,
+        allowRule: ALLOW,
+        newKey: () => keys.shift() ?? 'ffffffffffffffffffffffffffffffff'
+      },
+      pairAgents: () => teams,
+      explain: {
+        teamDir,
+        statusFile: (projectId, pairId) => join(teamDir(projectId, pairId), 'status.json'),
+        outputDir: (projectId, pairId) => join(teamDir(projectId, pairId), 'output')
+      }
+    })
+    const briefOf = (name: string): string =>
+      readFileSync(join(folder.path, 'briefs', 'app', `${name}.md`), 'utf8')
+    /** Each listed agent's name, and what its second line says it is. */
+    const rows = (): { label: string; line: string }[] =>
+      service.view('app').agents.map((agent) => ({ label: agent.label, line: agentLine(agent) }))
+    const command = (key: string): string =>
+      `node /app/out/cli/chat-name.cjs --file ${join(namesDir, `${key}.json`)} "<name>"`
+    return { runner, service, store, folder, namesDir, briefOf, rows, command }
+  }
+
+  it('starts an agent from the bar, of a built-in role or of yours, with the naming part and its rule', async () => {
+    const { runner, service, store, folder, namesDir, briefOf, command } = namingSetup()
+    try {
+      await service.selectProject('app')
+      const reviewer = await started(service.newRoleAgent('app', 'reviewer'))
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-reviewer-1',
+        cwd: '/code/app',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-reviewer-1.md'),
+        skillsDir: SKILLS_DIR,
+        allowedTools: [ALLOW]
       })
-      await talks.talk('app', 'o/app#12')
-      expect(runner.started.at(-1)).not.toHaveProperty('briefFile')
-      expect(runner.started.at(-1)).not.toHaveProperty('allowedTools')
-      talks.stop()
+      const built = briefOf('hecaton-app-reviewer-1')
+      // Still no report command: naming is the one command of the app it runs.
+      expect(built).toContain(
+        'Run no report command, and wait for no line from the app: the one command of the app you run is the one under "Your name", which names you.'
+      )
+      // Its naming part ends the brief, after its skills.
+      const naming = built.indexOf('\n\n## Your name\n')
+      expect(naming).toBeGreaterThan(built.indexOf('\n\n## Skills\n'))
+      expect(built.slice(naming)).toContain(command(KEYS[0] ?? ''))
+      expect(store.nameKey('app', reviewer)).toBe(KEYS[0])
+
+      // A role of yours gets it after its own brief, with no change to its file.
+      const triage = await started(service.newRoleAgent('app', 'triage'))
+      expect(runner.started.at(-1)?.allowedTools).toEqual([ALLOW])
+      const own = briefOf('hecaton-app-triage-1')
+      expect(own.startsWith('You sort issues for App.')).toBe(true)
+      expect(own).toContain(command(KEYS[1] ?? ''))
+      expect(store.nameKey('app', triage)).toBe(KEYS[1])
+      // The command never makes folders, so the app does.
+      expect(existsSync(namesDir)).toBe(true)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('shows the name an agent from the bar gave itself, with its role and number on the second line', async () => {
+    const { service, folder, rows } = namingSetup()
+    try {
+      await service.selectProject('app')
+      await service.newRoleAgent('app', 'reviewer')
+      await service.newRoleAgent('app', 'reviewer')
+      expect(rows()).toEqual([
+        { label: 'Reviewer', line: 'Reviewer' },
+        { label: 'Reviewer 2', line: 'Reviewer 2' }
+      ])
+      await service.namesRead(new Map([[KEYS[1] ?? '', '  Review of\nthe queue fix  ']]))
+      expect(rows()).toEqual([
+        { label: 'Reviewer', line: 'Reviewer' },
+        { label: 'Review of the queue fix', line: 'Reviewer 2' }
+      ])
+      // An empty name changes nothing.
+      await service.namesRead(new Map([[KEYS[1] ?? '', '   ']]))
+      expect(rows()[1]?.label).toBe('Review of the queue fix')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('keeps the name of an agent from the bar across a model change and a restart from Done, and forgets it on remove', async () => {
+    const { runner, service, store, folder, namesDir, briefOf, rows } = namingSetup()
+    try {
+      await service.selectProject('app')
+      const first = await started(service.newRoleAgent('app', 'reviewer'))
+      const brief = briefOf('hecaton-app-reviewer-1')
+      mkdirSync(namesDir, { recursive: true })
+      const nameFile = join(namesDir, `${KEYS[0]}.json`)
+      writeFileSync(nameFile, '{"name":"Queue fix review"}\n')
+      await service.namesRead(new Map([[KEYS[0] ?? '', 'Queue fix review']]))
+
+      await service.changeModel('app', first, { model: 'opus', effort: null })
+      const second = runner.sessions[0]?.id ?? ''
+      expect(second).not.toBe(first)
+      // The same brief, with its naming part, and the rule again.
+      expect(runner.started.at(-1)).toMatchObject({
+        resume: `${first}-uuid`,
+        allowedTools: [ALLOW]
+      })
+      expect(briefOf('hecaton-app-reviewer-1')).toBe(brief)
+      expect(rows()).toEqual([
+        {
+          label: 'Queue fix review',
+          line: 'Reviewer · opus, not confirmed yet'
+        }
+      ])
+      expect(store.nameKey('app', second)).toBe(KEYS[0])
+
+      await service.stopSession('app', second)
+      expect(service.view('app').stoppedAgents.map((agent) => agent.label)).toEqual([
+        'Queue fix review'
+      ])
+      await service.resumeSession('app', second)
+      expect(rows()[0]?.label).toBe('Queue fix review')
+
+      await service.stopSession('app', second)
+      await service.removeSession('app', second)
+      expect(store.ownName('app', second)).toBeNull()
+      expect(store.nameKey('app', second)).toBeNull()
+      expect(existsSync(nameFile)).toBe(false)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts a talk with only the naming part as its brief, and keeps the issue on its second line', async () => {
+    const { runner, service, store, folder, namesDir, briefOf, rows, command } = namingSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.talk('app', 'o/web#12')
+      const id = sessionId ?? ''
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-12-talk',
+        cwd: '/code/app',
+        kickoff: talkPrompt('o/web#12'),
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-12-talk.md'),
+        allowedTools: [ALLOW]
+      })
+      const brief = briefOf('hecaton-app-12-talk')
+      expect(brief.startsWith('## Your name\n')).toBe(true)
+      expect(brief).toContain(command(KEYS[0] ?? ''))
+      expect(brief).not.toContain('You are a chat')
+      expect(rows()).toEqual([{ label: 'Talk #12', line: 'Talk #12' }])
+
+      await service.namesRead(new Map([[KEYS[0] ?? '', 'Retry design']]))
+      expect(rows()).toEqual([{ label: 'Retry design', line: 'Talk #12' }])
+
+      // A model change gives the brief again, with the same key.
+      runner.update(id, { status: 'idle' })
+      await service.changeModel('app', id, { model: 'opus', effort: null })
+      const restarted = runner.sessions[0]?.id ?? ''
+      expect(runner.started.at(-1)).toMatchObject({
+        resume: `${id}-uuid`,
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-12-talk.md'),
+        allowedTools: [ALLOW]
+      })
+      expect(briefOf('hecaton-app-12-talk')).toBe(brief)
+      expect(rows()[0]?.label).toBe('Retry design')
+
+      mkdirSync(namesDir, { recursive: true })
+      const nameFile = join(namesDir, `${KEYS[0]}.json`)
+      writeFileSync(nameFile, '{"name":"Retry design"}\n')
+      await service.stopSession('app', restarted)
+      await service.removeSession('app', restarted)
+      expect(store.nameKey('app', restarted)).toBeNull()
+      expect(existsSync(nameFile)).toBe(false)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts an explainer with the naming part and both its rules, and keeps the issue on its second line', async () => {
+    const team = pairSource({ agents: [pairAgent({ sessionId: 'bbbbbbb1' })] })
+    const { runner, service, store, folder, briefOf, rows, command } = namingSetup({
+      teams: [team]
+    })
+    try {
+      runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker', status: 'idle' })
+      await service.refresh()
+      await service.selectProject('app')
+      const { sessionId } = await service.explain('app', 'pair-1')
+      const id = sessionId ?? ''
+      const read = `Read(/${join(folder.path, 'teams', 'app', 'pair-1')}/**)`
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-3-explain',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-3-explain.md'),
+        allowedTools: [read, ALLOW]
+      })
+      expect(briefOf('hecaton-app-3-explain')).toContain(command(KEYS[0] ?? ''))
+      expect(store.nameKey('app', id)).toBe(KEYS[0])
+      await service.namesRead(new Map([[KEYS[0] ?? '', 'Where the worker stands']]))
+      expect(rows()).toEqual([{ label: 'Where the worker stands', line: 'Explain #3' }])
+
+      runner.update(id, { status: 'idle' })
+      await service.changeModel('app', id, { model: 'opus', effort: null })
+      expect(runner.started.at(-1)).toMatchObject({
+        resume: `${id}-uuid`,
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-3-explain.md'),
+        allowedTools: [read, ALLOW]
+      })
+      expect(rows()[0]?.label).toBe('Where the worker stands')
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it("shows the name a team's agent gave itself, with its role on the second line", async () => {
+    const team = pairSource({
+      agents: [
+        pairAgent({ ownName: 'Retry backoff tests' }),
+        pairAgent({ id: 'reviewer-1', role: 'reviewer', step: 'review', sessionId: 'bbbbbbb2' })
+      ]
+    })
+    const { runner, service, folder } = namingSetup({ teams: [team] })
+    try {
+      runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker', status: 'idle' })
+      runner.add({ id: 'bbbbbbb2', name: 'hecaton-app-3-reviewer', status: 'idle' })
+      await service.refresh()
+      expect(
+        service.view('app').pairs[0]?.agents.map((agent) => ({
+          label: agent.label,
+          line: agentLine(agent)
+        }))
+      ).toEqual([
+        { label: 'Retry backoff tests', line: 'Worker' },
+        // Until it names itself, its role.
+        { label: 'Reviewer', line: 'Reviewer' }
+      ])
       service.stop()
     } finally {
       folder.cleanup()
@@ -2258,7 +2519,7 @@ describe('AgentService: talks about an issue (#123)', () => {
           sessionId: first.sessionId,
           label: 'Talk #12',
           talkAbout: KEY,
-          agentType: 'general',
+          what: 'Talk #12',
           emblem: { id: 'generalist', letter: null, title: 'Generalist' },
           canRename: false,
           canChangeModel: true,
@@ -2644,7 +2905,7 @@ describe('AgentService: Explain on a running team (#305)', () => {
         {
           sessionId: first.sessionId,
           label: 'Explain #3',
-          agentType: 'general',
+          what: 'Explain #3',
           emblem: { id: 'generalist', letter: null, title: 'Generalist' },
           canRename: false,
           canChangeModel: true,

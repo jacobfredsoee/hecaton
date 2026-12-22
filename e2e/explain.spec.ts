@@ -49,10 +49,11 @@ test("Explain on a running team starts one explainer that may read the team's fo
     const explainer = pane.getByRole('button', { name: /^Explain #3/ })
     await expect(explainer).toHaveAttribute('data-selected', 'true')
     await expect(terminalText(page)).toContainText('Attached to hecaton-')
-    // Listed with the chats, as a Generalist on your default model.
+    // Listed with the chats. Until it names itself (#532), its second line
+    // says what it is, on your default model.
     const top = pane.getByRole('list', { name: 'Agents', exact: true })
     await expect(top.getByRole('button', { name: /^Explain #3/ })).toBeVisible()
-    await expect(pane.getByLabel('Type and model of Explain #3')).toHaveText('Generalist')
+    await expect(pane.getByLabel('Type and model of Explain #3')).toHaveText('Explain #3')
 
     const explainers = () =>
       scenario.starts().filter((args) => (args[2] ?? '').endsWith('-3-explain'))
@@ -62,10 +63,12 @@ test("Explain on a running team starts one explainer that may read the team's fo
     // The fixed prompt as one argument, with only the key and the team's files in it.
     expect(started).toContain(explainPrompt(folder))
     expect(started.join(' ')).not.toContain('Mirror figure')
-    // It reads the team's folder with no permission prompt, on your default model and effort.
+    // It reads the team's folder, and names itself (#532), with no permission
+    // prompt, on your default model and effort.
     expect(started.slice(started.indexOf('--allowed-tools'))).toEqual([
       '--allowed-tools',
-      `Read(/${folder}/**)`
+      `Read(/${folder}/**)`,
+      expect.stringMatching(/^Bash\(node \S*\/out\/cli\/chat-name\.cjs \*\)$/)
     ])
     expect(started).not.toContain('--model')
     expect(started).not.toContain('--effort')
