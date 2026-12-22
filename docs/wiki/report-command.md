@@ -1,7 +1,7 @@
 ---
 title: The report command
 summary: How an agent runs the report command, `hecaton-report`, from the command line its brief gives, what the command checks before it appends a report to the team's event log, and what it leaves to the app.
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -16,13 +16,14 @@ Its brief gives the exact command line, with the log, the agent, the role and
 the token filled in ([[team-brief-values]]); the agent adds the type and its
 flags. The session starts with an allow rule for it, so a report never stops
 on a permission prompt ([[sessions]], [[claude-code-permissions]]). The
-opening it shares with the other agent commands, and how they are built and
-shipped, are on [[agent-commands]]. The event types and who reports which are on
-[[event-log]].
+opening it shares with the other agent commands is on [[agent-commands]],
+and how they are built and shipped on [[building-agent-commands]]. The event
+types and who reports which are on [[event-log]].
 
 ## Where the code is
 
-- `src/cli/report.ts`: `main`, the append.
+- `src/cli/report.ts`: `main`, which makes the line and appends it with
+  `appendLine` from `src/cli/command.ts` ([[agent-commands]]).
 - `src/cli/report-args.ts`: `USAGE` and `parseReportArgs`, and `checkIdentity`,
   which the request command shares ([[request-command]]). It reads its flags
   with `readFlags` from `src/cli/command.ts` ([[agent-commands]]).
@@ -79,11 +80,12 @@ Then the log's folder must exist. If it does not, the command says so with
 "Check --log against your brief." and exits 1.
 
 **What it writes.** One line: `time`, stamped now, then `agent`, `role`,
-`type`, the type's fields and `token` last. It opens the log to append,
-creating the file readable by you only when it is not there, and writes the
-line with one write, so reports written at the same moment stay whole lines.
-It never creates folders. It prints nothing and exits 0 once the line is
-written; a write that fails is printed with its error, and it exits 1.
+`type`, the type's fields and `token` last. It appends the line with
+`appendLine` ([[agent-commands]]): in one write, so reports written at the
+same moment stay whole lines, to a log created readable by you only when it
+is not there. It never creates folders. It prints nothing and exits 0 once
+the line is written; a write that fails is printed as
+`hecaton-report: could not write to <log>: <error>`, and it exits 1.
 
 **What it leaves to the app.** The command checks only the shape of a
 report. It accepts any role name and any agent, and does not know the

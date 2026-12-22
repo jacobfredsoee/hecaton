@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
 summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -26,7 +26,7 @@ so you can tell which build you are running.
 - `electron.vite.config.ts`: the build of the main process, the preload
   script and the window, with the Content Security Policy ([[security]]) and
   the version.
-- `vite.cli.config.mts`: the build of the agent commands ([[agent-commands]]).
+- `vite.cli.config.mts`: the build of the agent commands ([[building-agent-commands]]).
 - `vitest.config.mts`, `playwright.config.ts`: the tests ([[testing]]).
 - `electron-builder.yml`: the macOS app. `build/icon.png`: its icon.
 - `scripts/install-mac.sh`: builds the latest `main` and installs it, then

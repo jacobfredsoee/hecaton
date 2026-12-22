@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Hecaton
@@ -106,7 +106,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[sign-off]]: what the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section, its exact format, what each role does with it, and what the app reads of it.
 - [[team-records]]: what the app keeps about a team, its assignment with the taskmaster's choice and when it is read, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
 - [[checkout-slots]]: the working copies teams use, the slot saved on the team's record before its first agent starts, how one is prepared on an issue's branch, released after a merge or freed after a stop, and the trial merge.
-- [[agent-commands]]: the commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, the opening and the flag reader they share, how the app writes their command lines and allow rules, and how they are built into shared chunks, shipped and tested.
+- [[agent-commands]]: the commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, and the opening, the flag reader and the append to the team's log they share.
+- [[building-agent-commands]]: how the agent commands and the status line command are built into entry files and shared chunks, shipped in the packaged app, run from the command lines the app writes with their allow rules, and tested as built.
 - [[report-command]]: how an agent runs the report command from the line its brief gives, what the command checks before it appends a report, and what it leaves to the app.
 - [[request-command]]: how the taskmaster, or a question librarian, runs the request command, its forms, what it checks, the request line, the app's two answer lines, what it prints and how long it waits.
 - [[security]]: what keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, no tokens on disk, and the decision to keep a team's agents in their checkout.
