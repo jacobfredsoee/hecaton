@@ -63,7 +63,8 @@ test("the status command prints the team's agents, pull request, gates and event
       expect(inReview).toContain(
         '\nPull request\n  #12 https://github.com/fredsoe-io/app/pull/12\n  Checks: running. Conflicts: none.\n'
       )
-      expect(inReview).toMatch(/\n {2}reviewer-1 +reviewer +review +working\n/)
+      // Its turn ended after it reported reviewing: it is interrupted (#518).
+      expect(inReview).toMatch(/\n {2}reviewer-1 +reviewer +review +interrupted\n/)
       expect(gates(inReview)).toEqual([
         '  closed  Approved:',
         '  closed  Checks:',

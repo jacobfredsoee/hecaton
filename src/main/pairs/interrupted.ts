@@ -17,6 +17,7 @@ import type { PairAttention } from '../../shared/pairs'
 import type { TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
 import { continueLine } from '../roles/builtin'
+import { silentSince } from './lead'
 import type { TeamAgentFacts } from './team'
 
 /** Reports of work: an agent whose latest report is one of them is at work on something. */
@@ -117,8 +118,9 @@ export interface ContinueDecision {
 
 /**
  * Which agents to tell to continue now, and which did not go on after they
- * were told. The wait counts from the latest of the report or hand-off it
- * follows, the continue line, and when its session was first seen idle.
+ * were told: those listed idle for the wait, counted from the latest of the
+ * report or hand-off it follows, the continue line, and since when its
+ * session has been idle as the app saw it.
  */
 export function decideContinue(input: ContinueInput): ContinueDecision {
   const handoffs: ContinueDecision['handoffs'] = []
@@ -126,8 +128,6 @@ export function decideContinue(input: ContinueInput): ContinueDecision {
   if (!input.sessionsKnown) return { handoffs, attention }
   for (const agent of input.agents) {
     if (!owesReports(agent.step)) continue
-    const { session } = agent
-    if (session === null || session === 'unlisted' || session.status !== 'idle') continue
     const owed = owedReport(input.ordered, agent.id)
     if (!owed) continue
     const since = Math.max(
@@ -135,7 +135,7 @@ export function decideContinue(input: ContinueInput): ContinueDecision {
       owed.continuedAt === null ? -Infinity : Date.parse(owed.continuedAt),
       agent.idleSince ?? -Infinity
     )
-    if (input.now - since < input.waitMs) continue
+    if (!silentSince(agent.session, since, input.now, input.waitMs)) continue
     if (owed.continuedAt !== null) {
       attention ??= {
         kind: 'did-not-continue',
