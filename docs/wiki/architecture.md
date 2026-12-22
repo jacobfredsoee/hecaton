@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -46,7 +46,7 @@ typed contract.
 | `pairs` | Team records, the reconciler and its executor, gates, hand-offs, requests and answers, merge, cleanup, each team's status file ([[status-command]]), and auto queue ([[auto-queue]]). |
 | `keep-awake` | The keep-awake toggle: whether its process runs, and `keep-awake.json` ([[keep-awake]]). |
 | `appearance` | Light or dark: the one choice that View > Appearance and the appearance switch set, kept in `appearance.json`, and the app's menu. |
-| `layout` | The window's layout in `layout.json`: pane widths and the project box. |
+| `layout` | The window's layout in `layout.json`: the pane widths, the strip's height ([[pane-sizes]]) and the project box. |
 | `notifications` | What needs you across all projects, and what of it becomes a system notification and the Dock badge's count. |
 | `usage` | The usage bars, from the rate limit snapshots the status line command writes. |
 | `ipc` | The handlers of the typed contract between main process and window, and the registry that checks the sender and every argument first ([[security]]). |

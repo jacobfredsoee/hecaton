@@ -88,6 +88,12 @@ export interface FakeScenario {
    */
   attachPrints(text: string): void
   /**
+   * Makes the fake `claude attach` print `<name>:size=<cols>x<rows>` at start
+   * and whenever its terminal is resized (#522), next to what `attachPrints`
+   * set.
+   */
+  attachReportsSize(): void
+  /**
    * What Claude Code pipes to the status line, as the fake `claude` prints it
    * to the status line command of a session it starts.
    */
@@ -161,6 +167,17 @@ export function createFakeScenario(
     HECATON_FAKE_DIR: dir
   }
   const calls = (): FakeCall[] => jsonLines<FakeCall>(join(dir, 'calls.jsonl'))
+  // What the fake `claude attach` does, one setting changed and the others kept.
+  const attachFile = join(dir, 'claude-attach.json')
+  const attach = (change: { print?: string; size?: boolean }): void => {
+    let current: object = {}
+    try {
+      current = JSON.parse(readFileSync(attachFile, 'utf8')) as object
+    } catch {
+      // Nothing set yet.
+    }
+    writeAtomic(attachFile, JSON.stringify({ ...current, ...change }))
+  }
   return {
     dir,
     sessions: () => readSessions().sessions,
@@ -211,9 +228,8 @@ export function createFakeScenario(
     },
     typed: () =>
       jsonLines<{ id: string; name: string; line: string }>(join(dir, 'claude-typed.jsonl')),
-    attachPrints: (text) => {
-      writeAtomic(join(dir, 'claude-attach.json'), JSON.stringify({ print: text }))
-    },
+    attachPrints: (text) => attach({ print: text }),
+    attachReportsSize: () => attach({ size: true }),
     statusLine: (canned) => {
       writeAtomic(join(dir, 'claude-statusline.json'), JSON.stringify(canned))
     },

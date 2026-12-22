@@ -1,7 +1,7 @@
 ---
 title: The terminal pane
-summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, the side panes' widths and their handles, Shift+Enter, and a click on a link in a terminal.
-updated: 2026-12-21
+summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, Shift+Enter, and a click on a link in a terminal. The side panes' widths and the strip's height are on pane-sizes.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -14,9 +14,10 @@ pane ([[agents-pane]]), so one action has one name.
 
 Under a team agent's terminal, a strip says where its team stands. The
 side panes can be made wider or narrower by dragging their inner edge (#75),
-and the terminal takes what is left. In every terminal, Shift+Enter starts a
-new line (#147), and a click on a link a program prints opens it in the
-system browser (#513). How a session's terminal is started is on
+the strip given a largest height by dragging its top edge (#522), and the
+terminal takes what is left ([[pane-sizes]]). In every terminal,
+Shift+Enter starts a new line (#147), and a click on a link a program
+prints opens it in the system browser (#513). How a session's terminal is started is on
 [[sessions]], how it keeps its output across a reload on
 [[restart-and-reload]], how a hidden terminal is kept in the page and shown
 again on [[hidden-terminals]], and how a link in it opens on
@@ -24,7 +25,8 @@ again on [[hidden-terminals]], and how a link in it opens on
 
 ## Where the code is
 
-- `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`, and
+- `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`, which puts
+  the terminals and the strip in `.terminal-body`, the height they share, and
   `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
   `TerminalView.tsx`: `TerminalView`, which fits a terminal to its pane.
   `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance` and
@@ -36,25 +38,21 @@ again on [[hidden-terminals]], and how a link in it opens on
   `OpenQuestion`, `QuestionList` and `MergeGates`.
 - `src/main/pairs/describe.ts`: `describePair`, the strip's phase, round,
   questions and timeline, worded by `agentText` and `appText`.
-- `src/shared/layout.ts`: `shownPaneWidths`, `maxPaneWidth`,
-  `movePaneWidth`, `keyPaneWidths`, `resetPaneWidth`, `DEFAULT_PANE_WIDTHS`,
-  `MIN_PANE_WIDTHS`, `TERMINAL_MIN_WIDTH` and `PANE_KEY_STEP`.
-  `src/renderer/src/layout/`: `PaneHandle.tsx` and `usePaneWidths.ts`.
-  `src/main/layout/store.ts`: `LayoutStore`, over `layout.json`
-  ([[data-on-disk]]).
-- IPC: `terminal.write`, `terminal.resize`, `terminal.replay`, `layout.get`,
-  `layout.setPaneWidths`, `pairs.merge` and `pairs.setAutoMerge`.
-- Tests: `keys.test.ts`, `src/shared/layout.test.ts`,
-  `src/main/layout/store.test.ts`, `PairStrip.test.tsx` and
-  `describe.test.ts`; end to end, `terminal.spec.ts`, `strip.spec.ts`,
-  `layout.spec.ts`, `shift-enter.spec.ts` and `questions.spec.ts`
+- The strip's frame and handle, and the side panes' handles: see
+  [[pane-sizes]].
+- IPC: `terminal.write`, `terminal.resize`, `terminal.replay`, `pairs.merge`
+  and `pairs.setAutoMerge`.
+- Tests: `keys.test.ts`, `PairStrip.test.tsx` and `describe.test.ts`; end
+  to end, `terminal.spec.ts`, `strip.spec.ts`, `shift-enter.spec.ts` and
+  `questions.spec.ts`
   ([[end-to-end-terminal-helpers]]), and `scrollbar.spec.ts` for a terminal
   shown again ([[hidden-terminals]]).
 
 ## How it works
 
 **The strip.** Under a team agent's terminal, not a chat's, and hidden while
-an issue is shown. From the top:
+an issue is shown. It is at most its chosen height ([[pane-sizes]]) and
+scrolls as one. From the top:
 
 1. Whether the team is stuck, and on which gate ([[stuck]]), and what else
    it needs you for.
@@ -114,29 +112,9 @@ at the round limit, and below the limit the round number goes on after it.
 done, "needs you", "done") and its timeline: no pull request, round, gates,
 Merge or auto-merge ([[teams]]).
 
-**Pane widths (#75).** Each side pane has a minimum width, the agents 180 px
-and the issues 220 px, and the terminal keeps at least 320 px. The defaults,
-240 px and 320 px, fit next to it at the window's smallest width.
-
-- When the window is too narrow for the chosen widths, both side panes give
-  up width in proportion to how far each is above its minimum, for as long
-  as that lasts, and the chosen widths come back when there is room. The
-  pure `shownPaneWidths` decides: the chosen widths and the width of the
-  panes' area in, the shown widths out.
-- A drag chooses what you see: the dragged pane follows the pointer, within
-  its limits, and the other keeps the width it is shown at. Only in a window
-  too narrow for the chosen widths does that differ from its chosen width.
-- Double-clicking a handle sets that pane back to its default width. The
-  other pane keeps its width.
-- The handles are separators that take keyboard focus. The arrow keys move
-  them 16 px at a time, 64 px with Shift; Home and End give the pane its
-  smallest and its largest width.
-- The widths are one layout for the whole app, not one per project, kept by
-  the main process in `layout.json`, not in the window's storage.
-- The terminal refits when a pane's width changes, as it does when the
-  window is resized, but not on every pointer move: it waits until the drag
-  ends, or the key is released, so the program in it gets one resize per
-  drag.
+**Sizes.** The side panes' widths (#75) and the strip's height (#522) are
+chosen with handles, and the terminal takes what is left: see
+[[pane-sizes]].
 
 **A terminal shown again (#188, #500).** A hidden terminal stays in the
 page, and is fitted only once it is on screen again and xterm's renderer
@@ -168,22 +146,13 @@ zsh.
 
 ## Decisions
 
-- 2026-12-12 (#75): the pane widths are one layout for the whole app, kept
-  by the main process, and a drag refits the terminal once, when it ends.
-  Ruled out: a layout per project, the window's own storage, and a refit
-  on every pointer move, which would flood the session with resizes.
 - 2026-12-12 (#147): Shift+Enter sends ESC and a carriage return, and the
   choice is the pure `terminalKeyAction`. Ruled out: xterm's plain carriage
   return, with which Claude Code cannot tell Shift+Enter from Enter.
 
 ## Gotchas
 
-- The side panes' minimums win over the terminal's: `shownPaneWidths` never
-  shows a side pane below its minimum, even if the terminal then gets less
-  than 320 px. The window's minimum width of 900 px keeps that from
-  happening.
-- While a handle is held, no terminal refits, not even on a resize of the
-  window.
+Nothing yet.
 
 ## Known debt
 

@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { useAppInfo } from '../appInfo'
+import { StripFrame } from '../layout/StripFrame'
+import { useStripHeight } from '../layout/useStripHeight'
 import { createTerminalInstance, disposeTerminalInstance, onTerminalExit } from './registry'
 import { TerminalView } from './TerminalView'
 
@@ -21,7 +23,7 @@ export interface TerminalPaneProps {
   /** The development terminal to show, if one is selected. */
   visibleDevTerminalId: string | null
   onSelectDevTerminal(id: string | null): void
-  /** Shown under the terminal: the selected pair's status strip. */
+  /** Shown under the terminal: the selected pair's status strip, at most its chosen height (#522). */
   strip?: ReactNode
   /**
    * The selected issue (#85), shown instead of a terminal. Terminals stay
@@ -35,6 +37,8 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
   const { agentTerminalIds, title, stopped, issue } = props
   const info = useAppInfo()
   const [tabs, setTabs] = useState<TerminalTab[]>([])
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const stripLayout = useStripHeight(bodyRef)
   // While an issue is shown, no terminal is. A project can still name a development
   // terminal that was closed while another project was shown (#189): it shows nothing.
   const visibleAgentTerminalId = issue ? null : props.visibleAgentTerminalId
@@ -104,25 +108,32 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
         </div>
         {info?.development ? <DevTerminalOpener onOpened={opened} /> : null}
       </div>
-      <div className="terminal-stack">
-        {nothingShown ? <p className="placeholder">No session selected.</p> : null}
-        {issue}
-        {stopped && !issue && !visibleAgentTerminalId ? (
-          <div className="terminal-stopped">
-            <p>{stopped.label} is stopped. Its conversation is kept.</p>
-            <button type="button" className="pane-action" onClick={stopped.restart}>
-              Restart
-            </button>
-          </div>
-        ) : null}
-        {agentTerminalIds.map((id) => (
-          <TerminalView key={id} id={id} visible={id === visibleAgentTerminalId} />
-        ))}
-        {tabs.map((tab) => (
-          <TerminalView key={tab.id} id={tab.id} visible={tab.id === visibleDevTerminalId} />
-        ))}
+      <div
+        ref={bodyRef}
+        className="terminal-body"
+        data-resizing={stripLayout.resizing || undefined}
+      >
+        <div className="terminal-stack">
+          {nothingShown ? <p className="placeholder">No session selected.</p> : null}
+          {issue}
+          {stopped && !issue && !visibleAgentTerminalId ? (
+            <div className="terminal-stopped">
+              <p>{stopped.label} is stopped. Its conversation is kept.</p>
+              <button type="button" className="pane-action" onClick={stopped.restart}>
+                Restart
+              </button>
+            </div>
+          ) : null}
+          {agentTerminalIds.map((id) => (
+            <TerminalView key={id} id={id} visible={id === visibleAgentTerminalId} />
+          ))}
+          {tabs.map((tab) => (
+            <TerminalView key={tab.id} id={tab.id} visible={tab.id === visibleDevTerminalId} />
+          ))}
+        </div>
+        {/* The strip and its handle are there only under a team agent's terminal. */}
+        {issue || !props.strip ? null : <StripFrame layout={stripLayout}>{props.strip}</StripFrame>}
       </div>
-      {issue ? null : props.strip}
     </section>
   )
 }
