@@ -1,7 +1,7 @@
 ---
 title: An agent's session state
-summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits count only while it is idle.
-updated: 2026-12-21
+summary: The states a team agent's session can be in for the decisions in `src/main/pairs/`, when an unlisted one counts as gone, what a stopped one does to the team, which decision reads which state, and why a lead's five-minute waits, and the wait before an agent is told to continue, count only while it is idle.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -41,17 +41,22 @@ Claude Code was seen to do is on [[claude-code-sessions]].
 - `src/main/pairs/requests.ts`: `atWork`, the request command's check.
 - `src/main/pairs/lead.ts`: `decideSilentLead`, a lead that sits idle
   without deciding (#212), `silentSince`, whether a lead's session has
-  sat idle for the wait, which it shares with `teamQuestions` and
-  `afterStepCall`, and `latestLine`, the one reader of an agent's latest
-  accepted line (#401), which those three decisions read for the lead.
+  sat idle for the wait, which it shares with `teamQuestions`,
+  `afterStepCall` and `decideContinue` (#518), and `latestLine`, the one
+  reader of an agent's latest accepted line (#401), which the first three
+  decisions read for the lead.
+- `src/main/pairs/interrupted.ts`: `decideContinue`, whether an agent that
+  owes a report has sat idle long enough to be told to continue (#518,
+  [[interrupted-agents]]).
 - `src/main/pairs/questions.ts`: `teamQuestions` and `leadGone`, whether
   the lead can take a question (#213, [[question-wait]]) or decide about the
   after step (#219).
 - `src/main/pairs/after.ts`: `afterStepCall`, what a led team does with its
   due after step (#219, [[led-teams]]).
 - `src/main/pairs/service.ts`, on `PairService`: `agentFacts` builds the
-  `TeamAgentFacts` of a team. `describe` builds the `DescribeAgent`s from them.
-  `updateStuck` has an at-work check of its own. Clarify and clean-up get a
+  `TeamAgentFacts` of a team, with `idleSince` for a session listed idle,
+  which `noteIdle` keeps (#518). `describe` builds the `DescribeAgent`s from
+  them. `updateStuck` has an at-work check of its own. Clarify and clean-up get a
   `SessionFact` per session (`running`, `stopped`, `gone`, `unknown`), from
   `src/main/pairs/cleanup.ts`.
 - `src/main/sessions/agents.ts`: `pairView` builds the `DescribeAgent`s of the
@@ -111,6 +116,10 @@ session that runs, for the mark on a project's tab, is on
   agent, `leadGone` sends its questions to you, and the after step runs. So
   the five minutes are not "at most": a lead at work or on a permission
   prompt holds each of its three waits for as long as it is busy.
+  `decideContinue` (#518) reads an agent that owes a report the same way: one
+  busy, on a permission prompt, stopped or unlisted is not told to continue,
+  and its wait counts from the last run that saw it not idle
+  ([[interrupted-agents]]).
 - Clarify and clean-up call a session that is not listed `gone`, and only
   stop the sessions that are `running`.
 - `emitAfterGrace` (`agents.ts`) uses `UNLISTED_GRACE_MS` to time when the

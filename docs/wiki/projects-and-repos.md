@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
 summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -98,7 +98,7 @@ branch, then the folders that cannot be used, with why.
 - The arrow is a button named "Show repos" or "Hide repos", with
   `aria-expanded`; collapsed, its tooltip counts the repos, "Show 4 repos".
 - Open or collapsed is one choice for the whole app, not one per project,
-  like the pane widths ([[terminal-pane]]): the main process keeps it in
+  like the pane widths ([[pane-sizes]]): the main process keeps it in
   `layout.json` ([[data-on-disk]]), and with nothing saved the box is
   collapsed.
 - It stays in place while the list scrolls under it. In a narrow pane a

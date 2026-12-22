@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -52,7 +52,7 @@ single-instance lock, which is per data folder. A folder given with
 | Path | What it holds |
 | --- | --- |
 | `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326; see "Older and newer files" below. |
-| `layout.json` | The window's layout (#75, #126): the widths of the agents pane and the issue list, and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed. |
+| `layout.json` | The window's layout (#75, #126, #522): the widths of the agents pane and the issue list, the largest height of the strip under a team agent's terminal (`stripHeight`, [[pane-sizes]]), and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed; no file, or no number for the strip, is its default height, 240 px. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
 | `pairs/<project-id>.json` | The project's team records, queued teams and teams that clarify among them ([[team-records]]), and `takenOut`, the keys of the issues you took out of auto queue (#430, [[auto-queue]]). A file written before #430 has no `takenOut`, and reads as an empty list. |
@@ -197,8 +197,8 @@ saved, so it is harmless.
   files.
 - A value that does not fit is not always a broken file: the agent bar's
   choices ([[agent-bar]]) and the wiki folder ([[project-settings]]) read a
-  bad value as Default, and `layout.json` keeps its widths within the
-  limits.
+  bad value as Default, and `layout.json` keeps its widths and the strip's
+  height within the limits.
 
 ## Known debt
 

@@ -31,7 +31,8 @@ on [[fake-gh-helpers]].
     of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
     after a flag in a call's arguments. The `FakeScenario` it returns
     changes what the fakes answer with `setRules`, `untrust`,
-    `attachPrints`, `statusLine`, `updateSession` and `removeSession`, runs
+    `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession` and
+    `removeSession`, runs
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
     `sessions` and `caffeinates`.

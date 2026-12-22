@@ -1,7 +1,7 @@
 ---
 title: Open agents, on a project's tab
 summary: The mark on a project's tab while it has one or more open agents, a running team's or any from the agent bar: a turning ring while one works, a smaller, still dot while none does, which agents count as open and as working, its words, and how the main process works it out for every project.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -57,8 +57,8 @@ too.
   - every agent of a team that is starting or running (`isActive`), unless
     its state is in `NOT_OPEN`: `stopped`, `vanished` (session gone),
     `not-started` or `failed`. Every other `AgentState` is a session that
-    runs: `working`, `waiting`, `needs-you`, `asked`, `passed-on`,
-    `permission-prompt`, `idle`, and the approved and merge states
+    runs: `working`, `interrupted` (#518), `waiting`, `needs-you`, `asked`,
+    `passed-on`, `permission-prompt`, `idle`, and the approved and merge states
     `approved`, `ready-to-merge`, `merging` and `merged` ([[badges]]).
     `agentState` in `src/main/pairs/describe.ts` gives an agent its state
     from its session first ([[agent-session-state]]).
@@ -66,8 +66,8 @@ too.
     session.
 - **A working agent** is an open agent at work: one from the agent bar
   whose badge is `working`, or a team agent whose state is `working`. One
-  that is starting, waiting, idle or at a permission prompt is open but not
-  working. `working` is counted among the open agents only, so it is never
+  that is starting, waiting, idle, interrupted or at a permission prompt is
+  open but not working. `working` is counted among the open agents only, so it is never
   more than `open`.
 - **The mark** is one 12 px SVG in the muted text colour, `--text-muted`.
   `data-state` on it is `working` while `working` is above 0 and `idle`

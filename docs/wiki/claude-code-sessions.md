@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -84,6 +84,11 @@ most of them in a trusted folder that is not a git repository.
   `status: "waiting"`, `state: "blocked"`,
   `waitingFor: "permission prompt"`. (2.1.332, 2026-12-11, #1) A dialog open is
   `waitingFor: "dialog open"`, see [[claude-code-models-and-effort]].
+- A session whose turn ended with a background task still running is listed
+  `status: "busy"`, `state: "done"`, and `idle` within seconds of the task
+  ending. One seen with tasks left after its turn was `busy`, `state:
+  "working"`, so `state` does not tell it either. (2.1.352, 2026-12-21, #517)
+  The app reads it as at work ([[interrupted-agents]]).
 - A stopped session is not in `claude agents --json`. With `--all` it is
   listed with no `status` and `state: "done"`. (2.1.332, 2026-12-11, #7) One
   stopped after a `/rename` was listed with `state: "stopped"`. (2.1.332,

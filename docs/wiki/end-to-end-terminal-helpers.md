@@ -1,7 +1,7 @@
 ---
 title: End-to-end terminal helpers
-summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
-updated: 2026-12-21
+summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, reads a terminal's size from the fake tty or the fake `claude attach`, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -31,6 +31,10 @@ is in one place (#363).
 - `test/fakes/fake-tty.cjs`: the fake tty. Run with a label, such as `A`, it
   prints `A:size=<cols>x<rows>` at start and on every resize, and
   `A:got=<line>` for every line it reads.
+- `test/fakes/fake-claude.cjs`: the fake `claude attach`, in a team agent's
+  terminal, prints `<session name>:size=<cols>x<rows>` the same way once a
+  spec calls `scenario.attachReportsSize()` (#522, [[test-helpers]]). It is
+  opt-in, so no other spec's output changes.
 - `src/renderer/src/terminals/TerminalView.tsx`: `TerminalView`, the
   element with `data-terminal-id`. `TerminalPane.tsx`: `DevTerminalOpener`,
   the development opener ([[terminal-pane]]).
@@ -58,7 +62,9 @@ is in one place (#363).
   opener when it is not packaged, as in a test. `openFakeTerminal(page, 'A')`
   opens a terminal on `test/fakes/fake-tty.cjs A` with it, and a spec reads
   `A:size=` and `A:got=` from that terminal. `terminal`, `appearance`,
-  `layout` and `scrollbar` open theirs this way.
+  `layout` and `scrollbar` open theirs this way. For the size of a team
+  agent's terminal, under which the strip sits, `layout` reads `:size=` from
+  the fake `claude attach` instead ([[pane-sizes]]).
 - **Making the fake tty print what a real program would.** It prints back
   whatever line it reads, escape sequences too, so a spec writes them as one
   line with `writeToTerminal`, as the link test of `terminal.spec.ts` writes

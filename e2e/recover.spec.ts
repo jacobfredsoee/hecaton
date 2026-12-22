@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import type { FakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { firstTeam, pullRequest, shownRules } from './fix-setup'
+import { firstTeam, github, pullRequest, script, SHA1, shownRules, typedByRole } from './fix-setup'
 import { launchApp } from './launch'
-import { addProject, item, setup, teamBlock, teamStrip, terminalText } from './pair-setup'
+import { addProject, item, setup, teamBlock, teamStrip, terminalText, typeLine } from './pair-setup'
 
 const HEAD = 'abc1234567890abcdef1234567890abcdef12345'
 const SLOW = { timeout: 20_000 }
@@ -169,6 +169,71 @@ test('needs you when a hand-off waits on a session still busy after it said it w
       .toEqual([VERDICT_LINE])
     await expect(teamStrip(page)).not.toContainText(message, SLOW)
     await expect(tab.getByLabel('1 need you')).toHaveCount(0)
+    await app.close()
+  } finally {
+    cleanup()
+  }
+})
+
+const CONTINUE_LINE =
+  'Your turn ended before you reported. Continue where you left off. Your brief has the steps.'
+
+test('a reviewer whose turn breaks off after it reported reviewing is told to continue once, and needs you when it stops again (#518)', async () => {
+  test.setTimeout(90_000)
+  const { work, scenario, cleanup } = setup()
+  try {
+    scenario.setRules('gh', github({ head: SHA1, checks: 'pass', main: 'success' }))
+    script(scenario, [
+      {
+        role: 'worker',
+        on: 'start',
+        reports: [['implementing'], ['pr-opened', '--pr', '12', '--sha', SHA1], ['waiting']]
+      },
+      // Its turn breaks off right after it reported reviewing, and again after the line.
+      { role: 'reviewer', on: 'start', reports: [['reviewing']] },
+      { role: 'reviewer', on: 'Your turn ended before you reported', reports: [] },
+      // You ask it in its terminal, and it posts its verdict.
+      {
+        role: 'reviewer',
+        on: 'Go on',
+        reports: [['verdict', '--verdict', 'approve', '--sha', SHA1], ['waiting']]
+      },
+      { role: 'worker', on: 'posted a verdict', reports: [] }
+    ])
+    // The wait is shortened for the test.
+    const { app, page } = await launchApp({ scenario, env: { HECATON_E2E_STUCK_MS: '1500' } })
+    await addProject(app, page, work)
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // Idle after its report of work, it is interrupted, and is told to continue.
+    const team = teamBlock(page, 3)
+    const reviewer = team.getByRole('button', { name: /^Reviewer/ })
+    await expect(reviewer).toContainText('interrupted', SLOW)
+    await expect.poll(() => typedByRole(scenario), SLOW).toEqual([['reviewer', CONTINUE_LINE]])
+    await reviewer.click()
+    const strip = teamStrip(page)
+    await expect(strip.getByRole('list', { name: 'Timeline' })).toContainText(
+      'Told reviewer-1 to continue'
+    )
+
+    // It stops again with no report: nothing more is typed, and the team needs you.
+    await expect(strip.getByRole('alert')).toHaveText(
+      'The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal.',
+      SLOW
+    )
+    const tab = page.getByRole('tab', { selected: true })
+    await expect(tab.getByLabel('1 need you')).toHaveText('1')
+
+    // You ask it in its terminal; it reports, and the team no longer needs you.
+    await typeLine(page, 'Go on')
+    await expect(strip.getByRole('alert')).toHaveCount(0, SLOW)
+    await expect
+      .poll(() => typedByRole(scenario).at(-1), SLOW)
+      .toEqual(['worker', 'The reviewer posted a verdict on PR #12. Read it and continue.'])
+    // The worker stops on the approval, as it should: it is not told to continue.
+    await page.waitForTimeout(4000)
+    expect(typedByRole(scenario).filter(([, line]) => line === CONTINUE_LINE)).toHaveLength(1)
+    expect(typedByRole(scenario).at(-1)?.[0]).toBe('worker')
     await app.close()
   } finally {
     cleanup()

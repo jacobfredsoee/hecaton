@@ -368,7 +368,11 @@ describe('keep awake requests', () => {
 })
 
 describe('layout requests', () => {
-  const defaults = { paneWidths: { agents: 240, issues: 320 }, projectBoxOpen: false }
+  const defaults = {
+    paneWidths: { agents: 240, issues: 320 },
+    stripHeight: 240,
+    projectBoxOpen: false
+  }
 
   it('starts with the default widths and keeps new ones', async () => {
     const { request } = setup()
@@ -407,6 +411,34 @@ describe('layout requests', () => {
   ])('rejects a project box choice with %s', async (_name, arg) => {
     const { request } = setup()
     expect(await request('layout.setProjectBoxOpen', arg)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-argument' }
+    })
+    expect(await request('layout.get')).toEqual({ ok: true, value: defaults })
+  })
+
+  it("keeps a new height for the strip under a team agent's terminal (#522)", async () => {
+    const { request } = setup()
+    expect(await request('layout.setStripHeight', { height: 360 })).toEqual({
+      ok: true,
+      value: 360
+    })
+    expect(await request('layout.get')).toEqual({
+      ok: true,
+      value: { ...defaults, stripHeight: 360 }
+    })
+  })
+
+  it.each([
+    ['a height below the minimum', { height: 20 }],
+    ['a height above the upper bound', { height: 99_999 }],
+    ['a fractional height', { height: 240.5 }],
+    ['a height that is a string', { height: '240' }],
+    ['a missing height', {}],
+    ['an unknown field', { height: 240, terminal: 500 }]
+  ])('rejects a strip with %s', async (_name, arg) => {
+    const { request } = setup()
+    expect(await request('layout.setStripHeight', arg)).toMatchObject({
       ok: false,
       error: { code: 'invalid-argument' }
     })

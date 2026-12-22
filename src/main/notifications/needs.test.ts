@@ -490,6 +490,29 @@ describe('listNeeds', () => {
     expect(listNeeds(project(view([pair({ 'reviewer-1': { kind: 'working' } })])))).toEqual([])
   })
 
+  it('lists an agent that did not go on after the app told it to continue, on its own terminal (#518)', () => {
+    const message =
+      'The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal.'
+    const stopped = pair(
+      { 'worker-1': { kind: 'waiting', for: ['reviewer'] }, 'reviewer-1': { kind: 'interrupted' } },
+      { attention: { kind: 'did-not-continue', agent: 'reviewer-1', message } },
+      'in review'
+    )
+    expect(listNeeds(project(view([stopped])))).toEqual([
+      {
+        key: 'app pair-1 did-not-continue reviewer-1',
+        projectId: 'app',
+        kind: 'did-not-continue',
+        sessionId: 'r1',
+        title: '#3 Mirror figure: needs you',
+        body: message
+      }
+    ])
+    // Gone once it reports again.
+    const reported = pair({ 'reviewer-1': { kind: 'working' } }, {}, 'in review')
+    expect(listNeeds(project(view([reported])))).toEqual([])
+  })
+
   it('lists a queued pair that could not start when its turn came, and not one still waiting (#100)', () => {
     const queued: AgentsView['queued'] = [
       {

@@ -74,7 +74,8 @@ const attentionSchema = z.object({
     'session-busy',
     'start-failed',
     'cleanup-failed',
-    'lead-silent'
+    'lead-silent',
+    'did-not-continue'
   ]),
   message: z.string(),
   agent: z.string().optional()

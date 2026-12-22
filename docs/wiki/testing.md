@@ -204,8 +204,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   because they are in `GIT_REPO_VARIABLES`, but no test sets them.
 - 2026-12-18 (#479): `claude-attach.json` is still read with `existsSync` and
   `JSON.parse` in `test/fakes/fake-claude.cjs`, a seventh "or a default" read
-  that #407 did not count. `const { print } = readJson(attachFile, {})` would
-  fold it in.
+  that #407 did not count. `const { print, size } = readJson(attachFile, {})`
+  would fold it in.
 - 2026-12-15 (#313): "Pre-PR checks" in `CLAUDE.md` says the worker runs
   them "before every push", next to "a push that changes only files in
   `docs/` ... needs no checks", which reads a little at odds for the worker.

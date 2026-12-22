@@ -1,7 +1,7 @@
 ---
 title: Hidden terminals
 summary: How a hidden terminal stays in the page, how xterm pauses its renderer, how a terminal shown again fits its pane and syncs its scrollbar once that renderer runs, with `whenRendererRuns` and `syncScrollbar`, and how a test makes xterm resume late.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -58,7 +58,7 @@ from run to run (#500).
    the buffer, and the thumb on the lines the view shows. The view does not
    move.
 3. Only then does `TerminalView`'s `onScreen` become true, which lets its
-   `ResizeObserver` and a released pane drag ([[terminal-pane]]) fit the
+   `ResizeObserver` and a released pane drag ([[pane-sizes]]) fit the
    terminal too.
 
 The wait is cancelled when the terminal is hidden again first, or its view

@@ -2593,7 +2593,8 @@ describe('PairService: the after step (#217)', () => {
     await report('worker-1', 'signed-off', { pr: 12 })
     await idle('worker-1')
     await service.reconcile('p')
-    await report('librarian-1', 'filing')
+    // It stops before its first report. One that reported `filing` and
+    // stopped owes a report, and is told to continue first (#518).
     await idle('librarian-1')
     clock += 30_000
     await service.reconcile('p')
@@ -4819,5 +4820,99 @@ describe("PairService: keeping a team's agents in their checkout (#300)", () => 
     await runner.remove((await service.records('p'))[0]?.agents[1]?.sessionId ?? '')
     expect(await service.restart('p', 'pair-1', 'reviewer-1')).toMatchObject({ how: 'started' })
     expect(Object.hasOwn(runner.started.at(-1) ?? {}, 'editGuard')).toBe(false)
+  })
+})
+
+describe('PairService: an agent whose turn broke off before it reported (#518)', () => {
+  const LINE =
+    'Your turn ended before you reported. Continue where you left off. Your brief has the steps.'
+  const WAIT = 60_000
+
+  /** A team in review whose reviewer reported reviewing, with the wait shortened. */
+  async function reviewing(usedUpUntil: () => number | null = () => null): Promise<string> {
+    serviceOptions.stuckAfterMs = WAIT
+    serviceOptions.usedUpUntil = usedUpUntil
+    service = followed(new PairService(serviceOptions), eventCache)
+    const { reviewer } = await inReview()
+    await report('reviewer-1', 'reviewing')
+    await service.reconcile('p')
+    return reviewer
+  }
+  const continueLines = () => typed.filter((entry) => entry.line === LINE)
+
+  it('types the line once the agent has sat idle the wait, counted from when it was last seen at work', async () => {
+    const reviewer = await reviewing()
+    const reported = (await events('pair-1')).at(-1)?.line.time
+    // At work for longer than the wait: nothing yet.
+    clock += 3 * WAIT
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([])
+    const atWork = clock
+
+    runner.update(reviewer, { status: 'idle', state: 'done' })
+    clock += 10_000
+    await service.reconcile('p')
+    clock = atWork + WAIT - 1
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([])
+    clock = atWork + WAIT
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([{ sessionId: reviewer, line: LINE }])
+    expect((await events('pair-1')).at(-1)?.line).toMatchObject({
+      type: 'handoff-delivered',
+      source: `app continue reviewer-1 ${reported}`,
+      to: 'reviewer-1',
+      text: LINE
+    })
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+
+    // Once: idle again with no report, it is not typed again, and the team
+    // needs you. The app stamps the line with the real time, so the wait
+    // after it counts from there.
+    runner.update(reviewer, { status: 'idle', state: 'done' })
+    await service.reconcile('p')
+    clock = Date.now() + WAIT
+    await service.reconcile('p')
+    expect(continueLines()).toHaveLength(1)
+    expect((await service.records('p'))[0]?.attention).toEqual({
+      kind: 'did-not-continue',
+      agent: 'reviewer-1',
+      message:
+        'The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal.'
+    })
+
+    // It goes away once the agent reports again.
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+  })
+
+  it('types the line before the team counts as stuck, and the line counts as acting', async () => {
+    greenChecks()
+    const reviewer = await reviewing()
+    const [worker] = (await service.records('p'))[0]?.agents ?? []
+    runner.update(worker?.sessionId ?? '', { status: 'idle', state: 'done' })
+    // Last seen at work now, and first seen idle in a later run.
+    const atWork = clock
+    runner.update(reviewer, { status: 'idle', state: 'done' })
+    clock += 10_000
+    await service.reconcile('p')
+    clock = atWork + WAIT
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([{ sessionId: reviewer, line: LINE }])
+    expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()
+  })
+
+  it('waits while the usage is used up, and types the line once it resets', async () => {
+    const resets = clock + 10 * WAIT
+    const reviewer = await reviewing(() => resets)
+    runner.update(reviewer, { status: 'idle', state: 'done' })
+    await service.reconcile('p')
+    clock = resets - 1
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([])
+    clock = resets
+    await service.reconcile('p')
+    expect(continueLines()).toEqual([{ sessionId: reviewer, line: LINE }])
   })
 })

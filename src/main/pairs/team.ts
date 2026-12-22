@@ -36,7 +36,9 @@
 // in a led team (#219), the lead is asked with one line whether it runs, and
 // the agents at after are started only when it does not decide: `afterStepCall`
 // says what. Its request to start the step, or skip it, is carried out as
-// every request is.
+// every request is. An agent at build, review or after whose turn broke off
+// before it reported (#518) is told once to continue, after the wait idle,
+// and the team needs you if it stops again: `decideContinue` says when.
 
 import type { PairAttention } from '../../shared/pairs'
 import type { GateSwitches } from '../../shared/projects'
@@ -59,12 +61,14 @@ import { conflictSide, type ConflictSide } from './conflicts'
 import { pastGrace } from './describe'
 import { sameCommit } from './gates'
 import { owedRedo } from './hold'
+import { decideContinue } from './interrupted'
 import { beforeStep } from './lead'
 import { savedAnswer } from './messages'
 import { decidePlanning, type PlanningStep } from './planning'
 import { teamQuestions } from './questions'
 import { broughtBack } from './requests'
 import { NO_ROUNDS, nextRounds } from './rounds'
+import { STUCK_AFTER_MS } from './stuck'
 
 /** How many hand-offs to fix failed checks one pull request gets before the pair asks for you. */
 export const CHECK_FIX_LIMIT = 3
@@ -90,6 +94,13 @@ export interface TeamAgentFacts {
   startedAt: number | null
   /** Its session's status as listed (null when stopped), or `unlisted`. */
   session: { status: string | null } | 'unlisted' | null
+  /**
+   * Since when its session has been idle, at the earliest, in milliseconds
+   * (#518): when the app last saw it at work, or else first saw it in this
+   * run of the app. Left out when it is not idle; for an idle one left out,
+   * the wait to tell it to continue counts from the report or hand-off alone.
+   */
+  idleSince?: number
 }
 
 /** How verdicts are posted (docs/wiki/approval.md). */
@@ -158,6 +169,17 @@ export interface TeamState {
    * needing you, also for a team that reached it before the switch.
    */
   beforeStepOn: boolean
+  /**
+   * While the subscription's five-hour or weekly window is used up, when it
+   * resets, in milliseconds, from the usage snapshots; else null (#518). The
+   * line that tells an agent to continue waits for it.
+   */
+  usedUpUntil: number | null
+  /**
+   * How long an agent may sit idle owing a report before it is told to
+   * continue (#518): STUCK_AFTER_MS unless a test shortens it.
+   */
+  continueAfterMs?: number
 }
 
 export interface Handoff {
@@ -165,8 +187,9 @@ export interface Handoff {
    * The report it passes on, as `<agent> <type> <time>`, or for a fix the app
    * asks for, `app checks-failed <pr> <sha>` or `app conflict <pr> <sha>`, or
    * for an agent brought back or answered, the request that did it,
-   * `<agent> request <time>` (#208, #209). With `to`, it makes the hand-off
-   * unique.
+   * `<agent> request <time>` (#208, #209), or for an agent told to continue,
+   * `app continue <agent> <time>`, the time of the report or hand-off it
+   * follows (#518). With `to`, it makes the hand-off unique.
    */
   source: string
   to: string
@@ -629,6 +652,21 @@ export function decideTeam(state: TeamState): TeamDecision {
     }
   }
 
+  // An agent whose turn broke off before it reported (#518): told once to
+  // continue, after the wait idle, last of its hand-offs, so one due to it
+  // goes first. At the round limit nothing more is handed off.
+  const interrupted = roundLimit
+    ? null
+    : decideContinue({
+        agents: state.agents,
+        ordered,
+        sessionsKnown: state.sessionsKnown,
+        now: state.now,
+        waitMs: state.continueAfterMs ?? STUCK_AFTER_MS,
+        usedUpUntil: state.usedUpUntil
+      })
+  handoffs.push(...(interrupted?.handoffs ?? []))
+
   // Hand-offs: one per target per run, in order, each only once, and only into an idle session.
   const deliver: Handoff[] = []
   const busy: string[] = []
@@ -734,6 +772,7 @@ export function decideTeam(state: TeamState): TeamDecision {
       message: `A hand-off is waiting, but the ${roles(gone)} session is gone, so it cannot be delivered.`
     }
   }
+  if (!attention && interrupted?.attention) attention = interrupted.attention
   return {
     build,
     start,

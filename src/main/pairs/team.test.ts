@@ -4,6 +4,7 @@ import { requestSource } from '../../shared/events'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { RejectReason, TeamEvent } from '../events/log'
 import { SILENT_AFTER_MS } from './lead'
+import { STUCK_AFTER_MS } from './stuck'
 import {
   CHECK_FIX_LIMIT,
   checksFailedOnHead,
@@ -142,6 +143,7 @@ function state(change: Partial<TeamState>): TeamState {
     trialMerge: null,
     issueKey: 'fredsoe-io/app#3',
     beforeStepOn: false,
+    usedUpUntil: null,
     ...change
   }
 }
@@ -2614,5 +2616,221 @@ describe('decideTeam: the after step in a led team (#219)', () => {
       after: { agentIds: ['heron-1'], pr: 12 },
       deliver: []
     })
+  })
+})
+
+describe('decideTeam: an agent whose turn broke off before it reported (#518)', () => {
+  const SHA1 = 'aaa1111111111111111111111111111111111111'
+  const SHA2 = 'bbb2222222222222222222222222222222222222'
+  const LINE =
+    'Your turn ended before you reported. Continue where you left off. Your brief has the steps.'
+  const timeOf = (event: TeamEvent): number => Date.parse(event.line.time)
+  /** The continue lines among the hand-offs due. */
+  const continued = (d: ReturnType<typeof decideTeam>): Handoff[] =>
+    d.deliver.filter((handoff) => handoff.source.startsWith('app continue '))
+
+  /** Case (a): the otter opened its pull request, and the owl reported reviewing. */
+  function reviewing(): { events: TeamEvent[]; source: string; at: number } {
+    clock = 0
+    const began = report('owl-1', 'reviewing')
+    const events = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('otter-1', 'waiting'),
+      began
+    ]
+    return { events, source: `app continue owl-1 ${began.line.time}`, at: timeOf(began) }
+  }
+
+  /** Case (b): the otter pushed after a change request, and the push was handed to the owl. */
+  function handedPush(): { events: TeamEvent[]; source: string; at: number } {
+    clock = 0
+    const events = [
+      report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 }),
+      report('otter-1', 'waiting'),
+      report('owl-1', 'reviewing')
+    ]
+    const verdict = report('owl-1', 'verdict', { verdict: 'request-changes', sha: SHA1 })
+    events.push(
+      verdict,
+      report('owl-1', 'waiting'),
+      app('handoff-delivered', { source: `owl-1 verdict ${verdict.line.time}`, to: 'otter-1' }),
+      report('otter-1', 'addressing-feedback')
+    )
+    const pushed = report('otter-1', 'pr-updated', { pr: 12, sha: SHA2 })
+    events.push(pushed, report('otter-1', 'waiting'))
+    const told = app('handoff-delivered', {
+      source: `otter-1 pr-updated ${pushed.line.time}`,
+      to: 'owl-1'
+    })
+    events.push(told)
+    return { events, source: `app continue owl-1 ${told.line.time}`, at: timeOf(told) }
+  }
+
+  const decide = (change: Partial<TeamState> = {}) =>
+    decideTeam(state({ agents: [otter, owl], ...change }))
+
+  it('types the line into an agent idle the wait after a report of work, as a hand-off named by that report', () => {
+    const { events, source, at } = reviewing()
+    expect(continued(decide({ events, now: at + STUCK_AFTER_MS - 1 }))).toEqual([])
+    const d = decide({ events, now: at + STUCK_AFTER_MS })
+    expect(continued(d)).toEqual<Handoff[]>([{ source, to: 'owl-1', sessionId: 'b1', line: LINE }])
+    expect(d.attention).toBeNull()
+  })
+
+  it('types it after a push handed to the agent, which it has not reported on since', () => {
+    const { events, source, at } = handedPush()
+    expect(continued(decide({ events, now: at + STUCK_AFTER_MS - 1 }))).toEqual([])
+    expect(continued(decide({ events, now: at + STUCK_AFTER_MS }))).toEqual<Handoff[]>([
+      { source, to: 'owl-1', sessionId: 'b1', line: LINE }
+    ])
+    // It reported since: it owes nothing more.
+    const reported = [...events, report('owl-1', 'reviewing'), report('owl-1', 'waiting')]
+    expect(continued(decide({ events: reported, now: at + 60 * 60_000 }))).toEqual([])
+  })
+
+  it('types nothing after a verdict that approves: a worker rightly stops on it', () => {
+    clock = 0
+    const verdict = (kind: string) => report('owl-1', 'verdict', { verdict: kind, sha: SHA1 })
+    const told = (given: TeamEvent) =>
+      app('handoff-delivered', { source: `owl-1 verdict ${given.line.time}`, to: 'otter-1' })
+    const opened = report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })
+    const approve = verdict('approve')
+    const approved = [
+      opened,
+      report('otter-1', 'waiting'),
+      approve,
+      report('owl-1', 'waiting'),
+      told(approve)
+    ]
+    const later = timeOf(approved.at(-1) as TeamEvent) + 60 * 60_000
+    expect(continued(decide({ events: approved, now: later }))).toEqual([])
+    // A verdict that asks for changes asks it to act.
+    const change = verdict('request-changes')
+    const asked = [...approved.slice(0, 2), change, report('owl-1', 'waiting'), told(change)]
+    expect(continued(decide({ events: asked, now: later })).map((h) => h.to)).toEqual(['otter-1'])
+  })
+
+  it('types nothing into the planner, the lead or a librarian the lead asked a question', () => {
+    clock = 0
+    const quietly = [
+      report('planner-1', 'planning'),
+      report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }),
+      app('handoff-delivered', { source: 'otter-1 failed x', to: 'taskmaster-1' }),
+      report('librarian-q1', 'filing')
+    ]
+    const asker = reviewer({
+      id: 'librarian-q1',
+      role: 'librarian',
+      step: null,
+      forQuestion: true,
+      sessionId: 'q1',
+      startedAt: T0,
+      session: idle
+    })
+    const d = decideTeam(
+      state({ agents: [lead(), planner(), asker], events: quietly, now: T0 + 60 * 60_000 })
+    )
+    expect(continued(d)).toEqual([])
+    expect(d.attention).toBeNull()
+  })
+
+  it('counts the wait from since when its session has been idle, as the app saw it', () => {
+    const { events, source, at } = reviewing()
+    const seen = at + 10 * 60_000
+    const idleLater = [otter, { ...owl, idleSince: seen }]
+    expect(
+      continued(decide({ agents: idleLater, events, now: seen + STUCK_AFTER_MS - 1 }))
+    ).toEqual([])
+    expect(
+      continued(decide({ agents: idleLater, events, now: seen + STUCK_AFTER_MS })).map(
+        (handoff) => handoff.source
+      )
+    ).toEqual([source])
+  })
+
+  it('types nothing while it is busy, on a permission prompt, stopped or gone, or before the list loads', () => {
+    const { events, at } = reviewing()
+    const now = at + 60 * 60_000
+    for (const session of [busy, { status: 'waiting' }, { status: null }, 'unlisted' as const]) {
+      const d = decide({ agents: [otter, { ...owl, session }], events, now })
+      expect(continued(d)).toEqual([])
+      // Waiting on no stopped or gone session, it raises nothing either.
+      expect(d.attention).toBeNull()
+    }
+    expect(continued(decide({ events, now, sessionsKnown: false }))).toEqual([])
+  })
+
+  it('types it once per report or hand-off: the record of its delivery is never typed over, also after a restart', () => {
+    const { events, source } = reviewing()
+    const line = app('handoff-delivered', { source, to: 'owl-1', text: LINE })
+    const sent = timeOf(line)
+    const after = [...events, line]
+    expect(continued(decide({ events: after, now: sent + 1_000 }))).toEqual([])
+    // A new hand-off since is a new thing to follow, with a line of its own after the wait.
+    const pushed = report('otter-1', 'pr-updated', { pr: 12, sha: SHA2 })
+    const told = app('handoff-delivered', {
+      source: `otter-1 pr-updated ${pushed.line.time}`,
+      to: 'owl-1'
+    })
+    const again = [...after, pushed, told]
+    expect(
+      continued(decide({ events: again, now: timeOf(told) + STUCK_AFTER_MS })).map(
+        (handoff) => handoff.source
+      )
+    ).toEqual([`app continue owl-1 ${told.line.time}`])
+  })
+
+  it('hands off what is due to the agent first, and the line only in a later run', () => {
+    const { events, at } = reviewing()
+    const pushed = report('otter-1', 'pr-updated', { pr: 12, sha: SHA2 })
+    const d = decide({ events: [...events, pushed], now: at + STUCK_AFTER_MS })
+    expect(d.deliver.map((handoff) => handoff.source)).toEqual([
+      `otter-1 pr-updated ${pushed.line.time}`
+    ])
+  })
+
+  it('needs you once the agent sat idle the wait again after the line, with no report, and types nothing more', () => {
+    const { events, source } = reviewing()
+    const line = app('handoff-delivered', { source, to: 'owl-1', text: LINE })
+    const sent = timeOf(line)
+    const after = [...events, line]
+    expect(decide({ events: after, now: sent + STUCK_AFTER_MS - 1 }).attention).toBeNull()
+    const d = decide({ events: after, now: sent + STUCK_AFTER_MS })
+    expect(continued(d)).toEqual([])
+    expect(d.attention).toEqual({
+      kind: 'did-not-continue',
+      agent: 'owl-1',
+      message:
+        'The owl stopped before it reported, and did not go on after the app told it to continue. Look in its terminal.'
+    })
+    // Seen at work after the line and idle again since: the wait counts from then.
+    const seen = sent + 10 * 60_000
+    const idleAgain = [otter, { ...owl, idleSince: seen }]
+    expect(
+      decide({ agents: idleAgain, events: after, now: seen + STUCK_AFTER_MS - 1 }).attention
+    ).toBeNull()
+    // It goes away once the agent reports again.
+    const reported = [...after, report('owl-1', 'verdict', { verdict: 'approve', sha: SHA1 })]
+    expect(decide({ events: reported, now: sent + 60 * 60_000 }).attention).toBeNull()
+  })
+
+  it('waits while the usage is used up, and types the line once it resets', () => {
+    const { events, at } = reviewing()
+    const resets = at + 60 * 60_000
+    expect(continued(decide({ events, now: resets - 1, usedUpUntil: resets }))).toEqual([])
+    expect(continued(decide({ events, now: resets, usedUpUntil: resets }))).toHaveLength(1)
+  })
+
+  it('types nothing at the round limit, where no more hand-offs are delivered', () => {
+    clock = 0
+    const rounds: TeamEvent[] = [report('otter-1', 'pr-opened', { pr: 12, sha: SHA1 })]
+    for (let round = 0; round < 3; round += 1) {
+      rounds.push(report('owl-1', 'verdict', { verdict: 'request-changes', sha: SHA1 }))
+      rounds.push(report('otter-1', 'pr-updated', { pr: 12, sha: SHA1 }))
+    }
+    rounds.push(report('owl-1', 'reviewing'))
+    const d = decide({ events: rounds, now: T0 + 60 * 60_000 })
+    expect(continued(d)).toEqual([])
+    expect(d.attention?.kind).toBe('round-limit')
   })
 })

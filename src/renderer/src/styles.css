@@ -938,11 +938,15 @@ body,
 
 .pane-handle:hover::after,
 .pane-handle:focus-visible::after,
-.pane-handle[data-dragging='true']::after {
+.pane-handle[data-dragging='true']::after,
+.strip-handle:hover::after,
+.strip-handle:focus-visible::after,
+.strip-handle[data-dragging='true']::after {
   background: var(--accent);
 }
 
-.pane-handle:focus-visible {
+.pane-handle:focus-visible,
+.strip-handle:focus-visible {
   outline: none;
 }
 
@@ -1079,12 +1083,70 @@ body,
   color: var(--danger);
 }
 
+/* The terminal and, under a team agent's, the strip: the height they share (#522). */
+.terminal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* While the strip's handle is dragged, nothing is selected and the cursor stays the same. */
+.terminal-body[data-resizing],
+.terminal-body[data-resizing] * {
+  cursor: row-resize;
+  user-select: none;
+}
+
 .terminal-stack {
   position: relative;
   flex: 1;
   min-height: 0;
   /* A terminal is fitted once a drag ends; until then it is clipped, not drawn over the panes. */
   overflow: hidden;
+}
+
+/*
+ * The strip under a team agent's terminal, at most its chosen height (#522),
+ * which the window sets: as short as its content, or scrolling inside it.
+ */
+.strip-frame {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.strip-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+/* The handle on the strip's top edge, centred on its border. */
+.strip-handle {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  height: 8px;
+  transform: translateY(-50%);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.strip-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  transform: translateY(-50%);
+  background: transparent;
+  transition: background 120ms;
 }
 
 .terminal-view {
@@ -1705,10 +1767,9 @@ body,
   margin: 0 8px 8px;
 }
 
+/* Its frame, with the border and the handle, is `.strip-frame` (#522). */
 .pair-strip {
-  margin-top: 8px;
   padding: 8px 10px;
-  border-top: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -1740,6 +1801,7 @@ body,
   color: var(--danger);
 }
 
+/* No height of its own: the strip scrolls as one (#522). */
 .pair-timeline {
   display: flex;
   flex-wrap: wrap;
@@ -1747,8 +1809,6 @@ body,
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  max-height: 60px;
-  overflow-y: auto;
 }
 
 /* A team's questions (#213): one that needs you, one with the taskmaster, and the list. */
@@ -1770,6 +1830,7 @@ body,
   color: var(--text);
 }
 
+/* No height of its own: the strip scrolls as one (#522). */
 .pair-questions {
   display: flex;
   flex-direction: column;
@@ -1777,8 +1838,6 @@ body,
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  max-height: 120px;
-  overflow-y: auto;
 }
 
 .pair-questions .pair-question-note {

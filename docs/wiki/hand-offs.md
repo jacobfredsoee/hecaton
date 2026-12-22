@@ -1,17 +1,18 @@
 ---
 title: Hand-offs
-summary: Step 3 of the reconciler: which hand-off is due when, who gets it and with which fixed line, how a verdict finds the agent that pushed, and how `decideTeam` delivers each one once.
-updated: 2026-12-16
+summary: Step 3 of the reconciler: which hand-off is due when, who gets it and with which fixed line, which ask their agent to act, how a verdict finds the agent that pushed, and how `decideTeam` delivers each one once.
+updated: 2026-12-22
 ---
 
 ## What it does
 
 A hand-off is a fixed line the app types into an idle session to tell its
 agent to act ([[glossary]], decision 19, see [[decisions]]): a push to
-review, a verdict to read, a pull request that cannot merge, and, to a
-taskmaster, the lines that wake it. `decideTeam` decides which are due,
-from the team's log, its sessions and the pull request's head as the merge
-gates last read it, in step 3 of each run ([[reconciler]]). Each is typed
+review, a verdict to read, a pull request that cannot merge, a turn that
+broke off before its agent reported, and, to a taskmaster, the lines that
+wake it. `decideTeam` decides which are due, from the team's log, its
+sessions and the pull request's head as the merge gates last read it, in
+step 3 of each run ([[reconciler]]). Each is typed
 once, only into an idle session, and recorded. How a line is typed is on
 [[typing-into-sessions]].
 
@@ -21,8 +22,10 @@ once, only into an idle session, and recorded. How a line is typed is on
   `pushedBy`, who a verdict goes to; `conflictHandoff`; `atRest`;
   `CHECK_FIX_LIMIT`.
 - `src/main/roles/builtin.ts`: the lines, `handoffLine`, `plannedLine`,
-  `failedLine`, `questionLine`, `afterStepLine`, `fixLine`, `sentBackLine`
-  and `answerLine`.
+  `failedLine`, `questionLine`, `afterStepLine`, `fixLine`, `sentBackLine`,
+  `answerLine` and `continueLine`.
+- `src/main/pairs/interrupted.ts`: `decideContinue`, the continue line, and
+  `owedReport`, which hand-offs ask their agent to act (#518).
 - `src/main/pairs/after.ts`: `afterStepSource`. `src/main/pairs/requests.ts`:
   `broughtBack`. `src/main/pairs/messages.ts`: `savedAnswer`.
 - `src/main/pairs/service.ts`, on `PairService`: `advance`, which types each
@@ -51,12 +54,20 @@ nothing that agent wrote.
 | GitHub shows a conflict with the default branch (#88) | The agent that reported the pull request, or once an agent at after has pushed, whoever wrote the files (#218) | `PR #12 conflicts with main. Update your branch and push.` |
 | A request of the taskmaster brought an agent back (#208) | That agent | The sent-back line ([[typing-into-sessions]]) |
 | An answer to an agent's question was saved (#209), or a question librarian's answer to the taskmaster (#220) | The agent that asked | The answer line ([[typing-into-sessions]]) |
+| An agent at build, review or after has sat idle five minutes owing a report (#518) | That agent, once per report or hand-off it follows | `Your turn ended before you reported. Continue where you left off. Your brief has the steps.` ([[interrupted-agents]]) |
 
 The after step's line says "is signed off" when no agent's approval counts,
 and names the role at after. A conflict once an agent at after has pushed
 has three lines of its own, and the librarian may get a fourth, the redo
 ([[fixes-and-conflicts]]). A `signed-off` report (#215) is no hand-off: it
 types nothing, and is what the after step waits for ([[path]]).
+
+**Each asks its agent to act, but one.** Every hand-off asks the agent it
+goes to to act and then report, except one that passes on a verdict that
+approves: after an approval, a worker or a librarian rightly stops with no
+report. So an agent at build, review or after that got any other hand-off,
+and has not reported since, owes a report, and is told to continue once it
+has sat idle the wait (#518, [[interrupted-agents]]).
 
 **Who a verdict goes to (#216).** An agent pushes a head when it reports
 `pr-opened` or `pr-updated` with that head's commit. The verdict goes to the
@@ -79,16 +90,19 @@ on [[fixes-and-conflicts]].
   the agent it went to (`to`). The `source` is the report it passes on,
   `<agent> <type> <time>`; for a fix, `app checks-failed <pr> <sha>`,
   `app conflict <pr> <sha>` or `app docs-redo <pr> <sha>` (#218); for an
-  agent brought back or answered, the request, `<agent> request <time>`; and
-  for the after step's line, `app after-step <pr>`. A hand-off with that
-  record is never delivered again, also after a restart. A conflict is
-  handed off once per head commit, whoever it went to.
+  agent brought back or answered, the request, `<agent> request <time>`;
+  for the after step's line, `app after-step <pr>`; and for the continue
+  line, `app continue <agent> <time>`, the time of the report or hand-off it
+  follows (#518). A hand-off with that record is never delivered again,
+  also after a restart. A conflict is handed off once per head commit,
+  whoever it went to.
 - A pull request hand-off goes only to agents at review started at or
   before the push. One started after it reviews the new head anyway.
 - Each session gets at most one hand-off per run, the first due in the
-  order of the log, then the fixes, the redo and the after step's line.
-- At the round limit, no push, verdict or fix is handed off until a
-  planning round is over ([[round-limit]]).
+  order of the log, then the fixes, the redo, the after step's line and,
+  last, the continue line.
+- At the round limit, no push, verdict, fix or continue line is handed off
+  until a planning round is over ([[round-limit]]).
 - A hand-off due to a stopped session shows "A hand-off is waiting, but the
   worker session is stopped. Restart it to deliver the hand-off.", and to a
   gone one "... is gone, so it cannot be delivered.". Both need you. The
@@ -105,6 +119,10 @@ message file decision 31 ([[decisions]]).
 - Name a new hand-off by a `source` no other hand-off uses: the record of
   its delivery is keyed by `source` and `to`, and a question's wait starts
   on a line found by its `source` ([[question-wait]]).
+- A new hand-off counts as asking its agent to act: `owedReport` reads every
+  `handoff-delivered` to an agent that way, but one that passes on an
+  approving verdict. One after which its agent may rightly stop with no
+  report must be skipped there too, or the agent is told to continue.
 - Each session gets one hand-off per run, so with two due to one agent
   the second is typed in a later run, once the first is delivered and only
   if it is still due.
