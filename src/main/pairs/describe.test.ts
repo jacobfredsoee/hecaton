@@ -1116,6 +1116,35 @@ describe('describePair: requests (#208)', () => {
     // A choice is no decision about the before step: the team is still deciding.
     expect(d.phase).toBe('deciding')
   })
+
+  // #222: which role the lead picked, for which step, and the app's answer with its title.
+  it("shows a pick of the role that runs a step and the app's answer, and the pick settles nothing", () => {
+    clock = 0
+    const lead: DescribeAgent = {
+      id: 'taskmaster-1',
+      role: 'taskmaster',
+      step: 'lead',
+      startedAt: STARTED,
+      session: idle
+    }
+    const events = [
+      report('taskmaster-1', 'request', { request: 'pick', step: 'build', name: 'game-dev' }),
+      app('request-done', {
+        request: 'r',
+        step: 'build',
+        outcome: 'picked',
+        role: 'game-dev',
+        text: 'picked Game dev for the build step.'
+      })
+    ]
+    const d = describePair({ now: NOW, agents: [lead], events, maxRounds: 3 })
+    expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      ['taskmaster-1', 'asked to pick game-dev for the build step'],
+      [null, 'Done: picked Game dev for the build step.']
+    ])
+    // A pick is no decision about the before step: the team is still deciding.
+    expect(d.phase).toBe('deciding')
+  })
 })
 
 describe('describePair: answers (#209)', () => {

@@ -544,6 +544,49 @@ describe('AgentService', () => {
     service.stop()
   })
 
+  it('shows a project role the taskmaster picked for a step by its title, with the emblem of a role of its own (#222)', async () => {
+    const worker = roleFile(
+      '---\nname: worker\ntitle: Worker\ndescription: Builds.\nstep: build\nedits-files: true\napproval-counts: false\n---\n\nBuild.\n',
+      'worker.md'
+    )
+    const library: { roles: LoadedRole[] } = {
+      roles: [
+        { ...worker, source: 'built-in', file: 'worker.md' },
+        {
+          ...worker,
+          name: 'game-dev',
+          title: 'Game dev',
+          source: 'project',
+          file: '.hecaton/roles/game-dev.md',
+          repo: 'app'
+        }
+      ]
+    }
+    const { runner, service } = setup({
+      pairAgents: () => [source],
+      roleAgents: {
+        store: new RoleAgentStore('/nowhere'),
+        roles: () => library,
+        briefFile: () => ''
+      }
+    })
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-game-dev' })
+    const source = pairSource({
+      agents: [
+        pairAgent({ id: 'game-dev-1', role: 'game-dev', sessionId: 'bbbbbbb1', step: 'build' })
+      ]
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const [shown] = service.view('app').pairs[0]?.agents ?? []
+    expect(shown).toMatchObject({
+      label: 'Game dev',
+      what: 'Game dev',
+      emblem: { id: 'yours', letter: 'G', title: 'Game dev' }
+    })
+    service.stop()
+  })
+
   it('offers Restart on the agent of a running team whose session is stopped, and on no other', async () => {
     const { runner, service } = setup({ pairAgents: () => [source] })
     runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-worker-1', status: null, state: 'done' })

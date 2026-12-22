@@ -236,9 +236,10 @@ void app.whenReady().then(async () => {
     return manager
   }
 
-  const roleFacts = (role: string) => roleLibrary.role(role)
-  // A role's step (#198): who is started and handed what, and who may report a verdict.
-  const step = (role: string): Step | null => roleFacts(role)?.step ?? null
+  // A role's step in a project (#198), its project roles included (#533, #222):
+  // who is started and handed what, and who may report a verdict.
+  const step = (projectId: string, role: string): Step | null =>
+    rolesOf(projectId).roles.find((candidate) => candidate.name === role)?.step ?? null
   const services: {
     pairs?: PairService
     agents?: AgentService
@@ -456,7 +457,9 @@ void app.whenReady().then(async () => {
     runner,
     slots: slotsFor,
     trialMerge,
-    roles: () => roleLibrary.roles.roles,
+    // A team's agents are read by name from the project's roles, so a project
+    // role the lead picked for a step (#222) is found (#533).
+    roles: (projectId) => rolesOf(projectId).roles,
     project: (projectId) => {
       const project = findProject(projectId)
       return project

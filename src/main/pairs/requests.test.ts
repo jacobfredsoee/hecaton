@@ -60,6 +60,16 @@ function state(change: Partial<RequestState>): RequestState {
     stepRoles: { before: 'Planner', build: 'Worker', review: 'Reviewer' },
     questionRole: { name: 'librarian', title: 'Librarian' },
     choosing: null,
+    picking: {
+      steps: { before: 'Planner', build: 'Worker', review: 'Reviewer' },
+      roles: [
+        { name: 'taskmaster', title: 'Taskmaster', step: 'lead', on: true },
+        { name: 'planner', title: 'Planner', step: 'before', on: true },
+        { name: 'worker', title: 'Worker', step: 'build', on: true },
+        { name: 'reviewer', title: 'Reviewer', step: 'review', on: true },
+        { name: 'game-dev', title: 'Game dev', step: 'build', on: true }
+      ]
+    },
     reached: { review: false, after: false },
     sessionsKnown: true,
     now: T0 + 60_000,
@@ -978,5 +988,125 @@ describe('decideRequests: choosing a model and effort (#432)', () => {
     })
     expect(done({ model: 'sonnet' }).text).toBe('chose sonnet for the Worker.')
     expect(done({ effort: 'high' }).text).toBe('chose high effort for the Worker.')
+  })
+})
+
+const pick = (step: string | undefined, name: string | undefined, from = 'taskmaster-1') =>
+  agentEvent(at(), from, 'request', { request: 'pick', step, name })
+
+describe('decideRequests: picking the role that runs a step (#222)', () => {
+  /** A led team before its worker and reviewer start, as Start makes it. */
+  const led = [
+    taskmaster(),
+    worker({ sessionId: null, startedAt: null, session: null }),
+    reviewer({ sessionId: null, startedAt: null, session: null })
+  ]
+  const on = { agents: led }
+
+  it('keeps a project role on at a step whose agent has not started, by its name and title', () => {
+    expect(answer(pick('build', 'game-dev'), on)).toEqual({
+      type: 'pick',
+      source: expect.any(String),
+      step: 'build',
+      role: 'game-dev',
+      title: 'Game dev'
+    })
+    // The built-in role at the step can be picked too: it keeps the step as it is.
+    expect(answer(pick('review', 'reviewer'), on)).toMatchObject({
+      type: 'pick',
+      role: 'reviewer',
+      title: 'Reviewer'
+    })
+    // The step at before, which joins the team later, by the role the team would add there.
+    expect(answer(pick('before', 'planner'), on)).toMatchObject({ type: 'pick', step: 'before' })
+  })
+
+  it('refuses a role that is off, at another step, at none, or not of this project, with the reason', () => {
+    const roles = [
+      { name: 'worker', title: 'Worker', step: 'build' as const, on: true },
+      { name: 'game-dev', title: 'Game dev', step: 'build' as const, on: false },
+      { name: 'tester', title: 'Tester', step: 'review' as const, on: true },
+      { name: 'helper', title: 'Helper', step: null, on: true },
+      { name: 'taskmaster', title: 'Taskmaster', step: 'lead' as const, on: true }
+    ]
+    const steps = { build: 'Worker', review: 'Reviewer' }
+    const project = { ...on, picking: { steps, roles } }
+    expect(reason(pick('build', 'game-dev'), project)).toBe('The Game dev is off in this project.')
+    expect(reason(pick('build', 'tester'), project)).toBe(
+      'The Tester works at the review step, not the build step.'
+    )
+    expect(reason(pick('build', 'taskmaster'), project)).toBe(
+      'The Taskmaster works at the lead step, not the build step.'
+    )
+    expect(reason(pick('build', 'helper'), project)).toBe(
+      "The Helper is at no step of an issue's path."
+    )
+    expect(reason(pick('build', 'designer'), project)).toBe(
+      'This project has no role named designer.'
+    )
+  })
+
+  it('refuses a step the team has no role at, as a start is', () => {
+    expect(reason(pick('after', 'librarian'), on)).toBe(
+      'This project has no role on at the after step.'
+    )
+  })
+
+  it('refuses once the agent at the step was started: before, or in this run', () => {
+    // The worker of `state` has a session.
+    expect(reason(pick('build', 'game-dev'))).toBe(
+      'The Worker was already started. A pick counts only before its first start.'
+    )
+    // Stopped or gone, it was started all the same.
+    const stopped = worker({ session: { status: null } })
+    expect(reason(pick('build', 'game-dev'), { agents: [taskmaster(), stopped] })).toBe(
+      'The Worker was already started. A pick counts only before its first start.'
+    )
+    // A start first, then a pick: refused. A pick first, then a start: both.
+    const start = request('start-step', 'before')
+    const after = pick('before', 'planner')
+    expect(
+      decideRequests(state({ ...on, events: [start, after] })).map((given) => given.type)
+    ).toEqual(['start', 'refuse'])
+    const first = pick('before', 'planner')
+    const then = request('start-step', 'before')
+    expect(
+      decideRequests(state({ ...on, events: [first, then] })).map((given) => given.type)
+    ).toEqual(['pick', 'start'])
+  })
+
+  it('refuses a line written by hand with no step or no role', () => {
+    const shape = 'A pick names its step and a role.'
+    expect(reason(pick(undefined, 'game-dev'), on)).toBe(shape)
+    expect(reason(pick('build', undefined), on)).toBe(shape)
+  })
+
+  it('checks the rules in order', () => {
+    // A role that does not lead, before anything of the pick.
+    expect(reason(pick('build', 'game-dev', 'worker-1'), on)).toBe(
+      'Only the role that leads the issue can make a request.'
+    )
+    // The step, before the role.
+    expect(reason(pick('after', 'designer'), on)).toBe(
+      'This project has no role on at the after step.'
+    )
+    // The role, before the start.
+    expect(reason(pick('build', 'designer'))).toBe('This project has no role named designer.')
+  })
+
+  it("says what it kept, as the command prints it after 'Done: ', with the role's title", () => {
+    const source = 'taskmaster-1 request 2026-12-15T10:00:01.000Z'
+    expect(
+      requestDone(
+        { type: 'pick', source, step: 'build', role: 'game-dev', title: 'Game dev' },
+        null
+      )
+    ).toEqual({
+      request: source,
+      step: 'build',
+      outcome: 'picked',
+      role: 'game-dev',
+      text: 'picked Game dev for the build step.'
+    })
   })
 })

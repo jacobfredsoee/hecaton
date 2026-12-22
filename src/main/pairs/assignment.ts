@@ -1,15 +1,16 @@
 // A team's make-up: which roles take part, on which model and effort each, and which kind
 // of checkout (decision 23). The app writes this default one. The role that
-// leads the issue (#211) decides which steps run (decision 35), and in a
+// leads the issue (#211) decides which steps run (decision 35), in a
 // project that lets it, the model and effort of a role left at Default
-// (#432), so carrying it out stays the same.
+// (#432), and which role runs a step, the built-in role or a project role at
+// it (#222), so carrying it out stays the same.
 
 import type { Effort } from '../../shared/effort'
 import type { ModelAndEffort } from '../../shared/models'
 import { roleSetting } from '../../shared/projects'
 import { roleIsOn, type SwitchFacts } from '../projects/roles'
 import { chooseEffort, chooseModel } from '../roles/model'
-import type { RoleFacts, Step } from '../roles/format'
+import { PROJECT_ROLE_STEPS, type RoleFacts, type Step } from '../roles/format'
 import type { AgentRecord, Assignment } from './record'
 
 /** What the team rule reads of a role in the library. */
@@ -78,8 +79,58 @@ export function withChoice(
     roles: roles.map((entry) => {
       if (entry.role !== role.name) return entry
       const chosen = { ...entry.chosen, ...choice }
-      return { ...roleAssignment(role, settings, chosen), chosen }
+      // The rest of the entry stays, such as that the lead picked it (#222).
+      return { ...entry, ...roleAssignment(role, settings, chosen), chosen }
     })
+  }
+}
+
+/**
+ * The role the role that leads the issue picked for a step (#222), by its
+ * name: the role of the entry it marked picked in the team's assignment
+ * whose role is at that step, by its facts. Null when it picked none there.
+ */
+export function pickedFor(
+  assignment: Pick<Assignment, 'roles'>,
+  step: Step,
+  facts: (name: string) => Pick<RoleFacts, 'step'> | undefined
+): string | null {
+  return (
+    assignment.roles.find((entry) => entry.picked === true && facts(entry.role)?.step === step)
+      ?.role ?? null
+  )
+}
+
+/**
+ * The assignment with the role the role that leads the issue picked for its
+ * step (#222): an entry marked picked, on the model and effort
+ * `roleAssignment` gives, takes the place of every entry at that step, where
+ * the first was in the list, and keeps what the lead chose there (#432). So
+ * a team never has two roles at one step. With no entry at the step yet,
+ * such as the role at before of a led team, it is added at the end. Entries
+ * are put at a step by `facts`, the roles as they are now.
+ */
+export function withPick(
+  assignment: Assignment,
+  role: Pick<RoleFacts, 'name' | 'step' | 'model' | 'effort'>,
+  settings: Pick<AssignmentInput, 'roleModels' | 'roleEfforts'>,
+  facts: (name: string) => Pick<RoleFacts, 'step'> | undefined
+): Assignment {
+  const atStep = (entry: Assignment['roles'][number]): boolean =>
+    facts(entry.role)?.step === role.step
+  const place = assignment.roles.findIndex(atStep)
+  const chosen = assignment.roles[place]?.chosen
+  const picked = {
+    ...roleAssignment(role, settings, chosen),
+    ...(chosen === undefined ? {} : { chosen }),
+    picked: true as const
+  }
+  if (place === -1) return { ...assignment, roles: [...assignment.roles, picked] }
+  return {
+    ...assignment,
+    roles: assignment.roles.flatMap((entry, index) =>
+      index === place ? [picked] : atStep(entry) ? [] : [entry]
+    )
   }
 }
 
@@ -116,11 +167,11 @@ export function startsOn(
 const TEAM_STEPS: readonly Step[] = ['lead', 'build', 'review', 'after']
 
 /**
- * Whether a role can take part in an issue's path: every role but a project
- * role (#533), which joins none, even while it is on, until the role that
- * leads an issue can pick one for a step (#222). So an issue's team, Clarify,
- * a question librarian and a planning round take the built-in role at each
- * step.
+ * Whether a role takes part in an issue's path by itself: every role but a
+ * project role (#533), which joins one only when the role that leads the
+ * issue picks it for a step (#222), even while it is on. So an issue's team,
+ * Clarify, a question librarian and a planning round take the built-in role
+ * at each step, unless the lead picked another for the step (`teamStepRole`).
  */
 function inPath(role: Pick<SwitchFacts, 'source'>): boolean {
   return role.source !== 'project'
@@ -194,6 +245,46 @@ export function stepRole<Role extends TeamCandidate>(
 ): Role | null {
   if (step === 'before') return clarifyRole(roles, rolesOn)
   return teamRoles(roles, rolesOn).find((role) => role.step === step) ?? null
+}
+
+/**
+ * The role a team runs at a step of its path when it adds an agent there
+ * (#208, #222): the role the lead picked for the step, while that role is
+ * loaded, at the step and on, else the role the project has on there
+ * (`stepRole`). So a planner of a planning round, at the round limit or from
+ * a request, is the role picked at before. Null when there is neither.
+ */
+export function teamStepRole<Role extends TeamCandidate>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>,
+  assignment: Pick<Assignment, 'roles'>,
+  step: Exclude<Step, 'lead'>
+): Role | null {
+  const byName = (name: string): Role | undefined =>
+    roles.find((candidate) => candidate.name === name)
+  const picked = byName(pickedFor(assignment, step, byName) ?? '')
+  if (picked && roleIsOn(picked, rolesOn)) return picked
+  return stepRole(roles, rolesOn, step)
+}
+
+/**
+ * What the role that leads the issue may pick at each step of its path
+ * (#222), as its brief lists it: at each step with a project role on whose
+ * built-in role the project has on, that built-in role (`stepRole`), then
+ * those project roles, in the order of the library. A step with none is left
+ * out: it runs its built-in role.
+ */
+export function pickable<Role extends TeamCandidate>(
+  roles: readonly Role[],
+  rolesOn: Readonly<Record<string, boolean>>
+): { step: Exclude<Step, 'lead'>; builtIn: Role; variants: Role[] }[] {
+  return PROJECT_ROLE_STEPS.flatMap((step) => {
+    const builtIn = stepRole(roles, rolesOn, step)
+    const variants = roles.filter(
+      (role) => !inPath(role) && role.step === step && roleIsOn(role, rolesOn)
+    )
+    return builtIn && variants.length > 0 ? [{ step, builtIn, variants }] : []
+  })
 }
 
 /**

@@ -63,7 +63,13 @@ const assignmentSchema = z.object({
        */
       chosen: z
         .object({ model: z.string().optional(), effort: z.enum(EFFORT_LEVELS).optional() })
-        .optional()
+        .optional(),
+      /**
+       * Set when the role that leads the issue picked this role for its step
+       * (#222): it took the place of the role there for this issue. Left out
+       * for every other role.
+       */
+      picked: z.literal(true).optional()
     })
   ),
   /**

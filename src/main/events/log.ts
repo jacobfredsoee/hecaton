@@ -83,6 +83,8 @@ const agentLineSchema = z.object({
   // an answer's text.
   model: z.string().optional(),
   effort: z.enum(EFFORT_LEVELS).optional(),
+  // A pick (#222): the name of the role picked. The app checks it when it answers.
+  name: z.string().optional(),
   token: z.string()
 })
 

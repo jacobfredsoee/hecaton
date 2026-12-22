@@ -548,6 +548,8 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
       if (line.request === 'choose') {
         return `asked to choose ${choiceText(line)} for the ${line.step} step`
       }
+      // A pick (#222): the role, by its name, and the step.
+      if (line.request === 'pick') return `asked to pick ${line.name} for the ${line.step} step`
       return `asked to ${line.request === 'skip-step' ? 'skip' : 'start'} the ${line.step} step`
   }
 }

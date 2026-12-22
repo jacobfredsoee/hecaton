@@ -9,8 +9,12 @@ import { agentStep, type PairRecord } from './record'
 
 export interface PairEventFollowerOptions {
   paths: AppPaths
-  /** A role's step (#198). Only a role at review may report a verdict. */
-  step(role: string): Step | null
+  /**
+   * A role's step in a project (#198), its project roles included (#533), so
+   * a project role the lead picked for a step (#222) reports as that step's
+   * role. Only a role at review may report a verdict.
+   */
+  step(projectId: string, role: string): Step | null
   onChange(projectId: string): void
   pollMs?: number
 }
@@ -53,7 +57,7 @@ export class PairEventFollower {
               {
                 role: agent.role,
                 token: agent.token,
-                step: agentStep(agent, this.options.step)
+                step: agentStep(agent, (role) => this.options.step(projectId, role))
               }
             ])
           ),

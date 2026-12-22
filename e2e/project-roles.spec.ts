@@ -2,8 +2,10 @@
 // .hecaton/roles/<name>.md, is a variant of the built-in role at its step. It
 // is listed in its own project's settings, on, with where it comes from, and
 // in its agent bar, where it starts on the brief the app builds for its step;
-// no other project sees it. An issue's team still takes the built-in roles
-// (#222). The fake `claude` and `gh` only.
+// no other project sees it. An issue's team takes the built-in roles, unless
+// its taskmaster picks a project role for a step (#222): then that role runs
+// the step, on the brief of the built-in role there, from Start to the merge.
+// The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -11,7 +13,7 @@ import { basename, join } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
 import { flagValue } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
-import { firstTeam } from './fix-setup'
+import { firstTeam, github, merges, requests, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
@@ -22,7 +24,9 @@ import {
   item,
   openSettings,
   setup,
-  teamBlock
+  switchRolesOn,
+  teamBlock,
+  teamStrip
 } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
@@ -139,5 +143,108 @@ test("lists a repo's project role in its project only, on, starts it from the ba
   } finally {
     cleanup()
     other.cleanup()
+  }
+})
+
+test("a led team's taskmaster picks a project role at build, which builds the issue on the worker's brief, from Start to a cleaned-up merge (#222)", async () => {
+  test.setTimeout(120_000)
+  const { work, scenario, cleanup } = setup()
+  // A name with no dash: the fake `claude` reads a session's role from the last part of its name.
+  const roles = join(work, '.hecaton', 'roles')
+  mkdirSync(roles, { recursive: true })
+  writeFileSync(
+    join(roles, 'gamedev.md'),
+    projectRole('Game dev', 'build').replaceAll('game-dev', 'gamedev')
+  )
+  const PICK = ['pick', '--step', 'build', '--name', 'gamedev']
+  try {
+    scenario.setRules('gh', [
+      ...github({ head: SHA1, checks: 'pass', main: 'success' }),
+      { argsPrefix: ['pr', 'merge', '12'], stdout: '' }
+    ])
+    script(scenario, [
+      {
+        role: 'taskmaster',
+        on: 'start',
+        reports: [],
+        requests: [PICK, ['skip-step', '--step', 'before']]
+      },
+      {
+        role: 'gamedev',
+        on: 'start',
+        reports: [['implementing'], ['pr-opened', '--pr', '12', '--sha', SHA1], ['waiting']]
+      },
+      {
+        role: 'reviewer',
+        on: 'start',
+        reports: [['reviewing'], ['verdict', '--verdict', 'approve', '--sha', SHA1], ['waiting']]
+      },
+      { role: 'gamedev', on: 'posted a verdict', reports: [] }
+    ])
+    const { app, page, userDataDir } = await launchApp({ scenario })
+    await addProject(app, page, work)
+    await switchRolesOn(page, 'Taskmaster')
+    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
+
+    // The taskmaster picks the game dev for the build step, then skips planning.
+    await expect
+      .poll(
+        () => requests(scenario).map(({ args, status, stdout }) => ({ args, status, stdout })),
+        SLOW
+      )
+      .toEqual([
+        { args: PICK, status: 0, stdout: 'Done: picked Game dev for the build step.\n' },
+        {
+          args: ['skip-step', '--step', 'before'],
+          status: 0,
+          stdout: 'Done: skipped the before step.\n'
+        }
+      ])
+
+    // The game dev builds in the worker's place: by its title, with its own emblem.
+    const team = teamBlock(page, 3)
+    const gameDev = team.getByRole('button', { name: /^Game dev/ })
+    await expect(gameDev).toBeVisible(SLOW)
+    await expect(gameDev.locator('.agent-emblem')).toHaveAttribute('data-emblem', 'yours')
+    await expect(team.getByRole('button', { name: /^Worker/ })).toHaveCount(0)
+    const { projectId, record } = firstTeam(userDataDir)
+    expect(record().agents.map((member: { id: string }) => member.id)).toEqual([
+      'taskmaster-1',
+      'gamedev-1',
+      'reviewer-1'
+    ])
+    const brief = scenario.briefs()[`hecaton-${projectId}-3-gamedev`] ?? ''
+    expect(brief).toContain('# You are the worker')
+    expect(brief).toContain('--agent gamedev-1 --role gamedev')
+    expect(brief).toContain('`hecaton:implementing`, `gamedev`')
+
+    // Its pull request is reviewed and approved, and it merges.
+    await expect(team.getByRole('button', { name: /^Reviewer/ })).toBeVisible(SLOW)
+    await team.getByRole('button', { name: /^Taskmaster/ }).click()
+    const strip = teamStrip(page)
+    const timeline = strip.getByRole('list', { name: 'Timeline' })
+    await expect(timeline).toContainText(
+      'Taskmaster asked to pick gamedev for the build step',
+      SLOW
+    )
+    await expect(timeline).toContainText('Done: picked Game dev for the build step.')
+    const merge = strip.getByRole('button', { name: 'Merge' })
+    await expect(merge).toBeEnabled(SLOW)
+    await merge.click()
+    await expect(page.locator('details.agents-done summary')).toHaveText('Done (1)', SLOW)
+    expect(merges(scenario)).toHaveLength(1)
+    // Clean-up stopped every agent of the team, the game dev with the others.
+    await expect
+      .poll(() => scenario.sessions().filter((session) => session.status !== undefined), SLOW)
+      .toEqual([])
+    // No worker was ever started.
+    expect(scenario.starts().map((args) => flagValue(args, '--name'))).toEqual([
+      `hecaton-${projectId}-3-taskmaster`,
+      `hecaton-${projectId}-3-gamedev`,
+      `hecaton-${projectId}-3-reviewer`
+    ])
+    await app.close()
+  } finally {
+    cleanup()
   }
 })

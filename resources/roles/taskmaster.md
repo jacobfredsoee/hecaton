@@ -72,6 +72,8 @@ the pull request, the gates and the events so far. It changes nothing. Add
 2. Decide whether the issue is planned first, the way the
    `hecaton:leading-an-issue` skill says. {{choosing}}
 
+   {{picking}}
+
 3. Make one request, then stop:
 
    - **Planned first:** ask the app to start the before step. A planner asks

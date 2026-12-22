@@ -71,6 +71,7 @@ import {
   workerKickoff
 } from '../roles/builtin'
 import type { Step } from '../roles/format'
+import { roleIsOn } from '../projects/roles'
 import type { LoadedRole } from '../roles/loader'
 import { chooseModel } from '../roles/model'
 import { wikiFolderOf } from '../roles/wiki'
@@ -79,12 +80,14 @@ import {
   clarifyAssignment,
   clarifyRole,
   defaultAssignment,
+  pickedFor,
   questionRole,
   roleAssignment,
   startingRoles,
-  stepRole,
   teamApprovers,
-  withChoice
+  teamStepRole,
+  withChoice,
+  withPick
 } from './assignment'
 import { agentTeam, TeamAgentStarts } from './agent-start'
 import { decideClarify } from './clarify'
@@ -158,7 +161,12 @@ export interface PairServiceOptions {
    * checkout: `trialMerge` in checkouts/trial-merge.ts.
    */
   trialMerge(repoPath: string, defaultBranch: string, head: string): Promise<TrialMerge>
-  roles(): LoadedRole[]
+  /**
+   * The roles a project has: the library's, then its own project roles
+   * (#533). A team reads its agents' roles here by name, so a project role
+   * the lead picked for a step (#222) is found like any other.
+   */
+  roles(projectId: string): LoadedRole[]
   project(
     projectId: string
   ): { name?: string; baseFolder: string; repos: Repo[]; settings: ProjectSettings } | null
@@ -396,7 +404,7 @@ export class PairService {
    */
   agentsSource(projectId: string, pair: PairView): PairAgentsSource {
     const project = this.options.project(projectId)
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
     const stepOf = (role: string): Step | null =>
       roles.find((candidate) => candidate.name === role)?.step ?? null
     return {
@@ -413,12 +421,12 @@ export class PairService {
       endedAt: pair.endedAt,
       events: this.options.events(projectId, pair.id),
       maxRounds: project?.settings.maxRounds ?? 3,
-      beforeStepOn: project ? this.beforeStepOn(project.settings) : false,
+      beforeStepOn: project ? this.beforeStepOn(projectId, project.settings) : false,
       ...this.questionWait(),
       attention: pair.attention,
       merge: this.mergeView(projectId, pair.id),
       autoMerge: pair.autoMerge,
-      approver: this.approver(project?.settings.gates ?? ALL_GATES_ON, pair)
+      approver: this.approver(projectId, project?.settings.gates ?? ALL_GATES_ON, pair)
     }
   }
 
@@ -594,7 +602,11 @@ export class PairService {
         continue
       }
       // Your click on Merge is the approval: the app never merges it by itself (#197).
-      if (request.on && project && this.approver(project.settings.gates, record) === 'you') {
+      if (
+        request.on &&
+        project &&
+        this.approver(projectId, project.settings.gates, record) === 'you'
+      ) {
         request.done({ changed: false, reason: NO_AUTO_MERGE })
         continue
       }
@@ -902,7 +914,7 @@ export class PairService {
     await store.put({
       ...newTeamRecord({ id: pairId, issue, repo, createdAt: now }),
       // Worked out again when it starts, from what is running then.
-      assignment: this.assignment(project, repo, store),
+      assignment: this.assignment(projectId, project, repo, store),
       agents: [],
       autoMerge: project.settings.autoMerge,
       status: 'queued',
@@ -958,12 +970,13 @@ export class PairService {
    * keeps the roles it started with.
    */
   private assignment(
+    projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     repo: Repo,
     store: PairStore
   ): ReturnType<typeof defaultAssignment> {
     return defaultAssignment({
-      roles: this.options.roles(),
+      roles: this.options.roles(projectId),
       rolesOn: project.settings.rolesOn,
       firstPairUsesMainCheckout: project.settings.firstPairUsesMainCheckout,
       roleModels: project.settings.roleModels,
@@ -998,10 +1011,10 @@ export class PairService {
     if (!repo)
       return { started: false, reason: `${issue.repo} is not one of this project's repos.` }
 
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
     const role = (name: string): LoadedRole | undefined =>
       roles.find((candidate) => candidate.name === name)
-    const assignment = this.assignment(project, repo, store)
+    const assignment = this.assignment(projectId, project, repo, store)
     const starting = startingRoles(assignment, role)
     // Who reviews, from the team and not from a name (#198).
     const reviewed = assignment.roles.some(({ role: name }) => role(name)?.step === 'review')
@@ -1093,7 +1106,7 @@ export class PairService {
           store,
           // Start never starts a reviewer, so it has no review identity to give.
           {
-            planning: this.beforeStepOn(project.settings),
+            planning: this.beforeStepOn(projectId, project.settings),
             lead: leadRole,
             reviewed,
             review: { kind: 'comment' }
@@ -1131,7 +1144,7 @@ export class PairService {
     if (!repo) {
       return { started: false, reason: `${issue.repo} is not one of this project's repos.` }
     }
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
     const assignment = clarifyAssignment({
       roles,
       rolesOn: project.settings.rolesOn,
@@ -1585,7 +1598,7 @@ export class PairService {
     const merge = this.merges.get(key)
     const decision = decideAutoMerge({
       autoMerge: record.autoMerge,
-      approver: this.approver(state.gateSwitches, record),
+      approver: this.approver(projectId, state.gateSwitches, record),
       status: record.status,
       attention: record.attention,
       description: this.describe(state, now),
@@ -1659,24 +1672,42 @@ export class PairService {
     if (!events.some((event) => event.kind === 'agent' && event.line.type === 'request')) {
       return false
     }
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
+    const { rolesOn } = project.settings
     const title = (name: string): string =>
       roles.find((candidate) => candidate.name === name)?.title ?? name
+    const agents = path?.state.agents ?? this.agentFacts(projectId, record)
+    // The role the team adds at a step: the one the lead picked there (#222).
+    const added = (step: RequestStep) => teamStepRole(roles, rolesOn, record.assignment, step)
     const stepRoles: Partial<Record<RequestStep, string>> = {}
+    // The role the team runs at a step: its agent's there, else the one it adds.
+    const atStep: Partial<Record<RequestStep, string>> = {}
     for (const step of REQUEST_STEPS) {
-      const role = stepRole(roles, project.settings.rolesOn, step)
+      const role = added(step)
       if (role) stepRoles[step] = role.title
+      const name = agents.find((agent) => agent.step === step)?.role ?? role?.name
+      if (name !== undefined) atStep[step] = name
     }
     // The role a question is asked of (#220), by its facts.
-    const asked = questionRole(roles, project.settings.rolesOn)
-    const agents = path?.state.agents ?? this.agentFacts(record)
+    const asked = questionRole(roles, rolesOn)
     const answers = decideRequests({
       running: record.status === 'running',
       agents: agents.map((agent) => ({ ...agent, title: title(agent.role) })),
       events,
       stepRoles,
       questionRole: asked ? { name: asked.name, title: asked.title } : null,
-      choosing: this.choosing(project.settings, agents, title),
+      choosing: this.choosing(project.settings, atStep, title),
+      picking: {
+        steps: Object.fromEntries(
+          Object.entries(atStep).map(([step, name]) => [step, title(name)])
+        ),
+        roles: roles.map((role) => ({
+          name: role.name,
+          title: role.title,
+          step: role.step,
+          on: roleIsOn(role, rolesOn)
+        }))
+      },
       reached: path?.decision.reached ?? { review: false, after: false },
       sessionsKnown: this.options.sessions() !== null,
       now: (this.options.now ?? Date.now)()
@@ -1705,13 +1736,20 @@ export class PairService {
                     ? `Could not ask a librarian: ${why}`
                     : answer.type === 'choose'
                       ? `Could not keep the choice: ${why}`
-                      : `Could not start the ${answer.step} step: ${why}`
+                      : answer.type === 'pick'
+                        ? `Could not keep the pick: ${why}`
+                        : `Could not start the ${answer.step} step: ${why}`
             }
           }
         )
       }
       this.typed.add(key)
-      if (answer.type === 'start' || answer.type === 'ask-librarian' || answer.type === 'choose') {
+      if (
+        answer.type === 'start' ||
+        answer.type === 'ask-librarian' ||
+        answer.type === 'choose' ||
+        answer.type === 'pick'
+      ) {
         changed = true
       }
       if ('refused' in result) {
@@ -1737,7 +1775,7 @@ export class PairService {
    * its message file (#209), readable by you only; the line that tells its
    * agent to read it is a hand-off of decideTeam too. A question for a
    * librarian starts one (#220). A choice is kept in the team's assignment
-   * (#432).
+   * (#432), and so is a pick (#222), which puts its role's agent at the step.
    */
   private async carryOutRequest(
     projectId: string,
@@ -1758,7 +1796,8 @@ export class PairService {
     if (answer.type === 'ask-librarian') {
       return this.askLibrarian(projectId, project, record, store, answer)
     }
-    if (answer.type === 'choose') return this.keepChoice(project, record, store, answer)
+    if (answer.type === 'choose') return this.keepChoice(projectId, project, record, store, answer)
+    if (answer.type === 'pick') return this.keepPick(projectId, project, record, store, answer)
     if (answer.type === 'bring-back') {
       if (answer.stopped && this.options.resume) {
         // If it does not resume, the hand-off says the session is stopped.
@@ -1768,7 +1807,13 @@ export class PairService {
     }
     const { state, decision } = path
     let current = store.get(record.id) ?? record
-    let agent = current.agents.find((candidate) => candidate.id === answer.agentId)
+    const stepOf = this.stepOf(projectId)
+    let agent =
+      current.agents.find((candidate) => candidate.id === answer.agentId) ??
+      // A pick earlier in this run put another agent at the step (#222).
+      current.agents.find(
+        (candidate) => !candidate.sessionId && agentStep(candidate, stepOf) === answer.step
+      )
     if (!agent) {
       ;({ current, agent } = await this.addStepAgent(
         projectId,
@@ -1779,7 +1824,7 @@ export class PairService {
       ))
     }
     const name = agent.role
-    const roleFile = this.options.roles().find((candidate) => candidate.name === name)
+    const roleFile = this.options.roles(projectId).find((candidate) => candidate.name === name)
     if (!roleFile) return { refused: `The role ${name} is not loaded.` }
     const kickoff = stepKickoff(
       answer.step,
@@ -1807,17 +1852,26 @@ export class PairService {
    * Keeps a choice of the lead's (#432) on the entry of its role in the
    * team's assignment, so the role's agent at the step runs on it from its
    * first start, also one the team adds there later, such as the role at
-   * before. Brought back or restarted, an agent keeps what it ran on.
+   * before. Brought back or restarted, an agent keeps what it ran on. The
+   * role is the one at the step as the record is now, so a pick earlier in
+   * the same run (#222) gets the choice.
    */
   private async keepChoice(
+    projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     record: PairRecord,
     store: PairStore,
     answer: Extract<RequestAnswer, { type: 'choose' }>
   ): Promise<{ done: RequestDone } | { refused: string }> {
-    const roleFile = this.options.roles().find((candidate) => candidate.name === answer.role)
-    if (!roleFile) return { refused: `The role ${answer.role} is not loaded.` }
+    const roles = this.options.roles(projectId)
     const latest = store.get(record.id) ?? record
+    const stepOf = this.stepOf(projectId)
+    const name =
+      latest.agents.find((agent) => agentStep(agent, stepOf) === answer.step)?.role ??
+      pickedFor(latest.assignment, answer.step, (role) => ({ step: stepOf(role) })) ??
+      answer.role
+    const roleFile = roles.find((candidate) => candidate.name === name)
+    if (!roleFile) return { refused: `The role ${name} is not loaded.` }
     await store.put({
       ...latest,
       assignment: withChoice(latest.assignment, roleFile, project.settings, answer.choice)
@@ -1826,23 +1880,70 @@ export class PairService {
   }
 
   /**
+   * Keeps a pick of the lead's (#222): the picked role's entry takes the
+   * place of the role at its step in the team's assignment, with what the
+   * lead chose there (#432), and the agent at the step, not started yet,
+   * gives its place to a new agent of the picked role, `<role>-1` with a
+   * fresh token. So a team never has two roles at one step, and a role the
+   * team adds there later, such as the role at before, is the one picked
+   * (`teamStepRole`). Saved before the agent's session starts, so its
+   * reports are checked against its token.
+   */
+  private async keepPick(
+    projectId: string,
+    project: NonNullable<ReturnType<PairServiceOptions['project']>>,
+    record: PairRecord,
+    store: PairStore,
+    answer: Extract<RequestAnswer, { type: 'pick' }>
+  ): Promise<{ done: RequestDone } | { refused: string }> {
+    const role = this.options.roles(projectId).find((candidate) => candidate.name === answer.role)
+    if (!role) return { refused: `The role ${answer.role} is not loaded.` }
+    const stepOf = this.stepOf(projectId)
+    const latest = store.get(record.id) ?? record
+    const assignment = withPick(latest.assignment, role, project.settings, (name) => ({
+      step: stepOf(name)
+    }))
+    const entry = assignment.roles.find((candidate) => candidate.role === role.name)
+    const agents = latest.agents.map((agent) =>
+      !entry ||
+      agent.sessionId !== null ||
+      agent.role === role.name ||
+      agentStep(agent, stepOf) !== answer.step
+        ? agent
+        : newTeamAgent({
+            projectId,
+            repoName: latest.repo.name,
+            repos: project.repos.map((candidate) => candidate.name),
+            issueNumber: latest.issueNumber,
+            role: entry
+          })
+    )
+    await store.put({ ...latest, assignment, agents })
+    return { done: requestDone(answer, null) }
+  }
+
+  /** A role's step in a project, by its name, from the project's roles as they are now. */
+  private stepOf(projectId: string): (role: string) => Step | null {
+    const roles = this.options.roles(projectId)
+    return (role) => roles.find((candidate) => candidate.name === role)?.step ?? null
+  }
+
+  /**
    * What a choice of the lead's may be for (#432): null when the project does
-   * not let it choose. Else, at each step, the role of the team's agent there,
-   * or the role the project has on there when the team has none yet, such as
-   * the role at before, with whether the project sets its model and its
-   * effort.
+   * not let it choose. Else, at each step, the role the team runs there: its
+   * agent's, or the role it would add there when it has none yet, such as the
+   * role at before, the one the lead picked (#222) included, with whether the
+   * project sets its model and its effort.
    */
   private choosing(
     settings: ProjectSettings,
-    agents: readonly Pick<TeamAgentFacts, 'role' | 'step'>[],
+    atStep: Partial<Record<RequestStep, string>>,
     title: (name: string) => string
   ): RequestState['choosing'] {
     if (!settings.leadChoosesModels) return null
     const choosing: NonNullable<RequestState['choosing']> = {}
     for (const step of REQUEST_STEPS) {
-      const name =
-        agents.find((agent) => agent.step === step)?.role ??
-        stepRole(this.options.roles(), settings.rolesOn, step)?.name
+      const name = atStep[step]
       if (name === undefined) continue
       choosing[step] = {
         role: name,
@@ -1870,7 +1971,9 @@ export class PairService {
     store: PairStore,
     answer: Extract<RequestAnswer, { type: 'ask-librarian' }>
   ): Promise<{ done: RequestDone } | { refused: string }> {
-    const roleFile = this.options.roles().find((candidate) => candidate.name === answer.role)
+    const roleFile = this.options
+      .roles(projectId)
+      .find((candidate) => candidate.name === answer.role)
     if (!roleFile) return { refused: `The role ${answer.role} is not loaded.` }
     const { message } = answer
     const folder = this.options.paths.messagesDir(projectId, record.id)
@@ -1944,7 +2047,9 @@ export class PairService {
     }
 
     // Removed: start it again with the same brief.
-    const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+    const roleFile = this.options
+      .roles(projectId)
+      .find((candidate) => candidate.name === agent.role)
     if (!roleFile) return refuse(`The role ${agent.role} is not loaded.`)
     // A librarian started for a question starts on it again (#220).
     if (agent.question !== undefined) {
@@ -2040,7 +2145,9 @@ export class PairService {
       const current = store.get(record.id)
       const agent = current?.agents.find((candidate) => candidate.id === agentId)
       if (!current || !agent || agent.sessionId || !record.branch || !record.slot) continue
-      const roleFile = this.options.roles().find((candidate) => candidate.name === agent.role)
+      const roleFile = this.options
+        .roles(projectId)
+        .find((candidate) => candidate.name === agent.role)
       if (!roleFile) throw new Error(`the role ${agent.role} is not loaded`)
       const started = await this.starts.fromBrief(
         projectId,
@@ -2140,7 +2247,7 @@ export class PairService {
       return
     }
 
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
     let current = store.get(record.id) ?? record
     let agent = current.agents.find((candidate) => candidate.id === plan.agentId)
     if (!agent)
@@ -2155,10 +2262,11 @@ export class PairService {
   }
 
   /**
-   * Adds the role the project has on at a step to a running team, as one
-   * more agent (#207, #208): `<role>-1`, with a fresh token, on the model and
-   * effort the project or its role file gives. Saved before its session
-   * starts, so its reports are checked against it.
+   * Adds the role the team runs at a step to a running team, as one more
+   * agent (#207, #208): the role the lead picked for the step (#222), else
+   * the one the project has on there, `<role>-1`, with a fresh token, on the
+   * model and effort the project or its role file gives. Saved before its
+   * session starts, so its reports are checked against it.
    */
   private async addStepAgent(
     projectId: string,
@@ -2168,7 +2276,13 @@ export class PairService {
     step: RequestStep
   ): Promise<{ current: PairRecord; agent: PairRecord['agents'][number] }> {
     const { settings } = project
-    const role = stepRole(this.options.roles(), settings.rolesOn, step)
+    const latest = store.get(record.id) ?? record
+    const role = teamStepRole(
+      this.options.roles(projectId),
+      settings.rolesOn,
+      latest.assignment,
+      step
+    )
     if (!role) throw new Error(`no role in this project is on at the ${step} step`)
     const agent = newTeamAgent({
       projectId,
@@ -2177,7 +2291,6 @@ export class PairService {
       issueNumber: record.issueNumber,
       role: roleAssignment(role, settings)
     })
-    const latest = store.get(record.id) ?? record
     const current = { ...latest, agents: [...latest.agents, agent] }
     await store.put(current)
     this.options.onChange(projectId)
@@ -2234,7 +2347,7 @@ export class PairService {
       project,
       record,
       agent,
-      this.options.roles().find((candidate) => candidate.name === agent.role),
+      this.options.roles(projectId).find((candidate) => candidate.name === agent.role),
       store,
       session.sessionId,
       { model: request.choice.model, effort: request.choice.effort }
@@ -2330,7 +2443,8 @@ export class PairService {
         ? await this.options.forge.getChecks(repo, reported).catch(() => null)
         : null
     const reviews =
-      state.review.kind === 'review-account' && this.approver(switches, record) === 'team'
+      state.review.kind === 'review-account' &&
+      this.approver(projectId, switches, record) === 'team'
         ? await this.options.forge.listReviews(repo, reported).catch(() => null)
         : null
     const pipeline = switches.mainHealthy ? await this.pipeline(record.repo, now, fresh) : null
@@ -2433,7 +2547,7 @@ export class PairService {
     const cached = this.pullRequests.get(record.id)
     return {
       branch,
-      agents: this.agentFacts(record),
+      agents: this.agentFacts(projectId, record),
       events: this.options.events(projectId, record.id),
       maxRounds: project.settings.maxRounds,
       review: await this.reviewIdentity(project.settings),
@@ -2449,7 +2563,7 @@ export class PairService {
       trialMerge: this.trialMerges.get(`${projectId} ${record.id}`) ?? null,
       issueKey: record.issueKey,
       // As the project has it now: switching it on at the round limit starts the round (#207).
-      beforeStepOn: this.beforeStepOn(project.settings),
+      beforeStepOn: this.beforeStepOn(projectId, project.settings),
       usedUpUntil: this.options.usedUpUntil?.() ?? null,
       ...(this.options.stuckAfterMs !== undefined
         ? { continueAfterMs: this.options.stuckAfterMs }
@@ -2458,8 +2572,8 @@ export class PairService {
   }
 
   /** What decideTeam and the requests (#208) read about a team's agents. */
-  private agentFacts(record: PairRecord): TeamAgentFacts[] {
-    const roles = this.options.roles()
+  private agentFacts(projectId: string, record: PairRecord): TeamAgentFacts[] {
+    const roles = this.options.roles(projectId)
     const sessions = this.options.sessions()
     return record.agents.map((agent) => {
       const session = sessions?.find((candidate) => candidate.id === agent.sessionId)
@@ -2488,11 +2602,15 @@ export class PairService {
    * Who approves a pair's pull request (#197): `whoApproves`, from the
    * project's gates and the team's roles as they are now.
    */
-  private approver(gates: GateSwitches, team: { agents: { role: string }[] }): Approver {
+  private approver(
+    projectId: string,
+    gates: GateSwitches,
+    team: { agents: { role: string }[] }
+  ): Approver {
     return whoApproves({
       approvedGate: gates.approved,
       approvers: teamApprovers(
-        this.options.roles(),
+        this.options.roles(projectId),
         team.agents.map((agent) => agent.role)
       )
     })
@@ -2502,8 +2620,8 @@ export class PairService {
    * Whether the project has a role at the before step on (#207), as it has it
    * now: switching it on at the round limit starts the round.
    */
-  private beforeStepOn(settings: ProjectSettings): boolean {
-    return clarifyRole(this.options.roles(), settings.rolesOn) !== null
+  private beforeStepOn(projectId: string, settings: ProjectSettings): boolean {
+    return clarifyRole(this.options.roles(projectId), settings.rolesOn) !== null
   }
 
   /** How long the lead may sit idle after a question, when shortened (#213). */
@@ -2531,7 +2649,7 @@ export class PairService {
     const reported = decideTeam(state).reported
     if (reported === null) return refuse('No pull request has been reported yet.')
     // With the settings as they are now: a team you approve is never merged by itself (#197).
-    if (via === 'auto' && this.approver(state.gateSwitches, record) === 'you') {
+    if (via === 'auto' && this.approver(projectId, state.gateSwitches, record) === 'you') {
       return refuse(NO_AUTO_MERGE)
     }
 

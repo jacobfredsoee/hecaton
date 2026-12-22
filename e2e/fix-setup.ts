@@ -16,7 +16,12 @@ export const RUN_URL = 'https://github.com/fredsoe-io/app/actions/runs/42'
 export const REPORT = join(PROJECT_ROOT, 'out', 'cli', 'report.cjs')
 
 export interface Step {
-  role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner' | 'chat'
+  /**
+   * The session's role, as the fake `claude` reads it from the last part of
+   * the session's name: a built-in role, `chat`, or a project role with no
+   * dash in its name that a team runs (#222).
+   */
+  role: 'taskmaster' | 'worker' | 'reviewer' | 'librarian' | 'planner' | 'chat' | (string & {})
   on: string
   reports: string[][]
   /**

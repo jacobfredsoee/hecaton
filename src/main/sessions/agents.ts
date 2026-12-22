@@ -1541,7 +1541,10 @@ export class AgentService {
     }
   }
 
-  private pairView(pair: PairAgentsSource, builtIn: (role: string) => boolean): PairAgentsView {
+  private pairView(
+    pair: PairAgentsSource,
+    roleOf: (role: string) => { title: string; builtIn: boolean }
+  ): PairAgentsView {
     const sessionOf = (sessionId: string | null) =>
       sessionId ? this.sessions.find((candidate) => candidate.id === sessionId) : undefined
     const description = describePair({
@@ -1601,8 +1604,10 @@ export class AgentService {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
-        // Its role says what it is (#174), and the name it gave itself wins (#532).
-        const what = capitalized(agent.role)
+        // Its role's title says what it is (#174), such as a project role the
+        // lead picked for a step (#222), and the name it gave itself wins (#532).
+        const role = roleOf(agent.role)
+        const what = role.title
         const badge = described?.label ?? 'starting'
         const stopped = session?.status === null
         return [
@@ -1615,7 +1620,7 @@ export class AgentService {
             what,
             canRename: false,
             badge,
-            emblem: roleEmblem({ name: agent.role, title: what, builtIn: builtIn(agent.role) }),
+            emblem: roleEmblem({ name: agent.role, title: what, builtIn: role.builtIn }),
             terminalId: this.attached.get(agent.sessionId) ?? null,
             stopped,
             // What `restartAgent` offers: a stopped or gone session of a running team.
@@ -1637,12 +1642,16 @@ export class AgentService {
    */
   teamView(projectId: string, source: PairAgentsSource): PairAgentsView {
     const library = this.options.roleAgents?.roles(projectId).roles ?? []
-    // The path's roles are built-in: the taskmaster, planner, worker, reviewer and
-    // librarian; yours may join it with #222.
-    return this.pairView(
-      source,
-      (role) => library.find((candidate) => candidate.name === role)?.source !== 'yours'
-    )
+    // The path's roles are built-in, but at a step the lead picked a project
+    // role for (#222), which has the emblem of a role of its own. A role no
+    // longer loaded keeps its name, as a built-in role.
+    return this.pairView(source, (name) => {
+      const role = library.find((candidate) => candidate.name === name)
+      return {
+        title: role?.title ?? capitalized(name),
+        builtIn: role === undefined || role.source === 'built-in'
+      }
+    })
   }
 
   /** Sends the project's agents again, for example when a pair's event log grew. */
