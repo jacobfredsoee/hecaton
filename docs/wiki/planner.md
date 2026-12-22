@@ -1,7 +1,7 @@
 ---
 title: The planner
 summary: The built-in role at the before step: its ways in, from the agent bar, on an issue and at the round limit, its brief and reports, and the six rules by which it updates an issue.
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -62,7 +62,9 @@ one line, and `planning` again once you have answered; show you the list of
 what was decided and how it will change the issue, and change nothing
 before you say yes; update the issue (below); report `planned` and stop. It
 reports `failed` as the other roles do ([[event-log]]). It never starts work
-on the issue and never merges.
+on the issue and never merges. Before it ends its turn, with `planned` or a
+question, it stops every background task it started, as the worker does
+(#517, [[busy-hand-offs]]).
 
 Its questions are always for you, in its terminal: it is at `before`, so in
 a led team they never go to the taskmaster (#213, [[questions]]). So it gets
@@ -121,4 +123,7 @@ when it is brought in.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-22 (#529): the planner's rule about background tasks in
+  `resources/roles/planner.md` says "Never wait for the pull request
+  yourself", though a planner has no pull request. It is the issue's
+  wording for all four briefs ([[busy-hand-offs]]).

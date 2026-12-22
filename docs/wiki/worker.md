@@ -1,7 +1,7 @@
 ---
 title: The worker
 summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -98,6 +98,10 @@ change. When it asks for anything else, the worker reports `needs-you`.
 - Never push to the default branch, and never merge. The reviewer's brief
   says "Never edit files, push or merge", and the librarian's "Change the
   wiki and the docs only, never code".
+- Before the report that ends its turn, stop every background task it
+  started, and never wait for the pull request itself, `gh event listen`
+  included, since the app types only into an idle session. Each brief names
+  its own reports that end the turn (#517, [[busy-hand-offs]]).
 - When it cannot go on, report `failed` with a one-line reason, and stop.
 
 **The rule of three (#236)** is in the worker's skill and the reviewer's

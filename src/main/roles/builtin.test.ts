@@ -68,6 +68,20 @@ function stepOf(brief: string, n: number): string {
   return step.replace(/\s+/g, ' ')
 }
 
+// #517: the rule of the worker, reviewer, librarian and planner after what ends
+// their turn. A background task that runs keeps a session busy, and the app
+// types only into an idle one.
+const BACKGROUND_TASKS =
+  'stop every background task you started: dev servers, emulators, watchers. Never wait for the pull request yourself, `gh event listen` included: the app hands you what comes next. The app types to you only when your session is idle, and a background task that runs keeps it busy.'
+
+// The Rules section of a rendered brief, with each run of white space as one space.
+function rulesOf(brief: string): string {
+  const start = brief.indexOf('\n## Rules\n')
+  if (start === -1) throw new Error('No Rules section')
+  const end = brief.indexOf('\n## ', start + 1)
+  return brief.slice(start, end === -1 ? undefined : end).replace(/\s+/g, ' ')
+}
+
 const context: PairBriefContext = {
   issue: {
     key: 'fredsoe-io/memini#556',
@@ -251,6 +265,12 @@ describe('the worker brief', () => {
     )
   })
 
+  it('has the rule to stop its background tasks before it ends its turn (#517)', () => {
+    expect(rulesOf(renderBrief(role('worker'), workerValues(reviewed), []))).toContain(
+      `- Before you report anything that ends your turn, such as \`waiting\`, ${BACKGROUND_TASKS}`
+    )
+  })
+
   // #203: the brief keeps the protocol, the implementing skill holds the craft.
   it('ends with the skills paragraph that names the implementing skill', () => {
     const brief = renderBrief(role('worker'), workerValues(reviewed), role('worker').skills)
@@ -361,6 +381,13 @@ describe('the reviewer brief', () => {
     expect(brief).toMatchSnapshot()
     expect(brief).toContain(
       `GH_TOKEN="$(cat '/Users/me/.config/hecaton/review token')" gh pr review 571 --repo fredsoe-io/memini --approve --body-file -`
+    )
+  })
+
+  it('has the rule to stop its background tasks before it ends its turn (#517)', () => {
+    const values = reviewerValues({ ...reviewerContext, pr: 571, verdict: { kind: 'comment' } })
+    expect(rulesOf(renderBrief(role('reviewer'), values, []))).toContain(
+      `- Before you report anything that ends your turn, such as a verdict or \`waiting\`, ${BACKGROUND_TASKS}`
     )
   })
 
@@ -842,6 +869,12 @@ describe('the librarian', () => {
     )
   const flat = (text = brief()): string => text.replace(/\s+/g, ' ')
 
+  it('has the rule to stop its background tasks before it ends its turn (#517)', () => {
+    expect(rulesOf(brief())).toContain(
+      `- Before you report anything that ends your turn, such as \`waiting\` or \`nothing-to-file\`, ${BACKGROUND_TASKS}`
+    )
+  })
+
   it('says who gets its question (#213)', () => {
     expect(flat(brief({ lead: 'taskmaster' }))).toContain(
       'When you have a question, report `needs-you` with a one-line question and stop. In this team your question goes to the taskmaster, which leads the issue:'
@@ -1018,6 +1051,12 @@ describe('the planner', () => {
 
   it('fills in every placeholder', () => {
     expect(brief()).toMatchSnapshot()
+  })
+
+  it('has the rule to stop its background tasks before it ends its turn (#517)', () => {
+    expect(rulesOf(brief())).toContain(
+      `- Before you end your turn, with \`planned\` or with a question, ${BACKGROUND_TASKS}`
+    )
   })
 
   it('needs no checkout, branch, pull request or round: its values are all it uses', () => {

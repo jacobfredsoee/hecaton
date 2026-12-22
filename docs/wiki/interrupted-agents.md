@@ -168,13 +168,16 @@ ends what it owed. The usage limit does not hold it back.
 - An agent that left a background task running is listed `busy`
   ([[claude-code-sessions]]), so it is "working" and is never told to
   continue. A worker running its checks in the background is not nudged for
-  that reason. What to do about an agent that left one running after it
-  reported is open as #517.
+  that reason. One that left a task running after a report after which it
+  rests is the other safety net: a hand-off that waits on it needs you after
+  ten minutes (#517, [[busy-hand-offs]]). The latest report decides which
+  can apply, so the two never hold for one agent.
 - A new hand-off source must fit case (b): `owedReport` counts every
   hand-off delivered to an agent, but one that passes on an approving
   verdict, as one that asks it to act ([[hand-offs]]).
-- `did-not-continue` gives way to any other attention of the team, and an
-  attention keeps the team from counting as stuck.
+- `did-not-continue` gives way to any other attention of `decideTeam`'s,
+  and an attention keeps the team from counting as stuck
+  ([[team-attention]]).
 - `idleSince` is kept in memory only. After the app restarts it starts at
   the first run that sees the session, so the line is never typed the moment
   the app opens.

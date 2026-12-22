@@ -59,8 +59,11 @@ idle, as Claude Code does ([[claude-code-sessions]]). So its badge says
 "idle" right after `newChat`, with no script step, as `e2e/agents.spec.ts`
 and `e2e/chat-name.spec.ts` check. A line typed into it makes it busy and
 runs the steps for that line. A talk and a team's agent start with a
-prompt, so they start busy and run their `start` steps. A spec stops a chat
-as you do, with `stopAgent` ([[end-to-end-helpers]]). The fake's `stop` takes
+prompt, so they start busy and run their `start` steps. With no `start`
+step for its role, a team's agent stays busy until the spec changes its
+session with `scenario.updateSession`, which is how `e2e/recover.spec.ts`
+holds a hand-off on a busy session (#517, [[busy-hand-offs]]). A spec stops
+a chat as you do, with `stopAgent` ([[end-to-end-helpers]]). The fake's `stop` takes
 the session's status away, so the app lists it stopped and the chat moves
 to Done, "Done (1)".
 

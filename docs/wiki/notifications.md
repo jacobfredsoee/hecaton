@@ -52,6 +52,7 @@ in its title, such as "#12 Mirror figure: Worker asks".
 | At the round limit ([[round-limit]]) | the worker | "round limit reached" |
 | At the checks limit ([[fixes-and-conflicts]]) | the worker | "checks keep failing" |
 | A hand-off or a planning round waits for a stopped session ([[hand-offs]]) | the stopped agent | "a hand-off is waiting" |
+| A hand-off has waited ten minutes on a session that stays busy after its agent said it rests, `session-busy` (#517, [[busy-hand-offs]]) | that agent | "a hand-off is waiting", with "A hand-off to the reviewer has waited 10 minutes. Its session still counts as busy after it said it was waiting, so it may have left a background task running. Look in its terminal." |
 | The review token file is missing ([[approval]]), or a step could not start: the build step, the review, the after step or a planning round, tried again each minute ([[team-agent-starts]]) | the worker | "needs you" |
 | The taskmaster stays silent at its decision for five minutes, `lead-silent` (#212, [[led-teams]]) | the taskmaster | "needs you" |
 | An agent stopped before it reported, and did not go on after the app told it to continue, `did-not-continue` (#518, [[interrupted-agents]]) | that agent | "needs you", with "The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal." |
@@ -114,7 +115,8 @@ holds its gate, so stuck again on another gate is a new item. A team's
 attention is keyed by its project, its team and its kind. One built by
 `attentionNeed` (below) is keyed by the agent it names too, whatever its
 kind (`PairAttention.agent`): the same attention about another agent is a
-new item. Only `did-not-continue` names one today.
+new item. So a `did-not-continue` item is keyed by its agent, while a
+`session-busy` item, which builds its own, is keyed by the team alone.
 
 **The counts.** The Dock badge is the number of open items; it is set only
 when that changes. Each project's tab shows its own count, named
@@ -135,8 +137,9 @@ team ready to merge, opens its agent at build, the worker, also when a
 taskmaster or a planner is listed above it (#211): `workSession` finds it by
 its step, and falls back to the team's first agent. A silent taskmaster's
 item (#212) opens the taskmaster's terminal instead: you talk to it. A
-`did-not-continue` item (#518) opens the terminal of the agent it names. An
-item on no agent only selects its project.
+`did-not-continue` item (#518) and a `session-busy` item (#517) open the
+terminal of the agent they name. An item on no agent only selects its
+project.
 
 **A team's attention** whose item says "needs you" is built in one place,
 `attentionNeed` in `listNeeds` (#528): the title "<heading>: needs you", the
@@ -145,9 +148,9 @@ gives, else the work session. A caller passes only the `NeedKind` and that
 terminal: `review-token-missing`, `start-failed` and `cleanup-failed` on a
 merged team give none, so they open the worker; `lead-silent` gives the
 taskmaster's session; `did-not-continue` gives the session of the agent it
-names. `round-limit`, `session-stopped` and `checks-limit` have titles of
-their own, so each builds its item itself. A new attention kind with the
-words "needs you" is one more call.
+names. `round-limit`, `session-stopped`, `session-busy` and `checks-limit`
+have titles of their own, so each builds its item itself. A new attention
+kind with the words "needs you" is one more call.
 
 **When it is worked out.** In the main process, every five seconds and
 whenever sessions or reports change (`updateBadges`, which works out the

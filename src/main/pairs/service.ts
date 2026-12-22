@@ -107,6 +107,7 @@ import {
   type PairRecord
 } from './record'
 import { decideAutoMerge, NO_AUTO_MERGE, needsYouPhase } from './automerge'
+import { decideBusyHandoff } from './busy'
 import { decideCleanup, type SessionFact } from './cleanup'
 import { describePair } from './describe'
 import { computeGates } from './gates'
@@ -236,8 +237,9 @@ export interface PairServiceOptions {
    * How long a closed gate may go with nobody acting before the pair is
    * stuck, a lead may sit idle without deciding whether its issue is planned
    * first (#212) or after the line about a question (#213), and an agent may
-   * sit idle owing a report before it is told to continue (#518). Tests
-   * shorten it.
+   * sit idle owing a report before it is told to continue (#518), and in
+   * place of the ten minutes a hand-off may wait on a busy session (#517).
+   * Tests shorten it.
    */
   stuckAfterMs?: number
   /**
@@ -333,6 +335,11 @@ export class PairService {
    * continue once it has sat idle the wait since.
    */
   private readonly idleSince = new Map<string, number>()
+  /**
+   * Per pair: since when a hand-off has waited for each agent whose session
+   * was listed as busy on every run since (#517).
+   */
+  private readonly busySince = new Map<string, Map<string, number>>()
   /** Per pair: its pull request's head commit, and when the app first saw it. */
   private readonly headsSeen = new Map<string, { sha: string; at: number }>()
   /** Per pair: what the trial merge of a head commit found (#218), once per head commit. */
@@ -1391,6 +1398,13 @@ export class PairService {
         : {})
     })
 
+    // A hand-off that waits on a session that stays busy after its agent said
+    // it rests needs you (#517), when nothing else does. Nothing is typed.
+    // Its wait is timed on every run, also one that needs you for another
+    // reason, so only the attention is chosen here.
+    const busy = this.busyHandoff(projectId, record.id, state, decision.busy, now)
+    attention ??= busy
+
     const current = store.get(record.id)
     if (current && !sameAttention(current.attention, attention)) {
       await store.put({ ...current, attention })
@@ -1400,6 +1414,31 @@ export class PairService {
     this.updateStuck(projectId, store.get(record.id) ?? record, state, now)
     this.noteQuestions(projectId, record.id, state, now)
     await this.autoMerge(projectId, project, record.id, store, state, now)
+  }
+
+  /**
+   * Times the hand-offs that wait on a busy session (#517): an agent's wait
+   * starts on the first run that finds it so, and ends on the first that
+   * does not. Returns what needs you about one that waited too long.
+   */
+  private busyHandoff(
+    projectId: string,
+    pairId: string,
+    state: TeamState,
+    busy: readonly string[],
+    now: number
+  ): PairAttention | null {
+    const key = `${projectId} ${pairId}`
+    const before = this.busySince.get(key)
+    const waitingSince = new Map(busy.map((agent) => [agent, before?.get(agent) ?? now]))
+    this.busySince.set(key, waitingSince)
+    return decideBusyHandoff({
+      agents: state.agents,
+      events: state.events,
+      waitingSince,
+      now,
+      ...(this.options.stuckAfterMs !== undefined ? { waitMs: this.options.stuckAfterMs } : {})
+    })
   }
 
   /**

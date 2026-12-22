@@ -1070,6 +1070,106 @@ describe('PairService: the review', () => {
     expect(typed).toEqual([])
     expect((await service.records('p'))[0]?.attention?.kind).toBe('session-stopped')
   })
+
+  it('needs you when a hand-off has waited ten minutes on a session still busy after it said it was waiting (#517)', async () => {
+    const { worker: workerSession } = await inReview()
+    await report('worker-1', 'waiting')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    const attention = async () => (await service.records('p'))[0]?.attention ?? null
+    // The worker's turn is over, but a background task it left keeps its session busy.
+    runner.update(workerSession, { status: 'busy', state: 'done' })
+    await service.reconcile('p')
+    clock += 9 * 60_000
+    await service.reconcile('p')
+    expect(await attention()).toBeNull()
+
+    // One run on a permission prompt: the session was not busy on every run, so the wait starts again.
+    runner.update(workerSession, { status: 'waiting', waitingFor: 'permission prompt' })
+    clock += 2 * 60_000
+    await service.reconcile('p')
+    runner.update(workerSession, { status: 'busy', waitingFor: null })
+    await service.reconcile('p')
+    clock += 9 * 60_000
+    await service.reconcile('p')
+    expect(await attention()).toBeNull()
+
+    clock += 60_000
+    await service.reconcile('p')
+    expect(await attention()).toEqual({
+      kind: 'session-busy',
+      message:
+        'A hand-off to the worker has waited 10 minutes. Its session still counts as busy after it said it was waiting, so it may have left a background task running. Look in its terminal.',
+      agent: 'worker-1'
+    })
+    // Nothing is typed into a busy session.
+    expect(typed).toEqual([])
+
+    // Once its session is idle, the hand-off is delivered, and it needs you no more.
+    runner.update(workerSession, { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      {
+        sessionId: workerSession,
+        line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+      }
+    ])
+    expect(await attention()).toBeNull()
+  })
+
+  it('needs you no more once the agent whose hand-off waits on its busy session reports again (#517)', async () => {
+    const { worker: workerSession } = await inReview()
+    await report('worker-1', 'waiting')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    runner.update(workerSession, { status: 'busy', state: 'done' })
+    await service.reconcile('p')
+    clock += 10 * 60_000
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention?.kind).toBe('session-busy')
+
+    await report('worker-1', 'addressing-feedback')
+    await service.reconcile('p')
+    expect((await service.records('p'))[0]?.attention).toBeNull()
+    expect(typed).toEqual([])
+  })
+
+  it('times the wait on a busy session on every run, also while another attention is shown (#517)', async () => {
+    const { worker: workerSession, reviewer: reviewerSession } = await inReview()
+    await report('worker-1', 'waiting')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    const attention = async () => (await service.records('p'))[0]?.attention ?? null
+    runner.update(workerSession, { status: 'busy', state: 'done' })
+    await service.reconcile('p')
+
+    // A minute on: the worker pushes and waits, still busy, and the reviewer
+    // its push goes to has stopped. That hand-off needs you first.
+    clock += 60_000
+    await report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' })
+    await report('worker-1', 'waiting')
+    await runner.stop(reviewerSession)
+    await service.reconcile('p')
+    expect((await attention())?.kind).toBe('session-stopped')
+
+    // Meanwhile one run finds the worker on a permission prompt, so its wait starts again.
+    clock += 60_000
+    runner.update(workerSession, { status: 'waiting', waitingFor: 'permission prompt' })
+    await service.reconcile('p')
+    clock += 60_000
+    runner.update(workerSession, { status: 'busy', waitingFor: null })
+    await service.reconcile('p')
+    expect((await attention())?.kind).toBe('session-stopped')
+
+    // The reviewer is back and handed the push: nine minutes of busy runs are not ten.
+    runner.update(reviewerSession, { status: 'idle', state: 'done' })
+    clock += 8 * 60_000
+    await service.reconcile('p')
+    clock += 60_000
+    await service.reconcile('p')
+    expect(await attention()).toBeNull()
+    clock += 60_000
+    await service.reconcile('p')
+    expect((await attention())?.kind).toBe('session-busy')
+    expect(typed.map((each) => each.sessionId)).toEqual([reviewerSession])
+  })
 })
 
 describe('PairService: the merge gates', () => {
