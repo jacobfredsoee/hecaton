@@ -41,6 +41,18 @@ describe('UsageService', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  it('says until when the usage is used up, from the newest snapshot (#518)', async () => {
+    const service = new UsageService({ dir: usage, onChange: () => {}, now: () => NOW })
+    await service.refresh()
+    expect(service.usedUpUntil()).toBeNull()
+    snapshot('a.json', NOW - 10_000, 100)
+    await service.refresh()
+    expect(service.usedUpUntil()).toBe(later(2) * 1000)
+    snapshot('b.json', NOW - 5_000, 40)
+    await service.refresh()
+    expect(service.usedUpUntil()).toBeNull()
+  })
+
   it('shows no data when no session has written figures yet', async () => {
     const service = new UsageService({ dir: usage, onChange: () => {}, now: () => NOW })
     await service.refresh()

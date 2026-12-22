@@ -234,11 +234,18 @@ export interface PairServiceOptions {
   fileExists?(path: string): Promise<boolean>
   /**
    * How long a closed gate may go with nobody acting before the pair is
-   * stuck, and a lead may sit idle without deciding whether its issue is
-   * planned first (#212) or after the line about a question (#213). Tests
+   * stuck, a lead may sit idle without deciding whether its issue is planned
+   * first (#212) or after the line about a question (#213), and an agent may
+   * sit idle owing a report before it is told to continue (#518). Tests
    * shorten it.
    */
   stuckAfterMs?: number
+  /**
+   * While a window of the subscription is used up, when it resets, in
+   * milliseconds, from the usage snapshots; else null (#518). The line that
+   * tells an agent to continue waits for it.
+   */
+  usedUpUntil?(): number | null
 }
 
 /** How long to wait before asking GitHub again about the same pair's pull request. */
@@ -320,6 +327,12 @@ export class PairService {
   private readonly closedSince = new Map<string, Map<PairStuck['gate'], number>>()
   /** Per pair: when one of its agents was last seen at work, or handed something (#88). */
   private readonly activeAt = new Map<string, number>()
+  /**
+   * Per session: when the app last saw it at work, or else first saw it in
+   * this run of the app (#518). An agent that owes a report is told to
+   * continue once it has sat idle the wait since.
+   */
+  private readonly idleSince = new Map<string, number>()
   /** Per pair: its pull request's head commit, and when the app first saw it. */
   private readonly headsSeen = new Map<string, { sha: string; at: number }>()
   /** Per pair: what the trial merge of a head commit found (#218), once per head commit. */
@@ -1200,6 +1213,7 @@ export class PairService {
   ): Promise<void> {
     if (!record.branch || !record.slot) return
     const now = (this.options.now ?? Date.now)()
+    this.noteIdle(record, now)
     const cached = this.pullRequests.get(record.id)
     let state = await this.teamState(projectId, project, record, record.branch, now)
     let decision = decideTeam(state)
@@ -1386,6 +1400,25 @@ export class PairService {
     this.updateStuck(projectId, store.get(record.id) ?? record, state, now)
     this.noteQuestions(projectId, record.id, state, now)
     await this.autoMerge(projectId, project, record.id, store, state, now)
+  }
+
+  /**
+   * Notes since when each of a team's sessions has been idle, at the
+   * earliest (#518): the last run that saw it at work, or else the first run
+   * of the app that saw it. The wait before an agent that owes a report is
+   * told to continue counts from it. The stuck check counts its agents seen
+   * at work the same way (`activeAt`), so the line is due no later than the
+   * team would be stuck, and typed first.
+   */
+  private noteIdle(record: PairRecord, now: number): void {
+    const sessions = this.options.sessions()
+    if (!sessions) return
+    for (const agent of record.agents) {
+      if (!agent.sessionId) continue
+      const session = sessions.find((candidate) => candidate.id === agent.sessionId)
+      const idle = session?.status === 'idle'
+      if (!idle || !this.idleSince.has(agent.sessionId)) this.idleSince.set(agent.sessionId, now)
+    }
   }
 
   /**
@@ -2342,7 +2375,11 @@ export class PairService {
       trialMerge: this.trialMerges.get(`${projectId} ${record.id}`) ?? null,
       issueKey: record.issueKey,
       // As the project has it now: switching it on at the round limit starts the round (#207).
-      beforeStepOn: this.beforeStepOn(project.settings)
+      beforeStepOn: this.beforeStepOn(project.settings),
+      usedUpUntil: this.options.usedUpUntil?.() ?? null,
+      ...(this.options.stuckAfterMs !== undefined
+        ? { continueAfterMs: this.options.stuckAfterMs }
+        : {})
     }
   }
 
@@ -2357,6 +2394,7 @@ export class PairService {
       // A librarian started for a question is kept out of the turns and out of
       // `allIdle` (#220); `agentStep` puts it at no step of the path.
       const forQuestion = agent.question !== undefined
+      const idleSince = agent.sessionId ? this.idleSince.get(agent.sessionId) : undefined
       return {
         id: agent.id,
         role: agent.role,
@@ -2365,7 +2403,9 @@ export class PairService {
         approvalCounts: facts?.approvalCounts ?? false,
         sessionId: agent.sessionId,
         startedAt: agent.startedAt ?? (agent.sessionId ? record.createdAt : null),
-        session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null
+        session: agent.sessionId ? (session ? { status: session.status } : 'unlisted') : null,
+        // Since when it has been idle, at the earliest (#518), while it is listed idle.
+        ...(idleSince !== undefined && session?.status === 'idle' ? { idleSince } : {})
       }
     })
   }
@@ -2692,5 +2732,5 @@ function repoOf(
 }
 
 function sameAttention(a: PairAttention | null, b: PairAttention | null): boolean {
-  return a?.kind === b?.kind && a?.message === b?.message
+  return a?.kind === b?.kind && a?.message === b?.message && a?.agent === b?.agent
 }

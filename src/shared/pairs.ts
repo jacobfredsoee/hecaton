@@ -59,7 +59,8 @@ export interface PairAgentView {
  * Something about a running pair that needs you, set by the reconciler. The
  * pair keeps its place while it waits (docs/wiki/queue.md). `lead-silent`: the
  * agent that leads the issue sits idle and has not decided whether it is
- * planned first (#212).
+ * planned first (#212). `did-not-continue`: an agent stopped before it
+ * reported, and did not go on after the app told it to continue (#518).
  */
 export interface PairAttention {
   kind:
@@ -71,7 +72,10 @@ export interface PairAttention {
     | 'start-failed'
     | 'cleanup-failed'
     | 'lead-silent'
+    | 'did-not-continue'
   message: string
+  /** The agent it is about, whose terminal to open, for `did-not-continue` (#518). */
+  agent?: string
 }
 
 export interface PairView {
@@ -179,6 +183,11 @@ export type RemoveResult = { removed: true } | { removed: false; reason: string 
 /** What an agent in a pair is doing or waiting for, as its badge says it. */
 export type AgentState =
   | { kind: 'working' }
+  /**
+   * Idle after a report of work (#518): its turn ended before it reported
+   * again, such as when Claude Code lost its connection or hit the usage limit.
+   */
+  | { kind: 'interrupted' }
   | { kind: 'waiting'; for: string[] }
   | { kind: 'needs-you'; question: string }
   /** Its question went to the role that leads the issue (#213), named in `to`: `asked the taskmaster`. */

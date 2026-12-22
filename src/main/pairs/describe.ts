@@ -21,6 +21,8 @@
 // "passed to you". Every question is listed with where it stands, and an open
 // one holds auto-merge back wherever it is, but the lead's own once the before
 // step is settled (#507): it needs you on the lead's badge, and holds nothing.
+// An agent at build, review or after that is idle after a report of work says
+// "interrupted" (#518): its turn ended before it reported again.
 
 import {
   joinAnd,
@@ -36,6 +38,7 @@ import { requestAnswerText, type AppEventLine } from '../../shared/events'
 import { choiceText } from '../../shared/models'
 import { inTimeOrder, type TeamEvent } from '../events/log'
 import type { Step } from '../roles/format'
+import { isContinueSource, owesReports, WORKING } from './interrupted'
 import { nextBeforeStep, type BeforeStep } from './lead'
 import { teamQuestions } from './questions'
 import { NO_ROUNDS, nextRounds } from './rounds'
@@ -134,14 +137,6 @@ const STAGE_PHASE: Record<MergeStage['kind'], PairPhase> = {
 /** Badges that give way to the pair's own state once it is approved. */
 const QUIET = new Set<AgentState['kind']>(['waiting', 'idle'])
 
-const WORKING = new Set([
-  'implementing',
-  'checks',
-  'addressing-feedback',
-  'reviewing',
-  'planning',
-  'filing'
-])
 const HANDOFF = new Set(['pr-opened', 'pr-updated', 'verdict'])
 /** Reports after which an agent waits for another. */
 const WAITS = new Set(['waiting', ...HANDOFF])
@@ -447,7 +442,12 @@ function agentState(
   // A busy session is working, whatever it last reported (#88).
   if (agent.session.status === 'busy') return { kind: 'working' }
   if (!last) return { kind: 'idle' }
-  return reportedState(last, waitsFor, asking) ?? { kind: 'idle' }
+  const reported = reportedState(last, waitsFor, asking) ?? { kind: 'idle' }
+  // Idle after a report of work, its turn ended before it reported again
+  // (#518). The planner at rest after `planning` waits for your answers.
+  return reported.kind === 'working' && agent.session.status === 'idle' && owesReports(agent.step)
+    ? { kind: 'interrupted' }
+    : reported
 }
 
 function reportedState(
@@ -472,6 +472,8 @@ export function stateLabel(state: AgentState): string {
   switch (state.kind) {
     case 'working':
       return 'working'
+    case 'interrupted':
+      return 'interrupted'
     case 'waiting':
       return state.for.length > 0 ? `waiting for ${joinAnd(state.for)}` : 'waiting'
     case 'needs-you':
@@ -581,6 +583,10 @@ function appText(line: AppEventLine): string {
       // The line that asks the lead whether the after step runs (#219).
       if (typeof line['source'] === 'string' && line['source'].split(' ')[1] === 'after-step') {
         return `After step put to ${line['to']}`
+      }
+      // The line that tells an agent whose turn broke off to continue (#518).
+      if (typeof line['source'] === 'string' && isContinueSource(line['source'])) {
+        return `Told ${line['to']} to continue`
       }
       return 'Hand-off delivered'
     case 'merged':

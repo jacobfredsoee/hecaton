@@ -1,7 +1,7 @@
 ---
 title: Typing into a session
 summary: When the app types into a session, how a hand-off line is typed only into an idle session, and the two fixed lines that point an agent at an answer or bring it back to its issue.
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -17,8 +17,10 @@ Which hand-off is due when, and the alert when one waits on a stopped
 session, is decided by `decideTeam`: see [[hand-offs]], [[requests]] and
 [[answers]].
 The line that brings a planner back at the round limit is typed the
-same way. This page holds how a line is typed, and two of the lines: the
-answer line and the sent-back line.
+same way, and so is the continue line, which tells an agent whose turn
+broke off before it reported to go on (#518, [[interrupted-agents]]). This
+page holds how a line is typed, and two of the lines: the answer line and
+the sent-back line.
 
 ## Where the code is
 

@@ -60,7 +60,7 @@ describe('describePair', () => {
   it('describes a pair that has just started', () => {
     const description = describePair({
       now: NOW,
-      agents: agents({ 'reviewer-1': { session: null } }),
+      agents: agents({ 'reviewer-1': { session: null }, 'worker-1': { session: busy } }),
       events: [app('started'), report('worker-1', 'implementing')],
       maxRounds: 3
     })
@@ -129,9 +129,10 @@ describe('describePair', () => {
     expect(d.agents[1]?.label).toBe('waiting for worker')
 
     events.push(report('worker-1', 'addressing-feedback'))
-    expect(
-      describePair({ now: NOW, agents: agents(), events, maxRounds: 3 }).agents[0]?.label
-    ).toBe('working')
+    const atWork = agents({ 'worker-1': { session: busy } })
+    expect(describePair({ now: NOW, agents: atWork, events, maxRounds: 3 }).agents[0]?.label).toBe(
+      'working'
+    )
 
     events.push(report('worker-1', 'pr-updated', { pr: 12, sha: 'bbb2222' }))
     expect(describePair({ now: NOW, agents: agents(), events, maxRounds: 3 }).phase).toBe(
@@ -242,7 +243,8 @@ describe('describePair', () => {
     // `started` was made after `opened`, but read first.
     const d = describePair({ now: NOW, agents: agents(), events: [started, opened], maxRounds: 3 })
     expect(d.timeline.map((entry) => entry.text)).toEqual(['opened PR #7', 'started working'])
-    expect(d.agents[0]?.label).toBe('working')
+    // Idle after its latest report, a report of work, it is interrupted (#518).
+    expect(d.agents[0]?.label).toBe('interrupted')
   })
 
   it('shows a failed agent and a stopped session', () => {
@@ -996,12 +998,16 @@ describe('describePair: the after step (#217)', () => {
     ])
   })
 
-  it('says working while it files, and idle once it found nothing to file', () => {
+  it('says working while it files, interrupted if it rests there (#518), and idle once it found nothing to file', () => {
     const filing = [...signedOff(), report('heron-1', 'filing')]
+    const atWork = [...agents(), heron({ startedAt: STARTED, session: busy })]
+    expect(
+      describePair({ now: NOW, agents: atWork, events: filing, maxRounds: 3 }).agents[2]?.label
+    ).toBe('working')
     const agentsNow = [...agents(), heron({ startedAt: STARTED, session: idle })]
     expect(
       describePair({ now: NOW, agents: agentsNow, events: filing, maxRounds: 3 }).agents[2]?.label
-    ).toBe('working')
+    ).toBe('interrupted')
     const nothing = [...filing, report('heron-1', 'nothing-to-file')]
     expect(
       describePair({ now: NOW, agents: agentsNow, events: nothing, maxRounds: 3 }).agents[2]?.label
@@ -1802,5 +1808,102 @@ describe('describePair: a question the lead asked a librarian about (#220)', () 
     ])
     // The question and the answer are in their files, not on the timeline.
     expect(JSON.stringify(after.timeline)).not.toMatch(/archived rows kept|audit/)
+  })
+})
+
+describe('describePair: an agent whose turn broke off before it reported (#518)', () => {
+  const heron: DescribeAgent = {
+    id: 'heron-1',
+    role: 'heron',
+    step: 'after',
+    startedAt: STARTED,
+    session: idle
+  }
+  const labelOf = (d: ReturnType<typeof describePair>, id: string) =>
+    d.agents.find((agent) => agent.id === id)?.label
+
+  it('says "interrupted" for an idle agent whose latest report is a report of work, and "working" while it is busy', () => {
+    clock = 0
+    const events = [report('worker-1', 'implementing')]
+    const idleNow = describePair({ now: NOW, agents: agents(), events, maxRounds: 3 })
+    expect(idleNow.agents[0]).toMatchObject({
+      state: { kind: 'interrupted' },
+      label: 'interrupted'
+    })
+    // Nothing else changes: the team is implementing, and nothing needs you.
+    expect(idleNow.phase).toBe('implementing')
+    const busyNow = describePair({
+      now: NOW,
+      agents: agents({ 'worker-1': { session: busy } }),
+      events,
+      maxRounds: 3
+    })
+    expect(labelOf(busyNow, 'worker-1')).toBe('working')
+  })
+
+  it('says so after every report of work, at build, review and after', () => {
+    const work: [string, string][] = [
+      ['worker-1', 'implementing'],
+      ['worker-1', 'checks'],
+      ['worker-1', 'addressing-feedback'],
+      ['reviewer-1', 'reviewing'],
+      ['heron-1', 'filing']
+    ]
+    for (const [agent, type] of work) {
+      clock = 0
+      const events = [
+        report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' }),
+        report(agent, type)
+      ]
+      const d = describePair({ now: NOW, agents: [...agents(), heron], events, maxRounds: 3 })
+      expect([type, labelOf(d, agent)]).toEqual([type, 'interrupted'])
+    }
+  })
+
+  it('leaves the planner "working" at rest after it reported planning: it waits for your answers', () => {
+    clock = 0
+    const planner: DescribeAgent = {
+      id: 'planner-1',
+      role: 'planner',
+      step: 'before',
+      startedAt: STARTED,
+      session: idle
+    }
+    const d = describePair({
+      now: NOW,
+      agents: [planner],
+      events: [report('planner-1', 'planning')],
+      maxRounds: 3
+    })
+    expect(labelOf(d, 'planner-1')).toBe('working')
+  })
+
+  it('goes by the reports alone until the session list has loaded', () => {
+    clock = 0
+    const d = describePair({
+      now: NOW,
+      agents: agents({ 'worker-1': { session: 'unknown' } }),
+      events: [report('worker-1', 'implementing')],
+      maxRounds: 3
+    })
+    expect(labelOf(d, 'worker-1')).toBe('working')
+  })
+
+  it('says on the timeline that the app told it to continue', () => {
+    clock = 0
+    const reviewing = report('reviewer-1', 'reviewing')
+    const events = [
+      reviewing,
+      app('handoff-delivered', {
+        source: `app continue reviewer-1 ${reviewing.line.time}`,
+        to: 'reviewer-1',
+        text: 'Your turn ended before you reported. Continue where you left off. Your brief has the steps.'
+      })
+    ]
+    const d = describePair({ now: NOW, agents: agents(), events, maxRounds: 3 })
+    expect(d.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      ['reviewer-1', 'started reviewing'],
+      [null, 'Told reviewer-1 to continue']
+    ])
   })
 })

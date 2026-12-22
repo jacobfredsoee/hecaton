@@ -1,7 +1,7 @@
 ---
 title: Fake agents
-summary: How the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-21
+summary: How the fake `claude` plays a team's agents, and a chat, in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -79,7 +79,9 @@ the session finishes its turn once they are done.
 (`runScript` in `test/fakes/fake-agents.cjs`), so `reports: []` runs as no
 `reports` did: with no requests either, the session finishes its turn at
 once. Most specs that play a team have such a step, and a chat's step that
-only names itself is one too.
+only names itself is one too. A typed line turns its session busy, as in a
+real one, and only a step ends the turn (`endTurn`), so a session typed a
+line with no step for it stays busy, and the app types nothing more into it.
 
 **The request record.** For each request, `runRequests` appends one line of
 JSON to `claude-requests.jsonl` in the scenario folder:
@@ -149,6 +151,11 @@ the call:
 
 ## Gotchas
 
+- With `HECATON_E2E_STUCK_MS` set, an agent at build, review or after whose
+  step reports nothing after a hand-off (but an approving verdict) or a
+  report of work is typed the continue line once the wait passes
+  ([[interrupted-agents]]). A step that means "it stops" reports `waiting`,
+  as the worker's after the verdict in `e2e/stuck.spec.ts` does.
 - `requests`'s type is not checked: `JSON.parse` returns whatever the fake
   wrote. A type narrower than the record does not narrow it, and a `toEqual`
   on whole records still compares every field. The old copies declared

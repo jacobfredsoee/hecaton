@@ -1,7 +1,7 @@
 ---
 title: Notifications
 summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -53,6 +53,7 @@ in its title, such as "#12 Mirror figure: Worker asks".
 | A hand-off or a planning round waits for a stopped session ([[hand-offs]]) | the stopped agent | "a hand-off is waiting" |
 | The review token file is missing ([[approval]]), or a step could not start: the build step, the review, the after step or a planning round, tried again each minute ([[team-agent-starts]]) | the worker | "needs you" |
 | The taskmaster stays silent at its decision for five minutes, `lead-silent` (#212, [[led-teams]]) | the taskmaster | "needs you" |
+| An agent stopped before it reported, and did not go on after the app told it to continue, `did-not-continue` (#518, [[interrupted-agents]]) | that agent | "needs you", with "The reviewer stopped before it reported, and did not go on after the app told it to continue. Look in its terminal." |
 | Stuck ([[stuck]]) | the worker | "stuck", with "Nobody is acting on it. <Gate>: <reason>" |
 | Ready to merge (#89, below) | the worker | "ready to merge" |
 | Its clean-up after the merge failed ([[reconciler]]) | the worker | "needs you" |
@@ -128,8 +129,9 @@ An item about a team as a whole, such as a stuck team, a round limit or a
 team ready to merge, opens its agent at build, the worker, also when a
 taskmaster or a planner is listed above it (#211): `workSession` finds it by
 its step, and falls back to the team's first agent. A silent taskmaster's item (#212) opens the
-taskmaster's terminal instead: you talk to it. An item on no agent only
-selects its project.
+taskmaster's terminal instead: you talk to it. A `did-not-continue` item
+(#518) opens the terminal of the agent it names (`PairAttention.agent`), and
+is keyed by that agent too. An item on no agent only selects its project.
 
 **When it is worked out.** In the main process, every five seconds and
 whenever sessions or reports change (`updateBadges`, which works out the
@@ -157,4 +159,8 @@ pure: every project's agents view in, the items out.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-22 (#527): `listNeeds` in `src/main/notifications/needs.ts` turns
+  a team's attention into an item the same way in three places,
+  `review-token-missing` and `start-failed`, `lead-silent`, and
+  `did-not-continue`, which #518 added, with `cleanup-failed` as a fourth.
+  Filed as #528.

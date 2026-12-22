@@ -28,8 +28,10 @@ test('a pair whose agents are idle while a gate stays closed is shown as stuck',
           ['waiting']
         ]
       },
-      // The worker reads the verdict and does nothing about it.
-      { role: 'worker', on: 'posted a verdict', reports: [] }
+      // The worker reads the verdict, does nothing about it, and says it
+      // waits. One that stopped with no report would be told to continue
+      // instead (#518).
+      { role: 'worker', on: 'posted a verdict', reports: [['waiting']] }
     ])
     const { app, page } = await launchApp({ scenario, env: SHORT_WAIT })
     await addProject(app, page, work)
@@ -43,8 +45,9 @@ test('a pair whose agents are idle while a gate stays closed is shown as stuck',
       SLOW
     )
     await expect(pair).toContainText('stuck')
-    // The worker was handed the verdict: it no longer waits for the reviewer.
-    await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('idle')
+    await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText(
+      'waiting for reviewer'
+    )
     await expect(page.getByLabel('1 need you')).toHaveText('1')
     await app.close()
   } finally {

@@ -1,7 +1,7 @@
 ---
 title: Stuck, and Restart
 summary: When a running team counts as stuck, the other reasons a running team needs you, Explain, which has a running team explained, and how Restart brings back an agent whose session stopped or is gone.
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 ## What it does
@@ -72,6 +72,9 @@ keeps per team in memory. All of these hold:
   open, the after step's hold counts as a closed gate, named "After step",
   so a librarian that never reports is noticed (#217, [[merge-gates]]).
 
+An agent whose turn broke off before it reported is told to continue before
+that, which starts the five minutes again (#518, [[interrupted-agents]]).
+
 **Only while the team runs.** `PairService` keeps the stuck gate on the
 merge view as long as it holds, and `pairView` is the one place that drops
 it: `runningMerge` sends a team that is stopped, merged or done with its
@@ -100,8 +103,9 @@ agents pane says "stuck", and it needs you: "Nobody is acting on it.
   notification and for the pane alike (#380).
 
 **The wait in tests.** `PairService` takes `stuckAfterMs` in place of the
-five minutes, and uses it for a silent taskmaster (#212, [[led-teams]]) and
-a question's wait (#213, [[question-wait]]) too. Only the end-to-end tests
+five minutes, and uses it for a silent taskmaster (#212, [[led-teams]]), a
+question's wait (#213, [[question-wait]]) and the wait before an agent that
+owes a report is told to continue (#518, [[interrupted-agents]]) too. Only the end-to-end tests
 set it, through `HECATON_E2E_STUCK_MS`, which `src/main/index.ts` reads once
 and gives to the window's agents view too (`questionWaitMs`), so the strip
 and the reconciler say the same ([[end-to-end-tests]]). The taskmaster's
@@ -122,6 +126,8 @@ five minutes at the after step (#219) are not shortened by it.
   not be started (`start-failed`, [[team-agent-starts]]);
 - its taskmaster stays silent at its decision (`lead-silent`, #212,
   [[led-teams]]);
+- an agent stopped before it reported, and did not go on after the app told
+  it to continue (`did-not-continue`, #518, [[interrupted-agents]]);
 - or it is stuck, which is kept on the merge view, not as an attention.
 
 A question that comes to you, a failed agent, a permission prompt and a

@@ -6,8 +6,9 @@
 // the one for an agent a request brought back (#208), the one for an agent
 // another answered (#209), the one that wakes the lead when an agent of its
 // team failed (#212), the one that tells it of a question (#213) and the one
-// that asks it whether the after step runs (#219) among them, and the first
-// prompt of a librarian the lead asks a question (#220).
+// that asks it whether the after step runs (#219) among them, the one that
+// tells an agent whose turn broke off to continue (#518), and the first prompt
+// of a librarian the lead asks a question (#220).
 
 import { quote } from '../events/command'
 import { writePrivateFile } from '../platform/files'
@@ -405,6 +406,15 @@ export function afterStepLine(pr: number, afterRole: string, approved: boolean):
  */
 export function answerLine(fromRole: string, file: string): string {
   return `The ${fromRole} answered your question. Read ${file} in your messages folder and continue.`
+}
+
+/**
+ * The fixed line typed into an agent whose turn ended before it reported
+ * (#518), once it has sat idle the wait owing a report. Nothing in it is
+ * filled in.
+ */
+export function continueLine(): string {
+  return 'Your turn ended before you reported. Continue where you left off. Your brief has the steps.'
 }
 
 /**
