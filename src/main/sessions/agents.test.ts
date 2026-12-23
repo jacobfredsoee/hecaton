@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { agentLine, type AgentsView } from '../../shared/agents'
 import { agentEvent } from '../../../test/helpers/events'
@@ -909,7 +916,7 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
               id: 'app',
               name: 'App',
               baseFolder: '/code/app',
-              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+              repos: [{ owner: 'o', name: 'web', path: '/code/app/web', folder: 'web' }],
               // A role of yours is off until you switch it on (#195).
               settings: { rolesOn: { planner: true } }
             }
@@ -1064,7 +1071,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       id: 'app',
       name: 'App',
       baseFolder: '/code/app',
-      repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+      repos: [{ owner: 'o', name: 'web', path: '/code/app/web', folder: 'web' }],
       settings: { rolesOn: {} as Record<string, boolean> } as {
         rolesOn: Record<string, boolean>
         wikiFolder?: string
@@ -1228,6 +1235,77 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
+  it("gives a project role from a repo below the base folder that repo's own skills, at its start and on a restart, and the worker none (#538)", async () => {
+    // Web has a skills folder of its own; api has none.
+    const { runner, folder, service, project } = barSetup(
+      async (path) => path === '/code/app/web/.claude/skills',
+      [gameDev()]
+    )
+    try {
+      await service.selectProject('app')
+      // A project of two repos: the game dev comes from web.
+      project.repos.push({ owner: 'o', name: 'api', path: '/code/app/api', folder: 'api' })
+      const sessionId = await started(service.newRoleAgent('app', 'game-dev'))
+      const plugin = join(folder.path, 'briefs', 'app', 'hecaton-app-game-dev-1.skills')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-1',
+        cwd: '/code/app',
+        skillsDir: SKILLS_DIR,
+        repoSkillsDir: plugin
+      })
+      // Web's skills folder, from the project's repos, never from the role file.
+      expect(readlinkSync(join(plugin, 'skills'))).toBe('/code/app/web/.claude/skills')
+      // The built-in worker has no repo of its own.
+      await service.newRoleAgent('app', 'worker')
+      expect(runner.started.at(-1)?.name).toBe('hecaton-app-worker-1')
+      expect(runner.started.at(-1)).not.toHaveProperty('repoSkillsDir')
+
+      // A restart on another model is a new start, and --resume keeps no plugin: given again.
+      await service.changeModel('app', sessionId, { model: 'haiku', effort: null })
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-1',
+        resume: `${sessionId}-uuid`,
+        skillsDir: SKILLS_DIR,
+        repoSkillsDir: plugin
+      })
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts a project role as before where its repo is the base folder, or has no skills folder (#538)', async () => {
+    let skillsThere = true
+    const { runner, folder, service, project } = barSetup(async () => skillsThere, [gameDev()])
+    try {
+      await service.selectProject('app')
+      // Claude Code finds the skills of the folder it starts in itself.
+      project.baseFolder = '/code/app/web'
+      await service.newRoleAgent('app', 'game-dev')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-1',
+        cwd: '/code/app/web',
+        skillsDir: SKILLS_DIR
+      })
+      expect(runner.started.at(-1)).not.toHaveProperty('repoSkillsDir')
+
+      project.baseFolder = '/code/app'
+      skillsThere = false
+      await service.newRoleAgent('app', 'game-dev')
+      expect(runner.started.at(-1)).toMatchObject({
+        name: 'hecaton-app-game-dev-2',
+        cwd: '/code/app'
+      })
+      expect(runner.started.at(-1)).not.toHaveProperty('repoSkillsDir')
+      expect(existsSync(join(folder.path, 'briefs', 'app', 'hecaton-app-game-dev-2.skills'))).toBe(
+        false
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it("gives an agent of a project role with a drawing its role's drawing, on its small tile (#534)", async () => {
     const drawing = {
       viewBox: '0 0 48 48',
@@ -1311,7 +1389,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       return there.has(path)
     })
     try {
-      project.repos.push({ owner: 'o', name: 'api', path: '/code/app/api' })
+      project.repos.push({ owner: 'o', name: 'api', path: '/code/app/api', folder: 'api' })
       await service.newRoleAgent('app', 'worker')
       expect(asked).toEqual([
         '/code/app/web/docs/wiki/index.md',
@@ -2360,7 +2438,7 @@ describe('AgentService: every agent names itself (#532)', () => {
               id: 'app',
               name: 'App',
               baseFolder: '/code/app',
-              repos: [{ owner: 'o', name: 'web', path: '/code/app/web' }],
+              repos: [{ owner: 'o', name: 'web', path: '/code/app/web', folder: 'web' }],
               settings: { rolesOn: { triage: true } }
             }
           : null,
@@ -2636,8 +2714,8 @@ describe('AgentService: talks about an issue (#123)', () => {
               id: 'app',
               baseFolder: '/code/app',
               repos: [
-                { owner: 'o', name: 'web', path: '/code/app/web' },
-                { owner: 'o', name: 'lib', path: '/code/app/lib' }
+                { owner: 'o', name: 'web', path: '/code/app/web', folder: 'web' },
+                { owner: 'o', name: 'lib', path: '/code/app/lib', folder: 'lib' }
               ].slice(0, repos)
             }
           : null,
@@ -2971,8 +3049,8 @@ describe('AgentService: Explain on a running team (#305)', () => {
               id: 'app',
               baseFolder: '/code/app',
               repos: [
-                { owner: 'o', name: 'web', path: '/code/app/web' },
-                { owner: 'o', name: 'lib', path: '/code/app/lib' }
+                { owner: 'o', name: 'web', path: '/code/app/web', folder: 'web' },
+                { owner: 'o', name: 'lib', path: '/code/app/lib', folder: 'lib' }
               ].slice(0, repos)
             }
           : null,

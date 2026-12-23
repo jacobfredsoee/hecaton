@@ -5,8 +5,9 @@
 // into ~/.claude, so your other sessions never see them.
 
 import { access, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Effort } from '../../shared/effort'
+import { fileExists, linkFolder, writePrivateFile } from '../platform/files'
 import type { StartOptions } from '../sessions/runner'
 
 /**
@@ -72,11 +73,55 @@ export async function readShippedSkills(dir: string): Promise<Set<string>> {
   return names
 }
 
+/**
+ * The name of the plugin through which a project role's session gets the
+ * skills in its repo's `.claude/skills/` (#538). Inside the session such a
+ * skill is `hecaton-repo:<name>`, and the Skill tool finds it by its own name
+ * too, as its role names it (see docs/wiki/claude-code-plugins.md).
+ */
+export const REPO_PLUGIN = 'hecaton-repo'
+
+/** The plugin folder of a session's repo skills (#538), next to its brief: `<brief>.skills`. */
+export function repoSkillsPluginDir(briefFile: string): string {
+  return join(dirname(briefFile), `${basename(briefFile, '.md')}.skills`)
+}
+
+/**
+ * Writes the plugin through which a project role's session gets the skills in
+ * the `.claude/skills/` of its repo (#538), next to the session's brief, and
+ * returns its folder. It holds only a manifest and a link named `skills` to
+ * that folder, so the session gets the repo's skills, as they are now and
+ * after a change, and nothing else of its `.claude`: Claude Code would load a
+ * `hooks/hooks.json` or a `.mcp.json` there from a plugin folder too. Null,
+ * with nothing written, for no repo and for a repo with no skills folder.
+ */
+export async function writeRepoSkillsPlugin(
+  briefFile: string,
+  repo: string | null,
+  exists: (path: string) => Promise<boolean> = fileExists
+): Promise<string | null> {
+  if (repo === null) return null
+  const skills = join(repo, '.claude', 'skills')
+  if (!(await exists(skills))) return null
+  const dir = repoSkillsPluginDir(briefFile)
+  await writePrivateFile(
+    join(dir, '.claude-plugin', 'plugin.json'),
+    `${JSON.stringify({ name: REPO_PLUGIN, skills: './skills' }, null, 2)}\n`
+  )
+  await linkFolder(skills, join(dir, 'skills'))
+  return dir
+}
+
 export interface RoleStart {
   /** The role's brief, filled in for this session. */
   briefFile: string
   /** The app's skills folder. Undefined where there is none, as in tests that do not need it. */
   skillsDir: string | undefined
+  /**
+   * The plugin folder of a project role's own skills from its repo (#538),
+   * from `writeRepoSkillsPlugin`. Null or left out for none.
+   */
+  repoSkillsDir?: string | null
   /** Null or left out for your Claude Code default. */
   model?: string | null
   effort?: Effort | null
@@ -84,20 +129,26 @@ export interface RoleStart {
 
 /**
  * The start options every session with a role gets: its brief, the skills
- * that ship with the app, and its model and effort when one is chosen. Every
- * start and restart of a pair's agent and of an agent started from the agent bar goes
- * through here, so none can leave the skills out. A chat and a talk have no
- * role, and get no skills (docs/wiki/sessions.md).
+ * that ship with the app, a project role's own skills from its repo (#538),
+ * and its model and effort when one is chosen. Every start and restart of a
+ * pair's agent and of an agent started from the agent bar goes through here,
+ * so none can leave the skills out. A chat and a talk have no role, and get no
+ * skills (docs/wiki/sessions.md).
  */
 export function roleStartOptions({
   briefFile,
   skillsDir,
+  repoSkillsDir,
   model,
   effort
-}: RoleStart): Pick<StartOptions, 'briefFile' | 'skillsDir' | 'model' | 'effort'> {
+}: RoleStart): Pick<
+  StartOptions,
+  'briefFile' | 'skillsDir' | 'repoSkillsDir' | 'model' | 'effort'
+> {
   return {
     briefFile,
     ...(skillsDir ? { skillsDir } : {}),
+    ...(repoSkillsDir ? { repoSkillsDir } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {})
   }

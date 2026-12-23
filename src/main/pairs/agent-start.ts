@@ -32,10 +32,11 @@ import {
   writeBrief
 } from '../roles/builtin'
 import type { LoadedRole } from '../roles/loader'
+import { roleSkillsRepo } from '../roles/project-roles'
 import { chooseSkills } from '../roles/model'
 import { renderBrief } from '../roles/render'
 import { chooseSignOff, type SignOff } from '../roles/sign-off'
-import { roleStartOptions } from '../roles/skills'
+import { roleStartOptions, writeRepoSkillsPlugin } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import { namingPart } from '../sessions/chat-names'
 import type { SessionRunner } from '../sessions/runner'
@@ -383,27 +384,35 @@ export class TeamAgentStarts {
 
   /**
    * Starts the session of a team's agent (#250), named for it, in the
-   * project's base folder, with its brief, its model and effort, the tools it
-   * runs with no prompt, and, while the project keeps agents in their
-   * checkout, the guard (#300). `start` is the first prompt of a new
+   * project's base folder, with its brief, a project role's own skills from
+   * its repo's own folder, never the team's checkout (#538), its model and
+   * effort, the tools it runs with no prompt, and, while the project keeps
+   * agents in their checkout, the guard (#300). `start` is the first prompt of a new
    * conversation, or the conversation to resume. Returns the new session's id.
    */
-  private startSession(
+  private async startSession(
     projectId: string,
     project: StartProject,
     record: Pick<PairRecord, 'id' | 'slot'>,
     agent: AgentRecord,
-    roleFile: Pick<LoadedRole, 'step' | 'placeholders'> | undefined,
+    roleFile: Pick<LoadedRole, 'step' | 'placeholders' | 'repo'> | undefined,
     start: { kickoff: string } | { resume: string }
   ): Promise<string> {
     const pairId = record.id
+    const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)
+    const repoSkillsDir = await writeRepoSkillsPlugin(
+      briefFile,
+      roleSkillsRepo(roleFile, project),
+      this.options.fileExists ?? fileExists
+    )
     return this.options.runner.start({
       name: agent.sessionName,
       cwd: project.baseFolder,
       ...start,
       ...roleStartOptions({
-        briefFile: this.options.paths.briefFile(projectId, pairId, agent.id),
+        briefFile,
         skillsDir: this.options.skillsDir,
+        repoSkillsDir,
         model: agent.model,
         effort: agent.effort
       }),

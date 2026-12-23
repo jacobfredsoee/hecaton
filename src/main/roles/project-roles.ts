@@ -28,6 +28,27 @@ export interface RoleProject {
   repos: readonly RoleRepo[]
 }
 
+/**
+ * The folder of the repo whose own skills a session of this role is given
+ * (#538): the repo a project role comes from, found among the project's repos
+ * by its folder's name, so the path is the project's and never one from a
+ * role file. Claude Code offers the skills in a repo's `.claude/skills/` only
+ * to a session that starts in that repo, and every session of a project
+ * starts in its base folder (docs/wiki/claude-code-plugins.md). Null for a
+ * role that is not a project role, for a repo the project no longer has, and
+ * for a repo that is the base folder, whose skills Claude Code finds itself.
+ * Pure.
+ */
+export function roleSkillsRepo(
+  role: Pick<LoadedRole, 'repo'> | undefined,
+  project: { baseFolder: string; repos?: readonly RoleRepo[] }
+): string | null {
+  if (role?.repo === undefined) return null
+  const repo = project.repos?.find((candidate) => candidate.folder === role.repo)
+  if (!repo || repo.path === project.baseFolder) return null
+  return repo.path
+}
+
 /** A file in a repo's `.hecaton/roles/`, parsed, with the drawing next to it. */
 export interface ProjectRoleText {
   /** The file's path in its repo, such as `.hecaton/roles/game-dev.md`. */

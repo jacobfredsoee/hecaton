@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   statSync,
   writeFileSync
 } from 'node:fs'
@@ -27,6 +28,7 @@ import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
 import { variantRole } from '../roles/project-roles'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
+import { repoSkillsPluginDir } from '../roles/skills'
 import { namingPart } from '../sessions/chat-names'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
@@ -4939,6 +4941,60 @@ describe('PairService: the taskmaster picks the role that runs a step (#222)', (
       `--agent gamedev-1 --role gamedev --token ${(await agentOf('gamedev-1'))?.token}`
     )
     expect(brief).toContain(skillsParagraph(['hecaton:implementing', 'gamedev']))
+  })
+
+  it("gives the picked role its repo's own skills, from the repo's folder and never the team's checkout, at its start and on a restart (#538)", async () => {
+    // A base folder of two repos: the game dev's, below it, with a skills folder, and another.
+    mkdirSync(join(repo.path, '.claude', 'skills', 'gamedev'), { recursive: true })
+    writeFileSync(join(repo.path, '.claude', 'skills', 'gamedev', 'SKILL.md'), '# Game dev\n')
+    const other = { ...repo, name: 'web', folder: 'web', path: join(base.path, 'web') }
+    service = followed(
+      new PairService({
+        ...serviceOptions,
+        project: () => ({ baseFolder: base.path, repos: [repo, other], settings })
+      }),
+      eventCache
+    )
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    const checkout = (await record())?.slot?.path
+    expect(checkout).not.toBe(repo.path)
+    // With two repos, a session's name has the repo's in it (#140).
+    const plugin = repoSkillsPluginDir(paths.briefFile('p', 'pair-1', 'gamedev-1'))
+    expect(startOf('hecaton-p-app-3-gamedev')).toMatchObject({
+      cwd: base.path,
+      skillsDir: SKILLS,
+      repoSkillsDir: plugin
+    })
+    expect(readlinkSync(join(plugin, 'skills'))).toBe(join(repo.path, '.claude', 'skills'))
+    // The taskmaster is a built-in role, with no repo of its own.
+    expect(startOf('hecaton-p-app-3-taskmaster')).not.toHaveProperty('repoSkillsDir')
+
+    // A restart on another model is a new start, and --resume keeps no plugin: given again.
+    const gameDev = await agentOf('gamedev-1')
+    runner.update(gameDev?.sessionId ?? '', { status: 'idle' })
+    expect(
+      await service.restartOnModel('p', 'pair-1', 'gamedev-1', { model: 'opus', effort: null })
+    ).toMatchObject({ result: 'restarted' })
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-app-3-gamedev',
+      resume: `${gameDev?.sessionId}-uuid`,
+      repoSkillsDir: plugin
+    })
+  })
+
+  it('starts the picked role from a repo that is the base folder as before, with no repo of its own to add (#538)', async () => {
+    mkdirSync(join(repo.path, '.claude', 'skills', 'gamedev'), { recursive: true })
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-gamedev')).toMatchObject({ cwd: repo.path, skillsDir: SKILLS })
+    expect(startOf('hecaton-p-3-gamedev')).not.toHaveProperty('repoSkillsDir')
   })
 
   it('hands the picked role what its step gets: its pull request is reviewed, and a verdict comes back to it', async () => {

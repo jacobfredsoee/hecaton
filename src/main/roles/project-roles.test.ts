@@ -9,6 +9,7 @@ import {
   PROJECT_ROLES_FOLDER,
   ProjectRoleLibrary,
   projectRolesFrom,
+  roleSkillsRepo,
   type ProjectRoleText
 } from './project-roles'
 
@@ -304,6 +305,45 @@ describe('projectRolesFrom', () => {
       null
     )
     expect(roles.map((role) => role.name)).toEqual(['zeta', 'alpha', 'artist'])
+  })
+})
+
+describe('roleSkillsRepo (#538)', () => {
+  const twoRepos = {
+    baseFolder: '/code/game',
+    repos: [
+      { folder: 'godot', path: '/code/game/godot' },
+      { folder: 'assets', path: '/code/game/assets' }
+    ]
+  }
+  const gameDev = (folder: string) => {
+    const { roles } = projectRolesFrom(
+      [{ folder, files: [text('game-dev.md', projectRole(), folder)] }],
+      builtIn,
+      null
+    )
+    return roles[0]
+  }
+
+  it('gives a project role from a repo below the base folder that repo, by its folder, from the project', () => {
+    expect(roleSkillsRepo(gameDev('godot'), twoRepos)).toBe('/code/game/godot')
+    expect(roleSkillsRepo(gameDev('assets'), twoRepos)).toBe('/code/game/assets')
+  })
+
+  it('gives none where the repo is the base folder, whose skills Claude Code finds itself', () => {
+    expect(
+      roleSkillsRepo(gameDev('game'), {
+        baseFolder: '/code/game',
+        repos: [{ folder: 'game', path: '/code/game' }]
+      })
+    ).toBeNull()
+  })
+
+  it('gives none to a role that is not a project role, and for a repo the project no longer has', () => {
+    for (const role of builtIn) expect(roleSkillsRepo(role, twoRepos)).toBeNull()
+    expect(roleSkillsRepo(undefined, twoRepos)).toBeNull()
+    expect(roleSkillsRepo(gameDev('shop'), twoRepos)).toBeNull()
+    expect(roleSkillsRepo(gameDev('godot'), { baseFolder: '/code/game' })).toBeNull()
   })
 })
 

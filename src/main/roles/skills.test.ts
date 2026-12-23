@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
@@ -7,10 +7,13 @@ import { loadRoles } from './loader'
 import {
   missingShippedSkills,
   readShippedSkills,
+  REPO_PLUGIN,
+  repoSkillsPluginDir,
   roleStartOptions,
   SHIPPED_PREFIX,
   shippedSkillName,
-  shippedSkillProblem
+  shippedSkillProblem,
+  writeRepoSkillsPlugin
 } from './skills'
 
 const SKILLS = resolve(__dirname, '..', '..', '..', 'resources', 'skills')
@@ -92,6 +95,79 @@ describe('roleStartOptions', () => {
     expect(roleStartOptions({ briefFile: '/data/briefs/w.md', skillsDir: undefined })).toEqual({
       briefFile: '/data/briefs/w.md'
     })
+  })
+
+  it("gives a project role its repo's own skills, next to the app's, and no other role any (#538)", () => {
+    expect(
+      roleStartOptions({
+        briefFile: '/data/briefs/g.md',
+        skillsDir: '/app/resources/skills',
+        repoSkillsDir: '/data/briefs/g.skills'
+      })
+    ).toEqual({
+      briefFile: '/data/briefs/g.md',
+      skillsDir: '/app/resources/skills',
+      repoSkillsDir: '/data/briefs/g.skills'
+    })
+    expect(
+      roleStartOptions({
+        briefFile: '/data/briefs/w.md',
+        skillsDir: '/app/resources/skills',
+        repoSkillsDir: null
+      })
+    ).toEqual({ briefFile: '/data/briefs/w.md', skillsDir: '/app/resources/skills' })
+  })
+})
+
+describe('writeRepoSkillsPlugin (#538)', () => {
+  /** A repo with one skill of its own, and other things in its .claude a plugin folder would load. */
+  function repoWithSkills() {
+    const folder = tempFolder('hecaton-repo-skills-')
+    const repo = join(folder.path, 'godot')
+    mkdirSync(join(repo, '.claude', 'skills', 'game-dev'), { recursive: true })
+    writeFileSync(join(repo, '.claude', 'skills', 'game-dev', 'SKILL.md'), '# Game dev\n')
+    mkdirSync(join(repo, '.claude', 'hooks'))
+    writeFileSync(join(repo, '.claude', 'hooks', 'hooks.json'), '{}\n')
+    const briefFile = join(folder.path, 'data', 'briefs', 'game', 'hecaton-game-game-dev-1.md')
+    return { folder, repo, briefFile }
+  }
+
+  it("writes a plugin next to the brief that holds only a link to the repo's skills folder", async () => {
+    const { folder, repo, briefFile } = repoWithSkills()
+    try {
+      const dir = await writeRepoSkillsPlugin(briefFile, repo)
+      expect(dir).toBe(
+        join(folder.path, 'data', 'briefs', 'game', 'hecaton-game-game-dev-1.skills')
+      )
+      expect(dir).toBe(repoSkillsPluginDir(briefFile))
+      expect(
+        JSON.parse(readFileSync(join(dir ?? '', '.claude-plugin', 'plugin.json'), 'utf8'))
+      ).toEqual({ name: REPO_PLUGIN, skills: './skills' })
+      expect(readlinkSync(join(dir ?? '', 'skills'))).toBe(join(repo, '.claude', 'skills'))
+      // Through the link, the repo's skills as they are; and nothing else of its .claude.
+      expect(readFileSync(join(dir ?? '', 'skills', 'game-dev', 'SKILL.md'), 'utf8')).toBe(
+        '# Game dev\n'
+      )
+      expect(readdirSync(dir ?? '').sort()).toEqual(['.claude-plugin', 'skills'])
+
+      // Written again at the next start, as it is.
+      expect(await writeRepoSkillsPlugin(briefFile, repo)).toBe(dir)
+      expect(readlinkSync(join(dir ?? '', 'skills'))).toBe(join(repo, '.claude', 'skills'))
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('writes nothing for no repo, and for a repo with no skills folder', async () => {
+    const { folder, repo, briefFile } = repoWithSkills()
+    try {
+      expect(await writeRepoSkillsPlugin(briefFile, null)).toBeNull()
+      expect(await writeRepoSkillsPlugin(briefFile, join(folder.path, 'assets'))).toBeNull()
+      expect(await writeRepoSkillsPlugin(briefFile, repo, async () => false)).toBeNull()
+      expect(readdirSync(folder.path)).toEqual(['godot'])
+    } finally {
+      folder.cleanup()
+    }
   })
 })
 

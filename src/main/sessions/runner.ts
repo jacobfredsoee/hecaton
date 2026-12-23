@@ -41,6 +41,16 @@ export interface StartOptions {
    */
   skillsDir?: string
   /**
+   * The plugin folder the app writes for a project role's session (#538), an
+   * absolute path, whose `skills` links to the `.claude/skills/` of the repo
+   * the role comes from. Claude Code offers those skills only to a session
+   * that starts in that repo, so this folder is loaded as a second plugin
+   * with --plugin-dir, and the Skill tool finds each by the name its role
+   * gives it (see docs/wiki/claude-code-plugins.md). Given through
+   * roleStartOptions.
+   */
+  repoSkillsDir?: string
+  /**
    * Tool rules the session may use without a permission prompt, such as
    * `Bash(node /path/report.cjs *)` for the report command (see
    * docs/wiki/claude-code-permissions.md).
