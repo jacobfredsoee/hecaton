@@ -1,7 +1,7 @@
 ---
 title: The worker
 summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -10,7 +10,7 @@ The worker is the built-in role at `build` ([[role-files]]). It implements
 one issue in the team's checkout, opens one pull request for it, and fixes
 what the reviewer, failed checks or a conflict ask of it, until the app
 merges. It never merges. The craft of the change is in its skill,
-`hecaton:implementing` ([[skills]]); its brief holds the protocol with the
+`hecaton:implementing` ([[shipped-skills]]); its brief holds the protocol with the
 app (decision 40, see [[decisions]], and [[briefs]]).
 
 It is the one role that runs the repo's pre-PR checks (#311, below). In a
@@ -105,7 +105,7 @@ change. When it asks for anything else, the worker reports `needs-you`.
 - When it cannot go on, report `failed` with a one-line reason, and stop.
 
 **The rule of three (#236)** is in the worker's skill and the reviewer's
-([[skills]]). Its aim is a natural extension or reuse that leaves less code
+([[shipped-skills]]). Its aim is a natural extension or reuse that leaves less code
 for someone to read.
 
 - **A copy** is the same logic, doing the same thing for the same reason, so

@@ -115,9 +115,11 @@ reviewer can tell you how it would review something. Your own roles start
 from here only (decision 43): a role of yours cannot have a step yet
 ([[role-files]]). A project role has a step, but until #222 it starts from
 here only too: the rules that pick a step's role skip it (`inPath`,
-[[teams]]). Their place in an issue's path, and what two roles at one step
-mean, such as whether two reviewers must both approve, is still to come in
-#222.
+[[teams]]). Their place in an issue's path comes with #222, as decided with
+Jacob there: the taskmaster picks one role per step for an issue, the
+built-in role or a project role at that step that is on, before that step's
+agent first starts. With no pick, or in a project with no taskmaster on, the
+built-in role runs, so a team never has two roles at one step.
 
 - A role that is off in the project, or not in the library, is refused with
   the reason (`barStartRefusal`), such as "The Reviewer is switched off in

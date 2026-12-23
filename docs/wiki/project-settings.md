@@ -23,11 +23,11 @@ reconciler's next run ([[merge-gates]]).
 | `autoQueue`: whether the app queues every open issue a team can take, also new ones (#430, [[auto-queue]]). Also the switch at the top of the issue list | Auto queue | `false`. A project saved before #430 has it off |
 | `autoQueueLeaveAlone`: the labels whose issues auto queue never queues (#430) | Labels auto queue leaves alone, comma-separated | `idea` and `needs:jacob` (`DEFAULT_LEAVE_ALONE`), also for a project saved before #430 |
 | `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 (`MAX_ROUNDS_MAX`, #389) | `3` |
-| `roleModels`: a model per role, an alias or a full name | Model for each role | `{}`: each role's own `model`, or your Claude Code default |
-| `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for each role | `{}`: each role's own `effort`, or your Claude Code default |
+| `roleModels`: a model per role, an alias or a full name | Model for `<role title>`, one field per role | `{}`: each role's own `model`, or your Claude Code default |
+| `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for `<role title>`, one field per role | `{}`: each role's own `effort`, or your Claude Code default |
 | `leadChoosesModels`: whether the taskmaster may choose the model and effort of a role left at Default (#432, [[lead-choice]]) | The taskmaster picks the model and effort of roles left at Default | `false`. A project saved before #432 has it off |
 | `rolesOn`: whether each role is on, by role name (#195) | The switch of each role | `{}`: each role's default, below |
-| `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for each role | `{}`: none |
+| `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for `<role title>`, one field per role, comma-separated | `{}`: none |
 | `gates`: whether each merge gate is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | Merge gates | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
 | `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214) | Wiki folder | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
 

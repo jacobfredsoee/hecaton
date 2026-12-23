@@ -1,7 +1,7 @@
 ---
 title: The librarian
 summary: The built-in role at the after step that keeps the wiki: what it may change, its steps when it files what an issue taught, and how it is read-only from the agent bar and for a question.
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -13,7 +13,7 @@ request (decision 37, see [[decisions]]). It works after the pull request is
 approved and signed off ([[sign-off]]), in the issue's checkout, and pushes
 to the same pull request, which goes back to review before the merge
 ([[path]]). It keeps the wiki the way its skill, `hecaton:wiki`, says
-([[skills]]).
+([[shipped-skills]]).
 
 It runs three ways, each read-only but the first:
 

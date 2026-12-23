@@ -21,7 +21,7 @@ The five roles and the path were decided with Jacob in the roles round, on
 | Role | Step | The job | Changes files | Approval counts |
 | --- | --- | --- | --- | --- |
 | [[taskmaster]] | `lead` | Reads the issue, decides which steps run, takes the team's questions. | no | no |
-| [[planner]] | `before` | Asks you until the issue is clear and writes the answer into the issue. From the agent bar, turns an idea into issues. | no: it edits issues | no |
+| [[planner]] | `before` | Asks you until the issue is clear and writes the answer into the issue. From the agent bar, turns an idea, or a role you describe, into issues. | no: it edits issues | no |
 | [[worker]] | `build` | Implements the issue in the project's own style and opens the pull request. | yes | no |
 | [[reviewer]] | `review` | Reviews the pull request against the issue and against good practice, and gives a verdict. | no | yes |
 | [[librarian]] | `after` | Keeps the wiki, and files what the issue taught. | the wiki and the docs | no |

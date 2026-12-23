@@ -1,7 +1,7 @@
 ---
 title: The lead's choice of model and effort
 summary: How the taskmaster chooses the model and effort of the agent at a step with a `choose` request, in a project that lets it and only for what the project leaves at Default, the rules that refuse a choice, where it is kept, and when it counts.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -44,7 +44,7 @@ choice among them, is on [[models-and-effort]]. The command is on
 - `src/main/roles/builtin.ts`: `choosingSentence`, the taskmaster's
   `{{choosing}}` ([[brief-values]]). `resources/roles/taskmaster.md`: its
   step 2 and rules. `resources/skills/leading-an-issue/SKILL.md`: "Models and
-  effort" ([[skills]]).
+  effort" ([[shipped-skills]]).
 - `src/shared/models.ts`: `choiceText`, a choice in words.
   `src/main/pairs/describe.ts`: `agentText`, the request on the timeline.
 - `src/shared/projects.ts`: `leadChoosesModels` on `ProjectSettings`.
@@ -70,7 +70,7 @@ with it off, that the project's settings choose ([[brief-values]]). Its
 rules say it never chooses a model or an effort but as step 2 says
 ([[taskmaster]]). How it judges what to choose, the least that does the job
 well, is in its skill, `leading-an-issue`, under "Models and effort"
-([[skills]]).
+([[shipped-skills]]).
 
 **The request.**
 

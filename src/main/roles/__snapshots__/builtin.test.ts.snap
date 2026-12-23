@@ -1219,7 +1219,7 @@ Do the same again.
 
 ## Skills
 
-This role uses these Claude Code skills: \`hecaton:interviewing\`, \`hecaton:writing-issues\`.
+This role uses these Claude Code skills: \`hecaton:interviewing\`, \`hecaton:writing-issues\`, \`hecaton:making-roles\`.
 Load each of them with the Skill tool before you start, and follow them where they apply."
 `;
 
