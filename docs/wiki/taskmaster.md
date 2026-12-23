@@ -1,7 +1,7 @@
 ---
 title: The taskmaster
 summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -28,7 +28,7 @@ step, is on [[led-teams]], where its team's questions stand on
   two first prompts, and `leadValues`, its brief's values
   ([[team-brief-values]]).
 - `resources/roles/taskmaster.md`: its role file and brief.
-- `resources/skills/leading-an-issue/SKILL.md`: its skill ([[skills]]).
+- `resources/skills/leading-an-issue/SKILL.md`: its skill ([[shipped-skills]]).
 - Tests: the taskmaster's brief and its snapshot in
   `src/main/roles/builtin.test.ts`, `src/main/pairs/service.test.ts` and
   `e2e/taskmaster.spec.ts`.

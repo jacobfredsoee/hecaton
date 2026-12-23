@@ -1,19 +1,20 @@
 ---
 title: The planner
-summary: The built-in role at the before step: its ways in, from the agent bar, on an issue and at the round limit, its brief and reports, and the six rules by which it updates an issue.
-updated: 2026-12-22
+summary: The built-in role at the before step: its ways in, from the agent bar, on an issue and at the round limit, turning a role you describe into an issue, its brief and reports, and the six rules by which it updates an issue.
+updated: 2026-12-23
 ---
 
 ## What it does
 
 The planner is the built-in role at `before` ([[role-files]]), titled
-"Planner", "Asks you until an issue is clear, or turns an idea into
-issues" (#205). It talks to you live in its terminal, one question at a time
-with a recommendation, after reading the issue, the wiki and the code, and
-writes what was decided into the issue (decision 32, see [[decisions]]). It
-never builds the issue, changes no files and never commits or pushes. Its
-craft is in two skills, `hecaton:interviewing` and
-`hecaton:writing-issues` ([[skills]]).
+"Planner", "Asks you until an issue is clear, or turns an idea or a role
+you describe into issues" (#205, #535). It talks to you live in its
+terminal, one question at a time with a recommendation, after reading the
+issue, the wiki and the code, and writes what was decided into the issue
+(decision 32, see [[decisions]]). It never builds the issue, changes no
+files and never commits or pushes. Its craft is in three skills,
+`hecaton:interviewing`, `hecaton:writing-issues` and `hecaton:making-roles`
+([[shipped-skills]]).
 
 Start never starts it. It comes to an issue only from Clarify, from the
 taskmaster's request, or at the round limit ([[teams]]).
@@ -22,6 +23,8 @@ taskmaster's request, or at the round limit ([[teams]]).
 
 - `resources/roles/planner.md`: its role file and brief, with
   `## At the round limit`.
+- `resources/skills/interviewing/`, `writing-issues/` and `making-roles/`:
+  its skills, each a `SKILL.md` ([[shipped-skills]]).
 - `src/main/roles/builtin.ts`: `plannerValues` ([[brief-values]]); its first
   prompts `clarifyKickoff`, `clarifyRestartKickoff` and `planningKickoff`;
   and `planningLine`, the line that brings it back.
@@ -36,9 +39,22 @@ taskmaster's request, or at the round limit ([[teams]]).
 
 **From the agent bar** it gets the brief the app builds for a role with a
 step ([[briefs]]): no issue, it may not change files, and the Skills
-paragraph with both its skills. You describe an idea, and the skills carry
+paragraph with its three skills. You describe an idea, and the skills carry
 the whole job: it interviews you, proposes the issues, and files them once
 you approve the list.
+
+**Making a role** (#535). You describe a role you want in a project, such as
+"a worker that knows game dev" for `godot`, with the books, posts or files
+it should learn from. By `hecaton:making-roles` it finds the one step whose
+job the role does, or tells you it fits none; recommends a project role or
+more skills for the built-in role, and says why; asks for the text or
+screenshots of a source an agent cannot open, such as an Instagram post;
+and files one issue in the project's repo that adds the role file, the
+role's skill and its drawing, lists the sources, and names the skill for
+whoever builds it. A team builds that issue like any other, and its worker
+has the skill too, since every session with a role loads the app's skills.
+How a project role is made is on [[role-files]], and what the skill holds on
+[[shipped-skills]].
 
 **On an issue** it gets the brief in its role file, with the first prompt
 "Clarify issue `<key>` with the human. Your brief has the steps." It comes
@@ -112,8 +128,13 @@ the human. Your brief has the steps." ([[team-agent-starts]]).
 
 ## Decisions
 
-Nothing yet. Decisions 32 and 33 (see [[decisions]]) set what it is for and
-when it is brought in.
+Decisions 32 and 33 (see [[decisions]]) set what it is for and when it is
+brought in.
+
+- 2026-12-23 (#535): making a role is a skill the planner names, not a step
+  of its brief. Its brief is unchanged but for the Skills paragraph, so it
+  makes a role the same way from the agent bar and on an issue. Ruled out: a
+  step of its own in the brief, which the issue did not ask for.
 
 ## Gotchas
 
