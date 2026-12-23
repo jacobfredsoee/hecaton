@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
 summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -59,7 +59,9 @@ folder, or adds the folder as + does when no project holds it (#303): see
 **Finding the repos.** Discovery runs when a project is added, again for every
 project at start, one project at a time, and from **Rescan**.
 
-- If the base folder is a git repository, it is the project's only repo.
+- If the base folder is a git repository, it is the project's only repo,
+  and its path is the base folder itself, exactly. `roleSkillsRepo` relies
+  on that to tell a repo that is the base folder ([[skills]]).
 - Otherwise every direct child folder that is a git repository is a repo, in
   the order of their names. That is the order of the project's repos wherever
   the app lists them.

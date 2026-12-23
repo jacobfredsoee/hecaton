@@ -6,14 +6,23 @@
 // its taskmaster picks a project role for a step (#222): then that role runs
 // the step, on the brief of the built-in role there, from Start to the merge.
 // Its icon (#534) is the drawing next to its file, of which the app keeps only
-// simple shapes. The fake `claude` and `gh` only.
+// simple shapes. A project role's own skills, in its repo's .claude/skills/,
+// reach its session also where the base folder holds several repos (#538).
+// The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  writeFileSync
+} from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 import { EMBLEMS } from '../src/shared/emblems'
-import { flagValue } from '../test/helpers/fakes'
-import { tempFolder } from '../test/helpers/git'
+import { createFakeScenario, flagValue } from '../test/helpers/fakes'
+import { createRepo, tempFolder } from '../test/helpers/git'
 import { firstTeam, github, merges, requests, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import {
@@ -31,6 +40,14 @@ import {
 } from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
+
+/** The app's skills folder in a run from the source folder (docs/wiki/stack-and-tooling.md). */
+const SKILLS = resolve(__dirname, '..', 'resources', 'skills')
+
+/** Every folder a `claude --bg` call loads as a plugin, in its order. */
+function pluginDirs(args: readonly string[] | undefined): string[] {
+  return (args ?? []).flatMap((arg, at) => (arg === '--plugin-dir' ? [args?.[at + 1] ?? ''] : []))
+}
 
 /** A project role at `step`, with a skill of its own. */
 function projectRole(title: string, step: string): string {
@@ -105,6 +122,9 @@ test("lists a repo's project role in its project only, on, starts it from the ba
     expect(flagValue(start, '--name')).toBe(`hecaton-${id}-game-dev-1`)
     expect(flagValue(start, '--model')).toBe('opus')
     expect(flagValue(start, '--effort')).toBe('high')
+    // Its repo is the base folder, where Claude Code finds the repo's skills
+    // itself: the app's skills alone, as before (#538).
+    expect(pluginDirs(start)).toEqual([SKILLS])
     const brief = scenario.briefs()[`hecaton-${id}-game-dev-1`] ?? ''
     expect(brief).toContain('# You are the Game dev')
     expect(brief).toContain('You were started from the agent bar, with no issue.')
@@ -144,6 +164,74 @@ test("lists a repo's project role in its project only, on, starts it from the ba
   } finally {
     cleanup()
     other.cleanup()
+  }
+})
+
+test("starts a project role from a base folder of two repos with the skills in its own repo's .claude/skills/, and no other role with them (#538)", async () => {
+  const base = tempFolder('hecaton-project-roles-repos-')
+  const scenario = createFakeScenario({
+    gh: ['game-api', 'game-web'].flatMap((name) => [
+      { argsPrefix: ['issue', 'list', '-R', `fredsoe-io/${name}`], stdout: '[]' },
+      { argsPrefix: ['pr', 'list', '-R', `fredsoe-io/${name}`], stdout: '[]' }
+    ])
+  })
+  try {
+    createRepo(join(base.path, 'api'), {
+      origin: 'https://github.com/fredsoe-io/game-api.git',
+      originHead: 'main'
+    })
+    const web = createRepo(join(base.path, 'web'), {
+      origin: 'https://github.com/fredsoe-io/game-web.git',
+      originHead: 'main'
+    })
+    // The role in web, and its own skill next to it, where a session started in web finds it.
+    mkdirSync(join(web, '.hecaton', 'roles'), { recursive: true })
+    writeFileSync(join(web, '.hecaton', 'roles', 'game-dev.md'), projectRole('Game dev', 'build'))
+    mkdirSync(join(web, '.claude', 'skills', 'game-dev'), { recursive: true })
+    writeFileSync(
+      join(web, '.claude', 'skills', 'game-dev', 'SKILL.md'),
+      '---\nname: game-dev\ndescription: Builds gameplay in Godot.\n---\n\nBuild it in Godot.\n'
+    )
+    const { app, page, userDataDir } = await launchApp({ scenario })
+    await addProject(app, page, base.path)
+    const id = firstTeam(userDataDir).projectId
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer'])
+
+    // Its session starts in the base folder, with the app's skills and, as a
+    // second plugin next to its brief, a link to web's skills folder: never
+    // api's, and nothing else of web's .claude.
+    await agentBar(page).getByRole('button', { name: 'Game dev', exact: true }).click()
+    await expect(agentsPane(page).getByRole('button', { name: /^Game dev/ })).toBeVisible()
+    const start = scenario.starts()[0]
+    expect(flagValue(start, '--name')).toBe(`hecaton-${id}-game-dev-1`)
+    const plugin = (flagValue(start, '--append-system-prompt-file') ?? '').replace(
+      /\.md$/,
+      '.skills'
+    )
+    expect(pluginDirs(start)).toEqual([SKILLS, plugin])
+    expect(readdirSync(plugin).sort()).toEqual(['.claude-plugin', 'skills'])
+    expect(JSON.parse(readFileSync(join(plugin, '.claude-plugin', 'plugin.json'), 'utf8'))).toEqual(
+      { name: 'hecaton-repo', skills: './skills' }
+    )
+    expect(readlinkSync(join(plugin, 'skills'))).toBe(join(realpathSync(web), '.claude', 'skills'))
+    expect(readFileSync(join(plugin, 'skills', 'game-dev', 'SKILL.md'), 'utf8')).toContain(
+      'Build it in Godot.'
+    )
+    expect(scenario.briefs()[`hecaton-${id}-game-dev-1`] ?? '').toContain(
+      '`hecaton:implementing`, `game-dev`'
+    )
+
+    // The built-in worker has no repo of its own: the app's skills alone.
+    await agentBar(page).getByRole('button', { name: 'Worker', exact: true }).click()
+    await expect.poll(() => scenario.starts().length).toBe(2)
+    expect(flagValue(scenario.starts()[1], '--name')).toBe(`hecaton-${id}-worker-1`)
+    expect(pluginDirs(scenario.starts()[1])).toEqual([SKILLS])
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
   }
 })
 

@@ -2,7 +2,16 @@
 // folders with 0700: they are readable by you only.
 
 import { randomBytes } from 'node:crypto'
-import { access, appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  access,
+  appendFile,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import type { ZodType } from 'zod'
 
@@ -36,6 +45,17 @@ export async function writePrivateFile(path: string, data: string): Promise<void
     await rm(temporary, { force: true })
     throw error
   }
+}
+
+/**
+ * Makes `path` a link to the folder `target`, an absolute path, in place of a
+ * link or file there. On Windows it is a junction, which needs no special
+ * rights; elsewhere the type is ignored.
+ */
+export async function linkFolder(target: string, path: string): Promise<void> {
+  await ensurePrivateDir(dirname(path))
+  await rm(path, { force: true })
+  await symlink(target, path, 'junction')
 }
 
 /** Appends to the file, creating it with mode 0600 if it does not exist. */

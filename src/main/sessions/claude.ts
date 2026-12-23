@@ -92,7 +92,9 @@ export class ClaudeBackgroundRunner implements SessionRunner {
  * The command line for `claude --bg` (docs/wiki/sessions.md). Pure. --model and
  * --effort are there only when one is chosen: left out, the session runs on
  * your Claude Code default (#39, #103). --plugin-dir is there for a session
- * with a role, which gets the skills that ship with the app (decision 40).
+ * with a role, which gets the skills that ship with the app (decision 40),
+ * and once more for a project role from a repo the session does not start in,
+ * which gets that repo's own skills through a plugin the app wrote (#538).
  * Throws a SessionStartError for an option that is not what it says.
  */
 export function startArgs(
@@ -101,6 +103,7 @@ export function startArgs(
     kickoff,
     briefFile,
     skillsDir,
+    repoSkillsDir,
     allowedTools,
     editGuard,
     model,
@@ -130,10 +133,18 @@ export function startArgs(
   if (skillsDir !== undefined && !isAbsolute(skillsDir)) {
     throw new SessionStartError(`The skills folder must be an absolute path: ${skillsDir}`)
   }
+  if (repoSkillsDir !== undefined && !isAbsolute(repoSkillsDir)) {
+    throw new SessionStartError(
+      `The repo's skills folder must be an absolute path: ${repoSkillsDir}`
+    )
+  }
   const args = ['--bg', '--name', name]
   if (briefFile) args.push('--append-system-prompt-file', briefFile)
   // One value, so it cannot swallow the prompt (see docs/wiki/claude-code-permissions.md).
   if (skillsDir) args.push('--plugin-dir', skillsDir)
+  // Not --add-dir, which Claude Code refuses for a repo it does not trust,
+  // as a repo inside a trusted base folder is not (#538).
+  if (repoSkillsDir) args.push('--plugin-dir', repoSkillsDir)
   if (model) args.push('--model', model)
   if (effort) args.push('--effort', effort)
   if (resume) args.push('--resume', resume)

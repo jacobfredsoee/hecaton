@@ -1,7 +1,7 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -162,7 +162,8 @@ restarts it instead:
   restart passes the effort again, since a start without `--effort` runs at
   your default, and so are an agent's brief, the brief of a chat (#144), a
   talk and an explainer (#532), with the same key for its name file, a
-  role's skills folder and the allow rules, an explainer's Read rule and the
+  role's skills folder, a project role's repo skills plugin (#538) and the
+  allow rules, an explainer's Read rule and the
   chat-name command's among them (#305, #532), which a copy started with
   `--resume` does not keep ([[sessions]]). The record follows the new
   session with the name the agent gave itself ([[chat-names]]).

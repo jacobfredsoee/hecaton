@@ -18,9 +18,10 @@ The hand checks are on six pages: this one, [[claude-code-terminal]],
 [[claude-code-permissions]] and [[claude-code-plugins]]. A new hand check
 records what it found on the page it belongs to, with the Claude Code version
 and the date, as `CLAUDE.md` says under "Checking against the real Claude
-Code". Each fact ends with the version, the date and the issue, such as
-`(2.1.332, 2026-12-12, #115)`. A page that holds a single check, like
-[[claude-code-plugins]], says them once.
+Code"; how one is set up and read is on [[hand-checks]]. Each fact ends
+with the version, the date and the issue, such as
+`(2.1.332, 2026-12-12, #115)`. A page that gives each check a block of its
+own, like [[claude-code-plugins]], says them once at the top of the block.
 
 ## Where the code is
 
@@ -213,10 +214,8 @@ on [[claude-code-models-and-effort]].
   after the grace, and `pastGrace` decides it (see [[agent-session-state]]).
 - A start with `--resume` and flags is a copy: a new session with a new `id`.
   See [[claude-code-models-and-effort]].
-- A hand check needs a trusted folder, and accepting the trust prompt writes
-  to `~/.claude.json`. A folder that is not a git repo, inside a checkout of
-  this repo that is trusted, such as one in its git-ignored `test-results/`,
-  is trusted already; a folder under a job's temp folder was not (#533).
+- How a hand check is set up and read, in a trusted folder that no test run
+  empties, is on [[hand-checks]].
 
 ## Known debt
 

@@ -1,0 +1,63 @@
+---
+title: Hand checks
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the probe's transcript, and a probe started with the arguments the app itself builds.
+updated: 2026-12-23
+---
+
+## What it does
+
+Some issues ask for a hand check of real Claude Code behaviour. The rules
+for one are in `CLAUDE.md`, under "Checking against the real Claude Code":
+throwaway `hecaton-probe-` sessions with a prompt that touches no files,
+stopped and removed afterwards, never the installed app or its data folder.
+This page is how such a check is set up and read. What the checks found is
+on the six `claude-code-*` pages, listed on [[claude-code-sessions]].
+
+## Where the code is
+
+A probe that should start as the app does imports these:
+
+- `src/main/sessions/claude.ts`: `startArgs`, the command line of a start.
+- `src/main/roles/skills.ts`: `roleStartOptions`, and
+  `writeRepoSkillsPlugin` for a project role's repo skills ([[skills]]).
+- `src/main/roles/project-roles.ts`: `roleSkillsRepo`.
+- `src/main/sessions/runner.ts`: `sessionEnv`, the session markers to take
+  out of a probe's environment ([[sessions]]).
+
+## How it works
+
+- **A trusted folder.** A probe needs one, and accepting the trust prompt
+  writes to `~/.claude.json`. A folder that is not a git repo, inside a
+  trusted checkout of this repo, such as one in its git-ignored
+  `test-results/`, is trusted already; a folder under a job's temp folder
+  was not (#533). A git repo inside it is not trusted
+  ([[claude-code-sessions]]).
+- **Started as the app starts a session:** with `--bg` and the session
+  markers removed.
+- **With the app's own arguments.** A small TypeScript script that imports
+  the functions above and prints or runs their arguments runs with
+  `node_modules/.bin/jiti <script>.ts` (#538). `jiti` comes with ESLint and
+  Vite, not as a dependency of the repo's own.
+- **Reading what it did.** Which skills a probe was offered, which it
+  called and what each tool answered are in its transcript,
+  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
+  session's `cwd` with each `/` and `.` as `-` ([[claude-code-sessions]]).
+  `claude logs` does not show them whole.
+- **Recorded** on the `claude-code-*` page it belongs to, each fact with
+  the Claude Code version, the date and the issue.
+
+## Decisions
+
+Nothing yet. How a check's facts are recorded is decided on
+[[claude-code-sessions]].
+
+## Gotchas
+
+- Playwright empties `test-results/` at the start of every run,
+  `npm run e2e` included. A probe folder there is gone after any end-to-end
+  run, and a probe started after it runs on an empty folder, with no error
+  (#538). Set the folder up again after such a run.
+
+## Known debt
+
+Nothing yet.

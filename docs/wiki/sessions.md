@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -44,8 +44,9 @@ which start does what on [[team-agent-starts]].
   draws a terminal with xterm.js.
 - `src/main/pairs/agent-start.ts`: `TeamAgentStarts.allowedTools`, a team agent's allow rules.
   `src/main/events/command.ts`: the rules themselves ([[building-agent-commands]]).
-- `src/main/roles/skills.ts`: `roleStartOptions`. `src/main/index.ts`:
-  `skillsDir`.
+- `src/main/roles/skills.ts`: `roleStartOptions`, and
+  `writeRepoSkillsPlugin`, a project role's repo skills plugin
+  ([[skills]]). `src/main/index.ts`: `skillsDir`.
 - `src/shared/agents.ts`: `trustStartLabel`.
 - Tests: `claude.test.ts`, `parse.test.ts`, `poller.test.ts`,
   `agents.test.ts`, `trust.test.ts` and `terminals.test.ts` in
@@ -60,11 +61,12 @@ which start does what on [[team-agent-starts]].
 argument array, never through a shell:
 
 ```
-claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> --model <model> --effort <level> --resume <sessionId> --settings <status line, edit guard> "<first prompt>" --allowed-tools <rules>
+claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skills> --plugin-dir <repo skills> --model <model> --effort <level> --resume <sessionId> --settings <status line, edit guard> "<first prompt>" --allowed-tools <rules>
 ```
 
 After the name, each part is there only when it is given: the brief for
-every session but a talk; the skills folder for a session with a role
+every session but a talk; the skills folder for a session with a role, and
+the repo skills plugin for a project role whose repo is not the base folder
 (below); the model and effort when chosen and `--resume` on another model
 ([[models-and-effort]]); the settings, below; the first prompt, which a
 chat has none of;
@@ -72,7 +74,8 @@ and the allow rules, last, since `--allowed-tools` takes a list and would
 swallow a prompt after it ([[claude-code-permissions]]). `startArgs`
 refuses a name that does not start with `hecaton-`, a first prompt that
 starts with a dash, a model or effort the app does not take, a resume value
-that is not a session id, and a skills folder that is not absolute.
+that is not a session id, and a skills folder or repo skills plugin that is
+not absolute.
 
 **Names.** Each kind of session has a name of its own, which starts with
 `hecaton-` and says whose session it is: see [[session-names]].
@@ -169,9 +172,16 @@ the
 prompt: `--plugin-dir` takes one value, so it cannot swallow it. Packaged,
 it is unpacked next to the app's archive (`skillsDir`); a run from the
 source folder points at that checkout's `resources/skills/`.
-`roleStartOptions` turns a role's brief file, the skills folder, its model
-and its effort into start options, and every start of a session with a role
-goes through it, so none leaves the skills out.
+`roleStartOptions` turns a role's brief file, the skills folder, the repo
+skills plugin, its model and its effort into start options, and every start
+of a session with a role goes through it, so none leaves the skills out.
+
+**A project role's own skills (#538).** A project role from a repo that is
+not the base folder also gets the skills in that repo's `.claude/skills/`,
+through the repo skills plugin, a second `--plugin-dir` after the app's
+([[skills]]). Each start that passes a brief writes it again next to the
+brief: a start from the bar, a team's agent, and a restart of either on
+another model. A Restart that attaches keeps it, as it keeps the app's.
 
 **The environment.** Every `claude` the app runs, the start, the listing,
 `claude stop`, `claude rm`, `claude attach` and the `claude` that asks you

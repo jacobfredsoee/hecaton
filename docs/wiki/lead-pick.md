@@ -211,8 +211,9 @@ letter ([[agents-pane]], [[icons-and-emblems]]).
   but the agent `keepPick` put at the step keeps the picked role's name,
   with no step and no approval that counts while the file is gone
   ([[teams]], Gotchas).
-- A picked project role's own skills reach its session only when the
-  project's base folder is its repo (#538, [[role-files]], Gotchas).
+- A picked project role gets its own skills from its repo's own folder, not
+  the team's checkout, also where the base folder holds several repos
+  ([[skills]], [[agent-start]]).
 
 ## Known debt
 

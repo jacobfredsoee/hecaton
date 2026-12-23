@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, and a PreToolUse hook that refuses an edit, as the edit guard does.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -55,6 +55,8 @@ background sessions, stopped and removed afterwards.
   starts idle. (2.1.332, 2026-12-11, #15) `claude --help` lists it as
   `--allowed-tools <tools...>`, and `--plugin-dir <path>` with one value, so
   `--plugin-dir` can come before the prompt. (2.1.345, 2026-12-15, #264)
+  `--add-dir <directories...>` takes a list too, so it would swallow a
+  prompt after it as well. (2.1.352, 2026-12-23, #538)
 - In `manual` mode a read-only command such as `echo` runs with no prompt.
   (2.1.332, 2026-12-11, #18)
 

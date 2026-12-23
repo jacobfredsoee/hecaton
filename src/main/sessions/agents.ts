@@ -35,7 +35,8 @@ import { barBrief, barFiles } from '../roles/bar-brief'
 import { writeBrief } from '../roles/builtin'
 import { ownDrawing } from '../roles/drawing'
 import { chooseEffort, chooseModel, chooseSkills } from '../roles/model'
-import { roleStartOptions } from '../roles/skills'
+import { roleSkillsRepo } from '../roles/project-roles'
+import { roleStartOptions, writeRepoSkillsPlugin } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths } from '../roles/wiki'
 import { chatBrief, namingPart } from './chat-names'
 import type { RoleAgentStore } from './role-agents'
@@ -157,7 +158,7 @@ export interface AgentProject {
   baseFolder: string
   /** For the briefs of agents started with a role. */
   name?: string
-  repos?: { owner: string; name: string; path: string }[]
+  repos?: { owner: string; name: string; path: string; folder: string }[]
   /**
    * The project's model, effort and more skills per role (#39, #103, #196),
    * and which roles are on (#195).
@@ -722,10 +723,22 @@ export class AgentService {
           project: roleSetting(project.settings?.roleEfforts, roleName),
           roleFile: role.effort
         })
+        // A project role's own skills, from its repo (#538).
+        const repoSkillsDir = await writeRepoSkillsPlugin(
+          briefFile,
+          roleSkillsRepo(role, project),
+          this.options.fileExists ?? fileExists
+        )
         const sessionId = await this.options.runner.start({
           name,
           cwd: project.baseFolder,
-          ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, model, effort }),
+          ...roleStartOptions({
+            briefFile,
+            skillsDir: library.skillsDir,
+            repoSkillsDir,
+            model,
+            effort
+          }),
           ...(naming ? { allowedTools: naming.allowedTools } : {})
         })
         await library.store.add(projectId, {
@@ -1325,16 +1338,26 @@ export class AgentService {
     // same key, which lets it go on naming itself (#144, #532). One started
     // before that has no key and gets no naming part.
     const key = library?.store.nameKey(projectId, session.id) ?? null
-    let brief: Pick<StartOptions, 'briefFile' | 'skillsDir' | 'allowedTools'> | null = null
+    let brief: Pick<
+      StartOptions,
+      'briefFile' | 'skillsDir' | 'repoSkillsDir' | 'allowedTools'
+    > | null = null
     if (record && library) {
       const briefFile = library.briefFile(projectId, session.name)
       await access(briefFile)
       // Its naming part is in the brief written at its start.
       const naming = await this.naming(key)
-      // With the app's skills again: --resume does not keep them (see
+      // With the app's skills, and a project role's own from its repo
+      // (#538), again: --resume does not keep them (see
       // docs/wiki/claude-code-plugins.md).
+      const role = library.roles(projectId).roles.find((known) => known.name === record.role)
+      const repoSkillsDir = await writeRepoSkillsPlugin(
+        briefFile,
+        roleSkillsRepo(role, project),
+        this.options.fileExists ?? fileExists
+      )
       brief = {
-        ...roleStartOptions({ briefFile, skillsDir: library.skillsDir }),
+        ...roleStartOptions({ briefFile, skillsDir: library.skillsDir, repoSkillsDir }),
         ...(naming ? { allowedTools: naming.allowedTools } : {})
       }
     } else if (talk) {

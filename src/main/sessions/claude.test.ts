@@ -172,6 +172,39 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     expect(scenario.calls().at(-1)?.args).toEqual(['--bg', '--name', 'hecaton-app-chat-1', 'Hi'])
   })
 
+  it("loads a project role's repo skills as a second plugin, after the app's, and the prompt is still the prompt (#538)", async () => {
+    const { runner, scenario, cwd } = setup()
+    await runner.start({
+      name: 'hecaton-game-game-dev-1',
+      cwd,
+      kickoff: 'Start on issue o/godot#3.',
+      briefFile: '/data/briefs/game/hecaton-game-game-dev-1.md',
+      skillsDir: '/app/resources/skills',
+      repoSkillsDir: '/data/briefs/game/hecaton-game-game-dev-1.skills'
+    })
+    expect(scenario.calls().at(-1)?.args).toEqual([
+      '--bg',
+      '--name',
+      'hecaton-game-game-dev-1',
+      '--append-system-prompt-file',
+      '/data/briefs/game/hecaton-game-game-dev-1.md',
+      '--plugin-dir',
+      '/app/resources/skills',
+      '--plugin-dir',
+      '/data/briefs/game/hecaton-game-game-dev-1.skills',
+      'Start on issue o/godot#3.'
+    ])
+    expect(scenario.sessions().at(-1)).toMatchObject({ status: 'busy' })
+  })
+
+  it("refuses a repo's skills folder that is not an absolute path", () => {
+    for (const repoSkillsDir of ['game.skills', '--dangerously-skip-permissions']) {
+      expect(() =>
+        startArgs({ name: 'hecaton-app-3-worker', cwd: '/code', repoSkillsDir })
+      ).toThrow(`The repo's skills folder must be an absolute path: ${repoSkillsDir}`)
+    }
+  })
+
   it('refuses a skills folder that is not an absolute path', () => {
     for (const skillsDir of ['resources/skills', '--dangerously-skip-permissions']) {
       expect(() => startArgs({ name: 'hecaton-app-3-worker', cwd: '/code', skillsDir })).toThrow(
