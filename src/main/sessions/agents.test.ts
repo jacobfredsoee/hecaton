@@ -1215,7 +1215,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
     }
   })
 
-  it('starts the planner with no issue, changing no files and with both its skills, while the project has it on (#205)', async () => {
+  it('starts the planner with no issue, changing no files and with its skills, while the project has it on (#205, #535)', async () => {
     const { runner, folder, service, project, brief } = barSetup()
     try {
       project.settings.rolesOn.planner = false
@@ -1233,14 +1233,14 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       const text = brief('hecaton-app-planner-1')
       expect(text).toContain('# You are the Planner')
       expect(text).toContain(
-        'Your role is the Planner: Asks you until an issue is clear, or turns an idea into issues'
+        'Your role is the Planner: Asks you until an issue is clear, or turns an idea or a role you describe into issues'
       )
       expect(text).toContain('You may not change files.')
       // The brief for an issue is not used here: it has no issue to name.
       expect(text).not.toContain('# You are the planner')
       expect(
         text.endsWith(
-          `\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues'])}\n`
+          `\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues', 'hecaton:making-roles'])}\n`
         )
       ).toBe(true)
       service.stop()
