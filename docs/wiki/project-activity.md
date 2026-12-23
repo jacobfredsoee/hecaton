@@ -1,7 +1,7 @@
 ---
 title: Open agents, on a project's tab
 summary: The mark on a project's tab while it has one or more open agents, a running team's or any from the agent bar: a turning ring while one works, a smaller, still dot while none does, which agents count as open and as working, its words, and how the main process works it out for every project.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -58,7 +58,7 @@ too.
     its state is in `NOT_OPEN`: `stopped`, `vanished` (session gone),
     `not-started` or `failed`. Every other `AgentState` is a session that
     runs: `working`, `interrupted` (#518), `waiting`, `needs-you`, `asked`,
-    `passed-on`, `permission-prompt`, `idle`, and the approved and merge states
+    `permission-prompt`, `idle`, and the approved and merge states
     `approved`, `ready-to-merge`, `merging` and `merged` ([[badges]]).
     `agentState` in `src/main/pairs/describe.ts` gives an agent its state
     from its session first ([[agent-session-state]]).

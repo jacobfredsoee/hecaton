@@ -1,7 +1,7 @@
 ---
 title: Which question holds a team
 summary: Which open question holds a team back, its phase and auto-merge, as each question's `holds`: every open question, but the taskmaster's own once the before step is settled, and which readers take `holds` and which take `open`.
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -40,10 +40,13 @@ before step by the same rule (#211, decision 25, [[led-teams]]).
   question the lead asked while it decided, or while the planner it brought
   in planned, holds until the step is settled, then stops.
 - The phase reads `holding`, the agents that hold: "needs you", "session
-  gone" and "failed" come only from them ([[badges]]).
+  gone" and "failed" come from them ([[badges]]). "Needs you" comes too from
+  an open question the lead passed on that holds, wherever it sits (#544):
+  it needs you on the lead, which past the before step holds nothing by
+  itself ([[passed-on-questions]]).
 - A question holds while it is open and its asker holds. A question the lead
   passed on to you is its asker's ([[questions]], "The walk"), so it holds
-  with no special case. The lead's own is a `needs-you` of the lead while
+  with no special case, also while it needs you on the lead. The lead's own is a `needs-you` of the lead while
   none of its team's questions are with it.
 - Two readers take `holds`. The merge stage's `held` in `describePair`, so
   an approved team with auto-merge on says "ready to merge", not "merging",

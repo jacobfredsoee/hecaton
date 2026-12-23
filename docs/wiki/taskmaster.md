@@ -94,7 +94,9 @@ each ([[status-command]]).
    it but the code, its history or old issues can ([[asking-a-librarian]]);
    send the issue back to planning as in step 7 when the answer changes what
    is built; or pass it to you with `needs-you` and one line on why it could
-   not answer, and you answer that agent in its terminal ([[questions]]).
+   not answer. You answer in the taskmaster's terminal, and it passes your
+   words on to the agent that asked with the `answer` request, then stops
+   (#544, [[passed-on-questions]]).
 9. When the app types that the pull request is approved and signed off
    (#219), it runs the status command, reads the sign-offs with
    `gh pr view <n> --repo <repo> --comments` ([[sign-off]]), decides the way

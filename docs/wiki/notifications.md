@@ -1,7 +1,7 @@
 ---
 title: Notifications
 summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ are not looking at still tells you. Most items come from where a team stands
 
 - `src/main/notifications/needs.ts`: `listNeeds`, every item from every
   project's agents view, with `attentionNeed` in it, the one place a team's
-  attention becomes an item; `workSession`, the agent an item about a whole
+  attention becomes an item, and `askedNeed`, a question's item; `workSession`, the agent an item about a whole
   team opens; `teamAgentName`, a team agent by its role and the name it
   gave itself; `newNeeds`, the items not open before.
 - `src/main/notifications/service.ts`: `NeedsService`, which notifies the new
@@ -52,7 +52,7 @@ shows.
 
 | Item | On | Title after the issue |
 | --- | --- | --- |
-| A team agent reported `needs-you` and its question is with you | that agent | "Worker asks", with the question |
+| A team agent reported `needs-you` and its question is with you | that agent, or the taskmaster for one it passed on (below) | "Worker asks", with the question |
 | A team agent on a permission prompt | that agent | "Worker is waiting on a permission prompt" |
 | A team agent failed | that agent | "Worker failed", with the reason |
 | A team agent's session is gone, once the session list has loaded ([[agent-session-state]]) | that agent | "the worker session is gone" |
@@ -101,16 +101,19 @@ still runs ([[stuck]]).
 
 **A question in a led team (#213)** raises nothing while it is with the
 taskmaster, or with a librarian it asked (#220). It is an item only once it
-comes to you ([[question-wait]]), one per question, on the agent that asked,
-whose terminal a click opens:
+comes to you ([[question-wait]]), one per question, on the terminal where
+you answer it:
 
-- Passed on: "#12 Mirror figure: Worker asks, passed on by the taskmaster",
-  with the question and under it "Taskmaster: <its note>". The taskmaster
-  that passed it on has no item of its own.
+- Passed on (#544): "#12 Mirror figure: Worker asks, passed on by the
+  taskmaster", with the question and under it "Taskmaster: <its note>". It
+  is on the taskmaster at rest, whose terminal a click opens, and none while
+  it is busy; once the taskmaster cannot act, on the agent that asked
+  ([[passed-on-questions]]). Its key is the asker's wherever it sits,
+  `<asker> needs-you <time>`, so a question that moves is notified once.
 - After the wait: "#12 Mirror figure: Worker asks", with the question and
   under it "The taskmaster did not answer.", or "The librarian did not
-  answer." for one a librarian kept.
-- When the taskmaster cannot act: as any question.
+  answer." for one a librarian kept. It is on the agent that asked.
+- When the taskmaster cannot act: as any question, on the agent that asked.
 
 **Once, when it appears.** Each item has a key, and `newNeeds` says which
 are new: each is notified once, when it appears, and stays open with no new
@@ -129,7 +132,11 @@ new item. So a `did-not-continue` item is keyed by its agent, while a
 when that changes. Each project's tab shows its own count, named
 "2 need you" ([[project-tabs]]): a red pill with a number, 16 px high and,
 with one digit, 16 px wide (`.needs-count`). Each agent that needs you has
-a mark, "!", named "Needs you".
+a mark, "!", named "Needs you". The mark comes from the items, not from the
+badge: `App.tsx` collects the `sessionId` of every item, and `AgentsPane`
+draws `NeedsMark` on each agent whose session is in that set. So the
+session an item names decides both its mark and what a click opens, and
+moving an item to another session moves its mark.
 
 **A click** brings the window forward, selects the item's project and shows
 the item's agent there ([[issue-view]]). It selects through the projects

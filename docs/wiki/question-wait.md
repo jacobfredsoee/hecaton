@@ -1,7 +1,7 @@
 ---
 title: When a question comes to you
 summary: How a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, which line the wait starts on (`waitOn`), and how the window learns of a change with no new line.
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -37,7 +37,9 @@ its start with no answer, with "The librarian did not answer." (#220).
 **At once.** An open question still `with-lead` after the walk comes to you
 when the lead cannot act: its latest line is `failed`, or `leadGone` says it
 was never started, is stopped, or is unlisted past the grace
-([[agent-session-state]]).
+([[agent-session-state]]). A question the lead passed on keeps `passed-on`,
+and then needs you on the agent that asked, not on the lead
+([[passed-on-questions]]).
 
 **The lead's wait.** Else it comes to you once `silentSince` says the lead's
 session sat idle the wait after the line named by the question's `waitOn`

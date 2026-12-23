@@ -1,7 +1,7 @@
 ---
 title: A team's questions
 summary: Where each question an agent of a team asks with `needs-you` stands, worked out from the log by `teamQuestions`, with the taskmaster, with a librarian it asked, answered, sent to planning or with you, and who reads it.
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -20,8 +20,9 @@ librarian it asked, and the time. Everything that shows a question or acts
 on one reads it, so the badges, the strip, the line to the lead, what needs
 you, auto-merge and the status file never disagree. When a question with the
 taskmaster or a librarian comes to you all the same is on [[question-wait]],
-and which open question holds the team back, its phase and auto-merge, on
-[[question-holds]].
+where one the taskmaster passed on needs you, on the taskmaster where you
+answer it, on [[passed-on-questions]], and which open question holds the
+team back, its phase and auto-merge, on [[question-holds]].
 
 While a question is with the taskmaster or a librarian it asked, you are
 not notified and the team does not need you: the asker's badge says "asked
@@ -39,17 +40,15 @@ answer may hold on [[answers]].
   `questionLabel`, the words of each state.
 - `src/shared/pairs.ts`: `QuestionState`, `TeamQuestion` with its
   `lookedUp` (#220) and `holds` (#507, [[question-holds]]),
-  `PairDescription.questions`, and the agent states
-  `asked` and `passed-on`.
+  `PairDescription.questions`, and the agent state `asked`.
 - `src/main/pairs/librarian.ts`: `askedLine` and `questionLibrarians`, the
   librarians the lead asked ([[asking-a-librarian]],
   [[question-librarian]]).
 - `src/main/pairs/describe.ts`: `describePair` calls it for the badges (its
-  `asking`), the phase, and the `questions` list, giving each its `holds`,
-  which the merge stage's `held` reads.
-  `stateLabel` words "asked the taskmaster" and "passed to you", and
-  `appText` shows the line's delivery as "Question delivered to
-  taskmaster-1".
+  `asking` and `leadAtRest`, [[passed-on-questions]]), the phase, and the
+  `questions` list, giving each its `holds`, which the merge stage's `held`
+  reads. `stateLabel` words "asked the taskmaster", and `appText` shows the
+  line's delivery as "Question delivered to taskmaster-1".
 - `src/main/pairs/team.ts`: `decideTeam` calls it for the line to the lead,
   and for the planned line to an agent whose question went to planning.
 - `src/main/roles/builtin.ts`: `questionLine`, the line, and
@@ -57,7 +56,8 @@ answer may hold on [[answers]].
   `PairBriefContext.lead`.
 - `src/main/pairs/rounds.ts`: `bringsInBefore`. `src/main/pairs/messages.ts`:
   `savedAnswer`.
-- `src/main/notifications/needs.ts`: `listNeeds`. `src/main/pairs/automerge.ts`:
+- `src/main/notifications/needs.ts`: `listNeeds`, with `askedNeed`.
+  `src/main/pairs/automerge.ts`:
   `decideAutoMerge`. `src/main/pairs/team-status.ts`: `teamStatus`
   ([[status-command]]).
 - `src/renderer/src/agents/PairStrip.tsx`: `OpenQuestion` and
@@ -115,18 +115,17 @@ to you as `with-you` ([[question-wait]]). A closed question that was
 `with-lead`, `with-librarian` or `with-you` becomes `closed`; the others
 keep `answered`, `sent-to-planning` or `passed-on`.
 
-The result's `lead` is what the lead's `needs-you` is while it is its latest
-line: `passing` while a question it passed on is open, so its badge says
-"passed to you", and `passed` once all are closed, which closes its
-`needs-you` with them in `describePair`.
+The result also has `passing`, whether the lead's latest line is a
+`needs-you` that passed questions on, and `leadCanAct`. Both are on
+[[passed-on-questions]].
 
 **Who reads it.**
 
 | Reader | What it takes |
 | --- | --- |
-| `describePair` | The badges: `asked` while a question is with the lead, with a librarian or answered, "waiting for planner" once sent to planning, `needs-you` once it comes to you, and `passed-on` on the lead. The phase is "needs you" only for a question that comes to you and holds. Every question, the newest first, with its `holds`: open, and not the lead's own past the before step ([[question-holds]]). A question that holds sets the merge stage's `held`. |
+| `describePair` | The badges: `asked` while a question is with the lead, with a librarian, answered, or passed on while the lead can act, "waiting for planner" once sent to planning, and `needs-you` once it comes to you otherwise. The lead at rest is `needs-you` while a question it passed on is open and it can act ([[passed-on-questions]]). The phase is "needs you" for a question that comes to you and holds, and for an open passed-on one that holds. Every question, the newest first, with its `holds`: open, and not the lead's own past the before step ([[question-holds]]). A question that holds sets the merge stage's `held`. |
 | `decideTeam` | The line to the lead, once per `needs-you` whose question is open and `with-lead`. The planned line to an asker whose `sentToPlanningAt` falls in the planning round that the `planned` ends. |
-| `listNeeds` | The open question of an agent that needs you, from `PairDescription.questions`: the title "passed on by the taskmaster" and the note under the question, said by `noteText`. The item is keyed by the question's time. |
+| `listNeeds` | The open question of an agent that needs you, from `PairDescription.questions`, built by `askedNeed`: on the asker, or on the lead for each one it passed on ([[passed-on-questions]]). One passed on has the title "passed on by the taskmaster" and the note under the question, said by `noteText`. The item is keyed by the asker and the question's time, wherever it sits. |
 | `decideAutoMerge` | Holds while any question holds (`holds`, not `open`): "An agent has an open question." |
 | `teamStatus` | The open questions, the oldest first, each with `agent`, `text` and its label as `state`, such as "with a librarian". |
 | `PairStrip` | At the top, `OpenQuestion` draws an open question with the lead or a librarian as a plain line, and one with you or passed on as an alert. An open question that is answered or sent to planning is in the list only. `QuestionList` holds every question, with what a librarian found (`lookedUp`) in full under it, then the note. The note and what a librarian found are said by `noteText`. |
@@ -189,6 +188,9 @@ and holds auto-merge.
 
 ## Known debt
 
+- 2026-12-23 (#547): the header comment of `src/main/pairs/questions.ts`
+  has a short line left unreflowed, "(#544). A question with the lead comes
+  to you all the".
 - 2026-12-16 (#328): `appText` in `src/main/pairs/describe.ts` reads a
   hand-off's kind from its `source` twice, for "Question delivered to" and
   for the after step's "After step put to" (#219). Two copies, fine for now.
