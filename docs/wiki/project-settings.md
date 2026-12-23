@@ -76,7 +76,10 @@ role at its step; then the roles with no step, built-in before yours, each
 by title. A row has the role's title, its description, where it comes
 from, "Built-in", "Yours" or "From godot: .hecaton/roles/game-dev.md"
 (`RoleRow.from`), a switch, Model for and Effort for the
-role, the role's own skills and More skills. Left at Default, a role runs on
+role, the role's own skills and More skills. A project role that shows its
+letter and not its own icon says why under its description
+(`RoleRow.iconFallback`, #534), such as "There is no game-dev.svg, so the
+role shows its letter." ([[role-drawings]]). Left at Default, a role runs on
 the model and effort its role file names, or on your Claude Code default,
 unless the taskmaster chose for it.
 

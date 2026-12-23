@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { readDrawing, type DrawingRead } from './drawing'
 import { parseProjectRoleFile } from './format'
 import { loadRoles, type LoadedRole } from './loader'
 import {
@@ -34,10 +35,31 @@ function projectRole(facts: Record<string, string | undefined> = {}, brief = '')
   return `---\n${lines.join('\n')}\n---\n${brief}`
 }
 
-/** A file in a repo's `.hecaton/roles/`, parsed as the library parses it. */
-function text(name: string, contents: string, folder = 'godot'): ProjectRoleText {
+/** A file in a repo's `.hecaton/roles/`, parsed as the library parses it, with no drawing next to it. */
+function text(
+  name: string,
+  contents: string,
+  folder = 'godot',
+  drawing: DrawingRead = readDrawing(null, name.replace(/\.md$/, '.svg'))
+): ProjectRoleText {
   const file = `${PROJECT_ROLES_FOLDER}/${name}`
-  return { file, parsed: parseProjectRoleFile(contents, `${file} in ${folder}`) }
+  return { file, parsed: parseProjectRoleFile(contents, `${file} in ${folder}`), drawing }
+}
+
+/** A drawing of a project role's icon: a gold disc in a cream ring. */
+const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <circle cx="24" cy="24" r="18" fill="none" stroke="#f3eee3" stroke-width="3"/>
+  <circle cx="24" cy="24" r="8" fill="#f2b544"/>
+</svg>
+`
+
+/** The shapes kept of `DRAWING`. */
+const DRAWN = {
+  viewBox: '0 0 48 48',
+  charge: [
+    { d: 'M6 24a18 18 0 1 0 36 0a18 18 0 1 0 -36 0z', line: { paint: 'cream', width: 3 } },
+    { d: 'M16 24a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z', fill: 'gold' }
+  ]
 }
 
 /** A role of yours in the library. */
@@ -83,7 +105,38 @@ describe('projectRolesFrom', () => {
         placeholders: worker?.placeholders,
         source: 'project',
         file: '.hecaton/roles/game-dev.md',
-        repo: 'godot'
+        repo: 'godot',
+        // No drawing next to it: it shows its letter.
+        icon: { ok: false, reason: 'There is no game-dev.svg, so the role shows its letter.' }
+      }
+    ])
+  })
+
+  it('gives a project role the drawing next to its file as its icon, and keeps a role whose drawing cannot be read valid (#534)', () => {
+    const drawn = readDrawing(new TextEncoder().encode(DRAWING), 'game-dev.svg')
+    const small = readDrawing(
+      new TextEncoder().encode(DRAWING.replace('0 0 48 48', '0 0 24 24')),
+      'tester.svg'
+    )
+    const { roles, invalid } = projectRolesFrom(
+      [
+        {
+          folder: 'godot',
+          files: [
+            text('game-dev.md', projectRole(), 'godot', drawn),
+            text('tester.md', projectRole({ name: 'tester', step: 'review' }), 'godot', small)
+          ]
+        }
+      ],
+      builtIn,
+      null
+    )
+    expect(invalid).toEqual([])
+    expect(roles.map(({ name, icon }) => ({ name, icon }))).toEqual([
+      { name: 'game-dev', icon: { ok: true, drawing: DRAWN } },
+      {
+        name: 'tester',
+        icon: { ok: false, reason: 'tester.svg is not 48 by 48, so the role shows its letter.' }
       }
     ])
   })
@@ -337,6 +390,37 @@ describe('ProjectRoleLibrary', () => {
     await vi.waitFor(() => expect(own(roles.rolesOf('godot').roles)).toEqual([]), {
       timeout: 5_000
     })
+    expect(roles.rolesOf('godot').invalid).toEqual([])
+  })
+
+  it('reads the drawing next to a role file with it, again after a change (#534)', async () => {
+    const folder = join(godot, '.hecaton', 'roles')
+    writeFileSync(join(folder, 'game-dev.md'), projectRole())
+    const roles = start()
+    const icon = () => roles.rolesOf('godot').roles.find((role) => role.name === 'game-dev')?.icon
+    await vi.waitFor(() =>
+      expect(icon()).toEqual({
+        ok: false,
+        reason: 'There is no game-dev.svg, so the role shows its letter.'
+      })
+    )
+
+    writeFileSync(join(folder, 'game-dev.svg'), DRAWING)
+    await vi.waitFor(() => expect(icon()).toEqual({ ok: true, drawing: DRAWN }), {
+      timeout: 5_000
+    })
+
+    writeFileSync(join(folder, 'game-dev.svg'), DRAWING.replace('<circle', '<script>'))
+    await vi.waitFor(
+      () =>
+        expect(icon()).toEqual({
+          ok: false,
+          reason:
+            'game-dev.svg cannot be read: <script> is closed by </svg>. The role shows its letter.'
+        }),
+      { timeout: 5_000 }
+    )
+    // The role stays valid.
     expect(roles.rolesOf('godot').invalid).toEqual([])
   })
 

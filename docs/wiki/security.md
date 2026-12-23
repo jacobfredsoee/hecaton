@@ -1,7 +1,7 @@
 ---
 title: Security
-summary: What keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, no tokens on disk, and the edit guard that keeps a team's agents in their checkout.
-updated: 2026-12-22
+summary: What keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, a project role's drawing read as data, no tokens on disk, and the edit guard that keeps a team's agents in their checkout.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -24,6 +24,8 @@ could run code as you. The app keeps it shut:
 - **No tokens** in the app's data or its logs.
 - **A session's own name is data.** An agent writes it, and the app only
   shows it.
+- **A project role's drawing is data** (#534). The window never gets the
+  file's markup, only the shapes the main process keeps of it.
 - **A team's agents edit only in their checkout** (#300), while the
   project's setting **Keep agents in their checkout** is on, as it is by
   default: the edit guard ([[edit-guard]]).
@@ -52,6 +54,8 @@ could run code as you. The app keeps it shut:
   a program prints in a terminal ([[terminal-links]]).
 - `src/main/sessions/chat-names.ts`: `parseChatNameFile`, which reads the
   name a session gave itself.
+- `src/main/roles/drawing.ts`: `readDrawing` and `readDrawingFile`, which
+  read a project role's drawing ([[role-drawings]]).
 - `src/cli/guard.ts` and `src/cli/guard-decision.ts`: the edit guard
   ([[edit-guard]]).
 
@@ -123,6 +127,16 @@ trimmed, at most 60 characters, by the rules for a name from **Rename**
 ([[chat-names]]). It shows the name as text, and it never reaches a
 shell or `claude`.
 
+**A project role's drawing (#534)** is an SVG file from a repo, next to the
+role file, and SVG can hold scripts, links, images and styles. So no
+`<img>` points at it and its markup never reaches the window. The main
+process reads it with an XML reader of the app's own, which expands no
+entity and caps the size it reads and how deep elements nest, and keeps
+only simple shapes. The window gets paints from a fixed list, a view box,
+transforms written again from numbers, and path data of commands and
+numbers, and `EmblemImage` sets them as attributes of `<path>` elements.
+What it keeps, drops and refuses, and the limits, are on [[role-drawings]].
+
 **Your working copies (#300).** A team's agents start in the base folder,
 next to your own working copies of the repos (decision 2), and their brief
 tells them where to work. While the project keeps agents in their checkout,
@@ -136,6 +150,12 @@ guarded. How it works is on [[edit-guard]].
 ## Decisions
 
 - No network port (decision 15). See [[decisions]].
+- 2026-12-22 (#534): a project role's drawing is read in the main process
+  by a small XML reader that keeps an allow-list of shapes, and the window
+  draws them from data, as it draws every emblem. Ruled out: a library that
+  renders the SVG, an `<img>` that points at the file, and putting its
+  markup into the page, since nothing in a file from a repo may run, load
+  or link.
 - 2026-12-21 (#300): a team's agents are kept in their checkout by the edit
   guard, a project setting, **Keep agents in their checkout**, on by
   default, also for a project saved before it. It refuses their Edit, Write

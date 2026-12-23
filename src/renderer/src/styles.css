@@ -2210,6 +2210,7 @@ body,
 
 .settings-role-description,
 .settings-role-locked,
+.settings-role-icon,
 .settings-role-skills {
   margin: 4px 0 8px;
   color: var(--text-muted);
