@@ -25,7 +25,9 @@ to the agent that asked with its `answer` request ([[answers]]), and stops
 (`resources/roles/taskmaster.md`, step 8). The question is then `answered`,
 with your words in the Questions list. It is closed too when the agent that
 asked reports again, so an answer typed into the asker's terminal still
-closes it, but leaves only "closed".
+closes it. The Questions list then keeps "passed to you" with the
+taskmaster's note, and has no answer: a closed question keeps `passed-on`
+([[questions]]).
 
 Once the taskmaster cannot act, failed, stopped or gone, the question is
 back on the agent that asked, which says "needs you" and has the item, as a
