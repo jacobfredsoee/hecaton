@@ -1,6 +1,6 @@
 ---
 title: Claude Code plugins
-summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`, and about a repo's own skills in a session started in a base folder above it.
+summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`, about a repo's own skills in a session started in a base folder above it, and about giving them to it as a second plugin.
 updated: 2026-12-23
 ---
 
@@ -9,10 +9,12 @@ updated: 2026-12-23
 The app ships the skills of its built-in roles and loads them into its own
 sessions only (decision 40, see [[decisions]]). They reach a session as one
 Claude Code plugin, loaded from a folder with `--plugin-dir`. This page holds
-the hand check that chose that way and showed it works, and the check that a
+the hand check that chose that way and showed it works, the check that a
 repo's own skills do not reach a session started in a base folder above the
-repo (#533). Which sessions get the folder is on [[sessions]], and how a
-role names a skill on [[skills]].
+repo (#533), and the check that chose how a project role's session gets
+them anyway: a second plugin, the repo skills plugin (#538, [[glossary]]).
+Which sessions get each folder is on [[sessions]], and how a role names a
+skill on [[skills]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -26,7 +28,12 @@ are listed there.
   lists the skills in the folder; `roleStartOptions`, which every start of a
   session with a role goes through, adds the folder.
 - `src/main/sessions/claude.ts`: `startArgs` adds `--plugin-dir <folder>`, an
-  absolute path.
+  absolute path, and a second `--plugin-dir` for the repo skills plugin.
+- The repo skills plugin (#538): in `src/main/roles/skills.ts`,
+  `REPO_PLUGIN` (`hecaton-repo`), `repoSkillsPluginDir` and
+  `writeRepoSkillsPlugin`; in `src/main/roles/project-roles.ts`,
+  `roleSkillsRepo`, which repo; in `src/main/platform/files.ts`,
+  `linkFolder`, the link.
 - `src/main/index.ts`: `skillsDir`, the app's `resources/skills`. Packaged, it
   is unpacked next to the app archive as real files (`asarUnpack` in
   `electron-builder.yml`).
@@ -111,8 +118,49 @@ the base folder had `.claude/skills/probe-base-skill/`.
 So a skill in a repo's `.claude/skills/` reaches a session only when the
 session starts in that repo. Every session with a role starts in the
 project's base folder ([[agent-start]]), so where the base folder holds
-several repos, a project role's own skills do not reach its session, while
-its brief names them ([[role-files]]). Getting them there is #538.
+several repos, Claude Code does not give a project role its own skills
+([[role-files]]). The app gives them through a plugin, below.
+
+**Giving a repo's skills to a session in a base folder above it** (#538).
+Checked by hand against Claude Code 2.1.352 on macOS on 2026-12-23, in the
+same way, with `hecaton-probe-538-*` sessions. The base folder, in a
+trusted checkout's git-ignored `test-results/`, held the same two repos and
+control.
+
+- **`--add-dir <repo>` is refused** before the session starts: ``Added
+  folder not trusted: <path>. Leave out its --add-dir or, if you trust it
+  and everything in its repository or below it, start `claude` there once
+  and accept the trust prompt.`` A git repo below a trusted base folder is
+  not trusted, and a team's start has no trust prompt to accept. It also
+  takes a list, `--add-dir <directories...>` in `claude --help`, so it
+  would swallow a prompt after it ([[claude-code-permissions]]).
+- **`--plugin-dir <repo>/.claude` loads the repo's skills**, as
+  `.claude:probe-app-skill`, and not the other repo's. With no manifest, a
+  plugin is named after its folder.
+- **A plugin folder loads more than skills.** A SessionStart hook in
+  `<repo>/.claude/hooks/hooks.json` ran at start: its marker file appeared.
+  Claude Code never runs that file for a project, and one in
+  `<repo>/.claude/settings.json` did not run. As any plugin, it would also
+  bring the folder's commands, agents and any `.mcp.json`.
+- **A plugin's `skills` path must start with `./`.** `claude plugin
+  validate` refuses an absolute one: `skills.0: Invalid string: must start
+  with "./"`. A link does it: a plugin folder outside the repo, with
+  `"skills": "./skills"` and `skills` a link to `<repo>/.claude/skills`,
+  loaded the repo's skill through `--plugin-dir`. `claude plugin validate`
+  only warns that it reads nothing inside a linked folder.
+- **The bare name works.** A plugin's skill is `<plugin>:<name>` in the
+  session's list, and the Skill tool, called with the bare `<name>`, loaded
+  it too. So a role file names a repo's skill as before, such as `game-dev`.
+- **The app's own arguments.** Started with what `writeRepoSkillsPlugin`,
+  `roleSkillsRepo`, `roleStartOptions` and `startArgs` build, and a brief
+  naming `hecaton:skill-check` and `probe-app-skill`, a probe ran both by
+  those names and listed the repo's as `hecaton-repo:probe-app-skill`. It
+  was not offered the other repo's skill, did not run the repo's hook, and
+  stopped on no permission prompt in the default mode, `auto`.
+
+So a project role's session whose repo is not the base folder gets the repo
+skills plugin, a folder of the app's holding only a manifest and a link to
+the repo's skills folder, as a second `--plugin-dir` ([[skills]]).
 
 ## Decisions
 
@@ -120,6 +168,15 @@ its brief names them ([[role-files]]). Getting them there is #538.
   `--plugin-dir`. It was the first of three candidates and passed every check
   above. Ruled out, and not tried: an added folder (`--add-dir`), and the
   skill's text in the brief.
+- 2026-12-23 (#538): a project role's own skills reach a session in a base
+  folder above its repo through a plugin of the app's, holding only a
+  manifest and a link to the repo's skills folder, so the session gets the
+  repo's skills, as they are at each start, and nothing else of its
+  `.claude`. Ruled out: `--add-dir <repo>`, tried and refused for a repo
+  that is not trusted; `--plugin-dir <repo>/.claude`, tried, which runs the
+  repo's `hooks/hooks.json` and would load its commands, agents and
+  `.mcp.json`; a `skills` path naming the repo's folder, which a plugin
+  may not have.
 
 ## Gotchas
 
@@ -130,6 +187,11 @@ its brief names them ([[role-files]]). Getting them there is #538.
   are started again from a folder that has them.
 - The one trace outside a session is Claude Code's count of the skill's uses
   in `~/.claude.json`, which it keeps for every skill.
+- Never pass a repo's `.claude/` folder, or any folder a repo controls, as a
+  plugin: Claude Code runs its `hooks/hooks.json`, which it never runs for a
+  project, and loads its commands, agents and `.mcp.json` too.
+- A link inside a plugin folder loads, though `claude plugin validate` warns
+  that it reads nothing inside it. The validator is no test of the link.
 
 ## Known debt
 

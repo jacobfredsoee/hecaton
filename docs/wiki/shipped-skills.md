@@ -190,7 +190,3 @@ Nothing yet.
   file", leaves a role in your roles folder out of the names a project role
   may not take, which `projectRuleBroken` refuses too. An agent in the
   project's repo cannot see that folder.
-- 2026-12-23 (#543): `resources/skills/making-roles/SKILL.md`, "The skill",
-  puts a project role's skill in its repo's `.claude/skills/`, which reaches
-  its session only when the project's base folder is that repo ([[skills]],
-  Gotchas), so the skill makes #538 more likely to be hit.

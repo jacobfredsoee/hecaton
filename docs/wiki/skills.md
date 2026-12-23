@@ -1,6 +1,6 @@
 ---
 title: Skills
-summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, and skills of your own.
+summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, skills of your own, and how a project role's own skills from its repo reach its session.
 updated: 2026-12-23
 ---
 
@@ -22,12 +22,19 @@ the brief ends with a paragraph that tells the session to load them
   plugin named `hecaton` ([[claude-code-plugins]]).
 - `src/main/roles/skills.ts`: `SHIPPED_PREFIX`, `shippedSkillName`,
   `missingShippedSkills`, `shippedSkillProblem` and `readShippedSkills`;
-  `roleStartOptions`, which adds the folder to every start with a role.
+  `roleStartOptions`, which adds the folder to every start with a role;
+  `REPO_PLUGIN`, `repoSkillsPluginDir` and `writeRepoSkillsPlugin`, the
+  repo skills plugin (#538).
+- `src/main/roles/project-roles.ts`: `roleSkillsRepo`, the repo whose skills
+  a session gets, pure (#538).
+- `src/main/platform/files.ts`: `linkFolder`, the plugin's link: a junction
+  on Windows, which needs no special rights.
 - `src/main/roles/loader.ts`: `loadRoles`, which checks a role's `hecaton:`
   skills against the folder.
 - `src/main/roles/format.ts`: `SKILL_NAME`, the rule for a skill's name.
-- Tests: `src/main/roles/skills.test.ts` and `e2e/skills.spec.ts`. Each
-  shipped skill's own test is on [[shipped-skills]].
+- Tests: `src/main/roles/skills.test.ts`, `project-roles.test.ts`,
+  `e2e/skills.spec.ts` and `e2e/project-roles.spec.ts`. Each shipped
+  skill's own test is on [[shipped-skills]].
 
 ## How it works
 
@@ -53,6 +60,36 @@ or in a project's `.claude/skills`, and the app does not check that it
 exists. Yours is `<name>` and the app's `hecaton:<name>`, so they never
 clash.
 
+**A project role's own skills** (#538) are in the `.claude/skills/` of the
+repo its role file comes from, and its `skills` fact names them by their
+own names, such as `game-dev`. Claude Code offers them only to a session
+that starts in that repo, and every session with a role starts in the base
+folder ([[claude-code-plugins]]). So:
+
+- Where the base folder is the repo, Claude Code finds them itself, and the
+  start is as for any role.
+- Otherwise the app gives them through the repo skills plugin
+  ([[glossary]]). At every start of the role's session, a restart on
+  another model included, `writeRepoSkillsPlugin` writes a folder next to
+  its brief, `<brief>.skills/`, holding only
+  `.claude-plugin/plugin.json`, `{"name": "hecaton-repo", "skills":
+  "./skills"}`, and a link named `skills` to the repo's `.claude/skills/`.
+  `roleStartOptions` passes it as a second `--plugin-dir`, after the app's
+  ([[sessions]]). Nothing else of the repo's `.claude` reaches the session.
+- Inside the session such a skill is `hecaton-repo:<name>`, and the Skill
+  tool finds it by its bare name too, so the role file and the brief's
+  Skills paragraph name it as before.
+- `roleSkillsRepo` finds the repo among the project's repos by the role's
+  `repo`, its folder's name, so the path is the project's and never one
+  from a role file. It is the repo's own folder, where the role file is
+  read ([[project-roles]]), never a team's checkout. It gives none for a
+  role that is not a project role, for a repo the project no longer has,
+  and for a repo that is the base folder, whose path is the base folder
+  exactly ([[projects-and-repos]]). `writeRepoSkillsPlugin` writes nothing
+  for a repo with no `.claude/skills/`.
+
+A built-in role, a role of yours and Generalist get no repo skills.
+
 **What each shipped skill holds**, whose it is and what its test refuses,
 is on [[shipped-skills]].
 
@@ -70,9 +107,18 @@ is on [[shipped-skills]].
   unfilled. The tests of each skill check that it has none.
 - A skill in a repo's `.claude/skills/` reaches a session only when the
   session starts in that repo, not in a base folder above it
-  ([[claude-code-plugins]]). A project role's own skills are such skills
-  ([[role-files]], #538).
+  ([[claude-code-plugins]]). Only a project role gets the skills of a repo
+  below the base folder, and only of its own repo: a skill in another repo
+  of such a project reaches none of its sessions.
+- The link reads the repo's own folder as it is at the session's start, on
+  whatever branch is checked out there. A skill changed on an issue's
+  branch reaches the role's sessions only once the repo's own folder has
+  it.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-23 (#548): `writeRepoSkillsPlugin` writes `<brief>.skills/` only
+  while the repo has a skills folder. If it later loses it, the old folder
+  stays next to the brief. It is no longer passed, so it does no harm.
+- 2026-12-23 (#548): if `linkFolder` cannot make the link, the start fails
+  instead of starting without the repo's skills. That is loud, and fine.

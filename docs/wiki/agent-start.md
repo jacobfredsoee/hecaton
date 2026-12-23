@@ -9,8 +9,9 @@ updated: 2026-12-23
 Each agent of a team runs in a Claude Code session that the app starts. The
 agent is first made in the team's record ([[new-team-agent]]). Then the
 role's brief, filled in for this team, is written to the agent's brief file.
-The session is started with that file, the skills folder, the agent's model
-and effort, the tools it runs with no prompt and, while the project keeps
+The session is started with that file, the skills folder, a project role's
+own skills from its repo, the agent's model and effort, the tools it runs
+with no prompt and, while the project keeps
 agents in their checkout, the edit guard, and the new session is kept on the
 agent in the team's record.
 
@@ -56,7 +57,8 @@ started and saved with `launch`, as any team agent's
     model and effort of `startsOn` (#432), saves it with them and its start
     time, and returns the new session's id.
   - `startSession(projectId, project, record, agent, roleFile, start)`
-    calls `runner.start` and returns the new session's id. `record` is the
+    writes the repo skills plugin of a project role (#538), calls
+    `runner.start` and returns the new session's id. `record` is the
     team's `id` and `slot` (#300). `start` is `{ kickoff }` for a new
     conversation or `{ resume }` for an old one.
   - `saveSession(store, record, agentId, session)` puts the session id,
@@ -71,12 +73,15 @@ started and saved with `launch`, as any team agent's
   `src/main/roles/model.ts`: `chooseSkills`. `src/main/roles/sign-off.ts`:
   `chooseSignOff`.
 - `src/main/roles/skills.ts`: `roleStartOptions`, the brief file, skills
-  folder, model and effort as start options.
+  folder, repo skills plugin, model and effort as start options;
+  `writeRepoSkillsPlugin`. `src/main/roles/project-roles.ts`:
+  `roleSkillsRepo` ([[skills]]).
 - `src/main/platform/paths.ts`: `briefFile(projectId, pairId, agentId)`,
   `briefs/<project-id>/<pair-id>-<agent-id>.md` in the app's data folder
   ([[data-on-disk]]).
 - `src/main/sessions/claude.ts`: turns the start options into flags:
-  `--append-system-prompt-file` for the brief, `--plugin-dir` for the skills,
+  `--append-system-prompt-file` for the brief, `--plugin-dir` for the app's
+  skills and again for the repo skills plugin,
   `--allowed-tools`, `--model`, `--effort`, `--resume`, and `--settings` for
   the edit guard (`editGuard`).
 - `src/main/events/command.ts`: `guardCommandLine`, the edit guard's
@@ -113,6 +118,9 @@ librarian (#220), the status command for a role whose brief uses
 gives the edit guard (#300), with the team's event log, the agent's id and
 the team's checkout, `record.slot?.path`, which a team that clarifies does
 not have ([[edit-guard]]). The setting is read here, at each start.
+For a project role whose repo is not the base folder, it first writes the
+repo skills plugin next to the brief, linked to the repo's own folder and
+never the team's checkout, and passes it too (#538, [[skills]]).
 
 **The save.** `saveSession` reads the record again
 (`store.get(record.id) ?? record`) and changes only that agent, so nothing

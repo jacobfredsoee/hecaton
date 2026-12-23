@@ -106,7 +106,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[role-drawings]]: a project role's own icon, the drawing next to its role file: what the main process keeps of it as shapes in the emblem's colours, what it drops, when the role shows its letter and why, and the limits that keep a file from a repo harmless.
 - [[briefs]]: what a brief holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, the Wiki and Skills paragraphs the app adds, and the naming part that ends it.
 - [[brief-values]]: the values filled into a brief: each built-in role's, the sentences that stand in for a condition, the messages folder, the request and status commands, and your own roles' three.
-- [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, and skills of your own.
+- [[skills]]: the skills that ship with the app as one plugin, how a role names one and how a typo is caught, skills of your own, and how a project role's own skills reach its session through the repo skills plugin.
 - [[shipped-skills]]: what each skill that ships with the app holds and whose it is, `making-roles` among them, what its test refuses, and why each holds what it holds.
 - [[planner]]: the built-in role at the before step: from the agent bar, on an issue from Clarify or the taskmaster's request, and at the round limit, turning a role you describe into an issue that adds a project role, its brief and reports, and the six rules by which it updates an issue.
 - [[worker]]: the built-in role at the build step: its brief and its eleven steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
@@ -146,4 +146,5 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
 - [[claude-code-status-line]]: what was checked by hand about the status line command, its JSON and the rate limits.
 - [[claude-code-permissions]]: what was checked by hand about permission prompts: `--allowed-tools`, hand-offs typed by the app, a request on standard input, Read rules, a `PreToolUse` hook that refuses an edit, and how Claude Code reads a hook's exit.
-- [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`, and that a repo's own skills do not reach a session started in a base folder above it.
+- [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`, that a repo's own skills do not reach a session started in a base folder above it, and how a second plugin with a link gives them to it, while `--add-dir` is refused and a repo's `.claude` as a plugin runs its hooks.
+- [[hand-checks]]: how a check against the real Claude Code is set up and read: a trusted folder that no test run empties, the probe's transcript, and a probe started with the app's own arguments.

@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -61,7 +61,8 @@ single-instance lock, which is per data folder. A folder given with
 | `agents/<project-id>.json` | What the app started outside a team: the agents started from the agent bar with a role (#201), with session, role, title, number, model and effort; each chat, by session, with the model and effort it was started on and the name you gave it (#115); the talks about issues (#123), with session, name, issue, start, model and effort; the explainers of teams (#305, [[explainers]]), one per team, with session, name, team, issue, start, model and effort; on each of them, the key of its name file and the name it gave itself, a chat's since #144 and the others' since #532, kept apart from the name you gave a chat ([[chat-names]]); and when the app saw each of them stop (#150), since Claude Code's listing has no stop time and Done is sorted by it. |
 | `chat-names/<key>.json` | The name a session last gave itself (#144, #532), `{ "name": "..." }`, written by the chat-name command. One per session that names itself, by a random key of 32 hex characters: a chat since #144, and since #532 an agent from the agent bar, a talk, an explainer and every agent of a team. The app reads it into `agents/<project-id>.json`, or for a team's agent into its team's record in `pairs/<project-id>.json` ([[team-records]]). It is deleted on **Remove**, and for a team's agents when the team ends ([[chat-names]]). |
 | `usage/<session-id>.json` | What a session's status line last saw: the time, the five-hour and seven-day windows, and the model and effort it runs. Deleted after eight days. |
-| `briefs/<project-id>/<pair-id>-<agent-id>.md` | A team agent's filled-in brief, passed with `--append-system-prompt-file` ([[agent-start]]). An agent started from the agent bar, a chat (#144), a talk and an explainer (#532) have `briefs/<project-id>/<session-name>.md`. |
+| `briefs/<project-id>/<pair-id>-<agent-id>.md` | A team agent's filled-in brief, passed with `--append-system-prompt-file` ([[agent-start]]). An agent started from the agent bar, a chat (#144), a talk and an explainer (#532) have `briefs/<project-id>/<session-name>.md`. Nothing in the app walks or deletes this folder: `paths.ts` only builds its paths. |
+| `briefs/.../<brief>.skills/` | The repo skills plugin of a project role's session whose repo is not the base folder (#538), next to its brief, without the `.md`: `.claude-plugin/plugin.json` and `skills`, a link to the repo's `.claude/skills/` (a junction on Windows). Written again at each start, and kept, as the brief is. See [[skills]]. |
 | `teams/<project-id>/<pair-id>/` | The team's own folder (#208), made when the team starts, a team that clarifies its issue too. It stays when the team ends, as its event log does. |
 | `teams/.../messages/<number>-<from>-to-<to>.md` | A message file (#209): an answer, or a question for a librarian (#220). See "Message files" below. |
 | `teams/.../status.json` | Where the team's issue stands (#210), for the status command. See [[status-command]]. |

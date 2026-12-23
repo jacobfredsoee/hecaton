@@ -210,13 +210,10 @@ facts, so `ensureExample` replaces one whose hash is in `EARLIER_EXAMPLES`.
   the file invalid: `Line 9: write each fact as "name: value".`
 - A role of yours whose brief uses a placeholder the agent bar does not
   fill in loads, but cannot start ([[brief-values]]).
-- A project role's own skills, in its repo's `.claude/skills/`, reach its
-  session only when the project's base folder is that repo. Every session
-  with a role starts in the base folder ([[agent-start]]), and Claude Code
-  does not load a repo's skills from a folder above it
-  ([[claude-code-plugins]]). So in a base folder that holds several repos,
-  its brief names skills it does not have. #538 is to fix that. It holds
-  for a project role the taskmaster picks for a step too ([[lead-pick]]).
+- A project role's own skills, in its repo's `.claude/skills/`, are read
+  from the repo's own folder at each start of its session, as its role file
+  is, never from a team's checkout ([[skills]]). A skill or role changed in
+  a pull request reaches its sessions only once that folder has it.
 
 ## Known debt
 
