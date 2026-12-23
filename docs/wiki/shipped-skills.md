@@ -12,9 +12,10 @@ plugin loaded into every session with a role, where a role names each as
 app, and its skills the craft (decision 40, see [[decisions]]). This page
 says what each skill holds.
 
-Each but `skill-check` has no placeholder, since a skill is not filled in,
-and names no command of the app and no marker, which its test checks
-([[skill-and-brief-tests]]). What the app needs of a role is in its brief.
+None has a placeholder, since a skill is not filled in, or names a command
+of the app or a marker. The test of each but `skill-check` checks it with
+`appProtocolIn` ([[skill-and-brief-tests]]). What the app needs of a role is
+in its brief.
 Each but `skill-check` and `making-roles` would work in a repo that has
 never heard of Hecaton. `making-roles` is about the app's own roles, so it
 names their folder, `.hecaton/roles/`, the built-in roles, and itself for

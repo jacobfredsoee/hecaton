@@ -1,20 +1,22 @@
 ---
 title: Skill and brief tests
-summary: How a test reads a shipped skill with shippedSkill or cuts one step out of a brief with stepOf, what a shipped skill's test refuses, its examples checked with the app's own readers, and the debt in both.
+summary: How a test reads a shipped skill with shippedSkill and finds the app's protocol in it with appProtocolIn, or cuts one step out of a brief with stepOf; what a shipped skill's test refuses, its examples checked with the app's own readers, and the debt in both.
 updated: 2026-12-23
 ---
 
 ## What it does
 
-Two helpers read the Markdown the app ships, for the tests that check it:
-`shippedSkill` reads a shipped skill ([[glossary]]), and `stepOf` cuts one
-step out of a rendered brief ([[briefs]]). The other helpers tests share,
+Three helpers read the Markdown the app ships, for the tests that check it:
+`shippedSkill` reads a shipped skill ([[glossary]]), `appProtocolIn` finds
+in it what a skill may not hold of the app, and `stepOf` cuts one step out
+of a rendered brief ([[briefs]]). The other helpers tests share,
 and when a builder goes in `test/helpers/`, are on [[test-helpers]].
 
 ## Where the code is
 
 - `test/helpers/skills.ts`: `shippedSkill(name)`, a shipped skill read for
-  the tests that check it.
+  the tests that check it, and `appProtocolIn(text)`, the words of its
+  `APP_PROTOCOL` list that a skill's text holds.
 - `src/main/roles/builtin.test.ts`: `role(name)`, a built-in role as loaded,
   and `stepOf(brief, n)`, one step of a rendered brief.
 - The tests of the shipped skills: `src/main/roles/skills.test.ts` and
@@ -29,6 +31,16 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
     `name: wiki`.
   - `body`: everything after the front matter.
   - `flat`: the body with every run of white space made one space.
+- A test checks that a shipped skill holds none of the app's protocol with
+  `expect(appProtocolIn(text)).toEqual([])`. `appProtocolIn` returns the
+  words of one list, `APP_PROTOCOL`, that the text holds, so a failing test
+  names them: `{{` and `}}`, a placeholder's ends; `report.cjs`,
+  `request.cjs` and `status.cjs`, the app's commands, with `--token`,
+  `--agent`, `needs-you`, `skip-step` and `start-step`, their flags, event
+  and requests; and `<!--`, a marker. It is a plain substring test,
+  case-sensitive. A new command of the app goes
+  in `APP_PROTOCOL` and reaches every checked skill. What one skill's test
+  refuses beyond the list is a line of its own in that test (Gotchas).
 - A test that checks one step of a brief cuts it out of the rendered brief
   with `stepOf(brief, n)`. It returns step `n` without its number, from the
   line that starts with `n. ` up to the line that starts with `n + 1. ` or
@@ -65,6 +77,21 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   the format or the reader fails the skill's test until the skill is
   updated. Ruled out: matching the example's text, which would let the skill
   teach a file the app refuses.
+- 2026-12-23 (#542): what a shipped skill may not hold of the app is one
+  list, `APP_PROTOCOL`, read by `appProtocolIn` in `test/helpers/skills.ts`,
+  since the app's protocol decides it for every skill at once. It is the
+  union of the six checks it replaced, the placeholder as a bare `{{` and
+  `}}`, the wider pattern `implementing`'s test used, not `{{name}}`. It
+  returns the words found, not a boolean, so a failure names them. What
+  differs by skill stays an extra line in that skill's test, with no flag:
+  "hecaton" and the built-in roles' names, which `making-roles` may use; a
+  skill's own marker, such as `hecaton:verdict` in `reviewing`'s; and
+  `planned`, the planner's report but also an ordinary word, as in
+  `leading-an-issue` ("is always planned first"). `skill-check` got no check:
+  the issue named six and replaced copies (the taskmaster's assumption on
+  the issue). Ruled out: the six regular expressions, one per skill, which
+  had drifted so that only `leading-an-issue` and `making-roles` refused
+  `request.cjs`; and a flag per skill.
 
 ## Gotchas
 
@@ -73,14 +100,20 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   `body`.
 - A shipped skill must work in a repo that has never heard of the app, and
   its test, in `src/main/roles/builtin.test.ts` or for `implementing` in
-  `skills.test.ts`, fails on a word that says otherwise: no `{{placeholder}}`, no `<!--` marker, no command of the app
-  (`report.cjs`, `--token`, `needs-you` and the like) and no "hecaton", in
+  `skills.test.ts`, fails on a word that says otherwise. Each checked
+  skill's test refuses the words of `appProtocolIn`, matched as written, so
+  `REPORT.CJS` passes. Each but `making-roles`'s also refuses "hecaton", in
   any case. The tests of `leading-an-issue`, `interviewing`,
   `writing-issues` and `implementing`, in its body, also refuse the built-in
-  roles' names as words: write "whoever keeps the project's knowledge", not
-  "the librarian" (#220). `making-roles` alone may say "hecaton" and the
-  built-in roles' names, since it is about the app's roles; its test still
-  refuses placeholders, commands and markers (#535, [[shipped-skills]]).
+  roles' names as words, in any case: write "whoever keeps the project's
+  knowledge", not "the librarian" (#220). `making-roles` alone may say
+  "hecaton" and the built-in roles' names, since it is about the app's
+  roles; its test still calls `appProtocolIn` (#535, [[shipped-skills]]).
+- `planned` is not in `APP_PROTOCOL`, though it is the planner's report: it
+  is also an ordinary word, which `leading-an-issue` uses. The tests of
+  `interviewing`, `writing-issues` and `making-roles` refuse it in a line of
+  their own. A word of the app that is also an ordinary word goes in such a
+  line, not in the list, or every skill that uses the word fails.
 - `shippedSkill` does not throw when the split fails. A `SKILL.md` that does
   not start with `---` and a line break, or that has Windows line endings,
   gives an empty `facts` and `body`, so a test fails on what it checks in
@@ -111,8 +144,16 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   `src/main/roles/skills.test.ts`, `src/main/roles/builtin.test.ts` and
   `src/main/pairs/service.test.ts`. `test/helpers/skills.ts` could export it.
   One line in each, so it was let go.
-- 2026-12-23 (#543): the check that a shipped skill holds no placeholder,
-  command of the app or marker is written out six times, one regular
-  expression per skill in `builtin.test.ts` and `skills.test.ts`, and they
-  differ: only `leading-an-issue` and `making-roles` refuse `request.cjs`.
-  #542 is to make it one helper, `appProtocolIn`, next to `shippedSkill`.
+- 2026-12-23 (#545): no test shows that `appProtocolIn` in
+  `test/helpers/skills.ts` finds a word. If it always returned `[]`, every
+  check that calls it would still pass. A test that it finds, say,
+  `report.cjs` and `{{` in a sample text would guard it. Let go: it is a
+  two-line filter, correct on reading.
+- 2026-12-23 (#545): in `src/main/roles/skills.test.ts`, the `implementing`
+  test's comment "No placeholder: a skill is not filled in..." sits above
+  the `appProtocolIn` check, which refuses commands and markers too.
+- 2026-12-23 (#545): the `implementing` test no longer refuses
+  `report.cjs`, `--token`, `--agent` or `<!--` in other cases, such as
+  `REPORT.CJS`, since `appProtocolIn` is case-sensitive. No real loss.
+- 2026-12-23 (#545): `skill-check` is the one shipped skill that no test
+  checks with `appProtocolIn`. It holds none of its words today.

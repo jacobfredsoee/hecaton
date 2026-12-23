@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -52,7 +52,8 @@ on [[fake-gh-helpers]].
     `launchApp` off the repository a run started by git was started in
     ([[testing]]); `git.test.ts` checks it.
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
-    check it ([[skill-and-brief-tests]]).
+    check it, and `appProtocolIn(text)`, the app's commands, placeholders and
+    markers found in it ([[skill-and-brief-tests]]).
   - `issues.ts`: `rowPair(fields)`, the row's view of a pair
     (`IssueRow['pair']`) for the issue list's tests ([[issue-list]]).
   - `agents.ts`: `pairView`, `pairDescription` and `teamQuestion`, the
