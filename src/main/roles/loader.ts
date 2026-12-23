@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { RoleSource } from '../../shared/projects'
 import { watchFolder } from '../platform/watch'
 import type { DrawingRead } from './drawing'
-import { parseRoleFile, type RoleFile } from './format'
+import { parseRoleFile, type RoleFile, type Step } from './format'
 import { readShippedSkills, shippedSkillProblem } from './skills'
 
 export type { RoleSource }
@@ -35,6 +35,14 @@ export interface InvalidRole {
 export interface LoadedRoles {
   roles: LoadedRole[]
   invalid: InvalidRole[]
+}
+
+/**
+ * A role's step, found by its name in a project's roles, its project roles
+ * included (#533, #222). Null when no role of the project has that name.
+ */
+export function roleStep(roles: readonly LoadedRole[], name: string): Step | null {
+  return roles.find((candidate) => candidate.name === name)?.step ?? null
 }
 
 /**
