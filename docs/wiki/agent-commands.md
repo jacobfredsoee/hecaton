@@ -1,7 +1,7 @@
 ---
 title: Agent commands
 summary: The commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, and the opening, the flag reader and the append to the team's log they share in src/cli/command.ts.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -15,8 +15,9 @@ These are the agent commands ([[glossary]]):
   step or skip one (the before step, or the after step once the pull
   request is approved and signed off, #219), to give another agent its
   answer (#209), to ask a librarian a question (`ask-librarian`, #220,
-  [[asking-a-librarian]]), or to choose the model and effort of the agent at
-  a step (`choose`, #432, [[lead-choice]]), then waits for the app's answer.
+  [[asking-a-librarian]]), to choose the model and effort of the agent at
+  a step (`choose`, #432, [[lead-choice]]), or to pick the role that runs a
+  step (`pick`, #222, [[lead-pick]]), then waits for the app's answer.
   An answer and a question come on standard input, checked by one function,
   `answerTextProblem(text, what)` in `src/shared/events.ts`;
 - the status command, `hecaton-status` (#210): reads where the team's issue
