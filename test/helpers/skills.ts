@@ -20,3 +20,25 @@ export function shippedSkill(name: string): {
   const [, facts = '', body = ''] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? []
   return { text, facts, body, flat: body.replace(/\s+/g, ' ') }
 }
+
+// What a shipped skill may not hold of the app: a placeholder, since a skill is
+// not filled in, and the app's commands and markers. One list, decided by the
+// app's protocol. A new command of the app is added here and reaches every skill.
+const APP_PROTOCOL = [
+  '{{',
+  '}}',
+  'report.cjs',
+  'request.cjs',
+  'status.cjs',
+  '--token',
+  '--agent',
+  'needs-you',
+  'skip-step',
+  'start-step',
+  '<!--'
+]
+
+/** The placeholders, commands and markers of the app found in a skill's text: none when it is clean. */
+export function appProtocolIn(text: string): string[] {
+  return APP_PROTOCOL.filter((word) => text.includes(word))
+}
