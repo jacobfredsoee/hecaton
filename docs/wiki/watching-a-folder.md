@@ -8,11 +8,11 @@ updated: 2026-12-23
 
 Four services read a folder of files that someone else writes: the names
 sessions give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]]),
-your own role files and the project role files in each repo of a project
-([[roles]]). Each reads the folder again a moment after a change, so a new
-file shows at once, and again on a poll, because the file system does not
-always give notice. One helper, `watchFolder`, does both for all four, so
-they cannot drift apart again (#375).
+your own role files ([[roles]]) and the project role files in each repo of
+a project ([[project-roles]]). Each reads the folder again a moment after a
+change, so a new file shows at once, and again on a poll, because the file
+system does not always give notice. One helper, `watchFolder`, does both
+for all four, so they cannot drift apart again (#375).
 
 ## Where the code is
 

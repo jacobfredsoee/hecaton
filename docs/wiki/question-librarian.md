@@ -100,17 +100,22 @@ since the log says it was stopped once.
 
 **Off the path: no step.** One pure function holds the rule (#330):
 `agentStep(agent, roleStep)` in `record.ts` is null for an agent with
-`question`, and else `roleStep(agent.role)`. The three places that turn an
-agent on the record into its step call it, each with its own way of reading
-a role's step:
+`question`, and else `roleStep(agent.role)`, where `roleStep` is the
+caller's own reader of a role's step. The places that turn an agent on the
+record into its step call it:
 
 - `agentFacts`, with the role facts it already found by name: the step
   that `decideTeam`, the requests and the gates read.
 - `PairEventFollower`, with its `step` option, which takes the project's
   id: the step a report is checked against.
-- `PairService.agentsSource`, with the role's `step` from
-  `options.roles(projectId)`: the step on the pair that the window, the
-  needs and the status file read ([[status-command]]).
+- `PairService.agentsSource`, with `PairService.stepOf(projectId)`: the
+  step on the pair that the window, the needs and the status file read
+  ([[status-command]]). `carryOutRequest`, `keepChoice` and `keepPick` call
+  it with `stepOf` too, to find the agent at a step.
+
+The follower's `step` and `stepOf` both read a role's step from the
+project's roles with the exported `roleStep` of `src/main/roles/loader.ts`
+(#540, [[roles]]); only `agentFacts` reads it from facts it already has.
 
 With no step, a question librarian is handed no push, verdict or fix, is
 listed last under the issue (`inPathOrder`), and a report only a step may
@@ -181,4 +186,7 @@ in the team's log." A stopped one is attached to like any agent
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-23 (#546): the parameter of `agentStep` in
+  `src/main/pairs/record.ts` is named `roleStep`, the name of the function
+  `src/main/roles/loader.ts` exports (#540), and its callers pass a reader
+  built on that function. Harmless, but a search for `roleStep` finds both.

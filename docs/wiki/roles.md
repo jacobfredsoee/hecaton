@@ -1,6 +1,6 @@
 ---
 title: Roles
-summary: The role library and each project's project roles: where roles are loaded from, when they reload, how code finds a role, which roles each project has and has on, and a role started from the agent bar with no issue.
+summary: The role library: where roles are loaded from, when they reload, how code finds a role and its step, which code reads a project's roles and which the library, which roles each project has and has on, and a role started from the agent bar with no issue.
 updated: 2026-12-23
 ---
 
@@ -9,12 +9,12 @@ updated: 2026-12-23
 Every agent has a role: the job it does, defined by a role file
 ([[role-files]]). The app loads the built-in roles and your own into one
 role library (decision 41, see [[decisions]]), and each project's project
-roles from its repos (#533). It keeps both current while it runs, and the
-rest of the main process reads a role's facts by the role's name. The code
-decides by those facts and never by a role's name, so that other roles can
-take a step of an issue's path (#198), as a project role does when the
-taskmaster picks it (#222, [[lead-pick]]): what each fact decides is on
-[[teams]].
+roles from its repos (#533, [[project-roles]]). It keeps both current while
+it runs, and the rest of the main process reads a role's facts by the
+role's name. The code decides by those facts and never by a role's name, so
+that other roles can take a step of an issue's path (#198), as a project
+role does when the taskmaster picks it (#222, [[lead-pick]]): what each
+fact decides is on [[teams]].
 
 A project has the roles of the library and its own project roles, never
 another project's. It switches each role it has on or off, and every role it
@@ -25,25 +25,26 @@ skills a role names on [[skills]].
 ## Where the code is
 
 - `src/main/roles/loader.ts`: `loadRoles` reads both folders
-  ([[role-files]]); `RoleLibrary` keeps the result current.
-- `src/main/roles/project-roles.ts`: `ProjectRoleLibrary`, which follows the
-  repos of every project and gives a project its roles with
-  `rolesOf(projectId)`; `projectRolesFrom`, which checks a project's files
-  against the library, pure; `PROJECT_ROLES_FOLDER`, `.hecaton/roles`.
+  ([[role-files]]); `RoleLibrary` keeps the result current; `roleStep`, the
+  one place a role's step is found by its name (#540).
+- `src/main/roles/project-roles.ts`: `ProjectRoleLibrary` and
+  `rolesOf(projectId)`, a project's roles ([[project-roles]]).
 - `src/main/index.ts`: the app's one `RoleLibrary` and one
   `ProjectRoleLibrary`, started at launch. Their lists are handed on as
   functions, so each caller reads a list as it is at the call (Who reads
   which, under How it works).
-  `step(projectId, role)` reads a role's step from the project's roles, for
-  the event follower.
+  `step(projectId, role)` reads a role's step from the project's roles with
+  `roleStep`, for the event follower.
+- `src/main/pairs/service.ts`: `PairService.stepOf(projectId)`, which reads
+  the project's roles once and finds a role's step in them with `roleStep`.
 - `src/main/projects/roles.ts`: `roleIsOn`, `roleOnByDefault`, `barRoles`
   and `barStartRefusal`.
 - `src/main/sessions/agents.ts`: `newRoleAgent` on `AgentService`, a start
   from the agent bar. `RoleAgentsOptions.roles` and `teamView` take the
   project's id.
-- Tests: `src/main/roles/loader.test.ts`, `project-roles.test.ts`,
-  `src/main/projects/roles.test.ts`, `src/main/sessions/agents.test.ts`,
-  `e2e/agent-bar.spec.ts` and `e2e/project-roles.spec.ts`.
+- Tests: `src/main/roles/loader.test.ts`, with the `roleStep` block,
+  `src/main/projects/roles.test.ts`, `src/main/sessions/agents.test.ts` and
+  `e2e/agent-bar.spec.ts`.
 
 ## How it works
 
@@ -68,30 +69,18 @@ watches your roles folder.
   A role that is not in the list, because its file was removed or is
   invalid, is not found, and each caller says what that means: for example,
   its approval does not count ([[approval]]).
+- A role's step alone is read with `roleStep(roles, name)` (#540), never
+  with a `find` of its own: the step of the role of that name, else `null`,
+  both when no role has the name and when the role has no step, as a role
+  of yours (decision 43). The follower's `step` and `PairService.stepOf`
+  call it, and `PairService`'s `agentsSource`, `carryOutRequest`,
+  `keepChoice` and `keepPick` use `stepOf`, so a picked project role is at
+  the same step for all of them. An agent on a team's record gets its step
+  through `agentStep`, which takes such a reader ([[question-librarian]]).
 
-**A project's own roles** (#533). `ProjectRoleLibrary.watch` is handed the
-projects at launch and on every change of the project store, so a project
-added, removed or rescanned has its repos followed.
-
-- It reads `.hecaton/roles/` in each repo of each project, in the repo's own
-  folder, never a team's checkout ([[projects-and-repos]]): each `.md` file,
-  with the drawing next to it (#534, [[role-drawings]]). Each repo's
-  folder has its own `watchFolder`: read 100 ms after a change and every 5
-  seconds, as your roles folder ([[watching-a-folder]]). A repo no project
-  has any more is let go.
-- A read that finds other files or drawings, or a change to a project's
-  repos, calls the same `onChange` as the library, so the agent bar follows
-  within a few seconds.
-- `rolesOf(projectId)` gives the library's roles, then the project's own,
-  with the invalid files of both. It checks the project's files against the
-  library as it is at the call (`projectRolesFrom`), so a role of yours
-  added with a project role's name makes that project role invalid.
-- A valid file becomes a role with the source `project`, its `file`, such
-  as `.hecaton/roles/game-dev.md`, its `repo`, the repo's folder name, and
-  its `icon`, the drawing kept or why it shows its letter, carrying the
-  brief and facts of the built-in role at its step ([[role-files]]).
-- The app's skills, for the check of a `hecaton:` skill, are read once, at
-  the first read: they ship with the app.
+**A project's own roles** (#533) are read from its repos by
+`ProjectRoleLibrary`, and `rolesOf(projectId)` gives the library's roles,
+then the project's: [[project-roles]].
 
 **Who reads which.** Code that finds a team's or a project's role by its
 name reads the project's roles, `rolesOf(projectId)`, so a project role is
@@ -159,12 +148,6 @@ only.
   change, because file watching can miss a change, for example when an editor
   saves by renaming a file, and its watch test was flaky under load. Ruled
   out: watching alone.
-- 2026-12-22 (#533): decision 41 widened. Besides the one library, each
-  project has project roles of its own, from its repos, so an agent makes
-  one through an issue and a pull request, and it is reviewed and versioned
-  like the wiki. Only that project sees them. Decision 43 holds for your
-  own roles; a project role has a step and runs it when the taskmaster
-  picks it (#222, [[lead-pick]]).
 - 2026-12-23 (#222): `PairService`, `TeamAgentStarts` and the event
   follower read the project's roles, `roles(projectId)` and
   `step(projectId, role)`, where they read the library. A picked project
@@ -174,10 +157,17 @@ only.
   `src/main/pairs/service.ts` that #533 put off until a project role could
   join a team. Ruled out: keeping the library there, which does not find a
   picked role by its name.
-- 2026-12-22 (#533): one `watchFolder` per repo, each reading only its own
-  folder, so a project with many repos is not read again whole on every
-  poll. Ruled out: one poll for all the folders, since `watchFolder` always
-  polls and making that optional was ruled out in #375.
+- 2026-12-23 (#540): a role's step is found by its name in one function,
+  `roleStep(roles, name)` in `src/main/roles/loader.ts`, where three
+  places wrote it out: the follower's `step`, `PairService.agentsSource`
+  and `PairService.stepOf`. A project role picked for a step must be found
+  the same way by all of them, or the pane, the follower and the service
+  disagree on where its agent works. It takes the list of a project's
+  roles, not the project's id, so it stays pure and tested without
+  Electron, and each caller reads the roles its own way. Ruled out: a
+  project's id, which would tie it to the libraries; and folding in the
+  wider one-line `find` of a role by its name (#278, Known debt), which the
+  issue left alone.
 
 ## Gotchas
 
@@ -195,29 +185,14 @@ only.
 
 - 2026-12-15 (#278): a loaded role is looked up by name with the same one-line
   `roles.find((candidate) => candidate.name === name)` about a dozen times in
-  `src/main/pairs/service.ts`, and again in `src/main/pairs/assignment.ts`
-  and `src/main/sessions/agents.ts`. A wrapper would not leave less to read.
-  Noted for the sweep (#237). The three that read a role's step by its name,
-  `step` in `src/main/index.ts`, the local `stepOf` in
-  `PairService.agentsSource` and `PairService.stepOf`, are filed as #540,
-  one `roleStep` for all three.
-- 2026-12-23 (#541): `rolesOf(projectId)` builds the project's roles again
-  (`projectRolesFrom`) on each call. The event follower's `step` in
-  `src/main/index.ts` calls it once per agent, and `PairService` calls
-  `roles(projectId)` many times in one run. Cheap with a handful of roles;
-  #540's `roleStep` would be a natural place to read them once.
+  `src/main/pairs/service.ts`, and again in `src/main/pairs/assignment.ts`,
+  `src/main/pairs/agent-start.ts` and `src/main/sessions/agents.ts`. A
+  wrapper would not leave less to read. Noted for the sweep (#237). Only a
+  role's step has a function of its own, `roleStep` (#540).
+- 2026-12-23 (#546): the comment on `roleStep` in `src/main/roles/loader.ts`
+  says it is null "when no role of the project has that name". It is null
+  for a role with no step too, such as a role of yours (decision 43), as the
+  `planner` case of its test in `loader.test.ts` shows.
 - 2026-12-23 (#541): `RoleLibrary.role` in `src/main/roles/loader.ts` has
   no caller left outside `loader.test.ts`, since `step` in
   `src/main/index.ts` reads the project's roles (#222).
-- 2026-12-22 (#537): in `ProjectRoleLibrary.read`
-  (`src/main/roles/project-roles.ts`), two reads of one repo that overlap, a
-  poll and a change, can end out of order and keep the older files until
-  the next poll, at most 5 s.
-- 2026-12-22 (#537): `ProjectRoleLibrary`'s `shippedNow` is null until its
-  first read ends, so a `rolesOf` in that moment skips the check of a
-  `hecaton:` skill.
-- 2026-12-22 (#537): a `.hecaton/roles/` folder made after its repo is
-  followed has no watcher, since `watch()` throws for a missing folder: only
-  the 5 s poll finds it, which is still within a few seconds.
-- 2026-12-22 (#537): `ProjectRoleLibrary.watch` compares whole repos, so a
-  change to a repo's default branch announces a role change once. Harmless.
