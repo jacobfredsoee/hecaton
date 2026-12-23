@@ -1,7 +1,7 @@
 ---
 title: Approval
 summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -119,10 +119,14 @@ only built-in role whose approval counts ([[teams]]).
 - A role's approval counts when its file says `approval-counts: true`. Of the
   built-in roles only the reviewer has it. Your own roles never do (decision
   43): `betaRuleBroken` in `src/main/roles/loader.ts` rejects one that says
-  so.
+  so. A project role takes it from the built-in role at its step
+  ([[role-files]]), so a variant of the reviewer the taskmaster picked for
+  review counts, and a variant of the worker does not (#222,
+  [[lead-pick]]).
 - `teamApprovers` counts agents, not roles: a team with two agents of one role
   whose approval counts has two. Each agent's role is looked up by name in the
-  [[roles]] library as it is at the call, so a team keeps its roles (#198). An
+  project's roles ([[roles]]) as they are at the call, so a team keeps its
+  roles (#198). An
   agent whose role is not loaded, such as one whose file was removed or is
   invalid, does not count.
 - `newTeamApprovers` counts roles, before there are agents: the roles at build,
@@ -168,7 +172,7 @@ only built-in role whose approval counts ([[teams]]).
 - A review account whose token file does not exist stops the reviewer from
   starting: "The review token file <path> does not exist, so the reviewer was
   not started. Create it, or change the review account in Settings."
-- `PairService.approver()` reads the role library again at each call. Code
+- `PairService.approver()` reads the project's roles again at each call. Code
   that already holds the team's facts, `state.agents` from `agentFacts`, can
   get a different answer if a role file changed in between: see [[roles]].
 - `carryOutRequest` and `advance`, for the after step's kickoff, in
@@ -181,7 +185,7 @@ only built-in role whose approval counts ([[teams]]).
 
 - 2026-12-15 (#278): `gatherGates` in `src/main/pairs/service.ts` decides
   whether to read the review account's reviews with `PairService.approver()`,
-  which reads the role library after two `await`s, while `computeGates` uses
+  which reads the project's roles after two `await`s, while `computeGates` uses
   `state.agents`, read before them. If a role file's `approval-counts` changes
   in that window, the two disagree for one gather, and the Approved gate fails
   closed ("The reviews could not be read.") until the next. Before #245 both

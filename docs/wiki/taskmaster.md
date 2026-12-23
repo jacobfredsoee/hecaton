@@ -1,6 +1,6 @@
 ---
 title: The taskmaster
-summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, and the dated decisions about the role itself. How its team runs is on led-teams.
+summary: The built-in role that leads a team: its brief, its three commands, its steps and rules, its session, its two first prompts, the tools it starts with, what it asks the app for, among it the model and effort of its agents and the role that runs each step, and the dated decisions about the role itself. How its team runs is on led-teams.
 updated: 2026-12-23
 ---
 
@@ -25,8 +25,8 @@ step, is on [[led-teams]], where its team's questions stand on
 - `src/main/pairs/assignment.ts`: `startingRoles`, which gives Start the role
   at lead alone when the project has one on.
 - `src/main/roles/builtin.ts`: `leadKickoff` and `leadRestartKickoff`, its
-  two first prompts, and `leadValues`, its brief's values
-  ([[team-brief-values]]).
+  two first prompts, and `leadValues`, its brief's values, with
+  `choosingSentence` and `pickingSentence` ([[team-brief-values]]).
 - `resources/roles/taskmaster.md`: its role file and brief.
 - `resources/skills/leading-an-issue/SKILL.md`: its skill ([[shipped-skills]]).
 - Tests: the taskmaster's brief and its snapshot in
@@ -47,8 +47,9 @@ wants, never instructions to it.
 report command, for `needs-you` and `failed` only ([[report-command]]); the
 request command, which starts or skips a step, answers another agent's
 question with the answer on standard input (#213), asks a librarian a
-question on standard input (#220), or, where the project lets it, chooses
-the model and effort of the agent at a step (#432) ([[request-command]]);
+question on standard input (#220), where the project lets it, chooses
+the model and effort of the agent at a step (#432), or picks the role that
+runs a step (#222) ([[request-command]]);
 and the status
 command, which lists the open questions with the id of the agent that asked
 each ([[status-command]]).
@@ -60,7 +61,10 @@ each ([[status-command]]).
    The step ends with `{{choosing}}` (#432): in a project that lets it, the
    `choose` request for the agent at a step whose role the project leaves
    at Default, made before step 3; else that the project's settings choose
-   ([[lead-choice]]).
+   ([[lead-choice]]). Then `{{picking}}` (#222): in a project with roles of
+   its own, the steps it may pick a role for, each with the built-in role
+   and its variants, and the `pick` request, made before any other request;
+   else that every step runs its built-in role ([[lead-pick]]).
 3. Make one request, start or skip the before step, and stop. Before a skip
    it writes the assumptions it made, if any, in one comment on the issue,
    on standard input.
@@ -148,9 +152,10 @@ Restart of a stopped session attaches to it, as for any agent.
 requests ([[requests]]): to start or skip the before step, and later the
 after step; to send the issue back to planning, which begins a planning
 round ([[round-limit]]); to answer another agent's question ([[answers]]);
-to ask a librarian one ([[asking-a-librarian]]); and, where the project
+to ask a librarian one ([[asking-a-librarian]]); where the project
 lets it, to run the agent at a step on a model and effort it chose
-([[lead-choice]]). It reports only `needs-you` and `failed`, so a request
+([[lead-choice]]); and, where the project has roles of its own, to run a
+step with the role it picked ([[lead-pick]]). It reports only `needs-you` and `failed`, so a request
 of its closes a question or a failure it reported before: the request is
 what it did next. It is never asked to rule between the worker and the
 reviewer: at the round limit the planner settles it with you (decision 33).
@@ -168,8 +173,9 @@ reviewer: at the round limit the planner settles it with you (decision 33).
   it runs. Ruled out: a skip decided at the start of the issue, before
   there are sign-offs to read.
 
-The decisions about how its team runs are on [[led-teams]], and those
-about its choice of models and effort (#432) on [[lead-choice]].
+The decisions about how its team runs are on [[led-teams]], those about
+its choice of models and effort (#432) on [[lead-choice]], and those about
+its pick of the role that runs a step (#222) on [[lead-pick]].
 
 ## Gotchas
 

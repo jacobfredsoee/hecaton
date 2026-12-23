@@ -1,7 +1,7 @@
 ---
 title: Led teams
-summary: How a team led by a taskmaster runs: Start with the taskmaster alone, the before decision and the build step, the line that wakes it when an agent fails, going back to planning, a silent taskmaster, its decision about the after step, and what happens when it fails or stops.
-updated: 2026-12-21
+summary: How a team led by a taskmaster runs: Start with the taskmaster alone, the before decision with the roles it picks and the build step, the line that wakes it when an agent fails, going back to planning, a silent taskmaster, its decision about the after step, and what happens when it fails or stops.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -62,6 +62,15 @@ it started or brought back plans, and `settled` after. A request that
 starts the build step settles it too, and a refused request changes
 nothing. `decideTeam` and `describePair` both walk the log with it, so the
 strip ("deciding", then "planning") and the start of the worker agree.
+
+**The roles it picks (#222).** In a project with roles of its own, the
+taskmaster picks, with the same step 2, which role runs each step of the
+issue: the built-in role there or a project role at that step, before that
+step's agent first starts. Its picks come before its request about the
+before step, and settle nothing: the team stays "deciding" until that
+request is carried out. A picked role takes the place of the role at the
+step in the team's record, so the build step starts the picked role's
+agent, such as `game-dev-1`, in place of the worker ([[lead-pick]]).
 
 **The build step.** Once the before step is settled, `decideTeam` gives
 `build`: the agents at build with no session, and whether the issue's

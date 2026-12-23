@@ -1573,6 +1573,8 @@ node /Applications/Hecaton.app/Contents/Resources/out/cli/status.cjs --file '/Us
 2. Decide whether the issue is planned first, the way the
    \`hecaton:leading-an-issue\` skill says. This project's settings choose the model and effort of every agent of your team.
 
+   This project has no roles of its own: every step runs its built-in role.
+
 3. Make one request, then stop:
 
    - **Planned first:** ask the app to start the before step. A planner asks

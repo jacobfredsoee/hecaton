@@ -3,7 +3,7 @@
 // say what to fix, because an agent reads them. An answer (#209) and a
 // question for a librarian (#220) take their text on standard input, which
 // is read only once the arguments are right. A choice (#432) takes its model
-// and effort as flags.
+// and effort as flags, and a pick (#222) the name of the role it picks.
 
 import { EFFORT_LEVELS, isEffort, type Effort } from '../shared/effort'
 import {
@@ -26,6 +26,7 @@ type RequestLine = Omit<AgentEventLine, 'time'> & { type: 'request' } & (
     | { request: 'answer'; to: string; text: string }
     | { request: 'ask-librarian'; text: string }
     | { request: 'choose'; step: RequestStep; model?: string; effort?: Effort }
+    | { request: 'pick'; step: RequestStep; name: string }
   )
 
 export interface ParsedRequest {
@@ -33,7 +34,7 @@ export interface ParsedRequest {
   line: RequestLine
 }
 
-const FLAGS = ['log', 'agent', 'role', 'token', 'step', 'to', 'model', 'effort'] as const
+const FLAGS = ['log', 'agent', 'role', 'token', 'step', 'to', 'model', 'effort', 'name'] as const
 
 const STEP_LIST = joinOr(REQUEST_STEPS)
 
@@ -43,11 +44,12 @@ export const REQUEST_USAGE = `Usage: hecaton-request start-step    --step <${REQ
        hecaton-request ask-librarian                   (the question on standard input)
        hecaton-request choose        --step <${REQUEST_STEPS.join('|')}> --model <model> --effort <${EFFORT_LEVELS.join('|')}>
                                      (--model, --effort or both)
+       hecaton-request pick          --step <${REQUEST_STEPS.join('|')}> --name <role>
                        --log <path> --agent <id> --role <role> --token <token>
 Asks the app to start or skip a step of the issue's path, to give another
 agent of the team your answer to its question, to ask a librarian a
-question, or to choose the model and effort of the agent at a step, and
-prints the app's answer.`
+question, to choose the model and effort of the agent at a step, or to pick
+the role that runs a step, and prints the app's answer.`
 
 /** What the command says when a request's text is not alone after it. */
 const ON_STANDARD_INPUT: Readonly<Record<string, string>> = {
@@ -92,6 +94,10 @@ export function parseRequestArgs(
     for (const flag of ['model', 'effort'] as const) {
       if (values.has(flag)) return { error: `${request} does not take --${flag}.` }
     }
+  }
+  // Only a pick names a role (#222).
+  if (request !== 'pick' && values.has('name')) {
+    return { error: `${request} does not take --name.` }
   }
 
   if (request === 'answer') {
@@ -139,6 +145,20 @@ export function parseRequestArgs(
     return {
       log,
       line: { agent, role, type: 'request', request, step: step as RequestStep, ...choice, token }
+    }
+  }
+
+  if (request === 'pick') {
+    const name = values.get('name')
+    if (name === undefined) {
+      return { error: '--name is required: the role to pick, such as worker or game-dev.' }
+    }
+    if (!NAME.test(name)) {
+      return { error: `--name must be a role's name, such as worker or game-dev, not "${name}".` }
+    }
+    return {
+      log,
+      line: { agent, role, type: 'request', request, step: step as RequestStep, name, token }
     }
   }
 

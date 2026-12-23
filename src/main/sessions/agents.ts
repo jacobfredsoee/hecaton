@@ -1606,9 +1606,11 @@ export class AgentService {
         if (!agent.sessionId) return []
         const session = sessionOf(agent.sessionId)
         const described = description.agents.find((candidate) => candidate.id === agent.id)
-        // Its role says what it is (#174), and the name it gave itself wins (#532).
-        const what = capitalized(agent.role)
+        // Its role's title says what it is (#174), such as a project role the
+        // lead picked for a step (#222), and the name it gave itself wins (#532).
+        // A role no longer loaded keeps its name.
         const role = roleOf(agent.role)
+        const what = role?.title ?? capitalized(agent.role)
         const badge = described?.label ?? 'starting'
         const stopped = session?.status === null
         return [
@@ -1621,8 +1623,9 @@ export class AgentService {
             what,
             canRename: false,
             badge,
-            // The path's roles are built-in, also one no longer loaded; yours and
-            // a project role, with its own drawing (#534), may join it with #222.
+            // The path's roles are built-in, also one no longer loaded; a project
+            // role the lead picked for a step (#222) has the emblem of a role of
+            // its own, with its own drawing (#534).
             emblem: roleEmblem({
               name: agent.role,
               title: what,

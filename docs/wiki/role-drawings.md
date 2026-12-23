@@ -97,8 +97,8 @@ the agents pane, where a built-in emblem has a drawing for each size. Its
 lines keep their width at both sizes, so on the small tile a line 1 wide is
 a third of a pixel, where the built-in small drawings use 3.6, 1.2 px. The
 skill that makes a role asks for lines at least 3 wide, one pixel at 16 px
-(#535, [[shipped-skills]]). A team's agent gets it too (`pairView`), once #222 lets
-a project role into a team.
+(#535, [[shipped-skills]]). A team's agent gets it too (`pairView`): a
+project role the taskmaster picked for a step (#222, [[lead-pick]]).
 
 **When the role shows its letter.** Each case has a reason on the role's
 row, and each reason says the role shows its letter:

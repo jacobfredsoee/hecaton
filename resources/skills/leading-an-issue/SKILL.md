@@ -1,6 +1,6 @@
 ---
 name: leading-an-issue
-description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, which model and effort the agents of your team run on where the project lets you choose, later on whether it goes back to planning, such as when an agent of your team fails, what to do with a question an agent of your team asked, such as answering it or having it looked up, or whether what the issue taught is filed once its pull request is approved and signed off.
+description: Leading one issue from the start, by deciding whether it is planned with its owner before anyone builds it, by one rule - plan when you would have to guess what the owner wants, never when something can be looked up. Use when you lead an issue and must decide whether it goes to planning first or straight to the build, which model and effort the agents of your team run on where the project lets you choose, which role runs a step where the project has roles of its own, later on whether it goes back to planning, such as when an agent of your team fails, what to do with a question an agent of your team asked, such as answering it or having it looked up, or whether what the issue taught is filed once its pull request is approved and signed off.
 ---
 
 # Leading an issue
@@ -79,6 +79,22 @@ job well:
 
 Choose before the agent's step starts. From its first start it keeps what
 it runs on.
+
+## Roles of the project
+
+A project can have roles of its own, each a variant of the built-in role at
+its step: the same job, with knowledge of its own, such as a game dev who
+builds. Where your brief lists them, you pick the role that runs each step
+of this issue. Pick by what the issue is about:
+
+- Pick a role of the project when the issue's work is what its description
+  says, such as gameplay for a game dev.
+- Leave the built-in role when the issue is about something else, or about
+  more than the role knows, such as gameplay and the build pipeline.
+- In doubt, pick nothing: the built-in role runs.
+
+Pick before the step starts, and before you choose its model or effort.
+From its first start, the step keeps the role it started with.
 
 ## Going back later
 

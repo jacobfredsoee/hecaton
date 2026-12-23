@@ -73,6 +73,29 @@ export interface LeadBriefContext {
    * project leaves at Default (#432), as the brief is written.
    */
   chooses: boolean
+  /**
+   * The roles it may pick at each step of its path (#222), as the brief is
+   * written: only the steps with a project role on, each with its built-in
+   * role first.
+   */
+  picks: readonly PickStep[]
+}
+
+/** A role the lead may pick for a step (#222), as its brief lists it. */
+export interface PickRole {
+  name: string
+  title: string
+  description: string
+}
+
+/**
+ * A step of the path the lead may pick a role for (#222): its built-in role,
+ * then the project roles on at it.
+ */
+export interface PickStep {
+  step: string
+  builtIn: PickRole
+  variants: readonly PickRole[]
 }
 
 /**
@@ -205,8 +228,37 @@ export function leadValues(context: LeadBriefContext): Record<string, string> {
     report: context.report,
     request: context.request,
     messages: context.messages,
-    choosing: choosingSentence(context.chooses, context.request)
+    choosing: choosingSentence(context.chooses, context.request),
+    picking: pickingSentence(context.picks, context.request)
   }
+}
+
+/**
+ * What the brief of the role that leads the issue says about the roles that
+ * run its steps (#222), as the project has them when the brief is written:
+ * with project roles on, the request that picks one for a step, and at each
+ * step that has any, the built-in role and those roles, each by its name,
+ * title and description; else that every step runs its built-in role. A
+ * brief has no conditions, so this is one more value, and one line, as every
+ * value is: a description comes from a repo.
+ */
+export function pickingSentence(picks: readonly PickStep[], request: string): string {
+  if (picks.length === 0) {
+    return 'This project has no roles of its own: every step runs its built-in role.'
+  }
+  const role = (pick: PickRole, built: string): string =>
+    `\`${pick.name}\` (${pick.title}${built}): ${pick.description.trim().replace(/\.$/, '')}`
+  const steps = picks.map(
+    ({ step, builtIn, variants }) =>
+      `At the ${step} step: ${[role(builtIn, ', built in'), ...variants.map((variant) => role(variant, ''))].join('; ')}.`
+  )
+  return [
+    'This project has roles of its own, each a variant of the built-in role at its step, with knowledge of its own.',
+    'Decide, the way the skill says under "Roles of the project", which role runs each step listed here.',
+    `For a step that is not to run its built-in role, ask for the one it runs before any other request, one request per step: \`${request} pick --step <step> --name <role>\`.`,
+    'A step you pick nothing for runs its built-in role. In doubt, pick nothing.',
+    ...steps
+  ].join(' ')
 }
 
 /**

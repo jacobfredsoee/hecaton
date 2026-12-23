@@ -25,6 +25,7 @@ import { chatNameCommandLine, guardCommandLine } from '../events/command'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
+import { variantRole } from '../roles/project-roles'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { namingPart } from '../sessions/chat-names'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
@@ -4847,6 +4848,305 @@ describe("PairService: the taskmaster's choice of a model and effort (#432)", ()
     expect(off).toContain(
       "This project's settings choose the model and effort of every agent of your team."
     )
+  })
+})
+
+describe('PairService: the taskmaster picks the role that runs a step (#222)', () => {
+  /** A project role of the project, a variant of the built-in role at its step (#533). */
+  function projectRole(name: string, title: string, step: 'before' | 'build' | 'review') {
+    const base = roles.find((role) => role.source === 'built-in' && role.step === step)
+    if (!base) throw new Error(`No built-in role at ${step}`)
+    return variantRole(
+      {
+        name,
+        title,
+        description: `${title} of the project`,
+        step,
+        skills: [name],
+        model: null,
+        effort: null,
+        brief: ''
+      },
+      base,
+      { folder: 'work', file: `.hecaton/roles/${name}.md` }
+    )
+  }
+
+  beforeEach(() => {
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, taskmaster: true, planner: true }
+    roles = [
+      ...roles,
+      projectRole('gamedev', 'Game dev', 'build'),
+      projectRole('tester', 'Game tester', 'review'),
+      projectRole('designer', 'Game designer', 'before')
+    ]
+  })
+
+  const record = async () => (await service.records('p'))[0]
+  const agentOf = async (agentId: string) =>
+    (await record())?.agents.find((agent) => agent.id === agentId)
+  const answers = async () =>
+    (await events('pair-1'))
+      .filter((event) => event.kind === 'app' && event.line.type.startsWith('request-'))
+      .map((event) => event.line as Record<string, unknown>)
+  const pick = (step: string, name: string) =>
+    report('taskmaster-1', 'request', { request: 'pick', step, name })
+  const skipBefore = () =>
+    report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' })
+  const startOf = (name: string) => runner.started.filter((start) => start.name === name).at(-1)
+  const briefOf = (agentId: string) => readFileSync(paths.briefFile('p', 'pair-1', agentId), 'utf8')
+
+  it("puts the picked role's agent at its step in place of the built-in role's, and starts it on that role's brief with its own skills", async () => {
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await skipBefore()
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      {
+        type: 'request-done',
+        request: expect.stringMatching(/^taskmaster-1 request /),
+        step: 'build',
+        outcome: 'picked',
+        role: 'gamedev',
+        text: 'picked Game dev for the build step.'
+      },
+      { type: 'request-done', step: 'before', outcome: 'skipped' }
+    ])
+    await service.reconcile('p')
+
+    // Never two roles at one step: the worker's place is the game dev's.
+    const team = await record()
+    expect(team?.assignment.roles).toEqual([
+      { role: 'taskmaster', model: null, effort: null },
+      { role: 'gamedev', model: null, effort: null, picked: true },
+      { role: 'reviewer', model: null, effort: null }
+    ])
+    expect(team?.agents.map(({ id, role, sessionName }) => ({ id, role, sessionName }))).toEqual([
+      { id: 'taskmaster-1', role: 'taskmaster', sessionName: 'hecaton-p-3-taskmaster' },
+      { id: 'gamedev-1', role: 'gamedev', sessionName: 'hecaton-p-3-gamedev' },
+      { id: 'reviewer-1', role: 'reviewer', sessionName: 'hecaton-p-3-reviewer' }
+    ])
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-taskmaster',
+      'hecaton-p-3-gamedev'
+    ])
+    expect((await events('pair-1')).map((event) => event.line)).toContainEqual(
+      expect.objectContaining({ type: 'build-step-started', agent: 'gamedev-1' })
+    )
+    const brief = briefOf('gamedev-1')
+    expect(brief).toContain('# You are the worker')
+    expect(brief).toContain(
+      `--agent gamedev-1 --role gamedev --token ${(await agentOf('gamedev-1'))?.token}`
+    )
+    expect(brief).toContain(skillsParagraph(['hecaton:implementing', 'gamedev']))
+  })
+
+  it('hands the picked role what its step gets: its pull request is reviewed, and a verdict comes back to it', async () => {
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    openPullRequest((await record())?.branch ?? '')
+    await report('gamedev-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('gamedev-1', 'waiting')
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-reviewer')).toBeDefined()
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    runner.update((await agentOf('gamedev-1'))?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    expect(typed).toEqual([
+      {
+        sessionId: (await agentOf('gamedev-1'))?.sessionId,
+        line: 'The reviewer posted a verdict on PR #12. Read it and continue.'
+      }
+    ])
+  })
+
+  it("counts the approval of a reviewer's variant picked at review, as the reviewer's counts", async () => {
+    roles = roles.map((role) =>
+      role.name === 'reviewer' ? { ...role, approvalCounts: false } : role
+    )
+    roles = roles.map((role) => (role.name === 'tester' ? { ...role, approvalCounts: true } : role))
+    await service.start('p', 'o/app#3')
+    const [pair] = service.view('p').pairs
+    if (!pair) throw new Error('No team.')
+    // The reviewer's approval does not count here, so before the pick you approve.
+    expect(service.agentsSource('p', pair).approver).toBe('you')
+    await pick('review', 'tester')
+    await service.reconcile('p')
+    const [picked] = service.view('p').pairs
+    if (!picked) throw new Error('No team.')
+    expect(picked.agents.map((agent) => agent.id)).toEqual(['taskmaster-1', 'worker-1', 'tester-1'])
+    expect(service.agentsSource('p', picked).approver).toBe('team')
+    expect(service.agentsSource('p', picked).agents.map((agent) => agent.step)).toEqual([
+      'lead',
+      'build',
+      'review'
+    ])
+  })
+
+  it('runs the built-in role at a step it picked nothing for, and the built-in role it picked', async () => {
+    await service.start('p', 'o/app#3')
+    await pick('review', 'reviewer')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { outcome: 'picked', text: 'picked Reviewer for the review step.' },
+      { outcome: 'skipped' }
+    ])
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual([
+      'taskmaster-1',
+      'worker-1',
+      'reviewer-1'
+    ])
+    expect(runner.started.map((start) => start.name)).toEqual([
+      'hecaton-p-3-taskmaster',
+      'hecaton-p-3-worker'
+    ])
+  })
+
+  it('adds the role picked at before when the step starts, and again at the round limit', async () => {
+    settings.maxRounds = 1
+    await service.start('p', 'o/app#3')
+    await pick('before', 'designer')
+    await report('taskmaster-1', 'request', { request: 'start-step', step: 'before' })
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { outcome: 'picked', text: 'picked Game designer for the before step.' },
+      { outcome: 'started', step: 'before', agent: 'designer-1' }
+    ])
+    expect(startOf('hecaton-p-3-designer')).toBeDefined()
+    expect(briefOf('designer-1')).toContain('# You are the planner')
+    expect(startOf('hecaton-p-3-planner')).toBeUndefined()
+
+    // Its agent was started, so a second pick for the step is refused.
+    await pick('before', 'planner')
+    await service.reconcile('p')
+    expect((await answers()).at(-1)).toMatchObject({
+      type: 'request-refused',
+      reason: 'The Game designer was already started. A pick counts only before its first start.'
+    })
+  })
+
+  it('starts the role picked at before for a planning round at the round limit', async () => {
+    settings.maxRounds = 1
+    await service.start('p', 'o/app#3')
+    await pick('before', 'designer')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    openPullRequest((await record())?.branch ?? '')
+    await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
+    await report('worker-1', 'waiting')
+    await service.reconcile('p')
+    await report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'aaa1111' })
+    await report('reviewer-1', 'waiting')
+    runner.update((await agentOf('worker-1'))?.sessionId ?? '', { status: 'idle' })
+    runner.update((await agentOf('reviewer-1'))?.sessionId ?? '', { status: 'idle' })
+    await service.reconcile('p')
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual([
+      'taskmaster-1',
+      'worker-1',
+      'reviewer-1',
+      'designer-1'
+    ])
+    expect(startOf('hecaton-p-3-designer')).toBeDefined()
+    expect(briefOf('designer-1')).toContain('## At the round limit')
+    expect(
+      (await events('pair-1')).filter((event) => event.line.type === 'planning-started')
+    ).toMatchObject([{ line: { reason: 'round-limit', agent: 'designer-1' } }])
+  })
+
+  it('keeps the picked role across a Restart and a change of model', async () => {
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    const first = (await agentOf('gamedev-1'))?.sessionId ?? ''
+
+    // Removed, it starts again as the game dev, on the worker's brief.
+    await runner.remove(first)
+    expect(await service.restart('p', 'pair-1', 'gamedev-1')).toMatchObject({ how: 'started' })
+    expect(runner.started.filter((start) => start.name === 'hecaton-p-3-gamedev')).toHaveLength(2)
+    expect(briefOf('gamedev-1')).toContain('# You are the worker')
+
+    // Idle, it starts again on another model, as the game dev.
+    const again = (await agentOf('gamedev-1'))?.sessionId ?? ''
+    runner.update(again, { status: 'idle' })
+    expect(
+      await service.restartOnModel('p', 'pair-1', 'gamedev-1', { model: 'opus', effort: null })
+    ).toMatchObject({ result: 'restarted' })
+    expect(startOf('hecaton-p-3-gamedev')).toMatchObject({ model: 'opus' })
+    expect(runner.started.some((start) => start.name === 'hecaton-p-3-worker')).toBe(false)
+  })
+
+  it("starts the picked role on the taskmaster's choice of model and effort, made before or after the pick", async () => {
+    settings.leadChoosesModels = true
+    await service.start('p', 'o/app#3')
+    await report('taskmaster-1', 'request', { request: 'choose', step: 'build', model: 'sonnet' })
+    await service.reconcile('p')
+    await pick('build', 'gamedev')
+    // In one run: a pick, then a choice for the step, which the picked role gets.
+    await pick('review', 'tester')
+    await report('taskmaster-1', 'request', { request: 'choose', step: 'review', effort: 'low' })
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    expect(startOf('hecaton-p-3-gamedev')).toMatchObject({ model: 'sonnet' })
+    expect((await record())?.assignment.roles).toEqual([
+      { role: 'taskmaster', model: null, effort: null },
+      { role: 'gamedev', model: 'sonnet', effort: null, chosen: { model: 'sonnet' }, picked: true },
+      { role: 'tester', model: null, effort: 'low', chosen: { effort: 'low' }, picked: true }
+    ])
+  })
+
+  it('refuses a role that is off, at another step, or for a step whose agent has started', async () => {
+    settings.rolesOn = { ...settings.rolesOn, gamedev: false }
+    await service.start('p', 'o/app#3')
+    await pick('build', 'gamedev')
+    await pick('build', 'tester')
+    await skipBefore()
+    await service.reconcile('p')
+    await service.reconcile('p')
+    await pick('build', 'worker')
+    await service.reconcile('p')
+    expect(await answers()).toMatchObject([
+      { type: 'request-refused', reason: 'The Game dev is off in this project.' },
+      {
+        type: 'request-refused',
+        reason: 'The Game tester works at the review step, not the build step.'
+      },
+      { type: 'request-done', outcome: 'skipped' },
+      {
+        type: 'request-refused',
+        reason: 'The Worker was already started. A pick counts only before its first start.'
+      }
+    ])
+    expect(startOf('hecaton-p-3-worker')).toBeDefined()
+  })
+
+  it("lists the project's roles on at each step in the taskmaster's brief, with the pick request", async () => {
+    settings.rolesOn = { ...settings.rolesOn, designer: false }
+    await service.start('p', 'o/app#3')
+    const brief = briefOf('taskmaster-1')
+    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
+    expect(brief).toContain(
+      `\`node /code/hecaton/out/cli/request.cjs ${flags} pick --step <step> --name <role>\``
+    )
+    expect(brief).toContain(
+      'At the build step: `worker` (Worker, built in): Implements the issue and opens its pull request; `gamedev` (Game dev): Game dev of the project. At the review step: `reviewer` (Reviewer, built in): Reviews the pull request and gives a verdict; `tester` (Game tester): Game tester of the project.'
+    )
+    expect(brief).not.toContain('`designer`')
+  })
+
+  it('runs the built-in role at every step in a team with no taskmaster', async () => {
+    settings.rolesOn = { ...WORKER_AND_REVIEWER }
+    await service.start('p', 'o/app#3')
+    expect((await record())?.agents.map((agent) => agent.id)).toEqual(['worker-1', 'reviewer-1'])
+    expect(runner.started.map((start) => start.name)).toEqual(['hecaton-p-3-worker'])
   })
 })
 

@@ -52,15 +52,18 @@ export const APP_EVENT_TYPES = [
 /**
  * What an agent asks the app with `hecaton-request` (#208): to start a step
  * of the issue's path, or to skip one, to answer another agent's question
- * (#209), to ask a librarian a question (#220), or to choose the model and
- * effort of the agent at a step (#432). A merge is never a request.
+ * (#209), to ask a librarian a question (#220), to choose the model and
+ * effort of the agent at a step (#432), or to pick the role that runs a step,
+ * the built-in role or a project role at it (#222). A merge is never a
+ * request.
  */
 export const REQUEST_KINDS = [
   'start-step',
   'skip-step',
   'answer',
   'ask-librarian',
-  'choose'
+  'choose',
+  'pick'
 ] as const
 export type RequestKind = (typeof REQUEST_KINDS)[number]
 
@@ -161,7 +164,8 @@ export type Verdict = 'approve' | 'request-changes'
  * type `request` and names what it asks for in `request` and `step`. An
  * answer (#209) names the agent it is for in `to`, and holds its `text`. A
  * question for a librarian (#220) holds its `text`. A choice (#432) holds the
- * `model`, the `effort` or both it chose for the agent at its `step`.
+ * `model`, the `effort` or both it chose for the agent at its `step`. A pick
+ * (#222) holds the `name` of the role it picked for its `step`.
  */
 export interface AgentEventLine {
   time: string
@@ -179,6 +183,7 @@ export interface AgentEventLine {
   text?: string
   model?: string
   effort?: Effort
+  name?: string
   token: string
 }
 

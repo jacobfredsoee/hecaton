@@ -1,6 +1,6 @@
 ---
 title: Teams
-summary: Which roles make up a team, worked out from role facts and never from a name; what each fact decides; that a team keeps the roles it started with; a team with no reviewer; and a team of one planner that clarifies its issue.
+summary: Which roles make up a team, worked out from role facts and never from a name; what each fact decides; that a team keeps the roles it started with, but for the taskmaster's pick; a team with no reviewer; and a team of one planner that clarifies its issue.
 updated: 2026-12-23
 ---
 
@@ -24,12 +24,14 @@ with you (#206).
 
 - `src/main/pairs/assignment.ts`: `TEAM_STEPS`, `teamRoles`,
   `defaultAssignment`, `startingRoles`, and `clarifyRole` and
-  `clarifyAssignment` (#206). `inPath` keeps project roles out of an
-  issue's path (#533). `roleAssignment` builds each role's
+  `clarifyAssignment` (#206). `inPath` keeps project roles out of the
+  rules that pick a step's role by themselves (#533), and `teamStepRole`
+  gives the role a team runs at a step, the one the taskmaster picked
+  included (#222, [[lead-pick]]). `roleAssignment` builds each role's
   `{ role, model, effort }` for them (#377, [[models-and-effort]]).
 - `src/main/pairs/service.ts`, on `PairService`: `assignment`, the team of
   an issue from the project's settings as they are now; `agentFacts`, which
-  reads each agent's facts from the role library on every run;
+  reads each agent's facts from the project's roles on every run;
   `startClarify` and `advanceClarify`. `restartAgent` starts a removed
   planner again with `TeamAgentStarts.planner` and `clarifyRestartKickoff`.
 - `src/main/pairs/clarify.ts`: `decideClarify` and `hasPlanned`.
@@ -46,7 +48,8 @@ with you (#206).
 
 **Which roles run on an issue (#198).** When an issue starts, `teamRoles`
 works out its team: every loaded role that has a step this team runs and is
-on in the project, except a project role (#533). The role at lead comes
+on in the project, except a project role (#533), which runs a step only when
+the taskmaster picks it ([[lead-pick]]). The role at lead comes
 first (#211), then build, review and after (#217), the order of
 `TEAM_STEPS`. A role with no step, or at `before`, is left out. The role at `before` runs alone on an
 issue from Clarify (below), or joins a running team when a request or the
@@ -54,11 +57,15 @@ round limit brings it in (#208, [[requests]]; #207, [[round-limit]]). Each
 role gets the model and effort of [[models-and-effort]].
 
 **A team keeps the roles it started with.** Its record holds role names
-([[team-records]]), and their facts are read from the role library on every
-run, so a team keeps running across an update of the role files. Switching
-a role off changes the issues started afterwards, and a queued issue gets
-its team when it starts ([[queue]]). So whether a team has the after step is
-settled at Start (#217).
+([[team-records]]), and their facts are read from the project's roles, the
+library's then its own project roles (`roles(projectId)`, [[roles]]), on
+every run, so a team keeps running across an update of the role files.
+Switching a role off changes the issues started afterwards, and a queued
+issue gets its team when it starts ([[queue]]). So whether a team has the
+after step is settled at Start (#217). Besides the agents a team adds at
+`before` or for a question, the one change after Start is the taskmaster's
+pick, which puts another role at a step in place of the one there, before
+that step's agent first starts ([[lead-pick]]).
 
 **What each fact decides** ([[role-files]] has the role files):
 
@@ -71,7 +78,11 @@ settled at Start (#217).
   request is approved and signed off, and the merge waits for them
   ([[path]]). A verdict goes to the agent that pushed the head it reviewed,
   failed checks to the agent that reported the pull request, and a conflict
-  to whoever wrote the files ([[hand-offs]]).
+  to whoever wrote the files ([[hand-offs]]). Which sign-off section a brief
+  gets goes by the step as well, and the after step waits for the sign-off
+  of the agent that reported the pull request ([[sign-off]]). None of these
+  reads a role's name, so a project role the taskmaster picks for a step
+  does each as the built-in role there would (#222).
 - `approval-counts`: whose verdict the Approved gate reads ([[approval]]),
   and whose approval the after step waits for.
 - `edits-files`: what the role may change. The brief from the agent bar
@@ -154,14 +165,16 @@ team.
 
 ## Decisions
 
-- 2026-12-22 (#533): until #222, a project role joins no issue's path, even
-  while it is on: `teamRoles`, `clarifyRole` and `questionRole`, and so
+- 2026-12-22 (#533, #222): a project role joins no issue's path by itself,
+  even while it is on: `teamRoles`, `clarifyRole` and `questionRole`, and so
   `stepRole`, `defaultAssignment`, `clarifyAssignment` and
   `newTeamApprovers`, skip it (`inPath`), and take the built-in role at each
-  step. The rule reads the role's source, `project`: a role of yours has no
-  step but can be `read-only-from-bar`, and `questionRole` could already
-  pick one. Ruled out: keeping the rules to built-in roles, which would have
-  changed what your own roles do.
+  step. Since #222 only the taskmaster's pick puts one at a step
+  ([[lead-pick]]), so Start, Clarify, a question librarian and a team with
+  no taskmaster take the built-in roles. The rule reads the role's source,
+  `project`: a role of yours has no step but can be `read-only-from-bar`,
+  and `questionRole` could already pick one. Ruled out: keeping the rules to
+  built-in roles, which would have changed what your own roles do.
 
 ## Gotchas
 

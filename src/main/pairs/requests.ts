@@ -12,6 +12,8 @@
 // is on at it, it is due, and its agent was not started yet. In a project that
 // lets it, the lead chooses the model and effort of the agent at a step whose
 // role the project leaves at Default, before that agent first starts (#432).
+// It picks the role that runs a step, the built-in role or a project role at
+// it, also before that step's agent first starts (#222).
 // Only the role that leads the issue makes requests, with one exception
 // (#220): a librarian started for a question sends its answer to the agent
 // that asked it, once.
@@ -29,6 +31,7 @@ import { inTimeOrder, type TeamEvent } from '../events/log'
 import { pastGrace } from './describe'
 import { ASKED_LIBRARIAN, questionLibrarians, type AskedLibrarian } from './librarian'
 import { messageFileName, nextMessageNumber, type MessageFile } from './messages'
+import type { Step } from '../roles/format'
 import type { TeamAgentFacts } from './team'
 
 export interface RequestAgent extends TeamAgentFacts {
@@ -46,6 +49,28 @@ export interface StepChoice {
   title: string
   modelSet: boolean
   effortSet: boolean
+}
+
+/**
+ * A role of the project, as a pick of the lead's reads it (#222): its name,
+ * its title, its step, and whether the project has it on.
+ */
+export interface PickRole {
+  name: string
+  title: string
+  step: Step | null
+  on: boolean
+}
+
+/**
+ * What a pick of the lead's may be (#222): the title of the role the team
+ * runs at each step, its agent's there, else the role it would add there,
+ * and every role the project has, by name.
+ */
+export interface Picking {
+  /** A step missing here has no role in the team and none on in the project. */
+  steps: Partial<Record<RequestStep, string>>
+  roles: PickRole[]
 }
 
 export interface RequestState {
@@ -69,6 +94,8 @@ export interface RequestState {
    * not let it choose, else the role at each step that has one.
    */
   choosing: Partial<Record<RequestStep, StepChoice>> | null
+  /** What a pick of the lead's may be (#222). */
+  picking: Picking
   /** How far the issue's path has come, as decideTeam says. */
   reached: { review: boolean; after: boolean }
   /** False until the session list has loaded once: until then no agent is known to be at rest. */
@@ -122,6 +149,12 @@ export type RequestAnswer =
       title: string
       choice: { model?: string; effort?: Effort }
     }
+  /**
+   * Keep the lead's pick of the role that runs the step (#222), by its name:
+   * it takes the place of the role there for the issue, from that step's
+   * first start.
+   */
+  | { type: 'pick'; source: string; step: RequestStep; role: string; title: string }
 
 type AgentEvent = Extract<TeamEvent, { kind: 'agent' }>
 
@@ -200,6 +233,7 @@ function decideOne(event: AgentEvent, state: RequestState, run: Run): RequestAns
   if (line.request === 'answer') return decideAnswer(event, state, run.number, refuse)
   if (line.request === 'ask-librarian') return decideAsk(event, state, run, refuse)
   if (line.request === 'choose') return decideChoose(event, state, asker.title, run.taken, refuse)
+  if (line.request === 'pick') return decidePick(event, state, run.taken, refuse)
   const { request, step } = line
   if (request === undefined || step === undefined) {
     return refuse('A request names what it asks for and its step.')
@@ -271,6 +305,50 @@ function decideChoose(
       ...(model === undefined ? {} : { model }),
       ...(effort === undefined ? {} : { effort })
     }
+  }
+}
+
+/**
+ * The rules of a pick (#222), after the lead's, in order: it names its step
+ * and a role; the team has a role at the step; the role is one of the
+ * project's; it is at that step; it is on; and the agent at the step was
+ * never started, before or in this run. The built-in role at the step can be
+ * picked too, which keeps it there. No request names the lead step, so the
+ * role that leads the issue is never picked.
+ */
+function decidePick(
+  event: AgentEvent,
+  state: RequestState,
+  taken: ReadonlyMap<RequestStep, string>,
+  refuse: (reason: string) => RequestAnswer
+): RequestAnswer {
+  const { step, name } = event.line
+  if (step === undefined || name === undefined) {
+    return refuse('A pick names its step and a role.')
+  }
+  const at = state.picking.steps[step]
+  if (at === undefined) return refuse(`This project has no role on at the ${step} step.`)
+  const role = state.picking.roles.find((candidate) => candidate.name === name)
+  if (!role) return refuse(`This project has no role named ${name}.`)
+  if (role.step !== step) {
+    return refuse(
+      role.step === null
+        ? `The ${role.title} is at no step of an issue's path.`
+        : `The ${role.title} works at the ${role.step} step, not the ${step} step.`
+    )
+  }
+  if (!role.on) return refuse(`The ${role.title} is off in this project.`)
+  const started =
+    taken.has(step) || state.agents.some((agent) => agent.step === step && agent.sessionId !== null)
+  if (started) {
+    return refuse(`The ${at} was already started. A pick counts only before its first start.`)
+  }
+  return {
+    type: 'pick',
+    source: requestSource(event.line),
+    step,
+    role: role.name,
+    title: role.title
   }
 }
 
@@ -505,9 +583,19 @@ function isAnswer(line: AppEventLine): boolean {
 export interface RequestDone {
   /** The request it answers, as `<agent> request <time>`. */
   request: string
-  /** The step started, brought back, skipped or chosen for. An answer, or a question, has none. */
+  /**
+   * The step started, brought back, skipped, chosen or picked for. An answer,
+   * or a question, has none.
+   */
   step?: RequestStep
-  outcome: 'started' | 'brought-back' | 'skipped' | 'answered' | typeof ASKED_LIBRARIAN | 'chose'
+  outcome:
+    | 'started'
+    | 'brought-back'
+    | 'skipped'
+    | 'answered'
+    | typeof ASKED_LIBRARIAN
+    | 'chose'
+    | 'picked'
   /**
    * The agent started or brought back, the agent an answer is for, or the
    * librarian started for a question (#220).
@@ -522,6 +610,8 @@ export interface RequestDone {
   /** For a choice (#432): the model and the effort chosen, each when it was. */
   model?: string
   effort?: Effort
+  /** For a pick (#222): the name of the role picked. */
+  role?: string
   /** What the request command prints after "Done: ". */
   text: string
 }
@@ -563,6 +653,15 @@ export function requestDone(
       outcome: 'chose',
       ...answer.choice,
       text: `chose ${choiceText(answer.choice)} for the ${answer.title}.`
+    }
+  }
+  if (answer.type === 'pick') {
+    return {
+      request: answer.source,
+      step: answer.step,
+      outcome: 'picked',
+      role: answer.role,
+      text: `picked ${answer.title} for the ${answer.step} step.`
     }
   }
   const { source: request, step } = answer

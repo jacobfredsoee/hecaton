@@ -100,8 +100,8 @@ Two built-in files with one name: the second is invalid.
 them to decisions 21 and 43. A file that breaks a rule is listed as invalid,
 with the reason:
 
-- No step yet (until #222): "Your own roles cannot have a step yet. Remove
-  the "step" line. The role then starts from the agent bar."
+- No step: "Your own roles cannot have a step yet. Remove the "step" line.
+  The role then starts from the agent bar."
 - `approval-counts: false`, so their approval never counts ([[approval]]).
 - Not the name of a built-in role or of another of yours, and not `chat`,
   `talk` or `explain` (`RESERVED_NAMES`): `chat` would give the same session
@@ -165,8 +165,10 @@ skills: [game-dev]
   builder alike, is the shipped skill `hecaton:making-roles` ([[shipped-skills]]).
 
 Where they are read from, which project sees them and their switch are on
-[[roles]]. They start from the agent bar, and join no issue's path until
-#222 ([[teams]]).
+[[roles]]. They start from the agent bar, and run a step of an issue only
+when the taskmaster picks one for it, in place of the built-in role there
+([[lead-pick]]). A project role's `title` and `description` are what the
+taskmaster's brief lists to pick by.
 
 **The example.** **Open roles folder**, under the rows of the settings'
 Roles part, puts `example.md.txt` in your roles folder and shows the
@@ -213,8 +215,8 @@ facts, so `ensureExample` replaces one whose hash is in `EARLIER_EXAMPLES`.
   with a role starts in the base folder ([[agent-start]]), and Claude Code
   does not load a repo's skills from a folder above it
   ([[claude-code-plugins]]). So in a base folder that holds several repos,
-  its brief names skills it does not have. #538 is to fix that, and it
-  matters for #222 too.
+  its brief names skills it does not have. #538 is to fix that. It holds
+  for a project role the taskmaster picks for a step too ([[lead-pick]]).
 
 ## Known debt
 

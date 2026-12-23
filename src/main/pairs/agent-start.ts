@@ -39,7 +39,7 @@ import { roleStartOptions } from '../roles/skills'
 import { findWikiIndexes, wikiFolderOf, wikiIndexPaths, type WikiIndex } from '../roles/wiki'
 import { namingPart } from '../sessions/chat-names'
 import type { SessionRunner } from '../sessions/runner'
-import { startsOn, teamApprovers } from './assignment'
+import { pickable, startsOn, teamApprovers } from './assignment'
 import type { PairRecord, PairStore } from './record'
 import type { ReviewIdentity, TeamState } from './team'
 
@@ -52,7 +52,8 @@ export interface TeamAgentStartsOptions {
   reportRuntime: ReportRuntime
   /** The skills that ship with the app, loaded into every session with a brief. */
   skillsDir?: string
-  roles(): LoadedRole[]
+  /** The roles a project has: the library's, then its own project roles (#533). */
+  roles(projectId: string): LoadedRole[]
   fileExists?(path: string): Promise<boolean>
   now?: () => number
 }
@@ -173,7 +174,9 @@ export class TeamAgentStarts {
         ...context,
         request,
         // Whether it chooses the model and effort of a role left at Default (#432).
-        chooses: project.settings.leadChoosesModels
+        chooses: project.settings.leadChoosesModels,
+        // The roles it may pick for each step (#222).
+        picks: pickable(this.options.roles(projectId), project.settings.rolesOn)
       })
     } else {
       values = workerValues({ ...context, reviewed: team.reviewed })
@@ -190,6 +193,7 @@ export class TeamAgentStarts {
       // Sign-offs as the team's roles are (#215). A librarian started for a
       // question (#220) is not at the after step.
       this.signOff(
+        projectId,
         roleFile,
         record.agents
           .filter((member) => member.question === undefined)
@@ -555,12 +559,13 @@ export class TeamAgentStarts {
    * agent's approval counts.
    */
   private signOff(
+    projectId: string,
     role: LoadedRole,
     team: readonly string[],
     context: { repo: { owner: string; name: string; defaultBranch: string }; report: string },
     wikiFolder: string
   ): SignOff | null {
-    const roles = this.options.roles()
+    const roles = this.options.roles(projectId)
     const facts = (name: string) => roles.find((candidate) => candidate.name === name)
     return chooseSignOff({
       role,

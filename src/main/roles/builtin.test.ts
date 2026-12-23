@@ -17,6 +17,7 @@ import {
   leadValues,
   librarianKickoff,
   librarianValues,
+  pickingSentence,
   plannedLine,
   questionKickoff,
   questionLine,
@@ -1240,7 +1241,8 @@ describe('the taskmaster', () => {
     report: reportCommandLine(runtime, identity),
     request: requestCommandLine(runtime, identity),
     messages: context.messages,
-    chooses: false
+    chooses: false,
+    picks: []
   }
   // The team's own value (#210), as PairService adds it to every brief.
   const status = teamStatusCommandLine(
@@ -1472,6 +1474,69 @@ describe('the taskmaster', () => {
     expect(on.replace(choosingSentence(true, request), '')).toBe(
       brief().replace(choosingSentence(false, request), '')
     )
+  })
+
+  // #222: the roles it may pick for a step, only with a project role on.
+  it('with no project role on, says every step runs its built-in role, and has no pick request', () => {
+    expect(stepOf(brief(), 2)).toContain(
+      'This project has no roles of its own: every step runs its built-in role.'
+    )
+    expect(brief()).not.toContain(' pick --step')
+  })
+
+  it("with project roles on, lists each step's roles in step 2 and gives the pick request, before any other", () => {
+    const picks = [
+      {
+        step: 'build',
+        builtIn: {
+          name: 'worker',
+          title: 'Worker',
+          description: 'Implements the issue and opens its pull request'
+        },
+        variants: [
+          { name: 'game-dev', title: 'Game dev', description: 'Builds gameplay in Godot' },
+          { name: 'designer', title: 'Designer', description: 'Builds screens to a design' }
+        ]
+      },
+      {
+        step: 'review',
+        builtIn: {
+          name: 'reviewer',
+          title: 'Reviewer',
+          description: 'Reviews the pull request and gives a verdict'
+        },
+        variants: [{ name: 'tester', title: 'Game tester', description: 'Plays the build' }]
+      }
+    ]
+    const on = renderBrief(
+      role('taskmaster'),
+      { ...leadValues({ ...leadContext, picks }), status },
+      role('taskmaster').skills
+    )
+    const { request } = leadContext
+    // Its own paragraph in step 2, one line, as every value is.
+    const step2 = stepOf(on, 2)
+    expect(step2).toContain(
+      'This project has roles of its own, each a variant of the built-in role at its step, with knowledge of its own.'
+    )
+    expect(step2).toContain(
+      'Decide, the way the skill says under "Roles of the project", which role runs each step listed here.'
+    )
+    expect(step2).toContain(
+      `For a step that is not to run its built-in role, ask for the one it runs before any other request, one request per step: \`${request} pick --step <step> --name <role>\`. A step you pick nothing for runs its built-in role. In doubt, pick nothing.`
+    )
+    expect(step2).toContain(
+      'At the build step: `worker` (Worker, built in): Implements the issue and opens its pull request; `game-dev` (Game dev): Builds gameplay in Godot; `designer` (Designer): Builds screens to a design. At the review step: `reviewer` (Reviewer, built in): Reviews the pull request and gives a verdict; `tester` (Game tester): Plays the build.'
+    )
+    expect(pickingSentence(picks, request)).not.toContain('\n')
+    // The rest of the brief is the same.
+    expect(on.replace(pickingSentence(picks, request), '')).toBe(
+      brief().replace(pickingSentence([], request), '')
+    )
+  })
+
+  it('names the section of its skill the picking text points at', () => {
+    expect(shippedSkill('leading-an-issue').body).toContain('\n## Roles of the project\n')
   })
 
   it('ends with the skills paragraph that names its skill', () => {

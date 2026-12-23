@@ -1,7 +1,7 @@
 ---
 title: Fake agents
 summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -24,8 +24,8 @@ with no script step, does it with `firstTeam` ([[first-team]]).
   `test/fakes/fake-claude.cjs`.
 - `e2e/fix-setup.ts`, the helpers for a team, or a chat, the fake plays (the
   rest of the file is on [[fake-gh-helpers]] and [[first-team]]):
-  - `Step`: one script step, for one of the five roles of a team or for a
-    chat, the role `chat`. Any step can name its session with `chatName`
+  - `Step`: one script step, for one of the five roles of a team, a
+    project role a team runs (#222), or a chat, the role `chat`. Any step can name its session with `chatName`
     (#339, #532).
   - `script(scenario, steps)`: writes the script, `claude-script.json`, from
     `Step`s. It is the only code in `e2e/` and `test/` that writes the file
@@ -163,6 +163,11 @@ the call:
   report of work is typed the continue line once the wait passes
   ([[interrupted-agents]]). A step that means "it stops" reports `waiting`,
   as the worker's after the verdict in `e2e/stuck.spec.ts` does.
+- A role in a script must have no dash in its name. The fake reads a
+  session's role from the last word after the dashes, so a project role
+  named `game-dev`, whose session ends in `-game-dev`, would play `dev`.
+  That is why `e2e/project-roles.spec.ts` picks a role named `gamedev`
+  (#222, [[lead-pick]]).
 - `requests`'s type is not checked: `JSON.parse` returns whatever the fake
   wrote. A type narrower than the record does not narrow it, and a `toEqual`
   on whole records still compares every field. The old copies declared

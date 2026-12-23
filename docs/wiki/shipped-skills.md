@@ -111,7 +111,7 @@ whoever builds the issue it writes.
   too vague to tell what the problem is; not when only the how is missing.
   A small gap with one obvious answer goes to the build, with the assumption
   in one comment that starts with "Assumption:". An issue labelled
-  `needs:jacob` is always planned first, and planning is rare. Four parts
+  `needs:jacob` is always planned first, and planning is rare. Five parts
   follow:
   - "Models and effort" (#432): where the project lets it, choose the model
     and effort of an agent of the team whose role the project leaves at
@@ -123,6 +123,13 @@ whoever builds the issue it writes.
     checks the work, as with no CI, its review is the safety net. In doubt,
     leave the default. Choose before the agent's step starts
     ([[lead-choice]]).
+  - "Roles of the project" (#222): where its brief lists roles of the
+    project, each a variant of the built-in role at its step, pick the role
+    that runs each step by what the issue is about. A project role when the
+    issue's work is what its description says, such as gameplay for a game
+    dev; the built-in role when the issue is about something else, or about
+    more than the role knows. In doubt, pick nothing. Pick before the step
+    starts, and before choosing its model or effort ([[lead-pick]]).
   - "Going back later" (#212): until the merge it can send an issue back to
     planning. When an agent fails, read its reason first: plan when it is
     about what the issue asks; for anything else, such as a broken tool, a

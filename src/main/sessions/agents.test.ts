@@ -541,7 +541,7 @@ describe('AgentService', () => {
     )
     yours.roles = [{ ...reviewer, source: 'yours', file: 'reviewer.md' }]
     expect(emblems()?.[1]).toEqual({ id: 'yours', letter: 'R', title: 'Reviewer' })
-    // A project role with a drawing in a team, once #222 lets one in, has its drawing (#534).
+    // A project role with a drawing in a team, picked by its lead (#222), has its drawing (#534).
     const drawing = { viewBox: '0 0 48 48', charge: [{ d: 'M4 4h9v9z', fill: 'cream' as const }] }
     yours.roles = [
       {
@@ -552,6 +552,60 @@ describe('AgentService', () => {
       }
     ]
     expect(emblems()?.[1]).toEqual({ id: 'yours', letter: null, title: 'Reviewer', drawing })
+    service.stop()
+  })
+
+  it('shows a project role the taskmaster picked for a step by its title, with the emblem of a role of its own (#222)', async () => {
+    const worker = roleFile(
+      '---\nname: worker\ntitle: Worker\ndescription: Builds.\nstep: build\nedits-files: true\napproval-counts: false\n---\n\nBuild.\n',
+      'worker.md'
+    )
+    const library: { roles: LoadedRole[] } = {
+      roles: [
+        { ...worker, source: 'built-in', file: 'worker.md' },
+        {
+          ...worker,
+          name: 'game-dev',
+          title: 'Game dev',
+          source: 'project',
+          file: '.hecaton/roles/game-dev.md',
+          repo: 'app'
+        }
+      ]
+    }
+    const { runner, service } = setup({
+      pairAgents: () => [source],
+      roleAgents: {
+        store: new RoleAgentStore('/nowhere'),
+        roles: () => library,
+        briefFile: () => ''
+      }
+    })
+    runner.add({ id: 'bbbbbbb1', name: 'hecaton-app-3-game-dev' })
+    const source = pairSource({
+      agents: [
+        pairAgent({ id: 'game-dev-1', role: 'game-dev', sessionId: 'bbbbbbb1', step: 'build' })
+      ]
+    })
+    await service.selectProject('app')
+    await service.refresh()
+    const [shown] = service.view('app').pairs[0]?.agents ?? []
+    expect(shown).toMatchObject({
+      label: 'Game dev',
+      what: 'Game dev',
+      emblem: { id: 'yours', letter: 'G', title: 'Game dev' }
+    })
+    // With a drawing next to its role file, its emblem is that drawing (#534).
+    const drawing = { viewBox: '0 0 48 48', charge: [{ d: 'M4 4h9v9z', fill: 'cream' as const }] }
+    library.roles = library.roles.map((role) =>
+      role.name === 'game-dev' ? { ...role, icon: { ok: true, drawing } } : role
+    )
+    expect(service.view('app').pairs[0]?.agents[0]?.emblem).toEqual({
+      id: 'yours',
+      letter: null,
+      title: 'Game dev',
+      drawing
+    })
     service.stop()
   })
 

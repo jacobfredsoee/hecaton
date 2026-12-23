@@ -28,7 +28,10 @@ The five roles and the path were decided with Jacob in the roles round, on
 
 The worker is the one role every project has (decision 28). The others are
 switched on or off per project, and a new project has all five on
-([[project-settings]]).
+([[project-settings]]). A project role (#533) at a step does that step's
+job, on the brief of the built-in role there, when the taskmaster picks it
+for the issue, and the facts in this table hold for it as for that role
+([[lead-pick]], #222).
 
 The last step before the merge is the after step. In a team with a role at
 `after`, the librarian, the merge does not end at the approval: the
@@ -51,7 +54,8 @@ step runs (#219, [[led-teams]]).
   with the fact `step` ([[role-files]]).
 - `src/main/pairs/assignment.ts`: `TEAM_STEPS`, `teamRoles` and
   `startingRoles`, the roles of an issue's team in the order of the path and
-  the ones Start starts ([[teams]]).
+  the ones Start starts ([[teams]]); `teamStepRole`, the role a team runs at
+  a step, the one the taskmaster picked included ([[lead-pick]]).
 - `src/main/pairs/requests.ts`: `decideOne`, which refuses a skip of build
   or review ([[requests]]).
 - `src/main/pairs/team.ts`: `decideTeam`, its `after`, which says when the
@@ -75,8 +79,9 @@ step runs (#219, [[led-teams]]).
 **The steps.** A role file names its step with the fact `step`: `lead`,
 `before`, `build`, `review` or `after` (#194, [[role-files]]). The app reads
 the fact, never a role's name ([[teams]]). A role with no step, which every
-role of yours is for now, starts from the agent bar only ([[roles]]). So
-does a project role until #222, though it has a step (#533).
+role of yours is, starts from the agent bar only ([[roles]]). A project role
+has a step, and runs it only when the taskmaster picks it for the issue, in
+place of the built-in role there: one role per step ([[lead-pick]], #222).
 
 - **Build** always runs. **Review** runs when the team has a role at it, and
   no request can skip either ([[requests]]). **Before** and **after** are
@@ -84,12 +89,13 @@ does a project role until #222, though it has a step (#533).
 - **With a taskmaster**, a role on at `lead`, Start starts it alone. It
   decides whether the issue is planned first, asks the app to start or skip
   the before step and later the after step, and may send the issue back to
-  planning before the merge ([[led-teams]]).
+  planning before the merge ([[led-teams]]). Where the project has roles of
+  its own, it picks the role that runs each step ([[lead-pick]]).
 - **Without one**, Start starts the role at build, and review and after
   follow when the project has them on (decision 27). Nobody judges whether
   the issue is clear, so the before step never runs by itself: you use
   **Clarify** on the issue first ([[teams]]). Questions come to you
-  ([[questions]]).
+  ([[questions]]). Every step runs its built-in role.
 - **The routine hand-offs stay with the app** (decision 25): a pull request
   opened, new commits, a verdict, failed checks and a conflict
   ([[hand-offs]]). The worker and the reviewer talk through the pull

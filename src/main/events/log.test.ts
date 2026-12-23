@@ -375,6 +375,30 @@ describe('parseEventLog: requests (#208)', () => {
     expect(badLines).toBe(1)
   })
 
+  // #222: a pick holds the name of the role it picked for its step.
+  it('reads a pick with its step and the name of the role', () => {
+    const { events, badLines } = parseEventLog(
+      line({
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'pick',
+        step: 'build',
+        name: 'game-dev',
+        token: 't4skm4stert0ken0'
+      }),
+      team
+    )
+    expect(events).toMatchObject([
+      {
+        kind: 'agent',
+        line: { type: 'request', request: 'pick', step: 'build', name: 'game-dev' },
+        rejected: null
+      }
+    ])
+    expect(badLines).toBe(0)
+  })
+
   it("reads the app's two answers, and counts a request for something else as a bad line", () => {
     const text = [
       line({ by: 'app', type: 'request-done', request: 'taskmaster-1 request t', text: 'x' }),

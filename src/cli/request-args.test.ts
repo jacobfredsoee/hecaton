@@ -59,10 +59,10 @@ describe('parseRequestArgs (#208)', () => {
 
   it('names the requests there are for an unknown one, or none', () => {
     expect(error(['start', '--step', 'before', ...ID])).toBe(
-      'Unknown request "start". Requests: start-step, skip-step, answer, ask-librarian, choose.'
+      'Unknown request "start". Requests: start-step, skip-step, answer, ask-librarian, choose, pick.'
     )
     expect(error(['--step', 'before', ...ID])).toBe(
-      'Give a request first. Requests: start-step, skip-step, answer, ask-librarian, choose.'
+      'Give a request first. Requests: start-step, skip-step, answer, ask-librarian, choose, pick.'
     )
     expect(error(['start-step', 'skip-step', '--step', 'before', ...ID])).toBe(
       'Give exactly one request, not "start-step" "skip-step".'
@@ -170,6 +170,61 @@ describe('parseRequestArgs: choose (#432)', () => {
     )
     expect(error(['choose', '--step', 'build', '--effort', 'huge', ...ID])).toBe(
       '--effort must be low, medium, high, xhigh or max, not "huge".'
+    )
+  })
+})
+
+describe('parseRequestArgs: pick (#222)', () => {
+  it('takes --step and the name of a role, as a request line', () => {
+    expect(ok(['pick', '--step', 'build', '--name', 'game-dev', ...ID])).toEqual({
+      log: '/data/events/app/pair-1.jsonl',
+      line: {
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        type: 'request',
+        request: 'pick',
+        step: 'build',
+        name: 'game-dev',
+        token: 'a1b2c3d4e5f6a7b8'
+      }
+    })
+    // The built-in role at the step is a role too: it is the app's to say which may run there.
+    expect(ok(['pick', '--step=review', '--name=reviewer', ...ID]).line).toMatchObject({
+      step: 'review',
+      name: 'reviewer'
+    })
+  })
+
+  it('needs a step of the path and a role name, and nothing else', () => {
+    expect(error(['pick', '--name', 'game-dev', ...ID])).toBe(
+      '--step is required: before, build, review or after.'
+    )
+    expect(error(['pick', '--step', 'lead', '--name', 'game-dev', ...ID])).toBe(
+      '--step must be before, build, review or after, not "lead".'
+    )
+    expect(error(['pick', '--step', 'build', ...ID])).toBe(
+      '--name is required: the role to pick, such as worker or game-dev.'
+    )
+    expect(error(['pick', '--step', 'build', '--name', 'Game Dev', ...ID])).toBe(
+      '--name must be a role\'s name, such as worker or game-dev, not "Game Dev".'
+    )
+    expect(error(['pick', '--step', 'build', '--name', 'game-dev', '--to', 'x', ...ID])).toBe(
+      'pick does not take --to.'
+    )
+    expect(error(['pick', '--step', 'build', '--name', 'game-dev', '--model', 'x', ...ID])).toBe(
+      'pick does not take --model.'
+    )
+  })
+
+  it('is the only request that takes --name', () => {
+    expect(error(['start-step', '--step', 'build', '--name', 'game-dev', ...ID])).toBe(
+      'start-step does not take --name.'
+    )
+    expect(
+      error(['choose', '--step', 'build', '--model', 'sonnet', '--name', 'game-dev', ...ID])
+    ).toBe('choose does not take --name.')
+    expect(error(['answer', '--to', 'worker-1', '--name', 'game-dev', ...ID])).toBe(
+      'answer does not take --name.'
     )
   })
 })

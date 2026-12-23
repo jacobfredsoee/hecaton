@@ -70,7 +70,7 @@ describe('PairEventFollower', () => {
     const onChange = vi.fn()
     const follower = new PairEventFollower({
       paths,
-      step: (role) => (role === 'reviewer' ? 'review' : 'build'),
+      step: (_projectId, role) => (role === 'reviewer' ? 'review' : 'build'),
       onChange,
       pollMs: 20
     })
@@ -94,6 +94,27 @@ describe('PairEventFollower', () => {
     // A pair that stopped is let go of.
     follower.sync('app', [record([worker, tester], 'stopped')])
     expect(follower.events('app', 'pair-1')).toEqual([])
+    follower.stopAll()
+  })
+
+  it("reads a role's step in the team's project, so a project role picked at review gives verdicts (#222)", async () => {
+    const asked: [string, string][] = []
+    const follower = new PairEventFollower({
+      paths,
+      step: (projectId, role) => {
+        asked.push([projectId, role])
+        return projectId === 'app' && role === 'tester' ? 'review' : null
+      },
+      onChange: () => {},
+      pollMs: 20
+    })
+    const tester = agent('tester-1', 'tester', 't'.repeat(32))
+    follower.sync('app', [record([tester])])
+    report('tester-1', 'tester', 'verdict', tester.token)
+    await vi.waitFor(() => expect(follower.events('app', 'pair-1')).toHaveLength(1))
+    // Only a role at review may report a verdict: the tester is, in this project.
+    expect(follower.events('app', 'pair-1')[0]).toMatchObject({ kind: 'agent', rejected: null })
+    expect(asked).toContainEqual(['app', 'tester'])
     follower.stopAll()
   })
 })

@@ -6,6 +6,8 @@ import {
   clarifyRole,
   defaultAssignment,
   newTeamApprovers,
+  pickable,
+  pickedFor,
   questionRole,
   roleAssignment,
   startingRoles,
@@ -13,7 +15,9 @@ import {
   stepRole,
   teamApprovers,
   teamRoles,
-  withChoice
+  teamStepRole,
+  withChoice,
+  withPick
 } from './assignment'
 
 type Role = RoleFacts & { source: RoleSource }
@@ -469,6 +473,16 @@ describe('withChoice', () => {
     })
   })
 
+  it('keeps that the lead picked the role (#222)', () => {
+    const picked = {
+      ...team,
+      roles: [{ role: 'worker', model: null, effort: null, picked: true as const }]
+    }
+    expect(withChoice(picked, role('worker'), {}, { effort: 'low' }).roles).toEqual([
+      { role: 'worker', model: null, effort: 'low', chosen: { effort: 'low' }, picked: true }
+    ])
+  })
+
   it('adds a role the team does not list yet, such as the role at before', () => {
     const planner = role('planner', { step: 'before', effort: 'max' })
     expect(withChoice(team, planner, {}, { model: 'haiku' }).roles).toEqual([
@@ -514,7 +528,8 @@ describe('startsOn', () => {
 
 describe('a project role (#533)', () => {
   // The built-in roles at each step, and a project role at each, made to come
-  // first by name, all on: the project's are never taken until #222.
+  // first by name, all on: the project's are never taken unless the lead
+  // picks one (#222).
   const lead = role('lookout', { step: 'lead' })
   const before = role('scribe', { step: 'before' })
   const after = role('keeper', { step: 'after', editsFiles: true, readOnlyFromBar: true })
@@ -573,5 +588,137 @@ describe('a project role (#533)', () => {
   it('gives no approval to a new team, as it joins none', () => {
     expect(newTeamApprovers(withVariants, allOn)).toBe(1)
     expect(newTeamApprovers(withVariants, { ...allOn, aardvark: false })).toBe(0)
+  })
+})
+
+// #222: the role that leads the issue picks the role that runs a step.
+describe('withPick', () => {
+  const lead = role('lookout', { step: 'lead' })
+  const variant = role('game-dev', { step: 'build', source: 'project', model: 'opus' })
+  const library = [lead, builder, checker, variant]
+  const facts = (name: string) => library.find((candidate) => candidate.name === name)
+  const team = {
+    roles: [
+      { role: 'lookout', model: null, effort: null },
+      { role: 'zebra', model: null, effort: null, chosen: { effort: 'low' as const } },
+      { role: 'aardvark', model: null, effort: null }
+    ],
+    checkout: 'worktree' as const
+  }
+
+  it("takes the place of the role at its step, where it was, keeping the lead's choice there", () => {
+    expect(withPick(team, variant, {}, facts)).toEqual({
+      roles: [
+        { role: 'lookout', model: null, effort: null },
+        {
+          role: 'game-dev',
+          model: 'opus',
+          effort: 'low',
+          chosen: { effort: 'low' },
+          picked: true
+        },
+        { role: 'aardvark', model: null, effort: null }
+      ],
+      checkout: 'worktree'
+    })
+  })
+
+  it("runs on the project's setting for the picked role, over its role file", () => {
+    const picked = withPick(team, variant, { roleModels: { 'game-dev': 'sonnet' } }, facts)
+    expect(picked.roles[1]).toMatchObject({ role: 'game-dev', model: 'sonnet' })
+  })
+
+  it('never leaves two roles at one step: a second pick takes the place of the first', () => {
+    const once = withPick(team, variant, {}, facts)
+    const back = withPick(once, builder, {}, facts)
+    expect(back.roles.map((entry) => entry.role)).toEqual(['lookout', 'zebra', 'aardvark'])
+    expect(back.roles[1]).toEqual({
+      role: 'zebra',
+      model: null,
+      effort: 'low',
+      chosen: { effort: 'low' },
+      picked: true
+    })
+  })
+
+  it('adds the role at a step the team lists no role at yet, such as the role at before', () => {
+    const planner = role('planner-ish', { step: 'before', source: 'project' })
+    const picked = withPick(team, planner, {}, (name) =>
+      name === 'planner-ish' ? planner : facts(name)
+    )
+    expect(picked.roles).toEqual([
+      ...team.roles,
+      { role: 'planner-ish', model: null, effort: null, picked: true }
+    ])
+  })
+})
+
+describe('pickedFor and teamStepRole', () => {
+  const before = role('scribe', { step: 'before' })
+  const variant = role('game-scribe', { step: 'before', source: 'project' })
+  const library = [before, builder, checker, variant]
+  const facts = (name: string) => library.find((candidate) => candidate.name === name)
+  const none = { roles: [] }
+  const picked = {
+    roles: [{ role: 'game-scribe', model: null, effort: null, picked: true as const }]
+  }
+
+  it('is the role the lead picked for the step, by its facts', () => {
+    expect(pickedFor(picked, 'before', facts)).toBe('game-scribe')
+    expect(pickedFor(picked, 'build', facts)).toBeNull()
+    expect(pickedFor(none, 'before', facts)).toBeNull()
+    // An entry the lead did not pick, such as one a choice added, is no pick.
+    const chosen = { roles: [{ role: 'game-scribe', model: null, effort: null }] }
+    expect(pickedFor(chosen, 'before', facts)).toBeNull()
+  })
+
+  it('adds the picked role at its step while it is on, else the role the project has on there', () => {
+    expect(teamStepRole(library, {}, picked, 'before')?.name).toBe('game-scribe')
+    expect(teamStepRole(library, {}, picked, 'build')?.name).toBe('zebra')
+    expect(teamStepRole(library, {}, none, 'before')?.name).toBe('scribe')
+    // Switched off since, or no longer loaded: the built-in role.
+    expect(teamStepRole(library, { 'game-scribe': false }, picked, 'before')?.name).toBe('scribe')
+    expect(teamStepRole([before, builder], {}, picked, 'before')?.name).toBe('scribe')
+  })
+})
+
+describe('pickable', () => {
+  const before = role('scribe', { step: 'before' })
+  const after = role('keeper', { step: 'after' })
+  const library = [
+    role('lookout', { step: 'lead' }),
+    before,
+    builder,
+    checker,
+    after,
+    role('game-dev', { step: 'build', source: 'project' }),
+    role('level-dev', { step: 'build', source: 'project' }),
+    role('tester', { step: 'review', source: 'project' }),
+    role('helper', { source: 'yours' })
+  ]
+
+  it('lists each step with a project role on, its built-in role first, in the order of the path', () => {
+    expect(
+      pickable(library, {}).map(({ step, builtIn, variants }) => [
+        step,
+        builtIn.name,
+        names(variants)
+      ])
+    ).toEqual([
+      ['build', 'zebra', ['game-dev', 'level-dev']],
+      ['review', 'aardvark', ['tester']]
+    ])
+  })
+
+  it('leaves out a project role that is off, and a step whose built-in role is off', () => {
+    const off = { 'level-dev': false, aardvark: false }
+    expect(pickable(library, off).map(({ step, variants }) => [step, names(variants)])).toEqual([
+      ['build', ['game-dev']]
+    ])
+  })
+
+  it('is empty with no project role on', () => {
+    expect(pickable([before, builder, checker, after], {})).toEqual([])
+    expect(pickable(library, { 'game-dev': false, 'level-dev': false, tester: false })).toEqual([])
   })
 })

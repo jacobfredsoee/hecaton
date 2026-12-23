@@ -1,7 +1,7 @@
 ---
 title: Merge gates
 summary: The gates a pull request must pass before the app merges it, how and how often their inputs are read, what each gate switch leaves out, and how the after step, or in a led team the taskmaster's decision about it, holds the merge.
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -192,9 +192,9 @@ What holds in either case:
   when the pull request has a conflict.
 - The Conflicts reason names the repo's default branch, but GitHub works out
   conflicts against the pull request's base branch.
-- The hold reads each agent's step from the role library on every run. If the
-  librarian's role file is removed or becomes invalid while a team runs, the
-  hold lifts.
+- The hold reads each agent's step from the project's roles on every run.
+  If the librarian's role file is removed or becomes invalid while a team
+  runs, the hold lifts.
 - Saving a gate switch does not run the reconciler itself. The change is
   picked up by the next run, at most 10 seconds later.
 
