@@ -12,7 +12,8 @@
 // the log: an answer (#209) saved for the agent that asked; a start of the
 // before step or bringing its agent back (#212), which sends the questions
 // with it to planning; or a `needs-you` report of its own, which passes them
-// on to you with its note. A question with the lead comes to you all the
+// on to you with its note, and you answer them on the lead while it can act
+// (#544). A question with the lead comes to you all the
 // same when the lead cannot act, its session stopped or gone or its latest
 // line a failure, and when the lead sat idle for the wait of a silent lead
 // (#212) after the line that told it of the question. A question is closed
@@ -80,13 +81,17 @@ export interface TeamQuestions {
   /** Every question, oldest first. */
   questions: QuestionEntry[]
   /**
-   * What the lead's `needs-you` is, while it is the lead's latest line:
-   * `passing` while it passes teammates' questions on and one of them is
-   * still open, so its badge says "passed to you"; `passed` once they are
-   * all closed, which closes it with them. Null when it is the lead's own
-   * question, or the lead has none.
+   * Whether the lead's latest line is a `needs-you` that passed teammates'
+   * questions on: its note to you, not a question of its own.
    */
-  lead: 'passing' | 'passed' | null
+  passing: boolean
+  /**
+   * Whether the lead can act on a question: false in a team with no lead,
+   * and when its latest line is a failure or its session cannot take one
+   * (`leadGone`). A question it passed on needs you on the lead while it can
+   * (#544), where you answer it, and else on the agent that asked.
+   */
+  leadCanAct: boolean
 }
 
 /** Where each of the team's questions stands. */
@@ -101,8 +106,8 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
   const typedAt = new Map<string, number>()
   /** The text of each answer, by the request that sent it (#209). */
   const answers = new Map<string, string>()
-  /** The questions the lead's latest `needs-you` passed on, while it is its latest line. */
-  let passedOn: QuestionEntry[] | null = null
+  /** Whether the lead's latest line is a `needs-you` that passed questions on. */
+  let passing = false
   /** The librarians the lead asked a question (#220). */
   const librarians = [...questionLibrarians(input.events).values()]
   /** The lead's questions with a librarian are with it again, after the line `waitOn`. */
@@ -167,9 +172,7 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
     if (event.rejected !== null) continue
     const { line } = event
     const isLead = line.agent === lead?.id
-    if (isLead) {
-      passedOn = null
-    }
+    if (isLead) passing = false
     if (line.type === 'request') {
       if (line.request === 'answer' && line.text !== undefined) {
         answers.set(requestSource(line), line.text)
@@ -190,7 +193,7 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
         asked.state = 'passed-on'
         asked.note = { role: line.role, text }
       }
-      passedOn = withLead
+      passing = true
       continue
     }
     const toLead = lead !== null && !isLead && stepOf(line.agent) !== 'before'
@@ -248,10 +251,7 @@ export function teamQuestions(input: QuestionsInput): TeamQuestions {
     entry.label = questionLabel(entry.state, entry.lead)
   }
 
-  return {
-    questions,
-    lead: passedOn === null ? null : passedOn.some((asked) => asked.open) ? 'passing' : 'passed'
-  }
+  return { questions, passing, leadCanAct: lead !== null && !cannotAct }
 }
 
 /**

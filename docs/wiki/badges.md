@@ -1,7 +1,7 @@
 ---
 title: Badges
 summary: What a team agent's badge and the strip's words next to the issue number say, and why: the session first and the last report second, "interrupted" for an agent whose turn broke off, the words once approved, in a team with no review step, while the after step holds the merge, the taskmaster's own badge, and an agent whose question went to the taskmaster.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -139,8 +139,9 @@ until the librarian is started (#219), "approved, waiting for taskmaster";
 after a skip, the gates alone decide.
 
 **The taskmaster's badge (#211).** It says "working" while it decides and
-"idle" at rest, and "needs you", "failed", "stopped" or "session gone" as
-any agent's. It never says "waiting for": it waits for nobody, so its own
+"idle" at rest, or "needs you" at rest while a question it passed on to you
+is open (#544, below), and "needs you", "failed", "stopped" or "session
+gone" as any agent's. It never says "waiting for": it waits for nobody, so its own
 `waiting` shows as "idle", and the words of an approved team, of the after
 step and of a planning round leave it out. A request of its closes a
 question or a failure it reported before. Once the before step is settled,
@@ -154,10 +155,18 @@ taskmaster says "asked the taskmaster", named by the role at `lead`, also
 while a librarian the taskmaster asked works on it (#220), and the team does
 not need you. Once the answer's line is delivered it is at rest until it
 reports again. One whose question went to planning says "waiting for
-planner". One whose question came to you, passed on or after the wait, says
-"needs you". The taskmaster that passed questions on says "passed to you"
-until they are closed, then "idle". Where each question stands comes from
-`teamQuestions` ([[questions]]).
+planner". One whose question came to you after the wait, or because the
+taskmaster cannot act, says "needs you".
+
+A question the taskmaster passed on to you needs you on the taskmaster,
+where you answer it (#544). The taskmaster at rest says "needs you", with
+the note of the newest open question it passed on (`leadAtRest` in
+`describePair`); busy, it says "working", as any agent. The agent that
+asked still says "asked the taskmaster", with no mark. The team's phase is
+"needs you" ([[question-holds]]), and the strip and the Questions list say
+"passed to you" ([[questions]]). Once the taskmaster has failed, stopped or
+is gone, the question is back on the agent that asked, which says "needs
+you". Where each question stands comes from `teamQuestions`.
 
 ## Decisions
 
@@ -189,4 +198,9 @@ until they are closed, then "idle". Where each question stands comes from
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-23 (#547): while the session list has not loaded, an open
+  question the taskmaster passed on has the taskmaster saying "working" and
+  the asker "asked the taskmaster", so nothing is listed in what needs you
+  until the list loads, though the phase already says "needs you". It is
+  brief, and behaves as a busy taskmaster does. In `describePair` in
+  `src/main/pairs/describe.ts`.

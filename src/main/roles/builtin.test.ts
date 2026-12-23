@@ -1373,6 +1373,14 @@ describe('the taskmaster', () => {
     expect(step8).toContain(
       `${leadContext.report} needs-you --question "<why you could not answer>"`
     )
+    // #544: the human answers where it said why, and it passes the answer on.
+    expect(step8).toContain(
+      'The app passes the question on with your note, and the human answers in this terminal:'
+    )
+    expect(step8).toContain(
+      "When the human has answered, pass the answer on to the agent that asked with the answer request above, in the human's words, and stop."
+    )
+    expect(step8).not.toContain('answers that agent in its terminal')
     // The status command it runs says whom to answer.
     expect(flat()).toContain('the open questions with the id of the agent that asked each')
   })

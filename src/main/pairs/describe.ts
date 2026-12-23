@@ -17,10 +17,12 @@
 // nobody, and once the before step is settled the team never waits for it. A
 // question with the lead (#213) says "asked the taskmaster" on the badge of the
 // agent that asked, also while a librarian the lead asked works on it (#220),
-// and needs you only once it comes to you; the lead that passes it on says
-// "passed to you". Every question is listed with where it stands, and an open
-// one holds auto-merge back wherever it is, but the lead's own once the before
-// step is settled (#507): it needs you on the lead's badge, and holds nothing.
+// and needs you only once it comes to you. One the lead passes on needs you on
+// the lead, where you answer it, while the lead can act (#544), and its asker
+// still says "asked the taskmaster". Every question is listed with where it
+// stands, and an open one holds auto-merge back wherever it is, but the lead's
+// own once the before step is settled (#507): it needs you on the lead's
+// badge, and holds nothing.
 // An agent at build, review or after that is idle after a report of work says
 // "interrupted" (#518): its turn ended before it reported again.
 
@@ -31,6 +33,7 @@ import {
   type MergeHold,
   type PairDescription,
   type PairPhase,
+  type QuestionState,
   type TeamQuestion,
   type TimelineEntry
 } from '../../shared/pairs'
@@ -223,28 +226,42 @@ export function describePair({
   }
 
   // Where each question stands (#213). The lead's `needs-you` that passed
-  // questions on is closed with them.
+  // questions on is its note, not a question of its own.
   const asked = teamQuestions({
     agents,
     events,
     now,
     ...(questionWaitMs !== undefined ? { waitMs: questionWaitMs } : {})
   })
-  if (asked.lead === 'passed') for (const id of leads) lastByAgent.delete(id)
+  if (asked.passing) for (const id of leads) lastByAgent.delete(id)
   const openQuestions = new Map(
     asked.questions
       .filter((question) => question.open)
       .map((question) => [question.agent, question])
   )
+  // A question the lead passed on needs you on the lead, where you answer it,
+  // while the lead can act (#544); else on the agent that asked.
+  const onLead = (state: QuestionState | undefined): boolean =>
+    state === 'passed-on' && asked.leadCanAct
+  const passedOn = asked.questions.filter((question) => question.open && onLead(question.state))
   /** What an agent's open question says on its badge: it needs you only once it comes to you. */
   const asking = (agentId: string, text: string): AgentState => {
-    if (leads.has(agentId) && asked.lead === 'passing') return { kind: 'passed-on' }
     const question = openQuestions.get(agentId)
     if (question?.state === 'sent-to-planning') return { kind: 'waiting', for: rolesAt('before') }
     // With a librarian the lead asked (#220), it is still the lead's to answer.
-    const withLead = ['with-lead', 'with-librarian', 'answered'].includes(question?.state ?? '')
+    const withLead =
+      ['with-lead', 'with-librarian', 'answered'].includes(question?.state ?? '') ||
+      onLead(question?.state)
     if (question?.lead && withLead) return { kind: 'asked', to: question.lead }
     return { kind: 'needs-you', question: text }
+  }
+  /**
+   * The lead at rest waits for nobody (#211): it is idle, or needs you with
+   * the note of the newest question it passed on (#544).
+   */
+  const leadAtRest = (): AgentState => {
+    const newest = passedOn.at(-1)
+    return newest ? { kind: 'needs-you', question: newest.note?.text ?? '' } : { kind: 'idle' }
   }
 
   const described = agents.map((agent) => {
@@ -260,9 +277,10 @@ export function describePair({
           asking(agent.id, '').kind !== 'needs-you'))
     const answered = handedOff.has(agent.id) && waited
     const reported = agentState(agent, answered ? undefined : last, waitsFor(agent), now, asking)
-    // The lead waits for nobody (#211): at rest, it is idle.
     const state: AgentState =
-      leads.has(agent.id) && reported.kind === 'waiting' ? { kind: 'idle' } : reported
+      leads.has(agent.id) && (reported.kind === 'waiting' || reported.kind === 'idle')
+        ? leadAtRest()
+        : reported
     // A question or a failure it reported stands for the pair while its
     // session finishes its turn, so nothing merges meanwhile. Its badge says
     // working all the same.
@@ -280,7 +298,6 @@ export function describePair({
   // lead left to close it. A question it passed on is its asker's, and holds.
   const holds = (agentId: string): boolean => !leads.has(agentId) || before !== 'settled'
   const holding = described.filter((agent) => holds(agent.id))
-  const needsYou = holding.some((agent) => agent.standing?.kind === 'needs-you')
   const questions = asked.questions
     .map(({ agent, role, time, text, open, state, label, lead, note, lookedUp }): TeamQuestion => ({
       agent,
@@ -296,6 +313,10 @@ export function describePair({
       ...(lookedUp ? { lookedUp } : {})
     }))
     .reverse()
+  // A question passed on needs you wherever you answer it, also on the lead (#544).
+  const needsYou =
+    holding.some((agent) => agent.standing?.kind === 'needs-you') ||
+    questions.some((question) => question.holds && question.state === 'passed-on')
 
   // At the round limit, a planning round runs, or begins, with a role at
   // before on (#207); otherwise the team is at the limit and needs you. A
@@ -480,8 +501,6 @@ export function stateLabel(state: AgentState): string {
       return 'needs you'
     case 'asked':
       return `asked the ${state.to}`
-    case 'passed-on':
-      return 'passed to you'
     case 'permission-prompt':
       return 'permission prompt'
     case 'failed':

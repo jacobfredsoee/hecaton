@@ -129,7 +129,6 @@ describe('projectActivity', () => {
       waiting,
       { kind: 'needs-you', question: 'Include archived rows?' },
       { kind: 'asked', to: 'taskmaster' },
-      { kind: 'passed-on' },
       { kind: 'permission-prompt' },
       { kind: 'idle' },
       { kind: 'approved', waitingFor: ['checks'] },
@@ -138,9 +137,9 @@ describe('projectActivity', () => {
       { kind: 'merged' }
     ])
     expect(projectActivity(view([team]))).toMatchObject({
-      open: 11,
+      open: 10,
       working: 1,
-      label: '11 agents open, 1 working'
+      label: '10 agents open, 1 working'
     })
   })
 

@@ -67,6 +67,45 @@ function pair(
   })
 }
 
+/** A led team: the taskmaster first, with the worker and the reviewer as `pair` gives them. */
+function led(
+  states: Parameters<typeof pair>[0] & { 'taskmaster-1'?: AgentState },
+  change: Partial<PairAgentsView> = {},
+  phase: PairDescription['phase'] = 'implementing'
+): PairAgentsView {
+  const usual = pair(states, change, phase)
+  const [worker, reviewer] = usual.agents
+  if (!worker || !reviewer) throw new Error('no agents')
+  return {
+    ...usual,
+    agents: [
+      {
+        ...worker,
+        sessionId: 't1',
+        agentId: 'taskmaster-1',
+        label: 'Taskmaster',
+        what: 'Taskmaster',
+        step: 'lead',
+        emblem: { id: 'taskmaster', letter: null, title: 'Taskmaster' }
+      },
+      { ...worker, step: 'build' },
+      { ...reviewer, step: 'review' }
+    ],
+    description: {
+      ...usual.description,
+      agents: [
+        {
+          id: 'taskmaster-1',
+          role: 'taskmaster',
+          state: states['taskmaster-1'] ?? { kind: 'idle' },
+          label: ''
+        },
+        ...usual.description.agents
+      ]
+    }
+  }
+}
+
 function view(pairs: PairAgentsView[], agents: AgentsView['agents'] = []): AgentsView {
   return {
     projectId: 'app',
@@ -130,33 +169,126 @@ describe('listNeeds', () => {
     const TIME = '2026-12-14T10:05:00.000Z'
     const asked = (change: Partial<TeamQuestion>): TeamQuestion =>
       teamQuestion({ time: TIME, ...change })
-    const listed = (state: AgentState, question: TeamQuestion) => {
-      const base = pair({ 'worker-1': state })
+    const listed = (
+      states: Parameters<typeof led>[0],
+      ...questions: TeamQuestion[]
+    ): ReturnType<typeof listNeeds> => {
+      const team = led(states)
       return listNeeds(
-        project(view([{ ...base, description: { ...base.description, questions: [question] } }]))
+        project(view([{ ...team, description: { ...team.description, questions } }]))
       )
     }
-
-    it('lists nothing while the question is with the taskmaster', () => {
-      expect(listed({ kind: 'asked', to: 'taskmaster' }, asked({}))).toEqual([])
-    })
-
-    it('lists a question the taskmaster passed on, with its note, once per question', () => {
-      const passed = asked({
+    const NOTE = 'The issue does not say, and it is your call.'
+    const passed = (change: Partial<TeamQuestion> = {}): TeamQuestion =>
+      asked({
         state: 'passed-on',
         label: 'passed to you',
-        note: { role: 'taskmaster', text: 'The issue does not say, and it is your call.' }
+        note: { role: 'taskmaster', text: NOTE },
+        ...change
       })
-      expect(listed({ kind: 'needs-you', question: 'Include archived rows?' }, passed)).toEqual([
+    /** The worker's question as the item of what needs you, on the session it names. */
+    const passedItem = (sessionId: string) => ({
+      key: `app pair-1 worker-1 needs-you ${TIME}`,
+      projectId: 'app',
+      kind: 'needs-you',
+      sessionId,
+      title: '#3 Mirror figure: Worker asks, passed on by the taskmaster',
+      body: `Include archived rows?\nTaskmaster: ${NOTE}`
+    })
+
+    it('lists nothing while the question is with the taskmaster', () => {
+      expect(listed({ 'worker-1': { kind: 'asked', to: 'taskmaster' } }, asked({}))).toEqual([])
+    })
+
+    // #544: you answer it where the taskmaster told you why it could not.
+    it("lists a question the taskmaster passed on on the taskmaster's terminal, with its note, once per question", () => {
+      expect(
+        listed(
+          {
+            'taskmaster-1': { kind: 'needs-you', question: NOTE },
+            'worker-1': { kind: 'asked', to: 'taskmaster' }
+          },
+          passed()
+        )
+      ).toEqual([passedItem('t1')])
+      // The taskmaster passed your answer on, then the worker went on: nothing needs you.
+      const answered = passed({
+        state: 'answered',
+        label: 'answered',
+        note: { role: 'taskmaster', text: 'Yes.' }
+      })
+      const idle = { 'taskmaster-1': { kind: 'idle' } } as const
+      expect(
+        listed({ ...idle, 'worker-1': { kind: 'asked', to: 'taskmaster' } }, answered)
+      ).toEqual([])
+      expect(
+        listed({ ...idle, 'worker-1': { kind: 'working' } }, { ...answered, open: false })
+      ).toEqual([])
+    })
+
+    it('lists each question the taskmaster passed on, and its own, each on the taskmaster', () => {
+      const own = asked({
+        agent: 'taskmaster-1',
+        role: 'taskmaster',
+        time: '2026-12-14T10:07:00.000Z',
+        text: 'Plan it first?',
+        state: 'with-you',
+        label: 'with you',
+        lead: null
+      })
+      const reviewer = passed({
+        agent: 'reviewer-1',
+        role: 'reviewer',
+        time: '2026-12-14T10:06:00.000Z',
+        text: 'Squash or not?'
+      })
+      // A closed one needs nothing.
+      const closed = passed({ time: '2026-12-14T10:01:00.000Z', open: false })
+      const items = listed(
         {
-          key: `app pair-1 worker-1 needs-you ${TIME}`,
-          projectId: 'app',
-          kind: 'needs-you',
-          sessionId: 'w1',
-          title: '#3 Mirror figure: Worker asks, passed on by the taskmaster',
-          body: 'Include archived rows?\nTaskmaster: The issue does not say, and it is your call.'
-        }
+          'taskmaster-1': { kind: 'needs-you', question: 'Plan it first?' },
+          'worker-1': { kind: 'asked', to: 'taskmaster' },
+          'reviewer-1': { kind: 'asked', to: 'taskmaster' }
+        },
+        own,
+        reviewer,
+        closed,
+        passed()
+      )
+      expect(items.map(({ key, sessionId, title }) => [key, sessionId, title])).toEqual([
+        [
+          'app pair-1 taskmaster-1 needs-you 2026-12-14T10:07:00.000Z',
+          't1',
+          '#3 Mirror figure: Taskmaster asks'
+        ],
+        [
+          'app pair-1 reviewer-1 needs-you 2026-12-14T10:06:00.000Z',
+          't1',
+          '#3 Mirror figure: Reviewer asks, passed on by the taskmaster'
+        ],
+        [`app pair-1 worker-1 needs-you ${TIME}`, 't1', passedItem('t1').title]
       ])
+    })
+
+    it('lists nothing for a passed-on question while the taskmaster is busy', () => {
+      expect(
+        listed(
+          { 'taskmaster-1': { kind: 'working' }, 'worker-1': { kind: 'asked', to: 'taskmaster' } },
+          passed()
+        )
+      ).toEqual([])
+    })
+
+    it('lists a passed-on question on the agent that asked once the taskmaster cannot act', () => {
+      expect(
+        listed(
+          {
+            'taskmaster-1': { kind: 'stopped' },
+            'worker-1': { kind: 'needs-you', question: 'Include archived rows?' }
+          },
+          passed()
+        )
+      ).toEqual([passedItem('w1')])
     })
 
     it('lists a question the taskmaster did not answer, and says so', () => {
@@ -165,7 +297,15 @@ describe('listNeeds', () => {
         label: 'with you',
         note: { role: null, text: 'The taskmaster did not answer.' }
       })
-      expect(listed({ kind: 'needs-you', question: 'Include archived rows?' }, late)).toEqual([
+      expect(
+        listed(
+          {
+            'taskmaster-1': { kind: 'idle' },
+            'worker-1': { kind: 'needs-you', question: 'Include archived rows?' }
+          },
+          late
+        )
+      ).toEqual([
         {
           key: `app pair-1 worker-1 needs-you ${TIME}`,
           projectId: 'app',
@@ -341,39 +481,6 @@ describe('listNeeds', () => {
   describe('a team led by a taskmaster (#212)', () => {
     const SILENT =
       'The taskmaster has not decided whether #3 is planned first. Ask it in its terminal, or stop the team.'
-    /** A led team: the taskmaster first, with the worker and the reviewer as `pair` gives them. */
-    function led(
-      states: Parameters<typeof pair>[0],
-      change: Partial<PairAgentsView> = {},
-      phase: PairDescription['phase'] = 'implementing'
-    ): PairAgentsView {
-      const usual = pair(states, change, phase)
-      const [worker, reviewer] = usual.agents
-      if (!worker || !reviewer) throw new Error('no agents')
-      return {
-        ...usual,
-        agents: [
-          {
-            ...worker,
-            sessionId: 't1',
-            agentId: 'taskmaster-1',
-            label: 'Taskmaster',
-            step: 'lead',
-            emblem: { id: 'taskmaster', letter: null, title: 'Taskmaster' }
-          },
-          { ...worker, step: 'build' },
-          { ...reviewer, step: 'review' }
-        ],
-        description: {
-          ...usual.description,
-          agents: [
-            { id: 'taskmaster-1', role: 'taskmaster', state: { kind: 'idle' }, label: 'idle' },
-            ...usual.description.agents
-          ]
-        }
-      }
-    }
-
     it("lists a silent taskmaster once, on the taskmaster's own terminal", () => {
       const silent = led(
         { 'worker-1': { kind: 'not-started' } },

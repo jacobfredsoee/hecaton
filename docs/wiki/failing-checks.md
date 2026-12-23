@@ -1,7 +1,7 @@
 ---
 title: Failing checks
-summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
-updated: 2026-12-21
+summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -46,6 +46,16 @@ change code or bisect.
   bisect. #500's text says load made a bisect blame 58283ba. Load did not:
   every step of that bisect failed at `git remote add origin` because of
   `GIT_DIR` ([[testing]], #508).
+- **At a load average of a few hundred, running again alone does not help;
+  waiting does.** During #544's checks, other sessions' iOS simulators and
+  Android emulators drove it to 268 to 594 on 12 cores. Single unit tests
+  took 13 to 17 minutes and timed out, the git-heavy ones failed (the
+  `service`, `slots`, `version`, `handlers`, `request-args`, `agents` and
+  `claude` tests), and 53 of 146 end-to-end specs failed over 3.5 hours.
+  The failed files run again alone failed the same way. Wait until the
+  5-minute load average in `uptime` is below twice the core count
+  (`sysctl -n hw.ncpu`), then run everything: on #544 it all passed, 3179
+  unit tests and 146 end-to-end tests in 3.9 minutes.
 - **A failure that comes only with load can still be a real bug** that load
   brings out: #500's scrollbar test failed only on a busy Mac, and the app
   was wrong ([[hidden-terminals]]). When the failure shows a symptom the app

@@ -3,7 +3,7 @@
 
 import { capitalized, noteText, type AgentsView, type PairAgentsView } from '../../shared/agents'
 import type { NeedItem, NeedKind } from '../../shared/notifications'
-import type { PairAttention } from '../../shared/pairs'
+import type { PairAttention, TeamQuestion } from '../../shared/pairs'
 import { mainFailures } from '../sessions/main-failures'
 
 export interface ProjectNeedsSource {
@@ -80,6 +80,30 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         }
         continue
       }
+      /**
+       * A question as an item, on the terminal you answer it in. One key per
+       * question, by when it was asked: a second question in a row is a new
+       * occurrence, and a question that comes to you later is notified once.
+       */
+      const askedNeed = (
+        asker: { id: string; role: string },
+        asked: TeamQuestion | undefined,
+        text: string,
+        sessionId: string | null
+      ): void => {
+        const note = asked?.note ?? null
+        const passedOn = asked?.state === 'passed-on' && note?.role ? note.role : null
+        const who = teamAgentName(pair, asker.id, asker.role)
+        add({
+          key: `${projectId} ${pair.pairId} ${asker.id} needs-you ${asked?.time ?? text}`,
+          kind: 'needs-you',
+          sessionId,
+          title: passedOn
+            ? `${heading}: ${who} asks, passed on by the ${passedOn}`
+            : `${heading}: ${who} asks`,
+          body: note ? `${text}\n${noteText(note)}` : text
+        })
+      }
       for (const agent of pair.description.agents) {
         const key = `${projectId} ${pair.pairId} ${agent.id}`
         const sessionId = sessionOf(agent.id)
@@ -87,24 +111,16 @@ export function listNeeds(projects: ProjectNeedsSource[]): NeedItem[] {
         const { state } = agent
         if (state.kind === 'needs-you') {
           // A question with the role that leads the issue needs you only once
-          // it comes to you (#213): passed on with its note, or as today.
-          const asked = pair.description.questions.find(
-            (question) => question.open && question.agent === agent.id
-          )
-          const note = asked?.note ?? null
-          const passedOn = asked?.state === 'passed-on' && note?.role ? note.role : null
-          add({
-            // One key per question, by when it was asked: a second question
-            // in a row is a new occurrence, and a question that comes to you
-            // later is notified once.
-            key: `${key} needs-you ${asked?.time ?? state.question}`,
-            kind: 'needs-you',
-            sessionId,
-            title: passedOn
-              ? `${heading}: ${who} asks, passed on by the ${passedOn}`
-              : `${heading}: ${who} asks`,
-            body: note ? `${state.question}\n${noteText(note)}` : state.question
-          })
+          // it comes to you (#213), as today, or passed on with its note. You
+          // answer one passed on on the lead, while it needs you (#544).
+          const open = pair.description.questions.filter((question) => question.open)
+          const own = open.find((question) => question.agent === agent.id)
+          const lead = pair.agents.find((view) => view.agentId === agent.id)?.step === 'lead'
+          const passedOn = lead ? open.filter((question) => question.state === 'passed-on') : []
+          if (own || passedOn.length === 0) askedNeed(agent, own, state.question, sessionId)
+          for (const asked of passedOn) {
+            askedNeed({ id: asked.agent, role: asked.role }, asked, asked.text, sessionId)
+          }
         } else if (state.kind === 'permission-prompt') {
           add({
             key: `${key} permission-prompt`,
