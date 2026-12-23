@@ -1,7 +1,7 @@
 ---
 title: The agents pane
 summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The mark on a project's tab for its open agents is on project-activity.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -75,7 +75,9 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
 name ([[icons-and-emblems]]): a team's worker has the hammer, its reviewer
 the magnifying glass, its taskmaster the banner, its planner the scroll and
 its librarian the open book; an agent from the bar with a role has its
-role's; an agent of your own roles the shield with its letter; a chat or a
+role's; an agent of your own roles the shield with its letter; a project
+role's agent, from the bar or picked by the taskmaster for a step
+([[lead-pick]]), its drawing, else the shield with its letter; a chat or a
 talk Generalist's bubble. So every row starts with an emblem and the names
 line up. The emblem adds no words for a screen reader, since the second
 line says what the agent is. When the name and the badge do not fit on one
@@ -86,7 +88,9 @@ name, at the right
 **The second line (#103, #174, #532).** Every row's starts with what the
 agent is and a middle dot, then its model: "Generalist · Opus 5.5, xhigh
 effort" for a chat, "Reviewer 2 · ..." for an agent from the bar, "Worker ·
-..." for an agent of a team, "Talk #12 · ..." and "Explain #12 · ...". While
+..." for an agent of a team, by its role's title, so "Game dev · ..." for a
+project role the taskmaster picked (#222), "Talk #12 · ..." and "Explain
+#12 · ...". While
 nothing is known of its model it is what the agent is alone, "Worker". What
 it is, is the name the app gives it, so it stays once the agent has named
 itself ([[chat-names]]), and every row has the same shape. It is one muted

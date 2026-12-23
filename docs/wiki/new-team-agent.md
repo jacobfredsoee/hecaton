@@ -1,7 +1,7 @@
 ---
 title: Making a team's agent
-summary: How a new agent is made in a team's record with `newTeamAgent`, its id, session name, report token and naming key, and the four places that call it.
-updated: 2026-12-22
+summary: How a new agent is made in a team's record with `newTeamAgent`, its id, session name, report token and naming key, and the five places that call it.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -21,11 +21,12 @@ change there.
   ([[team-records]]). Tests: `src/main/pairs/record.test.ts`.
 - `src/main/pairs/naming.ts`: `agentId`, `pairSessionName` and `repoPart`,
   the agent's id and session name. `src/main/events/tokens.ts`: `newToken`.
-- `src/main/pairs/service.ts`, on `PairService`: the four callers,
+- `src/main/pairs/service.ts`, on `PairService`: the five callers,
   `startPair`, `startClarify`,
   `addStepAgent(projectId, project, record, store, step)`, which adds the role
-  the project has on at a step to a running team and saves the record, and
-  `askLibrarian`, which adds a question librarian (#220).
+  the team runs at a step to a running team and saves the record,
+  `askLibrarian`, which adds a question librarian (#220), and `keepPick`,
+  which puts the role the taskmaster picked at a step (#222).
 
 ## How it works
 
@@ -41,14 +42,15 @@ the project's repos, and returns:
   characters, and a fresh key of 32 hex characters for its name file,
   `nameKey`, both made by `newToken` (#532, [[chat-names]]).
 
-Four places call it, and each keeps what is its own:
+Five places call it, and each keeps what is its own:
 
 | Caller | Adds | Model and effort from |
 | --- | --- | --- |
 | `startPair` | One agent per role of the assignment, at Start | The assignment |
 | `startClarify` | The planner alone, at Clarify (#206) | The assignment's one role |
-| `addStepAgent` | The role on at a step, to a running team: the planner of a planning round (`startPlanning`, #207), or the role a lead's request starts (#208) | `roleAssignment`, from the project's setting and the role file |
+| `addStepAgent` | The role the team runs at a step, to a running team: the role the taskmaster picked there, else the one on (`teamStepRole`, #222); the planner of a planning round (`startPlanning`, #207), or the role a lead's request starts (#208) | `roleAssignment`, from the project's setting and the role file |
 | `askLibrarian` | A question librarian, to a running team, for the taskmaster's `ask-librarian` request (#220, [[asking-a-librarian]]). It replaces the id with `<role>-q<n>`, which `decideRequests` chose, ends the session name in the same `-q<n>`, and sets `question` to the question's file | `roleAssignment`, as `addStepAgent` |
+| `keepPick` | An agent of the role the taskmaster picked for a step, in the place of the agent there that has not started (#222, [[lead-pick]]) | The picked role's entry of the assignment, from `withPick`, with the taskmaster's choice there |
 
 Each saves the record with the new agent before the agent's session starts,
 so its reports are checked against its token.
@@ -81,17 +83,19 @@ so its reports are checked against its token.
   as `addStepAgent` does, builds that shape with `roleAssignment`.
 - `newTeamAgent` always gives the id `<role>-1`: a team has one agent of
   each role at a step. A step's agent is added only when the team has none
-  of that id. A question librarian is the one exception: `askLibrarian`
+  of that id. A pick replaces the step's agent, so the step still has
+  one. A question librarian is the one exception: `askLibrarian`
   gives it `<role>-q<n>` and the session name `...-<role>-q<n>`, so the
   librarian at the after step keeps `<role>-1`.
 
 ## Known debt
 
 - 2026-12-15 (#287): each caller of `newTeamAgent` maps `project.repos` to
-  names itself (`src/main/pairs/service.ts:811`, `:964`, `:1858`), and a
-  talk does the same for `repoPart` in `src/main/sessions/agents.ts:767`. A
-  one-line projection the compiler checks, and the issue chose names as the
-  input, so it was let go.
+  names itself, in `startPair`, `startClarify`, `addStepAgent`,
+  `askLibrarian` and `keepPick` (`src/main/pairs/service.ts`), and a talk
+  does the same for `repoPart` in `src/main/sessions/agents.ts`. A one-line
+  projection the compiler checks, and the issue chose names as the input,
+  so it was let go.
 - 2026-12-15 (#287): `startPair` keeps the repo names in a `repos` local,
   while `startClarify` and `addStepAgent` map them inline. Taste.
 - 2026-12-15 (#287): `newTeamAgent`'s parameter named `role` holds

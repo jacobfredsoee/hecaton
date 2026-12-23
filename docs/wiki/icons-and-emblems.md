@@ -172,10 +172,12 @@ stylesheet's.
   of it lies on the tile and the cream handle. It cannot be seen on the
   tile, which has the same colour. `palette.test.ts` checks which fills a
   drawing has, not where its purple is drawn.
-- A team's agent gets its emblem's tooltip and letter from its role's name
-  with a capital first letter (`pairView`), not from the title. The two are
-  the same for every built-in role, and your own roles and project roles are
-  not in teams, until #222.
+- A team's agent gets its emblem's tooltip and letter from its role's
+  title (`pairView`), or from its name with a capital first letter when its
+  role is no longer loaded, and that role then counts as built in. A
+  project role the taskmaster picked for a step (#222, [[lead-pick]]) has
+  its drawing, else the shared emblem with its letter. Your own roles are
+  never in teams.
 - `EMBLEM_COLOURS` in `src/shared/emblems.ts` copies the stylesheet's
   `--emblem-cream`, `--emblem-gold` and `--emblem-ink`, so a change to one
   must go to both. `palette.test.ts` fails until it does.

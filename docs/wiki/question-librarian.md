@@ -1,7 +1,7 @@
 ---
 title: Question librarian
 summary: A question librarian once it runs: the steps and rules its brief gives it, how the app knows one from the log, how it is kept off the team's path, when the app stops it, and its restart.
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -106,9 +106,10 @@ a role's step:
 
 - `agentFacts`, with the role facts it already found by name: the step
   that `decideTeam`, the requests and the gates read.
-- `PairEventFollower`, with its `step` option: the step a report is checked
-  against.
-- `PairService.agentsSource`, with the role's `step` from `options.roles()`: the step on the pair that the window, the
+- `PairEventFollower`, with its `step` option, which takes the project's
+  id: the step a report is checked against.
+- `PairService.agentsSource`, with the role's `step` from
+  `options.roles(projectId)`: the step on the pair that the window, the
   needs and the status file read ([[status-command]]).
 
 With no step, a question librarian is handed no push, verdict or fix, is

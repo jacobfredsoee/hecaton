@@ -1,7 +1,7 @@
 ---
 title: Brief values
 summary: The values the app fills into a brief: those of each built-in role, the sentences that stand in for a condition, the team's messages folder, request command and status command, and the three of your own roles.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -16,7 +16,8 @@ missing, and the agent cannot start.
 - `src/main/roles/builtin.ts`: the values of each step, `workerValues`,
   `reviewerValues`, `librarianValues`, `plannerValues` and `leadValues`,
   and the sentences: `WHO_REVIEWS`, `roundLimitSentence`,
-  `whoAnswersSentence`, `answersSentence` and `choosingSentence`.
+  `whoAnswersSentence`, `answersSentence`, `choosingSentence` and
+  `pickingSentence`.
 - `src/main/pairs/agent-start.ts`, on `TeamAgentStarts`: `fromBrief` and
   `planner` build the values from the team's record
   ([[team-brief-values]]); `teamValues` adds `{{status}}`.
@@ -48,6 +49,7 @@ missing, and the agent cannot start.
 | `{{folder}}` | Planner | The repo's own folder, which it reads only |
 | `{{request}}` | Taskmaster | The request command line (below) |
 | `{{choosing}}` | Taskmaster | Whether it chooses models and effort (below) |
+| `{{picking}}` | Taskmaster | Which roles it may pick for each step (below) |
 | `{{status}}` | Every team agent | The status command line (below) |
 
 The planner (#205) has no checkout, branch, pull request or rounds. Nor has
@@ -85,6 +87,14 @@ team and its roles' facts, never from a name:
   with the `choose` command line built from `{{request}}`; else "This
   project's settings choose the model and effort of every agent of your
   team." `leadValues` takes the setting as `chooses` ([[lead-choice]]).
+- `{{picking}}` (#222), the taskmaster's, from the project's roles when its
+  brief is written: with project roles on, that it decides which role runs
+  each step listed, the way its skill says, with the `pick` command line
+  built from `{{request}}`, made before any other request, then at each
+  step with a project role on, the built-in role and those roles, each by
+  its name, title and description; else "This project has no roles of its
+  own: every step runs its built-in role." `leadValues` takes the steps as
+  `picks`, from `pickable` ([[lead-pick]]).
 
 **The team's folder and commands.**
 
@@ -117,7 +127,7 @@ three, and the role's `{{title}}` and `{{description}}` ([[briefs]]).
 - 2026-12-15 (#198): a brief has placeholders and no conditions, so what
   differs from team to team, such as who reviews, is one more value: a
   sentence worked out from the team's roles, not from a name. #207, #213,
-  #219 and #432 added theirs the same way. Ruled out: conditions in a role file,
+  #219, #432 and #222 added theirs the same way. Ruled out: conditions in a role file,
   which its format does not have.
 
 ## Gotchas
@@ -128,6 +138,11 @@ three, and the role's `{{title}}` and `{{description}}` ([[briefs]]).
   go through `writeAgentBrief`.
 - A missing value is found only when a brief is filled in, at the start,
   not when the role file is loaded.
+- A value is one line: `renderBrief` turns its line breaks into spaces
+  ([[briefs]]). So a sentence that stands in for a condition can hold no
+  list and no second paragraph; write it as sentences on one line, as
+  `pickingSentence` does (#222). A test that reads the brief shows it, not
+  the type checker.
 
 ## Known debt
 

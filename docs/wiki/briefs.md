@@ -161,8 +161,9 @@ differs by team is a value is on [[brief-values]].
 - 2026-12-16 (#328): step 9 of the taskmaster's brief,
   `resources/roles/taskmaster.md`, quotes the after step's line with
   "librarian", but the app words it from the role at `after`
-  (`afterStepLine` in `src/main/roles/builtin.ts`). It matters only once
-  projects have roles of their own (#222).
+  (`afterStepLine` in `src/main/roles/builtin.ts`). Since #222 the two
+  differ when the taskmaster has picked a project role at `after`
+  ([[lead-pick]]).
 - 2026-12-15 (#321): step 7 of the worker's brief,
   `resources/roles/worker.md`, quotes only the round-limit form of the
   planner's line, with the latest review. The form without it, which the

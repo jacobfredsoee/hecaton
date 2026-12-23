@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -58,7 +58,9 @@ writes; the agent commands never make one ([[agent-commands]]).
 **Reported by agents.** Each type takes the flags `REQUIRED_FIELDS` names and
 no other ([[report-command]]). Who reports which is in the briefs of the
 role files in `resources/roles/` ([[role-files]]); the command checks none of
-it, and the app only what **Read and checked** below says.
+it, and the app only what **Read and checked** below says. A project role
+the taskmaster picked for a step reports what the built-in role at that
+step does, since the app reads its step ([[lead-pick]]).
 
 | Type | Flags | Who | What it says | On the timeline |
 | --- | --- | --- | --- | --- |
@@ -87,7 +89,7 @@ it, and the app only what **Read and checked** below says.
 | `build-step-started` | An agent at build of a led team starts, once the before step is settled (#211, [[led-teams]]) | `agent` | Build step started |
 | `reviewer-started` | An agent at review starts on the reported pull request (#198) | `agent`, `pr` | Reviewer started |
 | `after-step-started` | An agent at after starts on the approved, signed-off pull request (#217, [[path]]) | `agent`, `pr`; when the taskmaster did not decide (#219), `undecided`, its role, and `role`, the started agent's | After step started, or "The taskmaster did not decide. The librarian runs." |
-| `request-done`, `request-refused` | The app answers a request (#208) | See [[request-command]]. A `request-done` holds an `outcome`, which every reader goes by ([[requests]]); a choice's, `chose`, also the `model` and `effort` chosen (#432) | `Done: ...` or `Refused: ...` |
+| `request-done`, `request-refused` | The app answers a request (#208) | See [[request-command]]. A `request-done` holds an `outcome`, which every reader goes by ([[requests]]); a choice's, `chose`, also the `model` and `effort` chosen (#432); a pick's, `picked`, also the `role` picked (#222) | `Done: ...` or `Refused: ...` |
 | `handoff-delivered` | A hand-off is typed ([[hand-offs]]), a fix too (#88) | `source`, what it hands off; `to`; `text`, the line; for a conflict `conflict`, `docs`, `code` or `both`, and `why` when the files could not be worked out (#218); for an answer its file as `message` (#209) | Answer delivered to worker-1; Question delivered to taskmaster-1, when `source` is a `needs-you` (#213); After step put to taskmaster-1, when it is `app after-step <pr>` (#219); Told reviewer-1 to continue, when it is `app continue <agent> <time>` (#518, [[interrupted-agents]]); else Hand-off delivered |
 | `planning-started` | A planning round begins at the round limit (#207, [[round-limit]]) | `reason` (`round-limit`), `source`, the report that began it, `pr`, `rounds`, and `agent`, the planner | Planning round started |
 | `merged` | The app merged ([[merging]]) | `pr`, `sha`, `method`, and `via`: `button` or `auto` | Merged |
@@ -106,9 +108,10 @@ known app type as the app's. Any other must have an agent line's shape, with
 a report type or `request`; a line that has neither, or is not JSON, is a bad
 line, counted in `badLines` and skipped. The shape, `agentLineSchema` in
 `src/main/events/log.ts`, has the optional fields of a request: `request`,
-`step`, `to` and `text` (#208, #209, #220), and a choice's `model` and `effort` (#432),
-whose effort must be one of the levels; the app checks the model when it
-answers ([[lead-choice]]). What each request holds is on
+`step`, `to` and `text` (#208, #209, #220), a choice's `model` and `effort` (#432),
+whose effort must be one of the levels, and a pick's `name` (#222); the app
+checks the model and the name when it answers ([[lead-choice]],
+[[lead-pick]]). What each request holds is on
 [[request-command]]. `checkAgentLine` then checks an
 agent's line against the team's agents (`TeamAgents`), and keeps it with a
 `rejected` reason when:

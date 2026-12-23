@@ -1,7 +1,7 @@
 ---
 title: A team agent's brief values
 summary: Where the values of a team agent's brief are built from the team's record, the context every brief shares, each step's values and the planner's, and the report and request command lines built from the agent's report identity.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -59,9 +59,11 @@ and `planning`. Then it adds the values of the agent's step:
   (#220) is a file of its own, with its answer in a later file;
 - at lead, `leadValues` (#211): the issue, its repo, the report and
   request (#208) command lines, the team's messages folder, where a
-  librarian's answer to it is saved (#220), and `{{choosing}}` from the
+  librarian's answer to it is saved (#220), `{{choosing}}` from the
   project's `leadChoosesModels`, which `fromBrief` passes as `chooses`
-  (#432, [[brief-values]]). It has no checkout, branch or
+  (#432), and `{{picking}}` from the project's roles and switches, which
+  `fromBrief` passes as `picks`, worked out by `pickable` (#222,
+  [[brief-values]], [[lead-pick]]). It has no checkout, branch or
   rounds: it works in the base folder and reads where the issue stands with
   `{{status}}`, from the team's own values;
 - at build, `workerValues`, with whether a role at review reviews.

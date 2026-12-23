@@ -1,7 +1,7 @@
 ---
 title: Team records
-summary: What the app keeps about a team, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
-updated: 2026-12-22
+summary: What the app keeps about a team, its assignment with the taskmaster's choice and pick, where a new team record is built, and what a queued team, a pair and a team that clarifies each add.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -38,7 +38,11 @@ ended.
   taskmaster chose a model, an effort or both for it (#432): left out when
   it chose nothing. The choice counts from the first start of the role's
   agent at its step ([[lead-choice]]). A choice for a role the assignment
-  does not list yet, such as the planner of a led team, adds its entry.
+  does not list yet, such as the planner of a led team, adds its entry. An
+  entry has `picked: true` when the taskmaster picked its role for its step
+  (#222): it took the place of every entry at that step, and keeps the
+  `chosen` that was there; left out for every other role
+  ([[lead-pick]]).
 
 ## Where the code is
 
@@ -90,10 +94,14 @@ ended.
 - **Who is in the team is read from the assignment only at Start.**
   `startPair` works out `startingRoles`, `reviewed` and the lead's role from
   it once, as it builds the agents. Later its roles are read only by
-  `startsOn`, for a choice, and its checkout by `isClarify`. So an entry
-  added afterwards, such as the planner's for a choice (#432), adds no agent
-  and changes no rule. An agent added later is made from `roleAssignment`
-  ([[new-team-agent]]).
+  `startsOn`, for a choice, and by `teamStepRole`, for the role picked at a
+  step, and its checkout by `isClarify`. So an entry added afterwards, such
+  as the planner's for a choice (#432), adds no agent and changes no rule.
+  An agent added later is made from `roleAssignment`, of the role
+  `teamStepRole` gives ([[new-team-agent]]). A pick is the one change after
+  Start to an agent already in the record: `keepPick` puts an agent of the
+  picked role in the place of the unstarted one at its step
+  ([[lead-pick]]).
 - **The order of the agents** is the order of `TEAM_STEPS` in
   `src/main/pairs/assignment.ts`: lead, build, review, after (#211), as
   `teamRoles` lists the roles. An agent that joins later, such as a planner

@@ -1,7 +1,7 @@
 ---
 title: Sign-off
 summary: What the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section and why, its exact format, what each of the two roles does with it, and what the app reads of it.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -38,7 +38,11 @@ facts, never the name `librarian`: with a role at `after` among them, the
 role at `build` gets the worker's section and each role at `review` the
 reviewer's, by the role's step. Roles at other steps, every role started
 from the agent bar, and a question librarian ([[asking-a-librarian]]) get
-none, and a question librarian's role does not count as one at `after`.
+none, and a question librarian's role does not count as one at `after`. A
+project role the taskmaster picked for build or review gets that step's
+section, with its own name in the marker, such as `role=game-dev`
+([[lead-pick]], #222); `TeamAgentStarts.signOff` reads the team's roles from
+the project's, so it is found.
 `renderBrief` puts the section right after the brief's own text, before the
 Wiki and Skills paragraphs: a format block is more than one line, so it
 cannot come in through a placeholder.

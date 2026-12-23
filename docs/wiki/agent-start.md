@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
 summary: How TeamAgentStarts writes a team agent's brief, starts its session, with the edit guard while the project keeps agents in their checkout, and keeps it on the agent with its start time, and the one place to change each.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -186,8 +186,9 @@ starts. `restartAgentOnModel` in `PairService` calls it.
   reach it. When the file is gone it refuses with "Its brief is missing."
 - The values are merged with the team's own first, so a caller's value of the
   same name wins.
-- Each start looks up its role by name in the [[roles]] library, as it is at
-  that call.
+- Each start looks up its role by name in the project's roles, the
+  library's then its project roles ([[roles]]), as they are at that call, so
+  a project role the taskmaster picked for a step is found (#222).
 - Every agent of a team starts in the project's base folder, whatever its
   step: `startSession` passes `project.baseFolder`. A worker's checkout
   reaches it through its brief, which says where to work, and, while the

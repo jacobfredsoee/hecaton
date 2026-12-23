@@ -1,7 +1,7 @@
 ---
 title: Requests
-summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, how each request is answered once, and what reads the app's answers.
-updated: 2026-12-21
+summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, how each request is answered once, and what reads the app's answers, each by its outcome.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -10,8 +10,9 @@ The agent that leads the issue, the taskmaster at step `lead` ([[taskmaster]],
 #211), asks the app for something with the request command (#208): to start
 a step of the path or skip one, to give another agent its answer
 ([[answers]], #209), to ask a librarian a question
-([[asking-a-librarian]], #220), or, where the project lets it, to choose the
-model and effort of the agent at a step ([[lead-choice]], #432). The app
+([[asking-a-librarian]], #220), where the project lets it, to choose the
+model and effort of the agent at a step ([[lead-choice]], #432), or to pick
+the role that runs a step ([[lead-pick]], #222). The app
 answers each request once, oldest
 first, with a line of its own in the team's log: done, or refused with a
 reason. So the taskmaster moves its team along the path without carrying
@@ -27,15 +28,18 @@ lines and what it prints are on [[request-command]].
   and `RequestAnswer`; `decideOne`, the rules in order; `afterStepRefusal`,
   the after step's three (#219); `decideStart`, the last two and whether to
   start or bring back; `atWork`; `decideChoose`, a choice's rules
-  ([[lead-choice]]); `requestDone`, what the app's answer says; and
-  `broughtBack`, which the sent-back hand-off reads.
+  ([[lead-choice]]); `decidePick`, a pick's ([[lead-pick]]); `requestDone`,
+  what the app's answer says; and `broughtBack`, which the sent-back
+  hand-off reads.
 - `src/main/pairs/service.ts`, on `PairService`: `answerRequests`, which
   fills `RequestState`, carries out what is accepted and writes every
   answer, first in a team's run (`advance`); `carryOutRequest`, which
   starts, brings back, skips or saves; and `addStepAgent`, which adds the
-  role on at a step to the team.
-- `src/main/pairs/assignment.ts`: `stepRole`, the role the project has on at
-  a step. `src/main/roles/builtin.ts`: `stepKickoff` and `sentBackLine`.
+  role the team runs at a step to the team.
+- `src/main/pairs/assignment.ts`: `teamStepRole`, the role a team runs at a
+  step: the one the taskmaster picked, else the one the project has on there
+  (`stepRole`). `src/main/roles/builtin.ts`: `stepKickoff` and
+  `sentBackLine`.
 - `src/shared/events.ts`: `REQUEST_KINDS`, `REQUEST_STEPS`, `requestSource`
   and `requestAnswerText`.
 - `src/main/pairs/describe.ts`: `agentText` and `appText` put a request and
@@ -54,11 +58,14 @@ before GitHub is asked anything, so the command's wait is short
 `request` line. Else `decideRequests` takes the requests with no
 `request-done` or `request-refused` yet, oldest first, and says for each:
 refuse it with a reason, start the step's agent, bring back the one it has,
-record a skip, save an answer, ask a librarian, or keep a choice. It reads the team's
-agents and their sessions, the title of the role the project has on at each
-step (`stepRoles`, from the role switches as they are now), the role a
-question is asked of, what a choice may be for (`choosing`: null unless
-the project lets the lead choose, #432), and how far the path has come
+record a skip, save an answer, ask a librarian, or keep a choice or a pick.
+It reads the team's agents and their sessions, the title of the role the
+team would add at each step (`stepRoles`: the one the taskmaster picked,
+else the one the project has on, from the role switches as they are now),
+the role a question is asked of, what a choice may be for (`choosing`: null
+unless the project lets the lead choose, #432), what a pick may be
+(`picking`: the role at each step and every role of the project, #222), and
+how far the path has come
 (`reached`, from `decideTeam`: review once a pull request is reported,
 after once it is approved and signed off).
 
@@ -66,8 +73,9 @@ after once it is approved and signed off).
 by its title, since the decisions read only its step. After the first two
 rules, a request of a question librarian goes to its own rules
 ([[asking-a-librarian]]); after the third, an `answer` goes to the rules on
-[[answers]], an `ask-librarian` to those on [[asking-a-librarian]], and a
-`choose` to those on [[lead-choice]].
+[[answers]], an `ask-librarian` to those on [[asking-a-librarian]], a
+`choose` to those on [[lead-choice]], and a `pick` to those on
+[[lead-pick]].
 
 | The request is refused when | Reason |
 | --- | --- |
@@ -94,9 +102,11 @@ on the project's checkout for the role, and on the model and effort of
 before the agent's first start ([[lead-choice]]):
 
 - **Start** a step whose agent has no session. When the team has no agent at
-  the step, `addStepAgent` adds the role the project has on at it as one
-  more agent, `<role>-1` with a fresh token, saved before its session
-  starts ([[new-team-agent]]), such as `planner-1` for `before`.
+  the step, `addStepAgent` adds the role the team runs at it as one more
+  agent: the role the taskmaster picked there, else the role the project
+  has on (`teamStepRole`, [[lead-pick]]), `<role>-1` with a fresh token,
+  saved before its session starts ([[new-team-agent]]), such as `planner-1`
+  for `before`.
   `TeamAgentStarts.fromBrief` starts it with its brief and the step's first prompt,
   `stepKickoff`: Clarify's for the planner, and the one the path gives each
   other step ([[team-agent-starts]]). A start that fails is refused, "Could
@@ -117,7 +127,8 @@ before the agent's first start ([[lead-choice]]):
 
 A start or a bring-back of the before step begins a planning round
 ([[round-limit]]). A choice is kept in the team's assignment, and starts
-nothing ([[lead-choice]]).
+nothing ([[lead-choice]]). A pick is kept there too, and puts its role's
+agent at the step in place of the one not started yet ([[lead-pick]]).
 
 **Answered once.** Each answer is written to the log, `request-done` or
 `request-refused`, named by the request, and the command prints it
@@ -129,10 +140,13 @@ within one run, a step started or brought back counts as at work, so two
 starts of one step in a run are one start and one refusal.
 
 **What reads an answer.** A `request-done` holds an `outcome`: `started`,
-`brought-back`, `skipped`, `answered`, `asked-librarian` or `chose` (#432),
-and a `step` for all but `answered` and `asked-librarian`. Each reader goes
-by the `outcome`, never by the `step` alone, so a new outcome with a step,
-such as `chose`, is not taken for a start or a skip:
+`brought-back`, `skipped`, `answered`, `asked-librarian`, `chose` (#432) or
+`picked` (#222), and a `step` for all but `answered` and `asked-librarian`.
+Every reader must go by the `outcome`, never by the `step` alone. So a new
+outcome with a step, such as `chose` or a `picked` at `before`, settles no
+step and starts none, with no change to the readers; a reader that went by
+the step alone would take a pick at `before` for a settled before step. The
+readers, each with the outcomes it takes:
 
 - `nextBeforeStep` in `src/main/pairs/lead.ts`: `started` at `build`, and
   `started`, `brought-back` or `skipped` at `before` ([[led-teams]]);
@@ -151,7 +165,7 @@ answer needs it waits, and every request after it, so the answers keep the
 requests' order: a start or a bring-back of a step whose agent has a
 session, and a question whose role has an agent with a session. The app
 does not guess whether that agent is at work. A start of a step with no
-session, a skip, an answer and a choice need no session list.
+session, a skip, an answer, a choice and a pick need no session list.
 
 **A team with no lead.** A team that clarifies its issue has no agent at
 `lead`, so each request to it is refused. A merged team's log is read until

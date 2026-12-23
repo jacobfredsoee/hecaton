@@ -1,7 +1,7 @@
 ---
 title: The lead's choice of model and effort
 summary: How the taskmaster chooses the model and effort of the agent at a step with a `choose` request, in a project that lets it and only for what the project leaves at Default, the rules that refuse a choice, where it is kept, and when it counts.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -31,8 +31,9 @@ choice among them, is on [[models-and-effort]]. The command is on
   and the `choosing` field of `RequestState`; the `choose` case of
   `RequestAnswer`, and of `requestDone`, whose outcome is `chose`.
 - `src/main/pairs/service.ts`, on `PairService`: `choosing`, which fills
-  `RequestState.choosing` from the project's settings, and `keepChoice`,
-  which `carryOutRequest` calls for an accepted choice.
+  `RequestState.choosing` from the project's settings and the role at each
+  step, and `keepChoice`, which `carryOutRequest` calls for an accepted
+  choice.
 - `src/main/pairs/assignment.ts`: `LeadChoice`; `withChoice`, which keeps a
   choice on the role's entry of the team's assignment; `roleAssignment`,
   with its `chosen` parameter; and `startsOn`, pure, the model and effort an
@@ -100,15 +101,19 @@ decided at once.
 | The step's agent has a session, or the step was started earlier in the same run | The Worker was already started. A choice counts only before its first start. |
 
 The role at a step is the role of the team's agent there, else the role the
-project has on there (`stepRole`), such as the planner of a led team, which
-has no agent at `before` until that step starts. A role with its model set
+team would add there (`teamStepRole`): the one the taskmaster picked
+([[lead-pick]]), else the one the project has on there, such as the planner
+of a led team, which has no agent at `before` until that step starts. A role with its model set
 and its effort at Default can still get an effort. The command checks the
 model and the effort too, so the third and fourth rules catch a line
 written by hand.
 
 **Where it is kept.** `keepChoice` reads the record again and puts the
-choice on its role's entry of the team's assignment, as `chosen`
-(`withChoice`, [[team-records]]). A later choice for the same role replaces
+choice on the entry of the role at the step as the record is now, as
+`chosen` (`withChoice`, [[team-records]]): its agent's role, else the role
+picked there (`pickedFor`). So a choice and a pick work in either order,
+also in one run, and `withChoice` keeps the rest of the entry, `picked`
+included ([[lead-pick]]). A later choice for the same role replaces
 the part it names and keeps the other. A role the assignment does not list
 yet, such as the planner of a led team, is added to it, so every agent at
 that step in the team runs on the choice, a planner of a second planning
