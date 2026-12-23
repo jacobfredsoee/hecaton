@@ -1425,8 +1425,8 @@ describe('describePair: a team led by a taskmaster (#211)', () => {
       ]
       const d = describeMerge(events)
       expect(d.phase).toBe('needs you')
-      expect(labelOf(d, 'worker-1')).toBe('needs you')
-      expect(labelOf(d, 'taskmaster-1')).toBe('passed to you')
+      expect(labelOf(d, 'worker-1')).toBe('asked the taskmaster')
+      expect(labelOf(d, 'taskmaster-1')).toBe('needs you')
       expect(d.questions).toMatchObject([
         { agent: 'worker-1', open: true, state: 'passed-on', holds: true }
       ])
@@ -1624,7 +1624,8 @@ describe('describePair: questions (#213)', () => {
     expect(busyWorker.phase).toBe('implementing')
   })
 
-  it('needs you once the lead passes it on, the lead saying passed to you until it is closed', () => {
+  // #544: you answer a question passed on where the taskmaster told you why.
+  it('needs you on the lead once it passes the question on, the asker saying it asked the taskmaster', () => {
     clock = 0
     const events = [
       ...skipped(),
@@ -1634,24 +1635,122 @@ describe('describePair: questions (#213)', () => {
     ]
     let d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
     expect(d.phase).toBe('needs you')
-    expect(labelOf(d, 'worker-1')).toBe('needs you')
-    expect(labelOf(d, 'taskmaster-1')).toBe('passed to you')
+    expect(d.agents[0]?.state).toEqual({ kind: 'needs-you', question: 'Only the owner knows.' })
+    expect(labelOf(d, 'taskmaster-1')).toBe('needs you')
+    expect(d.agents[1]?.state).toEqual({ kind: 'asked', to: 'taskmaster' })
+    expect(labelOf(d, 'worker-1')).toBe('asked the taskmaster')
     expect(d.questions).toMatchObject([
       {
         agent: 'worker-1',
+        open: true,
+        holds: true,
         label: 'passed to you',
         note: { role: 'taskmaster', text: 'Only the owner knows.' }
       }
     ])
+    // A busy lead says working, as any agent, and the question still needs you.
+    const typing = describePair({
+      now: NOW,
+      agents: team({ session: busy }),
+      events,
+      maxRounds: 3
+    })
+    expect(labelOf(typing, 'taskmaster-1')).toBe('working')
+    expect(labelOf(typing, 'worker-1')).toBe('asked the taskmaster')
+    expect(typing.phase).toBe('needs you')
 
-    // You answered the worker in its terminal, and it went on.
+    // You answered in the taskmaster's terminal, and it passed your words on.
+    const answer = report('taskmaster-1', 'request', {
+      request: 'answer',
+      to: 'worker-1',
+      text: 'Yes, include them.'
+    })
+    const file = '001-taskmaster-1-to-worker-1.md'
+    events.push(
+      answer,
+      app('request-done', {
+        request: requestSource(answer.kind === 'agent' ? answer.line : { agent: '', time: '' }),
+        outcome: 'answered',
+        agent: 'worker-1',
+        fromRole: 'taskmaster',
+        message: file,
+        text: `saved ${file} for worker-1.`
+      })
+    )
+    d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.phase).toBe('implementing')
+    expect(labelOf(d, 'taskmaster-1')).toBe('idle')
+    expect(labelOf(d, 'worker-1')).toBe('asked the taskmaster')
+    expect(d.questions).toMatchObject([
+      { open: true, label: 'answered', note: { role: 'taskmaster', text: 'Yes, include them.' } }
+    ])
+
+    // The worker read it and went on: the question is closed.
     events.push(report('worker-1', 'implementing'))
     d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
     expect(d.phase).toBe('implementing')
     expect(labelOf(d, 'taskmaster-1')).toBe('idle')
     expect(d.questions.map((question) => [question.open, question.label])).toEqual([
+      [false, 'answered']
+    ])
+  })
+
+  it('closes a passed-on question when the asker reports again, also with no answer of the lead', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'needs-you', { question: 'Include archived rows?' }),
+      report('taskmaster-1', 'needs-you', { question: 'Only the owner knows.' }),
+      // You answered the worker in its own terminal, and it went on.
+      report('worker-1', 'implementing')
+    ]
+    const d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.phase).toBe('implementing')
+    expect(labelOf(d, 'taskmaster-1')).toBe('idle')
+    expect(d.questions.map((question) => [question.open, question.label])).toEqual([
       [false, 'passed to you']
     ])
+  })
+
+  it('keeps a passed-on question on the lead after its next request, until the question is closed', () => {
+    clock = 0
+    const events = [
+      ...skipped(),
+      report('worker-1', 'needs-you', { question: 'Include archived rows?' }),
+      report('taskmaster-1', 'needs-you', { question: 'Only the owner knows.' }),
+      report('taskmaster-1', 'request', { request: 'skip-step', step: 'after' })
+    ]
+    const d = describePair({ now: NOW, agents: team(), events, maxRounds: 3 })
+    expect(d.agents[0]?.state).toEqual({ kind: 'needs-you', question: 'Only the owner knows.' })
+    expect(labelOf(d, 'worker-1')).toBe('asked the taskmaster')
+    expect(d.phase).toBe('needs you')
+  })
+
+  it('needs you on the asker for a passed-on question once the lead cannot act', () => {
+    clock = 0
+    const asked = [
+      ...skipped(),
+      report('worker-1', 'needs-you', { question: 'Include archived rows?' }),
+      report('taskmaster-1', 'needs-you', { question: 'Only the owner knows.' })
+    ]
+    const stopped = describePair({
+      now: NOW,
+      agents: team({ session: { status: null, waitingFor: null } }),
+      events: asked,
+      maxRounds: 3
+    })
+    expect(labelOf(stopped, 'taskmaster-1')).toBe('stopped')
+    expect(labelOf(stopped, 'worker-1')).toBe('needs you')
+    expect(stopped.phase).toBe('needs you')
+    const failed = describePair({
+      now: NOW,
+      agents: team(),
+      events: [...asked, report('taskmaster-1', 'failed', { reason: 'x' })],
+      maxRounds: 3
+    })
+    expect(labelOf(failed, 'taskmaster-1')).toBe('failed')
+    expect(labelOf(failed, 'worker-1')).toBe('needs you')
+    expect(failed.questions[0]).toMatchObject({ open: true, label: 'passed to you' })
   })
 
   it('needs you once the lead sat idle the wait after its line, and says why', () => {
@@ -1671,7 +1770,9 @@ describe('describePair: questions (#213)', () => {
     expect(after(60_000).phase).not.toBe('needs you')
     const late = after(5 * 60_000)
     expect(late.phase).toBe('needs you')
+    // On the agent that asked: the lead is not acting on it (#544).
     expect(labelOf(late, 'worker-1')).toBe('needs you')
+    expect(labelOf(late, 'taskmaster-1')).toBe('idle')
     expect(late.questions[0]).toMatchObject({
       label: 'with you',
       note: { role: null, text: 'The taskmaster did not answer.' }
@@ -1691,6 +1792,7 @@ describe('describePair: questions (#213)', () => {
     })
     expect(d.phase).toBe('needs you')
     expect(labelOf(d, 'worker-1')).toBe('needs you')
+    expect(labelOf(d, 'taskmaster-1')).toBe('stopped')
   })
 
   it('has the agent wait for the planner when its question went to planning, until it is told', () => {

@@ -172,11 +172,14 @@ the pull request, the gates and the events so far. It changes nothing. Add
      app tells the agent that asked to read the issue again.
    - **Pass it to the human,** when you cannot tell. Say in one line why you
      could not answer. The app passes the question on with your note, and
-     the human answers that agent in its terminal:
+     the human answers in this terminal:
 
      ```sh
      {{report}} needs-you --question "<why you could not answer>"
      ```
+
+     When the human has answered, pass the answer on to the agent that
+     asked with the answer request above, in the human's words, and stop.
 
 9. When the pull request is approved and signed off, the app types this
    line to you, with its number: "PR #<n> is approved and signed off. Run

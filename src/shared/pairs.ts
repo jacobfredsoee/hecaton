@@ -198,10 +198,12 @@ export type AgentState =
   | { kind: 'interrupted' }
   | { kind: 'waiting'; for: string[] }
   | { kind: 'needs-you'; question: string }
-  /** Its question went to the role that leads the issue (#213), named in `to`: `asked the taskmaster`. */
+  /**
+   * Its question went to the role that leads the issue (#213), named in `to`:
+   * `asked the taskmaster`, also once that role passed it on to you, since you
+   * answer it there (#544).
+   */
   | { kind: 'asked'; to: string }
-  /** The role that leads the issue passed a teammate's question on to you (#213): `passed to you`. */
-  | { kind: 'passed-on' }
   | { kind: 'permission-prompt' }
   | { kind: 'failed'; reason: string }
   | { kind: 'stopped' }

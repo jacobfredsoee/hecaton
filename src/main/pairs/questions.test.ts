@@ -193,7 +193,9 @@ describe('teamQuestions (#213)', () => {
       asks('taskmaster-1', 'The issue does not say, and it is your call.')
     ]
     const passed = questions(events)
-    expect(passed.lead).toBe('passing')
+    expect(passed.passing).toBe(true)
+    // You answer them on the lead, which can act (#544).
+    expect(passed.leadCanAct).toBe(true)
     expect(passed.questions).toMatchObject([
       {
         agent: 'worker-1',
@@ -212,16 +214,36 @@ describe('teamQuestions (#213)', () => {
 
     // You answer the worker in its terminal: it reports again, and its question is closed.
     events.push(report('worker-1', 'implementing'))
-    expect(questions(events).lead).toBe('passing')
+    expect(questions(events).passing).toBe(true)
     expect(standing(events)).toEqual([
       ['worker-1', false, 'passed-on', 'passed to you'],
       ['reviewer-1', true, 'passed-on', 'passed to you']
     ])
     events.push(report('reviewer-1', 'reviewing'))
-    expect(questions(events).lead).toBe('passed')
+    expect(questions(events).passing).toBe(true)
     // The lead's next line ends what its note was.
     events.push(report('taskmaster-1', 'request', { request: 'skip-step', step: 'before' }))
-    expect(questions(events).lead).toBeNull()
+    expect(questions(events).passing).toBe(false)
+  })
+
+  // #544: you answer a question passed on on the lead, unless the lead cannot act.
+  it('says whether the lead can act on a question it passed on: not once it failed, stopped or is gone', () => {
+    clock = 0
+    const events = [asks('worker-1', 'Include archived rows?'), asks('taskmaster-1', 'Your call.')]
+    const canAct = (change: Partial<QuestionAgent>, more: TeamEvent[] = []) =>
+      questions([...events, ...more], [lead(change), worker()]).leadCanAct
+    expect(canAct({})).toBe(true)
+    expect(canAct({ session: busy })).toBe(true)
+    expect(canAct({ session: 'unknown' })).toBe(true)
+    expect(canAct({ session: { status: null } })).toBe(false)
+    expect(canAct({ session: 'unlisted', startedAt: NOW - UNLISTED_GRACE_MS })).toBe(false)
+    expect(canAct({}, [report('taskmaster-1', 'failed', { reason: 'x' })])).toBe(false)
+    // The question stays passed on: who answers it is the describer's to say.
+    expect(standing(events, [lead({ session: { status: null } }), worker()])).toEqual([
+      ['worker-1', true, 'passed-on', 'passed to you']
+    ])
+    // A team with no lead has no lead to act.
+    expect(questions([asks('worker-1', 'x?')], [worker()]).leadCanAct).toBe(false)
   })
 
   it('brings a question to you when the lead sat idle the wait after its line, with why', () => {
