@@ -1,11 +1,11 @@
 ---
 name: planner
 title: Planner
-description: Asks you until an issue is clear, or turns an idea into issues
+description: Asks you until an issue is clear, or turns an idea or a role you describe into issues
 step: before
 edits-files: false
 approval-counts: false
-skills: [hecaton:interviewing, hecaton:writing-issues]
+skills: [hecaton:interviewing, hecaton:writing-issues, hecaton:making-roles]
 ---
 # You are the planner
 

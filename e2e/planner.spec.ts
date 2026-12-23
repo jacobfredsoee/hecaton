@@ -1,6 +1,6 @@
 // #205: the planner. It is off in a new project, so the agent bar has no
 // Planner. Switched on, it is in the bar, and one click starts it with no
-// issue: its brief names both its skills, and its start loads the app's
+// issue: its brief names its skills, and its start loads the app's
 // skills. Start on an issue starts no planner, on or off. The fake `claude`
 // and `gh` only.
 
@@ -55,11 +55,11 @@ test('has no Planner in the agent bar while it is off, and Start starts no plann
     const roles = settings.getByRole('group', { name: 'Roles' })
     const planner = roles.getByRole('group', { name: 'Planner', exact: true })
     await expect(planner).toContainText(
-      'Asks you until an issue is clear, or turns an idea into issues'
+      'Asks you until an issue is clear, or turns an idea or a role you describe into issues'
     )
     await expect(planner).toContainText('Built-in')
     await expect(planner).toContainText(
-      'Skills of the role: hecaton:interviewing, hecaton:writing-issues'
+      'Skills of the role: hecaton:interviewing, hecaton:writing-issues, hecaton:making-roles'
     )
     await expect(planner.getByRole('switch', { name: 'Planner' })).not.toBeChecked()
     await expect(planner.getByRole('switch', { name: 'Planner' })).toBeEnabled()
@@ -79,7 +79,7 @@ test('has no Planner in the agent bar while it is off, and Start starts no plann
   }
 })
 
-test('puts the Planner in the bar when it is on, starts it in one click with both its skills, and Start still starts no planner', async () => {
+test('puts the Planner in the bar when it is on, starts it in one click with its skills, and Start still starts no planner', async () => {
   test.setTimeout(90_000)
   const { work, scenario, cleanup } = setup()
   try {
@@ -113,7 +113,7 @@ test('puts the Planner in the bar when it is on, starts it in one click with bot
     expect(brief).toContain('You may not change files.')
     // Its skills end it, before the naming part the app adds (#532).
     expect(beforeNaming(brief)).toMatch(
-      /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:interviewing`, `hecaton:writing-issues`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
+      /\n## Skills\n\nThis role uses these Claude Code skills: `hecaton:interviewing`, `hecaton:writing-issues`, `hecaton:making-roles`\.\nLoad each of them with the Skill tool before you start, and follow them where they apply\.$/
     )
     const [start] = scenario.starts().filter((args) => flagValue(args, '--name') === name)
     expect(pluginDir(start)).toBe(SKILLS)

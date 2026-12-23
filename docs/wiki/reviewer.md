@@ -1,7 +1,7 @@
 ---
 title: The reviewer
 summary: The built-in role at the review step: its brief and its steps, the five rules that decide what each finding becomes, and how its verdict is posted.
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -11,7 +11,7 @@ the pull request of one issue and gives a verdict, approve or request
 changes, on each head pushed to it. Its approval is the one the Approved
 gate reads ([[approval]]). It never edits files, pushes or merges. How it
 reviews is in its skill, `hecaton:reviewing`: two readings kept apart and
-the filing bar ([[skills]]). Its brief holds the protocol with the app, and
+the filing bar ([[shipped-skills]]). Its brief holds the protocol with the app, and
 what the filing bar needs from this app.
 
 It shares the rules of the worker's brief ([[worker]]), and does not run the

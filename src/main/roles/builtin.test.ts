@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { shippedSkill } from '../../../test/helpers/skills'
+import { EMBLEMS } from '../../shared/emblems'
 import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '../events/command'
 import {
   afterStepLine,
@@ -39,6 +40,8 @@ import {
 import { startingRoles, teamRoles } from '../pairs/assignment'
 import { messageFileName } from '../pairs/messages'
 import { barBrief, barFiles, questionBrief } from './bar-brief'
+import { readDrawing } from './drawing'
+import { parseProjectRoleFile } from './format'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
 import { chooseSignOff } from './sign-off'
@@ -162,14 +165,14 @@ describe('the built-in roles', () => {
         approvalCounts: false,
         skills: ['hecaton:wiki']
       },
-      // #205: it changes no files, and its two skills carry the job.
+      // #205: it changes no files, and its skills carry the job, with making a role (#535).
       {
         name: 'planner',
         step: 'before',
         editsFiles: false,
         readOnlyFromBar: false,
         approvalCounts: false,
-        skills: ['hecaton:interviewing', 'hecaton:writing-issues']
+        skills: ['hecaton:interviewing', 'hecaton:writing-issues', 'hecaton:making-roles']
       },
       {
         name: 'reviewer',
@@ -1046,7 +1049,7 @@ describe('the planner', () => {
   it('has a title and a description', () => {
     expect(role('planner').title).toBe('Planner')
     expect(role('planner').description).toBe(
-      'Asks you until an issue is clear, or turns an idea into issues'
+      'Asks you until an issue is clear, or turns an idea or a role you describe into issues'
     )
   })
 
@@ -1155,11 +1158,13 @@ describe('the planner', () => {
     )
   })
 
-  it('points at both skills, and ends with the skills paragraph that names them', () => {
+  it('points at its two skills in its steps, and ends with the skills paragraph that names all three (#535)', () => {
     expect(flat()).toContain('interview the human the way the `hecaton:interviewing` skill says.')
     expect(flat()).toContain('Update the issue the way the `hecaton:writing-issues` skill says')
     expect(
-      brief().endsWith(`\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues'])}`)
+      brief().endsWith(
+        `\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues', 'hecaton:making-roles'])}`
+      )
     ).toBe(true)
   })
 
@@ -1172,13 +1177,15 @@ describe('the planner', () => {
     )
     expect(bar).toContain('# You are the Planner')
     expect(bar).toContain(
-      'Your role is the Planner: Asks you until an issue is clear, or turns an idea into issues'
+      'Your role is the Planner: Asks you until an issue is clear, or turns an idea or a role you describe into issues'
     )
     expect(bar).toContain('You were started from the agent bar, with no issue.')
     expect(bar).toContain('You may not change files.')
     expect(bar).not.toContain('# You are the planner')
     expect(
-      bar.endsWith(`\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues'])}`)
+      bar.endsWith(
+        `\n\n${skillsParagraph(['hecaton:interviewing', 'hecaton:writing-issues', 'hecaton:making-roles'])}`
+      )
     ).toBe(true)
   })
 
@@ -1786,6 +1793,122 @@ describe('the writing-issues skill', () => {
     ]) {
       expect(flat).toContain(rule)
     }
+  })
+})
+
+// #535: the planner's third skill, making a project role. Unlike the others it
+// is about the app's own roles, so it names their folder, its own name and the
+// built-in roles, but still no placeholder, no command of the app and no marker.
+describe('the making-roles skill', () => {
+  const { text, facts, body, flat } = shippedSkill('making-roles')
+
+  /** The body of the code block in the skill that starts with this fence. */
+  function example(fence: string): string {
+    const found = new RegExp(`^\`\`\`${fence}\n([\\s\\S]*?)^\`\`\`$`, 'm').exec(body)?.[1]
+    if (found === undefined) throw new Error(`No ${fence} example`)
+    return found
+  }
+
+  it('has a name and a description', () => {
+    expect(facts).toMatch(/^name: making-roles$/m)
+    expect(facts).toMatch(/^description: \S.{40,}$/m)
+    expect(facts).toMatch(/a role someone describes/)
+  })
+
+  it('holds no placeholder, no command of the app and no marker', () => {
+    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
+    expect(text).not.toMatch(/report\.cjs|request\.cjs|status\.cjs|--token|needs-you|planned|<!--/)
+  })
+
+  it('has its parts, in order', () => {
+    const outside = body.replace(/^```[\s\S]*?^```$/gm, '')
+    expect([...outside.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
+      'What a project role is',
+      'A role, or more skills',
+      'The role file',
+      'The skill',
+      'The sources',
+      'The icon',
+      'The issue'
+    ])
+  })
+
+  it('makes a role a variant of a built-in role at one step, and never a new kind of role', () => {
+    expect(flat).toContain(
+      'A project role is a variant of a built-in role at its step: the same job, with knowledge of its own.'
+    )
+    for (const row of [
+      '| `before` | planner |',
+      '| `build` | worker |',
+      '| `review` | reviewer |',
+      '| `after` | librarian |'
+    ]) {
+      expect(flat).toContain(row)
+    }
+    expect(flat).toContain("If it does not fit one step's job")
+    expect(flat).toContain('Do not invent a new kind of role')
+  })
+
+  it('weighs a role against more skills for the built-in role, and says which and why', () => {
+    expect(flat).toContain(
+      'Knowledge that every issue of the project needs may be better as more skills for the built-in role'
+    )
+    expect(flat).toContain('Recommend one of the two, and say why:')
+  })
+
+  it('gives the role file, whose example is a valid project role with nothing after its facts', () => {
+    expect(flat).toContain(
+      '`.hecaton/roles/<name>.md` in the repo: its facts between two lines of three dashes, and nothing after them.'
+    )
+    const parsed = parseProjectRoleFile(example('markdown'), 'game-dev.md')
+    if (!parsed.ok) throw new Error(parsed.error)
+    expect(parsed.role).toMatchObject({ name: 'game-dev', step: 'build', skills: ['game-dev'] })
+    expect(parsed.role.brief.trim()).toBe('')
+    expect(flat).toContain('`step`: `before`, `build`, `review` or `after`. Never `lead`.')
+    expect(flat).toContain('Never `edits-files`, `approval-counts` or `read-only-from-bar`')
+  })
+
+  it('puts what the role knows in a skill in the repo: craft, in its own words, with its sources', () => {
+    expect(flat).toContain('`.claude/skills/<name>/SKILL.md`')
+    expect(flat).toContain('Craft only')
+    expect(flat).toContain(
+      'Distilled from the sources, in your own words. Never a copy of a book or a post'
+    )
+    expect(flat).toContain('Each point says where it came from')
+  })
+
+  it('asks for the text of a source an agent cannot open, and never guesses at one it cannot read', () => {
+    expect(flat).toContain('Use the files and links the person gives.')
+    expect(flat).toContain(
+      'An agent cannot reliably open some sources itself, such as Instagram posts'
+    )
+    expect(flat).toContain('Ask the person for their text or screenshots')
+    expect(flat).toContain(
+      'A source that cannot be read is named in the issue as missing. Never guess what it says.'
+    )
+  })
+
+  it("gives the icon's rules, with a built-in emblem as plain SVG the app reads as it is drawn", () => {
+    expect(flat).toContain('`.hecaton/roles/<name>.svg`, next to the role file and named as it is.')
+    expect(flat).toContain('A view box of 48 by 48')
+    expect(flat).toContain('still reads at 16 px')
+    expect(flat).toContain('In the style of the built-in emblems')
+    // The example is the planner's small emblem, so its lines read at 16 px.
+    expect(readDrawing(new TextEncoder().encode(example('svg')), 'planner.svg')).toEqual({
+      ok: true,
+      drawing: EMBLEMS.planner.small
+    })
+  })
+
+  it('makes one issue that adds all three, lists the sources and names this skill', () => {
+    expect(flat).toContain(
+      "One issue in the project's repo that adds all three: the role file, its skill and its icon."
+    )
+    expect(flat).toContain('The sources: each link, file or text, and each one that is missing.')
+    // The name it gives the builder is the one the planner names, and loads this skill.
+    const named = /Load the `([^`]+)` skill\./.exec(flat)?.[1] ?? ''
+    expect(shippedSkillName(named)).toBe('making-roles')
+    expect(role('planner').skills).toContain(named)
   })
 })
 

@@ -1,6 +1,6 @@
 ---
 title: Role files
-summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos with the drawing next to each, and the example the app puts in your roles folder.
+summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos with the drawing next to each and how one is made through an issue, and the example the app puts in your roles folder.
 updated: 2026-12-23
 ---
 
@@ -84,7 +84,7 @@ effort:
 | Role | `step` | `edits-files` | `approval-counts` | `skills` |
 | --- | --- | --- | --- | --- |
 | `taskmaster` (#211) | `lead` | `false` | `false` | `hecaton:leading-an-issue` |
-| `planner` (#205) | `before` | `false` | `false` | `hecaton:interviewing`, `hecaton:writing-issues` |
+| `planner` (#205) | `before` | `false` | `false` | `hecaton:interviewing`, `hecaton:writing-issues`, `hecaton:making-roles` |
 | `worker` | `build` | `true` | `false` | `hecaton:implementing` |
 | `reviewer` | `review` | `false` | `true` | `hecaton:reviewing` |
 | `librarian` (#214) | `after` | `true` | `false` | `hecaton:wiki` |
@@ -155,6 +155,14 @@ skills: [game-dev]
   none, or one the app cannot use, the role shows its letter, with the
   reason on its row, and stays valid. What the app keeps of a drawing is on
   [[role-drawings]].
+- **How one is made** (#535, decision 41): through an issue in the
+  project's repo, never by the app on its own. You describe the role to the
+  planner, such as "a worker that knows game dev", with what it should learn
+  from, and it files one issue that adds the role file, the role's skill at
+  `.claude/skills/<name>/SKILL.md` in that repo, and its drawing, with the
+  sources the skill is drawn from ([[planner]]). A team builds and reviews
+  it like any other issue. How each part is made, for the planner and the
+  builder alike, is the shipped skill `hecaton:making-roles` ([[shipped-skills]]).
 
 Where they are read from, which project sees them and their switch are on
 [[roles]]. They start from the agent bar, and run a step of an issue only

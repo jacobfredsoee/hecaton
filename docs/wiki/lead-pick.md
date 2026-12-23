@@ -49,7 +49,7 @@ the rules every request goes through first are on [[requests]].
   `{{picking}}` ([[brief-values]]), with `PickStep` and `PickRole`.
   `resources/roles/taskmaster.md`: step 2.
   `resources/skills/leading-an-issue/SKILL.md`: "Roles of the project"
-  ([[skills]]).
+  ([[shipped-skills]]).
 - `src/main/pairs/describe.ts`: `agentText`, the request on the timeline.
   `src/main/sessions/agents.ts`: `pairView`, the picked role in the agents
   pane ([[agents-pane]]).

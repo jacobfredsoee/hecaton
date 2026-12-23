@@ -1,7 +1,7 @@
 ---
 title: The wiki
 summary: Where a repo's knowledge lives and who changes it, what goes in the wiki and what stays in `CLAUDE.md`, other docs and Claude's memory, the shape of a page, the rules that keep it small and true, Known debt, how a wiki starts, several repos, and how this one was moved from `docs/design.md`.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ issue that is about the wiki, such as moving a document into it, is the
 worker's work like any other.
 
 The rules on this page are written for a session in the `hecaton:wiki`
-skill, which the librarian loads ([[skills]]).
+skill, which the librarian loads ([[shipped-skills]]).
 
 ## Where the code is
 

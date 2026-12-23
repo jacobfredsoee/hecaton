@@ -28,7 +28,7 @@ step, is on [[led-teams]], where its team's questions stand on
   two first prompts, and `leadValues`, its brief's values, with
   `choosingSentence` and `pickingSentence` ([[team-brief-values]]).
 - `resources/roles/taskmaster.md`: its role file and brief.
-- `resources/skills/leading-an-issue/SKILL.md`: its skill ([[skills]]).
+- `resources/skills/leading-an-issue/SKILL.md`: its skill ([[shipped-skills]]).
 - Tests: the taskmaster's brief and its snapshot in
   `src/main/roles/builtin.test.ts`, `src/main/pairs/service.test.ts` and
   `e2e/taskmaster.spec.ts`.

@@ -94,9 +94,11 @@ other attribute, such as `style`, `class`, `id`, `href`, `onclick`,
 **One drawing for both sizes.** `emblemAt(emblem, size)` gives the window
 the drawing large, 68 px in the agent bar, and small, 16 px on its tile in
 the agents pane, where a built-in emblem has a drawing for each size. Its
-lines keep their width at both sizes (see Known debt). A team's agent gets
-it too (`pairView`): a project role the taskmaster picked for a step (#222,
-[[lead-pick]]).
+lines keep their width at both sizes, so on the small tile a line 1 wide is
+a third of a pixel, where the built-in small drawings use 3.6, 1.2 px. The
+skill that makes a role asks for lines at least 3 wide, one pixel at 16 px
+(#535, [[shipped-skills]]). A team's agent gets it too (`pairView`): a
+project role the taskmaster picked for a step (#222, [[lead-pick]]).
 
 **When the role shows its letter.** Each case has a reason on the role's
 row, and each reason says the role shows its letter:
@@ -168,10 +170,6 @@ process:
   attributes are not read (`paintsOf` in `src/main/roles/drawing.ts`), so a
   hidden layer or a fully transparent shape is drawn. An agent's drawing is
   unlikely to have them.
-- 2026-12-23 (#539): on the small tile a drawing keeps its own line widths:
-  a line 1 wide comes out at a third of a pixel, where the built-in small
-  drawings use 3.6, 1.2 px. The issue chose one drawing for both sizes, so
-  the skill of #535 should ask for lines thick enough to read small.
 - 2026-12-23 (#539): `parseXml` in `src/main/roles/drawing.ts` skips a
   leading `\uFEFF`, but `TextDecoder` already strips a BOM, so the check
   never fires.

@@ -1,7 +1,7 @@
 ---
 title: Skill and brief tests
-summary: How a test reads a shipped skill with shippedSkill or cuts one step out of a brief with stepOf, what a shipped skill's test refuses, and the debt in both.
-updated: 2026-12-17
+summary: How a test reads a shipped skill with shippedSkill or cuts one step out of a brief with stepOf, what a shipped skill's test refuses, its examples checked with the app's own readers, and the debt in both.
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -18,7 +18,7 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
 - `src/main/roles/builtin.test.ts`: `role(name)`, a built-in role as loaded,
   and `stepOf(brief, n)`, one step of a rendered brief.
 - The tests of the shipped skills: `src/main/roles/skills.test.ts` and
-  `src/main/roles/builtin.test.ts` ([[skills]]).
+  `src/main/roles/builtin.test.ts` ([[shipped-skills]]).
 
 ## How it works
 
@@ -58,6 +58,13 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   Ruled out: the 13 cuts written out in the tests, each with its own regular
   expression or `indexOf` pair, some flattened and some not, and some running
   to the end of the brief; and returning `''` for a missing step.
+- 2026-12-23 (#535): an example in a shipped skill is checked with the
+  app's own reader, not by its text. The role file in `making-roles` must
+  pass `parseProjectRoleFile` with nothing after its facts, and its SVG must
+  read by `readDrawing` as exactly `EMBLEMS.planner.small`, so a change to
+  the format or the reader fails the skill's test until the skill is
+  updated. Ruled out: matching the example's text, which would let the skill
+  teach a file the app refuses.
 
 ## Gotchas
 
@@ -65,12 +72,15 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   break across lines. A test that looks for a sentence matches `flat`, not
   `body`.
 - A shipped skill must work in a repo that has never heard of the app, and
-  its test in `src/main/roles/builtin.test.ts` fails on a word that says
-  otherwise: no `{{placeholder}}`, no `<!--` marker, no command of the app
+  its test, in `src/main/roles/builtin.test.ts` or for `implementing` in
+  `skills.test.ts`, fails on a word that says otherwise: no `{{placeholder}}`, no `<!--` marker, no command of the app
   (`report.cjs`, `--token`, `needs-you` and the like) and no "hecaton", in
-  any case. The tests of `leading-an-issue`, `interviewing` and
-  `writing-issues` also refuse the built-in roles' names as words: write
-  "whoever keeps the project's knowledge", not "the librarian" (#220).
+  any case. The tests of `leading-an-issue`, `interviewing`,
+  `writing-issues` and `implementing`, in its body, also refuse the built-in
+  roles' names as words: write "whoever keeps the project's knowledge", not
+  "the librarian" (#220). `making-roles` alone may say "hecaton" and the
+  built-in roles' names, since it is about the app's roles; its test still
+  refuses placeholders, commands and markers (#535, [[shipped-skills]]).
 - `shippedSkill` does not throw when the split fails. A `SKILL.md` that does
   not start with `---` and a line break, or that has Windows line endings,
   gives an empty `facts` and `body`, so a test fails on what it checks in
@@ -101,3 +111,8 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   `src/main/roles/skills.test.ts`, `src/main/roles/builtin.test.ts` and
   `src/main/pairs/service.test.ts`. `test/helpers/skills.ts` could export it.
   One line in each, so it was let go.
+- 2026-12-23 (#543): the check that a shipped skill holds no placeholder,
+  command of the app or marker is written out six times, one regular
+  expression per skill in `builtin.test.ts` and `skills.test.ts`, and they
+  differ: only `leading-an-issue` and `making-roles` refuse `request.cjs`.
+  #542 is to make it one helper, `appProtocolIn`, next to `shippedSkill`.
