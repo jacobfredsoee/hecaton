@@ -106,11 +106,12 @@ them.
   with no prompt.
 - A command's command line and its allow rule each write the script's name,
   such as `'request.cjs'`. Rename a script in both, or the rule no longer
-  matches the command and the session stops on a permission prompt. The
-  script of a command a brief tells an agent to run, such as `report.cjs`,
-  `request.cjs` and `status.cjs`, is also named in `APP_PROTOCOL` in
-  `test/helpers/skills.ts`, so that no shipped skill names it
-  ([[skill-and-brief-tests]]): add a new one there, and rename it there too.
+  matches the command and the session stops on a permission prompt.
+  `report.cjs`, `request.cjs` and `status.cjs` are also named in
+  `APP_PROTOCOL` in `test/helpers/skills.ts`, so that no shipped skill names
+  them ([[skill-and-brief-tests]]): rename one there too. `chat-name.cjs`,
+  which every team agent's brief also tells it to run (#532), is not in that
+  list (Known debt on [[skill-and-brief-tests]]).
 
 ## Known debt
 

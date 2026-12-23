@@ -35,12 +35,13 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   `expect(appProtocolIn(text)).toEqual([])`. `appProtocolIn` returns the
   words of one list, `APP_PROTOCOL`, that the text holds, so a failing test
   names them: `{{` and `}}`, a placeholder's ends; `report.cjs`,
-  `request.cjs` and `status.cjs`, the app's commands, with `--token`,
-  `--agent`, `needs-you`, `skip-step` and `start-step`, their flags, event
-  and requests; and `<!--`, a marker. It is a plain substring test,
-  case-sensitive. A new command of the app goes
-  in `APP_PROTOCOL` and reaches every checked skill. What one skill's test
-  refuses beyond the list is a line of its own in that test (Gotchas).
+  `request.cjs` and `status.cjs`, three of the app's commands, with
+  `--token`, `--agent`, `needs-you`, `skip-step` and `start-step`, their
+  flags, event and requests; and `<!--`, a marker. `chat-name.cjs`, the
+  naming command, is not in it (Known debt). It is a plain substring test,
+  case-sensitive. A new command of the app goes in `APP_PROTOCOL` and
+  reaches every checked skill. What one skill's test refuses beyond the list
+  is a line of its own in that test (Gotchas).
 - A test that checks one step of a brief cuts it out of the rendered brief
   with `stepOf(brief, n)`. It returns step `n` without its number, from the
   line that starts with `n. ` up to the line that starts with `n + 1. ` or
@@ -157,3 +158,8 @@ and when a builder goes in `test/helpers/`, are on [[test-helpers]].
   `REPORT.CJS`, since `appProtocolIn` is case-sensitive. No real loss.
 - 2026-12-23 (#545): `skill-check` is the one shipped skill that no test
   checks with `appProtocolIn`. It holds none of its words today.
+- 2026-12-23 (#545): `APP_PROTOCOL` in `test/helpers/skills.ts` does not
+  hold `chat-name.cjs`, though every team agent's brief tells it to run that
+  command since #532 ([[chat-name-command]]), so a shipped skill that names
+  it passes its test. One line would add it; no shipped skill names it
+  today.
