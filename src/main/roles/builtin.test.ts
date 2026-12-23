@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { shippedSkill } from '../../../test/helpers/skills'
+import { appProtocolIn, shippedSkill } from '../../../test/helpers/skills'
 import { EMBLEMS } from '../../shared/emblems'
 import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '../events/command'
 import {
@@ -1604,10 +1604,7 @@ describe('the leading-an-issue skill', () => {
   })
 
   it("holds none of the app's commands, no placeholder and no marker", () => {
-    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
-    expect(text).not.toMatch(
-      /report\.cjs|request\.cjs|status\.cjs|--token|needs-you|skip-step|start-step|<!--/
-    )
+    expect(appProtocolIn(text)).toEqual([])
     expect(text).not.toMatch(/hecaton/i)
     expect(text).not.toMatch(/\b(worker|reviewer|librarian|planner|taskmaster)\b/i)
   })
@@ -1717,8 +1714,8 @@ describe.each(['interviewing', 'writing-issues'])('the %s skill', (name) => {
   })
 
   it('holds no placeholder, no command of the app and no marker', () => {
-    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
-    expect(text).not.toMatch(/report\.cjs|--token|needs-you|planned|<!--/)
+    expect(appProtocolIn(text)).toEqual([])
+    expect(text).not.toMatch(/planned/)
     // It would work in a repo that has never heard of the app.
     expect(text).not.toMatch(/hecaton/i)
     expect(text).not.toMatch(/\b(worker|reviewer|librarian|planner|taskmaster)\b/i)
@@ -1816,8 +1813,8 @@ describe('the making-roles skill', () => {
   })
 
   it('holds no placeholder, no command of the app and no marker', () => {
-    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
-    expect(text).not.toMatch(/report\.cjs|request\.cjs|status\.cjs|--token|needs-you|planned|<!--/)
+    expect(appProtocolIn(text)).toEqual([])
+    expect(text).not.toMatch(/planned/)
   })
 
   it('has its parts, in order', () => {
@@ -1922,8 +1919,7 @@ describe('the wiki skill', () => {
   })
 
   it('holds no placeholder, no command of the app and no marker', () => {
-    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
-    expect(text).not.toMatch(/report\.cjs|--token|needs-you|<!--/)
+    expect(appProtocolIn(text)).toEqual([])
     // It would work in a repo that has never heard of the app.
     expect(text).not.toMatch(/hecaton/i)
   })
@@ -2004,8 +2000,8 @@ describe('the reviewing skill', () => {
   })
 
   it('holds no placeholder, no report command and no verdict marker', () => {
-    expect(text).not.toMatch(/\{\{[A-Za-z][A-Za-z0-9]*\}\}/)
-    expect(text).not.toMatch(/report\.cjs|--token|needs-you|hecaton:verdict|<!--/)
+    expect(appProtocolIn(text)).toEqual([])
+    expect(text).not.toMatch(/hecaton:verdict/)
     // It would work in a repo that has never heard of the app.
     expect(text).not.toMatch(/hecaton/i)
   })

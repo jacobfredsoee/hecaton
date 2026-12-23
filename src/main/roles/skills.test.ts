@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { shippedSkill } from '../../../test/helpers/skills'
+import { appProtocolIn, shippedSkill } from '../../../test/helpers/skills'
 import { loadRoles } from './loader'
 import {
   missingShippedSkills,
@@ -142,9 +142,9 @@ describe('the skills in resources/skills/', () => {
     expect(facts).toMatch(/^description: .*\S.*$/m)
     expect(text.trimEnd().split('\n').length).toBeLessThan(100)
     // No placeholder: a skill is not filled in, so one would reach the session as it is.
-    expect(text).not.toMatch(/\{\{|\}\}/)
-    // No report command, no pull request marker, and no other role or the app by name.
-    expect(text).not.toMatch(/report\.cjs|--token|--agent|<!--|hecaton/i)
+    expect(appProtocolIn(text)).toEqual([])
+    // No other role or the app by name.
+    expect(text).not.toMatch(/hecaton/i)
     expect(body).not.toMatch(/\b(worker|reviewer|librarian|planner|taskmaster)\b/i)
   })
 

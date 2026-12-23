@@ -1,7 +1,7 @@
 ---
 title: Building and running the agent commands
 summary: How the agent commands and the status line command are built from src/cli/ into entry files and shared chunks, shipped in the packaged app, run from the command lines the app writes with their allow rules, and tested as built.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## What it does
@@ -107,6 +107,11 @@ them.
 - A command's command line and its allow rule each write the script's name,
   such as `'request.cjs'`. Rename a script in both, or the rule no longer
   matches the command and the session stops on a permission prompt.
+  `report.cjs`, `request.cjs` and `status.cjs` are also named in
+  `APP_PROTOCOL` in `test/helpers/skills.ts`, so that no shipped skill names
+  them ([[skill-and-brief-tests]]): rename one there too. `chat-name.cjs`,
+  which every team agent's brief also tells it to run (#532), is not in that
+  list (Known debt on [[skill-and-brief-tests]]).
 
 ## Known debt
 
