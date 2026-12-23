@@ -72,7 +72,7 @@ import {
 } from '../roles/builtin'
 import type { Step } from '../roles/format'
 import { roleIsOn } from '../projects/roles'
-import type { LoadedRole } from '../roles/loader'
+import { roleStep, type LoadedRole } from '../roles/loader'
 import { chooseModel } from '../roles/model'
 import { wikiFolderOf } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
@@ -404,9 +404,7 @@ export class PairService {
    */
   agentsSource(projectId: string, pair: PairView): PairAgentsSource {
     const project = this.options.project(projectId)
-    const roles = this.options.roles(projectId)
-    const stepOf = (role: string): Step | null =>
-      roles.find((candidate) => candidate.name === role)?.step ?? null
+    const stepOf = this.stepOf(projectId)
     return {
       pairId: pair.id,
       issueKey: pair.issueKey,
@@ -1925,7 +1923,7 @@ export class PairService {
   /** A role's step in a project, by its name, from the project's roles as they are now. */
   private stepOf(projectId: string): (role: string) => Step | null {
     const roles = this.options.roles(projectId)
-    return (role) => roles.find((candidate) => candidate.name === role)?.step ?? null
+    return (role) => roleStep(roles, role)
   }
 
   /**

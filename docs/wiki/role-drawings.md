@@ -117,7 +117,7 @@ either.
 
 **Read again with the role file.** `ProjectRoleLibrary.read` reads each
 role file of a repo's `.hecaton/roles/` with the drawing next to it, on the
-same watch and 5 s poll ([[roles]]). A changed drawing counts as a change,
+same watch and 5 s poll ([[project-roles]]). A changed drawing counts as a change,
 so the bar follows it within a few seconds. A drawing with no role file
 next to it is never read.
 

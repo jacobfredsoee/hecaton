@@ -26,7 +26,7 @@ import { AutoQueue } from './pairs/auto-queue'
 import { TeamStatusWriter } from './pairs/team-status'
 import { clarifyRole } from './pairs/assignment'
 import { queueListing } from './pairs/decide'
-import { RoleLibrary, type RoleSource } from './roles/loader'
+import { RoleLibrary, roleStep, type RoleSource } from './roles/loader'
 import { ProjectRoleLibrary } from './roles/project-roles'
 import type { Step } from './roles/format'
 import { emitEvent, registerIpc, sendEventsOnceLoaded } from './ipc'
@@ -239,7 +239,7 @@ void app.whenReady().then(async () => {
   // A role's step in a project (#198), its project roles included (#533, #222):
   // who is started and handed what, and who may report a verdict.
   const step = (projectId: string, role: string): Step | null =>
-    rolesOf(projectId).roles.find((candidate) => candidate.name === role)?.step ?? null
+    roleStep(rolesOf(projectId).roles, role)
   const services: {
     pairs?: PairService
     agents?: AgentService

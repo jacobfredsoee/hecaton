@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { loadRoles, RoleLibrary } from './loader'
+import { loadRoles, RoleLibrary, roleStep } from './loader'
 
 let dir: { path: string; cleanup(): void }
 let builtIn: string
@@ -208,5 +208,17 @@ describe('RoleLibrary', () => {
     expect((await library.reload()).roles).toEqual([])
     writeFileSync(join(builtIn, 'worker.md'), worker)
     expect((await library.reload()).roles.map((loaded) => loaded.name)).toEqual(['worker'])
+  })
+})
+
+describe('roleStep', () => {
+  it("finds a role's step by its name, and null for a name no role has", async () => {
+    writeFileSync(join(builtIn, 'worker.md'), worker)
+    writeFileSync(join(yours, 'planner.md'), role({}))
+    const { roles } = await loadRoles(builtIn, yours)
+
+    expect(roleStep(roles, 'worker')).toBe('build')
+    expect(roleStep(roles, 'planner')).toBeNull()
+    expect(roleStep(roles, 'nobody')).toBeNull()
   })
 })
