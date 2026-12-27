@@ -83,7 +83,7 @@ describe('autoQueuePlan (#430)', () => {
   it('leaves alone an issue with a label from the list, also one added to it', () => {
     const ready = [
       row(1, { labels: ['idea'] }),
-      row(2, { labels: ['bug', 'needs:jacob'] }),
+      row(2, { labels: ['bug', 'needs:human'] }),
       row(3, { labels: ['later'] }),
       row(4, { labels: ['bug'] })
     ]
@@ -145,7 +145,7 @@ describe('autoQueuePlan (#430)', () => {
     const queued = [
       row(1, { labels: ['idea'], pair: auto('pair-1') }),
       // Waiting for its blockers: it has not started either.
-      row(2, { labels: ['needs:jacob'], pair: auto('pair-2', { place: null, waitsFor: [] }) }),
+      row(2, { labels: ['needs:human'], pair: auto('pair-2', { place: null, waitsFor: [] }) }),
       // You queued it, so it stays.
       row(3, { labels: ['idea'], pair: rowPair({ id: 'pair-3', status: 'queued', place: 2 }) }),
       // No label auto queue leaves alone.
@@ -275,7 +275,7 @@ describe('AutoQueue (#430)', () => {
       groups({
         queued: [
           row(1, {
-            labels: ['needs:jacob'],
+            labels: ['needs:human'],
             pair: rowPair({ id: 'pair-1', status: 'queued', place: 1, autoQueued: true })
           })
         ]

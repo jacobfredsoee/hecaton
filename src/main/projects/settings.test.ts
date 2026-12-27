@@ -21,7 +21,7 @@ const DEFAULTS: ProjectSettings = {
   gates: ALL_GATES_ON,
   wikiFolder: 'docs/wiki',
   autoQueue: false,
-  autoQueueLeaveAlone: ['idea', 'needs:jacob']
+  autoQueueLeaveAlone: ['idea', 'needs:human']
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })

@@ -22,6 +22,11 @@ import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
 import { withSwitchesBefore326, type SwitchFacts } from './roles'
 
+// The labels auto queue leaves alone in a project saved before #430, which has
+// no list of its own: the default then. A new project leaves `needs:human` alone
+// (#552), but a new default never changes what an existing project does.
+const LEAVE_ALONE_BEFORE_552: readonly string[] = ['idea', 'needs:jacob']
+
 // The bounds here are looser than the limits of Teams at once and Maximum
 // review rounds, which are `checkSettings`'s (PAIRS_AT_ONCE_MAX and
 // MAX_ROUNDS_MAX): this only checks that a hand-edited file is sane. With the
@@ -58,9 +63,9 @@ export const settingsSchema = z.object({
     .prefault({}),
   // A project saved before #214 keeps its wiki in the default folder.
   wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER),
-  // A project saved before #430 has auto queue off, and leaves the default labels alone.
+  // A project saved before #430 has auto queue off, and leaves ideas and needs:jacob alone (#552).
   autoQueue: z.boolean().default(false),
-  autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE])
+  autoQueueLeaveAlone: z.array(z.string()).default(() => [...LEAVE_ALONE_BEFORE_552])
 })
 
 export type { ProjectSettings }
@@ -217,7 +222,8 @@ export class ProjectStore {
       name,
       baseFolder: folder,
       ...discovery,
-      settings: settingsSchema.parse({}),
+      // A new project leaves needs:human alone, where one saved before #430 has needs:jacob (#552).
+      settings: settingsSchema.parse({ autoQueueLeaveAlone: [...DEFAULT_LEAVE_ALONE] }),
       labelFilter: { only: [], hide: [] },
       agentChoices: {}
     }

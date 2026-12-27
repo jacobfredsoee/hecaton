@@ -94,9 +94,9 @@ describe('ProjectStore', () => {
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       // Each repo's wiki in the default folder (#214).
       wikiFolder: 'docs/wiki',
-      // Auto queue off, leaving ideas and issues that wait on you alone (#430).
+      // Auto queue off, leaving ideas and issues that wait on a person alone (#430, #552).
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+      autoQueueLeaveAlone: ['idea', 'needs:human']
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -139,6 +139,13 @@ describe('ProjectStore', () => {
     await projects.add(real)
     await projects.add(link)
     expect(projects.state().projects.map((project) => project.baseFolder)).toEqual([real])
+  })
+
+  it('keeps the labels a new project leaves alone across a restart (#552)', async () => {
+    await store().projects.add('/code/memini')
+    const again = store().projects
+    await again.load()
+    expect(again.project('memini').settings.autoQueueLeaveAlone).toEqual(['idea', 'needs:human'])
   })
 
   it('keeps everything across a restart', async () => {
@@ -379,7 +386,7 @@ describe('ProjectStore', () => {
     expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
-  it('loads a project saved before auto queue with it off and the default labels left alone, without changing its file (#430)', async () => {
+  it('loads a project saved before auto queue with it off and ideas and needs:jacob left alone, without changing its file (#430, #552)', async () => {
     const text = JSON.stringify({
       version: 1,
       selectedProjectId: 'old',
@@ -389,6 +396,7 @@ describe('ProjectStore', () => {
     const { projects, log } = store()
     await projects.load()
     expect(log).not.toHaveBeenCalled()
+    // Not a new project's needs:human: a new default never changes what an existing project does.
     expect(projects.project('old').settings).toMatchObject({
       maxRounds: 4,
       autoQueue: false,

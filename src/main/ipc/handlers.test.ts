@@ -1015,7 +1015,7 @@ describe('settings requests', () => {
       ok: true,
       value: {
         saved: true,
-        settings: { autoQueue: false, autoQueueLeaveAlone: ['idea', 'needs:jacob'] }
+        settings: { autoQueue: false, autoQueueLeaveAlone: ['idea', 'needs:human'] }
       }
     })
   })
