@@ -1,7 +1,7 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, what keeps a test run started by git off the repository it was started in, and where the tests are.
-updated: 2026-12-22
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -116,6 +116,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   such as `SlotManager`'s `git fetch` in `src/main/checkouts/slots.test.ts`.
   A fix in `test/helpers/` alone does not reach those calls: a variable that
   must not reach them is dropped in the global setup (#508).
+- **Test data names no private host (#549).** An origin that is not on
+  GitHub is `git.example.com`, with the org `example` and no port, as in
+  `discovery.test.ts` and `remote.test.ts` in `src/main/projects/`. A public
+  host such as `gitlab.com` is fine too. Such a test only needs an origin
+  that is not on github.com, and the repo is meant to be public, so no real
+  self-hosted server, its org or its port is named anywhere in it.
 - **A test file that runs many git commands**, such as
   `test/version.test.ts`, opts into the `git` tag with a
   `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
@@ -134,6 +140,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
 
 ## Decisions
 
+- 2026-12-27 (#549): the self-hosted Forgejo origin in the project tests
+  became `git.example.com` whole, org and port too, since together they
+  named the same private host, and neither test is about ports. Ruled out:
+  changing only the host.
 - 2026-12-21 (#508): the tests drop the six git repository variables the
   issue named, both where they run git (`git()`, `launchApp`) and in the
   global setup. The call sites keep a test that changes `process.env` itself

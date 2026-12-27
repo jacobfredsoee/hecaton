@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
-summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, and how its version, the base in `package.json` plus a count of merges, is worked out from git.
-updated: 2026-12-22
+summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, how its version, the base in `package.json` plus a count of merges, is worked out from git, and its MIT licence, with `"private": true` kept.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -9,12 +9,15 @@ updated: 2026-12-22
 Hecaton is an Electron app in TypeScript (decision 16, see [[decisions]]),
 built with electron-vite and packaged with electron-builder as an app for
 the Mac that builds it. Its version goes up by one on every merge to `main`,
-so you can tell which build you are running.
+so you can tell which build you are running. It is MIT licensed.
 
 ## Where the code is
 
 - `package.json`: the scripts, the dependencies, the Node version range
-  (`engines`) and the base version. `package-lock.json` is committed.
+  (`engines`), the base version, the licence (`"license": "MIT"`) and
+  `"private": true`. `package-lock.json` is committed.
+- `LICENSE`: the MIT licence. `README.md` ends with a Licence section that
+  links it.
 - `.tool-versions`: the Node version. `.npmrc`: peer dependencies are
   installed and locked.
 - `tsconfig.base.json`, `tsconfig.node.json`, `tsconfig.web.json`:
@@ -54,6 +57,7 @@ so you can tell which build you are running.
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node pinned in `.tool-versions` |
 | Packaging | electron-builder, an app for this Mac, ad hoc signed |
+| Licence | MIT, never published to npm (`"private": true`) |
 | CI | None on GitHub (#158): the worker runs the pre-PR checks in `CLAUDE.md` before every push ([[testing]]) |
 | Git | 2.38 or later, for the trial merge ([[checkout-slots]]) |
 
@@ -135,6 +139,14 @@ too. `npm run package` passes it to electron-builder
 in `Info.plist` (`CFBundleShortVersionString`) and from `app.getVersion()` is
 the same number.
 
+**The licence (#549)** is MIT, in three places: `LICENSE` holds the MIT text
+with the line `Copyright (c) 2026 Jacob Fredsøe`, `package.json` says
+`"license": "MIT"`, and the README's last section, "Licence", links the file.
+npm writes the same field into the root entry of `package-lock.json`, the one
+under `packages[""]`. `package.json` keeps `"private": true`, so `npm publish`
+refuses the package: the repo can be public on GitHub without the app being
+on npm.
+
 ## Decisions
 
 - Electron with TypeScript throughout (decision 16). See [[decisions]].
@@ -153,6 +165,12 @@ the same number.
   move them. Ruled out: leaving the lockfile at the old base. The count would
   not change, but the lockfile would be the one file that disagrees with
   `package.json`.
+- 2026-12-27 (#549): Hecaton is MIT licensed, so its code is not all rights
+  reserved once the repo is made public. The switch itself is Jacob's. The
+  copyright line is the one of the MIT licences of fredsoe-io/memini and
+  fredsoe-io/math-runner, and `LICENSE` is copied from memini's. Ruled out:
+  removing `"private": true` with it, since making the repo public is not
+  publishing it to npm.
 
 ## Gotchas
 
@@ -182,9 +200,15 @@ the same number.
 - The comments in `scripts/version.mjs` keep `1.0.0` as their worked
   example (#336). It still describes the rule, and is not the base: the base
   is only in `package.json`.
+- **A change of licence** changes every place in "The licence" above, the
+  lockfile's field too. `npm install --package-lock-only` brings the
+  lockfile in step, so `npm ci` agrees with `package.json`.
 
 ## Known debt
 
+- 2026-12-27 (#551): the README's heading says "Licence", the British
+  spelling the wiki uses, and the file is `LICENSE`, as the MIT template
+  names it. The reviewer found that fine as it is.
 - 2026-12-21 (#512): `npm run build` in a step of `git bisect run` still
   runs `scripts/version.mjs` with `GIT_DIR` set, since only the tests drop
   it ([[testing]]). The script only reads, and it reads the same repository,

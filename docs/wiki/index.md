@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 # Hecaton
@@ -123,8 +123,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[request-command]]: how the taskmaster, or a question librarian, runs the request command, its forms, what it checks, the request line, the app's two answer lines, what it prints and how long it waits.
 - [[security]]: what keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, a project role's drawing read as data, no tokens on disk, and the decision to keep a team's agents in their checkout.
 - [[edit-guard]]: how the edit guard keeps a team's agents in their checkout: the `PreToolUse` hook Claude Code runs before each Edit, Write and NotebookEdit, what it allows and refuses, what the agent and the timeline see, how it fails, and what it does not guard.
-- [[stack-and-tooling]]: the tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, and how its version is worked out from git.
-- [[testing]]: the three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, so a hook has no unit test, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, what keeps a test run started by git, such as `git bisect run`, off the repository it was started in, and where the tests are.
+- [[stack-and-tooling]]: the tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, how its version is worked out from git, and its MIT licence, with `"private": true` kept.
+- [[testing]]: the three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, so a hook has no unit test, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that test data names no private host, what keeps a test run started by git, such as `git bisect run`, off the repository it was started in, and where the tests are.
 - [[failing-checks]]: how to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, which holds the test's project, the sweep of stale folders, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
 - [[test-helpers]]: the helpers tests share in `test/helpers/`, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, and how a test keeps a fake's rules when it changes them.
