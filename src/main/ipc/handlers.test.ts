@@ -950,7 +950,7 @@ describe('settings requests', () => {
     mergeMethod: 'rebase' as const,
     firstPairUsesMainCheckout: true,
     keepInCheckout: false,
-    hiddenLabels: ['needs:jacob', 'later'],
+    hiddenLabels: ['needs:human', 'later'],
     maxRounds: 5,
     roleModels: { reviewer: 'opus' },
     roleEfforts: { worker: 'high' as const },
@@ -1015,7 +1015,7 @@ describe('settings requests', () => {
       ok: true,
       value: {
         saved: true,
-        settings: { autoQueue: false, autoQueueLeaveAlone: ['idea', 'needs:jacob'] }
+        settings: { autoQueue: false, autoQueueLeaveAlone: ['idea', 'needs:human'] }
       }
     })
   })

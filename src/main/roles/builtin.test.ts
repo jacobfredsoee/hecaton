@@ -1638,7 +1638,9 @@ describe('the leading-an-issue skill', () => {
     expect(flat).toContain(
       'write the assumption as a comment on the issue that starts with "Assumption:"'
     )
-    expect(flat).toContain('An issue labelled `needs:jacob` is always planned first.')
+    // One fixed label that names nobody (#552).
+    expect(flat).toContain('An issue labelled `needs:human` is always planned first.')
+    expect(flat).not.toContain('needs:jacob')
     expect(flat).toContain("Planning costs the owner's time.")
     expect(flat).toContain('Most issues go straight to the build.')
   })

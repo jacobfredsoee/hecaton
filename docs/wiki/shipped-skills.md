@@ -1,7 +1,7 @@
 ---
 title: Shipped skills
 summary: What each skill that ships with the app holds and whose it is, what its test refuses, and why each holds what it holds.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -112,7 +112,7 @@ whoever builds the issue it writes.
   too vague to tell what the problem is; not when only the how is missing.
   A small gap with one obvious answer goes to the build, with the assumption
   in one comment that starts with "Assumption:". An issue labelled
-  `needs:jacob` is always planned first, and planning is rare. Five parts
+  `needs:human` is always planned first, and planning is rare. Five parts
   follow:
   - "Models and effort" (#432): where the project lets it, choose the model
     and effort of an agent of the team whose role the project leaves at
@@ -174,6 +174,11 @@ whoever builds the issue it writes.
   with all three colours and its purple only on cream. Ruled out: the
   worker's hammer, whose purple edge is lost on the purple tile
   ([[icons-and-emblems]]), and any large drawing.
+- 2026-12-27 (#552): `leading-an-issue` plans first one fixed label,
+  `needs:human`, which names nobody, now that the repo is public. Its test
+  in `src/main/roles/builtin.test.ts` also checks that the skill no longer
+  names `needs:jacob`. Ruled out: any label that starts with `needs:`, the
+  first reading of the issue, since Jacob chose one fixed label.
 
 ## Gotchas
 

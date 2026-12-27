@@ -94,9 +94,9 @@ describe('ProjectStore', () => {
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       // Each repo's wiki in the default folder (#214).
       wikiFolder: 'docs/wiki',
-      // Auto queue off, leaving ideas and issues that wait on you alone (#430).
+      // Auto queue off, leaving ideas and issues that wait on a person alone (#430, #552).
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+      autoQueueLeaveAlone: ['idea', 'needs:human']
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -139,6 +139,13 @@ describe('ProjectStore', () => {
     await projects.add(real)
     await projects.add(link)
     expect(projects.state().projects.map((project) => project.baseFolder)).toEqual([real])
+  })
+
+  it('keeps the labels a new project leaves alone across a restart (#552)', async () => {
+    await store().projects.add('/code/memini')
+    const again = store().projects
+    await again.load()
+    expect(again.project('memini').settings.autoQueueLeaveAlone).toEqual(['idea', 'needs:human'])
   })
 
   it('keeps everything across a restart', async () => {
@@ -286,7 +293,7 @@ describe('ProjectStore', () => {
       gates: ALL_GATES_ON,
       wikiFolder: 'docs/wiki',
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+      autoQueueLeaveAlone: ['idea', 'needs:human']
     })
     const library: LibraryRole[] = [
       { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
@@ -338,7 +345,7 @@ describe('ProjectStore', () => {
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       wikiFolder: 'docs/wiki',
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+      autoQueueLeaveAlone: ['idea', 'needs:human']
     })
   })
 
@@ -392,7 +399,7 @@ describe('ProjectStore', () => {
     expect(projects.project('old').settings).toMatchObject({
       maxRounds: 4,
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:jacob']
+      autoQueueLeaveAlone: ['idea', 'needs:human']
     })
     expect(readFileSync(file, 'utf8')).toBe(text)
   })
@@ -664,14 +671,15 @@ describe('ProjectStore', () => {
   })
 
   it('keeps the stored settings of an existing project when a default changes', async () => {
-    // Saved while needs:jacob was hidden by default (#77). The app does not change it on its own.
+    // Saved while its label, now needs:human (#552), was hidden by default (#77). The app does not
+    // change it on its own.
     const stored = {
       pairsAtOnce: 1,
       autoMerge: false,
       mergeMethod: 'squash',
       firstPairUsesMainCheckout: false,
       keepInCheckout: false,
-      hiddenLabels: ['needs:jacob'],
+      hiddenLabels: ['needs:human'],
       maxRounds: 3,
       roleModels: {},
       roleEfforts: {},
@@ -827,6 +835,127 @@ describe('ProjectStore', () => {
       await second.load()
       expect(on(second, 'old')).toEqual(['worker', 'reviewer'])
       expect(JSON.parse(readFileSync(file, 'utf8')).roleSwitchesSaved).toBe(true)
+    })
+  })
+
+  describe('needs:jacob replaced with needs:human in the projects saved before #552', () => {
+    // Written before #552: nothing says needs:jacob was replaced.
+    const before = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'one',
+      projects: [
+        {
+          id: 'one',
+          name: 'one',
+          baseFolder: '/code/one',
+          settings: {
+            autoQueueLeaveAlone: ['idea', 'needs:jacob', 'later'],
+            hiddenLabels: ['wontfix', 'needs:jacob']
+          }
+        },
+        {
+          id: 'two',
+          name: 'two',
+          baseFolder: '/code/two',
+          settings: {
+            autoQueueLeaveAlone: ['needs:human', 'needs:jacob'],
+            hiddenLabels: ['wontfix']
+          }
+        },
+        // Saved before auto queue (#430): it leaves the default alone.
+        { id: 'three', name: 'three', baseFolder: '/code/three', settings: {} }
+      ]
+    })
+    const labels = (settings: { autoQueueLeaveAlone: string[]; hiddenLabels: string[] }) => ({
+      autoQueueLeaveAlone: settings.autoQueueLeaveAlone,
+      hiddenLabels: settings.hiddenLabels
+    })
+    const replaced = [
+      {
+        autoQueueLeaveAlone: ['idea', 'needs:human', 'later'],
+        hiddenLabels: ['wontfix', 'needs:human']
+      },
+      // Once, though it had both.
+      { autoQueueLeaveAlone: ['needs:human'], hiddenLabels: ['wontfix'] },
+      { autoQueueLeaveAlone: ['idea', 'needs:human'], hiddenLabels: [] }
+    ]
+
+    it('replaces it in the labels auto queue leaves alone and the hidden labels, each other label in its place, and saves that', async () => {
+      writeFileSync(file, before)
+      const { projects, onChange, log } = store()
+      await projects.load()
+      expect(['one', 'two', 'three'].map((id) => labels(projects.project(id).settings))).toEqual(
+        replaced
+      )
+
+      // Saved in the file, and not announced, as a load is not.
+      const saved = JSON.parse(readFileSync(file, 'utf8'))
+      expect(saved.needsJacobReplaced).toBe(true)
+      expect(
+        saved.projects.map((project: { settings: Parameters<typeof labels>[0] }) =>
+          labels(project.settings)
+        )
+      ).toEqual(replaced)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(log).not.toHaveBeenCalled()
+    })
+
+    it('replaces it once: a needs:jacob added later stays across a restart', async () => {
+      writeFileSync(file, before)
+      const first = store().projects
+      await first.load()
+      await first.updateSettings('one', {
+        ...first.project('one').settings,
+        hiddenLabels: ['needs:jacob']
+      })
+
+      const written = readFileSync(file, 'utf8')
+      const second = store().projects
+      await second.load()
+      expect(readFileSync(file, 'utf8')).toBe(written)
+      expect(second.project('one').settings.hiddenLabels).toEqual(['needs:jacob'])
+    })
+
+    it('writes nothing with nothing to replace, and keeps a needs:jacob added later', async () => {
+      const text = JSON.stringify({
+        version: 1,
+        selectedProjectId: 'old',
+        projects: [
+          {
+            id: 'old',
+            name: 'old',
+            baseFolder: '/code/old',
+            settings: { hiddenLabels: ['wontfix'] }
+          }
+        ]
+      })
+      writeFileSync(file, text)
+      const first = store().projects
+      await first.load()
+      expect(readFileSync(file, 'utf8')).toBe(text)
+      await first.updateSettings('old', {
+        ...first.project('old').settings,
+        autoQueueLeaveAlone: ['needs:jacob']
+      })
+
+      const second = store().projects
+      await second.load()
+      expect(second.project('old').settings.autoQueueLeaveAlone).toEqual(['needs:jacob'])
+    })
+
+    it('has nothing to replace without a file: a needs:jacob saved in a new project stays', async () => {
+      const first = store().projects
+      await first.load()
+      await first.add('/code/new')
+      await first.updateSettings('new', {
+        ...first.project('new').settings,
+        hiddenLabels: ['needs:jacob']
+      })
+      expect(JSON.parse(readFileSync(file, 'utf8')).needsJacobReplaced).toBe(true)
+
+      const second = store().projects
+      await second.load()
+      expect(second.project('new').settings.hiddenLabels).toEqual(['needs:jacob'])
     })
   })
 

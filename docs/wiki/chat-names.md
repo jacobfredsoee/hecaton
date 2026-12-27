@@ -1,7 +1,7 @@
 ---
 title: Chat and agent names
 summary: The name each session shows, the one it gives itself with the chat-name command, the one the app gives it, and for a chat the one you give it with Rename, which wins, where each shows, and how each is kept and forgotten. The command and the brief that gives it are on chat-name-command.
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -159,6 +159,10 @@ about, so it names itself by running a command.
 
 ## Known debt
 
+- 2026-12-27 (#555): `e2e/rename.spec.ts`, "keeps the name across a model
+  change, a restart from Done and of the app, and forgets it on Remove",
+  failed once in a full end-to-end run, and passed alone and in the next
+  full run. Not looked into.
 - 2026-12-22 (#536): `removeSession` in `src/main/sessions/agents.ts` and
   `endTeam` in `src/main/pairs/service.ts` each delete a name file with
   `rm(file(key), { force: true }).catch(() => {})`. Two copies.

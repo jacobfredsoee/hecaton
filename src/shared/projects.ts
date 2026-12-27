@@ -93,9 +93,9 @@ export const MAX_ROUNDS_MAX = 10
 
 /**
  * The labels auto queue leaves alone when nothing else is saved (#430): ideas
- * and issues that wait on you.
+ * and issues that wait on a person (#552).
  */
-export const DEFAULT_LEAVE_ALONE: readonly string[] = ['idea', 'needs:jacob']
+export const DEFAULT_LEAVE_ALONE: readonly string[] = ['idea', 'needs:human']
 
 /** A project's settings: docs/wiki/project-settings.md. */
 export interface ProjectSettings {

@@ -1,7 +1,7 @@
 ---
 title: The issue view
 summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-21
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -93,7 +93,7 @@ already started stay in the agents pane.
 **Talk about it (#123)** is there for an open issue in any group. One click
 starts a talk ([[chats-and-talks]]): an agent that has read the issue and
 talks it through with you, to refine it, split it, find out what is needed
-from you on a `needs:jacob` issue, or just discuss it. It starts in the
+from you on a `needs:human` issue, or just discuss it. It starts in the
 project's base folder and is selected, so its terminal shows in place of the
 issue, as after a start from the agent bar. While it starts the button is
 busy and a second click does nothing; a failed start is said in the agents

@@ -30,7 +30,7 @@ describe('labelColour (#125)', () => {
     }
   )
 
-  it.each(['needs:jacob', 'Needs:Jacob', 'needs/review', 'needs-design', 'needs:'])(
+  it.each(['needs:human', 'Needs:Human', 'needs/review', 'needs-design', 'needs:'])(
     '%s waits on a person: yellow',
     (name) => {
       expect(labelColour(name)).toEqual(YELLOW)

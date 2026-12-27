@@ -48,7 +48,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await dialog.getByLabel('Maximum review rounds').fill('5')
     await dialog.getByLabel('Merge method').selectOption('rebase')
     await dialog.getByLabel('Auto-merge by default').check()
-    await dialog.getByLabel('Hidden labels (comma-separated)').fill('needs:jacob, later')
+    await dialog.getByLabel('Hidden labels (comma-separated)').fill('needs:human, later')
     // A model per role (#39): empty is the role file's model, or your default.
     await expect(dialog.getByLabel('Model for Worker')).toHaveAttribute('placeholder', 'Default')
     await dialog.getByLabel('Model for Reviewer').fill('Opus 5')
@@ -74,7 +74,7 @@ test('changes settings, keeps them across a restart, and hides a label in the is
     await expect(again.getByLabel('Merge method')).toHaveValue('rebase')
     await expect(again.getByLabel('Auto-merge by default')).toBeChecked()
     await expect(again.getByLabel('Hidden labels (comma-separated)')).toHaveValue(
-      'needs:jacob, later'
+      'needs:human, later'
     )
     await expect(again.getByLabel('Model for Reviewer')).toHaveValue('opus')
     await expect(again.getByLabel('Model for Worker')).toHaveValue('')

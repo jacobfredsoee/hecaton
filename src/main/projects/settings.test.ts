@@ -21,7 +21,7 @@ const DEFAULTS: ProjectSettings = {
   gates: ALL_GATES_ON,
   wikiFolder: 'docs/wiki',
   autoQueue: false,
-  autoQueueLeaveAlone: ['idea', 'needs:jacob']
+  autoQueueLeaveAlone: ['idea', 'needs:human']
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -123,7 +123,7 @@ describe('checkSettings', () => {
     const result = checkSettings(
       {
         ...DEFAULTS,
-        hiddenLabels: [' needs:jacob ', '', 'later', 'later'],
+        hiddenLabels: [' needs:human ', '', 'later', 'later'],
         reviewAccount: '  ',
         reviewTokenFile: ''
       },
@@ -132,7 +132,7 @@ describe('checkSettings', () => {
     expect(result).toEqual({
       ok: true,
       warnings: {},
-      settings: { ...DEFAULTS, hiddenLabels: ['needs:jacob', 'later'] }
+      settings: { ...DEFAULTS, hiddenLabels: ['needs:human', 'later'] }
     })
   })
 
