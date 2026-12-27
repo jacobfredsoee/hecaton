@@ -1,7 +1,7 @@
 ---
 title: Auto queue
 summary: The per-project switch that queues every open issue a team can take, also new ones: its five rules, when it looks, how it asks `PairService` like you do, whose issues it takes, how an issue is taken out and brought back, the labels it leaves alone, and what you see.
-updated: 2026-12-21
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -168,6 +168,10 @@ an issue you queued.
 - 2026-12-20 (#430): a leave-alone label takes out only auto queue's own
   teams that have not started, and does not take the issue out. Ruled out:
   removing a team you queued by hand, since you chose it.
+- 2026-12-27 (#549): a public repo, where anyone can open an issue, needs
+  no filter of its own. Auto queue never takes an issue whose author cannot
+  push (rule 3), so a stranger's issue gets a team only when you start one
+  by hand. Ruled out: a new filter in the issue list.
 
 ## Gotchas
 

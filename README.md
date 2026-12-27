@@ -90,3 +90,7 @@ To get the `hecaton` command after an install by hand, run
 Hecaton finds `claude`, `gh` and `git` through your login shell, so it works
 from the Dock too. Only one Hecaton runs at a time: opening it again brings its
 window forward. Quitting it leaves its sessions running.
+
+## Licence
+
+Hecaton is released under the MIT licence. See [`LICENSE`](LICENSE).
