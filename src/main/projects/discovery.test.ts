@@ -86,7 +86,7 @@ describe('discoverRepos', () => {
 
   it('lists a repo whose origin is not on GitHub, with the reason', async () => {
     createRepo(join(base.path, 'internal'), {
-      origin: 'ssh://git@code.core.ci:30222/softwarehuset/internal.git',
+      origin: 'ssh://git@git.example.com/example/internal.git',
       originHead: 'main'
     })
     expect(await discoverRepos(base.path)).toEqual({
@@ -95,7 +95,7 @@ describe('discoverRepos', () => {
         {
           path: join(base.path, 'internal'),
           folder: 'internal',
-          reason: 'The origin is on code.core.ci, not github.com'
+          reason: 'The origin is on git.example.com, not github.com'
         }
       ]
     })
