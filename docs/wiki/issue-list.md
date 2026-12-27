@@ -1,7 +1,7 @@
 ---
 title: Issue list
 summary: How a project's open issues are grouped and sorted, where the list sits in the right pane with the Auto queue switch at its top, Clarify on a row, how a row's buttons sit on its line, and how a pair is matched to its issue's row.
-updated: 2026-12-20
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -13,7 +13,7 @@ a pair shows it on its row.
 
 Issues with a label the project hides (`hiddenLabels`) are left out. No label
 is hidden by default ([[project-settings]]), so an issue labelled
-`needs:jacob` is listed in the group its state puts it in, with its labels
+`needs:human` is listed in the group its state puts it in, with its labels
 shown like any other, and you can ask an agent (with "New agent") to work out
 what it needs from you. The app reads no meaning into labels: only the colour
 of a label's pill depends on its name ([[label-colours]], #125).
@@ -200,6 +200,9 @@ running `pair-1` with every other field null or false, which
 - `hiddenLabels` hides an issue from pairs too, unlike the [[label-filter]]:
   Start is refused with "... is not in the issue list. Refresh it and try
   again.", and a running pair's Blockers gate stays closed ([[merge-gates]]).
+- A hidden label is matched exactly, case and all (`groupIssues`,
+  `externalBlockers`), as auto queue's leave-alone labels are. Only a
+  label's colour ignores case ([[label-colours]]).
 - A Blocked row whose issue also has an open pull request still offers Start
   anyway and Start when unblocked. Both are refused with "An open pull request
   already closes owner/name#N."

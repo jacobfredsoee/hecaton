@@ -13,7 +13,7 @@ file. While it is on, each fetch of the project's issue list ends with one
 look: every issue under Ready or Blocked that passes the five rules below is
 queued, a Ready one as **Start** queues it and a Blocked one as **Start when
 unblocked** does ([[queue]], [[blocked-by]]), lowest number first. Issues
-with a label it leaves alone, by default `idea` and `needs:jacob`, are never
+with a label it leaves alone, by default `idea` and `needs:human`, are never
 queued. Turning it off queues nothing new, and what is queued stays.
 
 The switch is at the top of the issue list ([[issue-list]]) and in the
@@ -59,8 +59,10 @@ settings, with the labels it leaves alone ([[project-settings]]).
 **The five rules** (`autoQueuePlan`). An issue under Ready or Blocked is
 queued when all of these hold:
 
-1. It has no label from `autoQueueLeaveAlone`. An issue with a label the
-   project hides is never in the groups, so it is never queued either.
+1. It has no label from `autoQueueLeaveAlone`, matched exactly, case and
+   all: `Needs:Human` is not `needs:human`, though both are drawn yellow
+   ([[label-colours]]). An issue with a label the project hides is never in
+   the groups, so it is never queued either.
 2. No open pull request closes it. No team runs on it, is queued for it or
    clarifies it: such an issue is under Running or Queued, not Ready or
    Blocked.
@@ -142,12 +144,13 @@ an issue you queued.
   also new ones, with one switch, off by default, so the follow-ups and
   `tech-debt` issues the teams file get queued without Jacob pressing Start
   on each. It leaves alone issues with a leave-alone label, `idea` and
-  `needs:jacob` by default; issues whose author cannot push, since agents
-  would run on a stranger's text with nobody reading it first; issues you
-  took out; and issues whose last team failed, since those need you. It
-  looks only after a fetch of the list, with no polling of its own. Ruled
-  out: a limit on how many issues it may start a day, as turning the switch
-  off is the brake; and one switch for all projects.
+  `needs:jacob` by default, `needs:human` since #552 ([[project-settings]]);
+  issues whose author cannot push, since agents would run on a stranger's
+  text with nobody reading it first; issues you took out; and issues whose
+  last team failed, since those need you. It looks only after a fetch of the
+  list, with no polling of its own. Ruled out: a limit on how many issues it
+  may start a day, as turning the switch off is the brake; and one switch
+  for all projects.
 - 2026-12-20 (#430): auto queue asks `PairService` with ordinary start
   requests, so it can do nothing Start could not. Its rule is the pure
   `autoQueuePlan`; `AutoQueue` only gathers its input and carries it out.

@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -51,7 +51,7 @@ single-instance lock, which is per data folder. A folder given with
 
 | Path | What it holds |
 | --- | --- |
-| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326; see "Older and newer files" below. |
+| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326, and `needsJacobReplaced` whether `needs:jacob` was replaced with `needs:human` in their labels (#552); see "Older and newer files" below. |
 | `layout.json` | The window's layout (#75, #126, #522): the widths of the agents pane and the issue list, the largest height of the strip under a team agent's terminal (`stripHeight`, [[pane-sizes]]), and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed; no file, or no number for the strip, is its default height, 240 px. See [[kept-layout]]. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
@@ -136,13 +136,23 @@ set aside as broken, so `version` stays `1` while builds still read each
 other's files.
 
 So a change that must run once against an older file is a flag with a
-default, not a new `version`. The one so far is `roleSwitchesSaved` in
-`projects.json` (#326, [[project-settings]]): missing, it reads as `false`,
-and the first load writes the role switches of every project in the file and
-sets it to `true`. With no file, the store starts with it `true`, as there
-is no older project. A downgrade drops the flag, so going back and forth runs
-the save once more. That only writes the old default for a role with nothing
-saved, so it is harmless.
+default, not a new `version`. There are two, both in `projects.json` and
+both run by `ProjectStore.load` ([[project-settings]]). Missing, each reads
+as `false`; with no file, the store starts with each `true`, as there is no
+older project.
+
+- `roleSwitchesSaved` (#326): the first load writes the role switches of
+  every project in the file and sets it to `true`.
+- `needsJacobReplaced` (#552): the first load replaces `needs:jacob` with
+  `needs:human` in every project's leave-alone and hidden labels and sets it
+  to `true`. Unlike the first, the file is written only when a label was
+  replaced. Otherwise the flag waits in memory for the next write, so a load
+  with nothing to do writes nothing.
+
+A downgrade drops both flags, so going back and forth runs each once more.
+The first only writes the old default for a role with nothing saved, so it
+is harmless. The second renames a `needs:jacob` saved in between, which no
+issue carries any more.
 
 ## Decisions
 
@@ -203,6 +213,10 @@ saved, so it is harmless.
 
 ## Known debt
 
+- 2026-12-27 (#555): `ProjectStore` in `src/main/projects/store.ts` has two
+  one-time steps on load, `saveRoleSwitchesOnce` and `replaceNeedsJacobOnce`.
+  Each checks a flag of the registry, sets it and writes. Two copies are
+  fine; a third is the time to share the "once on load" step.
 - 2026-12-18 (#474): the header comment of `src/main/platform/files.ts`
   ("Writing the app's own data files") no longer covers the file, since it
   holds `fileExists`, a read-only check.

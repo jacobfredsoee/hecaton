@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, and the wiki folder.
-updated: 2026-12-23
+summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -21,7 +21,7 @@ reconciler's next run ([[merge-gates]]).
 | `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
 | `autoQueue`: whether the app queues every open issue a team can take, also new ones (#430, [[auto-queue]]). Also the switch at the top of the issue list | Auto queue | `false`. A project saved before #430 has it off |
-| `autoQueueLeaveAlone`: the labels whose issues auto queue never queues (#430) | Labels auto queue leaves alone, comma-separated | `idea` and `needs:jacob` (`DEFAULT_LEAVE_ALONE`), also for a project saved before #430 |
+| `autoQueueLeaveAlone`: the labels whose issues auto queue never queues (#430) | Labels auto queue leaves alone, comma-separated | `idea` and `needs:human` (`DEFAULT_LEAVE_ALONE`, #552), also for a project saved before #430 |
 | `maxRounds`: the most `request-changes` verdicts before the round limit, counted from the start or from the latest `planned` that ended a round at the limit, not one the taskmaster began below it (#212). With a role at `before` on, reaching it starts a planning round, else the team stops at the round limit (#207, [[round-limit]]) | Maximum review rounds, 1 to 10 (`MAX_ROUNDS_MAX`, #389) | `3` |
 | `roleModels`: a model per role, an alias or a full name | Model for `<role title>`, one field per role | `{}`: each role's own `model`, or your Claude Code default |
 | `roleEfforts`: an effort per role, `low`, `medium`, `high`, `xhigh` or `max` (#103) | Effort for `<role title>`, one field per role | `{}`: each role's own `effort`, or your Claude Code default |
@@ -41,8 +41,9 @@ reconciler's next run ([[merge-gates]]).
 - `src/main/projects/store.ts`: `settingsSchema` (looser on purpose, see the
   limits below), the defaults as read from `projects.json`, and `ProjectStore`, which keeps the settings and
   `agentChoices`, whose `saveRoleSwitchesOnce` saves the role switches
-  of the projects added before #326, and whose `setAutoQueue` saves the
-  switch on the issue list alone.
+  of the projects added before #326, whose `replaceNeedsJacobOnce`, with the
+  pure `withNeedsHuman`, renames `needs:jacob` in the saved labels (#552),
+  and whose `setAutoQueue` saves the switch on the issue list alone.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
   dialog sends before anything is saved, with `checkLabels`, its one check
   of a list of labels. `checkSettings` takes `ProjectSettings`, as both
@@ -61,7 +62,7 @@ reconciler's next run ([[merge-gates]]).
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with
   `InvalidRoles`, the list of files that are not roles, used twice.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
-  `store.test.ts` for the one-time save, and
+  `store.test.ts` for the one-time save and the one-time rename, and
   `e2e/settings.spec.ts`,
   `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
   `e2e/more-skills.spec.ts`, `e2e/project-roles.spec.ts`.
@@ -205,6 +206,19 @@ characters: ..."), and at most 50 labels ("At most 50 hidden labels." or
 then leaves no label alone, though it still never sees an issue with a
 hidden label.
 
+**`needs:jacob` became `needs:human` (#552).** The label for an issue that
+waits on a person was renamed on GitHub, so on the first load of
+`projects.json` since #552, `replaceNeedsJacobOnce` replaces `needs:jacob`
+with `needs:human` in every project's `autoQueueLeaveAlone` and
+`hiddenLabels`. `withNeedsHuman` keeps every other label in its place, and
+`needs:human` once, where it first stood, so a list that held both names
+holds `needs:human` once. The match is exact, as auto queue and the hidden
+labels match ([[auto-queue]]). The file is written only when a label was
+replaced; either way the flag `needsJacobReplaced` is set and goes into the
+file with its next write ([[data-on-disk]]), so it runs once, and a
+`needs:jacob` you save later stays. The issue list's label filter
+(`labelFilter`, [[label-filter]]) is not rewritten.
+
 **The wiki folder (#214).** A text field under Maximum review rounds,
 holding `docs/wiki` in a new project, with "Where each repo keeps its wiki.
 The librarian writes here, and every agent reads it." under it as its
@@ -235,11 +249,12 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 ## Decisions
 
 - 2026-12-12 (#77): a new project hides no label, so an issue labelled
-  `needs:jacob` is listed. Before, `hiddenLabels` defaulted to
-  `["needs:jacob"]`, and a project saved then keeps it: a new default never
-  changes what an existing project does. Clear the field to see those
-  issues. The one time the app wrote a stored setting on its own, #326, it
-  wrote the old defaults, to keep that rule.
+  `needs:human` (then `needs:jacob`) is listed. Before, `hiddenLabels`
+  defaulted to `["needs:jacob"]`, and a project saved then keeps it, renamed
+  `needs:human` by #552: a new default never changes what an existing
+  project does. Clear the field to see those issues. The app has written a
+  stored setting on its own twice: #326 wrote the old defaults, to keep that
+  rule, and #552 broke it on purpose (below).
 - 2026-12-16 (#326): a new project starts with every built-in role on, the
   team the roles round designed, now that the taskmaster is complete (#213,
   #219, #220). Your own roles stay off. The default reads one fact, built-in
@@ -287,6 +302,19 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   since "in your roles folder" would be wrong for them. Ruled out: off by
   default, as your own roles are.
 
+- 2026-12-27 (#552): `needs:jacob` is replaced with `needs:human`, once,
+  in every saved project's leave-alone and hidden labels. Hecaton is going
+  public, and Jacob renamed the label on GitHub in all his repos, so the old
+  name left nothing alone: with auto queue on, those projects would have
+  queued their `needs:human` issues. This breaks the rule of #77 on purpose,
+  at Jacob's word. Unlike #326, the file is written only when a label was
+  replaced, so a load with nothing to do still writes nothing. Only the two
+  settings the issue names are rewritten, not `labelFilter`. Ruled out:
+  saved projects keeping `needs:jacob`, a label that no longer exists; a
+  `*` at the end of a leave-alone label to match any `needs:` label, a new
+  feature, when Jacob chose one fixed label; and `needs:owner`, which reads
+  as the owner of the GitHub repo.
+
 - 2026-12-18 (#404): the five copies of the error line in `SettingsDialog`
   became one `errorLine`, an inner function of the component so that it reads
   `errors` from state like `field()`. The warning stays in `field()`, since
@@ -303,8 +331,9 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   ([[models-and-effort]]).
 
 - The settings in the file are read with their defaults filled in, and the
-  file is only written again on a change, or once on the first load since
-  #326 (above).
+  file is only written again on a change, once on the first load since
+  #326, and once on the first load since #552 if it had a `needs:jacob` to
+  replace (above).
 - Most tests depend on a new project's role switches: #326 broke 137 unit
   tests and 50 of 122 end-to-end tests, all written for a worker and a
   reviewer. Now they name their team: `src/main/pairs/service.test.ts`
@@ -314,6 +343,9 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Known debt
 
+- 2026-12-27 (#555): `replaceNeedsJacobOnce` does not rewrite the issue
+  list's label filter, so a `needs:jacob` in a project's `labelFilter` keeps
+  the old name ([[label-filter]]). No saved project had one.
 - 2026-12-22 (#537): the dialog reads the roles when it opens, so a change
   to a role file while it is open, in your roles folder or a repo, shows on
   the next open.

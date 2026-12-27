@@ -1,7 +1,7 @@
 ---
 title: Label colours
 summary: The colour of each label's pill: the fixed colours of labels with a meaning, the palette and hash for every other label, the text on the fill, and where the pills are drawn.
-updated: 2026-12-17
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -36,7 +36,7 @@ first row that matches wins:
 | --- | --- | --- |
 | Bug | `bug`, or `bug` after `type:`, `kind:`, `type/` or `kind/` (`type:bug`) | red `#e31a1c` |
 | Blocked | `blocked`, or `blocked` after any `something:` or `something/` (`status:blocked`) | orange `#ff7f00` |
-| Waiting on a person | starts with `needs:`, `needs/` or `needs-` (`needs:jacob`) | yellow `#ffff99` |
+| Waiting on a person | starts with `needs:`, `needs/` or `needs-` (`needs:human`) | yellow `#ffff99` |
 | High priority | `p0`, `p1`, or `priority` or `prio`, then `:`, `/`, `-` or `: `, then `critical`, `urgent`, `highest`, `high` or `must` | light red `#fb9a99` |
 | Medium priority | `p2`, or that prefix then `medium`, `normal` or `should` | light orange `#fdbf6f` |
 | Low priority | `p3`, or that prefix then `low`, `lowest`, `nice` or `could` | the grey outlined pill |

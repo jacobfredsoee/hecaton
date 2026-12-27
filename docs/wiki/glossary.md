@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -56,7 +56,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Team record | What the app keeps about one team, a `PairRecord`: its issue, repo, assignment, agents, slot, branch and status. A project's records are one file, `pairs/<project-id>.json`. Every new one starts from `newTeamRecord`. See [[team-records]]. |
 | Queue | A project's teams waiting for a place under "Teams at once", first in, first out (#100), and those waiting for their blockers with **Start when unblocked**, which have no place in line (#117). See [[queue]]. |
 | Auto queue | A project's switch, off by default, with which the app queues every open issue a team can take, also new ones, after each fetch of the issue list, as Start or Start when unblocked would (#430). A team it queued is marked "auto". See [[auto-queue]]. |
-| Leave-alone label | A label whose issues auto queue never queues, from the project's `autoQueueLeaveAlone`: `idea` and `needs:jacob` by default. Not a hidden label, which leaves an issue out of the list. See [[auto-queue]]. |
+| Leave-alone label | A label whose issues auto queue never queues, from the project's `autoQueueLeaveAlone`: `idea` and `needs:human` by default, matched exactly. Not a hidden label, which leaves an issue out of the list. See [[auto-queue]]. |
 | Taken out | An issue you took out of auto queue by removing it from the queue or stopping its team. Auto queue leaves it alone until you start it by hand or it is closed. Kept as `takenOut` in the project's pairs file. See [[auto-queue]]. |
 | Forge | The interface `Forge`, the app's one way to GitHub, and `GhCliForge`, which implements it with `gh`. See [[forge]]. |
 | Assignment | What a team is made of: which roles take part, on which model and effort each, and which kind of checkout (decision 23). A role's entry keeps the lead's choice for it as `chosen` (#432), and is marked `picked` when the lead picked the role for its step (#222). See [[team-records]]. |
