@@ -1,7 +1,7 @@
 ---
 title: Fake agents
-summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-23
+summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -163,6 +163,14 @@ the call:
   report of work is typed the continue line once the wait passes
   ([[interrupted-agents]]). A step that means "it stops" reports `waiting`,
   as the worker's after the verdict in `e2e/stuck.spec.ts` does.
+- **A team agent is idle once its step is done:** the step ends its turn
+  (`endTurn` in `test/fakes/fake-agents.cjs`), and after a report of work,
+  such as `implementing`, its badge says "interrupted"
+  ([[interrupted-agents]]). To show it working, wait until its session is
+  idle, then call
+  `scenario.updateSession(id, { status: 'busy', state: 'working' })`, as
+  `e2e/window.screenshot.ts` does ([[screenshots]]). Set busy before the
+  step has ended, and the step's own end makes it idle again.
 - A role in a script must have no dash in its name. The fake reads a
   session's role from the last word after the dashes, so a project role
   named `game-dev`, whose session ends in `-game-dev`, would play `dev`.

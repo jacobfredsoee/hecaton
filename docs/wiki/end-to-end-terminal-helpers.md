@@ -1,7 +1,7 @@
 ---
 title: End-to-end terminal helpers
-summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, reads a terminal's size from the fake tty or the fake `claude attach`, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
-updated: 2026-12-22
+summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, reads a terminal's size from the fake tty or the fake `claude attach`, which prints at 80 x 24 before its terminal is fitted, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -127,6 +127,13 @@ is in one place (#363).
   `writeToTerminal` ``page.locator(`[data-terminal-id="${id}"]`)``, as
   `e2e/issue-view.spec.ts` does while its issue is shown.
   `getAttribute` works on the hidden one, since it stays in the page.
+- **What the fake `claude attach` prints at start reaches the terminal at
+  80 x 24.** `attach` in `src/main/sessions/agents.ts` opens a team agent's
+  terminal at that size, and the text `scenario.attachPrints` sets
+  ([[test-helpers]]) is printed before the window fits the terminal to its
+  pane. On the normal screen the lines that scroll off its top go to the
+  scrollback. On the alternate screen they are lost, so text drawn there,
+  as the README's picture does ([[screenshots]]), fits 80 x 24.
 - **`typeLine` types into the shown terminal, not the one a spec holds.** In
   the first test of `terminal.spec.ts`, the terminal the spec checks,
   `terminal(0)`, is the shown one only because it is the one open. With

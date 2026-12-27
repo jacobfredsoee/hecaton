@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
-summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and how to put screenshots of the window on a pull request.
-updated: 2026-12-23
+summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -18,6 +18,9 @@ flow, from adding a project to a cleaned-up merge.
 - `playwright.config.ts`: three workers, the tests of one file in order, and
   the global setup in `test/global-setup.ts` ([[test-folders]]).
   `npm run e2e` builds the app first, then runs them.
+- `playwright.screenshot.config.ts` and `e2e/window.screenshot.ts`: the
+  README's picture of the window, made with `npm run screenshot`. It is not
+  a test, and no check runs it ([[screenshots]]).
 - `e2e/launch.ts`: `launchApp`, which every test starts the app through, and
   which removes what it made once the app closes.
 - `e2e/pair-setup.ts`, `e2e/fix-setup.ts` and `e2e/colours.ts`: the helpers
@@ -145,18 +148,9 @@ and [[label-colours]], and the panes on [[agents-pane]], [[badges]],
 [[terminal-pane]], [[issue-view]], [[issue-list]] and [[usage-bar]]. How a
 spec measures it is on [[measuring-the-window]].
 
-**Screenshots for a pull request** (#182, #485), when an issue asks for
-them. Take them in a throwaway Playwright spec that launches the built app
-with `launchApp`: the hidden window still draws, at 2x, and View >
-Appearance gives light and dark. Commit them under `pr-screenshots/<issue>/`,
-link them in the pull request body by that commit's SHA, as
-`https://github.com/<owner>/<repo>/blob/<sha>/pr-screenshots/<issue>/<name>.png?raw=true`,
-and remove them in the next commit, so they never reach `main`. The
-throwaway spec is not committed. To show a team agent's count of what needs
-you, set its session idle first, as with
-`scenario.updateSession(..., { status: 'idle', state: 'done' })`: a busy
-session counts as working, whatever it reported, so its `needs-you` report
-shows nothing (#88, [[badges]], #502).
+**Pictures of the window**, the README's and screenshots for a pull
+request, are made the same way, through `launchApp` with the window never
+shown: see [[screenshots]].
 
 ## Decisions
 
@@ -197,7 +191,8 @@ shows nothing (#88, [[badges]], #502).
   ([[claude-code-terminal]]). So a session's terminal in a test has a
   scrollback and a scrollbar that a real session's terminal does not, and no
   spec shows a terminal on the alternate screen. The chats in
-  `scrollbar.spec.ts` pass for that reason.
+  `scrollbar.spec.ts` pass for that reason. Only the README's picture
+  switches to it, in the text it gives `attachPrints` ([[screenshots]]).
 
 ## Known debt
 
