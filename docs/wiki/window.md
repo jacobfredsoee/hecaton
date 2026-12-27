@@ -1,7 +1,7 @@
 ---
 title: The window
 summary: The window's layout from top to bottom, the drawing and the page of each part, the agent bar's height and what it leaves the middle in the shortest window, why a bar must set `min-width: 0` in the window's grid, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" the window asks, and `useOneAtATime`, the one guard against a double click.
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 
 ## What it does
@@ -28,7 +28,7 @@ Hecaton has one window. From top to bottom it holds:
  [high     v] [Default effort] [Default effort]
 -----------+------------------------------------+------------------------------
  AGENTS    | #556 Mirror figure - worker        | +--------------------------+
-           | +--------------------------------+ | | > ~/code/memini [Rescan] |
+           | +--------------------------------+ | | > …/code/memini [Rescan] |
  Chat 1    | |                                | | +--------------------------+
            | |                                | | ISSUES
  #556      | |   live Claude Code terminal    | |
@@ -50,8 +50,9 @@ The strip with the project tabs, `+`, the usage bars and **Settings** is on
 [[project-tabs]]. The panes are on their own pages: the agents on
 [[agents-pane]], with their [[badges]]; the terminal and the strip under it
 on [[terminal-pane]], the panes' widths and the strip's height on [[pane-sizes]]; the selected issue on [[issue-view]]; the issue list on
-[[issue-list]], under the project box of [[projects-and-repos]]. The usage
-bars are on [[usage-bar]], and what needs you on [[notifications]]. The
+[[issue-list]], under the project box of [[projects-and-repos]], drawn with
+its base folder's full path cut at its start. The usage bars are on
+[[usage-bar]], and what needs you on [[notifications]]. The
 emblems are on [[icons-and-emblems]], keep awake on [[keep-awake]], the
 colours and light mode on [[colours-and-themes]], and the label pills'
 colours on [[label-colours]].
