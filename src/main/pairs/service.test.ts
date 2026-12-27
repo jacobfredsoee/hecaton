@@ -137,7 +137,7 @@ beforeEach(async () => {
     gates: { ...ALL_GATES_ON },
     wikiFolder: 'docs/wiki',
     autoQueue: false,
-    autoQueueLeaveAlone: ['idea', 'needs:jacob']
+    autoQueueLeaveAlone: ['idea', 'needs:human']
   }
   paths = appPaths(join(base.path, 'data'))
   forge = new FakeForge()

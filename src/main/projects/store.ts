@@ -22,11 +22,6 @@ import { agentChoices, withAgentChoice } from './agent-choices'
 import { discoverRepos, type Discovery } from './discovery'
 import { withSwitchesBefore326, type SwitchFacts } from './roles'
 
-// The labels auto queue leaves alone in a project saved before #430, which has
-// no list of its own: the default then. A new project leaves `needs:human` alone
-// (#552), but a new default never changes what an existing project does.
-const LEAVE_ALONE_BEFORE_552: readonly string[] = ['idea', 'needs:jacob']
-
 // The bounds here are looser than the limits of Teams at once and Maximum
 // review rounds, which are `checkSettings`'s (PAIRS_AT_ONCE_MAX and
 // MAX_ROUNDS_MAX): this only checks that a hand-edited file is sane. With the
@@ -63,9 +58,9 @@ export const settingsSchema = z.object({
     .prefault({}),
   // A project saved before #214 keeps its wiki in the default folder.
   wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER),
-  // A project saved before #430 has auto queue off, and leaves ideas and needs:jacob alone (#552).
+  // A project saved before #430 has auto queue off, and leaves the default labels alone.
   autoQueue: z.boolean().default(false),
-  autoQueueLeaveAlone: z.array(z.string()).default(() => [...LEAVE_ALONE_BEFORE_552])
+  autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE])
 })
 
 export type { ProjectSettings }
@@ -111,8 +106,25 @@ const registrySchema = z.object({
    * Whether the projects added before #326 have saved the role switches they
    * had then. A file written before has not, so they are saved once, on load.
    */
-  roleSwitchesSaved: z.boolean().default(false)
+  roleSwitchesSaved: z.boolean().default(false),
+  /**
+   * Whether `needs:jacob` has been replaced with `needs:human` in the labels of
+   * the projects saved before #552. A file written before has not, so it is
+   * done once, on load.
+   */
+  needsJacobReplaced: z.boolean().default(false)
 })
+
+/**
+ * The labels with `needs:jacob` replaced by `needs:human` (#552): each other
+ * label in its place, and `needs:human` once, where it was first.
+ */
+function withNeedsHuman(labels: readonly string[]): string[] {
+  const replaced = labels.map((label) => (label === 'needs:jacob' ? 'needs:human' : label))
+  return replaced.filter(
+    (label, index) => label !== 'needs:human' || replaced.indexOf(label) === index
+  )
+}
 
 export type Project = z.infer<typeof projectSchema>
 type Registry = z.infer<typeof registrySchema>
@@ -158,12 +170,14 @@ export interface ProjectStoreOptions {
 }
 
 export class ProjectStore {
-  // With no file there is no project added before #326 to save the switches of.
+  // With no file there is no project added before #326 to save the switches of,
+  // nor one saved before #552 to replace needs:jacob in.
   private registry: Registry = {
     version: 1,
     selectedProjectId: null,
     projects: [],
-    roleSwitchesSaved: true
+    roleSwitchesSaved: true,
+    needsJacobReplaced: true
   }
   private readonly writeFile: (value: unknown) => Promise<void>
   private readonly discover: (baseFolder: string) => Promise<Discovery>
@@ -184,6 +198,7 @@ export class ProjectStore {
     if (!registry) return
     this.registry = registry
     await this.saveRoleSwitchesOnce()
+    await this.replaceNeedsJacobOnce()
   }
 
   state(): ProjectsState {
@@ -222,8 +237,7 @@ export class ProjectStore {
       name,
       baseFolder: folder,
       ...discovery,
-      // A new project leaves needs:human alone, where one saved before #430 has needs:jacob (#552).
-      settings: settingsSchema.parse({ autoQueueLeaveAlone: [...DEFAULT_LEAVE_ALONE] }),
+      settings: settingsSchema.parse({}),
       labelFilter: { only: [], hide: [] },
       agentChoices: {}
     }
@@ -346,6 +360,28 @@ export class ProjectStore {
     }
     this.registry.roleSwitchesSaved = true
     await this.write()
+  }
+
+  /**
+   * Once, on the first load since #552: the label `needs:jacob` was renamed
+   * `needs:human`, so it is replaced in every project's labels auto queue
+   * leaves alone and hidden labels, each other label kept in its place. The
+   * file is written only when a label was replaced; else `needsJacobReplaced`
+   * is written with the next change, so a `needs:jacob` saved later stays.
+   * Not announced, as a load is not.
+   */
+  private async replaceNeedsJacobOnce(): Promise<void> {
+    if (this.registry.needsJacobReplaced) return
+    this.registry.needsJacobReplaced = true
+    let replaced = false
+    for (const { settings } of this.registry.projects) {
+      for (const key of ['autoQueueLeaveAlone', 'hiddenLabels'] as const) {
+        if (!settings[key].includes('needs:jacob')) continue
+        settings[key] = withNeedsHuman(settings[key])
+        replaced = true
+      }
+    }
+    if (replaced) await this.write()
   }
 
   private uniqueId(name: string): string {

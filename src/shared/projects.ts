@@ -92,9 +92,8 @@ export const PAIRS_AT_ONCE_MAX = 8
 export const MAX_ROUNDS_MAX = 10
 
 /**
- * The labels a new project's auto queue leaves alone (#430): ideas and issues
- * that wait on a person, by a label that names nobody (#552). A project saved
- * before #430 leaves `needs:jacob` alone instead: `settingsSchema`.
+ * The labels auto queue leaves alone when nothing else is saved (#430): ideas
+ * and issues that wait on a person (#552).
  */
 export const DEFAULT_LEAVE_ALONE: readonly string[] = ['idea', 'needs:human']
 

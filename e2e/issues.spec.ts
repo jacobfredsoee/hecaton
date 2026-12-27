@@ -18,7 +18,7 @@ test('lists the open issues of every repo in the project, with repo names and la
             url: 'https://github.com/fredsoe-io/finans-api/issues/12'
           }),
           ghIssue(13, 'Waiting on Jacob', {
-            labels: ghLabels(['needs:jacob']),
+            labels: ghLabels(['needs:human']),
             url: 'https://github.com/fredsoe-io/finans-api/issues/13'
           })
         ])
@@ -73,9 +73,9 @@ test('lists the open issues of every repo in the project, with repo names and la
     await expect(ready.getByRole('listitem').nth(0)).toContainText('finans-web')
     await expect(ready.getByRole('listitem').nth(1)).toContainText('#12Export to CSV')
     await expect(ready.getByRole('listitem').nth(1)).toContainText('finans-api')
-    // No label is hidden by default (#77): needs:jacob is listed with its label like any other.
+    // No label is hidden by default (#77): needs:human is listed with its label like any other.
     await expect(ready.getByRole('listitem').nth(2)).toContainText('#13Waiting on Jacob')
-    await expect(ready.getByRole('listitem').nth(2)).toContainText('needs:jacob')
+    await expect(ready.getByRole('listitem').nth(2)).toContainText('needs:human')
     // Labels are drawn in their colours (#125): a bug red with white text, and
     // blocked orange with black, so the two never look alike.
     const bug = ready.getByRole('listitem').nth(1).getByText('bug', { exact: true })

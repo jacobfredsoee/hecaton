@@ -256,19 +256,19 @@ describe('groupIssues', () => {
         {
           repo: app,
           issues: [
-            issue(1, '2026-12-01T00:00:00Z', ['needs:jacob']),
+            issue(1, '2026-12-01T00:00:00Z', ['needs:human']),
             issue(2, '2026-12-01T00:00:00Z', ['bug'])
           ],
           pullRequests: []
         }
       ],
-      ['needs:jacob']
+      ['needs:human']
     )
     expect(ready.map((row) => row.number)).toEqual([2])
   })
 
-  it('reads no meaning into a label that is not hidden, needs:jacob included', () => {
-    const waiting = ['needs:jacob']
+  it('reads no meaning into a label that is not hidden, needs:human included', () => {
+    const waiting = ['needs:human']
     const { ready, blocked, hasOpenPr } = groupIssues(
       [
         {
@@ -320,7 +320,7 @@ function setup(repos: Repo[] = [repo('app'), repo('lib')]) {
   const onChange = vi.fn()
   const service = new IssueListService({
     forge,
-    project: (id) => (id === 'p' ? { repos, hiddenLabels: ['needs:jacob'] } : null),
+    project: (id) => (id === 'p' ? { repos, hiddenLabels: ['needs:human'] } : null),
     onChange,
     now: () => 1000
   })
@@ -333,7 +333,7 @@ describe('IssueListService', () => {
     forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])
     forge.issues.set('o/lib', [
       issue(2, '2026-12-02T00:00:00Z'),
-      issue(3, '2026-12-03T00:00:00Z', ['needs:jacob'])
+      issue(3, '2026-12-03T00:00:00Z', ['needs:human'])
     ])
 
     expect(service.view('p').refreshedAt).toBeNull()
@@ -359,7 +359,7 @@ describe('IssueListService', () => {
       forge,
       project: () => ({
         repos: [repo('app')],
-        hiddenLabels: ['needs:jacob'],
+        hiddenLabels: ['needs:human'],
         labelFilter: { only: [], hide: ['blocked'] }
       }),
       pairs: () => [pairOf(1)],
@@ -370,7 +370,7 @@ describe('IssueListService', () => {
       issue(1, '2026-12-01T00:00:00Z', ['blocked']),
       issue(2, '2026-12-02T00:00:00Z', ['blocked']),
       issue(3, '2026-12-03T00:00:00Z'),
-      issue(4, '2026-12-04T00:00:00Z', ['blocked', 'needs:jacob'])
+      issue(4, '2026-12-04T00:00:00Z', ['blocked', 'needs:human'])
     ])
     await service.refresh('p')
 
@@ -678,13 +678,13 @@ describe('blockers', () => {
             repo: app,
             issues: [
               blocked(1, 'Blocked by #2, o/lib#3, other/x#4'),
-              { ...blocked(5, 'Blocked by other/x#6'), labels: ['needs:jacob'] }
+              { ...blocked(5, 'Blocked by other/x#6'), labels: ['needs:human'] }
             ],
             pullRequests: []
           },
           { repo: lib, issues: [], pullRequests: [] }
         ],
-        ['needs:jacob']
+        ['needs:human']
       )
     ).toEqual(['other/x#4'])
   })
@@ -882,7 +882,7 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
     const { forge, service } = setup()
     expect(service.detail('p', 'o/app#1').state).toBe('not-listed')
 
-    forge.issues.set('o/lib', [withBody(3, 'Hidden', ['needs:jacob'])])
+    forge.issues.set('o/lib', [withBody(3, 'Hidden', ['needs:human'])])
     await service.refresh('p')
     expect(service.detail('p', 'o/lib#3').state).toBe('not-listed')
     expect(service.detail('p', 'other/repo#1').state).toBe('not-listed')

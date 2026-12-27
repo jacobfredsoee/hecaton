@@ -39,8 +39,7 @@ pattern to follow. Finding that out is the builder's job, with the wiki and
 the code. A problem that is described clearly is enough, even when the issue
 states no "done".
 
-An issue with a label that starts with `needs:`, such as `needs:human`, is
-always planned first.
+An issue labelled `needs:human` is always planned first.
 
 ## A small gap
 
