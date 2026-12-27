@@ -6,6 +6,8 @@ planner, a worker, a reviewer and a librarian. It shows each in a terminal
 inside the app, tells you when one of them needs you, and merges the pull
 request once it is approved and green.
 
+![The Hecaton window, with demo data: a team at work on an issue on the left, its worker's terminal in the middle and the project's issues on the right](docs/images/window.png)
+
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
 

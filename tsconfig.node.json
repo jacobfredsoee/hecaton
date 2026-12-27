@@ -5,6 +5,7 @@
     "vitest.config.mts",
     "vite.cli.config.mts",
     "playwright.config.ts",
+    "playwright.screenshot.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
