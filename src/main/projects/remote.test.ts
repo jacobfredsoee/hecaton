@@ -16,7 +16,10 @@ describe('parseGitHubRemote', () => {
   })
 
   it.each([
-    ['https://code.core.ci/softwarehuset/app.git', 'The origin is on code.core.ci, not github.com'],
+    [
+      'https://git.example.com/example-org/app.git',
+      'The origin is on git.example.com, not github.com'
+    ],
     ['git@gitlab.com:group/app.git', 'The origin is on gitlab.com, not github.com'],
     ['https://github.com/only-owner', 'Not a GitHub repository URL: https://github.com/only-owner'],
     ['https://github.com/a/b/c', 'Not a GitHub repository URL: https://github.com/a/b/c'],
