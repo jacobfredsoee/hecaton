@@ -64,9 +64,9 @@ sibling whose name starts with the checkout's, such as `hecaton-10` next to
 `hecaton-1`, is outside, and so is a path on another drive, for which
 `relative` gives the full path back.
 
-**The system's path functions are passed in.** `resolvedPath` and
-`guardDecision` take them as their last parameter, `paths`, which the guard
-leaves to `node:path`'s own and a test sets to `win32` or `posix`
+**The path rules are passed in.** `resolvedPath` and `guardDecision` take
+them as their last parameter, `paths`, which the guard leaves to the
+system's own from `node:path` and a test sets to `win32` or `posix`
 ([[full-paths]]). So the Windows rules are unit tested on the Mac.
 
 ## Decisions
@@ -75,7 +75,7 @@ leaves to `node:path`'s own and a test sets to `win32` or `posix`
   the resolved path is the one shown. Ruled out: `path.resolve`, which reads
   `<checkout>/link/../x` as inside.
 - 2026-12-28 (#563): `resolvedPath` starts from the root `parse` gives and,
-  on Windows, ends a part at `\` as well as `/`, with the path functions
+  on Windows, ends a part at `\` as well as `/`, with the path rules
   passed in ([[full-paths]]). Ruled out: keeping the split on `/` from `/`,
   which read `C:\code\app\a.ts` as the one name `\C:\code\app\a.ts` under
   `/`, so every edit on Windows would have been refused, even inside the

@@ -1,6 +1,6 @@
 ---
 title: Finding programs
-summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, the test programs that start without a lookup, and the environment check that says which tool it cannot find or run.
+summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, and the test programs that start without a lookup.
 updated: 2026-12-28
 ---
 
@@ -10,9 +10,8 @@ Every command the app runs gets the command environment ([[glossary]]), and
 its program is found on that environment's `PATH`. A command run with `run`
 ([[running-commands]]) is looked up by Node. A terminal's command,
 `caffeinate` and the tools of the environment check are looked up by the app
-itself, with `which`, and on Windows both take only a `.exe` or `.com`. When a project is first selected,
-the environment check says which of `claude`, `gh` and `git` it cannot find
-or run.
+itself, with `which`, and on Windows both take only a `.exe` or `.com`. What
+the environment check then says of each tool is on [[environment-check]].
 
 ## Where the code is
 
@@ -20,11 +19,13 @@ or run.
   `resolveLoginEnvironment`, `startResolvingEnvironment`, `commandEnvironment`
   and `environmentStatus`; `fallbackFolders` and `withFallbackPath`; and
   `pathFolders` and `environmentVariable`, which read the path and any other
-  variable in any letter case on Windows.
+  variable in any letter case on Windows. `withFallbackPath` and
+  `pathFolders` join and split the path with `pathDelimiter` from
+  `src/main/platform/full-paths.ts` ([[full-paths]]).
 - `src/main/platform/tools.ts`: finding a program. `which`, `findProgram`
   with its `FoundProgram`, `programNames`, `isPathCommand`, `DEFAULT_PATHEXT`
-  and `RUNNABLE_ON_WINDOWS`; and `versions`, each tool with its version, with
-  `INSTALL_HINTS`.
+  and `RUNNABLE_ON_WINDOWS`; and `versions`, each tool of the environment
+  check with its version ([[environment-check]]).
 - `src/main/platform/exec.ts`: `run` and `runWithEnvironment`, which pass
   the command as it is to `spawn`, with the command environment and no shell,
   so Node looks it up, unless a test names a test program for it.
@@ -37,13 +38,9 @@ or run.
   `caffeinateStarter` in `src/main/platform/keep-awake.ts`. `versions` calls
   `findProgram`, then runs each tool by its full path, except a tool a test
   names.
-- `src/main/sessions/checks.ts`: `environmentProblems`, the environment
-  check's list of what is missing. `src/main/index.ts` runs it as
-  `checkEnvironment`, with `versions` and `ghSignedIn` ([[forge]]), and
-  `AgentService.selectProject` runs that once per project.
-- Tests: `tools.test.ts` and `environment.test.ts` in `src/main/platform/`,
-  and `src/main/sessions/checks.test.ts`. They pass the platform, so the
-  Windows rules run on the Mac, against real temporary folders.
+- Tests: `tools.test.ts` and `environment.test.ts` in `src/main/platform/`.
+  They pass the platform, so the Windows rules run on the Mac, against real
+  temporary folders.
 
 ## How it works
 
@@ -94,8 +91,8 @@ fakes are Node scripts that no lookup finds ([[checks-on-windows]]).
 
 **Finding a program.** `findProgram(name, env, platform)` goes through the
 folders on the path (`pathFolders`), skips one that is not a full path
-([[full-paths]]), and in each tries the names `programNames` gives, in their
-order:
+(`isFullPath`, [[full-paths]]), and in each tries the names `programNames`
+gives, in their order:
 
 - **macOS:** the name alone. A file counts when it is a file and has `X_OK`,
   that it can be run.
@@ -118,19 +115,11 @@ name to look up (`isPathCommand`), and `findProgram` gives no path for it.
 `spawnPty` runs such a command as it is, and looks any other up with
 `which`. Every full path holds one of the two, on either system.
 
-**The environment check.** When a project is first selected, `versions`
-looks up `claude`, `gh` and `git` and asks each for `--version`.
-`environmentProblems` turns what is missing into the missing tools message at
-the top of the agents pane ([[agents-pane]]):
-
-- Not found: `<tool> is not installed or not on the PATH.`
-- Found only as a file the app cannot run: why, and how to install one it
-  can. "claude is installed as claude.cmd, which Hecaton cannot run. Install
-  Claude Code with the native installer." `gh` says "Install GitHub CLI with
-  its installer for Windows." and `git` "Install Git for Windows."
-  (`INSTALL_HINTS`).
-- Found, with no version: `<tool> does not work: <error>`.
-- A `gh` that is found but not signed in: the reason `ghSignedIn` gives.
+**The environment check.** `versions` looks up `claude`, `gh` and `git`
+with `findProgram`, and runs each one it found by that path with
+`--version`. A tool `findProgram` found only as a file that cannot run counts
+as missing, with its `cannotRun` file in the reason. What the check says of
+each tool is on [[environment-check]].
 
 ## Decisions
 
@@ -148,11 +137,11 @@ the top of the agents pane ([[agents-pane]]):
   arguments such as issue titles would reach.
 - 2026-12-28 (#459): the platform is a parameter of `which`, `findProgram`,
   `versions`, `withFallbackPath` and `fallbackFolders`, as it was of
-  `resolveLoginEnvironment`. The platform decides the rules: the delimiter,
-  `PATHEXT`, letter case, what may run and `win32.isAbsolute`. Files are
-  joined and read with the host's `node:path`, which is `path.win32` on a real
-  PC. So the Windows rules are unit tested on the Mac against real temporary
-  folders.
+  `resolveLoginEnvironment`. The platform decides the rules: the delimiter
+  and which folder is full ([[full-paths]]), `PATHEXT`, letter case and what
+  may run. Files are joined and read with the host's `node:path`, which is
+  `path.win32` on a real PC. So the Windows rules are unit tested on the Mac
+  against real temporary folders.
 - 2026-12-28 (#459): a Windows folder is read once with `readdir`, and the
   program comes back as its own file spells it (`GH.EXE`). Ruled out: `stat`
   on each candidate name, since the name that gives back depends on whether
@@ -160,16 +149,15 @@ the top of the agents pane ([[agents-pane]]):
 - 2026-12-28 (#459): whether a command is a path is one function,
   `isPathCommand`, which `which` and `spawnPty` both use. They had a copy
   each, and the copies had drifted: `pty.ts` checked only for `/`.
-- 2026-12-28 (#459): the environment check shows a missing tool's `error`
-  from `toolVersion`, so the reason a script cannot run reaches the window.
-  The not-installed `error` gained the final period the window already
-  showed, so the window's text did not change.
 
 ## Gotchas
 
 - Read a variable of the command environment with `environmentVariable`, and
   the path with `pathFolders`, not with `env['NAME']`: on Windows the name
   may be spelled in any letter case. Only `PATH` is made one spelling.
+- A platform's path rules, its delimiter and which folder is full, are
+  picked only in `full-paths.ts` ([[full-paths]], #565). A test of `'win32'`
+  here decides how Windows finds and runs a program, never how it writes a path.
 - The agents run on a Mac. Only the unit tests check the Windows rules, with
   `platform: 'win32'`. Nothing has run them on a real Windows PC yet: that is
   the hand check of #464.
@@ -179,22 +167,11 @@ the top of the agents pane ([[agents-pane]]):
 - 2026-12-28 (#568): `fallbackFolders(home, 'darwin')` joins `~/.local/bin`
   with the host's `join` in `src/main/platform/environment.ts`, so on a real
   PC it gives backslashes. No caller passes `'darwin'` there.
-- 2026-12-28 (#561): the sentence `<tool> is not installed or not on the
-  PATH.` is written three times: in `toolVersion` in
-  `src/main/platform/tools.ts`, as the fallback in `environmentProblems` in
-  `src/main/sessions/checks.ts`, which no `ToolVersion` reaches any more, and
-  in `ghSignedIn` in `src/main/forge/auth.ts`. #564 makes it one.
 - 2026-12-28 (#561): in `src/main/platform/tools.test.ts`, "finds a program
   in any letter case" passes `PathExt: '.com;.exe'`, but it would pass the
   same if `PATHEXT` were read only in upper case, since the default
   `PATHEXT` also holds `.EXE`. A `PathExt` without `.EXE`, or with `.EXE`
   before `.COM` and both files there, would test it.
-- 2026-12-28 (#561): three places choose the path rules by platform, since
-  #459 and #460 were built side by side: `findProgram` in `tools.ts` (`win32`
-  or `posix` for `isAbsolute`), `pathDelimiter` in `environment.ts`, and
-  `pathStyle` with `isFullPath` in `full-paths.ts` ([[full-paths]]).
-  `findProgram`'s test of a folder is `isFullPath(folder, platform)`, and
-  `pathDelimiter` could pick by `pathStyle`.
 - 2026-12-28 (#561): on Windows a name given with its extension, such as
   `which('claude.exe')`, is not found, since the names tried are
   `claude.exe.COM` and so on. Windows' own lookup would take the name as it

@@ -8,7 +8,15 @@ import {
   type FakeScenario
 } from '../../../test/helpers/fakes'
 import { tempFolder } from '../../../test/helpers/git'
-import { findProgram, isPathCommand, parseVersion, programNames, versions, which } from './tools'
+import {
+  findProgram,
+  isPathCommand,
+  notInstalled,
+  parseVersion,
+  programNames,
+  versions,
+  which
+} from './tools'
 
 let scenario: FakeScenario | undefined
 let folder: ReturnType<typeof tempFolder> | undefined
@@ -238,6 +246,12 @@ describe('versions', () => {
       'gh is installed as gh.bat, which Hecaton cannot run. Install GitHub CLI with its installer for Windows.'
     )
     expect(git?.error).toBe('git is not installed or not on the PATH.')
+  })
+})
+
+describe('notInstalled', () => {
+  it('says the tool is not installed or not on the PATH', () => {
+    expect(notInstalled('claude')).toBe('claude is not installed or not on the PATH.')
   })
 })
 

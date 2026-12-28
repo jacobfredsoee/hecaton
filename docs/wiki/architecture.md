@@ -36,7 +36,7 @@ typed contract.
 
 | Module | What it holds |
 | --- | --- |
-| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files and the check that a path is there, what a full path is on each system and its POSIX form ([[full-paths]]), the Review token file's check, the login-shell environment, finding tools, watching a folder ([[watching-a-folder]]), keeping the computer awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
+| `platform` | The only place with OS-specific code: running commands, pseudo-terminals, the paths of the data folder, private files and the check that a path is there, a platform's path rules, what a full path is, the path delimiter and the POSIX form ([[full-paths]]), the Review token file's check, the login-shell environment, finding tools, watching a folder ([[watching-a-folder]]), keeping the computer awake ([[keep-awake]]), system notifications and the Dock badge, showing a folder, and the menu bar's shape on each system. |
 | `projects` | The project registry in `projects.json`, repo discovery, the settings and `checkSettings` ([[project-settings]]), which roles a project has on, the agent bar's choices, and what runs in each project for its tab. |
 | `forge` | The interface `Forge` for issues, pull requests, checks, reviews, a login's permission and merging, with one implementation, `GhCliForge` ([[forge]]). Also "Blocked by" lines, and the issue list and its label filter. |
 | `sessions` | The interface `SessionRunner` to start, list, attach to, stop and remove sessions, with one implementation, `ClaudeBackgroundRunner`. Also the agents of the selected project, the terminals and their output ([[restart-and-reload]]), chats, chat names, talks and explainers. |
@@ -170,16 +170,16 @@ typed contract.
   answer depends on the system is given the platform, which defaults to
   `process.platform`: as its last parameter, `platform: NodeJS.Platform =
   process.platform`, in `hasAppMenu`, `keepAwakeSupported`,
-  `keepAwakeComputer`, `isFullPath`, `which`, `findProgram`, `versions`,
-  `fallbackFolders` and `withFallbackPath`; as its first, in
-  `keepAwakeStarter(platform, blocker)`, whose power save blocker comes
-  after it ([[keep-awake]]); or in its options, in
+  `keepAwakeComputer`, `isFullPath`, `pathDelimiter`, `which`,
+  `findProgram`, `versions`, `fallbackFolders` and `withFallbackPath`; as its
+  first, in `keepAwakeStarter(platform, blocker)`, whose power save blocker
+  comes after it ([[keep-awake]]); or in its options, in
   `resolveLoginEnvironment`. A caller outside passes it on with the same
   default. So a test on the Mac passes `'win32'` and checks the Windows rule,
   and the app gets the system it runs on ([[full-paths]],
   [[finding-programs]]). The agent commands do not import `platform/`, so a
-  function there is given `node:path`'s functions instead, `paths`, as in
-  `checkIdentity` and `resolvedPath` (#563, [[full-paths]]).
+  function there is given the path rules from `node:path` instead, `paths`,
+  as in `checkIdentity` and `resolvedPath` (#563, [[full-paths]]).
 - **One failure type for a command.** `run` rejects with a `CommandError`
   whose `kind` says how it failed, and a command that is missing or could not
   start is worded in one place, with `firstLine` for the output in a message

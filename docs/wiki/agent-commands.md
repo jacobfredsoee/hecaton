@@ -177,8 +177,8 @@ for a refusal, its line.
   refuse the edit.
 - The commands do not import `platform/`, so they cannot call `isFullPath`.
   A function here that reads a path by its system's rule, such as
-  `checkIdentity` for `--log` or the guard's `resolvedPath`, takes
-  `node:path`'s functions as its last parameter, `paths`, so a test can pass
+  `checkIdentity` for `--log` or the guard's `resolvedPath`, takes the path
+  rules from `node:path` as its last parameter, `paths`, so a test can pass
   `win32` ([[full-paths]]). A path joined or split by hand on `/` holds on
   macOS and Linux only (#563).
 

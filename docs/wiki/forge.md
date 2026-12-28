@@ -1,7 +1,7 @@
 ---
 title: Forge
 summary: The `Forge` interface, the app's one way to GitHub: each method with what it answers, the `gh` call behind it and who calls it, how a failed call becomes a `ForgeError`, an issue's author and `canPush`, and `FakeForge`.
-updated: 2026-12-21
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -23,8 +23,9 @@ app keeps one interface is on [[goals-and-limits]].
   `toForgeError`. `ForgeErrorKind` is in `src/shared/issues.ts`, since the
   window explains each kind.
 - `src/main/forge/auth.ts`: `ghSignedIn`, whether `gh` is signed in to
-  github.com, for the environment check. It runs `gh` itself, outside the
-  interface.
+  github.com, for the environment check ([[environment-check]]). It runs
+  `gh` itself, outside the interface, and takes its sentence for a missing
+  `gh` from `notInstalled` in `platform`.
 - `test/helpers/fake-forge.ts`: `FakeForge`, the in-memory `Forge`
   ([[test-helpers]]).
 - Tests: `src/main/forge/gh.test.ts` and `gh-pull-requests.test.ts`, which

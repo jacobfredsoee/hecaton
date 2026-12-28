@@ -128,8 +128,8 @@ too:
   middle. The #300 cases of `src/cli/guard-decision.test.ts` are POSIX data
   too: they pass the guard no `paths`, so on Windows it reads them the
   Windows way ([[guard-paths]]). These are left as they are (Decisions).
-- A rule in `src/cli` that reads a path takes `node:path`'s functions as its
-  last parameter, `paths`, and a test passes `win32` or `posix` to it. Such
+- A rule in `src/cli` that reads a path takes the path rules ([[glossary]])
+  as its last parameter, `paths`, and a test passes `win32` or `posix` to it. Such
   a test runs the same on every system, so it needs no skip, as in
   "guardDecision on Windows (#563)" and "checkIdentity: a full --log on each
   system (#563)" ([[full-paths]]).

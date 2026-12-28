@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
-import { versions } from '../platform/tools'
+import { notInstalled, versions } from '../platform/tools'
 import { environmentProblems } from './checks'
 
 let folder: ReturnType<typeof tempFolder> | undefined
@@ -12,7 +12,7 @@ describe('environmentProblems', () => {
   it('says which tools are missing and which do not work', () => {
     const problems = environmentProblems(
       [
-        { name: 'claude', path: null, version: null },
+        { name: 'claude', path: null, version: null, error: notInstalled('claude') },
         { name: 'gh', path: '/bin/gh', version: '2.83.0' },
         { name: 'git', path: '/bin/git', version: null, error: 'git --version exited with code 1' }
       ],

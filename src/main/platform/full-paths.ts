@@ -12,9 +12,19 @@ export function pathStyle(platform: NodeJS.Platform = process.platform): PathSty
   return platform === 'win32' ? 'windows' : 'posix'
 }
 
+/** The path rules of the system: the one place that maps a platform to them. */
+function pathRules(platform: NodeJS.Platform): typeof posix | typeof win32 {
+  return pathStyle(platform) === 'windows' ? win32 : posix
+}
+
 /** Whether `path` is a full path on the system, not one relative to a folder. */
 export function isFullPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
-  return pathStyle(platform) === 'windows' ? win32.isAbsolute(path) : posix.isAbsolute(path)
+  return pathRules(platform).isAbsolute(path)
+}
+
+/** What separates the folders in the path variable: `;` on Windows, `:` on macOS and Linux. */
+export function pathDelimiter(platform: NodeJS.Platform = process.platform): string {
+  return pathRules(platform).delimiter
 }
 
 /** A drive letter, then a separator: `C:\` or `C:/`. */

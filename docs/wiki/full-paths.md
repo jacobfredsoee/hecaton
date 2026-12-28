@@ -1,6 +1,6 @@
 ---
 title: Full paths
-summary: What a full path is on macOS, Linux and Windows, the one check of it in `platform`, the POSIX form in which a Read rule writes a folder, where the main process asks, and how the agent commands ask without `platform`.
+summary: What a full path is on macOS, Linux and Windows, the one place in `platform` that maps a platform to its path rules, for the check of a full path and the path delimiter, the POSIX form in which a Read rule writes a folder, where the main process asks, and how the agent commands are given the path rules without `platform`.
 updated: 2026-12-28
 ---
 
@@ -17,65 +17,80 @@ too (#460, part of #306, Hecaton on a Windows PC). It asks for:
   repo's exclude file ([[checkout-slots]]);
 - the folder of a Read rule, a team's messages folder or an explainer's team
   folder, which the rule writes in POSIX form ([[claude-code-permissions]]);
-- the two paths in an explainer's first prompt ([[explainers]]).
+- the two paths in an explainer's first prompt ([[explainers]]);
+- each folder on the path variable, which `findProgram` skips when it is not
+  full ([[finding-programs]]).
 
-The agent commands in `src/cli/` do not import `platform/`, so they ask
-`node:path` itself, by the same rule (#563). They ask for the `--log` of the
-report and request commands ([[report-command]]), and the edit guard reads
-every path it is given from its own root, the drive on Windows
-([[edit-guard]]).
+The same module gives the path delimiter, the character that separates the
+folders of the path variable: `;` on Windows, `:` on macOS and Linux.
+`withFallbackPath` and `pathFolders` join and split the path with it
+([[finding-programs]]). So `full-paths.ts` is the one place that maps a
+platform to its path rules ([[glossary]]), Windows or POSIX (#565).
+
+The agent commands in `src/cli/` do not import `platform/`, so they are
+given the path rules themselves, from `node:path` (#563). They ask whether
+the `--log` of the report and request commands is full ([[report-command]]),
+and the edit guard reads every path it is given from its own root, the drive
+on Windows ([[guard-paths]]).
 
 ## Where the code is
 
 - `src/main/platform/full-paths.ts`:
   - `pathStyle(platform)`: `windows` on `win32`, `posix` on every other
     system; the type `PathStyle`.
-  - `isFullPath(path, platform)`: `win32.isAbsolute` from `node:path` for the
-    `windows` style, `posix.isAbsolute` for the other.
+  - `pathRules(platform)`, private: `win32` from `node:path` for the
+    `windows` style, `posix` for the other.
+  - `isFullPath(path, platform)`: `isAbsolute` of those rules.
+  - `pathDelimiter(platform)`: `delimiter` of those rules.
   - `posixPath(path, platform)`: a full path in POSIX form, or null; the
     pattern `DRIVE`.
 - `src/main/platform/token-file.ts`: `checkTokenFile`, which reads the token
   file's mode only on POSIX ([[project-settings]]).
 - The callers: `checkSettings` in `src/main/projects/settings.ts`,
   `excludeFile` in `src/main/checkouts/slots.ts`, `folderReadRule` in
-  `src/main/events/command.ts` (through `posixPath`) and `explainPrompt` in
-  `src/main/sessions/explainers.ts`.
+  `src/main/events/command.ts` (through `posixPath`), `explainPrompt` in
+  `src/main/sessions/explainers.ts` and `findProgram` in
+  `src/main/platform/tools.ts` ask `isFullPath`; `withFallbackPath` and
+  `pathFolders` in `src/main/platform/environment.ts` ask `pathDelimiter`.
 - In the agent commands: `checkIdentity` in `src/cli/report-args.ts`, and
   `resolvedPath` and `guardDecision` in `src/cli/guard-decision.ts`, each
-  with the path functions as its last parameter, `paths`.
+  with the path rules as its last parameter, `paths`.
 - Tests: `src/main/platform/full-paths.test.ts`, and the Windows cases of
   `token-file.test.ts`, `settings.test.ts`, `slots.test.ts`,
-  `command.test.ts` and `explainers.test.ts`. For the agent commands,
-  "checkIdentity: a full --log on each system (#563)" in
-  `src/cli/report-args.test.ts` and "guardDecision on Windows (#563)" in
-  `src/cli/guard-decision.test.ts`.
+  `command.test.ts`, `explainers.test.ts`, `tools.test.ts` and
+  `environment.test.ts`. For the agent commands, "checkIdentity: a full
+  --log on each system (#563)" in `src/cli/report-args.test.ts` and
+  "guardDecision on Windows (#563)" in `src/cli/guard-decision.test.ts`.
 
 ## How it works
 
 **The platform is passed in.** Every function here takes it as its last
 parameter, `platform: NodeJS.Platform = process.platform`, and so do the
-four callers, which pass it on ([[architecture]]). The app passes nothing and
+callers, which pass it on ([[architecture]]). The app passes nothing and
 gets the system it runs on. A test on the Mac passes `'win32'` and checks the
 Windows rule with no Windows PC.
 
-**In the agent commands, the path functions are passed in.** A function in
-`src/cli/` that reads a path by its system's rule takes `node:path`'s
-functions as its last parameter, `paths: PlatformPath = nodePath`, and calls
-`paths.isAbsolute`, `paths.parse` and the rest on it. `PlatformPath` is
-Node's own type, and `nodePath` the default export of `node:path`, the
-functions of the system it runs on. The app passes nothing; a test passes
-`win32` or `posix` from `node:path` and checks either rule on any system,
-with no skip. `checkIdentity` asks `paths.isAbsolute(log)`, so a `--log` from
-a drive, `C:\...`, `C:/...` or `d:\...`, is full on Windows, and
-`C:pair-1.jsonl` is not. They differ from `platform/`'s way because the
-agent commands do not import `platform/`, and no code outside it tests for
-`'win32'` (Decisions).
+**The style, not the system.** `pathStyle` is the one test of `'win32'` for
+paths, and `pathRules` the one place that maps a platform to its path rules,
+`win32` or `posix` from `node:path`, by that style. `isFullPath` and
+`pathDelimiter` read a rule from it. It stays private, so no caller gets the
+`node:path` module back and picks a rule of its own: a new rule of how a
+system writes a path is a function here that reads `pathRules`. A caller that
+words something by the system picks by the style: `checkSettings` takes the
+token file's message from `FULL_TOKEN_FILE`, a record keyed by `PathStyle`.
 
-**The style, not the system.** `pathStyle` is meant to be the one test of
-`'win32'` for paths. `findProgram` and `pathDelimiter`, written beside it
-(#459), test it too ([[finding-programs]]). A caller that words something by the system picks by the style:
-`checkSettings` takes the token file's message from `FULL_TOKEN_FILE`, a
-record keyed by `PathStyle`.
+**In the agent commands, the path rules are passed in.** A function in
+`src/cli/` that reads a path by its system's rules takes them as its last
+parameter, `paths: PlatformPath = nodePath`, and calls `paths.isAbsolute`,
+`paths.parse` and the rest on it. `PlatformPath` is Node's own type, and
+`nodePath` the default export of `node:path`, the rules of the system it runs
+on. The app passes nothing; a test passes `win32` or `posix` from
+`node:path` and checks either system's rules on any system, with no skip.
+`checkIdentity` asks `paths.isAbsolute(log)`, so a `--log` from a drive,
+`C:\...`, `C:/...` or `d:\...`, is full on Windows, and `C:pair-1.jsonl` is
+not. This is not `platform/`'s way, the platform passed in and the rules
+picked by `pathRules`, because the agent commands do not import `platform/`,
+and no code outside it tests for `'win32'` (Decisions).
 
 **Which paths are full.**
 
@@ -112,15 +127,26 @@ an absolute folder".
   guessing a form for `\\server\share`.
 - 2026-12-28 (#460): `src/cli` was left alone, since the issue covered
   `src/main` and `src/shared` only. #563 then fixed its `--log` check.
-- 2026-12-28 (#563): the agent commands check a full path with `node:path`'s
-  functions, passed as a last parameter, `paths: PlatformPath = nodePath`,
-  so a test checks the Windows rule on the Mac. Ruled out:
-  `platform: NodeJS.Platform`, as `platform/` takes it, since the agent
-  commands do not import `platform/` and a test of `'win32'` in `src/cli`
-  would break the rule that only `platform/` tests for an OS
-  ([[architecture]]). Also ruled out:
-  the plain `isAbsolute` with Windows-only tests (`it.runIf`), which would
-  never run, or fail, on the Mac where the checks run.
+- 2026-12-28 (#565): `full-paths.ts` is the one place that maps a platform
+  to its path rules. #459 and #460 were built side by side and had each
+  written that choice, in `findProgram` and in a private `pathDelimiter` of
+  `environment.ts`, so three copies would have had to change together for a
+  third system or a platform a test passes that the code does not expect. A
+  private `pathRules`, by `pathStyle`, is read by `isFullPath` and by
+  `pathDelimiter`, now exported here, and `findProgram` asks `isFullPath`.
+  `pathRules` is private so no caller picks a rule of its own. Ruled out:
+  moving the other `platform === 'win32'` tests in `tools.ts` and
+  `environment.ts` here (`PATHEXT`, letter case, what may run, the fallback
+  folders, no login shell), since they decide how Windows finds and runs a
+  program, not how it writes a path ([[finding-programs]]).
+- 2026-12-28 (#563): the agent commands are given the path rules as a last
+  parameter, `paths: PlatformPath = nodePath`, so a test checks the Windows
+  rules on the Mac. Ruled out: `platform: NodeJS.Platform`, as `platform/`
+  takes it, since the agent commands do not import `platform/` and a test of
+  `'win32'` in `src/cli` would break the rule that only `platform/` tests for
+  an OS ([[architecture]]). Also ruled out: the plain `isAbsolute` with
+  Windows-only tests (`it.runIf`), which would never run, or fail, on the
+  Mac where the checks run.
 - 2026-12-28 (#563): `paths` is a parameter of `checkIdentity`, not of
   `parseReportArgs` and `parseRequestArgs`, which both read their four flags
   through it. So the rule is tested once, and the parsers keep their shape.
@@ -138,8 +164,7 @@ an absolute folder".
   `projects/open-folder.ts` and `sessions/claude.ts`, ask the standard
   library about the system they run on, which is right there. They are not
   copies of `isFullPath`, which is for a check that a test runs for another
-  system. The one in `findProgram` in `platform/tools.ts` is given the
-  platform, and is a copy (#459, [[finding-programs]]).
+  system.
 - So do the plain `isAbsolute` calls in `src/cli/`: in `guard-args.ts`,
   `chat-name-args.ts`, `team-status-args.ts` and `editOf`'s check of the
   hook's `cwd` in `guard-decision.ts`. They are right on each system, and no
@@ -161,3 +186,10 @@ an absolute folder".
 - 2026-12-28 (#562): `posixPath` keeps a trailing separator, so `C:\x\` gives
   `Read(//c/x//**)`. macOS already does the same with `/x/`, and the app's
   folders have no trailing separator.
+- 2026-12-28 (#569): the header comment of
+  `src/main/platform/full-paths.ts` still speaks only of full paths. The
+  module now also gives the path delimiter, and is the one place for a
+  platform's path rules.
+- 2026-12-28 (#569): `pathRules` in `src/main/platform/full-paths.ts`
+  returns `typeof posix | typeof win32`, which is the one type
+  `PlatformPath` from `node:path`. Either reads fine.

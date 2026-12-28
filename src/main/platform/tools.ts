@@ -2,9 +2,10 @@
 
 import { constants } from 'node:fs'
 import { access, readdir, stat } from 'node:fs/promises'
-import { extname, join, posix, win32 } from 'node:path'
+import { extname, join } from 'node:path'
 import { commandEnvironment, environmentVariable, pathFolders } from './environment'
 import { CommandError, firstLine, runWithEnvironment } from './exec'
+import { isFullPath } from './full-paths'
 import { testProgram } from './test-programs'
 
 /** The full path `name` runs from on the command PATH, or null when it is not installed. */
@@ -42,10 +43,9 @@ export async function findProgram(
   if (name === '' || isPathCommand(name)) return { path: null }
   const environment = env ?? (await commandEnvironment())
   const names = programNames(name, environmentVariable(environment, 'PATHEXT', platform), platform)
-  const paths = platform === 'win32' ? win32 : posix
   let cannotRun: string | undefined
   for (const folder of pathFolders(environment, platform)) {
-    if (!paths.isAbsolute(folder)) continue
+    if (!isFullPath(folder, platform)) continue
     for (const file of await programFiles(folder, names, platform)) {
       if (platform !== 'win32' || RUNNABLE_ON_WINDOWS.has(extname(file).toLowerCase())) {
         return { path: join(folder, file) }
@@ -123,21 +123,39 @@ async function isProgramFile(path: string, platform: NodeJS.Platform): Promise<b
 export const REQUIRED_TOOLS = ['claude', 'gh', 'git'] as const
 export type ToolName = (typeof REQUIRED_TOOLS)[number]
 
-export interface ToolVersion {
-  name: ToolName
-  /** Where it runs from, or null when it is not installed or cannot run. */
-  path: string | null
-  /** The version number it reports, or null when it could not be read. */
-  version: string | null
-  /** What went wrong, when `version` is null. When `path` is null too, a sentence to show as is. */
-  error?: string
-}
+/**
+ * What the tool check found of one tool: where it runs from and its version,
+ * or, when it is not installed or cannot run, why, as a sentence to show as is.
+ */
+export type ToolVersion =
+  | {
+      name: ToolName
+      /** Where it runs from. */
+      path: string
+      /** The version number it reports, or null when it could not be read. */
+      version: string | null
+      /** What went wrong, when `version` is null. */
+      error?: string
+    }
+  | {
+      name: ToolName
+      /** Not installed or cannot run. */
+      path: null
+      version: null
+      /** Why, as a sentence to show as is. */
+      error: string
+    }
 
 /** How to install each tool as a program the app can run, for when only a script of it is found. */
 const INSTALL_HINTS: Record<ToolName, string> = {
   claude: 'Install Claude Code with the native installer.',
   gh: 'Install GitHub CLI with its installer for Windows.',
   git: 'Install Git for Windows.'
+}
+
+/** The sentence that says a tool is missing, wherever the tool check finds that out. */
+export function notInstalled(name: string): string {
+  return `${name} is not installed or not on the PATH.`
 }
 
 /** Finds `claude`, `gh` and `git` and asks each for its version. */
@@ -163,7 +181,7 @@ async function toolVersion(
   if (!path) {
     const error =
       cannotRun === undefined
-        ? `${name} is not installed or not on the PATH.`
+        ? notInstalled(name)
         : `${name} is installed as ${cannotRun}, which Hecaton cannot run. ${INSTALL_HINTS[name]}`
     return { name, path: null, version: null, error }
   }
