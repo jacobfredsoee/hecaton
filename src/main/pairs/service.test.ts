@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { ForgeError } from '../forge/forge'
@@ -23,7 +23,7 @@ import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/proj
 import { SlotManager } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
-import { chatNameCommandLine, guardCommandLine } from '../events/command'
+import { chatNameCommandLine, folderReadRule, guardCommandLine } from '../events/command'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
@@ -66,7 +66,7 @@ let resumed: string[]
 let forge: FakeForge
 let paths: AppPaths
 /** The rule that lets a team's agent read its team's message files with no prompt (#209). */
-const reads = (): string => `Read(/${paths.messagesDir('p', 'pair-1')}/**)`
+const reads = (): string => folderReadRule(paths.messagesDir('p', 'pair-1'))
 /** The rule that lets a team's agent name itself with no prompt (#532). */
 const names = (): string => 'Bash(node /code/hecaton/out/cli/chat-name.cjs *)'
 let clock: number
@@ -2281,7 +2281,7 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
   const checkout = async (): Promise<string> => (await service.records('p'))[0]?.slot?.path ?? ''
 
   it("names the index in the team's checkout for the issue's repo, and in its own folder for another", async () => {
-    there = (path) => path.endsWith('/docs/wiki/index.md')
+    there = (path) => path.endsWith(join(sep, 'docs', 'wiki', 'index.md'))
     await service.start('p', 'o/app#3')
     const slot = await checkout()
     expect(slot).not.toBe(repo.path)
@@ -2321,7 +2321,7 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
 
     // The issue's repo gets a wiki in the checkout; the worker is removed and started again.
     const slot = await checkout()
-    there = (path) => path.endsWith('/docs/wiki/index.md')
+    there = (path) => path.endsWith(join(sep, 'docs', 'wiki', 'index.md'))
     const worker = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
     await runner.remove(worker)
     expect(await service.restart('p', 'pair-1', 'worker-1')).toEqual({
@@ -3885,7 +3885,7 @@ describe('PairService: requests (#208)', () => {
       expect(readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')).toContain(
         `Your messages folder is \`${messages()}\`.`
       )
-      expect(runner.started[0]?.allowedTools).toContain(`Read(/${messages()}/**)`)
+      expect(runner.started[0]?.allowedTools).toContain(folderReadRule(messages()))
     })
 
     it('saves the answer as a message file, says so, and types the line once the agent is idle', async () => {

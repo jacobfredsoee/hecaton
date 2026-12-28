@@ -20,6 +20,7 @@ import { RoleAgentStore } from './role-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
+import { folderReadRule } from '../events/command'
 import { UNLISTED_GRACE_MS } from '../pairs/describe'
 import {
   AgentService,
@@ -2647,7 +2648,7 @@ describe('AgentService: every agent names itself (#532)', () => {
       await service.selectProject('app')
       const { sessionId } = await service.explain('app', 'pair-1')
       const id = sessionId ?? ''
-      const read = `Read(/${join(folder.path, 'teams', 'app', 'pair-1')}/**)`
+      const read = folderReadRule(join(folder.path, 'teams', 'app', 'pair-1'))
       expect(runner.started.at(-1)).toMatchObject({
         name: 'hecaton-app-3-explain',
         briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-3-explain.md'),
@@ -3119,7 +3120,7 @@ describe('AgentService: Explain on a running team (#305)', () => {
           cwd: '/code/app',
           kickoff: explainPrompt(KEY, files),
           // It reads the team's folder with no permission prompt.
-          allowedTools: [`Read(/${team}/**)`]
+          allowedTools: [folderReadRule(team)]
         }
       ])
       // Each started agent's recent output, escape codes taken out, written before it started.
@@ -3275,7 +3276,7 @@ describe('AgentService: Explain on a running team (#305)', () => {
         name: 'hecaton-app-3-explain',
         cwd: '/code/app',
         resume: `${id}-uuid`,
-        allowedTools: [`Read(/${team}/**)`],
+        allowedTools: [folderReadRule(team)],
         model: 'sonnet'
       })
       expect(service.view('app').agents).toMatchObject([

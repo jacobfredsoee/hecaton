@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { expectMode } from '../../../test/helpers/modes'
@@ -42,8 +42,7 @@ function store(
   const log = vi.fn()
   const { library } = options
   const projects = new ProjectStore(file, {
-    discover:
-      options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
+    discover: options.discover ?? (async (folder) => discovery('o', basename(folder))),
     ...(library
       ? { barRoles: (project) => barRoles(library(), project.settings.rolesOn), roles: library }
       : {}),
