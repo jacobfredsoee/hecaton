@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -44,13 +44,9 @@ on [[fake-gh-helpers]].
     session not listed (#305).
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
-  - `git.ts`: `git`, `tempFolder`, `createRepo` and `createRepoWithOrigin`,
-    for temporary git repositories. `tempFolder(prefix)` is also how any
-    test makes a temporary folder, with a `hecaton-` prefix, and removes it
-    with its `cleanup()` ([[test-folders]]). `GIT_REPO_VARIABLES` and
-    `withoutGitRepo(env)`, an environment without them, keep `git` and
-    `launchApp` off the repository a run started by git was started in
-    ([[testing]]); `git.test.ts` checks it.
+  - `git.ts`: temporary folders and git repositories, with `git`,
+    `tempFolder`, `createRepo`, `createRepoWithOrigin`, `useGitHubOrigin`
+    and `withoutGitRepo` ([[test-repos]]).
   - `skills.ts`: `shippedSkill(name)`, a shipped skill read for the tests that
     check it, and `appProtocolIn(text)`, the app's commands, placeholders and
     markers found in it ([[skill-and-brief-tests]]).

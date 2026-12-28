@@ -1,7 +1,7 @@
 ---
 title: End-to-end setup
 summary: How an end-to-end spec makes a project with `setup` and removes it with the one `cleanup()` it returns, and adds a folder to the app with `addProject`, which leaves the worker and the reviewer on, or every role with `fullSuite`, through the one stub of the folder dialog that picks a folder.
-updated: 2026-12-21
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -17,9 +17,10 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 - `e2e/pair-setup.ts`:
   - `setup(titles)`: a project for pair tests with one repo and four
     issues, #3 to #6, whose titles `titles` can change by number. It returns
-    `{ base, work, origin, scenario, cleanup }`. The repo names GitHub as
-    its origin but fetches from a local bare repository, so the app runs
-    real git with no network. `cleanup()` removes `base` and then
+    `{ base, work, origin, scenario, cleanup }`. The repo names
+    `https://github.com/fredsoe-io/app.git` as its origin but fetches from
+    a local bare repository, through `useGitHubOrigin` ([[test-repos]]), so
+    the app runs real git with no network. `cleanup()` removes `base` and then
     `scenario` (#371).
   - `addProject(app, page, folder, { fullSuite })`: adds a folder through
     Add project, and switches every built-in role but the worker and the

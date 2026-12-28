@@ -8,7 +8,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { HecatonApi } from '../src/shared/ipc'
 import { createFakeScenario, type FakeScenario } from '../test/helpers/fakes'
-import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { createRepoWithOrigin, tempFolder, useGitHubOrigin } from '../test/helpers/git'
 import { roleFile } from '../test/helpers/roles'
 import { ghIssue } from './fix-setup'
 import { PROJECT_ROOT } from './launch'
@@ -30,8 +30,7 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
 } {
   const base = tempFolder('hecaton-pair-')
   const origin = createRepoWithOrigin(base.path)
-  git(origin.work, 'remote', 'set-url', 'origin', GITHUB)
-  git(origin.work, 'config', `url.${origin.origin}.insteadOf`, GITHUB)
+  useGitHubOrigin(origin.work, origin.origin, GITHUB)
   const scenario = createFakeScenario({
     gh: [
       {

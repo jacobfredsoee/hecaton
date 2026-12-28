@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
-import { createRepo, createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { createRepo, createRepoWithOrigin, tempFolder, useGitHubOrigin } from '../test/helpers/git'
 import { ghIssue, ghLabels, script } from './fix-setup'
 import { launchApp, PROJECT_ROOT, recordNotifications } from './launch'
 import { addProject, item, teamBlock, teamStrip, terminalText } from './pair-setup'
@@ -86,8 +86,7 @@ test('the window, for the README', async () => {
     const repo = createRepoWithOrigin(base.path)
     const bookshelf = join(projects, 'bookshelf')
     renameSync(repo.work, bookshelf)
-    git(bookshelf, 'remote', 'set-url', 'origin', github)
-    git(bookshelf, 'config', `url.${repo.origin}.insteadOf`, github)
+    useGitHubOrigin(bookshelf, repo.origin, github)
     // A second project, with nothing running in it.
     const garden = createRepo(join(projects, 'garden'), {
       origin: 'https://github.com/example/garden.git',

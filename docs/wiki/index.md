@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Hecaton
@@ -128,6 +128,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[failing-checks]]: how to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
 - [[test-folders]]: how a test's temporary folders are removed, passed or failed: the run folder each run gets as `TMPDIR`, which holds the test's project, the sweep of stale folders, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
 - [[test-helpers]]: the helpers tests share in `test/helpers/`, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, and how a test keeps a fake's rules when it changes them.
+- [[test-repos]]: the temporary git repositories tests make with `git`, `createRepo` and `createRepoWithOrigin`, and how `useGitHubOrigin` gives one a GitHub origin that fetches from a local bare repository, which works only because the app reads the origin before `insteadOf` rewriting.
 - [[team-test-builders]]: how the main-process tests build a team's data: the agents pane's view of a team and a question in it, the facts and pull request head of `team.test.ts`, and the service, team source and team agent of `agents.test.ts`, with their defaults.
 - [[team-log-builders]]: how the main-process tests build a team's log in `test/helpers/events.ts`: a line of it with `agentEvent` and `appEvent`, the lead asking a librarian with `askedLibrarian`, a led team up to its approval with `ledApproval`, and the wrappers and clocks each test file keeps.
 - [[pair-service-tests]]: how a test of `PairService` in `src/main/pairs/service.test.ts` starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.

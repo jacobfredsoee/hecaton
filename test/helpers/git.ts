@@ -123,3 +123,15 @@ export function createRepoWithOrigin(base: string): RepoWithOrigin {
     }
   }
 }
+
+/**
+ * Makes `work` name GitHub as its origin while it fetches from the local bare
+ * repository `bare`, so the app runs real git with no network. The app reads
+ * the origin with `git config --get remote.origin.url`, which is the GitHub
+ * URL, before any `insteadOf` rewriting; git itself then rewrites that URL to
+ * `bare` when it fetches or pushes.
+ */
+export function useGitHubOrigin(work: string, bare: string, url: string): void {
+  git(work, 'remote', 'set-url', 'origin', url)
+  git(work, 'config', `url.${bare}.insteadOf`, url)
+}
