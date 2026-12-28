@@ -1,7 +1,7 @@
 ---
 title: The edit guard
 summary: How a team's agents are kept in their checkout: the hook Claude Code runs before each Edit, Write and NotebookEdit, what it allows and refuses, what the agent and the timeline see, how it fails, and what it does not guard.
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -42,8 +42,8 @@ write with a shell command ([[security]]).
   line with `appendLine` from `src/cli/command.ts`.
 - `src/cli/guard-decision.ts`: the decision, pure, with links resolved by
   the function it is given (`RealPath`). `editOf`, the edited file from the
-  hook's JSON; `resolvedPath`; `guardDecision`; and `refusal`, the agent's
-  text.
+  hook's JSON; `guardDecision`, with `resolvedPath` ([[guard-paths]]); and
+  `refusal`, the agent's text.
 - `src/cli/guard-args.ts`: `parseGuardArgs` and `GUARD_USAGE`, for `--log`,
   `--agent` and `--checkout`, which a team with no checkout leaves out.
 - `src/main/events/command.ts`: `guardCommandLine`, the hook's command line,
@@ -58,7 +58,8 @@ write with a shell command ([[security]]).
 - `src/main/pairs/describe.ts`: `appText` gives `edit-blocked` its words,
   and `describePair` shows it under its `agent`.
 - `src/shared/events.ts`: `edit-blocked` in `APP_EVENT_TYPES`.
-- Tests: `src/cli/guard-decision.test.ts`, every case of the decision;
+- Tests: `src/cli/guard-decision.test.ts`, every case of the decision, on
+  macOS and Linux and on Windows ([[guard-paths]]);
   `src/cli/guard-args.test.ts`; `test/guard-cli.test.ts`, the built command
   against real folders and a real link; `src/main/sessions/claude.test.ts`,
   `src/main/events/command.test.ts`, `src/main/pairs/service.test.ts`,
@@ -95,12 +96,11 @@ clarifies has no slot, so its command line has no `--checkout`.
 
 **The decision.** `editOf` takes `tool_input.file_path`, or
 `tool_input.notebook_path`, and `cwd` from the JSON Claude Code passes.
-`resolvedPath` resolves the path part by part from the root, as the system
-does: each part that exists becomes its real path, so a `..` after a link
-leaves the folder the link points to, and a relative path is read from
-`cwd`. The allowed folders are resolved the same way, so `/tmp` is
-`/private/tmp` on macOS. A path is inside a folder when it is the folder or
-under it, so a sibling whose name starts with the checkout's is outside.
+`guardDecision` resolves the path and each allowed folder as the system
+would, from `/` on macOS and Linux and from a drive on Windows, with links
+and `..` resolved, and allows the edit when the path is inside one of them
+([[guard-paths]]). So a link out of the checkout counts where it leads, and a
+sibling whose name starts with the checkout's is outside.
 
 **A refusal** is the hook's JSON answer on standard output, on exit 0:
 `hookSpecificOutput` with `hookEventName` `PreToolUse`,
@@ -146,8 +146,7 @@ The decision to guard, and what is left out, is on [[security]].
   under its `agent`. Ruled out: an agent line with the agent's token, as the
   report command writes, which needed an exception in each of those readers.
 - 2026-12-21 (#300): the path is resolved part by part from the root, and
-  the resolved path is the one shown. Ruled out: `path.resolve`, which reads
-  `<checkout>/link/../x` as inside.
+  the resolved path is the one shown ([[guard-paths]]).
 - 2026-12-21 (#300): it refuses when it cannot tell: input it cannot read
   exits 2. A log it cannot write does not let the edit through.
 - 2026-12-21 (#300): the temp folders are read in the guard's own process,
@@ -178,19 +177,13 @@ The decision to guard, and what is left out, is on [[security]].
   in its checkout like any other, not kept from editing ([[role-files]]).
 - **Shell commands are not guarded:** a redirect in Bash writes anywhere it
   can.
+- **How a path is read has gotchas of its own,** on Windows above all
+  ([[guard-paths]]).
 
 ## Known debt
 
-- 2026-12-21 (#514): two gaps in `resolvedPath` in
-  `src/cli/guard-decision.ts`, both confirmed against `guardDecision`. Once a
-  part of the path does not exist, the rest is read as written, so
-  `<checkout>/missing/../link-out/x` is allowed, although `link-out` leads
-  outside. And a dangling link in the checkout that points outside is
-  allowed, because `realpath` fails on it. Each needs a crafted path or a
-  planted link, and shell commands are not guarded anyway, so neither
-  weakens the guard against a slip. Resolving on after a missing part
-  (`resolved = real ?? next`) and reading a dangling link with
-  `readlinkSync` would close both.
+The gaps in how a path is read are on [[guard-paths]].
+
 - 2026-12-21 (#514): the guard lets an edit through when its program cannot
   start (exit 127) or throws (exit 1), since Claude Code blocks only on exit
   2. `|| exit 2` at the end of the command line `guardCommandLine` writes

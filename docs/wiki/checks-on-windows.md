@@ -125,8 +125,14 @@ too:
   the brief snapshots, tests the macOS form of a command line:
   `siblingProgram` joins the next script to it with the host's `join`
   ([[building-agent-commands]]), so on Windows it comes out with `\` in the
-  middle. `src/cli/guard-decision.test.ts` is POSIX data too, since its code
-  splits on `/`. These are left as they are (Decisions).
+  middle. The #300 cases of `src/cli/guard-decision.test.ts` are POSIX data
+  too: they pass the guard no `paths`, so on Windows it reads them the
+  Windows way ([[guard-paths]]). These are left as they are (Decisions).
+- A rule in `src/cli` that reads a path takes the path rules ([[glossary]])
+  as its last parameter, `paths`, and a test passes `win32` or `posix` to it. Such
+  a test runs the same on every system, so it needs no skip, as in
+  "guardDecision on Windows (#563)" and "checkIdentity: a full --log on each
+  system (#563)" ([[full-paths]]).
 - A test that cannot run on Windows at all skips there with its reason. A
   test with one POSIX line in it guards that line, as `expectMode` does,
   instead of skipping.
