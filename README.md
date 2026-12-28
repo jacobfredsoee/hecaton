@@ -24,12 +24,14 @@ the issues.
 
 ## Requirements
 
-- macOS
+- macOS, or Windows
 - [Claude Code](https://claude.com/claude-code), signed in
 - The GitHub CLI `gh`, signed in
 - git
 
 ## Install
+
+### On a Mac
 
 Hecaton is built on your own Mac, for its own processor. It is not signed
 with a developer identity yet. Install Node 24 first (the version is in
@@ -90,8 +92,73 @@ To get the `hecaton` command after an install by hand, run
 `scripts/install-command.sh /Applications/Hecaton.app`.
 
 Hecaton finds `claude`, `gh` and `git` through your login shell, so it works
-from the Dock too. Only one Hecaton runs at a time: opening it again brings its
-window forward. Quitting it leaves its sessions running.
+from the Dock too.
+
+### On Windows
+
+Hecaton is built on your own PC, as an installer that installs it for you
+only, so it needs no admin rights. The installer is not signed yet. Running
+Hecaton on a Windows PC is new, and is still being checked (#464).
+
+Install these first, in this order:
+
+1. Git for Windows. Claude Code on Windows needs its Git Bash.
+2. The GitHub CLI `gh`, and sign in.
+3. Claude Code, from its native installer, and sign in. Not from npm: that
+   gives a `claude.cmd`, which Hecaton cannot run.
+4. Node 24 (the version is in `.tool-versions`).
+
+Hecaton runs `claude`, `gh` and `git` from the PATH Windows gives it, so they
+must be on it.
+
+**The short way.** In a checkout, in PowerShell:
+
+```powershell
+scripts\install-windows.ps1
+```
+
+Where Windows does not let scripts run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
+```
+
+It fetches the latest `main` from GitHub, builds it, and installs it in
+`%LOCALAPPDATA%\Programs\hecaton`, replacing the copy installed before. Run it
+again whenever `main` has moved. It does nothing when the latest commit is
+already installed.
+
+- The build happens in a copy of the repo that belongs to the script
+  (`%LOCALAPPDATA%\hecaton-build`), so it never touches a checkout that you or
+  an agent is working in.
+- If Hecaton is open, it is closed for the install and opened again
+  afterwards. Its sessions keep running in the meantime.
+- `-Force` builds and installs even if that commit is already installed, and
+  `-NoOpen` leaves Hecaton closed afterwards.
+- There is no `hecaton` command on Windows.
+
+**By hand.**
+
+1. In a checkout:
+
+   ```powershell
+   npm ci
+   npm run package
+   ```
+
+   This builds the installer, `dist\Hecaton Setup <version>.exe`.
+
+2. Run it. It asks nothing: it installs Hecaton in
+   `%LOCALAPPDATA%\Programs\hecaton`, replacing the copy installed before,
+   and opens it.
+
+An installer that came from somewhere else, such as a download, makes Windows
+say "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+### Either way
+
+Only one Hecaton runs at a time: opening it again brings its window forward.
+Quitting it leaves its sessions running.
 
 ## Licence
 

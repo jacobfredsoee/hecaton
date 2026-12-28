@@ -39,13 +39,14 @@ The limits of the first version, and how each keeps a later goal open:
 
 - **One computer, one person.** No accounts, and no network access to the
   app: it opens no port (decision 15, see [[decisions]]).
-- **macOS first.** Code for one operating system stays in
-  `src/main/platform/`, so Windows and WSL can follow. The Windows part of
-  #306 began on 2026-12-18, one issue per part, each unit tested on the Mac
-  with the platform passed in, such as keep awake (#461, [[keep-awake]]).
-  Nothing has run on a real Windows PC yet: that is the Windows hand check,
-  #464. The pre-PR checks do not pass on Windows yet (#463), so there is no
-  test run on Windows, end-to-end or other. WSL is still a later goal.
+- **macOS first.** Windows comes next (#306), one issue per part, each unit
+  tested on the Mac with the platform passed in, such as keep awake (#461,
+  [[keep-awake]]). The app is packaged and installed there since #462
+  ([[packaging-and-installing]]). Nothing has run on a real Windows PC yet:
+  that is the Windows hand check, #464. The pre-PR checks do not pass on
+  Windows yet (#463), so there is no test run on Windows, end-to-end or
+  other. WSL is a later goal. Code for one operating system stays in
+  `src/main/platform/`.
 - **GitHub only**, reached through the `gh` command. Other forges are a later
   goal, so forge access stays behind the one `Forge` interface.
 - **One issue is one repo and one pull request** (decision 3). A worker that
