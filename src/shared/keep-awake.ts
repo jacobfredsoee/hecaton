@@ -1,6 +1,6 @@
 // Keep awake (#114, see docs/wiki/keep-awake.md): a toggle at the right end of
-// the agent bar that keeps the Mac from going to sleep while it is idle, so
-// agents keep working while you are away. One for the whole app, not one per
+// the agent bar that keeps the computer from going to sleep while it is idle,
+// so agents keep working while you are away. One for the whole app, not one per
 // project.
 
 import {
@@ -11,30 +11,50 @@ import {
   type EmblemShape
 } from './emblems'
 
+/** What the toggle calls the computer it keeps awake (#461): a Mac, or a PC on Windows. */
+export type KeepAwakeComputer = 'mac' | 'pc'
+
 /** What the window draws for the keep-awake toggle. The main process decides all of it. */
 export interface KeepAwakeView {
-  /** Whether this computer can be kept awake: macOS only, for now. Elsewhere the toggle is hidden. */
+  /** Whether this computer can be kept awake: macOS and Windows. Elsewhere the toggle is hidden. */
   supported: boolean
+  /** What the toggle calls this computer. */
+  computer: KeepAwakeComputer
   /** Whether the process that keeps it awake runs now. */
   on: boolean
   /** Why it could not be turned on, or why it turned off by itself. Null when nothing went wrong. */
   problem: string | null
 }
 
+/** The computer's name in the toggle's text, such as "Keep this PC awake". */
+export const KEEP_AWAKE_COMPUTER_NAMES = {
+  mac: 'Mac',
+  pc: 'PC'
+} as const satisfies Readonly<Record<KeepAwakeComputer, string>>
+
+/**
+ * What closing the lid does while it is kept awake, so nobody relies on it
+ * with the lid closed. `caffeinate -i` does not keep a MacBook awake then. On
+ * Windows it depends on the PC's power settings (#461).
+ */
+const LID = {
+  mac: 'Closing the lid still puts it to sleep.',
+  pc: 'Closing the lid may still put it to sleep.'
+} as const satisfies Readonly<Record<KeepAwakeComputer, string>>
+
 /** What the toggle's tooltip says, line by line. */
 export function keepAwakeTooltip(view: KeepAwakeView): string {
   return [
-    `Keep this Mac awake: ${view.on ? 'on' : 'off'}`,
-    // `caffeinate -i` does not change this, so nobody relies on it with the lid closed.
-    'Closing the lid still puts it to sleep.',
+    `Keep this ${KEEP_AWAKE_COMPUTER_NAMES[view.computer]} awake: ${view.on ? 'on' : 'off'}`,
+    LID[view.computer],
     ...(view.problem ? [view.problem] : [])
   ].join('\n')
 }
 
 /**
  * The toggle's name, written under its emblem, and what screen readers call it
- * (#172): "Keeping awake" while caffeinate runs, "Keep awake" while it does
- * not. It follows what the main process says, as the cup does.
+ * (#172): "Keeping awake" while the computer is kept awake, "Keep awake" while
+ * it is not. It follows what the main process says, as the cup does.
  */
 export const KEEP_AWAKE_NAMES = {
   on: 'Keeping awake',

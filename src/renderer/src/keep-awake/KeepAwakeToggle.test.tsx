@@ -1,13 +1,13 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { KEEP_AWAKE_EMBLEMS } from '../../../shared/keep-awake'
+import { KEEP_AWAKE_EMBLEMS, type KeepAwakeComputer } from '../../../shared/keep-awake'
 import { KeepAwakeButton } from './KeepAwakeToggle'
 
-function html(on: boolean, busy = false): string {
+function html(on: boolean, busy = false, computer: KeepAwakeComputer = 'mac'): string {
   return renderToStaticMarkup(
     createElement(KeepAwakeButton, {
-      view: { supported: true, on, problem: null },
+      view: { supported: true, computer, on, problem: null },
       busy,
       onToggle: () => undefined
     })
@@ -47,5 +47,12 @@ describe('the keep-awake toggle as drawn (#172)', () => {
     expect(html(false)).toContain(
       'title="Keep this Mac awake: off\nClosing the lid still puts it to sleep."'
     )
+  })
+
+  it('calls a PC a PC in its tooltip, as the main process says (#461)', () => {
+    expect(html(true, false, 'pc')).toContain(
+      'title="Keep this PC awake: on\nClosing the lid may still put it to sleep."'
+    )
+    expect(nameOf(html(true, false, 'pc'))).toBe('Keeping awake')
   })
 })

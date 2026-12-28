@@ -8,7 +8,11 @@
 // keeps the file, so the app turns it back on when it starts.
 
 import { z } from 'zod'
-import type { KeepAwakeView } from '../../shared/keep-awake'
+import {
+  KEEP_AWAKE_COMPUTER_NAMES,
+  type KeepAwakeComputer,
+  type KeepAwakeView
+} from '../../shared/keep-awake'
 import { errorMessage } from '../../shared/errors'
 import { jsonFileWriter, readJsonOrSetAside } from '../platform/files'
 import type { AwakeExit, AwakeProcess, AwakeStarter } from '../platform/keep-awake'
@@ -33,6 +37,8 @@ export interface KeepAwakeOptions {
   file: string
   /** Whether this computer can be kept awake. When not, the toggle is hidden and nothing starts. */
   supported: boolean
+  /** What the toggle calls this computer: a Mac, or a PC on Windows (#461). */
+  computer: KeepAwakeComputer
   /** Starts the process that keeps it awake. */
   start: AwakeStarter
   /** Called after every change, with what the window should draw. */
@@ -70,6 +76,7 @@ export class KeepAwakeService {
   view(): KeepAwakeView {
     return {
       supported: this.options.supported,
+      computer: this.options.computer,
       on: this.process !== null,
       problem: this.problem
     }
@@ -106,7 +113,8 @@ export class KeepAwakeService {
     } catch (error) {
       if (this.quitting) return
       const reason = errorMessage(error)
-      this.problem = `Could not keep this Mac awake: ${reason}`
+      const computer = KEEP_AWAKE_COMPUTER_NAMES[this.options.computer]
+      this.problem = `Could not keep this ${computer} awake: ${reason}`
       await this.saveAndEmit(false)
       return
     }

@@ -485,7 +485,10 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({ on: z.boolean() }),
       handle: ({ on }) => {
         if (!keepAwake.view().supported) {
-          throw new IpcFailure('not-available', 'Keeping the computer awake needs macOS.')
+          throw new IpcFailure(
+            'not-available',
+            'Keeping the computer awake needs macOS or Windows.'
+          )
         }
         return keepAwake.set(on)
       }
