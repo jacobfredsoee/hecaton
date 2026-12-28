@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFakeScenario, type FakeRule } from '../test/helpers/fakes'
-import { createRepoWithOrigin, git, tempFolder } from '../test/helpers/git'
+import { createRepoWithOrigin, git, tempFolder, useGitHubOrigin } from '../test/helpers/git'
 import {
   firstTeam,
   merges,
@@ -99,9 +99,7 @@ function setup(appIssueBody = '') {
     const { origin } = createRepoWithOrigin(source)
     const work = join(project, name)
     git(base.path, 'clone', '--quiet', origin, work)
-    const url = `https://github.com/fredsoe-io/${name}.git`
-    git(work, 'remote', 'set-url', 'origin', url)
-    git(work, 'config', `url.${origin}.insteadOf`, url)
+    useGitHubOrigin(work, origin, `https://github.com/fredsoe-io/${name}.git`)
   }
   const shown = pullRequest('hecaton/3-mirror-figure', SHA2)
   const libIssues = (open: boolean) => ({
