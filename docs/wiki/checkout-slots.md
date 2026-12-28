@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
 summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and the trial merge.
-updated: 2026-12-21
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -23,7 +23,8 @@ though it runs in no slot.
 - `src/main/checkouts/slots.ts`: `SlotManager`, one per project, with
   `acquire`, `prepare`, `release` and `free`; the types `Slot` and
   `SlotKind`; the errors `SlotLimitError`, `DivergedBranchError` and
-  `DirtyCheckoutError`. Every change goes through one queue per project, and
+  `DirtyCheckoutError`; and `excludeFile`, the pure function that finds the
+  repo's exclude file. Every change goes through one queue per project, and
   the registry is `slots/<project-id>.json` ([[data-on-disk]]).
 - `src/main/checkouts/branch.ts`: `issueBranch`, the branch name
   `hecaton/<number>-<slug>`, from a slug of the title of at most 40
@@ -48,7 +49,11 @@ takes it from the project's settings ([[project-settings]]).
 
 - **Worktree slot:** `<repo>/.claude/worktrees/hecaton-<n>`, with the lowest
   `n` that is free. The app adds `.claude/worktrees/` to the repo's
-  `.git/info/exclude`, which is local and changes nothing in the repo.
+  `.git/info/exclude`, which is local and changes nothing in the repo. It
+  finds that file in the git dir that `git rev-parse --git-common-dir`
+  prints: a path relative to the repo, such as `.git`, which `excludeFile`
+  joins onto the repo's path, or a full path, taken as it is. On Windows git
+  prints a full one with a drive, such as `C:/code/app/.git` ([[full-paths]]).
 - **Main slot:** the repo's own checkout. Only with
   `firstPairUsesMainCheckout` on, and only while no other active team in that
   repo uses it; otherwise the team gets a worktree.
@@ -154,6 +159,13 @@ line, with "The trial merge could not be done:" and why.
   the app never picks a side silently. Decided by Jacob. Ruled out: branching
   anew from the default branch, and refusing to start over a kept branch, the
   rule before.
+- 2026-12-28 (#460): `excludeFile` is an exported pure function, given the
+  platform, so a `C:/...` git dir is tested without a Windows repo. On a Mac
+  such a path is relative, so a test through `SlotManager` with a fake git
+  would write into the test's working folder. Ruled out: that test; and
+  `git rev-parse --path-format=absolute --git-common-dir`, which would leave
+  nothing to check, since the issue asked for the platform check with both
+  forms tested.
 
 ## Gotchas
 
@@ -185,4 +197,7 @@ line, with "The trial merge could not be done:" and why.
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-28 (#562): the Windows case of the `excludeFile` test in
+  `src/main/checkouts/slots.test.ts` builds its expected path with the host's
+  `join` too. It shows which folder is picked, but not how Windows joins the
+  path.

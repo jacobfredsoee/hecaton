@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -156,7 +156,9 @@ another model. Each command's rule is `Bash(<program> *)`
 The Read rule is there because the messages folder is in the app's data
 folder, outside the base folder, where reading stops on a prompt in
 `manual` mode ([[claude-code-permissions]]). With it, an agent reads an
-answer's message file ([[typing-into-sessions]]) with no prompt.
+answer's message file ([[typing-into-sessions]]) with no prompt. The folder
+in a Read rule is written in POSIX form: as it is on macOS, and on Windows
+with the drive as its first folder, `/c/Users/...` ([[full-paths]]).
 
 **The skills that ship with the app (#202, decision 40).** A session with a
 role, a team's agent or an agent from the bar with a role, starts with

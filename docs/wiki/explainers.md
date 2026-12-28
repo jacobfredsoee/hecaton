@@ -1,7 +1,7 @@
 ---
 title: Explainers
 summary: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -103,13 +103,15 @@ model and effort (no `--model`, no `--effort`), with no skills and a brief
 that is only its naming part (#532, [[chat-name-command]]), named
 `hecaton-<project>[-<repo>]-<number>-explain` ([[session-names]]), and with
 two allow rules: the chat-name command's, and `Read(//<team folder>/**)`
-(`folderReadRule`). The Read rule covers the status file, the output files
-and the messages, which are all in the app's data folder, outside the base
-folder ([[sessions]]). The first prompt
-is fixed app text with only the issue's key and the two paths filled in,
-never a title or a description, as one item of the argument array.
+(`folderReadRule`, with the folder in POSIX form on Windows,
+[[full-paths]]). The Read rule covers the status file, the output files and
+the messages, which are all in the app's data folder, outside the base
+folder ([[sessions]]). The first prompt is fixed app text with only the
+issue's key and the two paths filled in, never a title or a description, as
+one item of the argument array.
 `explainPrompt` refuses anything that is not an issue key, and a path that
-is not absolute:
+is not a full path of the system, one with a drive on Windows
+([[full-paths]]), or that holds a control character:
 
 ```
 Explain where the team on issue <owner>/<repo>#<n> stands, and what holds it up. Read the team's status and its whole timeline in <team folder>/status.json, and the recent terminal output of each of its agents in the files in <team folder>/output. Read issue <owner>/<repo>#<n> on GitHub with its comments, and its pull request if it has one. Then tell me in a few lines where the team stands, what it waits on and why, and what I could do, with the exact words to send where that helps. Then wait for my questions. The app writes the output files again each time I press Explain, so read them again when I ask again. Only read and explain. Do not type into any session, and do not stop, restart or remove one. Do not change anything on GitHub, and do not change any files.
