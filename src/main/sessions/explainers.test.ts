@@ -77,6 +77,24 @@ describe('explainPrompt (#305)', () => {
     }
   })
 
+  // #460: on Windows a full path starts with a drive.
+  it("takes the team's files by a full path of the system", () => {
+    const windows = {
+      status: 'C:\\Users\\me\\AppData\\Roaming\\Hecaton\\teams\\app\\pair-7\\status.json',
+      output: 'C:\\Users\\me\\AppData\\Roaming\\Hecaton\\teams\\app\\pair-7\\output'
+    }
+    expect(explainPrompt('o/app#1', windows, 'win32')).toContain(
+      `Read the team's status and its whole timeline in ${windows.status}, and the recent terminal output of each of its agents in the files in ${windows.output}.`
+    )
+    expect(() => explainPrompt('o/app#1', windows, 'darwin')).toThrow('Not an absolute path')
+    expect(() =>
+      explainPrompt('o/app#1', { ...windows, output: 'teams\\app\\pair-7\\output' }, 'win32')
+    ).toThrow('Not an absolute path')
+    expect(() =>
+      explainPrompt('o/app#1', { ...windows, output: 'C:\\teams\n\\output' }, 'win32')
+    ).toThrow('Not an absolute path')
+  })
+
   it('never starts with a dash, so claude cannot read it as an option', () => {
     expect(explainPrompt('o/app#12', FILES).startsWith('-')).toBe(false)
   })

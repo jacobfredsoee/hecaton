@@ -12,7 +12,13 @@ import {
   type RepoWithOrigin
 } from '../../../test/helpers/git'
 import type { Repo } from '../../shared/projects'
-import { DirtyCheckoutError, DivergedBranchError, SlotLimitError, SlotManager } from './slots'
+import {
+  DirtyCheckoutError,
+  DivergedBranchError,
+  excludeFile,
+  SlotLimitError,
+  SlotManager
+} from './slots'
 
 let base: { path: string; cleanup(): void }
 let origin: RepoWithOrigin
@@ -627,5 +633,23 @@ describe('SlotManager', () => {
         )
       })
     })
+  })
+})
+
+// #460: `git rev-parse --git-common-dir` prints a full path, which on Windows
+// starts with a drive such as C:/, or a path relative to the repo.
+describe('excludeFile', () => {
+  it('takes a full git dir as it is, and a relative one under the repo, on Windows', () => {
+    expect(excludeFile('C:\\code\\app', 'C:/code/app/.git', 'win32')).toBe(
+      join('C:/code/app/.git', 'info', 'exclude')
+    )
+    expect(excludeFile('C:\\code\\app', '.git', 'win32')).toBe(
+      join('C:\\code\\app', '.git', 'info', 'exclude')
+    )
+  })
+
+  it('takes a full git dir as it is, and a relative one under the repo, on macOS', () => {
+    expect(excludeFile('/code/app', '/code/app/.git', 'darwin')).toBe('/code/app/.git/info/exclude')
+    expect(excludeFile('/code/app', '.git', 'darwin')).toBe('/code/app/.git/info/exclude')
   })
 })
