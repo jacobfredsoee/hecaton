@@ -9,8 +9,7 @@ export function environmentProblems(
 ): string[] {
   const problems: string[] = []
   for (const tool of tools) {
-    if (tool.path === null)
-      problems.push(tool.error ?? `${tool.name} is not installed or not on the PATH.`)
+    if (tool.path === null) problems.push(tool.error)
     else if (tool.version === null)
       problems.push(`${tool.name} does not work: ${tool.error ?? 'no version'}`)
   }
