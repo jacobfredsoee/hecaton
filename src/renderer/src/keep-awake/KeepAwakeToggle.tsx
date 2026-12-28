@@ -10,9 +10,9 @@ import { useKeepAwake } from './useKeepAwake'
 
 /**
  * Keep awake (#114): a toggle at the right end of the agent bar that keeps the
- * Mac from going to sleep while it is idle. For the whole app, so it works with
- * or without a project. It shows whether caffeinate really runs, and is hidden
- * where the computer cannot be kept awake.
+ * computer from going to sleep while it is idle. For the whole app, so it works
+ * with or without a project. It shows whether the computer really is kept
+ * awake, and is hidden where it cannot be.
  */
 export function KeepAwakeToggle(): JSX.Element | null {
   const { view, busy, set } = useKeepAwake()

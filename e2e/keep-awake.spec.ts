@@ -229,7 +229,7 @@ test('is hidden where the computer cannot be kept awake', async () => {
       )
       .toEqual({
         ok: true,
-        value: { supported: false, on: false, problem: null }
+        value: { supported: false, computer: 'mac', on: false, problem: null }
       })
     await expect(keepAwakeToggle(page)).toHaveCount(0)
     expect(scenario.caffeinates()).toEqual([])

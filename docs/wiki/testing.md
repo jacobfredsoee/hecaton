@@ -1,7 +1,7 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
-updated: 2026-12-27
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -115,7 +115,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   in the run's environment reaches every command of the code under test,
   such as `SlotManager`'s `git fetch` in `src/main/checkouts/slots.test.ts`.
   A fix in `test/helpers/` alone does not reach those calls: a variable that
-  must not reach them is dropped in the global setup (#508).
+  must not reach them is dropped in the global setup (#508). `which` in
+  `src/main/platform/tools.ts` looks on that `PATH` too, so
+  `vi.stubEnv('PATH', '')` makes a program not found, as the macOS test of
+  `keepAwakeStarter` does with `caffeinate` ([[keep-awake]]), and
+  `vi.unstubAllEnvs()` in `afterEach` puts it back.
 - **Test data names no private host (#549).** An origin that is not on
   GitHub is `git.example.com`, with the org `example` and no port, as in
   `discovery.test.ts` and `remote.test.ts` in `src/main/projects/`. A public
@@ -186,6 +190,15 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   `test/helpers/git.test.ts` does, since the run had none. If a checkout
   says `fatal: this operation must be run in a work tree`, its config has
   `core.bare = true`, and `git config core.bare false` puts it right.
+- **`electron` in a unit test is not Electron.** Vitest runs in Node, where
+  `import { … } from 'electron'` loads the npm package, whose only export is
+  the path to the Electron program. So the import loads, but a named import
+  such as `powerSaveBlocker` has nothing behind it. A module that uses an
+  Electron API takes it as an argument that defaults to Electron's, as
+  `keepAwakeStarter` takes a `PowerSaveBlocker` ([[keep-awake]]), or is
+  handed an interface, as `NeedsService` is handed a `Notifier`
+  ([[notifications]]), and its test passes a fake. A type import from
+  `electron` is fine, as in `src/main/appearance/menu.test.ts`.
 - **A test that fails in your checks may not be yours.** `main` can be red,
   and a Mac under load or one that slept fails tests your change does not
   touch. See [[failing-checks]] before you change code or bisect.
