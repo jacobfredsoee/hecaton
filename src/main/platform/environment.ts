@@ -1,10 +1,11 @@
 // The environment commands run with. An app started from the Dock does not get
 // the PATH of your shell, so tools installed with Homebrew or mise would not be
 // found. At startup the app asks your login shell for its environment once, and
-// every command runs with it.
+// every command runs with it. Windows has no login shell: there the app's own
+// environment is used, with one path variable named PATH.
 
 import { homedir, userInfo } from 'node:os'
-import { basename, delimiter, join } from 'node:path'
+import { basename, join, posix, win32 } from 'node:path'
 import { CommandError, runWithEnvironment } from './exec'
 import { errorMessage } from '../../shared/errors'
 
@@ -32,8 +33,22 @@ export interface ResolveOptions {
 const DEFAULT_TIMEOUT_MS = 10_000
 const MARKER = '__HECATON_ENV_7f3a__'
 
-/** The folders put in front of PATH when the login shell cannot be asked. */
-export function fallbackFolders(homeDir: string): string[] {
+/**
+ * The folders put in front of PATH when the login shell cannot be asked, and
+ * on Windows: where Claude Code's native installer, GitHub CLI and Git for
+ * Windows put their programs.
+ */
+export function fallbackFolders(
+  homeDir: string,
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  if (platform === 'win32') {
+    return [
+      win32.join(homeDir, '.local', 'bin'),
+      'C:\\Program Files\\GitHub CLI',
+      'C:\\Program Files\\Git\\cmd'
+    ]
+  }
   return ['/opt/homebrew/bin', '/usr/local/bin', join(homeDir, '.local', 'bin')]
 }
 
@@ -51,15 +66,13 @@ export async function resolveLoginEnvironment(
   const homeDir = options.homeDir ?? homedir()
 
   const fallback = (reason: string): ResolvedEnvironment => ({
-    env: withFallbackPath(baseEnv, homeDir),
+    env: withFallbackPath(baseEnv, homeDir, platform),
     source: 'fallback',
     shell,
     reason
   })
 
-  if (platform === 'win32') {
-    return { env: { ...baseEnv }, source: 'fallback', shell, reason: 'Windows has no login shell' }
-  }
+  if (platform === 'win32') return fallback('Windows has no login shell')
 
   const nodeExecutable = options.nodeExecutable ?? process.execPath
   if (/['\\]/.test(nodeExecutable)) {
@@ -118,11 +131,54 @@ export function parseMarkedEnvironment(output: string): NodeJS.ProcessEnv | unde
   return typeof env['PATH'] === 'string' ? env : undefined
 }
 
-/** The base environment with the fallback folders in front of PATH, without repeats. */
-export function withFallbackPath(baseEnv: NodeJS.ProcessEnv, homeDir: string): NodeJS.ProcessEnv {
-  const existing = (baseEnv['PATH'] ?? '').split(delimiter).filter(Boolean)
-  const folders = [...fallbackFolders(homeDir), ...existing]
-  return { ...baseEnv, PATH: [...new Set(folders)].join(delimiter) }
+/**
+ * The base environment with the fallback folders in front of PATH, without
+ * repeats. On Windows every spelling of the path variable, such as `Path`,
+ * becomes the one `PATH`, with the folders of each.
+ */
+export function withFallbackPath(
+  baseEnv: NodeJS.ProcessEnv,
+  homeDir: string,
+  platform: NodeJS.Platform = process.platform
+): NodeJS.ProcessEnv {
+  const folders = [...fallbackFolders(homeDir, platform), ...pathFolders(baseEnv, platform)]
+  const env = { ...baseEnv }
+  if (platform === 'win32') {
+    for (const name of spellings(env, 'PATH')) delete env[name]
+  }
+  return { ...env, PATH: [...new Set(folders)].join(pathDelimiter(platform)) }
+}
+
+/**
+ * The folders on the path variable of `env`, in order. On Windows, where
+ * variable names ignore letter case, every spelling of it counts, in the order
+ * `env` holds them.
+ */
+export function pathFolders(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  const names = platform === 'win32' ? spellings(env, 'PATH') : ['PATH']
+  return names.flatMap((name) => (env[name] ?? '').split(pathDelimiter(platform))).filter(Boolean)
+}
+
+/** The value of the variable `name` in `env`, in any letter case on Windows. */
+export function environmentVariable(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  platform: NodeJS.Platform = process.platform
+): string | undefined {
+  return platform === 'win32' ? env[spellings(env, name)[0] ?? name] : env[name]
+}
+
+/** The names in `env` that are `name` in some letter case. */
+function spellings(env: NodeJS.ProcessEnv, name: string): string[] {
+  const upper = name.toUpperCase()
+  return Object.keys(env).filter((key) => key.toUpperCase() === upper)
+}
+
+function pathDelimiter(platform: NodeJS.Platform): string {
+  return platform === 'win32' ? win32.delimiter : posix.delimiter
 }
 
 function defaultShell(baseEnv: NodeJS.ProcessEnv): string {
