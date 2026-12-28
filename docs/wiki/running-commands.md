@@ -1,7 +1,7 @@
 ---
 title: Running commands
 summary: How `run` fails with a `CommandError`, its five kinds, the one wording of a command that is missing or could not start, and `firstLine` for a message.
-updated: 2026-12-17
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -20,6 +20,11 @@ Every command the main process runs goes through `src/main/platform/exec.ts`
 
 A caller reads `kind` to decide what to do, and `message` is the words you may
 see in the window, a log or a notification.
+
+Which program a command runs, and the environment it runs with, is on
+[[finding-programs]]: the app looks a program up on the path itself, on
+macOS by its name and on Windows by its name with each `PATHEXT` extension,
+taking only a `.exe` or `.com`.
 
 ## Where the code is
 

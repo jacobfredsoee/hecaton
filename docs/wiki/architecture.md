@@ -1,7 +1,7 @@
 ---
 title: Architecture
 summary: The main process and the window, the modules of the main process, how the window follows a view the main process keeps, the code they and the agent commands share, and the rules between them.
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -161,8 +161,10 @@ typed contract.
 - **Only `platform` spawns a process.** ESLint enforces it. Commands go
   through `run` in `src/main/platform/exec.ts`, which gives them empty
   standard input, terminals through `pty.ts`
-  and `caffeinate` through `keep-awake.ts`, all with the environment of your
-  login shell, which an app started from the Dock would not have otherwise.
+  and `caffeinate` through `keep-awake.ts`, all with the command environment:
+  on macOS that of your login shell, which an app started from the Dock would
+  not have otherwise, and on Windows, which has none, the app's own with one
+  `PATH` and the Windows tool folders in front ([[finding-programs]]).
 - **One failure type for a command.** `run` rejects with a `CommandError`
   whose `kind` says how it failed, and a command that is missing or could not
   start is worded in one place, with `firstLine` for the output in a message

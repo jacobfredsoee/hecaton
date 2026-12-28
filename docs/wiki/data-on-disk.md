@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -165,7 +165,7 @@ issue carries any more.
   in the other uses of `access`, which are not copies: the brief check in
   `src/main/sessions/agents.ts` wants the error thrown, `roles/skills.ts`
   uses it inside a try, and `platform/tools.ts` checks `X_OK`, that a file
-  can be run.
+  can be run, off Windows ([[finding-programs]]).
 - 2026-12-17 (#362): the data files have one reader and one writer in
   `src/main/platform/files.ts`, where they had six adapters, a second copy
   of the reader in `ProjectStore.load` and five write queues, so "a file

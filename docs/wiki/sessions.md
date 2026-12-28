@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -194,6 +194,14 @@ a session. A setting your shell profile adds, such as
 `CLAUDE_CODE_USE_BEDROCK`, still reaches the sessions of an app started from
 the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
 [[claude-code-models-and-effort]]).
+
+Apart from the markers, it is the command environment
+([[finding-programs]]): your login shell's on macOS, and on Windows, which has
+none, the app's own, with one `PATH` and the folders of Claude Code's native
+installer, GitHub CLI and Git for Windows in front. `claude` is looked up on
+that `PATH`. On Windows that is `claude.exe`: an npm `claude.cmd` cannot start
+without a shell, so the environment check says how to install Claude Code
+with the native installer instead.
 
 ## Decisions
 
