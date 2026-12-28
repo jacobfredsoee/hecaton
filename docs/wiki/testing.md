@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
 updated: 2026-12-28
 ---
 
@@ -10,8 +10,9 @@ updated: 2026-12-28
   parsing, the gates, the reconciler's decisions, filling in briefs and
   reading the event log.
 - **Integration tests** run the real `GhCliForge`, `ClaudeBackgroundRunner`
-  and checkout code against fake `claude` and `gh` programs on the `PATH`
-  and temporary git repositories.
+  and checkout code against fake `claude` and `gh` programs, first on the
+  `PATH` or on Windows named as test programs, and temporary git
+  repositories.
 - **End-to-end tests** launch the real app with Playwright and the same
   fakes: see [[end-to-end-tests]].
 
@@ -67,6 +68,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   librarian runs them only before a push that merges `main`. The rule is in
   [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks), and who runs them, with
   each role's part, on [[worker]].
+- **On a Windows PC (#463)** the fake `claude` and `gh` are started as
+  Node with their script, named in `HECATON_E2E_PROGRAMS`, since Windows
+  finds no script on the `PATH`. Tests about macOS or POSIX, such as the
+  login shell, `caffeinate`, `/bin/sh`, links and `chmod`, skip there with
+  their reason. Which ones, and how a new test runs there:
+  [[checks-on-windows]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
   files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),

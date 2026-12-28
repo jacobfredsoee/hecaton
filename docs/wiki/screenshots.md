@@ -8,9 +8,9 @@ updated: 2026-12-28
 
 Two kinds of picture show the window, and both are made the way the
 [[end-to-end-tests]] run the app: the built app, launched with `launchApp`,
-with `HECATON_E2E=1`, a data folder of its own and the fakes first on the
-`PATH`, so the window is never shown. Neither is ever made from your own
-Hecaton or its data folder.
+with `HECATON_E2E=1`, so the window is never shown, a data folder of its
+own, and the fakes in place of the real `claude` and `gh`. Neither is ever
+made from your own Hecaton or its data folder.
 
 - **The README's picture** (#554), `docs/images/window.png`, shown after the
   first paragraph of `README.md`: a project with its issues, a led team at
