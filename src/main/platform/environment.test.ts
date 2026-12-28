@@ -97,9 +97,23 @@ describe('resolveLoginEnvironment', () => {
     })
   })
 
-  it('does not ask a shell on Windows', async () => {
-    const resolved = await resolveLoginEnvironment({ platform: 'win32', baseEnv: BASE_ENV })
-    expect(resolved).toMatchObject({ source: 'fallback', env: BASE_ENV })
+  it('does not ask a shell on Windows, and puts the Windows tool folders in front of PATH', async () => {
+    const resolved = await resolveLoginEnvironment({
+      platform: 'win32',
+      baseEnv: { Path: 'C:\\Windows\\system32;C:\\Windows', TEMP: 'C:\\Temp' },
+      homeDir: 'C:\\Users\\someone'
+    })
+    expect(resolved).toMatchObject({ source: 'fallback', reason: 'Windows has no login shell' })
+    expect(resolved.env).toEqual({
+      TEMP: 'C:\\Temp',
+      PATH: [
+        'C:\\Users\\someone\\.local\\bin',
+        'C:\\Program Files\\GitHub CLI',
+        'C:\\Program Files\\Git\\cmd',
+        'C:\\Windows\\system32',
+        'C:\\Windows'
+      ].join(';')
+    })
   })
 
   it('refuses an executable path it cannot quote', async () => {
@@ -145,6 +159,24 @@ describe('withFallbackPath', () => {
     expect(env['PATH']).toBe(
       ['/opt/homebrew/bin', '/usr/local/bin', `${HOME}/.local/bin`, '/usr/bin'].join(delimiter)
     )
+  })
+
+  it('makes one PATH on Windows from every spelling of it, losing no folder', () => {
+    const env = withFallbackPath(
+      { Path: 'C:\\Windows;C:\\Program Files\\Git\\cmd', PATH: 'C:\\Tools', TEMP: 'C:\\Temp' },
+      'C:\\Users\\someone',
+      'win32'
+    )
+    expect(env).toEqual({
+      TEMP: 'C:\\Temp',
+      PATH: [
+        'C:\\Users\\someone\\.local\\bin',
+        'C:\\Program Files\\GitHub CLI',
+        'C:\\Program Files\\Git\\cmd',
+        'C:\\Windows',
+        'C:\\Tools'
+      ].join(';')
+    })
   })
 })
 

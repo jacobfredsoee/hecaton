@@ -1,7 +1,7 @@
 ---
 title: Security
 summary: What keeps the window, the commands and your working copies safe: no port, a locked window, a strict content policy, links in the system browser, the one shell command line, text from GitHub drawn as text, a project role's drawing read as data, no tokens on disk, and the edit guard that keeps a team's agents in their checkout.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -99,6 +99,10 @@ once, with `-l -i -c` and a command built only from the app's own executable
 path, to read the shell's environment ([[architecture]]). The path goes in
 single quotes, so a path that holds `'` or `\` is not used: the app falls
 back to its own environment with the usual tool folders in front of `PATH`.
+Windows has no login shell, so there the app always falls back. With no
+shell the app cannot start a Windows `.cmd` or `.bat`, such as npm's `claude.cmd`, and it
+does not reach one through `cmd.exe`: it finds only a `.exe` or `.com`
+([[finding-programs]]).
 
 **Text from GitHub.** Titles, labels, names and bodies are drawn as React
 text, never put into the page as an HTML string. An issue's description

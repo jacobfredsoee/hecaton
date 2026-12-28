@@ -3,7 +3,7 @@
 import { spawn as spawnNodePty } from 'node-pty'
 import { commandEnvironment } from './environment'
 import { CommandError, mergeEnvironment } from './exec'
-import { which } from './tools'
+import { isPathCommand, which } from './tools'
 
 export interface PtyOptions {
   command: string
@@ -43,7 +43,7 @@ export const spawnPty: PtySpawner = async (options) => {
     COLORTERM: 'truecolor',
     ...options.env
   })
-  const file = options.command.includes('/') ? options.command : await which(options.command, env)
+  const file = isPathCommand(options.command) ? options.command : await which(options.command, env)
   if (!file) {
     throw CommandError.notFound(options.command, options.args)
   }

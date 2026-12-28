@@ -135,6 +135,23 @@ describe('folderReadRule (#209)', () => {
   it('takes only an absolute folder', () => {
     expect(() => folderReadRule('teams/memini/pair-1/messages')).toThrow('Not an absolute folder')
   })
+
+  // #460: Claude Code's rules write a Windows path in POSIX form, C:\Users\alice as /c/Users/alice.
+  it('writes a Windows folder in POSIX form, and the same rule as before on macOS', () => {
+    expect(folderReadRule('C:\\Users\\you\\x', 'win32')).toBe('Read(//c/Users/you/x/**)')
+    expect(
+      folderReadRule(
+        'C:\\Users\\me\\AppData\\Roaming\\Hecaton\\teams\\memini\\pair-1\\messages',
+        'win32'
+      )
+    ).toBe('Read(//c/Users/me/AppData/Roaming/Hecaton/teams/memini/pair-1/messages/**)')
+    expect(folderReadRule('/Users/me/x', 'darwin')).toBe('Read(//Users/me/x/**)')
+  })
+
+  it('takes only an absolute folder of the system', () => {
+    expect(() => folderReadRule('teams\\memini', 'win32')).toThrow('Not an absolute folder')
+    expect(() => folderReadRule('C:\\Users\\you\\x', 'darwin')).toThrow('Not an absolute folder')
+  })
 })
 
 describe('teamStatusCommandLine and teamStatusAllowRule (#210)', () => {

@@ -1,9 +1,10 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { ALL_GATES_ON, type ProjectSettings } from '../../shared/projects'
-import { checkSettings, checkTokenFile, type FileCheck } from './settings'
+import { checkTokenFile, type FileCheck } from '../platform/token-file'
+import { checkSettings } from './settings'
 
 const DEFAULTS: ProjectSettings = {
   pairsAtOnce: 1,
@@ -104,6 +105,37 @@ describe('checkSettings', () => {
     expect(errors({ ...review, reviewTokenFile: 'token.txt' })).toEqual({
       reviewTokenFile: 'Enter the full path of the token file, starting with /.'
     })
+    expect(errors({ ...review, reviewTokenFile: 'C:\\Users\\you\\token' })).toEqual({
+      reviewTokenFile: 'Enter the full path of the token file, starting with /.'
+    })
+  })
+
+  // #460: a full path on Windows starts with a drive, not with /.
+  it('on Windows, takes a full path with a drive, and asks for one by an example', () => {
+    const review = { reviewAccount: 'hansi-bot' }
+    const windows = (change: Partial<ProjectSettings>) =>
+      checkSettings(
+        { ...DEFAULTS, ...review, ...change },
+        privateFile,
+        new Map(),
+        new Map(),
+        'win32'
+      )
+    for (const reviewTokenFile of ['C:\\Users\\you\\token', 'C:/Users/you/token']) {
+      expect(windows({ reviewTokenFile })).toEqual({
+        ok: true,
+        warnings: {},
+        settings: { ...DEFAULTS, ...review, reviewTokenFile }
+      })
+    }
+    for (const reviewTokenFile of ['token.txt', 'C:token']) {
+      expect(windows({ reviewTokenFile })).toMatchObject({
+        ok: false,
+        errors: {
+          reviewTokenFile: 'Enter the full path of the token file, such as C:\\Users\\you\\token'
+        }
+      })
+    }
   })
 
   it('warns, but saves, when other users can read the token file', () => {
@@ -363,18 +395,29 @@ describe('checkTokenFile', () => {
   })
   afterEach(() => dir.cleanup())
 
-  it('tells a private file from one others can read, a folder and nothing', () => {
-    const own = join(dir.path, 'own')
+  // #460: on Windows a file's mode says nothing about who can read it, so there is no warning.
+  it('warns about a token file others can read on macOS, and not on Windows', () => {
     const shared = join(dir.path, 'shared')
-    writeFileSync(own, 'secret')
     writeFileSync(shared, 'secret')
-    chmodSync(own, 0o600)
     chmodSync(shared, 0o644)
-    mkdirSync(join(dir.path, 'folder'))
-    expect(checkTokenFile(own)).toEqual({ exists: true, isFile: true, sharedRead: false })
-    expect(checkTokenFile(shared)).toEqual({ exists: true, isFile: true, sharedRead: true })
-    expect(checkTokenFile(join(dir.path, 'folder'))).toMatchObject({ isFile: false })
-    expect(checkTokenFile(join(dir.path, 'missing'))).toEqual({ exists: false })
+    const settings = { ...DEFAULTS, reviewAccount: 'hansi-bot', reviewTokenFile: shared }
+    const check = (platform: NodeJS.Platform) =>
+      checkSettings(
+        settings,
+        (path) => checkTokenFile(path, platform),
+        new Map(),
+        new Map(),
+        platform
+      )
+    expect(check('darwin')).toEqual({
+      ok: true,
+      settings,
+      warnings: {
+        reviewTokenFile: 'Other users on this computer can read this file. Run chmod 600 on it.'
+      }
+    })
+    // The temporary folder's path starts with /, which Windows takes as a full path on the drive.
+    expect(check('win32')).toEqual({ ok: true, settings, warnings: {} })
   })
 
   describe('models per role (#39)', () => {

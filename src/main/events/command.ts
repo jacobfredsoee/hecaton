@@ -7,6 +7,7 @@
 // a team's agents in their checkout (#300).
 
 import { dirname, join } from 'node:path'
+import { posixPath } from '../platform/full-paths'
 
 export type ReportRuntime =
   /** Development: plain `node` runs the built script. */
@@ -124,11 +125,16 @@ export function requestAllowRule(runtime: ReportRuntime): string {
  * The tool rule that lets a team's agent read the files in a folder without
  * a permission prompt (#209): its messages folder, which is outside the
  * folders it works in. `//` starts an absolute path in a rule (see
- * docs/wiki/claude-code-permissions.md).
+ * docs/wiki/claude-code-permissions.md), which a rule writes in POSIX form:
+ * on Windows `C:\Users\you` as `/c/Users/you` (#460).
  */
-export function folderReadRule(folder: string): string {
-  if (!folder.startsWith('/')) throw new Error(`Not an absolute folder: ${folder}`)
-  return `Read(/${folder}/**)`
+export function folderReadRule(
+  folder: string,
+  platform: NodeJS.Platform = process.platform
+): string {
+  const path = posixPath(folder, platform)
+  if (path === null) throw new Error(`Not an absolute folder: ${folder}`)
+  return `Read(/${path}/**)`
 }
 
 /**
