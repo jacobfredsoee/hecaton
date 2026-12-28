@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { appProtocolIn, shippedSkill } from '../../../test/helpers/skills'
+import { expectMode } from '../../../test/helpers/modes'
 import { EMBLEMS } from '../../shared/emblems'
 import { reportCommandLine, requestCommandLine, teamStatusCommandLine } from '../events/command'
 import {
@@ -2243,7 +2244,7 @@ describe('writeBrief', () => {
     const path = join(dir.path, 'briefs', 'memini', 'pair-1-worker-1.md')
     await writeBrief(path, 'The brief.')
     expect(readFileSync(path, 'utf8')).toBe('The brief.\n')
-    expect(statSync(path).mode & 0o777).toBe(0o600)
+    expectMode(path, 0o600)
   })
 })
 

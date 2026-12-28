@@ -47,7 +47,8 @@ export interface LaunchOptions {
 }
 
 /**
- * The environment the app runs in: the fakes first on the PATH and the fake
+ * The environment the app runs in: the fakes first on the PATH, on Windows
+ * named as the programs to start (`fakeProgramsEnv`, #463), and the fake
  * login shell, never your real ones.
  */
 function appEnvironment(
@@ -75,8 +76,9 @@ function appEnvironment(
  */
 export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? mkdtempSync(join(tmpdir(), 'hecaton-e2e-'))
-  // The fakes always come first on the PATH, so no e2e run can reach the real
-  // `gh` or `claude`, even one that never asked for a fake.
+  // The fakes always come first on the PATH, and on Windows are named as the
+  // programs to start, so no e2e run can reach the real `gh` or `claude`, even
+  // one that never asked for a fake.
   const scenario = options.scenario ?? createFakeScenario()
   // What this launch made is removed once its app has closed, also when the
   // test failed: Playwright closes an app a test left open. A data folder or

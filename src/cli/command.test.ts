@@ -1,7 +1,8 @@
-import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../test/helpers/git'
+import { expectMode } from '../../test/helpers/modes'
 import { appendLine, folderExists, parseOrExit, readFlags } from './command'
 
 const USAGE = 'Usage: hecaton-try <word>'
@@ -110,7 +111,7 @@ describe('appendLine', () => {
     const log = join(base.path, 'pair-1.jsonl')
     expect(appendLine(log, 'first\n', 'hecaton-try')).toBe(0)
     expect(readFileSync(log, 'utf8')).toBe('first\n')
-    expect(statSync(log).mode & 0o777).toBe(0o600)
+    expectMode(log, 0o600)
     expect(stderr).toBe('')
   })
 
@@ -121,15 +122,19 @@ describe('appendLine', () => {
     expect(readFileSync(log, 'utf8')).toBe('first\nsecond\n')
   })
 
-  it('returns null and says so with the command name when the log cannot be written', () => {
-    const log = join(base.path, 'pair-1.jsonl')
-    writeFileSync(log, 'first\n')
-    chmodSync(log, 0o400)
-    expect(appendLine(log, 'second\n', 'hecaton-try')).toBeNull()
-    expect(stderr.startsWith(`hecaton-try: could not write to ${log}: `)).toBe(true)
-    expect(stderr).toContain('EACCES')
-    expect(readFileSync(log, 'utf8')).toBe('first\n')
-  })
+  // chmod makes a file read-only by its POSIX permission bits, which Windows does not have.
+  it.skipIf(process.platform === 'win32')(
+    'returns null and says so with the command name when the log cannot be written',
+    () => {
+      const log = join(base.path, 'pair-1.jsonl')
+      writeFileSync(log, 'first\n')
+      chmodSync(log, 0o400)
+      expect(appendLine(log, 'second\n', 'hecaton-try')).toBeNull()
+      expect(stderr.startsWith(`hecaton-try: could not write to ${log}: `)).toBe(true)
+      expect(stderr).toContain('EACCES')
+      expect(readFileSync(log, 'utf8')).toBe('first\n')
+    }
+  )
 })
 
 describe('readFlags', () => {

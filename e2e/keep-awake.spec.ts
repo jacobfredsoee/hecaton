@@ -15,6 +15,9 @@ import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pai
 
 const AVAILABLE = { HECATON_E2E_KEEP_AWAKE: '1' }
 
+// caffeinate is macOS's, and Windows does not run the fake one from the PATH (#463).
+test.skip(process.platform === 'win32', 'caffeinate is macOS only')
+
 // `window.hecaton`, as a type only: evaluate callbacks run inside the window.
 interface HecatonWindow {
   hecaton: { request(name: string): Promise<unknown> }

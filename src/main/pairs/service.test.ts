@@ -18,6 +18,7 @@ import { FakeForge } from '../../../test/helpers/fake-forge'
 import { ForgeError } from '../forge/forge'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/projects'
 import { SlotManager } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
@@ -3596,13 +3597,13 @@ describe('PairService: requests (#208)', () => {
     await service.start('p', 'o/app#3')
     const folder = paths.teamDir('p', 'pair-1')
     expect(statSync(folder).isDirectory()).toBe(true)
-    expect(statSync(folder).mode & 0o777).toBe(0o700)
-    expect(statSync(join(paths.root, 'teams', 'p')).mode & 0o777).toBe(0o700)
+    expectMode(folder, 0o700)
+    expectMode(join(paths.root, 'teams', 'p'), 0o700)
     await service.stop('p', 'pair-1')
     expect(existsSync(folder)).toBe(true)
     // A team that clarifies its issue (#206) has one too.
     await service.clarify('p', 'o/app#1')
-    expect(statSync(paths.teamDir('p', 'pair-2')).mode & 0o777).toBe(0o700)
+    expectMode(paths.teamDir('p', 'pair-2'), 0o700)
   })
 
   it('starts the planner at the before step: one more agent of the team, with its brief, and says so', async () => {
@@ -3880,7 +3881,7 @@ describe('PairService: requests (#208)', () => {
 
     it('names the messages folder in the brief of each agent, and lets it read the files there', async () => {
       await service.start('p', 'o/app#3')
-      expect(statSync(messages()).mode & 0o777).toBe(0o700)
+      expectMode(messages(), 0o700)
       expect(readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')).toContain(
         `Your messages folder is \`${messages()}\`.`
       )
@@ -3918,7 +3919,7 @@ describe('PairService: requests (#208)', () => {
           TEXT
         ].join('\n')
       )
-      expect(statSync(file).mode & 0o777).toBe(0o600)
+      expectMode(file, 0o600)
 
       // The line goes in the next run, from the log, as every hand-off.
       await service.reconcile('p')

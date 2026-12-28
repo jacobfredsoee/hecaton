@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, symlinkSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
-import { createFakeScenario, FAKES_BIN } from '../test/helpers/fakes'
+import { createFakeScenario, fakeProgramsEnv, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
 import { addProject, agentsPane, newChat, stopAgent, terminalText, typeLine } from './pair-setup'
@@ -125,6 +125,10 @@ test('stops asking when you decline to trust the folder', async () => {
 })
 
 test('says exactly which tool is missing and that gh is not signed in', async () => {
+  // On Windows the fakes are named in HECATON_E2E_PROGRAMS, not found on the
+  // PATH, and Windows runs no linked script (#463). tools.test.ts checks the
+  // lookup there.
+  test.skip(process.platform === 'win32', 'Finds the fake gh on a POSIX PATH')
   const base = tempFolder('hecaton-tools-')
   const bin = tempFolder('hecaton-bin-')
   const scenario = createFakeScenario({
@@ -156,6 +160,41 @@ test('says exactly which tool is missing and that gh is not signed in', async ()
   } finally {
     base.cleanup()
     bin.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test('starts claude and gh as a test names them, with neither on the PATH, as on Windows (#463)', async () => {
+  const base = tempFolder('hecaton-programs-')
+  const scenario = createFakeScenario()
+  try {
+    // Only the system's folders on the PATH, with git: the fakes are reached
+    // through HECATON_E2E_PROGRAMS alone.
+    const env = {
+      ...scenario.env,
+      ...fakeProgramsEnv(),
+      PATH: ['/usr/bin', '/bin'].join(delimiter)
+    }
+    const { app, page } = await launchApp({ scenario: { ...scenario, env } })
+    await addProject(app, page, base.path, { fullSuite: true })
+
+    // The environment check asked each for its version.
+    const versionsAsked = (): string[] => [
+      ...new Set(
+        scenario
+          .calls()
+          .filter((call) => call.args[0] === '--version')
+          .map((call) => call.program)
+      )
+    ]
+    await expect.poll(() => versionsAsked().sort()).toEqual(['claude', 'gh'])
+    // A chat starts with `claude --bg`, and its terminal runs `claude attach <id>`.
+    await newChat(page)
+    await expect(terminalText(page)).toContainText('Attached to hecaton-')
+    expect(scenario.sessions()).toMatchObject([{ cwd: base.path }])
+    await app.close()
+  } finally {
+    base.cleanup()
     scenario.cleanup()
   }
 })

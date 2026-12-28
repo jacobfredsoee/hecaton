@@ -1,7 +1,12 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createFakeScenario, FAKES_BIN, type FakeScenario } from '../../../test/helpers/fakes'
+import {
+  createFakeScenario,
+  fakeProgramsEnv,
+  FAKES_BIN,
+  type FakeScenario
+} from '../../../test/helpers/fakes'
 import { tempFolder } from '../../../test/helpers/git'
 import { findProgram, isPathCommand, parseVersion, programNames, versions, which } from './tools'
 
@@ -13,6 +18,13 @@ afterEach(() => {
   folder?.cleanup()
   while (windowsFolders.length) windowsFolders.pop()?.cleanup()
 })
+
+/**
+ * The tests that use `binFolder` skip on Windows: they check the macOS and
+ * Linux lookup, with scripts that start with `#!/bin/sh` and have execute
+ * permission. The tests with `'win32'` check the Windows rules.
+ */
+const onWindows = process.platform === 'win32'
 
 /** A folder with small scripts, and an environment whose PATH is the fakes, it and node only. */
 function binFolder(scripts: Record<string, string>): NodeJS.ProcessEnv {
@@ -44,13 +56,13 @@ function windowsPath(...folderFiles: string[][]): { folders: string[]; path: str
 }
 
 describe('which', () => {
-  it('finds the first executable on the PATH', async () => {
+  it.skipIf(onWindows)('finds the first executable on the PATH', async () => {
     const env = binFolder({ git: 'exit 0' })
     expect(await which('gh', env)).toBe(join(FAKES_BIN, 'gh'))
     expect(await which('git', env)).toBe(join(folder?.path ?? '', 'git'))
   })
 
-  it.each(['no-such-tool', 'not-executable', '', '../bin/gh', '/usr/bin/env'])(
+  it.skipIf(onWindows).each(['no-such-tool', 'not-executable', '', '../bin/gh', '/usr/bin/env'])(
     'returns null for %j',
     async (name) => {
       expect(await which(name, binFolder({}))).toBeNull()
@@ -149,27 +161,30 @@ describe('isPathCommand', () => {
 })
 
 describe('versions', () => {
-  it('reports where claude, gh and git are and which version each is', async () => {
-    scenario = createFakeScenario({
-      claude: [{ args: ['--version'], stdout: '2.1.332 (Claude Code)\n' }],
-      gh: [
-        {
-          args: ['--version'],
-          stdout:
-            'gh version 2.83.0 (2026-11-01)\nhttps://github.com/cli/cli/releases/tag/v2.83.0\n'
-        }
-      ]
-    })
-    const env = binFolder({ git: 'echo "git version 2.50.1 (Apple Git-155)"' })
+  it.skipIf(onWindows)(
+    'reports where claude, gh and git are and which version each is',
+    async () => {
+      scenario = createFakeScenario({
+        claude: [{ args: ['--version'], stdout: '2.1.332 (Claude Code)\n' }],
+        gh: [
+          {
+            args: ['--version'],
+            stdout:
+              'gh version 2.83.0 (2026-11-01)\nhttps://github.com/cli/cli/releases/tag/v2.83.0\n'
+          }
+        ]
+      })
+      const env = binFolder({ git: 'echo "git version 2.50.1 (Apple Git-155)"' })
 
-    expect(await versions(env)).toEqual([
-      { name: 'claude', path: join(FAKES_BIN, 'claude'), version: '2.1.332' },
-      { name: 'gh', path: join(FAKES_BIN, 'gh'), version: '2.83.0' },
-      { name: 'git', path: join(folder?.path ?? '', 'git'), version: '2.50.1' }
-    ])
-  })
+      expect(await versions(env)).toEqual([
+        { name: 'claude', path: join(FAKES_BIN, 'claude'), version: '2.1.332' },
+        { name: 'gh', path: join(FAKES_BIN, 'gh'), version: '2.83.0' },
+        { name: 'git', path: join(folder?.path ?? '', 'git'), version: '2.50.1' }
+      ])
+    }
+  )
 
-  it('says what is missing or broken', async () => {
+  it.skipIf(onWindows)('says what is missing or broken', async () => {
     scenario = createFakeScenario({
       claude: [{ args: ['--version'], stderr: 'not logged in', exitCode: 1 }],
       gh: [{ args: ['--version'], stdout: 'something else' }]
@@ -187,6 +202,25 @@ describe('versions', () => {
       version: null,
       error: 'git is not installed or not on the PATH.'
     })
+  })
+
+  it('asks a program a test names for its version, without looking it up (#463)', async () => {
+    scenario = createFakeScenario()
+    const [claude, gh, git] = await versions({ ...scenario.env, ...fakeProgramsEnv(), PATH: '' })
+
+    expect(claude).toEqual({ name: 'claude', path: process.execPath, version: '2.1.332' })
+    expect(gh).toEqual({ name: 'gh', path: process.execPath, version: '2.83.0' })
+    expect(git).toMatchObject({ path: null, error: 'git is not installed or not on the PATH.' })
+    // Asked side by side, so in either order.
+    expect(
+      scenario
+        .calls()
+        .map((call) => [call.program, ...call.args])
+        .sort()
+    ).toEqual([
+      ['claude', '--version'],
+      ['gh', '--version']
+    ])
   })
 
   it('says how to install a tool found on Windows only as a .cmd or .bat', async () => {

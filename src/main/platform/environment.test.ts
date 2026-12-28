@@ -33,8 +33,15 @@ function tempDir(): string {
 const HOME = '/Users/someone'
 const BASE_ENV = { PATH: '/usr/bin:/bin', HOME, LANG: 'en_US.UTF-8' }
 
+/**
+ * Windows has no login shell, and the fake one is a shell script linked under
+ * the shell's name, so the tests of the macOS login shell and its fallback
+ * folders skip there.
+ */
+const onWindows = process.platform === 'win32'
+
 describe('resolveLoginEnvironment', () => {
-  it.each(['zsh', 'bash', 'fish'] as const)(
+  it.skipIf(onWindows).each(['zsh', 'bash', 'fish'] as const)(
     'reads the environment of a %s login shell',
     async (name) => {
       const argsFile = join(tempDir(), 'args')
@@ -54,7 +61,7 @@ describe('resolveLoginEnvironment', () => {
     }
   )
 
-  it.each([
+  it.skipIf(onWindows).each([
     ['fails', 'exit', /exited with code 3/],
     ['prints no environment', 'silent', /printed no environment/],
     ['hangs', 'hang', /timed out/]
@@ -75,17 +82,20 @@ describe('resolveLoginEnvironment', () => {
     )
   })
 
-  it('keeps the environment a shell printed before it exited non-zero', async () => {
-    const resolved = await resolveLoginEnvironment({
-      shell: fakeShell('zsh'),
-      baseEnv: { ...BASE_ENV, FAKE_SHELL_MODE: 'fail-after' },
-      homeDir: tmpdir()
-    })
-    expect(resolved.source).toBe('login-shell')
-    expect(resolved.env['FAKE_SHELL_NAME']).toBe('zsh')
-  })
+  it.skipIf(onWindows)(
+    'keeps the environment a shell printed before it exited non-zero',
+    async () => {
+      const resolved = await resolveLoginEnvironment({
+        shell: fakeShell('zsh'),
+        baseEnv: { ...BASE_ENV, FAKE_SHELL_MODE: 'fail-after' },
+        homeDir: tmpdir()
+      })
+      expect(resolved.source).toBe('login-shell')
+      expect(resolved.env['FAKE_SHELL_NAME']).toBe('zsh')
+    }
+  )
 
-  it('falls back when the shell does not exist', async () => {
+  it.skipIf(onWindows)('falls back when the shell does not exist', async () => {
     const resolved = await resolveLoginEnvironment({
       shell: '/no/such/shell',
       baseEnv: BASE_ENV,
@@ -116,7 +126,7 @@ describe('resolveLoginEnvironment', () => {
     })
   })
 
-  it('refuses an executable path it cannot quote', async () => {
+  it.skipIf(onWindows)('refuses an executable path it cannot quote', async () => {
     const resolved = await resolveLoginEnvironment({
       shell: fakeShell('bash'),
       baseEnv: BASE_ENV,
@@ -154,7 +164,7 @@ describe('parseMarkedEnvironment', () => {
 })
 
 describe('withFallbackPath', () => {
-  it('puts the usual folders first without repeating any', () => {
+  it.skipIf(onWindows)('puts the usual folders first without repeating any', () => {
     const env = withFallbackPath({ PATH: '/usr/local/bin:/usr/bin', HOME }, HOME)
     expect(env['PATH']).toBe(
       ['/opt/homebrew/bin', '/usr/local/bin', `${HOME}/.local/bin`, '/usr/bin'].join(delimiter)
@@ -181,7 +191,7 @@ describe('withFallbackPath', () => {
 })
 
 describe('commandEnvironment', () => {
-  it('is what every command runs with once resolved at startup', async () => {
+  it.skipIf(onWindows)('is what every command runs with once resolved at startup', async () => {
     await startResolvingEnvironment({
       shell: fakeShell('fish'),
       baseEnv: BASE_ENV,

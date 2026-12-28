@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import {
   chatBrief,
   ChatNameWatcher,
@@ -99,7 +100,7 @@ describe('ChatNameWatcher (#144)', () => {
     await watcher.start()
     try {
       expect(existsSync(folder)).toBe(true)
-      expect(statSync(folder).mode & 0o777).toBe(0o700)
+      expectMode(folder, 0o700)
       expect(onNames).toHaveBeenCalledWith(new Map())
     } finally {
       watcher.stop()
