@@ -1,3 +1,4 @@
+import { posix, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   editOf,
@@ -54,11 +55,54 @@ const FOLDERS: GuardFolders = {
 const decide = (path: string, folders: GuardFolders = FOLDERS, cwd = '/code/app') =>
   guardDecision({ path, cwd }, folders, realPath)
 
-const refused = (path: string) => ({
+const refused = (path: string, checkout = CHECKOUT) => ({
   allowed: false,
   path,
-  reason: `Hecaton keeps this team's agents in their checkout. ${path} is outside ${CHECKOUT}. Edit only inside ${CHECKOUT}, or ask a question if the change belongs elsewhere.`
+  reason: `Hecaton keeps this team's agents in their checkout. ${path} is outside ${checkout}. Edit only inside ${checkout}, or ask a question if the change belongs elsewhere.`
 })
+
+/**
+ * The same on Windows (#563): the guard is given `win32`, the path functions
+ * Node has there. Windows finds a path written in any case and gives back
+ * its real one, so the folders and links are looked up in lower case.
+ */
+const WINDOWS_CHECKOUT = 'C:\\code\\app\\.claude\\worktrees\\hecaton-1'
+const WINDOWS_LINKS: Readonly<Record<string, string>> = {
+  // A junction inside the checkout to a folder outside it.
+  [`${WINDOWS_CHECKOUT}\\shared`]: 'C:\\code\\app\\shared'
+}
+const WINDOWS_EXISTS = [
+  'C:\\code',
+  'C:\\code\\app',
+  'C:\\code\\app\\src',
+  'C:\\code\\app\\shared',
+  'C:\\code\\app\\.claude',
+  'C:\\code\\app\\.claude\\worktrees',
+  WINDOWS_CHECKOUT,
+  `${WINDOWS_CHECKOUT}\\src`,
+  'C:\\code\\app\\.claude\\worktrees\\hecaton-2',
+  'C:\\Users',
+  'C:\\Users\\you',
+  'C:\\Users\\you\\.claude',
+  'C:\\Users\\you\\AppData',
+  'C:\\Users\\you\\AppData\\Local',
+  'C:\\Users\\you\\AppData\\Local\\Temp'
+]
+const windowsReal = new Map([
+  ...WINDOWS_EXISTS.map((path) => [path.toLowerCase(), path] as const),
+  ...Object.entries(WINDOWS_LINKS).map(([from, to]) => [from.toLowerCase(), to] as const)
+])
+const windowsRealPath: RealPath = (path) => windowsReal.get(path.toLowerCase()) ?? null
+
+const WINDOWS_FOLDERS: GuardFolders = {
+  checkout: WINDOWS_CHECKOUT,
+  temp: ['C:\\Users\\you\\AppData\\Local\\Temp', '/tmp'],
+  claude: 'C:\\Users\\you\\.claude'
+}
+
+const decideOnWindows = (path: string, cwd = 'C:\\code\\app') =>
+  guardDecision({ path, cwd }, WINDOWS_FOLDERS, windowsRealPath, win32)
+const refusedOnWindows = (path: string) => refused(path, WINDOWS_CHECKOUT)
 
 describe('guardDecision (#300)', () => {
   it('allows an edit inside the checkout, a new file and a new folder too', () => {
@@ -127,12 +171,83 @@ describe('guardDecision (#300)', () => {
   })
 })
 
+describe('guardDecision on Windows (#563)', () => {
+  it('allows an edit inside the checkout, written with \\ or / and in any case', () => {
+    expect(decideOnWindows(`${WINDOWS_CHECKOUT}\\src\\main.ts`)).toEqual({ allowed: true })
+    expect(decideOnWindows('C:/code/app/.claude/worktrees/hecaton-1/src/main.ts')).toEqual({
+      allowed: true
+    })
+    expect(decideOnWindows('c:\\CODE\\app\\.claude\\worktrees\\hecaton-1\\a.ts')).toEqual({
+      allowed: true
+    })
+    expect(decideOnWindows(`${WINDOWS_CHECKOUT}\\new\\folder\\file.ts`)).toEqual({
+      allowed: true
+    })
+    expect(decideOnWindows(`${WINDOWS_CHECKOUT}\\src\\..\\README.md`)).toEqual({ allowed: true })
+  })
+
+  it('refuses an edit outside the checkout, on its drive or another, and names it resolved', () => {
+    expect(decideOnWindows('C:\\code\\app\\src\\main.ts')).toEqual(
+      refusedOnWindows('C:\\code\\app\\src\\main.ts')
+    )
+    expect(decideOnWindows('C:/code/app/src/main.ts')).toEqual(
+      refusedOnWindows('C:\\code\\app\\src\\main.ts')
+    )
+    expect(decideOnWindows('C:\\code\\app\\.claude\\worktrees\\hecaton-10\\a.ts')).toEqual(
+      refusedOnWindows('C:\\code\\app\\.claude\\worktrees\\hecaton-10\\a.ts')
+    )
+    expect(decideOnWindows('D:\\code\\app\\.claude\\worktrees\\hecaton-1\\a.ts')).toEqual(
+      refusedOnWindows('D:\\code\\app\\.claude\\worktrees\\hecaton-1\\a.ts')
+    )
+  })
+
+  it('refuses a path that leaves the checkout with .. or through a junction', () => {
+    expect(decideOnWindows(`${WINDOWS_CHECKOUT}\\..\\hecaton-2\\a.ts`)).toEqual(
+      refusedOnWindows('C:\\code\\app\\.claude\\worktrees\\hecaton-2\\a.ts')
+    )
+    expect(decideOnWindows(`${WINDOWS_CHECKOUT}\\shared\\..\\notes.md`)).toEqual(
+      refusedOnWindows('C:\\code\\app\\notes.md')
+    )
+  })
+
+  it('reads a relative path from the session folder', () => {
+    expect(decideOnWindows('src\\main.ts', WINDOWS_CHECKOUT)).toEqual({ allowed: true })
+    expect(decideOnWindows('..\\hecaton-2\\a.ts', WINDOWS_CHECKOUT)).toEqual(
+      refusedOnWindows('C:\\code\\app\\.claude\\worktrees\\hecaton-2\\a.ts')
+    )
+  })
+
+  it("allows the temp folder and Claude Code's own folder", () => {
+    expect(decideOnWindows('C:\\Users\\you\\AppData\\Local\\Temp\\hecaton\\notes.md')).toEqual({
+      allowed: true
+    })
+    expect(decideOnWindows('C:\\Users\\you\\.claude\\projects\\app\\memory\\MEMORY.md')).toEqual({
+      allowed: true
+    })
+    expect(decideOnWindows('C:\\Users\\you\\.claude-other\\a.md')).toEqual(
+      refusedOnWindows('C:\\Users\\you\\.claude-other\\a.md')
+    )
+  })
+})
+
 describe('resolvedPath (#300)', () => {
   it('resolves links and .. part by part from the root, and the rest as written once a part does not exist', () => {
     expect(resolvedPath('/tmp/a/../b', '/', realPath)).toBe('/private/tmp/b')
     expect(resolvedPath('/nowhere/x/../y', '/', realPath)).toBe('/nowhere/y')
     expect(resolvedPath('/', '/', realPath)).toBe('/')
     expect(resolvedPath('./src//main.ts', CHECKOUT, realPath)).toBe(`${CHECKOUT}/src/main.ts`)
+  })
+
+  it('reads a Windows path from its drive, with either separator (#563)', () => {
+    const resolved = (path: string) => resolvedPath(path, 'C:\\code', windowsRealPath, win32)
+    expect(resolved('c:/code/app/src/../README.md')).toBe('C:\\code\\app\\README.md')
+    expect(resolved('C:\\nowhere\\x\\..\\y')).toBe('C:\\nowhere\\y')
+    expect(resolved('app\\src')).toBe('C:\\code\\app\\src')
+    expect(resolved('C:\\')).toBe('C:\\')
+  })
+
+  it('keeps a \\ in a name on macOS and Linux, where it is no separator (#563)', () => {
+    expect(resolvedPath('/nowhere/a\\b', '/', realPath, posix)).toBe('/nowhere/a\\b')
   })
 })
 

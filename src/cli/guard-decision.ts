@@ -3,7 +3,7 @@
 // function it is given, so every rule is unit tested. Messages say what to
 // do, because an agent reads them.
 
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import nodePath, { isAbsolute, type PlatformPath } from 'node:path'
 
 /** The real path of a file or folder that exists, with its links resolved, or null when there is none. */
 export type RealPath = (path: string) => string | null
@@ -52,29 +52,45 @@ export function editOf(input: unknown): Edit | { error: string } {
  * the root, each part that exists replaced by its real path, so a `..` after
  * a link leaves the folder the link points to. From the first part that does
  * not exist, the rest is read as written. A relative path is read from `cwd`.
+ * `paths` are the system's path functions, `node:path`: on Windows the root
+ * is the drive, such as `C:\`, and a part ends at `\` or `/` (#563). A test
+ * passes `win32` or `posix`.
  */
-export function resolvedPath(path: string, cwd: string, realPath: RealPath): string {
-  const parts = (isAbsolute(path) ? path : `${cwd}/${path}`).split('/')
-  let resolved = '/'
+export function resolvedPath(
+  path: string,
+  cwd: string,
+  realPath: RealPath,
+  paths: PlatformPath = nodePath
+): string {
+  const full = paths.isAbsolute(path) ? path : `${cwd}${paths.sep}${path}`
+  const root = paths.parse(full).root
+  // Windows takes / as well as its own \; on macOS and Linux both are /.
+  const parts = full
+    .slice(root.length)
+    .split(paths.sep)
+    .flatMap((part) => part.split('/'))
+  let resolved = root
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index] ?? ''
     if (part === '' || part === '.') continue
     if (part === '..') {
-      resolved = dirname(resolved)
+      resolved = paths.dirname(resolved)
       continue
     }
-    const next = join(resolved, part)
+    const next = paths.join(resolved, part)
     const real = realPath(next)
-    if (real === null) return resolve(next, ...parts.slice(index + 1))
+    if (real === null) return paths.resolve(next, ...parts.slice(index + 1))
     resolved = real
   }
   return resolved
 }
 
 /** Whether `path` is `folder` or inside it. Both are resolved. */
-function isInside(path: string, folder: string): boolean {
-  const rest = relative(folder, path)
-  return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
+function isInside(path: string, folder: string, paths: PlatformPath): boolean {
+  const rest = paths.relative(folder, path)
+  return (
+    rest === '' || (rest !== '..' && !rest.startsWith(`..${paths.sep}`) && !paths.isAbsolute(rest))
+  )
 }
 
 /**
@@ -87,15 +103,16 @@ function isInside(path: string, folder: string): boolean {
 export function guardDecision(
   edit: Edit,
   folders: GuardFolders,
-  realPath: RealPath
+  realPath: RealPath,
+  paths: PlatformPath = nodePath
 ): GuardDecision {
-  const path = resolvedPath(edit.path, edit.cwd, realPath)
+  const path = resolvedPath(edit.path, edit.cwd, realPath, paths)
   const allowed = [
     ...(folders.checkout === null ? [] : [folders.checkout]),
     ...folders.temp,
     folders.claude
   ]
-  if (allowed.some((folder) => isInside(path, resolvedPath(folder, '/', realPath)))) {
+  if (allowed.some((folder) => isInside(path, resolvedPath(folder, '/', realPath, paths), paths))) {
     return { allowed: true }
   }
   return { allowed: false, path, reason: refusal(path, folders.checkout) }

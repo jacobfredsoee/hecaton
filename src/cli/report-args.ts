@@ -1,6 +1,7 @@
 // Parsing and checking the report command's arguments. Pure, so every rule is
 // unit tested. Messages say what to fix, because an agent reads them.
 
+import nodePath, { type PlatformPath } from 'node:path'
 import {
   AGENT_EVENT_TYPES,
   MAX_LINE_TEXT,
@@ -42,9 +43,14 @@ export interface AgentIdentity {
   token: string
 }
 
-/** Checks the four flags every agent command takes. */
+/**
+ * Checks the four flags every agent command takes. `paths` are the system's
+ * path functions, `node:path`; a test passes `win32` or `posix` to check the
+ * rule of another system (#563).
+ */
 export function checkIdentity(
-  values: ReadonlyMap<string, string>
+  values: ReadonlyMap<string, string>,
+  paths: PlatformPath = nodePath
 ): AgentIdentity | { error: string } {
   for (const flag of ['log', 'agent', 'role', 'token'] as const) {
     if (!values.get(flag)) return { error: `--${flag} is required.` }
@@ -53,7 +59,7 @@ export function checkIdentity(
   const agent = values.get('agent') ?? ''
   const role = values.get('role') ?? ''
   const token = values.get('token') ?? ''
-  if (!log.startsWith('/')) return { error: `--log must be an absolute path, not "${log}".` }
+  if (!paths.isAbsolute(log)) return { error: `--log must be an absolute path, not "${log}".` }
   if (!NAME.test(agent))
     return { error: `--agent must be lower-case letters, digits and dashes, not "${agent}".` }
   if (!NAME.test(role))

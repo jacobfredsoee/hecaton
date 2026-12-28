@@ -1,6 +1,7 @@
+import { posix, win32, type PlatformPath } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parsed, parseError } from '../../test/helpers/cli'
-import { parseReportArgs } from './report-args'
+import { checkIdentity, parseReportArgs } from './report-args'
 
 const ID = [
   '--log',
@@ -209,5 +210,46 @@ describe('parseReportArgs: the command line itself', () => {
 
   it('takes the type anywhere among the flags', () => {
     expect(ok([...ID, 'checks']).line.type).toBe('checks')
+  })
+})
+
+describe('checkIdentity: a full --log on each system (#563)', () => {
+  // The report and request commands both read their four flags with it.
+  const WINDOWS_LOG = 'C:\\Users\\you\\AppData\\Roaming\\Hecaton\\events\\app\\pair-1.jsonl'
+  const identity = (log: string, paths: PlatformPath) =>
+    checkIdentity(
+      new Map([
+        ['log', log],
+        ['agent', 'worker-1'],
+        ['role', 'worker'],
+        ['token', 'a1b2c3d4e5f6a7b8']
+      ]),
+      paths
+    )
+
+  it('takes a log that starts with a drive on Windows, with either separator', () => {
+    for (const log of [WINDOWS_LOG, 'C:/Users/you/pair-1.jsonl', 'd:\\data\\pair-1.jsonl']) {
+      expect(identity(log, win32)).toEqual({
+        log,
+        agent: 'worker-1',
+        role: 'worker',
+        token: 'a1b2c3d4e5f6a7b8'
+      })
+    }
+  })
+
+  it("refuses a relative log on Windows, also one from a drive's current folder", () => {
+    for (const log of ['pair-1.jsonl', 'C:pair-1.jsonl', '.\\pair-1.jsonl']) {
+      expect(parseError(identity(log, win32))).toBe(`--log must be an absolute path, not "${log}".`)
+    }
+  })
+
+  it('takes a log from / and refuses any other on macOS and Linux, as before', () => {
+    expect(parsed(identity('/data/events/app/pair-1.jsonl', posix)).log).toBe(
+      '/data/events/app/pair-1.jsonl'
+    )
+    for (const log of ['pair-1.jsonl', WINDOWS_LOG]) {
+      expect(parseError(identity(log, posix))).toBe(`--log must be an absolute path, not "${log}".`)
+    }
   })
 })
