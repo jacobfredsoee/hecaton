@@ -159,6 +159,7 @@ function setup(
     keepAwake: new KeepAwakeService({
       file: join(dataDir, 'keep-awake.json'),
       supported: options.keepAwakeSupported ?? true,
+      computer: 'mac',
       // Stands in for caffeinate: it runs until it is stopped.
       start: async () => {
         awake.started += 1
@@ -329,7 +330,7 @@ describe('appearance requests (#163)', () => {
 describe('keep awake requests', () => {
   it('starts off, and turns on and off', async () => {
     const { request, awake } = setup()
-    const off = { supported: true, on: false, problem: null }
+    const off = { supported: true, computer: 'mac', on: false, problem: null }
     expect(await request('keepAwake.get')).toEqual({ ok: true, value: off })
     expect(await request('keepAwake.set', { on: true })).toEqual({
       ok: true,
@@ -344,7 +345,7 @@ describe('keep awake requests', () => {
     const { request, awake } = setup({ keepAwakeSupported: false })
     expect(await request('keepAwake.get')).toEqual({
       ok: true,
-      value: { supported: false, on: false, problem: null }
+      value: { supported: false, computer: 'mac', on: false, problem: null }
     })
     expect(await request('keepAwake.set', { on: true })).toMatchObject({
       ok: false,

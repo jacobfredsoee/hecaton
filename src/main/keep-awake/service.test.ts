@@ -62,6 +62,7 @@ function setup(options: Partial<KeepAwakeOptions> & { file?: string } = {}) {
   const service = new KeepAwakeService({
     file,
     supported: true,
+    computer: 'mac',
     start: async () => {
       if (control.fail) throw control.fail
       const process = new FakeAwake(1000 + started.length)
@@ -96,7 +97,12 @@ describe('startsOnLaunch', () => {
 describe('KeepAwakeService', () => {
   it('is off by default: nothing starts and nothing is written', async () => {
     const { service, started, saved, views } = setup()
-    expect(await service.load()).toEqual({ supported: true, on: false, problem: null })
+    expect(await service.load()).toEqual({
+      supported: true,
+      computer: 'mac',
+      on: false,
+      problem: null
+    })
     expect(started).toEqual([])
     expect(saved()).toBe('no file')
     expect(views).toEqual([])
@@ -106,22 +112,32 @@ describe('KeepAwakeService', () => {
     const { service, file, started, running, saved, views } = setup()
     await service.load()
 
-    expect(await service.set(true)).toEqual({ supported: true, on: true, problem: null })
+    expect(await service.set(true)).toEqual({
+      supported: true,
+      computer: 'mac',
+      on: true,
+      problem: null
+    })
     expect(running()).toHaveLength(1)
     expect(saved()).toEqual({ version: 1, on: true })
     expectMode(file, 0o600)
-    expect(views.at(-1)).toEqual({ supported: true, on: true, problem: null })
+    expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: true, problem: null })
 
     // On again changes nothing: still one process.
     await service.set(true)
     expect(started).toHaveLength(1)
 
-    expect(await service.set(false)).toEqual({ supported: true, on: false, problem: null })
+    expect(await service.set(false)).toEqual({
+      supported: true,
+      computer: 'mac',
+      on: false,
+      problem: null
+    })
     expect(started[0]?.stopped).toBe(true)
     expect(running()).toEqual([])
     expect(saved()).toEqual({ version: 1, on: false })
     // Stopped here, so it did not "end by itself".
-    expect(views.at(-1)).toEqual({ supported: true, on: false, problem: null })
+    expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: false, problem: null })
   })
 
   it('runs the changes asked for in order, however fast they come', async () => {
@@ -146,7 +162,12 @@ describe('KeepAwakeService', () => {
     expect(first.started).toHaveLength(1)
 
     const second = setup({ file })
-    expect(await second.service.load()).toEqual({ supported: true, on: true, problem: null })
+    expect(await second.service.load()).toEqual({
+      supported: true,
+      computer: 'mac',
+      on: true,
+      problem: null
+    })
     expect(second.running()).toHaveLength(1)
     expect(second.views.at(-1)?.on).toBe(true)
   })
@@ -163,7 +184,12 @@ describe('KeepAwakeService', () => {
     const file = tempFile()
     writeFileSync(file, JSON.stringify(savedFile(true)))
     const { service, started, saved } = setup({ file, supported: false })
-    expect(await service.load()).toEqual({ supported: false, on: false, problem: null })
+    expect(await service.load()).toEqual({
+      supported: false,
+      computer: 'mac',
+      on: false,
+      problem: null
+    })
     await service.set(true)
     expect(started).toEqual([])
     expect(saved()).toEqual({ version: 1, on: true })
@@ -176,6 +202,7 @@ describe('KeepAwakeService', () => {
     started[0]?.end({ code: null, signal: 'SIGKILL' })
     expect(service.view()).toEqual({
       supported: true,
+      computer: 'mac',
       on: false,
       problem: 'Turned off: caffeinate was ended by SIGKILL.'
     })
@@ -183,7 +210,12 @@ describe('KeepAwakeService', () => {
     await expect.poll(saved).toEqual({ version: 1, on: false })
 
     // Turning it on again clears what went wrong.
-    expect(await service.set(true)).toEqual({ supported: true, on: true, problem: null })
+    expect(await service.set(true)).toEqual({
+      supported: true,
+      computer: 'mac',
+      on: true,
+      problem: null
+    })
   })
 
   it('is off when the process ends before it is listened to', async () => {
@@ -191,6 +223,7 @@ describe('KeepAwakeService', () => {
     control.endAtOnce = { code: 1, signal: null }
     expect(await service.set(true)).toEqual({
       supported: true,
+      computer: 'mac',
       on: false,
       problem: 'Turned off: caffeinate ended with code 1.'
     })
@@ -204,9 +237,21 @@ describe('KeepAwakeService', () => {
     control.fail = new CommandError('not-found', 'caffeinate', [], 'Command not found: caffeinate')
 
     const problem = 'Could not keep this Mac awake: Command not found: caffeinate'
-    expect(await service.load()).toEqual({ supported: true, on: false, problem })
-    expect(views.at(-1)).toEqual({ supported: true, on: false, problem })
+    expect(await service.load()).toEqual({ supported: true, computer: 'mac', on: false, problem })
+    expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: false, problem })
     expect(saved()).toEqual({ version: 1, on: false })
+  })
+
+  it('calls a PC a PC when it cannot start on Windows (#461)', async () => {
+    const { service, control } = setup({ computer: 'pc' })
+    control.fail = new Error('the blocker failed')
+
+    expect(await service.set(true)).toEqual({
+      supported: true,
+      computer: 'pc',
+      on: false,
+      problem: 'Could not keep this PC awake: the blocker failed'
+    })
   })
 
   it('stops a process that starts while the app quits', async () => {
@@ -230,11 +275,11 @@ describe('KeepAwakeService', () => {
 
     await expect(service.set(true)).rejects.toThrow()
     expect(running()).toHaveLength(1)
-    expect(views.at(-1)).toEqual({ supported: true, on: true, problem: null })
+    expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: true, problem: null })
 
     await expect(service.set(false)).rejects.toThrow()
     expect(running()).toEqual([])
-    expect(views.at(-1)).toEqual({ supported: true, on: false, problem: null })
+    expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: false, problem: null })
   })
 
   it('sets an unreadable file aside, says so, and starts off', async () => {

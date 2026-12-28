@@ -15,7 +15,9 @@ import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pai
 
 const AVAILABLE = { HECATON_E2E_KEEP_AWAKE: '1' }
 
-// caffeinate is macOS's, and Windows does not run the fake one from the PATH (#463).
+// These tests check caffeinate, the Mac's way, through the fake one on the
+// PATH (#463). A PC keeps awake with Electron's power save blocker (#461),
+// which src/main/platform/keep-awake.test.ts checks with 'win32'.
 test.skip(process.platform === 'win32', 'caffeinate is macOS only')
 
 // `window.hecaton`, as a type only: evaluate callbacks run inside the window.
@@ -232,7 +234,7 @@ test('is hidden where the computer cannot be kept awake', async () => {
       )
       .toEqual({
         ok: true,
-        value: { supported: false, on: false, problem: null }
+        value: { supported: false, computer: 'mac', on: false, problem: null }
       })
     await expect(keepAwakeToggle(page)).toHaveCount(0)
     expect(scenario.caffeinates()).toEqual([])

@@ -9,20 +9,30 @@ import {
 } from './keep-awake'
 
 describe('keepAwakeTooltip', () => {
+  const mac = { supported: true, computer: 'mac', problem: null } as const
+
   it('says whether it is on, and that closing the lid still sleeps', () => {
-    expect(keepAwakeTooltip({ supported: true, on: true, problem: null })).toBe(
+    expect(keepAwakeTooltip({ ...mac, on: true })).toBe(
       'Keep this Mac awake: on\nClosing the lid still puts it to sleep.'
     )
-    expect(keepAwakeTooltip({ supported: true, on: false, problem: null })).toBe(
+    expect(keepAwakeTooltip({ ...mac, on: false })).toBe(
       'Keep this Mac awake: off\nClosing the lid still puts it to sleep.'
     )
   })
 
   it('adds what went wrong', () => {
-    expect(
-      keepAwakeTooltip({ supported: true, on: false, problem: 'Turned off: caffeinate ended.' })
-    ).toBe(
+    expect(keepAwakeTooltip({ ...mac, on: false, problem: 'Turned off: caffeinate ended.' })).toBe(
       'Keep this Mac awake: off\nClosing the lid still puts it to sleep.\nTurned off: caffeinate ended.'
+    )
+  })
+
+  it('on Windows, calls it a PC, and says that closing the lid may still sleep (#461)', () => {
+    const pc = { ...mac, computer: 'pc' } as const
+    expect(keepAwakeTooltip({ ...pc, on: true })).toBe(
+      'Keep this PC awake: on\nClosing the lid may still put it to sleep.'
+    )
+    expect(keepAwakeTooltip({ ...pc, on: false, problem: 'Could not keep this PC awake: x' })).toBe(
+      'Keep this PC awake: off\nClosing the lid may still put it to sleep.\nCould not keep this PC awake: x'
     )
   })
 })

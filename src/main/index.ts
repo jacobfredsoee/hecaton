@@ -40,7 +40,7 @@ import { appMenuTemplate, appearanceItemId } from './appearance/menu'
 import type { Appearance } from '../shared/appearance'
 import { hasAppMenu } from './platform/app-menu'
 import { KeepAwakeService } from './keep-awake/service'
-import { caffeinateStarter, keepAwakeSupported } from './platform/keep-awake'
+import { keepAwakeComputer, keepAwakeStarter, keepAwakeSupported } from './platform/keep-awake'
 import { createHandlers } from './ipc/handlers'
 import {
   ensurePrivateDir,
@@ -603,17 +603,20 @@ void app.whenReady().then(async () => {
   await layout.load().catch((error: unknown) => console.error('Loading the layout failed:', error))
 
   // Keep awake (#114): on again if it was on when the app quit. Not waited
-  // for: the toggle turns on in the window once caffeinate runs.
+  // for: the toggle turns on in the window once caffeinate runs, or the power
+  // save blocker on Windows (#461).
   const keepAwake = new KeepAwakeService({
     file: paths.keepAwakeFile,
     supported: keepAwakeAvailable(),
-    start: caffeinateStarter(),
+    computer: keepAwakeComputer(),
+    start: keepAwakeStarter(),
     onChange: (view) => emitEvent('keepAwake.changed', view)
   })
   void keepAwake
     .load()
     .catch((error: unknown) => console.error('Loading keep awake failed:', error))
-  // A normal quit ends caffeinate too; `-w` ends it when the app is killed.
+  // A normal quit ends it too. When the app is killed, `-w` ends caffeinate,
+  // and a power save blocker ends with the app's process.
   app.on('will-quit', () => keepAwake.quit())
 
   const page = appPage()
@@ -742,9 +745,9 @@ function applyAppearance(choice: Appearance): void {
 }
 
 /**
- * Whether the keep-awake toggle is shown: on macOS. An end-to-end run can say
- * so itself with `HECATON_E2E_KEEP_AWAKE` (1 or 0), so CI on Linux turns it on
- * and off against the fake caffeinate (#114).
+ * Whether the keep-awake toggle is shown: on macOS and Windows (#461). An
+ * end-to-end run can say so itself with `HECATON_E2E_KEEP_AWAKE` (1 or 0), so
+ * CI on Linux turns it on and off against the fake caffeinate (#114).
  */
 function keepAwakeAvailable(): boolean {
   const forTest = launchedByTest() ? process.env['HECATON_E2E_KEEP_AWAKE'] : undefined

@@ -20,7 +20,7 @@
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
     "screenshot": "npm run build && playwright test -c playwright.screenshot.config.ts",
-    "package": "npm run build && electron-builder --mac -c.extraMetadata.version=$(node scripts/version.mjs)"
+    "package": "npm run build && node scripts/package.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
