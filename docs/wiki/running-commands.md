@@ -21,10 +21,11 @@ Every command the main process runs goes through `src/main/platform/exec.ts`
 A caller reads `kind` to decide what to do, and `message` is the words you may
 see in the window, a log or a notification.
 
-Which program a command runs, and the environment it runs with, is on
-[[finding-programs]]: the app looks a program up on the path itself, on
-macOS by its name and on Windows by its name with each `PATHEXT` extension,
-taking only a `.exe` or `.com`.
+`run` runs a command with the command environment and no shell, and
+passes its name as it is to `spawn`, so Node looks the program up on that
+environment's `PATH`. On Windows Node tries the name with `.com` and `.exe`
+only. The app's own lookup, `which`, is for terminals, `caffeinate` and the
+environment check. Both, and the environment, are on [[finding-programs]].
 
 ## Where the code is
 

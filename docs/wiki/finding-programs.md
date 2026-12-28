@@ -1,17 +1,18 @@
 ---
 title: Finding programs
-summary: The command environment every command runs with, how the app finds a program on the path on macOS and on Windows, and the environment check that says which tool it cannot find or run.
+summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, and the environment check that says which tool it cannot find or run.
 updated: 2026-12-28
 ---
 
 ## What it does
 
 Every command the app runs gets the command environment ([[glossary]]), and
-the app looks the program up on that environment's `PATH` itself, by its
-name, before it starts it ([[running-commands]]). On macOS and on Windows it
-looks the same way, folder by folder, with the rules of each system below.
-When a project is first selected, the environment check says which of
-`claude`, `gh` and `git` it cannot find or run.
+its program is found on that environment's `PATH`. A command run with `run`
+([[running-commands]]) is looked up by Node. A terminal's command,
+`caffeinate` and the tools of the environment check are looked up by the app
+itself, with `which`, and on Windows both take only a `.exe` or `.com`. When a project is first selected,
+the environment check says which of `claude`, `gh` and `git` it cannot find
+or run.
 
 ## Where the code is
 
@@ -24,8 +25,13 @@ When a project is first selected, the environment check says which of
   with its `FoundProgram`, `programNames`, `isPathCommand`, `DEFAULT_PATHEXT`
   and `RUNNABLE_ON_WINDOWS`; and `versions`, each tool with its version, with
   `INSTALL_HINTS`.
-- `src/main/platform/pty.ts`: `spawnPty`, which looks a terminal's command up
-  with `which` unless `isPathCommand` says it is a path.
+- `src/main/platform/exec.ts`: `run` and `runWithEnvironment`, which pass
+  the command as it is to `spawn`, with the command environment and no shell,
+  so Node looks it up.
+- The callers of `which`: `spawnPty` in `src/main/platform/pty.ts`, which
+  looks a terminal's command up unless `isPathCommand` says it is a path, and
+  `caffeinateStarter` in `src/main/platform/keep-awake.ts`. `versions` calls
+  `findProgram`, then runs each tool by its full path.
 - `src/main/sessions/checks.ts`: `environmentProblems`, the environment
   check's list of what is missing. `src/main/index.ts` runs it as
   `checkEnvironment`, with `versions` and `ghSignedIn` ([[forge]]), and
@@ -55,6 +61,26 @@ path variable `Path`, and a copy of `process.env` loses Node's lookup in any
 letter case. So `withFallbackPath` puts the folders of every spelling of the
 variable, in the order the environment holds them, into one `PATH`, and
 drops the other spellings. Code that reads `env['PATH']` finds it.
+
+**Who looks a program up.** Two lookups, on the same `PATH`:
+
+- **Node, for `run`.** `run` passes the bare name, such as `gh`, to `spawn`
+  with the command environment and `shell: false`, and Node searches that
+  environment's `PATH`. So `gh`, `git` and every `claude` run through `run`,
+  such as the start, the listing, `claude stop`, `claude rm` and
+  `gh auth status`, never go through `findProgram`. On Windows Node, through
+  libuv, tries a bare name with `.com` and `.exe` only and ignores
+  `PATHEXT`. On Windows Node also keeps only one variable of each name in any
+  letter case, so the one `PATH` above, with every folder in it, is the path
+  it searches.
+- **The app, with `which`.** node-pty would search the app's own `PATH`,
+  which lacks your tools, so `spawnPty` looks a terminal's command up first,
+  and `caffeinateStarter` looks up `caffeinate` the same way. `versions`, the
+  environment check, uses `findProgram`, then runs each tool by the path it
+  found.
+
+On Windows the two take the same files, a `.exe` or `.com`, so the
+environment check and `run` agree on what can run.
 
 **Finding a program.** `findProgram(name, env, platform)` goes through the
 folders on the path (`pathFolders`), skips one that is not absolute, and in
@@ -101,7 +127,8 @@ the top of the agents pane ([[agents-pane]]):
   `claude.exe`, `gh.exe` and `git.exe`, through `PATHEXT`, and takes only a
   `.exe` or `.com`. The app runs commands without a shell ([[security]]), and
   those are the files Windows' `CreateProcess` starts without one, which are
-  also the extensions libuv tries for a bare name. Node refuses to start a
+  also the extensions libuv tries for a bare name, so the environment check
+  takes what `run` would start. Node refuses to start a
   `.cmd` or `.bat` without a shell (`EINVAL`, since Node 18.20.2 and
   20.12.2), and Claude Code installed with npm is `claude.cmd`, so that
   counts as missing, with a reason you can act on. Ruled out: "anything but
