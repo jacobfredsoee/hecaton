@@ -1,7 +1,7 @@
 ---
 title: Sign-off
 summary: What the worker and the reviewer leave on an approved pull request for the librarian: which briefs get the Sign-off section and why, its exact format, what each of the two roles does with it, and what the app reads of it.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -174,6 +174,13 @@ step start ([[path]]).
   its own. So a rule of the worker or the reviewer that lists reports, such
   as the one about background tasks (#517, [[busy-hand-offs]]), does not
   name `signed-off`.
+- Whether an issue is "itself about the docs", so that its worker changes
+  them (#311 above), is the worker's and the reviewer's call. #462 named the
+  README's Windows section in its "What to build" and its "Done when", but
+  both took it for an issue about building, so the worker left the section
+  to the librarian, as in #303, whose librarian wrote the README's part.
+  Either way the section is in the pull request before the merge: the
+  reviewer lists what it needs under "Wiki errors".
 
 ## Known debt
 

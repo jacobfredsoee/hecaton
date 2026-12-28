@@ -1,5 +1,6 @@
-# Packaging: `npm run package` builds Hecaton.app for this Mac's own
-# architecture into dist/ (docs/wiki/stack-and-tooling.md). It is not signed yet.
+# Packaging: `npm run package` builds the app for the system it runs on into
+# dist/ (docs/wiki/stack-and-tooling.md): Hecaton.app for this Mac's own
+# architecture, or the installer on Windows. Neither is signed yet.
 appId: io.fredsoe.hecaton
 productName: Hecaton
 directories:
@@ -18,7 +19,8 @@ asarUnpack:
   # The shipped skills reach claude as a plugin folder (--plugin-dir), which
   # it reads as real files (docs/wiki/stack-and-tooling.md).
   - resources/skills/**
-  # node-pty's spawn-helper must be a real executable.
+  # node-pty's spawn-helper, and its conpty binaries on Windows, must be real
+  # files.
   - node_modules/node-pty/**
 # node-pty ships prebuilt binaries that work in Electron as they are.
 npmRebuild: false
@@ -30,3 +32,13 @@ mac:
   # hardened runtime is for notarising, which comes later.
   identity: '-'
   hardenedRuntime: false
+win:
+  target: nsis
+  icon: build/icon.png
+  # Unsigned for now: Windows says "Windows protected your PC" the first time
+  # a copy that came from somewhere else, such as a download, is opened.
+nsis:
+  # One click, for the current user only, in %LOCALAPPDATA%\Programs\hecaton,
+  # so no admin rights are needed. scripts/install-windows.ps1 runs it.
+  oneClick: true
+  perMachine: false

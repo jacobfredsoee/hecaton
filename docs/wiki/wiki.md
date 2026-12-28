@@ -1,7 +1,7 @@
 ---
 title: The wiki
 summary: Where a repo's knowledge lives and who changes it, what goes in the wiki and what stays in `CLAUDE.md`, other docs and Claude's memory, the shape of a page, the rules that keep it small and true, Known debt, how a wiki starts, several repos, and how this one was moved from `docs/design.md`.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -50,7 +50,7 @@ skill, which the librarian loads ([[shipped-skills]]).
 | --- | --- | --- |
 | `CLAUDE.md` | The short rules every session must follow, and one line that points at the wiki's index. | You, through issues. The librarian only corrects a rule that a pull request made false. |
 | The wiki | How things work, where they are, why they are that way, the project's words, what to watch out for. | The librarian. Everyone reads it. |
-| Other docs in the repo, such as the README | They stay where they are. The wiki links to them and does not copy them. | The librarian keeps them current. |
+| Other docs in the repo, such as the README | They stay where they are. The wiki links to them and does not copy them. | The librarian keeps them current. An issue that is itself about one is the worker's ([[sign-off]], #311). |
 | Claude's memory | Yours, per computer, across repos. | Never the librarian. |
 
 **Its shape.**
