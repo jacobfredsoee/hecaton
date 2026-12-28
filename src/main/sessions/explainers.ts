@@ -6,6 +6,7 @@
 
 import { issueKey, parseIssueKey, type IssueKey } from '../../shared/issues'
 import { escapeRegExp, pairSessionName } from '../pairs/naming'
+import { isFullPath } from '../platform/full-paths'
 
 /**
  * The word an explainer's session name ends in. A role named so would give a
@@ -45,14 +46,18 @@ export interface ExplainFiles {
 /**
  * The explainer's first prompt: fixed text with only the issue's key and the
  * team's file paths filled in, never a title or a description. Throws for
- * anything that is not a key, or a path that is not absolute, so no other
- * text can get in.
+ * anything that is not a key, or a path that is not absolute on the system
+ * (#460), so no other text can get in.
  */
-export function explainPrompt(key: IssueKey, files: ExplainFiles): string {
+export function explainPrompt(
+  key: IssueKey,
+  files: ExplainFiles,
+  platform: NodeJS.Platform = process.platform
+): string {
   const parsed = parseIssueKey(key)
   if (!parsed) throw new Error(`Not an issue key: ${JSON.stringify(key)}`)
   for (const path of [files.status, files.output]) {
-    if (!path.startsWith('/') || /[\p{Cc}]/u.test(path)) {
+    if (!isFullPath(path, platform) || /[\p{Cc}]/u.test(path)) {
       throw new Error(`Not an absolute path: ${JSON.stringify(path)}`)
     }
   }

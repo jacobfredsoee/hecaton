@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, and a PreToolUse hook that refuses an edit, as the edit guard does.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -22,7 +22,8 @@ are listed there.
 - `src/main/events/command.ts`: the allow rules. `reportAllowRule`,
   `requestAllowRule`, `teamStatusAllowRule` and `chatNameAllowRule` are each
   `Bash(<program> *)`, written once in `allowRule` ([[building-agent-commands]]);
-  `folderReadRule` is `Read(//<folder>/**)`.
+  `folderReadRule` is `Read(//<folder>/**)`, with the folder in the POSIX
+  form `posixPath` writes ([[full-paths]]).
 - `src/main/pairs/agent-start.ts`: `TeamAgentStarts.allowedTools`, the rules a team's agent starts
   with: the report command and its messages folder always, the request command
   at the lead step and for a question librarian (#220), the status command
@@ -171,6 +172,11 @@ Not checked yet: whether a Read rule for a folder also lets a session list
 the folder with no prompt, not only read a file it is given by name. An
 explainer has to find the output files in its team's folder itself (#305).
 
+Not checked yet: whether a Read rule matches a Windows folder written in
+POSIX form, `C:\Users\alice` as `/c/Users/alice`. `folderReadRule` writes it
+so from Claude Code's permission docs (#460, [[full-paths]]). The Windows hand
+check of #306 records here what the real Claude Code does, with its version.
+
 ## Decisions
 
 These checks rest on decision 17, the permission mode and the commands with no
@@ -185,8 +191,11 @@ is on [[edit-guard]].
   types.
 - A flag that takes a list, such as `--allowed-tools`, swallows whatever comes
   after it, the prompt too. Keep it last.
-- In a rule, an absolute path starts with `//`. `folderReadRule` takes an
-  absolute folder and adds the second slash.
+- In a rule, an absolute path starts with `//`. `folderReadRule` takes a
+  full path of the system, writes it in POSIX form, which on Windows turns
+  `C:\Users\you\x` into `/c/Users/you/x`, and adds the second slash:
+  `Read(//c/Users/you/x/**)` ([[full-paths]]). On macOS and Linux the folder
+  stays as it is.
 - A hook blocks only by exit 2 or a JSON `deny`. A hook meant to refuse must
   not fail any other way, or the tool runs.
 - A hand check that has to edit files, as #300's did, makes scratch folders

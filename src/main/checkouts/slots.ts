@@ -9,6 +9,7 @@ import type { Repo } from '../../shared/projects'
 import { counted } from '../../shared/words'
 import { CommandError, firstLine, run } from '../platform/exec'
 import { fileExists, jsonFileWriter, readJsonOrSetAside } from '../platform/files'
+import { isFullPath } from '../platform/full-paths'
 import { issueBranch } from './branch'
 
 export type SlotKind = 'worktree' | 'main'
@@ -334,11 +335,7 @@ export class SlotManager {
   // nothing in the repo itself.
   private async excludeWorktrees(repo: Repo): Promise<void> {
     const gitDir = await this.git(repo.path, ['rev-parse', '--git-common-dir'])
-    const exclude = join(
-      gitDir.startsWith('/') ? gitDir : join(repo.path, gitDir),
-      'info',
-      'exclude'
-    )
+    const exclude = excludeFile(repo.path, gitDir)
     const current = await readFile(exclude, 'utf8').catch(() => '')
     if (current.split('\n').some((line) => line.trim() === '.claude/worktrees/')) return
     await mkdir(join(exclude, '..'), { recursive: true })
@@ -404,4 +401,17 @@ async function gitCommand(cwd: string, args: string[]): Promise<string> {
     }
     throw error
   }
+}
+
+/**
+ * The repo's local exclude file, in the git dir that `git rev-parse
+ * --git-common-dir` printed: a full path, which on Windows starts with a
+ * drive such as `C:/` (#460), or a path relative to the repo.
+ */
+export function excludeFile(
+  repoPath: string,
+  gitDir: string,
+  platform: NodeJS.Platform = process.platform
+): string {
+  return join(isFullPath(gitDir, platform) ? gitDir : join(repoPath, gitDir), 'info', 'exclude')
 }

@@ -83,8 +83,9 @@ On Windows the two take the same files, a `.exe` or `.com`, so the
 environment check and `run` agree on what can run.
 
 **Finding a program.** `findProgram(name, env, platform)` goes through the
-folders on the path (`pathFolders`), skips one that is not absolute, and in
-each tries the names `programNames` gives, in their order:
+folders on the path (`pathFolders`), skips one that is not a full path
+([[full-paths]]), and in each tries the names `programNames` gives, in their
+order:
 
 - **macOS:** the name alone. A file counts when it is a file and has `X_OK`,
   that it can be run.
@@ -105,7 +106,7 @@ its `path` alone.
 **A command given as a path.** A name that holds `/` or `\` is a path, not a
 name to look up (`isPathCommand`), and `findProgram` gives no path for it.
 `spawnPty` runs such a command as it is, and looks any other up with
-`which`. Every absolute path holds one of the two, on either system.
+`which`. Every full path holds one of the two, on either system.
 
 **The environment check.** When a project is first selected, `versions`
 looks up `claude`, `gh` and `git` and asks each for `--version`.
@@ -175,10 +176,12 @@ the top of the agents pane ([[agents-pane]]):
   same if `PATHEXT` were read only in upper case, since the default
   `PATHEXT` also holds `.EXE`. A `PathExt` without `.EXE`, or with `.EXE`
   before `.COM` and both files there, would test it.
-- 2026-12-28 (#561): two places choose the path rules by platform:
-  `findProgram` in `tools.ts` (`win32` or `posix` for `isAbsolute`) and
-  `pathDelimiter` in `environment.ts`. A third would make them one
-  `pathRules(platform)`.
+- 2026-12-28 (#561): three places choose the path rules by platform, since
+  #459 and #460 were built side by side: `findProgram` in `tools.ts` (`win32`
+  or `posix` for `isAbsolute`), `pathDelimiter` in `environment.ts`, and
+  `pathStyle` with `isFullPath` in `full-paths.ts` ([[full-paths]]).
+  `findProgram`'s test of a folder is `isFullPath(folder, platform)`, and
+  `pathDelimiter` could pick by `pathStyle`.
 - 2026-12-28 (#561): on Windows a name given with its extension, such as
   `which('claude.exe')`, is not found, since the names tried are
   `claude.exe.COM` and so on. Windows' own lookup would take the name as it
