@@ -175,16 +175,15 @@ for a refusal, its line.
   `appendLine` only says so and returns `null`. A new command that appends a
   line decides for itself what `null` means; the guard, for one, must still
   refuse the edit.
+- The commands do not import `platform/`, so they cannot call `isFullPath`.
+  A function here that reads a path by its system's rule, such as
+  `checkIdentity` for `--log` or the guard's `resolvedPath`, takes
+  `node:path`'s functions as its last parameter, `paths`, so a test can pass
+  `win32` ([[full-paths]]). A path joined or split by hand on `/` holds on
+  macOS and Linux only (#563).
 
 ## Known debt
 
-- 2026-12-28 (#562): `checkIdentity` in `src/cli/report-args.ts`, which the
-  report and request commands share, takes a `--log` only if it starts with
-  `/`, so both refuse every Windows log path, and no team gets past its first
-  report there. Filed as #563, which also asks whether the edit guard's
-  `resolvedPath` in `src/cli/guard-decision.ts`, which splits a path on `/`,
-  holds on Windows. The commands do not import `platform/`, so they cannot
-  call `isFullPath` ([[full-paths]]).
 - 2026-12-22 (#526): the header comment of `src/cli/command.ts` calls the
   file the opening every command shares, and lists the usage, a mistake of
   shape and the folder. It names neither reading flags, `readFlags` (noted

@@ -1,6 +1,6 @@
 ---
 title: Full paths
-summary: What a full path is on macOS, Linux and Windows, the one check of it in `platform`, the POSIX form in which a Read rule writes a folder, and where the main process asks.
+summary: What a full path is on macOS, Linux and Windows, the one check of it in `platform`, the POSIX form in which a Read rule writes a folder, where the main process asks, and how the agent commands ask without `platform`.
 updated: 2026-12-28
 ---
 
@@ -19,8 +19,11 @@ too (#460, part of #306, Hecaton on a Windows PC). It asks for:
   folder, which the rule writes in POSIX form ([[claude-code-permissions]]);
 - the two paths in an explainer's first prompt ([[explainers]]).
 
-The agent commands in `src/cli/` do not import `platform/` and keep their own
-check of `--log`, which still wants a `/` ([[agent-commands]], #563).
+The agent commands in `src/cli/` do not import `platform/`, so they ask
+`node:path` itself, by the same rule (#563). They ask for the `--log` of the
+report and request commands ([[report-command]]), and the edit guard reads
+every path it is given from its own root, the drive on Windows
+([[edit-guard]]).
 
 ## Where the code is
 
@@ -37,9 +40,15 @@ check of `--log`, which still wants a `/` ([[agent-commands]], #563).
   `excludeFile` in `src/main/checkouts/slots.ts`, `folderReadRule` in
   `src/main/events/command.ts` (through `posixPath`) and `explainPrompt` in
   `src/main/sessions/explainers.ts`.
+- In the agent commands: `checkIdentity` in `src/cli/report-args.ts`, and
+  `resolvedPath` and `guardDecision` in `src/cli/guard-decision.ts`, each
+  with the path functions as its last parameter, `paths`.
 - Tests: `src/main/platform/full-paths.test.ts`, and the Windows cases of
   `token-file.test.ts`, `settings.test.ts`, `slots.test.ts`,
-  `command.test.ts` and `explainers.test.ts`.
+  `command.test.ts` and `explainers.test.ts`. For the agent commands,
+  "checkIdentity: a full --log on each system (#563)" in
+  `src/cli/report-args.test.ts` and "guardDecision on Windows (#563)" in
+  `src/cli/guard-decision.test.ts`.
 
 ## How it works
 
@@ -48,6 +57,19 @@ parameter, `platform: NodeJS.Platform = process.platform`, and so do the
 four callers, which pass it on ([[architecture]]). The app passes nothing and
 gets the system it runs on. A test on the Mac passes `'win32'` and checks the
 Windows rule with no Windows PC.
+
+**In the agent commands, the path functions are passed in.** A function in
+`src/cli/` that reads a path by its system's rule takes `node:path`'s
+functions as its last parameter, `paths: PlatformPath = nodePath`, and calls
+`paths.isAbsolute`, `paths.parse` and the rest on it. `PlatformPath` is
+Node's own type, and `nodePath` the default export of `node:path`, the
+functions of the system it runs on. The app passes nothing; a test passes
+`win32` or `posix` from `node:path` and checks either rule on any system,
+with no skip. `checkIdentity` asks `paths.isAbsolute(log)`, so a `--log` from
+a drive, `C:\...`, `C:/...` or `d:\...`, is full on Windows, and
+`C:pair-1.jsonl` is not. They differ from `platform/`'s way because the
+agent commands do not import `platform/`, and no code outside it tests for
+`'win32'` (Decisions).
 
 **The style, not the system.** `pathStyle` is meant to be the one test of
 `'win32'` for paths. `findProgram` and `pathDelimiter`, written beside it
@@ -89,7 +111,19 @@ an absolute folder".
   writes one, and the app's data folder always has a drive. Ruled out:
   guessing a form for `\\server\share`.
 - 2026-12-28 (#460): `src/cli` was left alone, since the issue covered
-  `src/main` and `src/shared` only. Its `--log` check is #563.
+  `src/main` and `src/shared` only. #563 then fixed its `--log` check.
+- 2026-12-28 (#563): the agent commands check a full path with `node:path`'s
+  functions, passed as a last parameter, `paths: PlatformPath = nodePath`,
+  so a test checks the Windows rule on the Mac. Ruled out:
+  `platform: NodeJS.Platform`, as `platform/` takes it, since the agent
+  commands do not import `platform/` and a test of `'win32'` in `src/cli`
+  would break the rule that only `platform/` tests for an OS
+  ([[architecture]]). Also ruled out:
+  the plain `isAbsolute` with Windows-only tests (`it.runIf`), which would
+  never run, or fail, on the Mac where the checks run.
+- 2026-12-28 (#563): `paths` is a parameter of `checkIdentity`, not of
+  `parseReportArgs` and `parseRequestArgs`, which both read their four flags
+  through it. So the rule is tested once, and the parsers keep their shape.
 
 ## Gotchas
 
@@ -106,6 +140,10 @@ an absolute folder".
   copies of `isFullPath`, which is for a check that a test runs for another
   system. The one in `findProgram` in `platform/tools.ts` is given the
   platform, and is a copy (#459, [[finding-programs]]).
+- So do the plain `isAbsolute` calls in `src/cli/`: in `guard-args.ts`,
+  `chat-name-args.ts`, `team-status-args.ts` and `editOf`'s check of the
+  hook's `cwd` in `guard-decision.ts`. They are right on each system, and no
+  test checks them for another one, so they take no `paths`.
 - That a rule matches a Windows path in POSIX form comes from Claude Code's
   docs, not from a hand check ([[claude-code-permissions]]). So does that
   git prints `C:/...` for the git dir on Windows ([[checkout-slots]]). The

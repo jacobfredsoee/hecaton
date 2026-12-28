@@ -1,7 +1,7 @@
 ---
 title: The report command
 summary: How an agent runs the report command, `hecaton-report`, from the command line its brief gives, what the command checks before it appends a report to the team's event log, and what it leaves to the app.
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -65,10 +65,11 @@ writes nothing ([[agent-commands]]):
   `--flag value` or `--flag=value`;
 - one event type of `AGENT_EVENT_TYPES`. Two words are told to put text in
   quotes;
-- `--log`, `--agent`, `--role` and `--token`, all four. `--log` is an
-  absolute path; `--agent` and `--role` are lower-case letters, digits and
-  dashes (`NAME`); the token is 8 to 128 letters, digits, `_` or `-`, else
-  "Copy it exactly from your brief.";
+- `--log`, `--agent`, `--role` and `--token`, all four. `--log` is a full
+  path by the system's rule, from `/` on macOS and Linux and from a drive on
+  Windows ([[full-paths]], #563); `--agent` and `--role` are lower-case
+  letters, digits and dashes (`NAME`); the token is 8 to 128 letters,
+  digits, `_` or `-`, else "Copy it exactly from your brief.";
 - the type's flags from `REQUIRED_FIELDS`: each it needs and no other, such
   as "waiting does not take --pr.";
 - `--pr` a number from 1, `--sha` 7 to 40 lower-case hex characters,
