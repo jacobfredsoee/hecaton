@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isFullPath, pathStyle, posixPath } from './full-paths'
+import { isFullPath, pathDelimiter, pathStyle, posixPath } from './full-paths'
 
 describe('pathStyle (#460)', () => {
   it('is windows on Windows, and posix on macOS and Linux', () => {
@@ -59,5 +59,13 @@ describe('posixPath (#460)', () => {
   it('is null on Windows for a full path with no drive letter, which it cannot write', () => {
     expect(posixPath('\\\\server\\share\\x', 'win32')).toBeNull()
     expect(posixPath('\\Users\\you\\x', 'win32')).toBeNull()
+  })
+})
+
+describe('pathDelimiter (#565)', () => {
+  it('is ; on Windows and : on macOS and Linux', () => {
+    expect(pathDelimiter('win32')).toBe(';')
+    expect(pathDelimiter('darwin')).toBe(':')
+    expect(pathDelimiter('linux')).toBe(':')
   })
 })

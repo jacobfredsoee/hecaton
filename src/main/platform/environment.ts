@@ -5,8 +5,9 @@
 // environment is used, with one path variable named PATH.
 
 import { homedir, userInfo } from 'node:os'
-import { basename, join, posix, win32 } from 'node:path'
+import { basename, join, win32 } from 'node:path'
 import { CommandError, runWithEnvironment } from './exec'
+import { pathDelimiter } from './full-paths'
 import { errorMessage } from '../../shared/errors'
 
 export interface ResolvedEnvironment {
@@ -175,10 +176,6 @@ export function environmentVariable(
 function spellings(env: NodeJS.ProcessEnv, name: string): string[] {
   const upper = name.toUpperCase()
   return Object.keys(env).filter((key) => key.toUpperCase() === upper)
-}
-
-function pathDelimiter(platform: NodeJS.Platform): string {
-  return platform === 'win32' ? win32.delimiter : posix.delimiter
 }
 
 function defaultShell(baseEnv: NodeJS.ProcessEnv): string {

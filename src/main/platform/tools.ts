@@ -2,9 +2,10 @@
 
 import { constants } from 'node:fs'
 import { access, readdir, stat } from 'node:fs/promises'
-import { extname, join, posix, win32 } from 'node:path'
+import { extname, join } from 'node:path'
 import { commandEnvironment, environmentVariable, pathFolders } from './environment'
 import { CommandError, firstLine, runWithEnvironment } from './exec'
+import { isFullPath } from './full-paths'
 import { testProgram } from './test-programs'
 
 /** The full path `name` runs from on the command PATH, or null when it is not installed. */
@@ -42,10 +43,9 @@ export async function findProgram(
   if (name === '' || isPathCommand(name)) return { path: null }
   const environment = env ?? (await commandEnvironment())
   const names = programNames(name, environmentVariable(environment, 'PATHEXT', platform), platform)
-  const paths = platform === 'win32' ? win32 : posix
   let cannotRun: string | undefined
   for (const folder of pathFolders(environment, platform)) {
-    if (!paths.isAbsolute(folder)) continue
+    if (!isFullPath(folder, platform)) continue
     for (const file of await programFiles(folder, names, platform)) {
       if (platform !== 'win32' || RUNNABLE_ON_WINDOWS.has(extname(file).toLowerCase())) {
         return { path: join(folder, file) }
