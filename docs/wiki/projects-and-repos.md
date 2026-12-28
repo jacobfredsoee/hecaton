@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
 summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -69,6 +69,12 @@ project at start, one project at a time, and from **Rescan**.
   worktree, not a repository of its own".
 - A repo needs an origin on `github.com`. The owner and name come from its
   URL, in the `https://`, `git@`, `ssh://`, `http://` or `git://` form.
+  `readRepo` in `discovery.ts` reads the URL as configured, with
+  `git config --get remote.origin.url`, before any `url.<base>.insteadOf`
+  rewriting, since a rewrite changes only how git reaches the repo. Only
+  when that is not a GitHub URL does it read `git remote get-url origin`,
+  which applies the rewriting. The end-to-end tests rely on it
+  ([[test-repos]]).
 - The default branch is what `origin/HEAD` points to, or else `origin/main`,
   or else `origin/master`.
 

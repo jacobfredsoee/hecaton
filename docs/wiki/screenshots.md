@@ -1,7 +1,7 @@
 ---
 title: Screenshots
 summary: How a picture of the window is made, never from a real project, with a window that is never shown; the README's picture from demo data with `npm run screenshot`, which no check runs, its scene and why it is made from `main`; and screenshots for a pull request, committed for one commit only.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -51,9 +51,10 @@ has changed, and commit the new `docs/images/window.png`.
 **The scene of the README's picture.** One test in
 `e2e/window.screenshot.ts` sets it up from the fakes:
 
-- **Two projects** under `<temp>/Users/demo/projects/`: `bookshelf`, whose
-  origin names `https://github.com/example/bookshelf.git` and fetches from a
-  local bare repository through `url.<bare>.insteadOf`, and `garden`, with
+- **Two projects** under `<temp>/Users/demo/projects/`: `bookshelf`, the
+  `work` of `createRepoWithOrigin` moved into place, whose origin names
+  `https://github.com/example/bookshelf.git` and fetches from a local bare
+  repository, through `useGitHubOrigin` ([[test-repos]]), and `garden`, with
   nothing running in it. The project box shows the base folder's full
   path, cut at its start ([[projects-and-repos]]), so the folders sit deep
   enough that the part it shows, `...Users/demo/projects/bookshelf`, holds
@@ -147,11 +148,6 @@ shows nothing (#88, [[badges]], #502).
 
 ## Known debt
 
-- 2026-12-27 (#558): the origin-and-`insteadOf` trick of
-  `e2e/window.screenshot.ts`, a GitHub URL as origin sent to a local bare
-  repository, is the third copy, next to `setup` in `e2e/pair-setup.ts` and
-  one in `e2e/flow.spec.ts`. Filed as #559, for one helper in
-  `test/helpers/git.ts`.
 - 2026-12-27 (#558): the README's picture shows the version of the build
   that made it in the status bar, which ages between remakes. It could be
   hidden like the development opener. A matter of taste.
